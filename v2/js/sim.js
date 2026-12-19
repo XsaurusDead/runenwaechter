@@ -21,6 +21,10 @@ export const PROJ = {
 };
 export const PROJ_KEYS = Object.keys(PROJ);
 export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele'];
+// Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
+// deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
+export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs)) { if (!ENEMIES[k]) ENEMY_KEYS.push(k); ENEMIES[k] = d; } }
+export function registerProj(defs) { for (const [k, d] of Object.entries(defs)) { if (!PROJ[k]) PROJ_KEYS.push(k); PROJ[k] = d; } }
 const EL_C = { feuer: 1, eis: 3, sturm: 2, natur: 4, schatten: 5, arkan: 0 };
 const r2 = (v) => Math.round(v * 100) / 100;
 const MAX_POTIONS = 3;
@@ -39,16 +43,22 @@ export class Sim {
     // Im Laden freigeschaltete Zauber: { id: höchste Seltenheit }. Ohne Pool fallen keine Zauberrollen.
     this.pool = Object.entries(opts.pool || {}).filter(([id, q]) => SPELLS[id] && !SPELLS[id].base && q >= 0);
     this.chan = {}; this.ice = [];
+    // Ablauf der Ebene (Ziele, Boss, Ausgang) steckt im Skript des Layouts: start, update, onBossDead, chestLocked
+    this.S = layout.script || {};
+    // Nebel: zieht nach fogStart Sekunden auf und schrumpft in fogDur Sekunden auf die Boss-Arena (layout.fog = { x, z, r0, r1 })
+    this.fogStart = opts.fogStart ?? 900; this.fogDur = opts.fogDur ?? 240; this.fogR = 0; this.fogStage = 0; this.fogTick = 0;
     for (const c of this.col.all) if (c.tag === 'eiswall') c.off = true; // Reste eines abgebrochenen Runs
   }
 
   start() {
-    const L = this.L;
-    for (const c of L.critters) this.spawn(c.k, c.x, c.z, { home: { x: c.x, z: c.z } });
-    const first = this.rollScroll(1);
-    if (first) this.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
-    else this.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * this.diff.coins), still: true });
-    this.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Ein Ork bewacht ihn im Lager im Nordosten (Rauchsäule)', c: '#d8cce8' }], d: 7 });
+    for (const c of this.L.critters || []) this.spawn(c.k, c.x, c.z, { home: { x: c.x, z: c.z } });
+    this.S.start?.(this);
+  }
+  // Ebene beenden (gewonnen oder verloren)
+  finish(win) {
+    if (this.done || this.over) return;
+    if (win) this.done = true; else this.over = true;
+    this.io.emit({ t: 'done', win, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: win ? Math.round((this.L.reward ?? 120) * this.diff.coins) : 0, level: this.L.level ?? 1 });
   }
 
   later(t, fn) { this.timers.push({ t, fn }); }
@@ -138,11 +148,9 @@ export class Sim {
     for (const zn of this.zones) if (zn.kind === 'wolke' && zn.respawn && zn.t > 0 && this.inZone(zn, e.x, e.z, e.def.radius)) { this.addZone('wolke', e.x, e.z, 2.5, 4, { edps: zn.edps, by: zn.by, cid: zn.cid, el: zn.el }); break; }
     if (e.def.boss) {
       this.bossState = 'dead';
-      this.spawnPickup('schluessel', e.x, y, e.z, {});
-      this.spawnPickup('trank', e.x, y, e.z, {}); this.spawnPickup('trank', e.x, y, e.z, {});
       this.io.emit({ t: 'boss', st: 'dead', id: e.id });
-      this.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Nimm den Schlüssel und öffne das Dungeon-Tor im Norden', c: '#ffe2a0' }], d: 6 });
-      this.io.emit({ t: 'obj', k: 'unlock', id: this.L.bossChest.id });
+      if (this.fogR > 0) for (const p of this.players()) this.io.sendTo(p.id, { t: 'st', k: 'nebel' });
+      this.S.onBossDead?.(this, e, y);
       for (const o2 of this.enemies) if (o2 !== e && o2.st !== 5 && o2.camp === 'boss') this.damage(o2, 9999, null);
     } else if (e.def.ai !== 'critter' && this.rng() < 0.07) this.spawnPickup('trank', e.x, y, e.z, {});
   }
@@ -182,7 +190,8 @@ export class Sim {
     this.hitChests(x, z, radius, by);
   }
 
-  hitChests(x, z, r, by) { for (const c of [...this.L.chests, this.L.bossChest]) if (Math.hypot(c.x - x, c.z - z) < r + 0.5) this.openChest(c, null, by); }
+  hitChests(x, z, r, by) { for (const c of this.allChests()) if (Math.hypot(c.x - x, c.z - z) < r + 0.5) this.openChest(c, null, by); }
+  allChests() { return this.L.bossChest ? [...(this.L.chests || []), this.L.bossChest] : (this.L.chests || []); }
   // Wände für Geschosse: eigene Geschosse fliegen durch den eigenen Eiswall
   wallHit(p) {
     if (!p.owner || !this.ice.length) return this.col.pointHit(p.x, p.z, p.def.r);
@@ -239,7 +248,7 @@ export class Sim {
         }
       }
       if (p.dead) continue;
-      const wall = p.y - gh < 3.2 && !p.back && this.wallHit(p);
+      const wall = (p.y - gh < 3.2 && !p.back && this.wallHit(p)) || (this.L.ceil != null && p.y - gh > this.L.ceil);
       if (p.life <= 0 && p.boom && !p.back && !wall) { p.back = true; p.life = 1.6; p.hit = new Set(); continue; }
       if (p.y < gh + 0.05 || p.life <= 0 || wall) {
         if (p.owner) this.projHit(p, null);
@@ -336,10 +345,11 @@ export class Sim {
 
   openChest(c, pl, by) {
     if (this.chests[c.id]) return;
-    if (c.id === this.L.bossChest.id && this.bossState !== 'dead') { if (pl && (this.offer[pl.id + 'lock'] || 0) < this.time) { this.offer[pl.id + 'lock'] = this.time + 4; this.io.sendTo(pl.id, { t: 'hint', m: 'Die Truhe ist versiegelt. Besiege zuerst Grumak.' }); } return; }
+    const locked = this.S.chestLocked?.(this, c); // Text, warum die Truhe noch zu ist
+    if (locked) { if (pl && (this.offer[pl.id + 'lock'] || 0) < this.time) { this.offer[pl.id + 'lock'] = this.time + 4; this.io.sendTo(pl.id, { t: 'hint', m: locked }); } return; }
     this.chests[c.id] = 1;
     this.io.emit({ t: 'obj', k: 'chest', id: c.id });
-    const boss = c.id === this.L.bossChest.id, y = 0.9;
+    const boss = c.id === this.L.bossChest?.id, y = 0.9;
     const near = pl || this.nearest(c.x, c.z, 12), dir = near ? Math.atan2(near.head.z - c.z, near.head.x - c.x) : null;
     const opener = pl?.id || by || near?.id; if (opener) this.io.sendTo(opener, { t: 'st', k: 'chest' });
     const scroll = boss || this.rng() < 0.75 ? this.rollScroll(boss ? 2 : 0) : null;
@@ -367,7 +377,7 @@ export class Sim {
         if (d < (p.kind === 'seele' ? 5 : 3.2) && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || p.kind === 'seele' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
         if (p.kind === 'seele' && d < 1.5) { p.dead = true; this.io.sendTo(pl.id, { t: 'heal', a: p.v }); this.io.emit({ t: 'pk', k: 'seele', by: pl.id }); }
         else if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }
-        else if (p.kind === 'schluessel' && d < 1.5) { p.dead = true; this.hasKey = true; this.io.emit({ t: 'pk', k: 'schluessel', by: pl.id }); this.io.emit({ t: 'ann', l: ['Schlüssel erhalten!', { t: 'Das Dungeon-Tor liegt im Norden bei der Turmruine', c: '#ffe2a0' }], d: 5 }); }
+        else if (p.kind === 'schluessel' && d < 1.5) { p.dead = true; this.hasKey = true; this.io.emit({ t: 'pk', k: 'schluessel', by: pl.id }); this.io.emit({ t: 'ann', l: ['Schlüssel erhalten!', { t: this.L.keyHint || '', c: '#ffe2a0' }], d: 5 }); }
         else if (p.kind === 'trank' && d < 1.2 && (pl.potions || 0) < MAX_POTIONS) { p.dead = true; pl.potions = (pl.potions || 0) + 1; this.io.emit({ t: 'pk', k: 'trank', by: pl.id }); }
         else if (p.kind === 'rolle' && d < 1.25 && !this.offer[pl.id] && (this.offer[pl.id + p.id] || 0) < this.time) { this.offer[pl.id] = p.id; this.io.sendTo(pl.id, { t: 'offer', id: p.id, s: p.s, q: p.q }); }
         if (p.dead) break;
@@ -393,56 +403,38 @@ export class Sim {
     this.timers = this.timers.filter(t => !t.done);
     const L = this.L, players = this.alive();
     // Gruppen erwachen
-    for (const c of L.camps) {
+    for (const c of L.camps || []) {
       if (this.camps[c.id]) continue;
-      if (!players.some(p => Math.hypot(p.head.x - c.x, p.head.z - c.z) < 46)) continue;
+      if (!players.some(p => Math.hypot(p.head.x - c.x, p.head.z - c.z) < (c.wake ?? 46))) continue;
       this.camps[c.id] = 1;
       const mobs = this.scaleMobs(c.mobs);
       mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4); this.spawn(k, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, { camp: c.id, home: { x: c.x, z: c.z } }); });
     }
-    if (!this.boss && players.some(p => Math.hypot(p.head.x - L.camp.x, p.head.z - L.camp.z) < 60)) {
-      this.boss = this.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } });
-      this.scaleMobs(L.boss.guards).forEach((k, i) => this.spawn(k, L.camp.x - 5 + i * 9, L.camp.z + 5, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } }));
-    }
-    this.roam(dt, players);
+    this.S.update?.(this, dt, players);
+    this.updateFog(dt, players);
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
     this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
-    // Truhen und Tor
-    for (const pl of players) {
-      for (const c of L.chests) if (!this.chests[c.id] && Math.hypot(pl.head.x - c.x, pl.head.z - c.z) < 1.35) this.openChest(c, pl);
-      if (!this.chests[L.bossChest.id] && Math.hypot(pl.head.x - L.bossChest.x, pl.head.z - L.bossChest.z) < 1.35) this.openChest(L.bossChest, pl);
-      const dg = Math.hypot(pl.head.x - L.gate.x, pl.head.z - L.gate.z);
-      if (!this.gateOpen && dg < 5.5) {
-        if (this.hasKey) { this.gateOpen = true; L.gateDoorCol.off = true; this.io.emit({ t: 'obj', k: 'gate' }); this.io.emit({ t: 'ann', l: ['Das Tor öffnet sich …', { t: 'Tretet ein', c: '#d8c0ff' }], d: 4 }); }
-        else if ((this.offer[pl.id + 'gate'] || 0) < this.time) { this.offer[pl.id + 'gate'] = this.time + 8; this.io.sendTo(pl.id, { t: 'hint', m: 'Das Tor ist verschlossen. Der Schlüssel liegt beim Ork im Lager.' }); }
-      }
-      if (this.gateOpen && Math.abs(pl.head.x - L.gate.x) < 1.9 && pl.head.z < L.gate.z - 0.9) {
-        this.done = true;
-        this.io.emit({ t: 'done', win: true, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: Math.round(120 * this.diff.coins), level: L.level ?? 1 });
-      }
-    }
+    // Truhen
+    for (const pl of players) for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(pl.head.x - c.x, pl.head.z - c.z) < 1.35) this.openChest(c, pl);
     // Wiederbelebung und Ende
     const ins = this.players();
-    if (ins.length && !players.length) { this.overT += dt; if (this.overT > 2 && !this.over) { this.over = true; this.io.emit({ t: 'done', win: false, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: 0, level: this.L.level ?? 1 }); } } else this.overT = 0;
+    if (ins.length && !players.length) { this.overT += dt; if (this.overT > 2) this.finish(false); } else this.overT = 0;
     if (this.dmg.length) { this.io.emit({ t: 'dmg', l: this.dmg }); this.dmg = []; }
   }
 
-  // Gelegentlich streift ein Rudel heran (aus einem Versteck außerhalb der Sicht)
-  roam(dt, players) {
-    this.roamT -= dt;
-    if (this.roamT > 0 || !players.length) return;
-    this.roamT = (55 + this.rng() * 30) / this.diff.spawn;
-    if (this.bossState === 'fight' || this.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
-    const pl = players[Math.floor(this.rng() * players.length)];
-    for (let tries = 0; tries < 12; tries++) {
-      const a = this.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
-      if (Math.hypot(x, z) > this.L.R - 6 || !this.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
-      const kind = this.scaleMobs(this.rng() < 0.5 ? ['wolf', 'wolf'] : this.rng() < 0.5 ? ['spider', 'spider', 'spider'] : ['wasp', 'wasp', 'wasp']);
-      for (const k of kind) { const e = this.spawn(k, x + this.rng() * 3, z + this.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
-      this.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) });
-      return;
-    }
+  // Nebel: warnt eine Minute vorher, zieht dann vom Rand her zusammen und schadet allen, die außerhalb des Rings stehen.
+  // Fällt der Boss, löst sich der Nebel auf.
+  updateFog(dt, players) {
+    const F = this.L.fog; if (!F) return;
+    if (this.bossState === 'dead') { this.fogR = 0; return; }
+    const t = this.time - this.fogStart;
+    if (this.fogStage < 1 && t > -60) { this.fogStage = 1; if (t < 0) this.io.emit({ t: 'ann', l: ['Der Nebel naht', { t: 'In einer Minute zieht er auf. Macht euch auf den Weg zum Boss!', c: '#d8e0e8' }], d: 5 }); }
+    if (t < 0) return;
+    if (this.fogStage < 2) { this.fogStage = 2; this.io.emit({ t: 'ann', l: ['Der Nebel zieht auf!', { t: 'Im Nebel nehmt ihr Schaden. Er treibt euch zum Boss.', c: '#d8e0e8' }], d: 6 }); }
+    this.fogR = F.r0 + (F.r1 - F.r0) * Math.min(1, t / this.fogDur);
+    this.fogTick -= dt;
+    if (this.fogTick <= 0) { this.fogTick = 0.5; for (const p of players) if (Math.hypot(p.head.x - F.x, p.head.z - F.z) > this.fogR) this.io.sendTo(p.id, { t: 'hurt', a: 3, src: 'Nebel', fog: 1 }); }
   }
 
   // ------------------------------------------------------------ Gegner-KI
@@ -577,6 +569,7 @@ export class Sim {
         break;
       }
       case 'boss': this.bossAI(e, T, d, ux, uz, dt, sp); break;
+      default: if (typeof def.ai === 'function') def.ai(this, e, T, d, ux, uz, dt, sp); // eigene KI einer Ebene
     }
     this.physics(e, dt);
   }
@@ -782,7 +775,7 @@ export class Sim {
       k: this.pickups.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), p.q, p.s]),
       // Laufende Zonen (für später Beitretende und zur Kontrolle): [id, Restzeit, x, z]
       z: this.zones.map(zn => [zn.id, r2(zn.t), r2(zn.x), r2(zn.z)]),
-      key: this.hasKey ? 1 : 0, coins: this.coins, kills: this.kills, time: Math.round(this.time),
+      key: this.hasKey ? 1 : 0, coins: this.coins, kills: this.kills, time: Math.round(this.time), fog: r2(this.fogR),
     };
   }
 }

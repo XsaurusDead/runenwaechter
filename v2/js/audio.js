@@ -89,7 +89,7 @@ export function setAmbient(kind) {
   if (!ctx) return;
   for (const n of ambientNodes) { try { n.stop(); } catch (e) {} }
   ambientNodes = [];
-  const notes = { wiese: [98, 146.8, 196], wald: [55, 82.4, 110], moor: [46.2, 69.3, 92.5], berg: [65.4, 98, 130.8], vulkan: [41.2, 61.7, 82.4], kristall: [55, 82.4, 123.5], himmel: [73.4, 110, 146.8] }[kind] || [55];
+  const notes = { wiese: [98, 146.8, 196], wald: [55, 82.4, 110], moor: [46.2, 69.3, 92.5], berg: [65.4, 98, 130.8], vulkan: [41.2, 61.7, 82.4], mine: [43.7, 65.4, 87.3], lava: [36.7, 55, 73.4], kristall: [55, 82.4, 123.5], himmel: [73.4, 110, 146.8] }[kind] || [55];
   const g = ctx.createGain(); g.gain.value = 0.035; g.connect(master);
   for (const f of notes) {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;

@@ -2,8 +2,7 @@
 import * as THREE from 'three';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { loadKit, loadCreature, instantiate } from './assets.js';
-import { makeLayout1 } from './layout1.js';
-import { buildWorld1 } from './world1.js';
+import { LEVEL_MODS } from './levels.js';
 import { Rig } from './rig.js';
 import { Casting } from './casting.js';
 import { Caster } from './cast.js';
@@ -53,8 +52,14 @@ if (!(quality in QUALITY)) quality = 'hoch';
 const Q = QUALITY[quality];
 renderer.xr.setFoveation(1);
 if (Q < 1) renderer.xr.setFramebufferScaleFactor(Q < 0.7 ? 0.85 : 0.95);
-const layout = makeLayout1();
-const world = buildWorld1(layout, scene, Q); world.fog = scene.fog; world.background = scene.background;
+// Ebenen: Nummer -> { layout, world }. Gebaut wird beim ersten Betreten; Ebene 1 sofort (Hintergrund des Startmenüs).
+const WORLDS = {}, levelLoads = {};
+function buildLevel(id) { if (!WORLDS[id]) { const w = LEVEL_MODS[id].build(scene, Q); w.world.group.visible = false; WORLDS[id] = w; } return WORLDS[id]; }
+const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature }));
+for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
+const { layout, world } = buildLevel(1); world.group.visible = true;
+// Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
+const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
 const hub = buildHub(hubLayout, scene); hub.group.visible = false;
 const fx = new Particles(scene, 2200), texts = new FloatingTexts(scene), beams = new Beams(scene);
@@ -75,7 +80,7 @@ G.equipped = () => [
   { id: G.char.base[0], rarity: 0, key: 'b0' }, { id: G.char.base[1], rarity: 0, key: 'b1' },
   ...G.slots.map((s, i) => s ? { ...s, key: 's' + i } : null),
 ];
-G.canCast = () => G.state === 'play' && LP.alive && !G.paused && !menu.open && !held && fadeDir !== 1 && !caster.channeling?.();
+G.canCast = () => G.state === 'play' && LP.alive && !G.paused && !menu.open && !held && fadeDir <= 0 && !caster.channeling?.();
 G.trail = () => currentTrail();
 G.blocked = (e) => caster.blocked(e);
 G.floatText = (text, color = '#ffffff') => texts.add(text, rig.tip.clone().addScaledVector(rig.aimDir, 1.0).add(V(0, 0.22, 0)), color, 0.15, 0.9);
@@ -91,7 +96,7 @@ G.cast = (entry, origin, dir) => { if (caster.cast(entry, origin, dir)) { addSta
 // Sauber gezeichnete Rune (Wert der Erkennung 0..1)
 G.onRune = (score) => { if (score >= 0.93) { addStat('clean'); statsDirty = true; } };
 // Mitschrift des laufenden Runs für die Erfolge
-let RUN = { damaged: false, potions: 0, usedSlot: false, cid: {} }, statsDirty = false;
+let RUN = { damaged: false, potions: 0, usedSlot: false, cid: {} }, statsDirty = false, fogHintAt = -99;
 
 // ================================================================ Ereignisse aus der Simulation
 function handleEvent(ev) {
@@ -99,7 +104,7 @@ function handleEvent(ev) {
   switch (ev.t) {
     case 'hurt':
       if (!LP.alive || LP.invuln > 0) return;
-      LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
+      LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
       sfx('hurt'); rig.pulse('right', 1, 150); rig.pulse('left', 1, 150);
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }], 4); }
       break;
@@ -109,7 +114,11 @@ function handleEvent(ev) {
       if (ev.cid) { const n = RUN.cid[ev.cid] = (RUN.cid[ev.cid] || 0) + 1; maxStat('chain', n); }
       statsDirty = true; break;
     }
-    case 'st': if (ev.k === 'chest') addStat('chests'); else if (ev.k === 'far') addStat('sniper'); statsDirty = true; break;
+    case 'st':
+      if (ev.k === 'chest') addStat('chests'); else if (ev.k === 'far') addStat('sniper');
+      else if (ev.k === 'nebel') RUN.fogBoss = true;          // Boss im Nebel besiegt
+      else if (ev.k === 'kartograf') maxStat('kartograf', 1); // alle Sackgassen der Mine gesehen
+      statsDirty = true; break;
     case 'offer': offerSpell(ev); break;
     case 'pk':
       if (ev.k === 'muenzen') { G.coins = ev.total; sfx('coin'); texts.add('+' + ev.v + ' Münzen', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ffc83a', 0.13, 0.9); }
@@ -154,6 +163,13 @@ function placeFront(mesh, dist, dy, k, yaw = rig.headYaw()) { const h = rig.head
 function openMenu(spec) { casting.cancel(); menu.show(spec); placeFront(menu.mesh, 1.15, -0.05, 1); }
 function toggleList() { if (G.state !== 'play' && G.state !== 'hub') return; G.listOpen = !G.listOpen; listPanel.mesh.visible = G.listOpen; listT = 0; if (G.listOpen) placeFront(listPanel.mesh, 1.0, -0.05, 1, rig.headYaw() + 0.35); sfx('draw'); }
 
+// Ziel der Ebene und Zeit bis zum Nebel
+function goalText() {
+  const s = G.sim, goal = G.layout.goal?.({ key: G.key, boss: s?.bossState }) || '';
+  if (!s || !G.layout.fog || s.bossState === 'dead') return goal;
+  const left = Math.max(0, Math.round(s.fogStart - s.time));
+  return `${goal}   ·   ${left > 0 ? `Nebel in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Der Nebel zieht zum Boss!'}`;
+}
 function updateHud(dt) {
   hudT -= dt;
   if (hudT <= 0) {
@@ -172,7 +188,7 @@ function updateHud(dt) {
   } else bracerPanel.mesh.material.opacity = 1;
   if (G.listOpen) {
     listT -= dt;
-    if (listT <= 0) { listT = 0.2; const entries = G.equipped().map(e => e ? { ...e, cd: G.cds[e.key] || 0 } : null); listPanel.draw((g, W, H) => drawSpellList(g, W, H, { entries, potions: LP.potions, coins: G.state === 'hub' ? profile.coins : G.coins, key: G.key, goal: G.state === 'hub' ? 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit' : G.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor im Norden (Turmruine)' : 'Ziel: Hol den Schlüssel vom Ork im Lager im Nordosten (Rauchsäule)' })); }
+    if (listT <= 0) { listT = 0.2; const entries = G.equipped().map(e => e ? { ...e, cd: G.cds[e.key] || 0 } : null); listPanel.draw((g, W, H) => drawSpellList(g, W, H, { entries, potions: LP.potions, coins: G.state === 'hub' ? profile.coins : G.coins, key: G.key, goal: G.state === 'hub' ? 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit' : goalText() })); }
     if (rig.mode !== 'vr') placeFront(listPanel.mesh, 1.0, -0.02, 1);
   }
 }
@@ -242,7 +258,7 @@ const casting = new Casting(G);
 G.casting = casting;
 rig.on.trigger = (down) => {
   if (menu.open) { if (down) menu.choose(); return; }
-  if (G.state === 'hub') { if (down && fadeDir !== 1 && stations.click()) rig.pulse('right', 0.4, 30); return; }
+  if (G.state === 'hub') { if (down && fadeDir <= 0 && stations.click()) rig.pulse('right', 0.4, 30); return; }
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
 };
@@ -266,9 +282,10 @@ rig.on.key = (code, key) => {
 
 // ================================================================ Welten, Ausrüstung, Schloss
 function setWorld(name) {
-  const w = name === 'hub' ? hub : world;
-  hub.group.visible = name === 'hub'; world.group.visible = name !== 'hub';
-  scene.fog = w.fog; scene.background = w.background; G.layout = name === 'hub' ? hubLayout : layout; G.world = w; G.worldName = name;
+  const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name);
+  hub.group.visible = name === 'hub';
+  for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
+  scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
 }
 // Magier, Kostüm, Stab, Anhänger und Startzauber aus dem Profil anwenden
 function applyEquip() {
@@ -287,7 +304,7 @@ const ptrBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 5, 1,
 const ptrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe2a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); ptrDot.scale.setScalar(0.09); ptrDot.visible = false; ptrDot.renderOrder = 1500; scene.add(ptrDot);
 // Schwarzblende beim Wechsel zwischen Schloss und Ebene
 let fadeDir = 0, fadeV = 0, fadeFn = null;
-function transition(fn) { if (fadeDir !== 0) return; casting.cancel(); fadeDir = 1; fadeFn = fn; }
+function transition(fn) { if (fadeDir > 0) return; casting.cancel(); fadeDir = 1; fadeFn = fn; }
 // Erfolge: neu erreichte Stufen nacheinander ansagen
 const achQueue = []; let achT = 0;
 function checkAchievements(show = true) {
@@ -316,7 +333,7 @@ function update(dt) {
     const x = Math.sin(a) * 30, z = 45 + Math.cos(a) * 26; rig.dolly.position.set(x, layout.heightAt(x, z) + 2.5, z);
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
-    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, G.paused || fadeDir === 1);
+    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, G.paused || fadeDir > 0);
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);
@@ -327,9 +344,9 @@ function update(dt) {
     stations.update();
     updateHud(dt);
   } else {
-    const frozen = G.paused || G.state === 'end' || fadeDir === 1;
+    const frozen = G.paused || G.state === 'end' || fadeDir > 0;
     const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6);
-    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, layout, frozen);
+    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen);
     if (!frozen) {
       // Ausdauer und Mana
       if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }
@@ -348,8 +365,7 @@ function update(dt) {
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
-  if (world.group.visible) world.update(dt, time, rig.headPos(), fx);
-  if (hub.group.visible) hub.update(dt, time, rig.headPos(), fx);
+  G.world.update(dt, time, rig.headPos(), fx);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   fx.update(dt); texts.update(dt); beams.update(dt);
   // Erfolge prüfen und ansagen
@@ -358,7 +374,7 @@ function update(dt) {
   if (achQueue.length && annT <= 0 && !menu.open && (G.state === 'hub' || G.state === 'play')) { const n = achQueue.shift(); sfx('levelUp'); announce([{ t: 'Erfolg', c: '#ffc83a' }, achLine(n), { t: n.reward, c: '#9aff9a' }], 3.6); }
   if (annT > 0) { annT -= dt; let dy = rig.headYaw() - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); annYaw += dy * Math.min(1, dt * 2.5); placeFront(announcer.mesh, 2.4, 0.25, Math.min(1, dt * 2.5), annYaw); announcer.mesh.material.opacity = Math.min(1, annT / 0.5, (annMax - annT) / 0.25 + 0.2); if (annT <= 0) announcer.mesh.visible = false; }
   // Schwarzblende
-  if (fadeDir !== 0) { fadeV = Math.max(0, Math.min(1, fadeV + fadeDir * dt * 3.2)); if (fadeDir === 1 && fadeV >= 1) { const f = fadeFn; fadeFn = null; fadeDir = -1; f?.(); } else if (fadeDir === -1 && fadeV <= 0) fadeDir = 0; }
+  if (fadeDir !== 0) { fadeV = Math.max(0, Math.min(1, fadeV + fadeDir * dt * 3.2)); if (fadeDir === 1 && fadeV >= 1) { const f = fadeFn; fadeFn = null; fadeDir = 2; Promise.resolve().then(() => f?.()).catch(e => console.error(e)).finally(() => { fadeDir = -1; }); } else if (fadeDir === -1 && fadeV <= 0) fadeDir = 0; }
   const low = G.state === 'play' && LP.alive && LP.hp < 30 ? 0.35 + Math.sin(time * 5) * 0.1 : 0;
   overlayMat.uniforms.hurt.value = G.state === 'menu' ? 0 : Math.max(LP.hurt * 0.9, low); overlayMat.uniforms.ghost.value = (G.state === 'play' || G.state === 'end') && !LP.alive ? 1 : 0; overlayMat.uniforms.fade.value = fadeV;
   overlay.visible = overlayMat.uniforms.hurt.value > 0.01 || overlayMat.uniforms.ghost.value > 0 || fadeV > 0.005;
@@ -378,28 +394,39 @@ function enterHub(mode) {
   $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · mit der Maus auf eine Tafel zeigen und klicken · Tab Zauberliste · Esc Menü';
 }
 
+// Vom Globus aus: neuer Run auf der gewählten Ebene
+let CHAIN = []; // in diesem Run nacheinander geschaffte Ebenen (für „Marathon“)
 function startRun(li, di) {
   const lvl = LEVELS[li]; if (!lvl?.built || G.state !== 'hub') return;
-  sfx('levelUp');
-  transition(() => {
-    clearRun(); resetPlayer(); setWorld('w1'); setAmbient('wiese');
-    G.level = lvl; G.diff = DIFFS[di]; applyEquip(); G.slots = [...startSlots(), null, null];
-    RUN = { damaged: false, potions: 0, usedSlot: false, cid: {} };
-    for (const c of layout.col.all) if (c.tag === 'gate') c.off = false;
-    world.setGateOpen(false);
-    G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => 0, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, layout, world);
-    G.sim = new Sim(io, layout, { diff: G.diff, pool: { ...profile.shop } });
-    rig.teleport(layout.start.x, layout.start.z, layout.start.yaw, layout);
-    me.inGame = true; G.state = 'play';
-    $('deskhint').textContent = 'Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank';
-    G.sim.start();
-  });
+  sfx('levelUp'); CHAIN = [];
+  transition(() => beginLevel(lvl, DIFFS[di], false));
+}
+// Ebene laden (falls nötig), bauen und betreten. carry = true: Zauber, Tränke und Leben aus der vorigen Ebene mitnehmen
+async function beginLevel(lvl, diff, carry) {
+  const slots = carry ? G.slots : null;
+  announce([{ t: `${lvl.name} …`, c: '#d8cce8' }], 60);
+  await loadLevel(lvl.id);
+  clearRun();
+  if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer();
+  hudSig = ''; held = null;
+  setWorld(lvl.id); setAmbient(LEVEL_MODS[lvl.id].meta.ambient);
+  const { layout: L, world: W } = WORLDS[lvl.id]; W.reset?.();
+  G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
+  RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
+  G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => 0, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
+  G.sim = new Sim(io, L, { diff, pool: { ...profile.shop }, fogStart: FOG_START });
+  rig.teleport(L.start.x, L.start.z, L.start.yaw, L);
+  me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
+  $('deskhint').textContent = 'Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank';
+  G.sim.start();
 }
 
 function endRun(ev, silent = false) {
   G.state = 'end'; casting.cancel();
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
-  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1, fogBoss: false });
+  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1, fogBoss: !!RUN.fogBoss });
+  // Marathon: alle drei Ebenen hintereinander in einem Run
+  if (ev.win) { CHAIN.push(G.level.id); if (G.level.id === 3 && [1, 2, 3].every(l => CHAIN.includes(l))) maxStat('marathon', DIFFS.indexOf(G.diff) + 1); } else CHAIN = [];
   const news = checkAchievements(false); saveProfile();
   if (silent) { achQueue.push(...news); return; }
   achQueue.push(...news.slice(4));
@@ -408,14 +435,19 @@ function endRun(ev, silent = false) {
   const lines = [{ t: `${G.level.name} · ${G.diff.name} · Zeit ${mm}:${ss} · ${ev.kills} besiegt` }, { t: `+${gain} Münzen (gesamt ${profile.coins})`, c: '#ffc83a' }];
   if (!ev.win) lines.push({ t: 'Münzen aus Truhen bleiben dir zur Hälfte.', c: '#b8acc8' });
   for (const n of news.slice(0, 4)) lines.push({ t: `Erfolg: ${achLine(n)} – ${n.reward}`, c: '#9aff9a' });
-  openMenu({ title: ev.win ? 'Ebene geschafft!' : 'Run gescheitert', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options: [{ key: '1', label: 'Zurück ins Schloss', c: '#9aff9a', fn: () => transition(() => enterHub()) }] });
+  // Nach einem Sieg geht es auf Wunsch gleich in die nächste Ebene (Zauber, Tränke und Leben bleiben)
+  const next = ev.win ? LEVELS.find(l => l.id === G.level.id + 1 && l.built) : null, diff = G.diff;
+  const options = [];
+  if (next) options.push({ key: '1', label: `Weiter: ${next.name}`, c: '#9aff9a', fn: () => transition(() => beginLevel(next, diff, true)) });
+  options.push({ key: next ? '0' : '1', label: 'Zurück ins Schloss', c: next ? '#ffffff' : '#9aff9a', fn: () => transition(() => enterHub()) });
+  openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === 3 ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options });
 }
 // Abbruch über das Pausenmenü: zählt als gescheitert
 function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ win: false, time: Math.round(s.time), kills: s.kills, coins: s.coins, reward: 0 }, true); transition(() => enterHub()); }
 
 function backToMenu() {
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
-  clearRun(); G.state = 'menu'; setWorld('w1'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
+  clearRun(); G.state = 'menu'; setWorld(1); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu();
 }
@@ -453,4 +485,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { G, LP, me, rig, layout, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { G, LP, me, rig, layout, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

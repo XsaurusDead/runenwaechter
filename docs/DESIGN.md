@@ -1,7 +1,7 @@
 # Runenwächter 2 – Spielkonzept
 
-Stand: Phase 2 ist als Vorschau spielbar (`v2/`): Hub-Schloss mit Globus, Zauberladen und eigenem Zimmer, 5 Magier,
-alle 30 findbaren Zauber, Münzen, Erfolge und Freischaltungen, 4 Schwierigkeitsgrade, Ebene 1 solo.
+Stand: Phase 3 ist als Vorschau spielbar (`v2/`): Hub-Schloss mit Globus, Zauberladen und eigenem Zimmer, 5 Magier,
+alle 30 findbaren Zauber, Münzen, Erfolge und Freischaltungen, 4 Schwierigkeitsgrade, alle 3 Ebenen solo, Nebel-Timer.
 Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
 Die bisherige Version bleibt unter der Hauptadresse spielbar, bis Version 2 sie ablöst. Version 2 entsteht im Ordner `v2/`
 und ist dann unter `https://xsaurusdead.github.io/runenwaechter/v2/` testbar.
@@ -208,10 +208,49 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 | 0 | Assets, Blender-Pipeline, Stilprobe, dieses Konzept | erledigt |
 | 1 | Neues Grundgerüst in `v2/`: ein Stab, Einrasten-Zaubern, Mana/Ausdauer/Sprint, Handrücken-Anzeige, Zauberliste auf Knopf, Tränke; Ebene 1 komplett (Häuser, Laternen, Tiere, Gegner, Schlüssel-Boss, Tor); optimiert für die Quest | erledigt als Vorschau; Test auf echter Quest steht aus |
 | 2 | Hub-Schloss (Bibliothek, Globus, Laden, Zimmer), 5 Charaktere mit Kostümen, alle 30 Zauber mit Seltenheiten und Tausch, Münzen, Erfolge, Freischaltungen, 4 Schwierigkeiten | erledigt als Vorschau; Test auf echter Quest steht aus |
-| 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer | alle 3 Ebenen |
+| 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer | erledigt als Vorschau; Test auf echter Quest steht aus |
 | 4 | Koop für 4 (Schloss als Lobby, eigene Zimmer), Feinschliff, Leistung auf der Quest, Ablösung der alten Version | Version 2 ersetzt Version 1 |
 
-## 11. Stand von Phase 2 (Vorschau)
+## 11. Stand von Phase 3 (Vorschau)
+
+**Ebenen als Module.** Jede Ebene liegt in einem eigenen Modul (`v2/js/level1.js` bis `level3.js`, Form in
+`levels.js`): Layout und Kollision, sichtbare Welt, eigene Gegner und ein Ablaufskript. Die Simulation (`sim.js`)
+ist ebenen-unabhängig. Ebene 2 und 3 werden erst beim Betreten geladen und gebaut.
+
+**Ebene 2 – Die verlassene Kohlemine.** Fester Irrgarten (rund 200 m richtiger Weg, 8 Sackgassen mit Truhen,
+eingestürzte Strecken, ein älterer Teil). Türstöcke, Gleise, Loren, Kohlehaufen und Grubenlampen mit blaugrünem
+Schein; die Gleise weisen grob den Weg. Gegner: Skelett-Kumpel, Grubengeister (schleudern Irrlichter), Spinnen und
+Ratten, zum Teil als Hinterhalt. In der Kristallhalle wartet „Morl, der Grubenwächter“ (Hieb, Sprung, Wirbel,
+Totenruf, Steinschlag, Raserei). Sein Tod öffnet das Portal zum Höllenschlund. Wer alle Sackgassen gesehen hat,
+bekommt „Kartograf“.
+
+**Ebene 3 – Der Höllenschlund.** Kuppelhöhle über einem Lavasee mit 22 Lavafällen rundum. Vom Felsvorsprung führen
+zwei Dämme über eine Insel zur großen Plattform (24 m Radius, Basaltsäulen als Deckung, Lavabecken). Gegner: Glut-
+und Schwefelkobolde. Endboss „Azgoroth, Fürst des Schlunds“ (Hieb, Sprung, Glutbälle, Feueratem, Lavaeruptionen,
+Meteorregen; bei 66 % und 33 % ruft er Diener, in der letzten Phase bricht die Plattform auf). Nach dem Sieg
+öffnen sich Bosstruhe und Heimportal.
+
+**Nebel.** 15 Minuten nach Start der Ebene (Warnung eine Minute vorher) zieht ein Nebelring in 4 Minuten auf die
+Boss-Arena zusammen. Außerhalb des Rings sieht man kaum etwas und verliert 6 Leben pro Sekunde. Fällt der Boss,
+löst sich der Nebel auf. Die Zauberliste zeigt die Zeit bis zum Nebel. Zum Testen: `?nebel=30` an die Adresse
+hängen, dann kommt er nach 30 Sekunden.
+
+**Weiterlaufen.** Nach einem Sieg bietet das Endmenü die nächste Ebene an. Zauber, Tränke und Leben (+30) bleiben,
+die Münzen der geschafften Ebene sind schon gutgeschrieben. Alle drei Ebenen hintereinander ergeben „Marathon“.
+Am Globus lassen sich Ebene 2 und 3 auch direkt wählen, sobald die Vorgänger-Ebene einmal geschafft ist.
+
+**Belohnung** je Ebene: 120 / 200 / 320 Münzen mal Schwierigkeit, dazu die Münzen aus Truhen.
+
+Bewusst noch nicht enthalten (folgt in Phase 4): Koop, Feinschliff, Ablösung der alten Version.
+
+Bekannte Schwächen: Der Endboss nutzt das comichafte Dämonen-Modell des freien Pakets. Die Balance ist nur grob
+gesetzt. Die Kobold-Farben entstehen per Canvas-Filter und sind nur in Chromium geprüft (Quest-Browser ist
+Chromium). Der Nebel ist in Ebene 1 getestet, in Mine und Halle nur über dieselbe Mechanik abgedeckt.
+
+Gemessen im Browser pro Auge: Mine 49 bis 103 Zeichenaufrufe und 32.000 bis 69.000 Dreiecke; Lavahalle 37 bis 60
+Aufrufe und 66.000 bis 87.000 Dreiecke; Schloss und Ebene 1 wie zuvor.
+
+## 12. Stand von Phase 2 (Schloss, Zauber, Erfolge)
 
 **Schloss.** Man startet in der runden Bibliothek (Regale auf zwei Etagen, Sternenkuppel, Globus in der Mitte).
 Östlich liegt der Zauberladen mit Händler, westlich das eigene Zimmer. Bedient wird über Tafeln, auf die man mit dem
@@ -231,15 +270,12 @@ In Runs fallen nur Zauber, die im Laden freigeschaltet sind, höchstens in der g
 freigeschaltete Zauber geben Altar und Truhen stattdessen mehr Münzen.
 
 **Erfolge.** 35 Einträge mit zusammen 101 Stufen (`v2/js/progress.js`). Stufen ohne Gegenstand geben Münzen
-(100 × Stufe). Erfolge zu Ebene 2 und 3, Nebel, Marathon und Koop sind angelegt, aber erst mit Phase 3 und 4
-erreichbar. Damit ist auch Nyx erst mit Ebene 3 spielbar.
+(100 × Stufe). Die Koop-Erfolge (Lebensretter, Gefährten) sind angelegt, aber erst mit Phase 4 erreichbar.
 
 **Schwierigkeit.** Leicht, Mittel, Schwer, Experte wirken auf Gegner-Leben, Schaden, Gruppengröße, Münzen und die
 Chance auf seltene Beute (Tabelle in Abschnitt 8).
 
 **Spielstand.** Liegt im Browser des Geräts (`localStorage`), nicht online. Ein Stand von Phase 1 wird übernommen.
-
-Bewusst noch nicht enthalten (folgt laut Phasenplan): Ebene 2 und 3, Nebel-Timer, Koop.
 
 Auf dem Gerät zu prüfen: Lage der Armschiene am linken Handrücken (`BRACER_POSE` in `v2/js/rig.js`), Haltung des
 Stabs, Bildrate je Grafikstufe, Griffweiten beim Trank, Lesbarkeit und Höhe der Tafeln im Schloss.

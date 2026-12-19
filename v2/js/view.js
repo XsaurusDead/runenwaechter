@@ -34,6 +34,12 @@ let THORNS = null, TRAP = null;
 function thornGeo() { if (THORNS) return THORNS; const parts = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + (i % 2) * 0.3, r = 0.35 + (i % 3) * 0.3, h = 0.5 + (i % 4) * 0.22; const c = new THREE.ConeGeometry(0.07, h, 4).translate(0, h / 2, 0).rotateZ(((i % 3) - 1) * 0.35).translate(Math.cos(a) * r, 0, Math.sin(a) * r); parts.push(c); } THORNS = mergeGeometries(parts); return THORNS; }
 function trapGeo() { if (TRAP) return TRAP; TRAP = mergeGeometries([new THREE.RingGeometry(0.95, 1.1, 28), new THREE.RingGeometry(0.4, 0.5, 6), new THREE.RingGeometry(0.62, 0.68, 3)]).rotateX(-Math.PI / 2); return TRAP; }
 
+// Ebenen melden das Aussehen eigener Gegner, Geschosse und Effekte an (siehe levels.js)
+const FX_EXT = {};
+export function registerLooks(defs) { Object.assign(LOOK, defs); }
+export function registerProjLooks(defs) { Object.assign(PROJ_LOOK, defs); }
+export function registerFx(kind, fn) { FX_EXT[kind] = fn; } // fn(view, ev) für Ereignisse { t: 'fx', k: kind }
+
 export class View {
   constructor(ctx, layout, world) {
     this.ctx = ctx; this.scene = ctx.scene; this.L = layout; this.world = world;
@@ -50,10 +56,10 @@ export class View {
   buildChests() {
     this.chests = {};
     const H = this.L.heightAt;
-    for (const c of [...this.L.chests, this.L.bossChest]) {
+    for (const c of [...(this.L.chests || []), this.L.bossChest].filter(Boolean)) {
       const g = new THREE.Group(); g.position.set(c.x, c.y ?? H(c.x, c.z), c.z); g.rotation.y = c.rot;
       const shut = instantiate('Truhe_Zu'), open = instantiate('Truhe_Offen'); open.visible = false; g.add(shut, open);
-      const boss = c.id === this.L.bossChest.id;
+      const boss = c.id === this.L.bossChest?.id;
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
       this.chests[c.id] = { g, shut, open, gl, opened: false, locked: boss };
@@ -62,6 +68,7 @@ export class View {
 
   // ------------------------------------------------------------ Schnappschuss
   applySnapshot(s) {
+    this.fogR = s.fog || 0;
     const seen = new Set();
     for (const a of s.e) {
       const [id, ki, x, y, z, rot, hp, st, wind, flags, atk] = a;
@@ -160,7 +167,7 @@ export class View {
       case 'obj':
         if (ev.k === 'chest') { const c = this.chests[ev.id]; if (c && !c.opened) { c.opened = true; c.shut.visible = false; c.open.visible = true; c.gl.visible = false; sfx('chest'); fx.emit(c.g.position.clone().add(V(0, 0.7, 0)), 50, 0xffd060, { speed: 3, life: 1, gravity: 2 }); } }
         else if (ev.k === 'unlock') { const c = this.chests[ev.id]; if (c) { c.locked = false; c.gl.material.color.set(0xffd060); } }
-        else if (ev.k === 'gate') { this.world.setGateOpen(true); sfx('portal'); }
+        else { this.world.onObj?.(ev); if (ev.k === 'gate') { this.world.setGateOpen?.(true); sfx('portal'); } }
         break;
       case 'fx': this.fxEvent(ev); break;
     }
@@ -168,6 +175,7 @@ export class View {
 
   fxEvent(ev) {
     const { fx, beams } = this.ctx;
+    if (FX_EXT[ev.k]) { FX_EXT[ev.k](this, ev); return; }
     const P = (a) => V(a[0], a[1], a[2]);
     const H = this.L.heightAt;
     switch (ev.k) {
@@ -261,6 +269,7 @@ export class View {
 
   // ------------------------------------------------------------ Pro Frame
   update(dt, players, camQuat) {
+    this.updateFog(dt);
     this.time += dt;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
     for (const c of Object.values(this.chests)) c.g.visible = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z) < 45;
@@ -319,7 +328,35 @@ export class View {
   }
 
   bossInfo() { if (this.bossId == null) return null; const v = this.enemies.get(this.bossId); return v && !v.dead ? { name: v.def.name, hp: v.hp } : null; }
+  // Nebelring: steht am Rand des sicheren Bereichs; wer draußen ist, sieht kaum noch etwas
+  updateFog(dt) {
+    const F = this.L.fog, scene = this.scene; if (!F) return;
+    if (!this.fogMesh) {
+      if (!this.fogR) return;
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 } },
+        vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `uniform float t; varying vec3 vP;
+          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+          void main(){ float a = atan(vP.z, vP.x); float h = vP.y;
+          // Schwaden: zwei Lagen Rauschen, die langsam um den Ring wandern
+          float n = noise(vec2(a * 9.0 + t * 0.05, h * 0.16 - t * 0.03)) * 0.6 + noise(vec2(a * 23.0 - t * 0.08, h * 0.4 + t * 0.05)) * 0.4;
+          float al = (0.5 + n * 0.45) * smoothstep(36.0, 10.0, h + n * 8.0); gl_FragColor = vec4(mix(vec3(0.50,0.57,0.56), vec3(0.72,0.78,0.76), n), al); }` });
+      this.fogMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 40, 72, 1, true).translate(0, 16, 0), mat); this.fogMesh.renderOrder = 900; this.fogMesh.frustumCulled = false; scene.add(this.fogMesh);
+      this.fogBase = scene.fog ? { c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far } : null; this.fogShow = 0; this.fogOut = 0;
+    }
+    this.fogShow += ((this.fogR || this.fogShow) - this.fogShow) * Math.min(1, dt * 3);
+    this.fogMesh.visible = this.fogR > 0; if (!this.fogR) { this.fogShow = 0; }
+    const cam = this.ctx.camera.getWorldPosition(V()), d = Math.hypot(cam.x - F.x, cam.z - F.z);
+    this.fogMesh.position.set(F.x, this.L.heightAt(F.x, F.z) - 4, F.z); this.fogMesh.scale.set(this.fogShow || 1, 1, this.fogShow || 1); this.fogMesh.material.uniforms.t.value = this.time;
+    // draußen: dichter grauer Schleier
+    const out = this.fogR > 0 && d > this.fogR ? 1 : 0; this.fogOut += (out - this.fogOut) * Math.min(1, dt * 2.5);
+    if (this.fogBase && scene.fog) { const k = this.fogOut; scene.fog.color.copy(this.fogBase.c).lerp(new THREE.Color(0x8a9694), k); scene.fog.near = this.fogBase.n + (1.5 - this.fogBase.n) * k; scene.fog.far = this.fogBase.f + (16 - this.fogBase.f) * k; if (scene.background?.isColor && this.bgBase === undefined) this.bgBase = scene.background.clone(); if (this.bgBase) scene.background.copy(this.bgBase).lerp(new THREE.Color(0x8a9694), k); }
+  }
+  inFog() { return (this.fogOut || 0) > 0.5; }
+
   clear() {
+    if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
     for (const v of this.enemies.values()) this.scene.remove(v.root);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);
     for (const v of this.predicted.values()) this.scene.remove(v.mesh);
