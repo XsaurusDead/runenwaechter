@@ -1,0 +1,186 @@
+import * as THREE from 'three';
+
+// ---------- Partikelsystem (ein einziges Points-Objekt für alles) ----------
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25, 'rgba(255,255,255,0.8)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+export const GLOW = glowTexture();
+
+export class Particles {
+  constructor(scene, max = 1800, size = 0.14) {
+    this.max = max;
+    this.pos = new Float32Array(max * 3);
+    this.col = new Float32Array(max * 3);
+    this.vel = new Float32Array(max * 3);
+    this.base = new Float32Array(max * 3);
+    this.life = new Float32Array(max);
+    this.maxLife = new Float32Array(max);
+    this.grav = new Float32Array(max);
+    this.drag = new Float32Array(max);
+    this.next = 0;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    this.geo = geo;
+    const mat = new THREE.PointsMaterial({ size, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false });
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 10;
+    for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -1000;
+    scene.add(this.points);
+  }
+  emit(p, count, color, { speed = 2, life = 0.8, gravity = 0, spread = 1, dir = null, drag = 1.5, jitter = 0 } = {}) {
+    const c = color instanceof THREE.Color ? color : new THREE.Color(color);
+    for (let n = 0; n < count; n++) {
+      const i = this.next; this.next = (this.next + 1) % this.max;
+      const i3 = i * 3;
+      this.pos[i3] = p.x + (Math.random() - 0.5) * jitter;
+      this.pos[i3 + 1] = p.y + (Math.random() - 0.5) * jitter;
+      this.pos[i3 + 2] = p.z + (Math.random() - 0.5) * jitter;
+      let vx = Math.random() * 2 - 1, vy = Math.random() * 2 - 1, vz = Math.random() * 2 - 1;
+      const l = Math.hypot(vx, vy, vz) || 1;
+      const s = speed * (0.3 + Math.random() * 0.7);
+      vx = vx / l * s * spread; vy = vy / l * s * spread; vz = vz / l * s * spread;
+      if (dir) { vx += dir.x * speed; vy += dir.y * speed; vz += dir.z * speed; }
+      this.vel[i3] = vx; this.vel[i3 + 1] = vy; this.vel[i3 + 2] = vz;
+      const v = 0.75 + Math.random() * 0.25;
+      this.base[i3] = c.r * v; this.base[i3 + 1] = c.g * v; this.base[i3 + 2] = c.b * v;
+      this.life[i] = this.maxLife[i] = life * (0.6 + Math.random() * 0.4);
+      this.grav[i] = gravity; this.drag[i] = drag;
+    }
+  }
+  update(dt) {
+    for (let i = 0; i < this.max; i++) {
+      if (this.life[i] <= 0) continue;
+      const i3 = i * 3;
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) { this.pos[i3 + 1] = -1000; this.col[i3] = this.col[i3 + 1] = this.col[i3 + 2] = 0; continue; }
+      const k = Math.max(0, 1 - this.drag[i] * dt);
+      this.vel[i3] *= k; this.vel[i3 + 1] = this.vel[i3 + 1] * k - this.grav[i] * dt; this.vel[i3 + 2] *= k;
+      this.pos[i3] += this.vel[i3] * dt; this.pos[i3 + 1] += this.vel[i3 + 1] * dt; this.pos[i3 + 2] += this.vel[i3 + 2] * dt;
+      const f = this.life[i] / this.maxLife[i];
+      this.col[i3] = this.base[i3] * f; this.col[i3 + 1] = this.base[i3 + 1] * f; this.col[i3 + 2] = this.base[i3 + 2] * f;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.attributes.color.needsUpdate = true;
+  }
+  clear() { this.life.fill(0); for (let i = 0; i < this.max; i++) this.pos[i * 3 + 1] = -1000; this.col.fill(0); }
+}
+
+// ---------- Text als Sprite (Schadenszahlen, Beschriftungen) ----------
+export function textCanvas(lines, { width = 512, font = 48, color = '#fff', bg = null, stroke = '#000', align = 'center', pad = 16 } = {}) {
+  const arr = Array.isArray(lines) ? lines : [lines];
+  const lh = font * 1.25;
+  const c = document.createElement('canvas');
+  c.width = width; c.height = Math.ceil(arr.length * lh + pad * 2);
+  const g = c.getContext('2d');
+  if (bg) { g.fillStyle = bg; roundRect(g, 0, 0, c.width, c.height, 24); g.fill(); }
+  g.font = `700 ${font}px "Cinzel", Georgia, serif`;
+  g.textAlign = align; g.textBaseline = 'middle';
+  arr.forEach((ln, i) => {
+    const txt = typeof ln === 'string' ? ln : ln.t;
+    const col = typeof ln === 'string' ? color : (ln.c || color);
+    if (typeof ln !== 'string' && ln.f) g.font = `700 ${ln.f}px "Cinzel", Georgia, serif`;
+    const x = align === 'center' ? width / 2 : pad;
+    const y = pad + lh * (i + 0.5);
+    if (stroke) { g.lineWidth = font / 7; g.strokeStyle = stroke; g.strokeText(txt, x, y); }
+    g.fillStyle = col; g.fillText(txt, x, y);
+    g.font = `700 ${font}px "Cinzel", Georgia, serif`;
+  });
+  return c;
+}
+
+export function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+export function makeTextSprite(lines, opts = {}, worldHeight = 0.3) {
+  const c = textCanvas(lines, opts);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
+  const s = new THREE.Sprite(mat);
+  s.scale.set(worldHeight * c.width / c.height, worldHeight, 1);
+  s.userData.dispose = () => { tex.dispose(); mat.dispose(); };
+  return s;
+}
+
+// Schwebende Zahlen
+export class FloatingTexts {
+  constructor(scene) { this.scene = scene; this.items = []; }
+  add(text, pos, color = '#fff', size = 0.32, life = 1.0) {
+    const s = makeTextSprite(text, { width: Math.max(256, Math.ceil(String(text).length * 46 + 40)), font: 64, color, pad: 8 }, size);
+    s.position.copy(pos);
+    s.material.depthTest = false; s.renderOrder = 20;
+    this.scene.add(s);
+    this.items.push({ s, life, max: life, vy: 0.9 });
+  }
+  update(dt) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.life -= dt;
+      it.s.position.y += it.vy * dt; it.vy *= 0.96;
+      it.s.material.opacity = Math.min(1, it.life / it.max * 2);
+      if (it.life <= 0) { this.scene.remove(it.s); it.s.userData.dispose(); this.items.splice(i, 1); }
+    }
+  }
+  clear() { for (const it of this.items) { this.scene.remove(it.s); it.s.userData.dispose(); } this.items = []; }
+}
+
+// ---------- Strahlen (Blitz) & kurzlebige Meshes ----------
+const UP = new THREE.Vector3(0, 1, 0);
+const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0);
+export class Beams {
+  constructor(scene) { this.scene = scene; this.items = []; }
+  bolt(a, b, color, width = 0.035, life = 0.25, segments = 8, jag = 0.35) {
+    const pts = [a.clone()];
+    const d = b.clone().sub(a);
+    for (let i = 1; i < segments; i++) {
+      const p = a.clone().addScaledVector(d, i / segments);
+      p.x += (Math.random() - 0.5) * jag; p.y += (Math.random() - 0.5) * jag; p.z += (Math.random() - 0.5) * jag;
+      pts.push(p);
+    }
+    pts.push(b.clone());
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const g = new THREE.Group();
+    for (let i = 0; i < pts.length - 1; i++) {
+      for (const [m, w] of [[mat, width * 2.5], [core, width]]) {
+        const seg = new THREE.Mesh(beamGeo, m);
+        const dir = pts[i + 1].clone().sub(pts[i]);
+        seg.position.copy(pts[i]);
+        seg.scale.set(w, dir.length(), w);
+        seg.quaternion.setFromUnitVectors(UP, dir.normalize());
+        g.add(seg);
+      }
+    }
+    this.scene.add(g);
+    this.items.push({ g, life, max: life, mats: [mat, core] });
+  }
+  mesh(obj, life, onUpdate) { this.scene.add(obj); this.items.push({ g: obj, life, max: life, onUpdate }); }
+  update(dt) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.life -= dt;
+      const f = Math.max(0, it.life / it.max);
+      if (it.mats) for (const m of it.mats) m.opacity = f;
+      it.onUpdate?.(it.g, 1 - f, dt);
+      if (it.life <= 0) {
+        this.scene.remove(it.g);
+        it.mats?.forEach(m => m.dispose());
+        this.items.splice(i, 1);
+      }
+    }
+  }
+  clear() { for (const it of this.items) this.scene.remove(it.g); this.items = []; }
+}

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runenwächter</title>
+<meta name="claude:search" content="Runenwächter ist ein Zauber-Dungeon-Crawler in VR für die Meta Quest (WebXR), der auch im Browser mit der Maus spielbar ist. Man zeichnet Runen wie Kreis, Zickzack, V, Dreieck und Quadrat mit dem Controller in die Luft, um Feuerbälle, Blitze, Frost, Heilung und Meteore zu wirken. Man kämpft in Wellen gegen Schleime, Skelette, Geister und Golem-Bosse im Dunkelwald, einer verfallenen Burg und einer Kristallgruft, sammelt Gold und Runen und steigt Stufen auf.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0714;--ink:#f3ecff;--dim:#c4b8d6;--gold:#ffd27a;--violet:#9a6bff;--panel:rgba(16,10,28,.78)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans","Segoe UI",sans-serif;overflow:hidden}
+#stage canvas{position:fixed;inset:0;display:block;touch-action:none}
+#draw{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+h1{font:700 clamp(40px,7vw,76px)/1.02 "Cinzel",Georgia,serif;margin:0;color:var(--gold);text-shadow:0 0 30px rgba(255,180,80,.35),0 3px 0 #2a1208}
+h2{font:700 20px/1.2 "Cinzel",Georgia,serif;color:var(--gold);margin:0 0 8px}
+p{margin:0 0 12px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:700 26px "Cinzel",serif;color:var(--gold);z-index:5}
+#menu{position:fixed;inset:0;z-index:4;overflow-y:auto;background:radial-gradient(ellipse at 30% 40%,rgba(11,7,20,.35),rgba(11,7,20,.88) 70%)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,5vw,56px) 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,48px);align-items:center;min-height:100%}
+.tag{font-size:20px;color:var(--dim);max-width:34em;margin:14px 0 22px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+button{font:700 18px "Cinzel",Georgia,serif;min-height:52px;padding:0 24px;border-radius:12px;border:2px solid rgba(255,210,122,.6);background:linear-gradient(#3a2066,#22123e);color:#fff;cursor:pointer;transition:transform .1s,box-shadow .2s}
+button:hover:not(:disabled){box-shadow:0 0 24px rgba(154,107,255,.6);transform:translateY(-1px)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:linear-gradient(#ffcf6a,#d98a2a);color:#2a1208;border-color:#ffe2a0}
+button.quiet{background:transparent;border-color:rgba(196,184,214,.4);font:600 15px "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px}
+#vrmsg{font-size:15px;color:var(--dim);min-height:1.5em}
+#progress{color:var(--gold);font-weight:700;margin:16px 0 8px}
+#confirm{background:var(--panel);border:1px solid rgba(255,120,100,.5);border-radius:12px;padding:12px 14px;margin-top:8px}
+#confirm .btns{margin:8px 0 0}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.card{background:var(--panel);border:1px solid rgba(255,210,122,.22);border-radius:14px;padding:14px 16px;font-size:15.5px;color:var(--dim)}
+.card ul{margin:0;padding-left:18px}
+.card b{color:var(--ink)}
+#bookslot canvas,#deskbook canvas{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.bookcap{font-size:14px;color:var(--dim);margin-top:10px;text-align:center}
+#deskhud{position:fixed;inset:0;pointer-events:none;z-index:3}
+#pause{position:absolute;top:14px;right:14px;pointer-events:auto;min-height:44px;font-size:15px;padding:0 16px}
+#deskbook{position:absolute;left:14px;bottom:14px;width:min(380px,42vw);opacity:.92;pointer-events:none;transition:width .2s}
+#deskbook.small{width:min(190px,28vw);opacity:.75}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(10,6,20,.6);border-radius:10px;padding:6px 14px;font-size:14px;color:var(--dim);white-space:nowrap;max-width:calc(100vw - 180px);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.controls{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<canvas id="draw"></canvas>
+<div id="loading">Die Runen erwachen …</div>
+
+<div id="menu" hidden>
+  <div class="wrap">
+    <section>
+      <h1>Runenwächter</h1>
+      <p class="tag">Zeichne Runen in die Luft und entfessle Feuer, Blitz und Eis. Kämpfe dich durch Dunkelwald, Burg und Kristallgruft, sammle Beute und werde stärker.</p>
+      <div class="btns">
+        <button id="vr" class="primary">In VR spielen</button>
+        <button id="desk">Im Browser spielen</button>
+      </div>
+      <p id="vrmsg"></p>
+      <p id="progress"></p>
+      <button id="reset" class="quiet" hidden>Neu beginnen</button>
+      <div id="confirm" hidden>
+        Gesamten Fortschritt (Stufe, Gold, Runen) löschen?
+        <div class="btns"><button id="yes" class="quiet">Ja, neu beginnen</button><button id="no" class="quiet">Abbrechen</button></div>
+      </div>
+      <div class="controls">
+        <div class="card">
+          <h2>Meta Quest</h2>
+          <ul>
+            <li><b>Abzug halten</b>, Form zeichnen, loslassen = Zauber</li>
+            <li><b>Kurz tippen</b> = Arkaner Pfeil</li>
+            <li>Der Zauber fliegt, wohin der Stab zeigt</li>
+            <li><b>Linker Stick</b> laufen, <b>rechter Stick</b> drehen</li>
+            <li>Blick nach unten: Zauberbuch</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>Browser</h2>
+          <ul>
+            <li><b>Linke Maustaste</b> gedrückt halten und Form zeichnen – über dem Ziel</li>
+            <li><b>Klick</b> = Arkaner Pfeil</li>
+            <li><b>Rechte Maustaste</b> ziehen = umsehen</li>
+            <li><b>WASD</b> laufen, <b>Q/E</b> drehen, <b>1–6</b> Schnellzauber, <b>Esc</b> Pause</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div id="bookslot"><canvas id="book" width="1024" height="720" aria-label="Zauberbuch mit allen Gesten"></canvas></div>
+      <p class="bookcap">Der weiße Punkt zeigt, wo du anfängst. Richtung und Startpunkt sind beim Kreis, Dreieck und Quadrat egal.</p>
+    </section>
+  </div>
+</div>
+
+<div id="deskhud" hidden>
+  <div class="hint">Linke Maustaste: Rune zeichnen · Rechte Maustaste: umsehen · WASD laufen · B Zauberbuch</div>
+  <button id="pause" class="quiet">Pause (Esc)</button>
+  <div id="deskbook"></div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
