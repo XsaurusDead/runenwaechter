@@ -1,6 +1,7 @@
 # Runenwächter 2 – Spielkonzept
 
-Stand: Neuaufbau, Phase 0 (Assets und Stilprobe) abgeschlossen. Dieses Dokument ist die verbindliche Vorlage für den Bau.
+Stand: Phase 1 ist als Vorschau spielbar (`v2/`): Ebene 1 solo mit einem Stab, Einrasten-Zaubern, Armschiene, Tränken,
+Schlüssel-Boss und Tor. Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
 Die bisherige Version bleibt unter der Hauptadresse spielbar, bis Version 2 sie ablöst. Version 2 entsteht im Ordner `v2/`
 und ist dann unter `https://xsaurusdead.github.io/runenwaechter/v2/` testbar.
 
@@ -198,7 +199,23 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
 | 0 | Assets, Blender-Pipeline, Stilprobe, dieses Konzept | erledigt |
-| 1 | Neues Grundgerüst in `v2/`: ein Stab, Einrasten-Zaubern, Mana/Ausdauer/Sprint, Handrücken-Anzeige, Zauberliste auf Knopf, Tränke; Ebene 1 komplett (Häuser, Laternen, Tiere, Gegner, Schlüssel-Boss, Tor); optimiert für die Quest | solo spielbare Ebene 1 |
+| 1 | Neues Grundgerüst in `v2/`: ein Stab, Einrasten-Zaubern, Mana/Ausdauer/Sprint, Handrücken-Anzeige, Zauberliste auf Knopf, Tränke; Ebene 1 komplett (Häuser, Laternen, Tiere, Gegner, Schlüssel-Boss, Tor); optimiert für die Quest | erledigt als Vorschau; Test auf echter Quest steht aus |
 | 2 | Hub-Schloss (Bibliothek, Globus, Laden, Zimmer), 5 Charaktere mit Kostümen, alle 30 Zauber mit Seltenheiten und Tausch, Münzen, Erfolge, Freischaltungen | kompletter Spielkreislauf |
 | 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer, 4 Schwierigkeiten | alle 3 Ebenen |
 | 4 | Koop für 4 (Schloss als Lobby, eigene Zimmer), Feinschliff, Leistung auf der Quest, Ablösung der alten Version | Version 2 ersetzt Version 1 |
+
+## 11. Stand von Phase 1 (Vorschau)
+
+Enthalten: 3 Start-Charaktere mit je 2 Basiszaubern, 10 der 30 findbaren Zauber in allen 4 Seltenheiten mit
+Legendär-Effekten, Slot-Tausch beim fünften Zauber, 5 Gegnerarten (Wolf, Riesenspinne, Riesenwespe, Giftnatter,
+Kellerratte), friedliches Wild (Hirsch, Reh, Fuchs, Frosch), Boss „Grumak der Schlüsselträger“, 6 Truhen und ein
+Zauber-Altar, Münzen im Profil, Grafikstufen Hoch/Mittel/Niedrig.
+
+Bewusst noch nicht enthalten (folgt laut Phasenplan): Hub-Schloss, Laden, Zimmer, Kostüme, Erfolge, die übrigen
+20 Zauber, Nebel-Timer, Schwierigkeitsgrade, Ebene 2 und 3, Koop.
+
+Auf dem Gerät zu prüfen: Lage der Armschiene am linken Handrücken (`BRACER_POSE` in `v2/js/rig.js`), Haltung des
+Stabs, Bildrate je Grafikstufe, Griffweiten beim Trank.
+
+Gemessen im Browser pro Auge: 115 bis 198 Zeichenaufrufe und 200.000 bis 305.000 übergebene Dreiecke (davon wird
+ein Teil per Shader ausgeblendet). Start der Messreihe waren 510 bis 600 Aufrufe und bis zu 665.000 Dreiecke.

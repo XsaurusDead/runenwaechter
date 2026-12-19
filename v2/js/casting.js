@@ -1,0 +1,134 @@
+// Zaubern mit Einrasten: Abzug halten und Rune zeichnen -> erkannt = eingerastet -> zielen -> loslassen wirkt.
+import * as THREE from 'three';
+import { GLOW } from './fx.js';
+import { matchRunes, RUNES } from './runes.js';
+import { SPELLS } from './spells.js';
+import { sfx } from './audio.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const LOCK_SCORE = 0.8, LOCK_MARGIN = 0.03;
+
+export class Casting {
+  constructor(game) {
+    this.g = game; this.rig = game.rig;
+    this.state = 'idle'; // idle | draw | locked
+    this.pts3 = []; this.pts2 = []; this.len = 0; this.still = 0; this.evalT = 0; this.locked = null; this.guess = null;
+    this.q0 = new THREE.Quaternion();
+    // Leuchtspur der Zeichnung (im Raum des Spielers, damit sie beim Laufen mitkommt)
+    const max = 700; this.max = max; this.pos = new Float32Array(max * 3); this.n = 0;
+    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setDrawRange(0, 0);
+    this.mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.03, map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    this.trail = new THREE.Points(this.geo, this.mat); this.trail.frustumCulled = false; this.rig.dolly.add(this.trail);
+    this.fade = 0;
+    // Ziellinie und Zielpunkt
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    this.beam.visible = false; game.scene.add(this.beam);
+    this.dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false })); this.dot.scale.setScalar(0.5); this.dot.visible = false; game.scene.add(this.dot);
+    // Browser: Zeichnung als 2D-Linie
+    this.cv = document.getElementById('draw'); this.c2 = this.cv?.getContext('2d');
+  }
+
+  begin() {
+    if (this.state !== 'idle' || !this.g.canCast()) return;
+    this.state = 'draw'; this.pts3 = []; this.pts2 = []; this.len = 0; this.still = 0; this.evalT = 0; this.locked = null; this.guess = null; this.t = 0;
+    const qd = this.rig.dolly.getWorldQuaternion(new THREE.Quaternion()).invert();
+    this.q0.copy(this.rig.camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(qd);
+    this.right = V(1, 0, 0).applyQuaternion(this.q0); this.up = V(0, 1, 0).applyQuaternion(this.q0);
+    this.n = 0; this.geo.setDrawRange(0, 0); this.mat.color.set(0xffffff); this.mat.opacity = 1; this.fade = 0;
+    this.rig.pulse('right', 0.15, 30); sfx('draw');
+  }
+
+  // Loslassen: eingerastet -> wirken, sonst verpufft
+  end() {
+    if (this.state === 'locked') { const L = this.locked; this.reset(); this.g.cast(L.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
+    if (this.state !== 'draw') return;
+    // Letzter Versuch beim Loslassen (wer nicht stillhält, bekommt trotzdem seinen Zauber, wenn die Rune klar ist)
+    const m = this.evaluate(true);
+    if (m) { this.reset(); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
+    const big = this.rig.mode === 'vr' ? this.len > 0.12 : this.len > 40;
+    if (big) { sfx('fizzle'); this.g.fx.emit(this.rig.tip, 14, 0x777777, { speed: 1, life: 0.5 }); this.g.floatText('?', '#bbbbbb'); }
+    this.reset();
+  }
+  cancel() { if (this.state !== 'idle') { this.reset(); sfx('fizzle'); } }
+  reset() { this.state = 'idle'; this.locked = null; this.fade = 0.5; this.beam.visible = false; this.dot.visible = false; this.rig.wandGlow.scale.setScalar(0.1); this.rig.wandGlow.material.color.set(0xb48cff); this.drawMouse(null); }
+
+  evaluate(final) {
+    const eq = this.g.equipped().filter(e => e);
+    const minLen = this.rig.mode === 'vr' ? 0.14 : 45;
+    if (this.len < minLen || this.pts2.length < 4) return null;
+    const ids = [...new Set(eq.map(e => SPELLS[e.id].rune))];
+    const res = matchRunes(this.pts2, ids);
+    this.guess = res;
+    if (!res.id || res.score < LOCK_SCORE || res.margin < LOCK_MARGIN) return null;
+    const rune = RUNES[res.id];
+    const ready = final || (rune.closed && res.closed && res.score > 0.84) || this.still > (rune.line != null ? 0.12 : 0.15);
+    if (!ready) return null;
+    const entry = eq.find(e => SPELLS[e.id].rune === res.id);
+    return { entry, res };
+  }
+
+  update(dt) {
+    const rig = this.rig, vr = rig.mode === 'vr';
+    if (this.fade > 0) { this.fade -= dt; this.mat.opacity = Math.max(0, this.fade / 0.5); if (this.fade <= 0) { this.n = 0; this.geo.setDrawRange(0, 0); } }
+    if (this.state === 'draw') {
+      this.t += dt;
+      // Punkt aufnehmen
+      let moved = 0;
+      if (vr) {
+        const p = rig.dolly.worldToLocal(rig.tip.clone()), last = this.pts3[this.pts3.length - 1];
+        moved = last ? last.distanceTo(p) : 1;
+        if (!last || moved > 0.004) {
+          if (last) this.len += moved;
+          this.pts3.push(p); this.pts2.push({ x: p.dot(this.right), y: p.dot(this.up) });
+          if (this.n < this.max) { this.pos.set([p.x, p.y, p.z], this.n * 3); this.n++; this.geo.setDrawRange(0, this.n); this.geo.attributes.position.needsUpdate = true; }
+          if (this.pts3.length % 6 === 0) rig.pulse('right', 0.05, 10);
+        }
+        this.still = moved / Math.max(dt, 1e-4) < 0.3 ? this.still + dt : 0;
+      } else {
+        const m = rig.mouse, last = this.pts2[this.pts2.length - 1];
+        moved = last ? Math.hypot(m.x - last.x, -m.y - last.y) : 99;
+        if (!last || moved > 2) { if (last) this.len += moved; this.pts2.push({ x: m.x, y: -m.y }); this.still = 0; this.drawMouse(this.pts2, '#ffffff'); } else this.still += dt;
+      }
+      rig.wandGlow.scale.setScalar(0.16 + Math.sin(this.t * 30) * 0.02);
+      if (vr && Math.random() < 0.5) this.g.fx.emit(rig.tip, 1, 0xd0c0ff, { speed: 0.2, life: 0.4 });
+      this.evalT -= dt;
+      if (this.evalT <= 0) {
+        this.evalT = 0.05;
+        const m = this.evaluate(false);
+        if (m) this.lock(m);
+      }
+    } else if (this.state === 'locked') {
+      // Zielen: Linie vom Stab bis zum Auftreffpunkt
+      const o = rig.tip, d = rig.aimDir, H = this.g.layout.heightAt;
+      let t = 0.5; for (; t < 45; t += 0.6) if (o.y + d.y * t < H(o.x + d.x * t, o.z + d.z * t) + 0.05) break;
+      const hit = this.g.aimAssist(o, d, t);
+      const end = hit || o.clone().addScaledVector(d, t);
+      const dir = end.clone().sub(o), len = dir.length();
+      this.beam.position.copy(o); this.beam.scale.set(1, len, 1); this.beam.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
+      this.dot.position.copy(end); this.dot.scale.setScalar(0.25 + len * 0.02 + Math.sin(performance.now() / 90) * 0.04);
+      rig.wandGlow.scale.setScalar(0.26 + Math.sin(performance.now() / 60) * 0.03);
+      if (!this.g.canCast()) this.reset();
+    }
+  }
+
+  lock(m) {
+    const sp = SPELLS[m.entry.id];
+    const why = this.g.blocked(m.entry);
+    if (why) { this.g.floatText(why, '#ffb060'); sfx('locked'); this.reset(); return; }
+    this.state = 'locked'; this.locked = m;
+    this.mat.color.set(sp.color); this.beam.material.color.set(sp.color); this.dot.material.color.set(sp.color); this.beam.visible = true; this.dot.visible = true;
+    this.rig.wandGlow.material.color.set(sp.color);
+    this.rig.pulse('right', 0.7, 60); sfx('lock');
+    this.g.fx.emit(this.rig.tip, 20, sp.color, { speed: 1.4, life: 0.4 });
+    this.g.floatText(sp.name, '#' + new THREE.Color(sp.color).getHexString());
+    if (this.rig.mode !== 'vr') this.drawMouse(this.pts2, '#' + new THREE.Color(sp.color).getHexString());
+  }
+
+  drawMouse(pts, color) {
+    const c = this.c2; if (!c) return;
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight);
+    if (!pts || pts.length < 2) return;
+    c.lineCap = c.lineJoin = 'round';
+    for (const [w, col] of [[14, 'rgba(160,100,255,0.3)'], [5, color], [2, '#ffffff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, -p.y) : c.moveTo(p.x, -p.y)); c.stroke(); }
+  }
+}

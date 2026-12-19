@@ -51,6 +51,26 @@ for item in man['items']:
     if len(meshes) > 1: bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
     obj.name = name; obj.data.name = name
+    if item.get('decimate'):
+        # Blätter stark, Stamm und Rest nur leicht vereinfachen (sonst zerfranst der Stamm)
+        dec = item['decimate']
+        bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active = obj
+        if len(obj.material_slots) > 1:
+            bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
+        pieces = list(bpy.context.selected_objects)
+        for pc in pieces:
+            mname = pc.material_slots[0].material.name if pc.material_slots and pc.material_slots[0].material else ''
+            leafy = any(k in mname for k in ('Leaves', 'Leaf', 'Flowers', 'Grass'))
+            ratio = dec if (leafy or len(pieces) == 1) else item.get('trunk', 0.3)
+            bpy.context.view_layer.objects.active = pc
+            mod = pc.modifiers.new('dec', 'DECIMATE'); mod.ratio = ratio; mod.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier='dec')
+        bpy.ops.object.select_all(action='DESELECT')
+        for pc in pieces: pc.select_set(True)
+        bpy.context.view_layer.objects.active = pieces[0]
+        if len(pieces) > 1: bpy.ops.object.join()
+        obj = bpy.context.view_layer.objects.active
+        obj.name = name; obj.data.name = name
     for o in new:
         try:
             if o != obj and o.name in bpy.data.objects and o.type != 'MESH': bpy.data.objects.remove(o)
@@ -81,7 +101,8 @@ for m in bpy.data.materials:
     if bsdf:
         for inp in ('Metallic',):
             if not bsdf.inputs[inp].is_linked: bsdf.inputs[inp].default_value = 0.0
-        if not bsdf.inputs['Roughness'].is_linked: bsdf.inputs['Roughness'].default_value = max(0.7, bsdf.inputs['Roughness'].default_value)
+        for l in list(bsdf.inputs['Roughness'].links): nt.links.remove(l)
+        bsdf.inputs['Roughness'].default_value = 0.9
         # ungenutzte Bildknoten entfernen
         used = set()
         def walk(node):
@@ -92,10 +113,14 @@ for m in bpy.data.materials:
         if out: walk(out)
         for n in list(nt.nodes):
             if n.type == 'TEX_IMAGE' and n not in used: nt.nodes.remove(n)
+TEXSIZE = man.get('texsize', {})
 for img in list(bpy.data.images):
     if img.users == 0: bpy.data.images.remove(img); continue
-    if img.size[0] > MAXTEX or img.size[1] > MAXTEX:
-        s = MAXTEX / max(img.size[0], img.size[1])
+    lim = MAXTEX
+    for k, v in TEXSIZE.items():
+        if k.lower() in img.name.lower(): lim = v
+    if img.size[0] > lim or img.size[1] > lim:
+        s = lim / max(img.size[0], img.size[1])
         img.scale(max(1, int(img.size[0] * s)), max(1, int(img.size[1] * s)))
 
 # Animationen filtern

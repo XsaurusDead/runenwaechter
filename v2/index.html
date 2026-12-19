@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runenwächter 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3ecff;--dim:#d0c6de;--gold:#ffd27a;--panel:rgba(16,10,28,.78)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#0b0714;color:var(--ink);font:17px/1.5 "Alegreya Sans","Segoe UI",sans-serif;overflow:hidden}
+#stage canvas{position:fixed;inset:0;display:block;touch-action:none}
+#draw{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b0714;font:700 24px "Cinzel",Georgia,serif;color:var(--gold);z-index:6;text-align:center;padding:20px}
+#menu{position:fixed;inset:0;z-index:4;overflow-y:auto;background:linear-gradient(90deg,rgba(11,7,20,.86),rgba(11,7,20,.55) 55%,rgba(11,7,20,.1))}
+.wrap{max-width:760px;padding:clamp(20px,5vw,56px) clamp(18px,5vw,56px) 40px}
+h1{font:700 clamp(40px,7vw,72px)/1.02 "Cinzel",Georgia,serif;margin:0;color:var(--gold);text-shadow:0 0 30px rgba(255,180,80,.35),0 3px 0 #2a1208}
+h1 small{font-size:.42em;color:#fff;opacity:.85;margin-left:.3em}
+h2{font:700 20px/1.2 "Cinzel",Georgia,serif;color:var(--gold);margin:22px 0 8px}
+p{margin:0 0 12px}
+.tag{font-size:19px;color:var(--dim);margin:12px 0 6px;max-width:34em}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 8px}
+button{font:700 18px "Cinzel",Georgia,serif;min-height:52px;padding:0 22px;border-radius:12px;border:2px solid rgba(255,210,122,.6);background:linear-gradient(#3a2066,#22123e);color:#fff;cursor:pointer}
+button:hover:not(:disabled){box-shadow:0 0 24px rgba(154,107,255,.6)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:linear-gradient(#ffcf6a,#d98a2a);color:#2a1208;border-color:#ffe2a0}
+button.quiet{background:rgba(10,6,20,.6);border-color:rgba(196,184,214,.4);font:600 15px "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px}
+#chars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+button.char{display:block;text-align:left;font:500 15px/1.35 "Alegreya Sans",sans-serif;padding:12px 14px;min-height:0;background:var(--panel);border:2px solid rgba(255,255,255,.18);border-left:8px solid var(--c)}
+button.char strong{display:block;font:700 18px "Cinzel",Georgia,serif;color:#fff;margin-bottom:4px}
+button.char span{color:var(--dim)}
+button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0 0 18px rgba(255,210,122,.35)}
+#quality button.sel{border-color:var(--gold);color:var(--gold)}
+#vrmsg,#coins{font-size:15px;color:var(--dim)}
+#coins{color:var(--gold);font-weight:700}
+.card{background:var(--panel);border:1px solid rgba(255,210,122,.22);border-radius:14px;padding:14px 16px;font-size:15.5px;color:var(--dim);margin-top:10px}
+.card ul{margin:0;padding-left:18px}.card b{color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#deskhud{position:fixed;inset:0;pointer-events:none;z-index:3}
+#pausebtn{position:absolute;top:14px;right:14px;pointer-events:auto}
+.hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(10,6,20,.6);border-radius:10px;padding:5px 14px;font-size:14px;color:var(--dim);white-space:nowrap;max-width:calc(100vw - 40px);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){#chars,.cols{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<canvas id="draw"></canvas>
+<div id="loading"><span id="loadtext">Lade …</span></div>
+
+<div id="menu" hidden>
+  <div class="wrap">
+    <h1>Runenwächter <small>2 · Vorschau</small></h1>
+    <p class="tag">Ebene 1: das offene Grasland. Finde den Schlüssel, den der Ork im Lager bewacht, und öffne das Dungeon-Tor bei der Turmruine.</p>
+    <h2>Wähle deinen Magier</h2>
+    <div id="chars"></div>
+    <div class="btns">
+      <button id="vr" class="primary">In VR spielen</button>
+      <button id="desk">Im Browser testen</button>
+    </div>
+    <p id="vrmsg"></p>
+    <p id="coins"></p>
+    <div id="quality" class="btns" style="align-items:center;margin-top:0">
+      <span style="color:var(--dim);font-size:15px">Grafik (lädt neu):</span>
+      <button class="quiet" data-q="hoch">Hoch</button><button class="quiet" data-q="mittel">Mittel</button><button class="quiet" data-q="niedrig">Niedrig</button>
+    </div>
+    <div class="cols">
+      <div class="card"><b>Meta Quest</b>
+        <ul>
+          <li><b>Abzug rechts halten</b> und Rune zeichnen</li>
+          <li>Rastet sie ein, <b>zielen und loslassen</b></li>
+          <li>Linker Stick laufen, <b>eindrücken = Sprint</b></li>
+          <li><b>Y</b>: Zauberliste · <b>X</b>: Pause</li>
+          <li>Linker Handrücken: Leben, Ausdauer, Mana</li>
+          <li>Trank: links vom Gürtel greifen, rechts Korken ziehen, zum Mund kippen</li>
+        </ul>
+      </div>
+      <div class="card"><b>Browser</b>
+        <ul>
+          <li><b>Linke Maustaste</b> halten und Rune zeichnen, kurz stillhalten, zielen, loslassen</li>
+          <li><b>WASD</b> laufen, <b>Umschalt</b> Sprint, <b>Q/E</b> oder rechte Maustaste drehen</li>
+          <li><b>Tab</b> Zauberliste · <b>H</b> Trank · <b>1–6</b> Schnellzauber · <b>Esc</b> Pause</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="deskhud" hidden>
+  <div class="hint">Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank</div>
+  <button id="pausebtn" class="quiet">Pause (Esc)</button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

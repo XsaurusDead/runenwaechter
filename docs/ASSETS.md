@@ -20,8 +20,20 @@ Quaternius: https://quaternius.com · KayKit: https://www.kaylousberg.com
 
 ## Selbst gebaut (Blender)
 
+Fertig (`tools/assets/custom.py` → `v2/assets/custom.glb`): drei Zauberstäbe, Trankflasche mit Korken, Armschiene,
+Zauberrolle, Laternenpfahl.
+
 Folgt in den Bauphasen: Minen-Bausatz (Stollen, Stützbalken, Gleise, Lore, Kohleflöz, Einsturz), Globus der
-Bibliothek, Lavafälle und Lavahalle, Zauberhüte und Umhänge, Trankflasche mit Korken, Zauberstäbe und Anhänger.
+Bibliothek, Lavafälle und Lavahalle, Zauberhüte und Umhänge, Stabanhänger.
+
+## Werkzeuge
+
+| Skript | Zweck |
+|---|---|
+| `fetch_assets.sh` | lädt die Rohpakete |
+| `stage1_manifest.py` + `kit.py` | baut `v2/assets/stage1.glb` (Auswahl, Vereinfachung, WebP-Texturen) |
+| `creature.py` | vereinfacht animierte Kreaturen |
+| `custom.py` | baut die eigenen Modelle |
 
 ## Bekannte Lücken
 

@@ -3,7 +3,9 @@
 Ein Zauber-Roguelike in VR für die **Meta Quest** (WebXR). Ihr spielt **allein oder online mit bis zu 4 Spielern**, und im Browser geht es auch mit der Maus.
 Ihr zeichnet Runen mit dem Controller in die Luft, wirkt damit Zauber und kämpft euch durch offene Stages voller Kreaturen aus alten Sagen.
 
-**Spielen:** https://xsaurusdead.github.io/runenwaechter/
+**Spielen (Version 1):** https://xsaurusdead.github.io/runenwaechter/
+
+**Vorschau auf Version 2** (Neuaufbau, Ebene 1 solo): https://xsaurusdead.github.io/runenwaechter/v2/ – Konzept in [docs/DESIGN.md](docs/DESIGN.md), Asset-Quellen in [docs/ASSETS.md](docs/ASSETS.md).
 
 ## Mit Freunden spielen
 
