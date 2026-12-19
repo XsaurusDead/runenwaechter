@@ -1,0 +1,204 @@
+# Runenwächter 2 – Spielkonzept
+
+Stand: Neuaufbau, Phase 0 (Assets und Stilprobe) abgeschlossen. Dieses Dokument ist die verbindliche Vorlage für den Bau.
+Die bisherige Version bleibt unter der Hauptadresse spielbar, bis Version 2 sie ablöst. Version 2 entsteht im Ordner `v2/`
+und ist dann unter `https://xsaurusdead.github.io/runenwaechter/v2/` testbar.
+
+## 1. Was bleibt, was neu ist
+
+Bleibt: VR für die Meta Quest im Browser (WebXR), Zaubern durch Zeichnen, Koop für bis zu 4 Spieler mit Lobby-Code,
+magische Kreaturen, Spielbarkeit im Browser mit Maus und Tastatur zum Testen.
+
+Neu: Hub-Schloss mit Bibliothek, Laden und eigenem Zimmer; feste Welten statt Zufallsstages; Charaktere mit eigenen
+Basiszaubern; 30 findbare Zauber in 4 Seltenheiten; Erfolge und Freischaltungen; nur ein Zauberstab (rechts);
+Ausdauer und Sprint; Tränke zum Aufschrauben; Anzeige auf dem linken Handrücken; Nebel nach 15 Minuten.
+
+## 2. Stil und Technik
+
+- **Stil:** stilisierte Fantasy mit bemalten Texturen (siehe `docs/stilprobe/`). Der Look von „Hogwarts Legacy“ ist
+  fotorealistisch und für einen Konsolen-Grafikchip gebaut. Im Quest-Browser ist das nicht erreichbar. Das Ziel ist
+  deshalb dieselbe Stimmung (Fachwerk, Laternenlicht, Schlossbibliothek) in einem einheitlichen, gemalten Stil.
+- **Assets:** frei nutzbare CC0-Pakete von Quaternius (Dorf, Natur, Requisiten, Ruinen, Tiere, Monster) und
+  KayKit (Skelette, Möbel). Quellen und Lizenzen stehen in `docs/ASSETS.md`. Was fehlt (Minen-Bausatz mit Stützbalken,
+  Gleisen und Loren, Globus, Lavafälle, Zauberhüte, Trankflasche mit Korken, Zauberstäbe), wird in Blender gebaut.
+- **Pipeline:** `tools/assets/` wandelt die Rohpakete mit Blender in kompakte GLB-Dateien um (Texturen verkleinert,
+  Materialien zusammengelegt). Für die Quest kommen dazu: vereinfachte Fern-Modelle, Instanzierung, zusammengefasste
+  Geometrie, einmalig berechnete Schatten.
+- **Leistungsziel Quest 3:** 72 Bilder pro Sekunde, höchstens rund 150 Zeichenaufrufe und 250.000 Dreiecke pro Auge.
+  Die Stilprobe braucht noch 1.100 bis 2.000 Aufrufe und bis zu 1,1 Mio. Dreiecke; das Optimieren ist Teil von Phase 1.
+- **Architektur:** wie bisher simuliert der Host die Welt, alle anderen zeigen sie an. So bleibt Koop von Anfang an möglich.
+
+## 3. Kernmechanik
+
+### Zaubern mit Einrasten
+1. Abzug (rechts) halten und die Rune des Zaubers in die Luft zeichnen.
+2. Das Spiel vergleicht laufend mit den Runen der **ausgerüsteten** Zauber (2 Basiszauber + bis zu 4 Slots).
+3. Wird eine Rune erkannt, **rastet sie ein**: Ton, Vibration, der Stab leuchtet in der Zauberfarbe, eine Ziellinie erscheint.
+4. Jetzt zielen. **Loslassen wirkt den Zauber.** Loslassen ohne Einrasten verpufft ohne Manakosten.
+5. Jeder Zauber hat Manakosten und eine eigene Abklingzeit.
+
+Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 40 verschiedenen Zeichen zuverlässig.
+
+### Werte
+- **Leben** 100. **Mana** 100, Regeneration 4 pro Sekunde (bisher 10), nach einem Zauber 1 Sekunde Pause.
+- **Ausdauer** 100. Sprint (linken Stick eindrücken, im Browser Umschalt) kostet 20 pro Sekunde, Regeneration 12 pro
+  Sekunde nach 1 Sekunde Pause. Sprint: 1,7-faches Tempo.
+- **Ein Zauberstab** in der rechten Hand. Die linke Hand greift (Tränke, Truhen, Türen) und trägt die Anzeige.
+
+### Anzeigen
+- **Linker Handrücken:** Leben, Ausdauer und Mana als drei schmale Balken, sichtbar, wenn man auf die Hand schaut.
+- **Zauberliste:** erscheint nur auf Knopfdruck (Y-Taste links, im Browser Tab) als schwebendes Buch mit Runen,
+  Abklingzeiten und Seltenheit. Sonst ist das Sichtfeld frei.
+- Abklingzeiten der Slots zusätzlich klein am Stab (leuchtende Ringe).
+
+### Heiltränke
+Seltene Beute von Gegnern und aus Häusern. Man trägt bis zu 3 am Gürtel. Trinken: Flasche mit links greifen,
+mit rechts den Korken greifen und abdrehen oder abziehen, dann die Flasche zum Mund kippen. Heilt 40 Leben über
+2 Sekunden. Im Browser: Taste H.
+
+## 4. Charaktere
+
+Jeder Charakter hat 2 eigene Basiszauber (immer verfügbar, kein Slot) und 4 Kostüme (1 Start, 3 über Erfolge).
+
+| Charakter | Element | Basiszauber 1 | Basiszauber 2 | Verfügbar |
+|---|---|---|---|---|
+| Aldric, Feuermagier | Feuer | Glutpfeil (schneller Schuss) | Flammenwoge (kurzer Kegel) | Start |
+| Yselda, Frosthexe | Eis | Eissplitter (3er-Fächer, verlangsamt) | Frostschild (blockt 3 s Geschosse) | Start |
+| Mirela, Sturmruferin | Sturm | Funkenschlag (springt auf 2 Ziele) | Windstoß (stößt Gegner zurück) | Start |
+| Thorn, Hainwächter | Natur | Dornenwurf (Gift über Zeit) | Heilende Blüte (heilt Gruppe im Umkreis) | Erfolg „Lebensretter I“ |
+| Nyx, Schattenweberin | Schatten | Schattenklinge (Lebensraub) | Nachtschleier (kurz unsichtbar) | Erfolg „Höllenbezwinger: Mittel“ |
+
+## 5. Die 30 findbaren Zauber
+
+Ein Zauber kann in Runs nur auftauchen, wenn er im Zauberladen freigeschaltet wurde. Jeder Zauber hat 4 Seltenheiten:
+
+| Seltenheit | Farbe | Schaden | Abklingzeit | Ladenpreis | Besonderheit |
+|---|---|---|---|---|---|
+| Gewöhnlich | Grau | 100 % | 100 % | 150 Münzen | – |
+| Selten | Blau | 125 % | 90 % | 400 | – |
+| Episch | Lila | 155 % | 80 % | 900 | – |
+| Legendär | Gold | 190 % | 70 % | 2.000 | Spezialeffekt (siehe Tabelle) |
+
+Man trägt 4 Slots. Findet man einen fünften Zauber, wählt man, welchen man tauscht (oder lässt ihn liegen).
+
+| # | Zauber | Element | Wirkung | Rune | Legendär-Effekt |
+|---|---|---|---|---|---|
+| 1 | Feuerball | Feuer | Geschoss mit Explosion | Kreis | zerspringt in 3 Splitterbälle |
+| 2 | Meteor | Feuer | großer Einschlag am Zielort | Quadrat | 3 Nachmeteore |
+| 3 | Flammenwand | Feuer | brennende Linie, 6 s | Welle | Wand wandert vorwärts |
+| 4 | Glutregen | Feuer | 5 Brandgeschosse im Bogen | Krone | hinterlässt Brandflächen |
+| 5 | Phönixfunke | Feuer | zielsuchender Funke | Haken | springt bei Kill auf neues Ziel |
+| 6 | Drachenatem | Feuer | gehaltener Feuerkegel, 2 s | Spirale | Brand greift auf Nachbarn über |
+| 7 | Eislanze | Eis | durchbohrendes Geschoss | Pfeil nach oben | friert erstes Ziel 2 s ein |
+| 8 | Frostnova | Eis | Ring um dich, verlangsamt | Raute | Gegner zerspringen in Splitter |
+| 9 | Blizzard | Eis | Sturmzone am Zielort, 5 s | Sechseck | doppelte Fläche |
+| 10 | Eiswall | Eis | Barriere, 6 s | Torbogen | explodiert am Ende |
+| 11 | Gletscherspeer | Eis | schwerer Einzeltreffer | Dreieck | doppelter Schaden an Verlangsamten |
+| 12 | Kettenblitz | Sturm | springt auf 3 Gegner | Zickzack | +3 Sprünge |
+| 13 | Donnerschlag | Sturm | Blitz vom Himmel | N-Blitz | betäubt 1,5 s |
+| 14 | Kugelblitz | Sturm | langsame Kugel, zappt Umgebung | Acht | zwei Kugeln |
+| 15 | Windklinge | Sturm | breite, durchschneidende Sichel | Halbmond | kehrt wie ein Bumerang zurück |
+| 16 | Sturmfront | Sturm | Druckwelle im Kegel | W | zieht Gegner danach zusammen |
+| 17 | Dornenranken | Natur | fesselt am Zielort, 3 s | S-Kurve | greift auf Nachbarn über |
+| 18 | Giftwolke | Natur | Giftzone, 6 s | Tropfen | Tote hinterlassen neue Wolke |
+| 19 | Heilquell | Natur | Heilzone für die Gruppe, 5 s | Herz | belebt Gefallene in der Zone |
+| 20 | Schwarmruf | Natur | 4 zielsuchende Glühkäfer | Blatt | 8 Käfer, markieren Ziele |
+| 21 | Steinhaut | Natur | 50 % weniger Schaden, 6 s | Haus | wirft Nahkampfschaden zurück |
+| 22 | Schattenpfeil | Schatten | Geschoss mit Lebensraub | V | durchbohrt, heilt pro Treffer |
+| 23 | Seelenernte | Schatten | Explosion, Kills geben Mana | Sanduhr | Kills lassen Heilseelen fallen |
+| 24 | Schattenschritt | Schatten | Teleport bis 12 m | Ecke | hinterlässt explodierendes Abbild |
+| 25 | Fluch der Schwäche | Schatten | Ziel nimmt 40 % mehr Schaden, 8 s | Auge | springt bei Tod über |
+| 26 | Arkane Salve | Arkan | 5 Pfeile im Fächer | Stern | 9 Pfeile |
+| 27 | Arkaner Strahl | Arkan | gehaltener Strahl, 2,5 s | Angelhaken | teilt sich auf 2 Ziele |
+| 28 | Zeitblase | Arkan | Gegner und Geschosse 70 % langsamer | Kelch | eigene Abklingzeiten laufen doppelt so schnell |
+| 29 | Runenfalle | Arkan | Falle, explodiert bei Kontakt | Schleife | 3 Fallen |
+| 30 | Arkanes Geschütz | Arkan | Kristallturm, schießt 10 s | Omega | zwei Türme |
+
+Die Runen der Basiszauber sind einfache Striche und Winkel (senkrecht, waagerecht, diagonal, Dach, Winkel),
+damit der Standardangriff schnell geht. Genaue Formen werden beim Bau gegen die Erkennung getestet.
+
+## 6. Hub: das Magierschloss
+
+- **Bibliothek (Zentrum):** runde Halle mit Bücherregalen, Kronleuchtern und einem großen **Globus**.
+  Am Globus wählt der Host Ebene (1 bis 3, nacheinander freigespielt) und Schwierigkeit und startet den Run.
+- **Zauberladen:** Seitenflügel mit Händler. Hier schaltet man mit Münzen Zauber und ihre Seltenheiten frei.
+- **Eigenes Zimmer:** Jeder Spieler hat eine Tür zu seinem Zimmer (Vorbild: Kammern in „Dungeons of Eternity“).
+  Darin: Spiegel und Kleiderschrank (Charakter, Kostüm), Stabständer (Zauberstab, Anhänger), Lesepult (Start-Zauber
+  für die Slots aus dem freigeschalteten Vorrat), Trophäenwand (Erfolge und Fortschritt).
+- Im Koop ist das Schloss die Lobby: Alle laufen frei herum, bis der Host am Globus startet.
+
+## 7. Die Ebenen
+
+Jede Ebene ist fest gebaut (kein Zufallslayout), mit zufällig verteilten Gegnergruppen und Beute.
+
+### Ebene 1: Offenes Grasland
+Blauer Himmel, Wolken, grüne Wiesen, Vögel und Wild, Bäume in vielen Arten, Wege mit Laternen, verlassene
+Häuser zum Plündern (Truhen, Tränke, Zauber). Ziel: das **Dungeon-Tor** finden (Turmruine als weithin sichtbare
+Landmarke) und den **Schlüssel** holen, den ein Boss in seinem Lager bewacht. Mit dem Schlüssel öffnet sich das Tor.
+
+### Ebene 2: Die verlassene Kohlemine
+Dunkel, graublau-grünes Licht, Stützbalken, Gleise, Loren, Kohleflöze, eingestürzte und verfallene Gänge.
+Aufgebaut als **Irrgarten** mit einem richtigen Weg und mehreren Sackgassen (in denen Beute liegt). Ziel: den
+**Wächter** finden, der das Portal zu Ebene 3 bewacht.
+
+### Ebene 3: Der Höllenschlund
+Eine einzige große Halle über Lava, an den Außenwänden rundum **Lavafälle**. Hier wartet der **Endboss**.
+
+## 8. Run-Regeln
+
+- **Zeit:** 15 Minuten pro Ebene. Danach zieht langsam ein **Nebel** vom Rand her zusammen und drückt alle in
+  Richtung Boss. Im Nebel nimmt man laufend Schaden.
+- **Tod:** Am Boden liegende Spieler werden von Mitspielern wiederbelebt. Liegen alle, endet der Run.
+- **Belohnung:** Münzen für jede abgeschlossene Ebene, mehr auf höherer Schwierigkeit. Gefundene Zauber gelten nur
+  für den Run.
+
+| Schwierigkeit | Gegner-Leben | Gegner-Schaden | Spawnrate | Münzen | Beute |
+|---|---|---|---|---|---|
+| Leicht | 75 % | 70 % | 80 % | ×1 | meist gewöhnlich |
+| Mittel | 100 % | 100 % | 100 % | ×1,5 | öfter selten |
+| Schwer | 150 % | 140 % | 130 % | ×2,2 | öfter episch |
+| Experte | 220 % | 190 % | 160 % | ×3,5 | beste Chance auf legendär |
+
+## 9. Erfolge und Freischaltungen
+
+Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern gesperrt. Mehrstufige Erfolge sind
+**ein** Eintrag, der sich erweitert (z. B. Kreaturenjäger 100 → 500 → 1.500 …), nie mehrere Einträge.
+
+| Erfolg | Stufen | Schaltet frei |
+|---|---|---|
+| Kreaturenjäger (Gegner besiegt) | 100 / 500 / 1.500 / 4.000 / 10.000 | Stabanhänger |
+| Bosstöter (Bosse besiegt) | 1 / 10 / 30 / 75 | Zauberstäbe |
+| Wiesenwanderer (Ebene 1 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Zugang Ebene 2, Kostüme |
+| Grubenlicht (Ebene 2 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Zugang Ebene 3, Kostüme |
+| Höllenbezwinger (Ebene 3 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Charakter Nyx, Kostüme |
+| Marathon (alle 3 Ebenen in einem Run) | Leicht / Mittel / Schwer / Experte | goldener Zauberstab |
+| Unberührt (Ebene ohne Schaden) | 1 / 2 / 3 verschiedene Ebenen | Kostüm „Geist“ |
+| Wettlauf (Ebene unter …) | 8 / 6 / 4 Minuten | Stabanhänger „Sanduhr“ |
+| Nebelläufer (Boss im Nebel besiegt) | einmalig | Kostüm „Nebelmantel“ |
+| Purist (Ebene nur mit Basiszaubern) | Mittel / Schwer / Experte | Zauberstab „Urholz“ |
+| Trankverächter (Ebene 3 ohne Trank) | einmalig | Stabanhänger |
+| Überlebenskünstler (Run mit höchstens 10 % Leben beendet) | einmalig | Kostüm |
+| Sammler (Zauber im Laden freigeschaltet) | 5 / 15 / 30 | Rabatt im Laden |
+| Goldrausch (Münzen insgesamt verdient) | 1.000 / 5.000 / 20.000 / 50.000 | Kostüme |
+| Legendär (legendäre Zauber gefunden) | 1 / 10 / 25 | Stab-Leuchtspuren |
+| Volles Buch (Run mit 4 legendären Zaubern beendet) | einmalig | Zauberstab „Sternenholz“ |
+| Elementarmeister (je Element eigener Eintrag, 6 Stück: Kills mit dem Element) | 250 / 1.000 / 3.000 | Element-Kostüme und -Anhänger |
+| Charaktertreue (je Charakter eigener Eintrag, 5 Stück: Ebenen abgeschlossen) | 5 / 20 / 50 | Kostüme des Charakters |
+| Lebensretter (Mitspieler wiederbelebt) | 5 / 25 / 100 | Charakter Thorn, Anhänger |
+| Gefährten (Ebenen zu viert abgeschlossen) | 1 / 10 / 50 | Gruppen-Kostüm |
+| Schatzsucher (Truhen und Häuser geplündert) | 25 / 100 / 400 | Anhänger |
+| Kettenreaktion (Gegner mit einem Zauber besiegt) | 5 / 8 / 12 | Leuchtspur |
+| Scharfschütze (Treffer aus über 30 m) | 10 / 100 | Zauberstab „Falkenfeder“ |
+| Zeichenkünstler (Zauber gewirkt) | 500 / 5.000 / 25.000 | Anhänger |
+| Makellose Rune (sehr sauber gezeichnete Zauber) | 50 / 500 | Leuchtspur |
+| Kartograf (alle Sackgassen der Mine erkundet) | einmalig | Stabanhänger „Grubenlampe“ |
+
+## 10. Bauphasen
+
+| Phase | Inhalt | Ergebnis |
+|---|---|---|
+| 0 | Assets, Blender-Pipeline, Stilprobe, dieses Konzept | erledigt |
+| 1 | Neues Grundgerüst in `v2/`: ein Stab, Einrasten-Zaubern, Mana/Ausdauer/Sprint, Handrücken-Anzeige, Zauberliste auf Knopf, Tränke; Ebene 1 komplett (Häuser, Laternen, Tiere, Gegner, Schlüssel-Boss, Tor); optimiert für die Quest | solo spielbare Ebene 1 |
+| 2 | Hub-Schloss (Bibliothek, Globus, Laden, Zimmer), 5 Charaktere mit Kostümen, alle 30 Zauber mit Seltenheiten und Tausch, Münzen, Erfolge, Freischaltungen | kompletter Spielkreislauf |
+| 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer, 4 Schwierigkeiten | alle 3 Ebenen |
+| 4 | Koop für 4 (Schloss als Lobby, eigene Zimmer), Feinschliff, Leistung auf der Quest, Ablösung der alten Version | Version 2 ersetzt Version 1 |
