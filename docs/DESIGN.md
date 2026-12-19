@@ -260,7 +260,10 @@ Spielstand wird übernommen (Aldric→Kael, Yselda→Niva, Mirela→Tiko, Thorn�
 | 2 Kohlemine | Morl, der Skelett-Kumpel (Skeleton Coal Miner) | Gruftritter, Laternengeist, Amethystskorpion, Höhlenfledermaus, Truhenschnapper (tarnt sich als Truhe) |
 | 3 Lavahalle | Azgoroth, der Lavadrache (Lava Dragon) | Glutkobold, Glutkobra, Höllenhund, Magmaschläger, Sonnenauge |
 
-Die Modelle bringen Stehen, Laufen und Angreifen mit, aber keine Sterbebewegung; besiegte Gegner versinken.
+Die Modelle bringen Stehen, Laufen und Angreifen mit. Das Sterben erzeugt das Spiel (`startDeath`/`updateDeath` in
+`v2/js/view.js`): Treffer mit hellem Aufblitzen und Ruck nach hinten, Zusammenbruch (Aufrechte kippen nach hinten,
+Vierbeiner und Krabbler auf die Seite, Schwebende fallen), dann löst sich der Körper von unten nach oben in Glut
+der Zauberfarbe auf (rund 1,2 Sekunden). Bosse brauchen 3,4 Sekunden, beben und entladen sich dabei mehrfach.
 Bosse tragen einen großen **Lebensbalken mit Namen** über dem Kopf. Er kommt aus dem Schnappschuss und ist damit
 bei allen Spielern gleich.
 

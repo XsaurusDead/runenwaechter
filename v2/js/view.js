@@ -10,6 +10,7 @@ import { sfx } from './audio.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
 function glow(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity })); s.scale.setScalar(size); return s; }
+const WHITE = new THREE.Color(1, 1, 1);
 const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 
 // Größe und Animationen je Kreatur. clips: idle, walk, run, attack, death
@@ -33,6 +34,30 @@ const ZONE_LOOK = { heil: [0x6aff8a, 0.3, 14], gift: [0x9aff3a, 0.42, 14], brand
 let THORNS = null, TRAP = null;
 function thornGeo() { if (THORNS) return THORNS; const parts = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + (i % 2) * 0.3, r = 0.35 + (i % 3) * 0.3, h = 0.5 + (i % 4) * 0.22; const c = new THREE.ConeGeometry(0.07, h, 4).translate(0, h / 2, 0).rotateZ(((i % 3) - 1) * 0.35).translate(Math.cos(a) * r, 0, Math.sin(a) * r); parts.push(c); } THORNS = mergeGeometries(parts); return THORNS; }
 function trapGeo() { if (TRAP) return TRAP; TRAP = mergeGeometries([new THREE.RingGeometry(0.95, 1.1, 28), new THREE.RingGeometry(0.4, 0.5, 6), new THREE.RingGeometry(0.62, 0.68, 3)]).rotateX(-Math.PI / 2); return TRAP; }
+
+// Auflösen besiegter Gegner: Der Körper zerfällt entlang eines Rauschmusters von unten nach oben, die Kante glüht in der Zauberfarbe.
+// Der Shader hängt von Anfang an am Material (uDis = 0 heißt: nichts passiert), damit beim ersten Tod nichts nachgeladen werden muss.
+function dissolvable(m, geo) {
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox, h = Math.max(1e-4, bb.max.y - bb.min.y);
+  const u = m.userData.dis = { uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDisP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uDis; uniform vec3 uDisCol; uniform vec3 uDisBox; varying vec3 vDisP;
+      float disH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float disN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(disH(i), disH(i + vec3(1,0,0)), f.x), mix(disH(i + vec3(0,1,0)), disH(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(disH(i + vec3(0,0,1)), disH(i + vec3(1,0,1)), f.x), mix(disH(i + vec3(0,1,1)), disH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      float disE = 1.0;
+      if (uDis > 0.0) { disE = disN(vDisP * uDisBox.z) * 0.55 + clamp((vDisP.y - uDisBox.x) / uDisBox.y, 0.0, 1.0) * 0.45 - uDis * 1.08; if (disE < 0.0) discard; }`)
+      .replace('#include <dithering_fragment>', `if (uDis > 0.0 && disE < 0.09) gl_FragColor.rgb = mix(gl_FragColor.rgb, uDisCol * 1.6 + 0.25, 1.0 - disE / 0.09);
+      #include <dithering_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'aufloesen';
+}
 
 // Ebenen melden das Aussehen eigener Gegner, Geschosse und Effekte an (siehe levels.js)
 const FX_EXT = {};
@@ -106,6 +131,8 @@ export class View {
     const sh = new THREE.Mesh(this.shadowGeo, this.shadowMat); sh.scale.set(def.radius * 3.2, 1, def.radius * 3.2); sh.position.y = 0.04; sh.renderOrder = 1; root.add(sh);
     const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, sh, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
     for (const m of c.mats) m.userData.base = m.emissive.clone();
+    c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry); });
+    const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;
     if (look.bar) {
       const w = 0.8, bar = new THREE.Group();
       const bg = new THREE.Mesh(this.barGeo, basic(0x1a0808, { transparent: true, opacity: 0.75, depthWrite: false })); bg.scale.x = w; bg.position.x = -w / 2;
@@ -127,6 +154,54 @@ export class View {
     this.scene.add(root);
     this.enemies.set(id, v);
     return v;
+  }
+
+  // ---------------------------------------------------------------- Sterben
+  // Ablauf: Treffer (heller Blitz, Ruck nach hinten) -> Zusammenbruch (kippt, sackt ab) -> Auflösen in Glut der Zauberfarbe.
+  // Bosse brauchen länger und beben dabei. Tiere mit eigener Sterbebewegung spielen erst diese ab.
+  startDeath(v) {
+    const B = !!v.def.boss, clip = !!v.look.death;
+    v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: B ? 1.5 : clip ? 0.9 : 0.36, dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
+      col: new THREE.Color(ELEMENT[v.killEl]?.color ?? 0xffd080) };
+    if (v.bar) v.bar.visible = false; if (v.bossBar) v.bossBar.visible = false; if (v.marker) v.marker.visible = false;
+    for (const m of v.mats) { m.emissive.setRGB(0.6, 0.6, 0.6); if (m.userData.dis) m.userData.dis.uDisCol.value.copy(v.die.col); }
+    if (clip) this.play(v, v.look.death, 0.1, true);
+    const c = v.root.position.clone(); c.y += v.h * 0.5 + v.die.y0;
+    this.ctx.fx.emit(c, B ? 70 : 22, v.die.col.getHex(), { speed: B ? 5 : 3, life: 0.5, drag: 3 });
+    if (B) this.ctx.shake(0.6);
+  }
+  // Gibt true zurück, wenn die Figur entfernt werden kann
+  updateDeath(v, dt) {
+    const d = v.die, fx = this.ctx.fx, ease = (x) => x * x * (3 - 2 * x); d.t += dt;
+    const total = d.dis0 + d.dis;
+    // Bewegung läuft aus (eigene Sterbebewegung läuft normal weiter)
+    v.mixer.update(d.clip ? dt : dt * Math.max(0, 1 - d.t / d.hit));
+    // Treffer: Aufblitzen klingt ab
+    const fl = Math.max(0, 1 - d.t / (d.hit * 1.6)); for (const m of v.mats) m.emissive.copy(m.userData.base).lerp(WHITE, fl * 0.6);
+    if (!d.clip) {
+      // Ruck nach hinten, dann Zusammenbruch: Aufrechte kippen nach hinten, Vierbeiner und Krabbler auf die Seite, Schwebende fallen
+      const f = Math.min(1, d.t / d.fall), e = f * f, back = Math.min(1, d.t / d.hit);
+      const ang = (d.boss ? 0.95 : 1.05) * e + 0.16 * Math.sin(back * Math.PI * 0.5) * (1 - e);
+      if (v.tall) v.model.rotation.x = -ang; else v.model.rotation.z = d.dir * ang * 0.9;
+      v.model.position.z = -0.3 * v.look.s * ease(back);
+      v.model.position.y = d.y0 * (1 - e) + (v.tall ? 0 : Math.sin(e * Math.PI * 0.5) * v.h * 0.12) + (d.boss && f < 1 ? Math.sin(d.t * 38) * 0.03 * (1 - f) : 0);
+      v.model.scale.y = v.look.s * (1 - 0.1 * e);
+      // Aufschlag: Staub
+      if (!d.puff && f >= 1) { d.puff = true; const p = v.root.position.clone(); p.y += 0.15; fx.emit(p, d.boss ? 60 : 14, 0xb8a890, { speed: d.boss ? 4 : 1.8, life: 0.7, gravity: 1.5, spread: 1 }); if (d.boss) { this.ctx.shake(0.8); sfx('explode'); } }
+      // Bosse: mehrere Entladungen, während sie fallen
+      if (d.boss && d.t > d.burst && d.t < d.dis0 + 0.6) { d.burst = d.t + 0.28; const p = v.root.position.clone(); p.x += (Math.random() - 0.5) * v.def.radius * 2; p.z += (Math.random() - 0.5) * v.def.radius * 2; p.y += Math.random() * v.h * 0.8; fx.emit(p, 26, d.col.getHex(), { speed: 4, life: 0.5, drag: 3 }); this.ctx.flash?.(p, d.col.getHex(), 0.12); }
+    }
+    // Auflösen: Körper zerfällt, Glut steigt auf, Schatten schrumpft
+    const k = Math.max(0, Math.min(1, (d.t - d.dis0) / d.dis));
+    if (k > 0) {
+      for (const m of v.mats) if (m.userData.dis) m.userData.dis.uDis.value = k;
+      v.sh.scale.multiplyScalar(Math.max(0, 1 - dt * 2.5));
+      if (k < 0.95) { const n = Math.random() < dt * (d.boss ? 140 : 46) ? (d.boss ? 3 : 1) : 0; for (let i = 0; i < n; i++) { const p = v.root.position.clone(); p.x += (Math.random() - 0.5) * v.def.radius * 2.2; p.z += (Math.random() - 0.5) * v.def.radius * 2.2; p.y += d.y0 * 0 + Math.random() * Math.max(0.4, v.h * (v.tall && !d.clip ? 0.35 : 0.6)); fx.emit(p, 1, Math.random() < 0.3 ? 0xffffff : d.col.getHex(), { speed: 0.5, life: 0.9 + Math.random() * 0.5, gravity: -2.2, jitter: 0.6 }); } }
+    }
+    if (d.t < total) return false;
+    if (!d.end) { d.end = true; v.root.visible = false; if (d.boss) { const p = v.root.position.clone(); p.y += 1; fx.emit(p, 120, d.col.getHex(), { speed: 7, life: 0.9, drag: 2 }); this.ctx.flash?.(p, d.col.getHex(), 0.25); } }
+    // erst entfernen, wenn die Simulation den Gegner nicht mehr meldet (sonst würde er neu angelegt)
+    return v.missing > 3 || v.gone != null || d.t > total + 5;
   }
 
   play(v, name, fade = 0.18, once = false, speed = 1) {
@@ -169,7 +244,7 @@ export class View {
       case 'dmg':
         for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; v.flashT = 0.12; if (v.look.hit && v.st !== 2 && v.st !== 3) v.hitT = 0.3; const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; }
         sfx('hit'); break;
-      case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
+      case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
       case 'boss': this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;
       case 'zn': this.addZone(ev); break;
       case 'zx': { const z = this.zones.find(q => q.id === ev.id); if (z) z.t = 0; break; }
@@ -284,6 +359,7 @@ export class View {
     for (const c of Object.values(this.chests)) c.g.visible = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z) < 45;
     for (const [id, v] of this.enemies) {
       v.t += dt;
+      if (v.die) { if (this.updateDeath(v, dt)) { this.scene.remove(v.root); this.enemies.delete(id); } continue; }
       if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.scene.remove(v.root); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
@@ -292,7 +368,7 @@ export class View {
       if (!v.root.visible && !v.dead && v.st !== 5) continue;
       // Animation wählen
       const L = v.look;
-      if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; if (L.death) this.play(v, L.death, 0.1, true); else v.gone = 0.8; if (v.bar) v.bar.visible = false; v.sh.visible = false; } }
+      if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
       else if (v.st === 2 || v.st === 3) { if (v.lastSt !== 2) { v.lastSt = 2; const clip = L.attacks ? L.attacks[v.atk] || L.attack : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, 1.2); } }
       else {
         v.lastSt = v.st;
