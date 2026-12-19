@@ -5,7 +5,7 @@ Ihr zeichnet Runen mit dem Controller in die Luft, wirkt damit Zauber und kämpf
 
 **Spielen (Version 1):** https://xsaurusdead.github.io/runenwaechter/
 
-**Vorschau auf Version 2** (Neuaufbau, solo: Magierschloss mit Globus, Zauberladen und eigenem Zimmer, 5 Magier, 30 findbare Zauber, Erfolge, drei Ebenen – Grasland, Kohlemine, Lavahalle – und Nebel nach 15 Minuten): https://xsaurusdead.github.io/runenwaechter/v2/ – Konzept in [docs/DESIGN.md](docs/DESIGN.md), Asset-Quellen in [docs/ASSETS.md](docs/ASSETS.md).
+**Version 2** (Neuaufbau, allein oder online mit bis zu 4 Spielern): https://xsaurusdead.github.io/runenwaechter/v2/ – Magierschloss mit Globus, Zauberladen, Skin-Laden und eigenem Zimmer, 10 Magier mit je 6 Skins, 30 findbare Zauber, Erfolge, drei Ebenen (Grasland, Kohlemine, Lavahalle) mit Bossen und Nebel nach 15 Minuten. Konzept in [docs/DESIGN.md](docs/DESIGN.md), Asset-Quellen in [docs/ASSETS.md](docs/ASSETS.md).
 
 ## Mit Freunden spielen
 

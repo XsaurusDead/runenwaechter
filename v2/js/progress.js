@@ -18,60 +18,75 @@ export const LEVELS = [
 const ELS = [['feuer', 'Feuer', 0xff7a20], ['eis', 'Eis', 0x8fe4ff], ['sturm', 'Sturm', 0x7ab8ff], ['natur', 'Natur', 0x7ae06a], ['schatten', 'Schatten', 0xa060e0], ['arkan', 'Arkan', 0xd09aff]];
 
 // ================================================================ Kosmetik
-// Aussehen der Magier (Figur im Spiegel, später Mitspieler-Figur)
-export const LOOKS = {
-  aldric: { skin: 0xe0a880, hair: 0x7a3a1c, beard: 'voll', hairStyle: 'kurz', height: 1.0 },
-  yselda: { skin: 0xf0d2c0, hair: 0xe8eef8, beard: null, hairStyle: 'lang', height: 0.95 },
-  mirela: { skin: 0xc89070, hair: 0x2a2440, beard: null, hairStyle: 'zopf', height: 0.96 },
-  thorn: { skin: 0xb88a60, hair: 0x5a4a2a, beard: 'lang', hairStyle: 'wild', height: 1.03 },
-  nyx: { skin: 0xd8c8d8, hair: 0x18101e, beard: null, hairStyle: 'lang', height: 0.97 },
-  haendler: { skin: 0xd8a888, hair: 0xd8d8e0, beard: 'lang', hairStyle: 'kurz', height: 0.98 },
-};
-// Kostüme: hat = spitz | krempe | kapuze | reif | geweih | krone | maske, robe/trim/hatc = Farben, glow = leuchtender Saum
-const C = (id, name, char, hat, robe, trim, hatc, need = null, x = {}) => ({ id, name, char, hat, robe, trim, hatc, need, ...x });
-export const COSTUMES = [
-  // je Magier: 1 Start + 3 über „Charaktertreue“
-  C('aldric0', 'Glutrobe', 'aldric', 'spitz', 0xa03a20, 0xe8b040, 0x7a2a18),
-  C('aldric1', 'Aschewanderer', 'aldric', 'krempe', 0x4a4444, 0xff7a20, 0x2e2a2a, ['treue_aldric', 1]),
-  C('aldric2', 'Schmiedemeister', 'aldric', 'reif', 0x6a2a1a, 0xc8c8d0, 0xc9a227, ['treue_aldric', 2]),
-  C('aldric3', 'Phönixornat', 'aldric', 'krone', 0xd04a18, 0xffe070, 0xffc030, ['treue_aldric', 3], { glow: 0xff8a20 }),
-  C('yselda0', 'Frostgewand', 'yselda', 'spitz', 0x3a7ab8, 0xd8f0ff, 0x2a5a90),
-  C('yselda1', 'Schneepelz', 'yselda', 'kapuze', 0xe8eef4, 0x8fb8d8, 0xd8e2ec, ['treue_yselda', 1]),
-  C('yselda2', 'Gletscherseide', 'yselda', 'reif', 0x5ab0d0, 0xffffff, 0xc8e8ff, ['treue_yselda', 2]),
-  C('yselda3', 'Winterkönigin', 'yselda', 'krone', 0x2a4a8a, 0xbfe8ff, 0xd8f4ff, ['treue_yselda', 3], { glow: 0x8fe4ff }),
-  C('mirela0', 'Sturmmantel', 'mirela', 'krempe', 0x5a4ab0, 0xffe070, 0x3a2e7a),
-  C('mirela1', 'Wolkenläuferin', 'mirela', 'kapuze', 0x8a9ac8, 0xffffff, 0x6a7ab0, ['treue_mirela', 1]),
-  C('mirela2', 'Gewitterjägerin', 'mirela', 'spitz', 0x2a2a4a, 0x7ab8ff, 0x1c1c36, ['treue_mirela', 2]),
-  C('mirela3', 'Himmelsruferin', 'mirela', 'krone', 0x4a6ad8, 0xfff0a0, 0xfff0a0, ['treue_mirela', 3], { glow: 0x9ac8ff }),
-  C('thorn0', 'Hainkutte', 'thorn', 'kapuze', 0x3f7a3a, 0xb89a5a, 0x2e5a2c),
-  C('thorn1', 'Mooswanderer', 'thorn', 'krempe', 0x5a6a3a, 0x8a5a30, 0x4a5a2a, ['treue_thorn', 1]),
-  C('thorn2', 'Hirschhüter', 'thorn', 'geweih', 0x6a4a2a, 0xd8c890, 0x5a3e24, ['treue_thorn', 2]),
-  C('thorn3', 'Waldkönig', 'thorn', 'geweih', 0x2a5a2a, 0xffd870, 0x244a24, ['treue_thorn', 3], { glow: 0x9aff6a }),
-  C('nyx0', 'Schattentuch', 'nyx', 'kapuze', 0x3a2456, 0x9a70d0, 0x2a1840),
-  C('nyx1', 'Nachtfalter', 'nyx', 'maske', 0x1c1826, 0x7a5ab0, 0x141018, ['treue_nyx', 1]),
-  C('nyx2', 'Mondsichel', 'nyx', 'reif', 0x2a2a4a, 0xd8d8f0, 0xd8d8f0, ['treue_nyx', 2]),
-  C('nyx3', 'Leerenweberin', 'nyx', 'krone', 0x140c1c, 0xc040ff, 0x8a3ad8, ['treue_nyx', 3], { glow: 0xb050ff }),
-  // für alle Magier
-  C('wiesenlaeufer', 'Wiesenläufer', null, 'krempe', 0x6a9a4a, 0xf0e0a0, 0x8a6a3a, ['wiese', 3]),
-  C('graslandfuerst', 'Graslandfürst', null, 'krone', 0x3a7a3a, 0xffd870, 0xffd870, ['wiese', 4]),
-  C('kumpel', 'Grubenkittel', null, 'kapuze', 0x4a4a52, 0xffb040, 0x3a3a40, ['grube', 2]),
-  C('steiger', 'Steigerrock', null, 'krempe', 0x2a2e36, 0xc8c8d0, 0x1e2026, ['grube', 3]),
-  C('kohlefuerst', 'Kohlefürst', null, 'krone', 0x16161c, 0x5ad8c0, 0x5ad8c0, ['grube', 4], { glow: 0x5ad8c0 }),
-  C('russrobe', 'Rußrobe', null, 'kapuze', 0x3a1c16, 0xff6a20, 0x2a1410, ['hoelle', 1]),
-  C('lavaornat', 'Lavaornat', null, 'geweih', 0x5a1408, 0xffa020, 0x3a0c04, ['hoelle', 3], { glow: 0xff5a10 }),
-  C('hoellenfuerst', 'Höllenfürst', null, 'krone', 0x1c0808, 0xff3a10, 0xff3a10, ['hoelle', 4], { glow: 0xff3a10 }),
-  C('marathoni', 'Dauerläufer', null, 'reif', 0x7a5a8a, 0xffe2a0, 0xffe2a0, ['marathon', 3]),
-  C('geist', 'Geist', null, 'kapuze', 0xd8e8f0, 0xffffff, 0xe8f4fa, ['unberuehrt', 3], { glow: 0xbfe8ff, ghost: true }),
-  C('nebelmantel', 'Nebelmantel', null, 'kapuze', 0x8a94a0, 0xc8d0d8, 0x7a848e, ['nebel', 1]),
-  C('flickenrobe', 'Flickenrobe', null, 'krempe', 0x7a5a3a, 0xb04a3a, 0x5a4428, ['ueberleben', 1]),
-  C('kaufmann', 'Kaufmannsrock', null, 'krempe', 0x6a3a5a, 0xd8b040, 0x4a2840, ['goldrausch', 1]),
-  C('goldsaum', 'Goldsaum', null, 'spitz', 0x2a2a3a, 0xffc830, 0x2a2a3a, ['goldrausch', 2]),
-  C('schatzmeister', 'Schatzmeister', null, 'reif', 0x5a1c2a, 0xffc830, 0xffc830, ['goldrausch', 3]),
-  C('koenigsornat', 'Königsornat', null, 'krone', 0x7a1428, 0xffd850, 0xffd850, ['goldrausch', 4], { glow: 0xffd850 }),
-  C('gefaehrten', 'Gefährtenmantel', null, 'spitz', 0x3a5a8a, 0xf0f0f0, 0x8a3a3a, ['gefaehrten', 3]),
-  ...ELS.map(([el, n, col]) => C('el_' + el, n + 'ornat', null, el === 'natur' ? 'geweih' : el === 'schatten' ? 'maske' : 'spitz', dark(col, 0.45), col, dark(col, 0.3), ['el_' + el, 3], { glow: col })),
+// Aussehen des Händlers (selbst erzeugte Figur, siehe wizard.js)
+export const LOOKS = { haendler: { skin: 0xd8a888, hair: 0xd8d8e0, beard: 'lang', hairStyle: 'kurz', height: 0.98 } };
+// Skins der Magier: je Figur sechs fertige Modelle. Der erste ist der Grundlook, die übrigen kauft man im Skin-Laden.
+// [Magier, Skin, Platz, Farbe, Akzent]
+const SKIN_ROWS = [
+  ['aldren', 'Saphir', 1, '#3159b0', '#59eaff'],
+  ['aldren', 'Granat', 2, '#b62448', '#ffd83a'],
+  ['aldren', 'Jade', 3, '#24714b', '#68ffbd'],
+  ['aldren', 'Amethyst', 4, '#713dab', '#f593ff'],
+  ['aldren', 'Bernstein', 5, '#d87728', '#6effee'],
+  ['aldren', 'Perlmutt', 6, '#ebe2fc', '#fc69ec'],
+  ['brann', 'Bernstein', 1, '#d87728', '#6effee'],
+  ['brann', 'Smaragd', 2, '#078a88', '#56ffff'],
+  ['brann', 'Saphir', 3, '#3159b0', '#59eaff'],
+  ['brann', 'Glut', 4, '#b42e24', '#ffcb19'],
+  ['brann', 'Onyx', 5, '#302842', '#c07cff'],
+  ['brann', 'Perlmutt', 6, '#ebe2fc', '#fc69ec'],
+  ['corvin', 'Onyx', 1, '#302842', '#c07cff'],
+  ['corvin', 'Smaragd', 2, '#078a88', '#56ffff'],
+  ['corvin', 'Granat', 3, '#b62448', '#ffd83a'],
+  ['corvin', 'Perlmutt', 4, '#ebe2fc', '#fc69ec'],
+  ['corvin', 'Bernstein', 5, '#d87728', '#6effee'],
+  ['corvin', 'Saphir', 6, '#3159b0', '#59eaff'],
+  ['kael', 'Glut', 1, '#b42e24', '#ffcb19'],
+  ['kael', 'Obsidian', 2, '#383043', '#ff4b14'],
+  ['kael', 'Eisblau', 3, '#51b5d7', '#71fdff'],
+  ['kael', 'Jade', 4, '#24714b', '#68ffbd'],
+  ['kael', 'Amethyst', 5, '#713dab', '#f593ff'],
+  ['kael', 'Elfenbein', 6, '#f6dfad', '#3fffe8'],
+  ['naia', 'Smaragd', 1, '#078a88', '#56ffff'],
+  ['naia', 'Granat', 2, '#b62448', '#ffd83a'],
+  ['naia', 'Elfenbein', 3, '#f6dfad', '#3fffe8'],
+  ['naia', 'Pflaume', 4, '#912969', '#fc86ff'],
+  ['naia', 'Saphir', 5, '#3159b0', '#59eaff'],
+  ['naia', 'Sakura', 6, '#ef7899', '#ff72c5'],
+  ['niva', 'Eisblau', 1, '#51b5d7', '#71fdff'],
+  ['niva', 'Saphir', 2, '#3159b0', '#59eaff'],
+  ['niva', 'Sakura', 3, '#ef7899', '#ff72c5'],
+  ['niva', 'Granat', 4, '#b62448', '#ffd83a'],
+  ['niva', 'Onyx', 5, '#302842', '#c07cff'],
+  ['niva', 'Smaragd', 6, '#078a88', '#56ffff'],
+  ['orin', 'Elfenbein', 1, '#f6dfad', '#3fffe8'],
+  ['orin', 'Onyx', 2, '#302842', '#c07cff'],
+  ['orin', 'Glut', 3, '#b42e24', '#ffcb19'],
+  ['orin', 'Eisblau', 4, '#51b5d7', '#71fdff'],
+  ['orin', 'Jade', 5, '#24714b', '#68ffbd'],
+  ['orin', 'Pflaume', 6, '#912969', '#fc86ff'],
+  ['sylva', 'Jade', 1, '#24714b', '#68ffbd'],
+  ['sylva', 'Sakura', 2, '#ef7899', '#ff72c5'],
+  ['sylva', 'Bernstein', 3, '#d87728', '#6effee'],
+  ['sylva', 'Eisblau', 4, '#51b5d7', '#71fdff'],
+  ['sylva', 'Pflaume', 5, '#912969', '#fc86ff'],
+  ['sylva', 'Obsidian', 6, '#383043', '#ff4b14'],
+  ['tiko', 'Granat', 1, '#b62448', '#ffd83a'],
+  ['tiko', 'Saphir', 2, '#3159b0', '#59eaff'],
+  ['tiko', 'Jade', 3, '#24714b', '#68ffbd'],
+  ['tiko', 'Sakura', 4, '#ef7899', '#ff72c5'],
+  ['tiko', 'Elfenbein', 5, '#f6dfad', '#3fffe8'],
+  ['tiko', 'Obsidian', 6, '#383043', '#ff4b14'],
+  ['vesper', 'Amethyst', 1, '#713dab', '#f593ff'],
+  ['vesper', 'Sakura', 2, '#ef7899', '#ff72c5'],
+  ['vesper', 'Smaragd', 3, '#078a88', '#56ffff'],
+  ['vesper', 'Glut', 4, '#b42e24', '#ffcb19'],
+  ['vesper', 'Perlmutt', 5, '#ebe2fc', '#fc69ec'],
+  ['vesper', 'Obsidian', 6, '#383043', '#ff4b14'],
 ];
-function dark(c, k) { return (Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k); }
+export const SKIN_PRICE = [0, 0, 300, 500, 800, 1200, 2000]; // nach Platz
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+export const SKINS = SKIN_ROWS.map(([char, name, slot, color, accent]) => ({ id: char + ':' + name, char, name, slot, color, accent, price: SKIN_PRICE[slot], file: `assets/mages/${cap(char)}/${cap(char)}_${name}.glb` }));
 
 const I = (id, name, need, x = {}) => ({ id, name, need, ...x });
 export const WANDS = [
@@ -119,7 +134,7 @@ export const TRAILS = [
   I('rune', 'Runenspur', ['makellos', 2], { color: 0xc8a0ff, size: 0.04, spark: 0xb48cff }),
 ];
 // Wer welchen Magier freischaltet
-export const CHAR_NEED = { thorn: ['wiese', 2], nyx: ['hoelle', 2] };
+export const CHAR_NEED = { tiko: ['wiese', 2], brann: ['grube', 1], corvin: ['grube', 2], naia: ['schatzsucher', 1], orin: ['hoelle', 1], vesper: ['hoelle', 2] };
 
 // ================================================================ Erfolge
 // stat = Zähler im Profil, tiers = Schwellen. Ein Erfolg ist immer EIN Eintrag, der sich Stufe für Stufe erweitert.
@@ -143,7 +158,7 @@ export const ACHIEVEMENTS = [
   A('legendaer', 'Legendär', 'Legendäre Zauber gefunden', 'legendFound', [1, 10, 25]),
   A('vollesbuch', 'Volles Buch', 'Eine Ebene mit 4 legendären Zaubern abgeschlossen', 'fullBook', [1]),
   ...ELS.map(([el, n]) => A('el_' + el, `Meister: ${n}`, `Gegner mit ${n}zaubern besiegt`, 'el_' + el, [250, 1000, 3000])),
-  ...['aldric', 'yselda', 'mirela', 'thorn', 'nyx'].map(c => A('treue_' + c, `Treue: ${c[0].toUpperCase() + c.slice(1)}`, `Ebenen als ${c[0].toUpperCase() + c.slice(1)} abgeschlossen`, 'char_' + c, [5, 20, 50])),
+  ...CHARACTERS.map(c => c.id).map(c => A('treue_' + c, `Treue: ${c[0].toUpperCase() + c.slice(1)}`, `Ebenen als ${c[0].toUpperCase() + c.slice(1)} abgeschlossen`, 'char_' + c, [5, 20, 50])),
   A('lebensretter', 'Lebensretter', 'Mitspieler wiederbelebt', 'revives', [5, 25, 100]),
   A('gefaehrten', 'Gefährten', 'Ebenen zu viert abgeschlossen', 'coop4', [1, 10, 50]),
   A('schatzsucher', 'Schatzsucher', 'Truhen geplündert', 'chests', [25, 100, 400]),
@@ -158,7 +173,6 @@ const ACH = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));
 // Was eine Stufe freischaltet (aus den need-Angaben der Dinge zusammengesucht)
 const REWARDS = {};
 const addReward = (need, text) => { if (!need) return; (REWARDS[need[0] + ':' + need[1]] ||= []).push(text); };
-for (const c of COSTUMES) addReward(c.need, `Kostüm „${c.name}“`);
 for (const w of WANDS) addReward(w.need, `Zauberstab „${w.name}“`);
 for (const c of CHARMS) addReward(c.need, `Anhänger „${c.name}“`);
 for (const t of TRAILS) addReward(t.need, `Leuchtspur „${t.name}“`);
@@ -175,9 +189,15 @@ const KEY = 'runenwaechter2.profil';
 function load() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { p = {}; }
-  const out = { v: 2, coins: 0, char: 'aldric', costume: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
+  const out = { v: 3, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
   // Stand aus der Vorschau von Phase 1 übernehmen
   if (!p.v) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
+  // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
+  if ((p.v || 0) < 3) {
+    const MAP = { aldric: 'kael', yselda: 'niva', mirela: 'tiko', thorn: 'sylva', nyx: 'corvin' };
+    out.char = MAP[out.char] || out.char; out.costume = {}; out.v = 3;
+    for (const [a, b] of Object.entries(MAP)) { if (out.stats['char_' + a]) { out.stats['char_' + b] = out.stats['char_' + a]; delete out.stats['char_' + a]; } if (out.ach['treue_' + a]) { out.ach['treue_' + b] = out.ach['treue_' + a]; delete out.ach['treue_' + a]; } }
+  }
   return out;
 }
 export const profile = load();
@@ -220,8 +240,11 @@ export const startRarity = (id) => Math.min(2, shopLevel(id));
 export function startSlots() { return profile.start.map(id => (id && SPELLS[id] && shopLevel(id) >= 0) ? { id, rarity: startRarity(id) } : null); }
 
 // ---- Ausrüstung
-export const costumesFor = (charId) => COSTUMES.filter(c => !c.char || c.char === charId);
-export function currentCostume(charId = profile.char) { const id = profile.costume[charId]; const c = COSTUMES.find(x => x.id === id && (!x.char || x.char === charId)); return c && hasTier(c.need) ? c : COSTUMES.find(x => x.char === charId); }
+// Skins: der Grundlook gehört jedem, die anderen kauft man im Skin-Laden
+export const costumesFor = (charId) => SKINS.filter(k => k.char === charId);
+export const skinOwned = (k) => k.slot === 1 || !!profile.skins[k.id];
+export function currentCostume(charId = profile.char) { const list = costumesFor(charId); const k = list.find(x => x.name === profile.costume[charId]); return k && skinOwned(k) ? k : list[0]; }
+export function buySkin(k) { if (skinOwned(k) || profile.coins < k.price) return false; profile.coins -= k.price; profile.skins[k.id] = 1; profile.stats.skinsOwned = Object.keys(profile.skins).length; saveProfile(); return true; }
 export const currentWand = () => { const w = WANDS.find(x => x.id === profile.wand); return w && hasTier(w.need) ? w : WANDS[0]; };
 export const currentCharm = () => { const c = CHARMS.find(x => x.id === profile.charm); return c && hasTier(c.need) ? c : null; };
 export const currentTrail = () => { const t = TRAILS.find(x => x.id === profile.trail); return t && hasTier(t.need) ? t : TRAILS[0]; };

@@ -1,7 +1,6 @@
 // Ebene 2 – Die verlassene Kohlemine: Gegner, Wächter-Boss, Ablauf und Anbindung an das Spiel (Form siehe levels.js).
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { creatures } from './assets.js';
 import { makeLayout2 } from './layout2.js';
 import { buildWorld2 } from './world2.js';
 
@@ -169,29 +168,31 @@ export const meta = { id: 2, ambient: 'mine' };
 
 export function register() {
   registerEnemies({
-    kumpel: { name: 'Skelett-Kumpel', hp: 72, speed: 3.3, walk: 1.0, radius: 0.45, hc: 0.85, dmg: 13, ai: aiKumpel, aggro: 13, range: 1.75, windup: 0.5 },
-    geist: { name: 'Grubengeist', hp: 48, speed: 2.6, walk: 0.9, radius: 0.45, hc: 0.9, dmg: 11, ai: aiGeist, aggro: 15, range: 11, windup: 0.75 },
-    waechter: { name: 'Morl, der Grubenwächter', hp: 1500, speed: 3.1, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: aiWaechter, aggro: 17, boss: true },
+    kumpel: { name: 'Gruftritter', hp: 78, speed: 3.2, walk: 1.0, radius: 0.5, hc: 1.0, dmg: 13, ai: aiKumpel, aggro: 13, range: 1.8, windup: 0.5 },
+    geist: { name: 'Laternengeist', hp: 48, speed: 2.6, walk: 0.9, radius: 0.45, hc: 1.0, dmg: 11, ai: aiGeist, aggro: 15, range: 11, windup: 0.75 },
+    skorpion: { name: 'Amethystskorpion', hp: 50, speed: 3.3, walk: 1.0, radius: 0.6, hc: 0.5, dmg: 10, ai: aiKumpel, aggro: 13, range: 1.7, windup: 0.45 },
+    fledermaus: { name: 'Höhlenfledermaus', hp: 20, speed: 4.4, walk: 1.4, radius: 0.4, hc: 1.5, dmg: 6, ai: aiKumpel, aggro: 13, range: 1.3, windup: 0.3 },
+    // Truhenschnapper: sitzt still wie eine Truhe und schnappt erst zu, wenn jemand ganz nah ist
+    mimic: { name: 'Truhenschnapper', hp: 110, speed: 3.4, walk: 0, radius: 0.6, hc: 0.6, dmg: 16, ai: aiKumpel, aggro: 3.4, range: 1.6, windup: 0.4 },
+    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1500, speed: 3.1, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: aiWaechter, aggro: 17, boss: true },
   });
   registerProj({ irrlicht: { r: 0.22, enemy: true } });
   registerLooks({
-    kumpel: { s: 0.72, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', attacks: ['Attack', 'Awaken'], death: 'Death', hit: 'Hit', bar: 1.75 },
-    geist: { s: 0.7, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', attacks: ['Attack', 'Awaken'], death: 'Death', hit: 'Hit', bar: 2.0 },
-    waechter: { s: 1.5, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Chop', attacks: ['Chop', 'Leap', 'Spin', 'Summon', 'Raise', 'Taunt'], death: 'Death', bar: 0 },
+    kumpel: { s: 0.95, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.0 },
+    geist: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.0 },
+    skorpion: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.45, runSpeed: 1.5 },
+    fledermaus: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.2, lift: 1.1 },
+    mimic: { s: 0.85, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.2 },
+    waechter: { s: 0.85, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 3.6 },
   });
   registerProjLooks({ irrlicht: [0x5affc8, 0.8, 2] });
   // Steinschlag: Brocken fallen sichtbar von der Firste (die Welt der Mine zeichnet sie)
   registerFx('steinschlag', (view, ev) => view.world.rockfall?.(ev.x, ev.z, ev.d));
 }
 
+const FILES = { kumpel: 'CryptKnight', geist: 'LanternWraith', skorpion: 'AmethystScorpion', fledermaus: 'CaveBat', mimic: 'VaultMimic', waechter: 'SkeletonCoalMiner' };
 export async function load({ loadKit, loadCreature }) {
-  await Promise.all([loadKit('assets/stage2.glb'), ...['kumpel', 'geist', 'waechter'].map(k => loadCreature(k, `assets/creatures/${k}.glb`))]);
-  // Augen leuchten im Dunkeln, die Knochen schimmern schwach (in der Mine gibt es kaum echtes Licht)
-  for (const k of ['kumpel', 'geist', 'waechter']) creatures[k]?.scene.traverse(o => {
-    if (!o.isMesh) return;
-    if (/glow/i.test(o.material.name)) { o.material.color.set(0xfff0a0); o.material.emissive.set(k === 'waechter' ? 0x40ffe0 : 0xffd040); o.material.map = null; }
-    else o.material.emissive.set(k === 'waechter' ? 0x0c2a2e : 0x0b151a);
-  });
+  await Promise.all([loadKit('assets/stage2.glb'), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q) {

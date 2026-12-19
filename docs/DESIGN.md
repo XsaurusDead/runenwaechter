@@ -1,7 +1,9 @@
 # Runenwächter 2 – Spielkonzept
 
-Stand: Phase 3 ist als Vorschau spielbar (`v2/`): Hub-Schloss mit Globus, Zauberladen und eigenem Zimmer, 5 Magier,
-alle 30 findbaren Zauber, Münzen, Erfolge und Freischaltungen, 4 Schwierigkeitsgrade, alle 3 Ebenen solo, Nebel-Timer.
+Stand: spielbar unter `v2/` mit Online-Koop für bis zu 4 Spieler: Hub-Schloss mit Globus, Zauberladen, Skin-Laden
+und eigenem Zimmer, 10 Magier mit je 6 Skins, alle 30 findbaren Zauber, Münzen, Erfolge und Freischaltungen,
+4 Schwierigkeitsgrade, alle 3 Ebenen, Nebel-Timer. Abschnitt 4 und Teile von 9, 11 und 12 beschreiben den
+früheren Stand mit 5 Magiern; maßgeblich ist Abschnitt 10a.
 Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
 Die bisherige Version bleibt unter der Hauptadresse spielbar, bis Version 2 sie ablöst. Version 2 entsteht im Ordner `v2/`
 und ist dann unter `https://xsaurusdead.github.io/runenwaechter/v2/` testbar.
@@ -210,6 +212,57 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 | 2 | Hub-Schloss (Bibliothek, Globus, Laden, Zimmer), 5 Charaktere mit Kostümen, alle 30 Zauber mit Seltenheiten und Tausch, Münzen, Erfolge, Freischaltungen, 4 Schwierigkeiten | erledigt als Vorschau; Test auf echter Quest steht aus |
 | 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer | erledigt als Vorschau; Test auf echter Quest steht aus |
 | 4 | Koop für 4 (Schloss als Lobby, eigene Zimmer), Feinschliff, Leistung auf der Quest, Ablösung der alten Version | Version 2 ersetzt Version 1 |
+
+## 10a. Stand: Online-Koop, zehn Magier, neue Gegner
+
+**Online-Koop (bis 4 Spieler).** Im Startmenü erstellt einer eine Lobby und gibt den 5-stelligen Code weiter, die
+anderen treten bei. Danach startet jeder selbst mit VR oder Browser und landet dort, wo der Host gerade ist (auch
+mitten in einer Ebene). Die Verbindung läuft direkt zwischen den Geräten (WebRTC über PeerJS).
+- Der Host rechnet die Welt und schickt 14-mal pro Sekunde einen Schnappschuss (Gegner, Geschosse, Beute, Nebel,
+  Boss-Zustand, Lage aller Spieler). Truhen, Tor und Portale gehen als Ereignisse; wer später lädt, bekommt sie
+  nachgereicht.
+- Mitspieler gleichen sich laufend mit dem Host ab (Schloss oder Ebene, Nummer des Runs). Wer eine Nachricht
+  verpasst oder langsamer lädt, wird dadurch nachgezogen. Das Laden einer Ebene hat eine Zeitgrenze; schlägt es
+  fehl, geht es zurück ins Schloss.
+- Nur der Host startet am Globus und entscheidet nach einer Ebene über „Weiter“ oder „Zurück ins Schloss“.
+- Spieler können einander nicht verletzen: Zauber und Zonen der Spieler treffen nur Gegner.
+- Gefallene werden wiederbelebt, wenn ein lebender Mitspieler 3 Sekunden bei ihnen steht. Liegen alle, ist der
+  Run verloren. Gegner haben je weiterem Spieler 40 % mehr Leben.
+- Jeder hat eigenes Leben, Mana, Tränke, Zauberplätze, Münzen und Erfolge. Zauberrollen fallen aus dem Vorrat des
+  Hosts.
+- Mitspieler erscheinen als ihre Magier-Figur mit Namen; ein Lichtpunkt zeigt die Stabhand.
+
+**Zehn Magier** (Modelle vom Projektinhaber, je 6 Skins):
+
+| Magier | Element | Basiszauber 1 (Rune) | Basiszauber 2 (Rune) | Verfügbar |
+|---|---|---|---|---|
+| Aldren, Sternenmagier | Arkan | Sternschnuppe (T) | Sternenregen (Sigma) | Start |
+| Kael, Feuerbeschwörer | Feuer | Glutpfeil (Strich senkrecht) | Flammenwoge (Dach) | Start |
+| Niva, Frostkönigin | Eis | Eissplitter (Strich waagerecht) | Frostschild (Schild) | Start |
+| Sylva, Waldhüterin | Natur | Dornenwurf (Strich schräg runter) | Heilende Blüte (Gamma) | Start |
+| Tiko, Fuchszauberer | Sturm | Funkenschlag (Strich schräg hoch) | Windstoß (Winkel) | Wiesenwanderer II |
+| Brann, Runenschmied | Feuer | Hammerwurf (Stufe) | Runenturm (M) | Grubenlicht I |
+| Corvin, Rabenseher | Schatten | Schattenklinge (Keil) | Nachtschleier (Sieben) | Grubenlicht II |
+| Naia, Gezeitenruferin | Eis | Wasserstrahl (Pfeil nach rechts) | Flutring (Fisch) | Schatzsucher I |
+| Orin, Sonnenpriester | Feuer | Sonnenstrahl (Blitz) | Lichtblitz (Fünf) | Höllenbezwinger I |
+| Vesper, Mondhexe | Schatten | Mondsichel (Ypsilon) | Mondfluch (Drei) | Höllenbezwinger II |
+
+Der erste Skin jedes Magiers ist der Grundlook. Die fünf weiteren kauft man im **Skin-Laden** (Tafel und Puppe im
+Zauberladen) für 300 / 500 / 800 / 1.200 / 2.000 Münzen und legt sie dort oder am Spiegel an. Die früheren, per
+Code erzeugten Kostüme gibt es nicht mehr; Erfolgsstufen, die Kostüme gaben, geben jetzt Münzen. Ein alter
+Spielstand wird übernommen (Aldric→Kael, Yselda→Niva, Mirela→Tiko, Thorn→Sylva, Nyx→Corvin).
+
+**Neue Gegner und Bosse** (Modelle vom Projektinhaber, alle 18 sind im Spiel):
+
+| Ebene | Boss | Gegner |
+|---|---|---|
+| 1 Grasland | Eichbart, der Waldriese (Forest Giant) | Dornenwolf, Dornenspinne, Haingeist, Dornenspäher, Sporenfechter |
+| 2 Kohlemine | Morl, der Skelett-Kumpel (Skeleton Coal Miner) | Gruftritter, Laternengeist, Amethystskorpion, Höhlenfledermaus, Truhenschnapper (tarnt sich als Truhe) |
+| 3 Lavahalle | Azgoroth, der Lavadrache (Lava Dragon) | Glutkobold, Glutkobra, Höllenhund, Magmaschläger, Sonnenauge |
+
+Die Modelle bringen Stehen, Laufen und Angreifen mit, aber keine Sterbebewegung; besiegte Gegner versinken.
+Bosse tragen einen großen **Lebensbalken mit Namen** über dem Kopf. Er kommt aus dem Schnappschuss und ist damit
+bei allen Spielern gleich.
 
 ## 11. Stand von Phase 3 (Vorschau)
 

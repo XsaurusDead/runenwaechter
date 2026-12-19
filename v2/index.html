@@ -55,12 +55,19 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
 <div id="menu" hidden>
   <div class="wrap">
     <h1>Runenwächter <small>2 · Vorschau</small></h1>
-    <p class="tag">Du startest im Magierschloss: Am Globus wählst du Ebene und Schwierigkeit, im Zauberladen schaltest du Zauber frei, in deinem Zimmer wechselst du Magier, Kostüm, Stab und Startzauber.</p>
+    <p class="tag">Du startest im Magierschloss: Am Globus wählst du Ebene und Schwierigkeit, im Zauberladen schaltest du Zauber frei und kaufst Skins, in deinem Zimmer wechselst du Magier, Stab und Startzauber. Allein oder mit bis zu vier Spielern.</p>
     <div class="btns">
       <button id="vr" class="primary">In VR spielen</button>
       <button id="desk">Im Browser testen</button>
     </div>
     <p id="vrmsg"></p>
+    <div class="btns" style="align-items:center;margin-top:4px">
+      <span style="color:var(--dim);font-size:15px">Mit Freunden (bis 4):</span>
+      <button id="mphost" class="quiet">Lobby erstellen</button>
+      <input id="mpcode" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:6.5em;padding:10px 12px;border-radius:10px;border:1px solid #6a5a8a;background:#1a1226;color:#fff;font:600 18px inherit;letter-spacing:0.2em;text-transform:uppercase;text-align:center">
+      <button id="mpjoin" class="quiet">Beitreten</button>
+    </div>
+    <p id="mpmsg" style="min-height:1.3em"></p>
     <p id="coins"></p>
     <div id="quality" class="btns" style="align-items:center;margin-top:0">
       <span style="color:var(--dim);font-size:15px">Grafik (lädt neu):</span>
@@ -95,6 +102,7 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
   <button id="pausebtn" class="quiet">Pause (Esc)</button>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ export const script1 = {
     const first = sim.rollScroll(1);
     if (first) sim.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
     else sim.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * sim.diff.coins), still: true });
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Ein Ork bewacht ihn im Lager im Nordosten (Rauchsäule)', c: '#d8cce8' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn im Lager im Nordosten (Rauchsäule)', c: '#d8cce8' }], d: 7 });
   },
 
   update(sim, dt, players) {
@@ -27,7 +27,7 @@ export const script1 = {
       const dg = Math.hypot(pl.head.x - L.gate.x, pl.head.z - L.gate.z);
       if (!sim.gateOpen && dg < 5.5) {
         if (sim.hasKey) { sim.gateOpen = true; L.gateDoorCol.off = true; sim.io.emit({ t: 'obj', k: 'gate' }); sim.io.emit({ t: 'ann', l: ['Das Tor öffnet sich …', { t: 'Tretet ein', c: '#d8c0ff' }], d: 4 }); }
-        else if ((sim.offer[pl.id + 'gate'] || 0) < sim.time) { sim.offer[pl.id + 'gate'] = sim.time + 8; sim.io.sendTo(pl.id, { t: 'hint', m: 'Das Tor ist verschlossen. Der Schlüssel liegt beim Ork im Lager.' }); }
+        else if ((sim.offer[pl.id + 'gate'] || 0) < sim.time) { sim.offer[pl.id + 'gate'] = sim.time + 8; sim.io.sendTo(pl.id, { t: 'hint', m: 'Das Tor ist verschlossen. Den Schlüssel trägt der Waldriese im Lager.' }); }
       }
       if (sim.gateOpen && Math.abs(pl.head.x - L.gate.x) < 1.9 && pl.head.z < L.gate.z - 0.9) sim.finish(true);
     }
@@ -57,7 +57,7 @@ export const script1 = {
     sim.io.emit({ t: 'obj', k: 'unlock', id: sim.L.bossChest.id });
   },
 
-  chestLocked(sim, c) { return c.id === sim.L.bossChest.id && sim.bossState !== 'dead' ? 'Die Truhe ist versiegelt. Besiege zuerst Grumak.' : null; },
+  chestLocked(sim, c) { return c.id === sim.L.bossChest.id && sim.bossState !== 'dead' ? 'Die Truhe ist versiegelt. Besiege zuerst den Waldriesen.' : null; },
 };
 
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
@@ -70,7 +70,7 @@ export function build(scene, Q) {
   layout.keyHint = 'Das Dungeon-Tor liegt im Norden bei der Turmruine';
   layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 205, r1: 20 };
   // Zieltext für die Zauberliste. s = { key, boss } (Schlüssel vorhanden, Zustand des Bosses)
-  layout.goal = (s) => s.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor im Norden (Turmruine)' : 'Ziel: Hol den Schlüssel vom Ork im Lager im Nordosten (Rauchsäule)';
+  layout.goal = (s) => s.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor im Norden (Turmruine)' : 'Ziel: Hol den Schlüssel vom Waldriesen im Lager im Nordosten (Rauchsäule)';
   const world = buildWorld1(layout, scene, Q); world.fog = scene.fog; world.background = scene.background;
   // Zurücksetzen für einen neuen Run
   world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; world.setGateOpen(false); };

@@ -6,7 +6,7 @@ import { RUNES } from './runes.js';
 import {
   profile, saveProfile, DIFFS, LEVELS, ACHIEVEMENTS, WANDS, CHARMS, TRAILS, CHAR_NEED,
   stat, tierOf, hasTier, needText, tierLabel, tierReward, charUnlocked, levelUnlocked, shopLevel, shopPrice, buySpell, startRarity,
-  costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount,
+  costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount, skinOwned, buySkin,
 } from './progress.js';
 
 const EL = Object.keys(ELEMENT);
@@ -19,7 +19,7 @@ const pct = (v) => Math.round(v * 100) + ' %';
 export function makeStations(hub, ctx) {
   const st = hub.stations, boards = {}, list = [];
   for (const [k, s] of Object.entries(st)) { const b = new Board(s.w); b.mesh.position.set(s.x, s.y, s.z); b.mesh.rotation.y = s.ry; hub.group.add(b.mesh); boards[k] = b; list.push(b); }
-  const S = { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopEl: 0, lookPage: 0, gearTab: 0, gearPage: 0, slot: 0, pultEl: 0, achPage: 0, msg: {} };
+  const S = { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopEl: 0, lookPage: 0, skinChar: Math.max(0, CHARACTERS.findIndex(c => c.id === profile.char)), skinSel: null, gearTab: 0, gearPage: 0, slot: 0, pultEl: 0, achPage: 0, msg: {} };
   const say = (k, m, c = '#ffb060') => { S.msg[k] = { m, c }; };
   const ok = () => ctx.sfx('rune'), no = () => ctx.sfx('locked'), tick = () => ctx.sfx('draw');
   const all = () => { for (const b of list) b.invalidate(); };
@@ -67,25 +67,44 @@ export function makeStations(hub, ctx) {
     ui.wrap(`Freigeschaltete Zauber findest du als Schriftrollen in Truhen – höchstens in der gekauften Seltenheit.${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 728, W - 100, { size: 19, color: '#8a809a', align: 'center' });
   });
 
-  // ---------------------------------------------------------------- Spiegel: Magier und Kostüm
+  // ---------------------------------------------------------------- Spiegel: Magier und Skin
+  const charButtons = (ui, y, sel, pick, h = 62) => {
+    const bw = (ui.W - 72 - 4 * 8) / 5;
+    CHARACTERS.forEach((c, i) => { const open = charUnlocked(c.id); ui.button(36 + (i % 5) * (bw + 8), y + Math.floor(i / 5) * (h + 8), bw, h, c.name, () => pick(c, i, open), { sel: sel === c.id, sub: c.title, lock: !open, color: open ? hex(ELEMENT[c.el].color) : '#9a90a8', size: 23, align: open ? 'center' : 'left' }); });
+  };
+  const swatch = (ui, k, x, y) => { ui.g.fillStyle = k.color; ui.g.fillRect(x, y, 30, 42); ui.g.fillStyle = k.accent; ui.g.fillRect(x + 32, y, 16, 42); };
   boards.spiegel.set((ui) => {
-    const { W } = ui; ui.frame('Spiegel', 'Magier und Kostüm');
-    const bw = (W - 72 - 4 * 8) / 5;
-    CHARACTERS.forEach((c, i) => {
-      const open = charUnlocked(c.id);
-      ui.button(36 + i * (bw + 8), 110, bw, 86, c.name, () => { if (!open) { no(); say('spiegel', 'Gesperrt. ' + needText(CHAR_NEED[c.id])); return; } profile.char = c.id; S.lookPage = 0; S.msg.spiegel = null; ok(); equip(); }, { sel: profile.char === c.id, sub: c.title, lock: !open, color: open ? hex(ELEMENT[c.el].color) : '#9a90a8', size: 25, align: open ? 'center' : 'left' });
-    });
+    ui.frame('Spiegel', 'Magier und Skin');
+    charButtons(ui, 108, profile.char, (c, i, open) => { if (!open) { no(); say('spiegel', 'Gesperrt. ' + needText(CHAR_NEED[c.id])); return; } profile.char = c.id; S.msg.spiegel = null; ok(); equip(); });
     const c = CHARACTERS.find(x => x.id === profile.char) || CHARACTERS[0];
-    c.base.forEach((id, i) => { const sp = SPELLS[id], x = 36 + i * 480; ui.g.fillStyle = 'rgba(255,255,255,0.05)'; ui.g.fillRect(x, 208, 472, 76); ui.rune(sp.rune, x + 8, 214, 64, hex(sp.color)); ui.text(sp.name, x + 84, 232, { size: 26, bold: true, title: true }); ui.text(`${sp.desc} · Rune: ${runeName(sp.rune)}`, x + 84, 264, { size: 19, color: '#b8acc8', maxW: 376 }); });
-    const cs = costumesFor(c.id), per = 8, pages = Math.ceil(cs.length / per), cur = currentCostume(c.id);
-    S.lookPage = Math.min(S.lookPage, pages - 1);
-    cs.slice(S.lookPage * per, S.lookPage * per + per).forEach((k, i) => {
-      const open = hasTier(k.need), x = 36 + (i % 2) * 480, y = 300 + Math.floor(i / 2) * 80;
-      ui.button(x, y, 472, 70, k.name, () => { if (!open) { no(); say('spiegel', 'Gesperrt. ' + needText(k.need)); return; } profile.costume[c.id] = k.id; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, lock: !open, align: 'left', sub: k.char ? `nur ${c.name}` : 'für alle Magier', color: open ? '#ffffff' : '#9a90a8', size: 25 });
-      ui.g.fillStyle = hex(k.robe); ui.g.fillRect(x + 400, y + 14, 26, 42); ui.g.fillStyle = hex(k.trim); ui.g.fillRect(x + 428, y + 14, 12, 42); ui.g.fillStyle = hex(k.hatc); ui.g.fillRect(x + 442, y + 14, 16, 42);
+    c.base.forEach((id, i) => { const sp = SPELLS[id], x = 36 + i * 480; ui.g.fillStyle = 'rgba(255,255,255,0.05)'; ui.g.fillRect(x, 256, 472, 76); ui.rune(sp.rune, x + 8, 262, 64, hex(sp.color)); ui.text(sp.name, x + 84, 280, { size: 26, bold: true, title: true }); ui.text(`${sp.desc} · Rune: ${runeName(sp.rune)}`, x + 84, 312, { size: 19, color: '#b8acc8', maxW: 376 }); });
+    const cur = currentCostume(c.id);
+    costumesFor(c.id).forEach((k, i) => {
+      const own = skinOwned(k), x = 36 + (i % 2) * 480, y = 348 + Math.floor(i / 2) * 84;
+      ui.button(x, y, 472, 74, k.name, () => { if (!own) { no(); say('spiegel', `Den Skin „${k.name}“ kaufst du im Skin-Laden (im Zauberladen, ${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, lock: !own, align: 'left', sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `Skin-Laden · ${k.price} Münzen`, color: own ? '#ffffff' : '#9a90a8', size: 26 });
+      swatch(ui, k, x + 410, y + 16);
     });
-    note(ui, 'spiegel', 640);
-    ui.pager(S.lookPage, pages, (p) => { S.lookPage = p; tick(); });
+    note(ui, 'spiegel', 636);
+    ui.wrap('Jeder Magier hat zwei eigene Basiszauber. Weitere Magier schalten Erfolge frei, weitere Skins gibt es im Skin-Laden.', ui.W / 2, 700, ui.W - 100, { size: 20, color: '#8a809a', align: 'center' });
+  });
+
+  // ---------------------------------------------------------------- Skin-Laden: Skins ansehen (an der Puppe) und kaufen
+  const showDoll = () => { const c = CHARACTERS[S.skinChar], list = costumesFor(c.id); hub.setDoll((list.find(k => k.id === S.skinSel) || currentCostume(c.id)).file); };
+  boards.skins.set((ui) => {
+    const { W } = ui; ui.frame('Skin-Laden', `${profile.coins} Münzen`);
+    charButtons(ui, 108, CHARACTERS[S.skinChar].id, (c, i) => { S.skinChar = i; S.skinSel = null; S.msg.skins = null; tick(); showDoll(); });
+    const c = CHARACTERS[S.skinChar], open = charUnlocked(c.id), list = costumesFor(c.id);
+    list.forEach((k, i) => {
+      const own = skinOwned(k), x = 36 + (i % 2) * 480, y = 262 + Math.floor(i / 2) * 88;
+      ui.button(x, y, 472, 78, k.name, () => { S.skinSel = k.id; S.msg.skins = null; tick(); showDoll(); }, { sel: S.skinSel === k.id, align: 'left', sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `${k.price} Münzen`, color: own ? '#ffffff' : '#ffe2a0', size: 27 });
+      swatch(ui, k, x + 410, y + 18);
+    });
+    const k = list.find(x => x.id === S.skinSel);
+    note(ui, 'skins', 548);
+    if (!k) ui.text('Wähle einen Skin – die Puppe neben der Tafel zeigt ihn.', W / 2, 620, { size: 24, align: 'center', color: '#b8acc8' });
+    else if (skinOwned(k)) ui.button(W / 2 - 250, 590, 500, 80, open ? `„${k.name}“ anlegen` : 'Magier noch gesperrt', () => { profile.char = c.id; profile.costume[c.id] = k.name; ok(); say('skins', `${c.name} trägt jetzt „${k.name}“.`, '#9aff9a'); equip(); }, { off: !open, color: '#9aff9a', size: 30 });
+    else { const can = profile.coins >= k.price; ui.button(W / 2 - 250, 590, 500, 80, `„${k.name}“ kaufen · ${k.price} Münzen`, () => { if (buySkin(k)) { ok(); say('skins', `Gekauft: ${c.name} – ${k.name}.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('skins', `Dafür fehlen dir ${k.price - profile.coins} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', size: 30, fill: can ? 'rgba(255,210,122,0.2)' : null }); }
+    ui.wrap(open ? 'Skins ändern nur das Aussehen. Gekaufte Skins legst du hier oder am Spiegel in deinem Zimmer an.' : `${c.name} ist noch gesperrt (${needText(CHAR_NEED[c.id])}). Skins kannst du trotzdem schon kaufen.`, W / 2, 706, W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Stabständer
@@ -147,7 +166,7 @@ export function makeStations(hub, ctx) {
     ui.pager(S.achPage, pages, (p) => { S.achPage = p; tick(); }, 696);
   });
 
-  hub.setLevel(S.level);
+  hub.setLevel(S.level); showDoll();
   let active = null;
   return {
     boards, state: S,

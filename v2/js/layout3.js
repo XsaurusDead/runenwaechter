@@ -62,8 +62,8 @@ export function makeLayout3(seed = 9031) {
     chests: [{ id: 'l3a', x: -4.4, z: 40.2, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: 38.8, rot: -Math.PI / 2 }],
     bossChest: { id: 'l3boss', x: -6.5, z: -18, rot: 0 },
     camps: [
-      { id: 'l3insel', x: 0, z: 39.5, mobs: ['imp', 'imp', 'imp'], tight: 2.6, wake: 34 },
-      { id: 'l3tor', x: 0, z: 17.5, mobs: ['imp', 'spitter', 'imp'], tight: 3, wake: 30 },
+      { id: 'l3insel', x: 0, z: 39.5, mobs: ['imp', 'hound', 'imp'], tight: 2.6, wake: 34 },
+      { id: 'l3tor', x: 0, z: 17.5, mobs: ['brute', 'spitter', 'watcher'], tight: 3, wake: 30 },
     ],
     fog: { x: 0, z: 0, r0: 100, r1: 15 },
     reward: 320,

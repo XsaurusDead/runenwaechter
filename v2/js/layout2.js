@@ -179,11 +179,11 @@ export function makeLayout2() {
 
   // ---- Gegner: Gruppen an Kreuzen. Sackgassen sind bewacht, im alten Teil hausen Spinnen
   const camps = [], ambush = [];
-  const groupsMain = [['kumpel', 'kumpel'], ['rat', 'rat', 'rat'], ['kumpel', 'geist'], ['kumpel', 'kumpel', 'geist'], ['geist', 'geist']];
+  const groupsMain = [['kumpel', 'kumpel'], ['fledermaus', 'fledermaus', 'fledermaus'], ['kumpel', 'geist'], ['kumpel', 'kumpel', 'geist'], ['geist', 'geist']];
   let gi = 0;
   for (let k = 2; k < path.length - 1; k += 2) { const nd = nodes[path[k]]; if (k % 4 === 0 && !nd.chamber) ambush.push({ id: 'a' + k, x: nd.x, z: nd.z, mobs: ['kumpel', 'kumpel'], r: 6.5 }); else camps.push({ id: 'p' + k, x: nd.x + 0.4, z: nd.z + 0.4, mobs: groupsMain[gi++ % groupsMain.length], tight: 1.3, wake: 26 }); }
-  dead.forEach((n, k) => { const nd = nodes[n]; if (k % 4 === 3) return; camps.push({ id: 'd' + k, x: (nd.x + chests[k].x) / 2, z: (nd.z + chests[k].z) / 2, mobs: nd.old ? ['spider', 'spider'] : k % 3 === 0 ? ['kumpel', 'geist'] : k % 3 === 1 ? ['rat', 'rat', 'rat'] : ['kumpel', 'kumpel'], tight: 1.0, wake: 24 }); });
-  for (const nd of nodes.slice(0, N)) if (nd.old && nd.deg >= 2 && !onPath.has(nd.id) && r() < 0.45) camps.push({ id: 'o' + nd.id, x: nd.x, z: nd.z, mobs: ['spider', 'spider', 'rat'], tight: 1.2, wake: 24 });
+  dead.forEach((n, k) => { const nd = nodes[n]; if (k % 4 === 3) { camps.push({ id: 'mim' + k, x: nd.x * 0.4 + chests[k].x * 0.6, z: nd.z * 0.4 + chests[k].z * 0.6, mobs: ['mimic'], tight: 0, wake: 18 }); return; } camps.push({ id: 'd' + k, x: (nd.x + chests[k].x) / 2, z: (nd.z + chests[k].z) / 2, mobs: nd.old ? ['skorpion', 'skorpion'] : k % 3 === 0 ? ['kumpel', 'geist'] : k % 3 === 1 ? ['fledermaus', 'fledermaus', 'fledermaus'] : ['kumpel', 'kumpel'], tight: 1.0, wake: 24 }); });
+  for (const nd of nodes.slice(0, N)) if (nd.old && nd.deg >= 2 && !onPath.has(nd.id) && r() < 0.45) camps.push({ id: 'o' + nd.id, x: nd.x, z: nd.z, mobs: ['skorpion', 'skorpion', 'fledermaus'], tight: 1.2, wake: 24 });
 
   // Wegführung für Gegner: nächstes Kreuz mit freier Sicht
   const blockedLoS = (ax, az, bx, bz) => col.blocked(ax, az, bx, bz, 0.2);

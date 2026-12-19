@@ -10,7 +10,7 @@ import { buildWorld3 } from './world3.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const BOSS = 'Azgoroth, Fürst des Schlunds';
+const BOSS = 'Azgoroth, der Lavadrache';
 
 // ================================================================ Gegner
 // Wegpunkt für Bodengegner: Vorsprung, Insel und Plattform hängen nur über die schmalen Dämme zusammen.
@@ -79,7 +79,7 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
     sim.io.emit({ t: 'obj', k: 'l3phase', p: phase });
     sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Schlund erwacht!' : 'Azgoroth rast vor Zorn!', { t: phase === 1 ? 'Lava bricht aus dem Boden – achtet auf die Ringe' : 'Meteore fallen – bleibt in Bewegung', c: '#ffb080' }], d: 3.2 });
     sim.setWind(e, 1.3, () => {
-      const mobs = sim.scaleMobs(phase === 1 ? ['imp', 'imp'] : ['imp', 'spitter', 'imp']);
+      const mobs = sim.scaleMobs(phase === 1 ? ['imp', 'hound'] : ['brute', 'watcher', 'imp']);
       mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, Math.cos(a) * (PLAT_R - 2.5), Math.sin(a) * (PLAT_R - 2.5), { camp: 'boss', home: { x: 0, z: 0 } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6, z: r2(w.z), r: 1.4, el: 'feuer' }); });
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + sim.rng(); eruption(sim, e.x + Math.cos(a) * 5.5, e.z + Math.sin(a) * 5.5, 1.3, def.dmg * 0.9); }
     });
@@ -143,7 +143,7 @@ const script3 = {
     const L = sim.L;
     sim.l3 = { hot: [], tick: 0, ambT: 6 };
     sim.boss = sim.spawn('azgor', L.bossSpot.x, L.bossSpot.z, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss.rot = 0;
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Besiege Azgoroth, den Fürsten des Schlunds', c: '#ffe2a0' }, { t: 'Über die Dämme zur großen Plattform – meide die Lava', c: '#d8cce8' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Besiege Azgoroth, den Lavadrachen', c: '#ffe2a0' }, { t: 'Über die Dämme zur großen Plattform – meide die Lava', c: '#d8cce8' }], d: 7 });
   },
 
   update(sim, dt, players) {
@@ -188,14 +188,20 @@ export const meta = { id: 3, ambient: 'lava' };
 export function register() {
   registerEnemies({
     imp: { name: 'Glutkobold', hp: 54, speed: 3.8, walk: 1.1, radius: 0.45, hc: 0.75, dmg: 10, ai: impAI, aggro: 13, range: 1.4, windup: 0.42 },
-    spitter: { name: 'Schwefelkobold', hp: 42, speed: 2.7, walk: 0.9, radius: 0.45, hc: 0.75, dmg: 11, ai: spitterAI, aggro: 17, range: 12, windup: 0.7 },
-    azgor: { name: BOSS, hp: 2200, speed: 3.3, walk: 1.2, radius: 1.3, hc: 2.3, dmg: 24, ai: bossAI, aggro: 23, boss: true },
+    spitter: { name: 'Glutkobra', hp: 46, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.1, dmg: 11, ai: spitterAI, aggro: 17, range: 12, windup: 0.7 },
+    hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
+    brute: { name: 'Magmaschläger', hp: 170, speed: 2.5, walk: 0.9, radius: 0.85, hc: 1.2, dmg: 20, ai: impAI, aggro: 14, range: 2.1, windup: 0.7 },
+    watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8 },
+    azgor: { name: BOSS, hp: 2200, speed: 3.3, walk: 1.2, radius: 1.5, hc: 2.0, dmg: 24, ai: bossAI, aggro: 23, boss: true },
   });
   registerProj({ hglut: { r: 0.24, enemy: true } });
   registerLooks({
-    imp: { s: 0.46, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Weapon', death: 'Death', hit: 'HitReact', bar: 1.45 },
-    spitter: { s: 0.42, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Punch', death: 'Death', hit: 'HitReact', bar: 1.35 },
-    azgor: { s: 1.36, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Weapon', attacks: ['Weapon', 'Jump', 'Punch', 'Wave', 'Duck'], death: 'Death', hit: 'HitReact', bar: 0 },
+    imp: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.45, runSpeed: 1.5 },
+    spitter: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.9 },
+    hound: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.6, runSpeed: 1.7 },
+    brute: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.4 },
+    watcher: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.5, lift: 0.9 },
+    azgor: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 4.9 },
   });
   registerProjLooks({ hglut: [0xff6a20, 0.9, 3] });
   // Glutfleck nach einer Eruption: Fontäne, dann eine glühende Scheibe, die verblasst
@@ -232,10 +238,9 @@ function recolor(key, filter) {
   });
 }
 
+const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher', azgor: 'LavaDragon' };
 export async function load({ loadCreature }) {
-  await Promise.all([loadCreature('azgor', 'assets/creatures/demon.glb'), loadCreature('imp', 'assets/creatures/imp.glb'), loadCreature('spitter', 'assets/creatures/imp.glb')]);
-  recolor('imp', 'hue-rotate(165deg) saturate(1.25) brightness(1.05)');      // glutrot
-  recolor('spitter', 'hue-rotate(215deg) saturate(1.3) brightness(1.15)');    // schwefelgelb
+  await Promise.all(Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`)));
 }
 
 export function build(scene, Q) {

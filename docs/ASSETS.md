@@ -18,6 +18,21 @@ Repository; `tools/assets/fetch_assets.sh` lädt sie, `tools/assets/kit.py` baut
 
 Quaternius: https://quaternius.com · KayKit: https://www.kaylousberg.com
 
+## Vom Projektinhaber bereitgestellt
+
+Zwei Pakete im facettierten Low-Poly-Stil, als fertige GLB-Dateien mit Skelett und den Bewegungen Idle, Move und
+Attack geliefert und unverändert übernommen:
+
+| Paket | Inhalt | Ort im Spiel |
+|---|---|---|
+| WizardVR_Mages („Zauberkammer“) | 10 Magier mit je 6 Skins (60 Dateien) | `v2/assets/mages/<Figur>/<Figur>_<Skin>.glb` |
+| WizardVRAssets („Bestiarium“) | 3 Bosse und 15 Gegner (18 Dateien) | `v2/assets/creatures/` |
+
+Die Rechte an diesen Dateien liegen beim Projektinhaber. Sie ersetzen die bisherigen Gegner aus den
+Quaternius- und KayKit-Paketen (Wolf, Spinne, Wespe, Natter, Ratte, Ork, Skelette, Dämon) und die per Code
+erzeugten Magier-Figuren; nur der Händler ist noch eine erzeugte Figur. Das Wild der Ebene 1 (Hirsch, Reh, Fuchs,
+Frosch) stammt weiter von Quaternius.
+
 ## Selbst gebaut (Blender)
 
 Fertig (`tools/assets/custom.py` → `v2/assets/custom.glb`): neun Zauberstäbe (Lehrling, Wurzelholz, Elfenbein,
@@ -34,8 +49,7 @@ Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen. Türst�
 der Mine entstehen im Spiel (`v2/js/world2.js`) mit den Holztexturen des Dorf-Pakets.
 
 Lavahalle (`v2/js/world3.js`): Fels, Lavasee, Lavafälle, Tropfsteine und Basaltsäulen entstehen im Code und im
-Shader; ein eigenes Kit gibt es nicht. Endboss und Kobolde sind der Dämon und der Blaue Dämon aus Quaternius
-„Ultimate Monsters“ (CC0, über github.com/511action/descent-3d-assets), gebaut mit `tools/assets/lava_manifest.py`.
+Shader; ein eigenes Kit gibt es nicht.
 
 ## Werkzeuge
 
@@ -46,8 +60,7 @@ Shader; ein eigenes Kit gibt es nicht. Endboss und Kobolde sind der Dämon und d
 | `creature.py` | vereinfacht animierte Kreaturen |
 | `custom.py` | baut die eigenen Modelle |
 | `hub_manifest.py` + `kit.py` | baut `v2/assets/hub.glb` (Möbel des Schlosses, zum Teil vereinfacht) |
-| `mine_kit.py`, `mine_creature.py` | bauen den Minen-Bausatz und die drei Skelett-Kreaturen der Ebene 2 |
-| `lava_manifest.py` + `kit.py` | baut Dämon und Kobold der Ebene 3 |
+| `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
 
 ## Bekannte Lücken
 

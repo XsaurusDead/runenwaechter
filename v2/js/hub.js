@@ -6,6 +6,7 @@ import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { LEVELS, LOOKS } from './progress.js';
 import { makeWizard } from './wizard.js';
+import { MageFigure } from './mages.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -33,6 +34,7 @@ export function makeHubLayout() {
   for (const [x, z] of tables) col.addCircle(x, z, 1.25);
   col.addSeg(15.5, -1.9, 15.5, 2.3, 0.55, 'theke');           // Ladentheke
   col.addCircle(-17.3, 0, 0.75);                              // Podest vor dem Spiegel
+  col.addCircle(14.9, 3.2, 0.7);                              // Puppe im Skin-Laden
   col.addSeg(-10.3, 1.9, -10.3, 4.0, 1.0);                    // Bett
   col.addCircle(-12.0, -3.5, 0.7); col.addCircle(-16.4, -3.6, 0.45); col.addCircle(-12.5, 3.5, 0.4);
   return {
@@ -46,6 +48,7 @@ export function makeHubLayout() {
       stab: { x: -14.4, y: 1.72, z: ROOM.z0 + 0.14, ry: 0, w: 2.0 },
       pult: { x: -14.7, y: 1.72, z: ROOM.z1 - 0.14, ry: Math.PI, w: 2.0 },
       trophaeen: { x: ROOM.x1 - 0.2, y: 1.72, z: -2.95, ry: -Math.PI / 2, w: 2.0 },
+      skins: { x: 12.3, y: 1.78, z: SHOP.z1 - 0.14, ry: Math.PI, w: 2.3 },
     },
   };
 }
@@ -259,12 +262,12 @@ export function buildHub(L, scene) {
   put('ShelfSmallBottles', 15.45, 0.9, -1.3, -Math.PI / 2); put('Scroll_1', 15.4, 0.9, 0.1, 0.5); put('Scroll_2', 15.6, 0.9, 0.45, 2); put('Potion_1', 15.3, 0.9, 1.0); put('Potion_2', 15.55, 0.9, 1.3); put('Potion_4', 15.35, 0.9, 1.7); put('CoinPile', 15.6, 0.9, -0.35); put('Chalice', 15.4, 0.9, 2.05); put('BookStack_1', 15.6, 0.9, 1.75, 1);
   for (const z of [-2.8, -0.9, 1.0, 2.9]) { put('ShelfArch', sx - 0.1, 2.05, z, -Math.PI / 2, 1.15); put('SmallBottles_1', sx - 0.32, 2.2, z - 0.3, -Math.PI / 2, 1.6); put('SmallBottles_1', sx - 0.32, 2.2, z + 0.25, -Math.PI / 2, 1.6); put('BookGroupSmall_2', sx - 0.3, 1.55, z, -Math.PI / 2); }
   shelf(sx - 0.3, 0, -3.3, -Math.PI / 2, true); shelf(sx - 0.3, 0, 3.3, -Math.PI / 2, true);
-  put('Cauldron', 10.6, 0, 3.2); put('Barrel', 10.2, 0, -3.5); put('Barrel', 11.0, 0, -3.6); put('CrateWooden', 17.6, 0, -1.6, 0.3); put('CandleStickStand', 14.6, 0, 3.6); put('CandleStickStand', 17.9, 0, 0.2);
-  shelf(16.2, 0, SHOP.z1 - 0.3, Math.PI, true); shelf(14.0, 0, SHOP.z1 - 0.3, Math.PI, true); put('Banner_1', 11.2, 3.3, SHOP.z1 - 0.12, Math.PI); put('Banner_2', 17.0, 3.4, SHOP.z0 + 0.12, 0);
+  put('Cauldron', 10.1, 0, 3.3, 0, 0.8); put('Barrel', 10.2, 0, -3.5); put('Barrel', 11.0, 0, -3.6); put('CrateWooden', 17.6, 0, -1.6, 0.3); put('CandleStickStand', 17.9, 0, 0.2); put('D_Pedestal2', 14.9, -0.52, 3.2, 0, V(0.62, 0.3, 0.62));
+  shelf(16.7, 0, SHOP.z1 - 0.3, Math.PI, true); put('Banner_2', 17.0, 3.4, SHOP.z0 + 0.12, 0);
   put('D_Chair', 17.4, 0, 1.6, -Math.PI / 2 - 0.4); put('Chandelier_hub', 13.2, SHOP.h + 0.1, 0.4, 0, 1.2);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; flames.push(13.2 + Math.cos(a) * 0.66, SHOP.h - 1.1, 0.4 + Math.sin(a) * 0.66); }
   const shopCarpet = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: carpetRect('#2a3a5a', '#c9a227') })); shopCarpet.position.set(12.6, 0.012, 0.1); group.add(shopCarpet);
-  const brew = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x6aff8a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); brew.scale.setScalar(1.1); brew.position.set(10.6, 0.85, 3.2); group.add(brew);
+  const brew = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x6aff8a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); brew.scale.setScalar(1.1); brew.position.set(10.1, 0.7, 3.3); group.add(brew);
   // Zimmer
   const rx = ROOM.x0;
   put('D_Pedestal2', -17.3, -0.52, 0, 0, V(0.62, 0.3, 0.62));
@@ -307,7 +310,10 @@ export function buildHub(L, scene) {
   let selLevel = 0, spin = 0, spinTarget = null;
 
   // ---------------- Figuren: Abbild im Spiegel und Händler
-  let figure = null, wandShow = null;
+  let wandShow = null;
+  const figure = new MageFigure(0.9); figure.root.position.set(-17.3, 0.19, 0); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
+  const doll = new MageFigure(0.9); doll.root.position.set(14.9, 0.19, 3.2); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
+  let dollT = 0;
   const merchant = makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
   merchant.root.position.set(17.0, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
   const wandSpot = new THREE.Group(); wandSpot.position.set(-16.4, 1.02, -3.6); group.add(wandSpot);
@@ -317,7 +323,9 @@ export function buildHub(L, scene) {
   return {
     group, fog: new THREE.Fog(0x1a1420, 30, 90), background: new THREE.Color(0x100c16), stations: L.stations,
     // Abbild im Spiegel neu einkleiden
-    setFigure(look, costume) { figure?.dispose(); figure = makeWizard(look, costume); figure.root.position.set(-17.3, 0.19, 0); figure.root.rotation.y = Math.PI / 2; group.add(figure.root); },
+    // Abbild im Spiegel und Puppe im Skin-Laden: Datei des Skins (assets/mages/...)
+    setFigure(file) { figure.set(file); },
+    setDoll(file) { doll.set(file); dollT = 0; },
     // Ausgestellter Stab mit Anhänger
     setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.5; },
     setLevel(i) { selLevel = i; const l = LEVELS[i]; spinTarget = -l.lon - Math.PI / 2 + 0.3; },
@@ -329,11 +337,11 @@ export function buildHub(L, scene) {
       for (const l of lights) l.intensity = l.userData.base * (1 + Math.sin(t * 9 + l.position.x) * 0.025 + Math.sin(t * 23 + l.position.x * 2) * 0.02);
       flameGlow.material.size = 0.6 + Math.sin(t * 11) * 0.04;
       mirror.userData.glass.material.uniforms.t.value = t;
-      figure?.update(dt, t, camPos); merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
+      figure.update(dt); dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); } doll.update(dt); merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
       if (wandShow) { wandShow.rotation.y = t * 0.8; wandShow.position.y = 0.42 + Math.sin(t * 1.6) * 0.04; }
       brew.material.opacity = 0.5 + Math.sin(t * 3) * 0.15;
       if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.28, rr = GRAD + 0.3 + Math.random() * 0.5; fx.emit(tmp.set(Math.cos(a) * rr, GYC + (Math.random() - 0.5) * 2, Math.sin(a) * rr), 1, 0xbfe0ff, { speed: 0.15, life: 1.6, gravity: -0.15 }); }
-      if (fx && Math.random() < dt * 4) fx.emit(tmp.set(10.6 + (Math.random() - 0.5) * 0.5, 0.85, 3.2 + (Math.random() - 0.5) * 0.5), 1, 0x6aff8a, { speed: 0.2, life: 1.4, gravity: -0.5 });
+      if (fx && Math.random() < dt * 4) fx.emit(tmp.set(10.1 + (Math.random() - 0.5) * 0.4, 0.7, 3.3 + (Math.random() - 0.5) * 0.4), 1, 0x6aff8a, { speed: 0.2, life: 1.4, gravity: -0.5 });
     },
   };
 }

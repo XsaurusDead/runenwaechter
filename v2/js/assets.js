@@ -54,6 +54,7 @@ export async function loadCreature(key, url) {
     if (o.isMesh) {
       const src = o.material;
       const m = new THREE.MeshLambertMaterial({ color: src.color?.clone() ?? 0xffffff, map: src.map || null, name: src.name });
+      if (src.emissiveMap) { m.emissiveMap = src.emissiveMap; m.emissive.set(0xffffff); } // leuchtende Runen und Augen
       if (src.vertexColors) m.vertexColors = true;
       o.material = m; o.frustumCulled = false;
     }

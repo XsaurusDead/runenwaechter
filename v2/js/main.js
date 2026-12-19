@@ -13,7 +13,9 @@ import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from
 import { makeHubLayout, buildHub } from './hub.js';
 import { makeStations } from './hubui.js';
 import { makeCharm } from './wizard.js';
-import { GLOW } from './fx.js';
+import { GLOW, makeTextSprite } from './fx.js';
+import { Net, MAX_PLAYERS } from './net.js';
+import { MageFigure } from './mages.js';
 import { profile, saveProfile, resetProfile, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel } from './progress.js';
 import { initAudio, sfx, setAmbient } from './audio.js';
 import { RUNES } from './runes.js';
@@ -38,9 +40,11 @@ addEventListener('resize', resize); resize();
 // ---- Laden
 const setLoad = (t) => { $('loadtext').textContent = t; };
 setLoad('Lade Welt und Kreaturen …');
-const CREATURES = ['spider', 'rat', 'wasp', 'snake', 'frog', 'wolf', 'stag', 'deer', 'fox', 'orc'];
+// Kreaturen der Ebene 1: Schlüssel in der Simulation -> Modelldatei
+const CREATURE_FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };
+const CREATURES = Object.keys(CREATURE_FILES);
 let loaded = 0; const total = 4 + CREATURES.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${k}.glb`).then(tick))]);
+await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${CREATURE_FILES[k]}.glb`).then(tick))]);
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -74,7 +78,24 @@ const G = {
   scene, rig, fx, texts, beams, layout, world, camera,
   state: 'menu', paused: false, char: CHARACTERS[0], slots: [null, null, null, null], cds: {}, sim: null, view: null, key: false, coins: 0, listOpen: false, diff: DIFFS[0], level: LEVELS[0],
 };
-const io = { emit: (ev) => handleEvent(ev), sendTo: (pid, ev) => handleEvent(ev), players: () => [me] };
+// Mehrspieler: Der Host rechnet die Welt und verteilt Ereignisse und Schnappschüsse, alle anderen zeigen sie an.
+const net = new Net();
+const MP = { role: 'offline', remotes: new Map(), poses: [], roster: {}, h: null, runId: 0, myRun: null, carry: false, casts: 0, sendT: 0, log: [] };
+const online = () => MP.role !== 'offline';
+const io = {
+  emit: (ev) => { handleEvent(ev); if (MP.role !== 'host') return; if (ev.t === 'obj' || ev.t === 'boss') MP.log.push(ev); for (const r of MP.remotes.values()) if (r.inGame) net.sendTo(r.peer, { t: 'ev', e: ev }); },
+  sendTo: (pid, ev) => { if (pid === me.id) handleEvent(ev); else if (MP.role === 'host') { for (const r of MP.remotes.values()) if (r.id === pid) net.sendTo(r.peer, { t: 'ev', e: ev }); } },
+  players: () => MP.role === 'host' ? [me, ...MP.remotes.values()] : [me],
+};
+// Beim Mitspieler steht statt der Simulation ein Stellvertreter: Er schickt Zauber an den Host und reicht dessen Schnappschüsse weiter.
+class RemoteSim {
+  constructor() { this.time = 0; this.fogStart = 900; this.bossState = 'sleep'; this.kills = 0; this.coins = 0; this.next = null; }
+  push(s, fogStart) { this.next = s; this.time = s.time; this.kills = s.kills; this.coins = s.coins; this.bossState = ['sleep', 'fight', 'dead'][s.bs || 0]; this.fogStart = fogStart; }
+  onCast(pid, slot, msg) { net.send({ t: 'cast', m: msg }); }
+  onOffer(pid, msg) { net.send({ t: 'offer', m: msg }); }
+  start() {} update(dt) { this.time += dt; }
+  snapshot() { const s = this.next; this.next = null; return s; }
+}
 
 G.equipped = () => [
   { id: G.char.base[0], rarity: 0, key: 'b0' }, { id: G.char.base[1], rarity: 0, key: 'b1' },
@@ -92,7 +113,7 @@ G.aimAssist = (o, d, maxT) => {
 };
 
 const caster = new Caster({ G, LP, me, rig, fx });
-G.cast = (entry, origin, dir) => { if (caster.cast(entry, origin, dir)) { addStat('casts'); if (entry.key[0] === 's') RUN.usedSlot = true; statsDirty = true; } };
+G.cast = (entry, origin, dir) => { if (caster.cast(entry, origin, dir)) { MP.casts++; addStat('casts'); if (entry.key[0] === 's') RUN.usedSlot = true; statsDirty = true; } };
 // Sauber gezeichnete Rune (Wert der Erkennung 0..1)
 G.onRune = (score) => { if (score >= 0.93) { addStat('clean'); statsDirty = true; } };
 // Mitschrift des laufenden Runs für die Erfolge
@@ -106,8 +127,9 @@ function handleEvent(ev) {
       if (!LP.alive || LP.invuln > 0) return;
       LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
       sfx('hurt'); rig.pulse('right', 1, 150); rig.pulse('left', 1, 150);
-      if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }], 4); }
+      if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
       break;
+    case 'revive': if (!LP.alive) { LP.alive = true; LP.hp = Math.round(LP.maxHp * (ev.hp || 0.4)); LP.invuln = 1.5; sfx('heal'); announce([{ t: 'Du lebst wieder!', c: '#9aff9a' }], 2); } break;
     case 'heal': { const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
     case 'kh': {
       addStat('kills'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
@@ -115,16 +137,16 @@ function handleEvent(ev) {
       statsDirty = true; break;
     }
     case 'st':
-      if (ev.k === 'chest') addStat('chests'); else if (ev.k === 'far') addStat('sniper');
+      if (ev.k === 'chest') addStat('chests'); else if (ev.k === 'far') addStat('sniper'); else if (ev.k === 'revive') addStat('revives');
       else if (ev.k === 'nebel') RUN.fogBoss = true;          // Boss im Nebel besiegt
       else if (ev.k === 'kartograf') maxStat('kartograf', 1); // alle Sackgassen der Mine gesehen
       statsDirty = true; break;
     case 'offer': offerSpell(ev); break;
     case 'pk':
       if (ev.k === 'muenzen') { G.coins = ev.total; sfx('coin'); texts.add('+' + ev.v + ' Münzen', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ffc83a', 0.13, 0.9); }
-      else if (ev.k === 'trank') { LP.potions = Math.min(3, LP.potions + 1); sfx('potion'); texts.add('Heiltrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ff8a9a', 0.13, 0.9); }
+      else if (ev.k === 'trank') { if (ev.by && ev.by !== me.id) break; LP.potions = Math.min(3, LP.potions + 1); sfx('potion'); texts.add('Heiltrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ff8a9a', 0.13, 0.9); }
       else if (ev.k === 'schluessel') { G.key = true; sfx('rune'); }
-      else if (ev.k === 'rolle') { const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
+      else if (ev.k === 'rolle') { if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
     case 'ann': announce(ev.l, ev.d); break;
@@ -269,8 +291,10 @@ rig.on.menu = () => {
   if (menu.open && G.paused) { menu.hide(); G.paused = false; return; }
   if (menu.open || fadeDir !== 0) return;
   G.paused = true;
-  if (G.state === 'play') openMenu({ title: 'Pause', lines: [{ t: 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }], options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; } }, { key: '0', label: 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }] });
-  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; } }, { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
+  const leave = { key: '9', label: 'Lobby verlassen', fn: () => { G.paused = false; leaveLobby('Du hast die Lobby verlassen.'); } };
+  if (G.state === 'play') openMenu({ title: online() ? 'Menü' : 'Pause', lines: [{ t: online() ? 'Im Mehrspieler läuft das Spiel weiter.' : 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }],
+    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
+  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
 };
 rig.on.key = (code, key) => {
   if (menu.open) { const o = menu.spec.options.findIndex(o => o.key === key); if (o >= 0) menu.choose(o); return; }
@@ -294,7 +318,8 @@ function applyEquip() {
   const w = currentWand(), ch = currentCharm();
   rig.setWand(w.model, w.glow, ch ? makeCharm(ch) : null);
   hub.setWand(w.model, ch ? makeCharm(ch) : null, w.glow);
-  hub.setFigure(LOOKS[G.char.id] || LOOKS.aldric, currentCostume(G.char.id));
+  hub.setFigure(currentCostume(G.char.id).file);
+  sendLook();
   if (G.state !== 'play' && G.state !== 'end') G.slots = [...startSlots(), null, null];
   listT = 0;
 }
@@ -313,6 +338,135 @@ function checkAchievements(show = true) {
   return news;
 }
 const achLine = (n) => `${n.a.name}${n.a.tiers.length > 1 ? ' ' + 'I II III IV V'.split(' ')[n.tier - 1] : ''}`;
+
+// ================================================================ Mehrspieler
+const r2n = (v) => Math.round(v * 100) / 100;
+const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 'hub' ? 0 : -1;
+// Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run]
+function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun]; }
+const myLook = () => ({ file: currentCostume(G.char.id).file, name: G.char.name });
+function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
+const lobbyMsg = (m, bad) => { const el = $('mpmsg'); el.textContent = m; el.style.color = bad ? '#ff9a7a' : ''; };
+function lobbyStatus() { if (MP.role === 'host') lobbyMsg(`Lobby-Code: ${net.code}   ·   Spieler: ${1 + MP.remotes.size} von ${MAX_PLAYERS}. Gib den Code weiter und starte dann mit VR oder Browser.`); }
+function otherPlayers() { const list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot); return list.map(p => ({ id: 'p' + p[0], head: { x: p[1], y: p[2], z: p[3] } })); }
+
+async function hostLobby() {
+  if (online()) return; lobbyMsg('Erstelle Lobby …');
+  try { await net.host(); } catch (e) { lobbyMsg('Lobby konnte nicht erstellt werden: ' + (e?.message || e), true); return; }
+  MP.role = 'host'; MP.remotes.clear(); MP.roster = { 0: myLook() }; me.slot = 0; me.id = 'p0'; lobbyStatus(); $('mphost').disabled = $('mpjoin').disabled = true;
+}
+async function joinLobby() {
+  if (online()) return; const code = $('mpcode').value.trim().toUpperCase(); if (code.length < 5) { lobbyMsg('Bitte den 5-stelligen Code eingeben.', true); return; }
+  lobbyMsg('Verbinde …');
+  try { await net.join(code); } catch (e) { net.close(); lobbyMsg(String(e?.message || e), true); return; }
+  MP.role = 'client'; MP.poses = []; MP.h = null; MP.lastRx = performance.now(); lobbyMsg(`Verbunden mit Lobby ${code}. Starte jetzt mit VR oder Browser – du landest dort, wo der Host gerade ist.`); $('mphost').disabled = $('mpjoin').disabled = true;
+  sendLook();
+}
+function leaveLobby(msg) {
+  const was = MP.role; net.close(); MP.role = 'offline'; MP.remotes.clear(); MP.poses = []; MP.h = null; MP.roster = {}; MP.myRun = null; me.slot = 0; me.id = 'p0';
+  $('mphost').disabled = $('mpjoin').disabled = false; lobbyMsg(msg || '');
+  if (was === 'client' && (G.state === 'play' || G.state === 'end')) transition(() => enterHub());
+  if (msg && G.state !== 'menu') announce([{ t: msg, c: '#ffe2a0' }], 4);
+}
+net.on('connect', (peer) => {
+  if (MP.remotes.size >= MAX_PLAYERS - 1) { net.sendTo(peer, { t: 'full' }); setTimeout(() => net.kick(peer), 300); return; }
+  let slot = 1; while ([...MP.remotes.values()].some(r => r.slot === slot)) slot++;
+  MP.remotes.set(peer, { peer, slot, lastRx: performance.now(), id: 'p' + slot, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1, pose: null });
+  net.sendTo(peer, { t: 'welcome', slot }); net.sendTo(peer, { t: 'roster', r: MP.roster }); lobbyStatus();
+  if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler ist beigetreten', c: '#9aff9a' }], 2.5);
+});
+function dropRemote(peer) { const r = MP.remotes.get(peer); if (!r) return; MP.remotes.delete(peer); delete MP.roster[r.slot]; net.broadcast({ t: 'roster', r: MP.roster }); lobbyStatus(); if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler hat die Lobby verlassen', c: '#ffe2a0' }], 2.5); }
+net.on('disconnect', dropRemote);
+net.on('hostlost', () => { if (MP.role === 'client') leaveLobby('Die Verbindung zum Host ist abgerissen.'); });
+net.on('message', (peer, msg) => {
+  if (!msg || typeof msg !== 'object') return;
+  if (MP.role === 'host') {
+    const r = MP.remotes.get(peer); if (!r) return; r.lastRx = performance.now();
+    if (msg.t === 'pose' && Array.isArray(msg.p)) {
+      const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0;
+      const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
+      if (inGame && !r.inGame) for (const ev of MP.log) net.sendTo(peer, { t: 'ev', e: ev }); // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
+      r.inGame = inGame;
+    } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
+    else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
+    else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); }
+  } else if (MP.role === 'client') {
+    MP.lastRx = performance.now();
+    if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); }
+    else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
+    else if (msg.t === 'roster') MP.roster = msg.r || {};
+    else if (msg.t === 'snap') { MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
+    else if (msg.t === 'ev' && msg.e && (G.state === 'play' || G.state === 'end') && G.view) handleEvent(msg.e);
+  }
+});
+
+// Lebenszeichen: läuft auch, wenn gerade nichts gezeichnet wird. Wer zu lange schweigt (Browser geschlossen, Netz weg), fliegt aus der Lobby.
+setInterval(() => {
+  const now = performance.now();
+  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 20000) leaveLobby('Die Verbindung zum Host ist abgerissen.'); }
+  else if (MP.role === 'host') { net.broadcast({ t: 'ping' }); for (const r of [...MP.remotes.values()]) if (now - r.lastRx > 15000) { net.kick(r.peer); dropRemote(r.peer); } }
+}, 2000);
+
+// Figuren der Mitspieler
+const avatars = new Map();
+function updateAvatars(dt) {
+  const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
+  const seen = new Set(), ph = myPhase();
+  for (const p of list) {
+    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts] = p; seen.add(slot);
+    let a = avatars.get(slot);
+    if (!a) {
+      a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), x, z, yaw, rx, ry, rz, casts, label: null, name: '' };
+      a.fig.root.rotation.order = 'YXZ'; a.orb.scale.setScalar(0.14); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
+    }
+    const look = MP.roster[slot];
+    if (look?.file) a.fig.set(look.file);
+    if (look?.name && look.name !== a.name) { a.name = look.name; if (a.label) a.fig.root.remove(a.label); a.label = makeTextSprite([look.name], { width: 360, font: 52, color: '#ffe2a0' }, 0.22); a.label.position.y = 2.45; a.fig.root.add(a.label); }
+    const show = ph >= 0 && phase === ph && (ph === 0 || lv === G.level.id);
+    a.fig.root.visible = a.orb.visible = show; if (!show) { a.x = x; a.z = z; continue; }
+    const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
+    a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += dy * k;
+    a.fig.root.position.set(a.x, G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
+    a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
+    if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
+    a.fig.update(dt, moved > 0.04);
+  }
+  for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); avatars.delete(slot); }
+}
+
+function mpUpdate(dt) {
+  updateAvatars(dt);
+  if (!online()) return;
+  MP.sendT -= dt;
+  if (MP.sendT <= 0) {
+    MP.sendT = 1 / 14;
+    if (MP.role === 'client') net.send({ t: 'pose', p: myPose() });
+    else if (MP.remotes.size) {
+      const pl = [myPose(), ...[...MP.remotes.values()].map(r => r.pose).filter(Boolean)];
+      const h = [myPhase(), G.level?.id || 1, Math.max(0, DIFFS.indexOf(G.diff)), MP.runId, MP.carry ? 1 : 0, G.state === 'end' ? 1 : 0, FOG_START];
+      const snap = G.sim && (G.state === 'play' || G.state === 'end') ? G.sim.snapshot() : null;
+      for (const r of MP.remotes.values()) net.sendTo(r.peer, { t: 'snap', pl, h, s: r.inGame ? snap : null });
+    }
+  }
+  // Host: Wiederbeleben – ein lebender Mitspieler steht 3 Sekunden beim Gefallenen
+  if (MP.role === 'host' && G.state === 'play' && G.sim) {
+    const ps = io.players().filter(p => p.inGame);
+    for (const p of ps) {
+      if (p.alive) { p.revT = 0; continue; }
+      const helper = ps.find(q => q !== p && q.alive && Math.hypot(q.head.x - p.head.x, q.head.z - p.head.z) < 2.4);
+      if (!helper) { p.revT = 0; continue; }
+      if (!p.revT) { io.sendTo(p.id, { t: 'hint', m: 'Ein Mitspieler belebt dich wieder …' }); io.sendTo(helper.id, { t: 'hint', m: 'Bleib 3 Sekunden hier, um wiederzubeleben' }); }
+      p.revT = (p.revT || 0) + dt;
+      if (p.revT > 3) { p.revT = 0; p.alive = true; io.sendTo(p.id, { t: 'revive', hp: 0.4 }); io.sendTo(helper.id, { t: 'st', k: 'revive' }); }
+    }
+  }
+  // Mitspieler: dem Host folgen (Schloss oder Ebene). Gleicht sich laufend ab, damit niemand zurückbleibt.
+  if (MP.role === 'client' && MP.h && fadeDir <= 0 && (G.state === 'hub' || G.state === 'play' || G.state === 'end')) {
+    const [ph, lv, di, run, carry] = MP.h;
+    if (ph === 1 && MP.myRun !== run) { const lvl = LEVELS.find(l => l.id === lv), keep = !!carry && G.state !== 'hub'; MP.myRun = run; if (lvl) transition(() => beginLevel(lvl, DIFFS[di] || DIFFS[0], keep)); }
+    else if (ph === 0 && G.state !== 'hub') transition(() => enterHub());
+  }
+}
 
 // ================================================================ Hauptschleife
 const clock = new THREE.Clock();
@@ -333,7 +487,7 @@ function update(dt) {
     const x = Math.sin(a) * 30, z = 45 + Math.cos(a) * 26; rig.dolly.position.set(x, layout.heightAt(x, z) + 2.5, z);
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
-    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, G.paused || fadeDir > 0);
+    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);
@@ -344,28 +498,29 @@ function update(dt) {
     stations.update();
     updateHud(dt);
   } else {
-    const frozen = G.paused || G.state === 'end' || fadeDir > 0;
+    const frozen = (G.paused && !online()) || G.state === 'end' || fadeDir > 0, simOn = !(G.paused && !online()) && fadeDir <= 0;
     const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6);
     const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen);
-    if (!frozen) {
+    if (simOn && G.sim) {
       // Ausdauer und Mana
       if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }
       else { LP.stamPause -= dt; if (LP.stamPause <= 0) LP.stamina = Math.min(100, LP.stamina + 12 * dt); }
       LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + 4 * dt);
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
-      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.inGame = true;
-      casting.update(dt); updatePotions(dt);
+      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.inGame = G.state === 'play';
+      if (G.state === 'play') { casting.update(dt); updatePotions(dt); }
       G.sim.update(dt);
-      if (G.sim) G.view.applySnapshot(G.sim.snapshot());
+      if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }
     }
     LP.hurt = Math.max(0, LP.hurt - dt * 1.6);
-    if (G.view) G.view.update(dt, [me], camQuat);
+    if (G.view) G.view.update(dt, [me, ...otherPlayers()], camQuat);
     updateHud(dt);
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
   G.world.update(dt, time, rig.headPos(), fx);
+  mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   fx.update(dt); texts.update(dt); beams.update(dt);
   // Erfolge prüfen und ansagen
@@ -389,7 +544,8 @@ function enterHub(mode) {
   initAudio(); setAmbient('kristall');
   clearRun(); resetPlayer(); setWorld('hub'); G.state = 'hub'; announcer.mesh.visible = false; annT = 0;
   if (mode === 'vr') rig.setVR(); else if (mode === 'desk') { rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); }
-  rig.teleport(hubLayout.start.x, hubLayout.start.z, hubLayout.start.yaw, hubLayout);
+  MP.myRun = null;
+  rig.teleport(hubLayout.start.x + (me.slot ? (me.slot - 1.5) * 1.4 : 0), hubLayout.start.z + (me.slot ? 0.8 : 0), hubLayout.start.yaw, hubLayout);
   applyEquip(); stations.refresh(); checkAchievements();
   $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · mit der Maus auf eine Tafel zeigen und klicken · Tab Zauberliste · Esc Menü';
 }
@@ -398,6 +554,7 @@ function enterHub(mode) {
 let CHAIN = []; // in diesem Run nacheinander geschaffte Ebenen (für „Marathon“)
 function startRun(li, di) {
   const lvl = LEVELS[li]; if (!lvl?.built || G.state !== 'hub') return;
+  if (MP.role === 'client') { announce([{ t: 'Der Host startet das Abenteuer am Globus', c: '#ffe2a0' }], 3); return; }
   sfx('levelUp'); CHAIN = [];
   transition(() => beginLevel(lvl, DIFFS[di], false));
 }
@@ -405,7 +562,10 @@ function startRun(li, di) {
 async function beginLevel(lvl, diff, carry) {
   const slots = carry ? G.slots : null;
   announce([{ t: `${lvl.name} …`, c: '#d8cce8' }], 60);
-  await loadLevel(lvl.id);
+  // Laden mit Zeitgrenze: schlägt es fehl, geht es zurück ins Schloss statt im Schwarzen zu hängen
+  try { await Promise.race([loadLevel(lvl.id), new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), 60000))]); }
+  catch (e) { levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
+  if (MP.role === 'host') { MP.runId++; MP.carry = !!carry; MP.log = []; }
   clearRun();
   if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer();
   hudSig = ''; held = null;
@@ -413,9 +573,14 @@ async function beginLevel(lvl, diff, carry) {
   const { layout: L, world: W } = WORLDS[lvl.id]; W.reset?.();
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
-  G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => 0, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
-  G.sim = new Sim(io, L, { diff, pool: { ...profile.shop }, fogStart: FOG_START });
-  rig.teleport(L.start.x, L.start.z, L.start.yaw, L);
+  G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
+  // Mehr Spieler: Gegner halten mehr aus
+  const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
+  G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: { ...profile.shop }, fogStart: FOG_START });
+  if (MP.role === 'client') MP.myRun = MP.h ? MP.h[3] : null;
+  // Mitspieler starten leicht versetzt (seitlich und nach hinten), damit niemand ineinander steht
+  { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
+    rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
   $('deskhint').textContent = 'Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank';
   G.sim.start();
@@ -424,7 +589,7 @@ async function beginLevel(lvl, diff, carry) {
 function endRun(ev, silent = false) {
   G.state = 'end'; casting.cancel();
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
-  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1, fogBoss: !!RUN.fogBoss });
+  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run
   if (ev.win) { CHAIN.push(G.level.id); if (G.level.id === 3 && [1, 2, 3].every(l => CHAIN.includes(l))) maxStat('marathon', DIFFS.indexOf(G.diff) + 1); } else CHAIN = [];
   const news = checkAchievements(false); saveProfile();
@@ -438,6 +603,7 @@ function endRun(ev, silent = false) {
   // Nach einem Sieg geht es auf Wunsch gleich in die nächste Ebene (Zauber, Tränke und Leben bleiben)
   const next = ev.win ? LEVELS.find(l => l.id === G.level.id + 1 && l.built) : null, diff = G.diff;
   const options = [];
+  if (MP.role === 'client') { lines.push({ t: 'Der Host entscheidet, wie es weitergeht …', c: '#d8cce8' }); openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === 3 ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options: [{ key: '9', label: 'Lobby verlassen', fn: () => leaveLobby('Du hast die Lobby verlassen.') }] }); return; }
   if (next) options.push({ key: '1', label: `Weiter: ${next.name}`, c: '#9aff9a', fn: () => transition(() => beginLevel(next, diff, true)) });
   options.push({ key: next ? '0' : '1', label: 'Zurück ins Schloss', c: next ? '#ffffff' : '#9aff9a', fn: () => transition(() => enterHub()) });
   openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === 3 ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options });
@@ -471,6 +637,8 @@ for (const b of document.querySelectorAll('#quality button')) {
   b.classList.toggle('sel', b.dataset.q === quality);
   b.addEventListener('click', () => { try { localStorage.setItem('runenwaechter2.grafik', b.dataset.q); } catch (e) { /* egal */ } location.reload(); });
 }
+$('mphost').addEventListener('click', hostLobby);
+$('mpjoin').addEventListener('click', joinLobby);
 $('vr').addEventListener('click', enterVR);
 $('desk').addEventListener('click', () => enterHub('desk'));
 $('pausebtn').addEventListener('click', () => rig.on.menu());
@@ -485,4 +653,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { G, LP, me, rig, layout, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { MP, net, avatars, G, LP, me, rig, layout, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

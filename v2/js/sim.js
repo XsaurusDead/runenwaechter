@@ -3,12 +3,12 @@
 import { spellStats, rollRarity, boltVels, SPELLS } from './spells.js';
 
 export const ENEMIES = {
-  wolf: { name: 'Wolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.55, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
-  spider: { name: 'Riesenspinne', hp: 46, speed: 3.1, walk: 1.0, radius: 0.6, hc: 0.45, dmg: 9, ai: 'pounce', aggro: 14, range: 1.4, windup: 0.45 },
-  wasp: { name: 'Riesenwespe', hp: 24, speed: 4.6, walk: 2, radius: 0.4, hc: 0, dmg: 7, ai: 'flyer', aggro: 17, fly: 2.4, windup: 0.4 },
-  snake: { name: 'Giftnatter', hp: 34, speed: 2.0, walk: 0.8, radius: 0.4, hc: 0.3, dmg: 9, ai: 'ranged', aggro: 14, range: 10, windup: 0.75 },
-  rat: { name: 'Kellerratte', hp: 16, speed: 4.0, walk: 1.2, radius: 0.3, hc: 0.2, dmg: 5, ai: 'chaser', aggro: 11, range: 0.95, windup: 0.3 },
-  orc: { name: 'Grumak der Schlüsselträger', hp: 950, speed: 3.0, walk: 1.2, radius: 1.0, hc: 1.7, dmg: 22, ai: 'boss', aggro: 22, boss: true },
+  wolf: { name: 'Dornenwolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.6, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
+  spider: { name: 'Dornenspinne', hp: 46, speed: 3.1, walk: 1.0, radius: 0.65, hc: 0.45, dmg: 9, ai: 'pounce', aggro: 14, range: 1.4, windup: 0.45 },
+  wasp: { name: 'Haingeist', hp: 28, speed: 4.2, walk: 1.6, radius: 0.45, hc: 0.85, dmg: 7, ai: 'flyer', aggro: 17, fly: 1.3, windup: 0.4 },
+  snake: { name: 'Dornenspäher', hp: 36, speed: 2.2, walk: 0.8, radius: 0.4, hc: 0.8, dmg: 9, ai: 'ranged', aggro: 15, range: 10, windup: 0.75 },
+  rat: { name: 'Sporenfechter', hp: 26, speed: 3.6, walk: 1.0, radius: 0.38, hc: 0.6, dmg: 6, ai: 'chaser', aggro: 12, range: 1.2, windup: 0.35 },
+  orc: { name: 'Eichbart, der Waldriese', hp: 950, speed: 3.0, walk: 1.2, radius: 1.25, hc: 2.0, dmg: 22, ai: 'boss', aggro: 22, boss: true },
   deer: { name: 'Reh', hp: 25, speed: 6, walk: 0.9, radius: 0.5, hc: 0.9, ai: 'critter' },
   stag: { name: 'Hirsch', hp: 40, speed: 6, walk: 0.9, radius: 0.6, hc: 1.1, ai: 'critter' },
   fox: { name: 'Fuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.35, hc: 0.4, ai: 'critter' },
@@ -591,7 +591,7 @@ export class Sim {
     if (stage > (e.roared || 0)) {
       e.roared = stage;
       this.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 2.4), z: r2(e.z) });
-      this.setWind(e, 1.1, () => { for (let i = 0; i < 2; i++) { const a = this.rng() * 6.28; const w = this.spawn('wolf', e.x + Math.cos(a) * 9, e.z + Math.sin(a) * 9, { camp: 'boss', home: { x: this.L.camp.x, z: this.L.camp.z } }); w.st = 1; w.target = T; } this.io.emit({ t: 'ann', l: ['Grumak ruft sein Rudel!'], d: 2.2 }); });
+      this.setWind(e, 1.1, () => { for (let i = 0; i < 2; i++) { const a = this.rng() * 6.28; const w = this.spawn('wolf', e.x + Math.cos(a) * 9, e.z + Math.sin(a) * 9, { camp: 'boss', home: { x: this.L.camp.x, z: this.L.camp.z } }); w.st = 1; w.target = T; } this.io.emit({ t: 'ann', l: ['Der Waldriese ruft sein Rudel!'], d: 2.2 }); });
       e.atk = 3; return;
     }
     if (d < 3.1 && e.cool <= 0) {
@@ -775,7 +775,7 @@ export class Sim {
       k: this.pickups.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), p.q, p.s]),
       // Laufende Zonen (für später Beitretende und zur Kontrolle): [id, Restzeit, x, z]
       z: this.zones.map(zn => [zn.id, r2(zn.t), r2(zn.x), r2(zn.z)]),
-      key: this.hasKey ? 1 : 0, coins: this.coins, kills: this.kills, time: Math.round(this.time), fog: r2(this.fogR),
+      key: this.hasKey ? 1 : 0, coins: this.coins, kills: this.kills, time: Math.round(this.time), fog: r2(this.fogR), bs: this.bossState === 'dead' ? 2 : this.bossState === 'fight' ? 1 : 0,
     };
   }
 }

@@ -14,12 +14,12 @@ const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + 
 
 // Größe und Animationen je Kreatur. clips: idle, walk, run, attack, death
 const LOOK = {
-  wolf: { s: 0.36, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 1.25, tint: 0x8a8f98 },
-  spider: { s: 0.28, idle: 'Idle', walk: 'Walk', run: 'Walk', attack: 'Attack', jump: 'Jump', death: 'Death', bar: 0.95, runSpeed: 1.8 },
-  wasp: { s: 0.22, idle: 'Flying', walk: 'Flying', run: 'Flying', attack: 'Attack', death: 'Death', bar: 0.7 },
-  snake: { s: 0.3, idle: 'Idle', walk: 'Walk', run: 'Walk', attack: 'Attack', death: null, bar: 1.1 },
-  rat: { s: 0.11, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', death: 'Death', bar: 0.5 },
-  orc: { s: 1.0, idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Weapon', attacks: ['Weapon', 'Jump', 'Punch', 'Jump_Idle'], death: 'Death', hit: 'HitReact', bar: 0, tint: 0xffffff },
+  wolf: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.3, runSpeed: 1.7 },
+  spider: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.0, runSpeed: 1.6 },
+  wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.6 },
+  snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.55 },
+  rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.25, runSpeed: 1.5 },
+  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 4.3 },
   deer: { s: 0.34, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 1.6 },
   stag: { s: 0.44, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 2.0 },
   fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.7 },
@@ -101,7 +101,7 @@ export class View {
   createEnemy(id, key, x, y, z, rot) {
     const look = LOOK[key], def = ENEMIES[key];
     const c = spawnCreature(key);
-    const root = new THREE.Group(); root.add(c.root); c.root.scale.setScalar(look.s);
+    const root = new THREE.Group(); root.add(c.root); c.root.scale.setScalar(look.s); if (look.lift) c.root.position.y = look.lift; // schwebende Gegner
     root.position.set(x, y, z); root.rotation.y = rot;
     const sh = new THREE.Mesh(this.shadowGeo, this.shadowMat); sh.scale.set(def.radius * 3.2, 1, def.radius * 3.2); sh.position.y = 0.04; sh.renderOrder = 1; root.add(sh);
     const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, sh, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
@@ -112,6 +112,15 @@ export class View {
       const fill = new THREE.Mesh(this.barGeo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
       bar.add(bg, fill); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
       v.bar = bar; v.fill = fill; v.barW = w;
+    }
+    if (def.boss) {
+      // Großer Lebensbalken mit Namen über dem Boss (kommt wie alles aus dem Schnappschuss, also bei allen Spielern gleich)
+      const w = 3.2, bar = new THREE.Group(), h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5);
+      const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, 3.6, 1); bg.position.x = -w / 2 - 0.04;
+      const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
+      const label = makeTextSprite([def.name], { width: Math.max(512, def.name.length * 36 + 80), font: 54, color: '#ffe2a0' }, 0.42); label.position.y = 0.5;
+      bar.add(bg, fill, label); bar.position.y = h; bar.visible = false; root.add(bar);
+      v.bossBar = bar; v.bossFill = fill; v.bossW = w; bg.renderOrder = 950; fill.renderOrder = 951;
     }
     if (def.boss) this.bossId = id;
     this.play(v, look.idle, 0);
@@ -296,6 +305,7 @@ export class View {
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
       if (want !== v.tint) { v.tint = want; for (const m of v.mats) { if (want === 2) m.emissive.setRGB(0.85, 0.85, 0.85); else if (want === 1) m.emissive.setRGB(0.1, 0.3, 0.6); else m.emissive.copy(m.userData.base); } }
       if (v.bar) { v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
+      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       if (v.key === 'wasp' && Math.random() < dt * 4) sfx('buzz');
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
       const sign = v.dead ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
