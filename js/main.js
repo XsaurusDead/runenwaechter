@@ -1,15 +1,20 @@
 import * as THREE from 'three';
-import { Particles, FloatingTexts, Beams, GLOW, makeTextSprite } from './fx.js';
-import { AREAS, AREA_NAMES, ARENA_R, resolveCollision } from './world.js';
-import { Enemy, Projectile, Pickup, BOSS_NAMES } from './entities.js';
-import { SPELLS, SPELL_BY_GESTURE, castSpell } from './spells.js';
+import { Particles, FloatingTexts, Beams, GLOW } from './fx.js';
+import { generateLayout, resolveCollision, WORLD_R, BIOMES } from './stages.js';
+import { SPELLS, SPELL_BY_GESTURE } from './spells.js';
 import { recognize } from './gestures.js';
 import { initAudio, sfx, setAmbient } from './audio.js';
 import { CanvasPanel, drawHud, drawSpellbook, drawAnnouncement } from './ui.js';
+import { Sim, XP_NEXT } from './sim.js';
+import { View, PLAYER_COLORS } from './view.js';
+import { Net, MAX_PLAYERS, PROTOCOL } from './net.js';
+import { computeMods, castMods, ITEM_BY_ID } from './items.js';
 
 const $ = id => document.getElementById(id);
 const V = () => new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const r2 = v => Math.round(v * 100) / 100;
+const r3 = v => Math.round(v * 1000) / 1000;
 
 // ================================================================ Grundgerüst
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -24,435 +29,229 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 4
 const dolly = new THREE.Group();
 dolly.add(camera); scene.add(dolly);
 camera.position.set(0, 1.6, 0);
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); sizeDrawCanvas();
-});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sizeDrawCanvas(); });
 
-const fx = new Particles(scene);
+const fx = new Particles(scene, 2200);
 const texts = new FloatingTexts(scene);
 const beams = new Beams(scene);
-const flash = new THREE.PointLight(0xffffff, 0, 12, 1.2); scene.add(flash);
-let flashT = 0;
+const flashLight = new THREE.PointLight(0xffffff, 0, 12, 1.2); scene.add(flashLight);
+let flashT = 0, shakeT = 0;
 
-// ================================================================ Spielstand
-const SAVE_KEY = 'runenwaechter.v1';
-const defaultSave = () => ({ level: 1, xp: 0, gold: 0, runes: 0, up: { vit: 0, mana: 0, power: 0 }, area: 0, loop: 0 });
-function loadSave() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && s.level) return { ...defaultSave(), ...s, up: { ...defaultSave().up, ...(s.up || {}) } };
-  } catch (e) { /* kein Speicher */ }
-  return defaultSave();
-}
-let save = loadSave();
-function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
-const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ save }));
-hot?.ready?.(d => { if (d?.save?.level) { save = { ...defaultSave(), ...d.save }; refreshMenu(); } });
+// ================================================================ Zustand
+const net = new Net();
+const S = {
+  phase: 'menu', // menu | lobby | game
+  mode: 'desk', inGame: false, started: false,
+  myId: 'p0', mySlot: 0, hostRun: null,
+  players: new Map(), // id -> Spielerdaten (Host: alle; Client: aus Schnappschuss)
+  peerToId: new Map(),
+  sim: null, layout: null,
+  team: { level: 1, xp: 0, next: XP_NEXT(1), gold: 0, kills: 0 },
+  paused: false,
+};
+const LP = { hp: 100, mana: 100, items: [], mods: computeMods([]), alive: true, phoenixUsed: 0, invuln: 0, hurt: 0, slowT: 0, castN: 0 };
+const NAME_KEY = 'runenwaechter.name';
+let myName = 'Magier';
+try { myName = localStorage.getItem(NAME_KEY) || myName; } catch (e) { /* egal */ }
 
 const stats = {
-  maxHp: () => 100 + (save.level - 1) * 10 + save.up.vit * 20,
-  maxMana: () => 100 + (save.level - 1) * 8 + save.up.mana * 10,
-  regen: () => 9 * (1 + 0.2 * save.up.mana),
-  power: () => (1 + 0.06 * (save.level - 1)) * (1 + 0.1 * save.up.power) * (1 + 0.03 * save.runes),
-  xpNext: () => 60 + (save.level - 1) * 40,
-};
-const P = { hp: 100, mana: 100, invuln: 0, hurt: 0 };
-
-// ================================================================ Gemeinsamer Kontext
-const G = {
-  scene, camera, fx, texts, beams,
-  enemies: [], projectiles: [], pickups: [], timers: [],
-  playerHead: V(), camQuat: new THREE.Quaternion(),
-  area: null, arenaR: ARENA_R,
-  get player() { return save; },
-  state: 'menu', started: false, mode: 'desk',
-  wave: 0, waveState: 'between', nextWaveT: 0, spawnQueue: [],
-  inter: null, fade: 0, fadeTarget: 0, shakeT: 0,
-  spellPower: () => stats.power(),
-  later(t, fn) { this.timers.push({ t, fn }); },
+  maxHp: () => Math.max(20, 100 + (S.team.level - 1) * 10 + LP.mods.maxHp),
+  maxMana: () => 100 + (S.team.level - 1) * 8 + LP.mods.maxMana,
+  regen: () => 10 * LP.mods.regen,
 };
 
-G.findTarget = (origin, dir, maxAngle, maxDist) => {
-  let best = null, bs = Infinity;
-  const c = V();
-  for (const e of G.enemies) {
-    if (e.dead || (e.state === 'spawn' && e.stateT > 0.5)) continue;
-    e.center(c).sub(origin);
-    const d = c.length();
-    if (d > maxDist || d < 0.01) continue;
-    const ang = Math.acos(THREE.MathUtils.clamp(c.dot(dir) / d, -1, 1));
-    if (ang > maxAngle) continue;
-    const s = ang + d * 0.005;
-    if (s < bs) { bs = s; best = e; }
+function newPlayer(id, slot, name) {
+  return { id, slot, name, inGame: false, joined: false, alive: true, hp: 100, head: { x: 0, y: 1.6, z: 0 }, yaw: 0, hands: [null, null], thorns: 0, goldMul: 1, fam: 0, dmg: 1, vr: 0 };
+}
+function me() { return S.players.get(S.myId); }
+
+// ================================================================ Darstellung
+const view = new View({
+  scene, fx, texts, beams, camera,
+  myId: () => S.myId, mySlot: () => S.mySlot,
+  players: () => [...S.players.values()],
+  shake: (a) => { shakeT = Math.max(shakeT, a); if (S.mode === 'vr') hands.forEach(h => pulse(h, 0.6, 120)); },
+  flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; },
+});
+
+// ================================================================ Ereignisse (Host & Client)
+function emit(ev) { if (net.role === 'host') net.broadcast(ev); handleEvent(ev); }
+function sendTo(pid, ev) {
+  if (pid === S.myId) { handleEvent(ev); return; }
+  const p = S.players.get(pid); if (p?.peer) net.sendTo(p.peer, ev);
+}
+
+function handleEvent(ev) {
+  switch (ev.t) {
+    case 'stage': enterStage(ev.stage, ev.depth, ev.seed, ev.pc); break;
+    case 'team': {
+      const lvlChanged = ev.level !== S.team.level;
+      S.team = { level: ev.level, xp: ev.xp, next: ev.next, gold: ev.gold, kills: ev.kills };
+      if (lvlChanged) redrawBook();
+      break;
+    }
+    case 'lvl': {
+      S.team.level = ev.level;
+      if (LP.alive) { LP.hp = stats.maxHp(); LP.mana = stats.maxMana(); }
+      const unlocked = SPELLS.filter(s => s.level === ev.level);
+      const lines = [`Stufe ${ev.level}!`, { t: 'Mehr Leben, Mana und Zauberkraft', c: '#ffe2a0' }];
+      for (const s of unlocked) lines.push({ t: `Neuer Zauber: ${s.name} – ${s.gestureName} zeichnen`, c: '#' + new THREE.Color(s.color).getHexString() });
+      announce(lines, unlocked.length ? 5 : 3);
+      sfx('levelUp');
+      const h = headPos();
+      for (let i = 0; i < 5; i++) fx.emit(V().set(h.x, 0.2 + i * 0.4, h.z), 30, 0xffd870, { speed: 2, life: 1.2, gravity: -1, jitter: 1.2 });
+      redrawBook();
+      break;
+    }
+    case 'ann': announce(ev.l, ev.d); break;
+    case 'hurt': localHurt(ev.a, ev.src, ev.slow); break;
+    case 'got':
+      if (ev.k === 'hp') healLocal(ev.v);
+      else if (ev.k === 'mana') { LP.mana = Math.min(stats.maxMana(), LP.mana + ev.v); texts.add('+' + ev.v + ' Mana', headForward(1.2).setY(headPos().y - 0.3), '#6aaaff', 0.14); }
+      break;
+    case 'kh': if (LP.mods.lifeOnKill && LP.alive) healLocal(LP.mods.lifeOnKill, true); break;
+    case 'revive':
+      if (!LP.alive) { LP.alive = true; LP.hp = Math.round(stats.maxHp() * ev.hp); announce(['Wiederbelebt!', { t: 'Weiter geht\'s', c: '#9aff9a' }], 2); sfx('heal'); }
+      break;
+    case 'rv': {
+      const p = S.players.get(ev.pid);
+      if (p && ev.p < 1) texts.add(`Wiederbelebung ${Math.round(ev.p * 100)} %`, V().set(p.head.x, p.head.y + 0.7, p.head.z), '#9aff9a', 0.16, 0.5);
+      break;
+    }
+    case 'deny': texts.add(`Noch ${ev.need} Gold nötig`, headForward(1.2).setY(headPos().y - 0.1), '#ff9a8a', 0.15); sfx('deny'); break;
+    case 'obj':
+      view.handle(ev);
+      if ((ev.k === 'altar' || ev.k === 'battar' || ev.k === 'shop') && ev.item) {
+        const it = ITEM_BY_ID[ev.item];
+        if (ev.by === S.myId) {
+          LP.items.push(ev.item); applyMods();
+          announce([it.name, { t: it.desc, c: '#' + new THREE.Color(it.color).getHexString() }], 3.5);
+        } else {
+          const p = S.players.get(ev.by);
+          if (p) texts.add(`${p.name}: ${it.name}`, V().set(p.head.x, p.head.y + 0.6, p.head.z), '#ffe2a0', 0.16, 2);
+        }
+      }
+      break;
+    case 'over': gameOver(ev); break;
+    case 'newrun': // Neuer Run: alle Relikte weg, volles Leben
+      LP.items = []; LP.phoenixUsed = 0; S.team.level = 1; applyMods(); LP.alive = true; LP.hp = stats.maxHp(); LP.mana = stats.maxMana(); redrawBook();
+      break;
+    case 'lobby': updateLobby(ev.players); break;
+    default: view.handle(ev);
   }
-  return best;
-};
+}
 
-G.flashLight = (pos, color, dur) => { flash.position.copy(pos); flash.color.set(color); flash.intensity = 5; flashT = dur; };
+function applyMods() {
+  const oldMax = stats.maxHp();
+  LP.mods = computeMods(LP.items);
+  const newMax = stats.maxHp();
+  if (newMax > oldMax) LP.hp += newMax - oldMax;
+  LP.hp = Math.min(LP.hp, newMax);
+  const p = me();
+  if (p) { p.thorns = LP.mods.thorns; p.goldMul = LP.mods.goldMul; p.fam = LP.mods.familiars; p.dmg = LP.mods.dmg; }
+  redrawBook();
+}
 
-G.explode = (pos, radius, dmg, color, primary, primaryDmg) => {
-  if (primary && !primary.dead) primary.hurt(primaryDmg, G, { color: '#ffb060' });
-  for (const e of G.enemies) {
-    if (e.dead || e === primary) continue;
-    const d = e.center(V()).distanceTo(pos);
-    if (d < radius + e.radius) e.hurt(dmg * (1 - 0.5 * d / (radius + e.radius)), G, { color: '#ffb060', silent: true });
-  }
-  for (const p of G.projectiles) if (p.owner === 'enemy' && !p.dead && p.pos.distanceTo(pos) < radius) p.destroy(G, true);
-  fx.emit(pos, Math.round(40 * radius), color, { speed: 3.5 * radius, life: 0.7, gravity: -0.5, drag: 3 });
-  fx.emit(pos, Math.round(15 * radius), 0xffe8a0, { speed: 2 * radius, life: 0.4, drag: 3 });
-  fx.emit(pos, Math.round(10 * radius), 0x553322, { speed: radius, life: 1.2, gravity: -0.8, drag: 1 });
-  G.flashLight(pos, color, 0.25);
-  sfx('explode');
-  if (radius > 3) G.shake(0.35);
-};
+function enterStage(stage, depth, seed, pc) {
+  S.layout = generateLayout(stage, depth, seed, pc);
+  S.stageInfo = { stage, depth };
+  view.setStage(S.layout);
+  placeAtStart();
+  setAmbient(S.layout.biome.ambient);
+  hudSig = '';
+}
 
-G.meteor = (target, dmg, radius) => {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.25, radius, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a20, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-  ring.position.copy(target).setY(0.04);
-  beams.mesh(ring, 1.0, (o, k) => { o.material.opacity = 0.4 + 0.5 * Math.sin(k * 30) ** 2; });
-  const start = target.clone().add(V().set(5, 22, 3));
-  const rock = new THREE.Group();
-  rock.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: 0xff6a20 })));
-  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff7a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
-  gl.scale.setScalar(5); rock.add(gl);
-  beams.mesh(rock, 1.0, (o, k) => {
-    o.position.lerpVectors(start, target, Math.min(1, k * k * 1.1));
-    o.rotation.x += 0.2;
-    fx.emit(o.position, 6, Math.random() < 0.5 ? 0xff4a10 : 0xffc040, { speed: 1, life: 0.6, spread: 0.8 });
-  });
-  G.later(0.95, () => {
-    G.explode(target.clone().setY(0.5), radius, dmg, 0xff5a10, null, 0);
-    fx.emit(target.clone().setY(0.2), 120, 0xff8a30, { speed: 9, life: 1, gravity: 4, drag: 2 });
-    G.shake(0.6);
-  });
-};
+function placeAtStart() {
+  const L = S.layout; if (!L) return;
+  const dx = L.lair.x - L.start.x, dz = L.lair.z - L.start.z;
+  const yaw = Math.atan2(-dx, -dz);
+  const off = (S.mySlot - 1.5) * 1.4;
+  const tx = L.start.x + Math.cos(yaw) * off, tz = L.start.z - Math.sin(yaw) * off;
+  dolly.rotation.set(0, yaw, 0);
+  // Kopf (nicht die Spielfläche) auf den Startpunkt setzen
+  dolly.position.set(tx, 0, tz);
+  dolly.updateMatrixWorld(true);
+  const h = camera.getWorldPosition(V());
+  dolly.position.x += tx - h.x; dolly.position.z += tz - h.z;
+}
 
-G.shake = (a) => { G.shakeT = Math.max(G.shakeT, a); if (G.mode === 'vr') hands.forEach(h => pulse(h, 0.6, 120)); };
-
-G.hurtPlayer = (dmg, src) => {
-  if (G.state !== 'playing' || P.invuln > 0) return;
-  P.hp -= dmg; P.invuln = 0.35; P.hurt = 1;
+// ================================================================ Lokaler Spieler
+function localHurt(a, src, slow) {
+  if (!LP.alive || !S.inGame || LP.invuln > 0) return;
+  LP.hp -= a; LP.invuln = 0.3; LP.hurt = 1;
+  if (slow) LP.slowT = Math.max(LP.slowT, slow);
   sfx('hurt');
   hands.forEach(h => pulse(h, 1, 150));
-  if (P.hp <= 0) { P.hp = 0; playerDied(src); }
-};
-
-G.healPlayer = (amount) => {
-  const before = P.hp;
-  P.hp = Math.min(stats.maxHp(), P.hp + amount);
-  const gained = Math.round(P.hp - before);
-  if (gained >= 1) texts.add('+' + gained, headForward(1.2).setY(G.playerHead.y - 0.25), '#7dff9a', 0.14);
-};
-
-G.spawnEnemyProjectile = (kind, pos, vel, dmg) => {
-  if (kind === 'orb') G.projectiles.push(new Projectile(G, { kind, pos, vel, owner: 'enemy', damage: dmg, radius: 0.18, color: 0xa050ff, size: 0.22, life: 6 }));
-  else G.projectiles.push(new Projectile(G, { kind, pos, vel, owner: 'enemy', damage: dmg, radius: 0.32, gravity: 9.8, life: 4 }));
-};
-
-G.onEnemyKilled = (e, pos) => {
-  const boss = e.def.boss;
-  addXp(Math.round(e.def.xp * (1 + 0.2 * save.loop)));
-  const coinVal = Math.max(1, Math.round(1 + save.area * 0.5 + save.loop));
-  const [a, b] = e.def.gold;
-  let total = (a + Math.floor(Math.random() * (b - a + 1))) * coinVal;
-  const coins = Math.min(boss ? 14 : 5, total);
-  for (let i = 0; i < coins; i++) {
-    const v = i === coins - 1 ? total : Math.max(1, Math.floor(total / (coins - i)));
-    total -= v;
-    G.pickups.push(new Pickup(G, 'gold', pos, v));
+  if (LP.hp <= 0) {
+    if (LP.mods.phoenix > LP.phoenixUsed) {
+      LP.phoenixUsed++; LP.hp = Math.round(stats.maxHp() * 0.5);
+      announce(['Phönixfeder!', { t: 'Du erhebst dich aus der Asche', c: '#ffb060' }], 2.5); sfx('levelUp');
+      const h = headPos(); fx.emit(V().set(h.x, 1, h.z), 120, 0xff9a30, { speed: 4, life: 1.2, gravity: -1 });
+      return;
+    }
+    LP.hp = 0; LP.alive = false;
+    sfx('down');
+    const others = [...S.players.values()].filter(p => p.inGame && p.id !== S.myId && p.alive).length;
+    announce(['Du bist am Boden', { t: src ? `besiegt von: ${src}` : '', c: '#ffb0a0' }, { t: others ? 'Ein Mitspieler kann dich wiederbeleben' : 'Der Run ist vorbei …', c: '#d8cce8' }], 4);
   }
-  if (boss || Math.random() < 0.18) G.pickups.push(new Pickup(G, 'hp', pos, 25));
-  if (boss || Math.random() < 0.25) G.pickups.push(new Pickup(G, 'mana', pos, 35));
-  if (boss || Math.random() < 0.05) G.pickups.push(new Pickup(G, 'rune', pos, 1));
-  if (boss) { G.pickups.push(new Pickup(G, 'hp', pos, 25)); announce([`${e.name} besiegt!`, { t: 'Sammle die Beute ein', c: '#ffc83a' }], 3); }
-};
-
-G.collectPickup = (p) => {
-  const at = G.playerHead.clone().add(headForward(0.6).sub(G.playerHead)).setY(G.playerHead.y - 0.35);
-  if (p.kind === 'gold') { save.gold += p.value; sfx('coin'); texts.add('+' + p.value, at, '#ffc83a', 0.14, 0.7); }
-  else if (p.kind === 'hp') { G.healPlayer(p.value); sfx('potion'); }
-  else if (p.kind === 'mana') { P.mana = Math.min(stats.maxMana(), P.mana + p.value); sfx('potion'); texts.add('+' + p.value + ' Mana', at, '#6aaaff', 0.16); }
-  else if (p.kind === 'rune') { save.runes++; sfx('rune'); announce(['Rune gefunden!', { t: '+3 % Zauberkraft (dauerhaft)', c: '#d8a0ff' }], 2.5); persist(); }
-};
-
-G.checkInteractableHit = (pos, r) => {
-  const I = G.inter;
-  if (!I) return false;
-  if (!I.chest.opened && pos.distanceTo(I.chest.center) < 0.6 + r) { openChest(); return true; }
-  for (const o of I.orbs) if (o.mesh.position.distanceTo(pos) < 0.25 + r) { buyUpgrade(o); return true; }
-  return false;
-};
-
-// ================================================================ Fortschritt
-function addXp(n) {
-  save.xp += n;
-  while (save.xp >= stats.xpNext()) {
-    save.xp -= stats.xpNext();
-    save.level++;
-    P.hp = stats.maxHp(); P.mana = stats.maxMana();
-    const unlocked = SPELLS.filter(s => s.level === save.level);
-    const lines = [`Stufe ${save.level}!`, { t: 'Mehr Leben, Mana und Zauberkraft', c: '#ffe2a0' }];
-    for (const s of unlocked) lines.push({ t: `Neuer Zauber: ${s.name} – ${s.gestureName} zeichnen`, c: '#' + new THREE.Color(s.color).getHexString() });
-    announce(lines, unlocked.length ? 5 : 3);
-    sfx('levelUp');
-    for (let i = 0; i < 5; i++) fx.emit(V().set(G.playerHead.x, 0.2 + i * 0.4, G.playerHead.z), 30, 0xffd870, { speed: 2, life: 1.2, gravity: -1, jitter: 1.2 });
-    redrawBook();
-  }
-  persist();
 }
 
-const UPGRADES = [
-  { key: 'vit', name: 'Lebenskraft', eff: '+20 max. Leben', color: 0xff4a5a, x: -2.4 },
-  { key: 'power', name: 'Zaubermacht', eff: '+10 % Schaden', color: 0xc070ff, x: 0 },
-  { key: 'mana', name: 'Manaquelle', eff: '+10 Mana, +20 % Regeneration', color: 0x4aa0ff, x: 2.4 },
-];
-const upCost = (k) => Math.round(30 * Math.pow(1.6, save.up[k]));
-
-function buyUpgrade(o) {
-  if (o.cool > 0) return;
-  o.cool = 0.8;
-  const cost = upCost(o.def.key);
-  if (save.gold < cost) { sfx('deny'); texts.add(`Noch ${cost - save.gold} Gold nötig`, o.mesh.position.clone().setY(1.9), '#ff9a8a', 0.16); return; }
-  save.gold -= cost; save.up[o.def.key]++;
-  if (o.def.key === 'vit') P.hp += 20;
-  if (o.def.key === 'mana') P.mana += 10;
-  sfx('buy');
-  fx.emit(o.mesh.position, 60, o.def.color, { speed: 3, life: 0.9, gravity: -1 });
-  texts.add(o.def.eff, o.mesh.position.clone().setY(1.9), '#ffffff', 0.15);
-  updateOrbLabel(o);
-  persist();
+function healLocal(v, quiet) {
+  const before = LP.hp;
+  LP.hp = Math.min(stats.maxHp(), LP.hp + v);
+  const g = Math.round(LP.hp - before);
+  if (g >= 1) texts.add('+' + g, headForward(1.2).setY(headPos().y - 0.25), '#7dff9a', quiet ? 0.11 : 0.14);
+  if (!quiet) sfx('potion');
 }
 
-// ================================================================ Gebiete & Wellen
-const WAVES = [
-  [['slime', 'slime', 'slime'], ['slime', 'slime', 'slime', 'slime', 'slime'], ['slime', 'slime', 'skeleton', 'skeleton'], ['golem', 'slime', 'slime']],
-  [['skeleton', 'skeleton', 'skeleton'], ['skeleton', 'skeleton', 'skeleton', 'ghost', 'ghost'], ['skeleton', 'skeleton', 'skeleton', 'skeleton', 'ghost', 'ghost'], ['golem', 'ghost', 'ghost']],
-  [['ghost', 'ghost', 'ghost', 'skeleton', 'skeleton'], ['skeleton', 'skeleton', 'skeleton', 'skeleton', 'ghost', 'ghost', 'ghost'], ['skeleton', 'skeleton', 'skeleton', 'skeleton', 'ghost', 'ghost', 'ghost', 'slime', 'slime'], ['golem', 'ghost', 'ghost', 'ghost']],
-];
-function waveList(area, w) {
-  const list = [...WAVES[area][w]];
-  for (let i = 0; i < Math.min(3, save.loop); i++) list.push(i % 2 ? 'ghost' : 'skeleton');
-  return list;
-}
+function headPos() { return camera.getWorldPosition(V()); }
+function headYaw() { const d = V(); camera.getWorldDirection(d); return Math.atan2(d.x, d.z); }
+function headForward(dist) { const d = V(); camera.getWorldDirection(d); d.y = 0; d.normalize(); return headPos().addScaledVector(d, dist); }
 
-function disposeTree(o) {
-  o.traverse(c => {
-    c.geometry?.dispose?.();
-    const ms = Array.isArray(c.material) ? c.material : c.material ? [c.material] : [];
-    for (const m of ms) { if (m.map && m.map !== GLOW) m.map.dispose(); m.dispose(); }
+function updateMyRecord() {
+  const p = me(); if (!p) return;
+  const h = headPos();
+  p.head = { x: h.x, y: h.y, z: h.z };
+  p.yaw = headYaw();
+  p.alive = LP.alive; p.hp = Math.round(LP.hp / stats.maxHp() * 100);
+  p.inGame = S.inGame; p.vr = S.mode === 'vr' ? 1 : 0;
+  p.hands = hands.map(hd => {
+    if (!hd.active || S.mode !== 'vr') return null;
+    const q = hd.ctrl.getWorldQuaternion(new THREE.Quaternion());
+    const pos = hd.ctrl.getWorldPosition(V());
+    return { x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), q: [r3(q.x), r3(q.y), r3(q.z), r3(q.w)] };
   });
 }
 
-function clearEntities() {
-  for (const e of G.enemies) scene.remove(e.root);
-  for (const p of G.projectiles) scene.remove(p.mesh);
-  for (const p of G.pickups) scene.remove(p.mesh);
-  G.enemies = []; G.projectiles = []; G.pickups = []; G.spawnQueue = []; G.timers = [];
-  texts.clear(); beams.clear(); fx.clear();
+function compactPlayers() {
+  return [...S.players.values()].map(p => ({ id: p.id, s: p.slot, n: p.name, h: [r2(p.head.x), r2(p.head.y), r2(p.head.z)], y: r2(p.yaw), a: p.alive ? 1 : 0, hp: p.hp, f: p.fam || 0, i: p.inGame ? 1 : 0, H: p.hands }));
 }
-
-function loadArea(idx) {
-  if (G.area) { scene.remove(G.area.group); disposeTree(G.area.group); }
-  removeInteractables();
-  clearEntities();
-  G.area = AREAS[idx]();
-  scene.add(G.area.group);
-  scene.fog = G.area.fog;
-  scene.background = G.area.fog.color.clone();
-  G.area.emitAcc = G.area.emitters.map(() => 0);
-}
-
-function resetPlayerPos() {
-  dolly.position.set(0, 0, 2);
-  dolly.rotation.set(0, 0, 0);
-  if (G.mode !== 'vr') { camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); }
-}
-
-function startArea(idx) {
-  save.area = idx; persist();
-  loadArea(idx);
-  resetPlayerPos();
-  G.wave = 0; G.waveState = 'between'; G.nextWaveT = 4.5;
-  P.hp = stats.maxHp(); P.mana = stats.maxMana();
-  setAmbient(G.area.key);
-  const depth = save.loop ? ` · Tiefe ${save.loop + 1}` : '';
-  announce([G.area.name + depth, { t: `Überlebe ${WAVES[idx].length} Wellen`, c: '#d8cce8' }], 4);
-}
-
-function startWave() {
-  const list = waveList(save.area, G.wave);
-  G.waveState = 'fighting';
-  G.spawnQueue = list.map((type, i) => ({ type, t: 0.4 + i * 0.7 }));
-  const last = G.wave === WAVES[save.area].length - 1;
-  announce(last ? [`Letzte Welle`, { t: `${BOSS_NAMES[save.area]} erscheint!`, c: '#ff9a6a' }] : [`Welle ${G.wave + 1} / ${WAVES[save.area].length}`], 2.5);
-  sfx('wave');
-}
-
-function spawnEnemy(type) {
-  const pts = G.area.spawnPoints;
-  const head = G.playerHead;
-  let cands = pts.filter(p => Math.hypot(p.x - head.x, p.z - head.z) > 7);
-  if (!cands.length) cands = pts;
-  let p;
-  if (type === 'golem') p = cands.reduce((a, b) => (Math.hypot(b.x - head.x, b.z - head.z) > Math.hypot(a.x - head.x, a.z - head.z) ? b : a));
-  else p = cands[Math.floor(Math.random() * cands.length)];
-  const pos = p.clone().add(V().set((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5));
-  G.enemies.push(new Enemy(type, pos, G, save.area, save.loop));
-}
-
-function areaCleared() {
-  G.waveState = 'cleared';
-  announce(['Gebiet gesäubert!', { t: 'Öffne die Truhe · stärke dich am Schrein', c: '#ffe2a0' }, { t: 'Betritt dann das Portal', c: '#b8a0ff' }], 6);
-  createInteractables();
-  persist();
-}
-
-// ---------------------------------------------------------------- Truhe, Schrein, Portal
-function lam(color, extra = {}) { return new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra }); }
-
-function createInteractables() {
-  const grp = new THREE.Group();
-  // Truhe
-  const chest = new THREE.Group(); chest.position.set(0, 0, -3.2);
-  const wood = lam(0x6a3e1e), gold = lam(0xe0b040, { emissive: 0x3a2800 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.6), wood); base.position.y = 0.25; chest.add(base);
-  for (const x of [-0.3, 0.3]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.62), gold); band.position.set(x, 0.25, 0); chest.add(band); }
-  const lid = new THREE.Group(); lid.position.set(0, 0.5, -0.3); chest.add(lid);
-  const lidM = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2), wood);
-  lidM.position.z = 0.3; lid.add(lidM);
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.05), gold); lock.position.set(0, 0.45, 0.31); chest.add(lock);
-  const cg = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd060, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); cg.scale.setScalar(2.2); cg.position.y = 0.4; chest.add(cg);
-  grp.add(chest);
-
-  // Schrein mit drei Kugeln
-  const orbs = UPGRADES.map(def => {
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.0, 8), lam(0x5a5470)); ped.position.set(def.x, 0.5, -7 - Math.abs(def.x) * -0.15); grp.add(ped);
-    const orb = new THREE.Group();
-    orb.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 2), new THREE.MeshBasicMaterial({ color: def.color })));
-    const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: def.color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); g.scale.setScalar(1.1); orb.add(g);
-    orb.position.set(def.x, 1.3, ped.position.z); grp.add(orb);
-    const o = { def, mesh: orb, label: null, cool: 0 };
-    updateOrbLabel(o, grp);
-    return o;
-  });
-
-  // Portal
-  const portal = new THREE.Group(); portal.position.set(0, 0, -11.5);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.14, 10, 40), lam(0x8a7aa8, { emissive: 0x2a1a50 })); ring.position.y = 1.6; portal.add(ring);
-  const discTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    const grd = g.createRadialGradient(128, 128, 5, 128, 128, 128);
-    grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.25, '#c8a0ff'); grd.addColorStop(0.7, '#5a30d0'); grd.addColorStop(1, 'rgba(40,10,120,0)');
-    g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 6;
-    for (let i = 0; i < 5; i++) { g.beginPath(); for (let a = 0; a < 9; a += 0.1) { const r = a * 13; g.lineTo(128 + Math.cos(a + i * 1.256) * r, 128 + Math.sin(a + i * 1.256) * r); } g.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), new THREE.MeshBasicMaterial({ map: discTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-  disc.position.y = 1.6; portal.add(disc);
-  const plabel = makeTextSprite(['Portal', { t: save.area === 2 ? 'Tiefer hinab …' : AREA_NAMES[save.area + 1], c: '#d8c0ff', f: 36 }], { width: 512, font: 52, color: '#ffe2a0' }, 0.5);
-  plabel.position.y = 3.4; portal.add(plabel);
-  grp.add(portal);
-
-  scene.add(grp);
-  G.inter = { grp, chest: { mesh: chest, lid, glow: cg, opened: false, center: V().set(0, 0.4, -3.2), openT: 0 }, orbs, portal: { mesh: portal, disc, ring } };
-  sfx('portal');
-}
-
-function updateOrbLabel(o, grp = G.inter?.grp) {
-  if (o.label) { o.label.parent?.remove(o.label); o.label.userData.dispose(); }
-  const cost = upCost(o.def.key);
-  o.label = makeTextSprite([o.def.name, { t: o.def.eff, c: '#d8cce8', f: 28 }, { t: `${cost} Gold · Stufe ${save.up[o.def.key]}`, c: '#ffc83a', f: 30 }], { width: 512, font: 40, color: '#ffffff' }, 0.42);
-  o.label.position.copy(o.mesh.position).setY(2.05);
-  grp?.add(o.label);
-}
-
-function removeInteractables() {
-  if (!G.inter) return;
-  scene.remove(G.inter.grp);
-  disposeTree(G.inter.grp);
-  G.inter = null;
-}
-
-function openChest() {
-  const c = G.inter.chest;
-  if (c.opened) return;
-  c.opened = true;
-  sfx('chest');
-  const pos = c.center.clone().setY(0.7);
-  const total = Math.round(40 * (1 + save.area * 0.6 + save.loop));
-  for (let i = 0; i < 10; i++) G.pickups.push(new Pickup(G, 'gold', pos, Math.round(total / 10)));
-  G.pickups.push(new Pickup(G, 'rune', pos, 1));
-  if (save.area === 2) G.pickups.push(new Pickup(G, 'rune', pos, 1));
-  G.pickups.push(new Pickup(G, 'hp', pos, 25), new Pickup(G, 'mana', pos, 35));
-  fx.emit(pos, 80, 0xffd060, { speed: 3.5, life: 1, gravity: 2 });
-}
-
-function updateInteractables(dt, t) {
-  const I = G.inter; if (!I) return;
-  const head = G.playerHead;
-  // Truhe
-  const c = I.chest;
-  if (c.opened) { c.openT = Math.min(1, c.openT + dt * 2.5); c.lid.rotation.x = -1.9 * c.openT; c.glow.material.opacity = 1 - c.openT; }
-  else if (Math.hypot(head.x - c.center.x, head.z - c.center.z) < 1.3) openChest();
-  // Schreinkugeln
-  for (const o of I.orbs) {
-    o.cool -= dt;
-    o.mesh.position.y = 1.3 + Math.sin(t * 2 + o.def.x) * 0.06;
-    o.mesh.rotation.y += dt;
-    for (const h of hands) if (h.active && h.tipWorld.distanceTo(o.mesh.position) < 0.24) buyUpgrade(o);
+function expandPlayers(list) {
+  const seen = new Set();
+  for (const c of list) {
+    seen.add(c.id);
+    if (c.id === S.myId) continue;
+    let p = S.players.get(c.id);
+    if (!p) { p = newPlayer(c.id, c.s, c.n); S.players.set(c.id, p); }
+    p.slot = c.s; p.name = c.n; p.head = { x: c.h[0], y: c.h[1], z: c.h[2] }; p.yaw = c.y; p.alive = !!c.a; p.hp = c.hp; p.fam = c.f; p.inGame = !!c.i; p.hands = c.H || [null, null];
   }
-  // Portal
-  I.portal.disc.rotation.z -= dt * 1.5;
-  I.portal.ring.rotation.z += dt * 0.2;
-  if (Math.random() < dt * 30) fx.emit(V().set((Math.random() - 0.5) * 2.4, 1.6 + (Math.random() - 0.5) * 2.4, -11.5), 1, 0xb090ff, { speed: 0.4, life: 1.2, gravity: -0.3 });
-  if (G.state === 'playing' && Math.hypot(head.x, head.z + 11.5) < 1.1) enterPortal();
-}
-
-function enterPortal() {
-  G.state = 'transition';
-  sfx('portal');
-  G.fadeTarget = 1;
-  let next = save.area + 1;
-  if (next >= AREAS.length) { next = 0; save.loop++; }
-  G.later(1.0, () => { startArea(next); G.state = 'playing'; G.fadeTarget = 0; });
-}
-
-function playerDied(src) {
-  G.state = 'dead';
-  G.fadeTarget = 0.85;
-  const lost = Math.floor(save.gold * 0.25);
-  save.gold -= lost; persist();
-  announce(['Du bist gefallen …', { t: src ? `besiegt von: ${src}` : '', c: '#ffb0a0' }, { t: lost ? `${lost} Gold verloren · Welle startet neu` : 'Die Welle startet neu', c: '#d8cce8' }], 4);
-  G.later(4.0, () => {
-    for (const e of G.enemies) scene.remove(e.root);
-    for (const p of G.projectiles) scene.remove(p.mesh);
-    G.enemies = []; G.projectiles = []; G.spawnQueue = [];
-    P.hp = stats.maxHp(); P.mana = stats.maxMana();
-    resetPlayerPos();
-    G.waveState = 'between'; G.nextWaveT = 2.5;
-    G.state = 'playing'; G.fadeTarget = 0;
-  });
+  for (const id of [...S.players.keys()]) if (!seen.has(id) && id !== S.myId) S.players.delete(id);
 }
 
 // ================================================================ Hände / Zauberstäbe
+const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...x });
 function makeWand(color) {
   const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.015, 0.32, 7).translate(0, 0.1, 0).rotateX(-Math.PI / 2), lam(0x5a3a26));
-  g.add(handle);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.1, 7).rotateX(-Math.PI / 2), lam(0x2a1a12)); grip.position.z = 0.0; g.add(grip);
-  const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 5, 10), lam(0xd8b040, { emissive: 0x302000 })); ringM.position.z = -0.06; g.add(ringM);
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.015, 0.32, 7).translate(0, 0.1, 0).rotateX(-Math.PI / 2), lam(0x5a3a26)));
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.1, 7).rotateX(-Math.PI / 2), lam(0x2a1a12)));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 5, 10), lam(0xd8b040, { emissive: 0x302000 })); ring.position.z = -0.06; g.add(ring);
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.018, 0), new THREE.MeshBasicMaterial({ color })); gem.position.z = -0.29; gem.scale.z = 1.6; g.add(gem);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
   glow.scale.setScalar(0.12); glow.position.z = -0.29; g.add(glow);
   return { group: g, gem, glow, tip: new THREE.Vector3(0, 0, -0.29) };
 }
-
 function makeStrokeViz(color) {
-  const max = 900;
-  const pos = new Float32Array(max * 3);
+  const max = 900, pos = new Float32Array(max * 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setDrawRange(0, 0);
@@ -461,14 +260,11 @@ function makeStrokeViz(color) {
   dolly.add(pts);
   return { pts, geo, pos, max, n: 0, fade: 0, mat };
 }
-
 const HAND_COLORS = [0xc08aff, 0x7ad8ff];
 const hands = [0, 1].map(i => {
   const ctrl = renderer.xr.getController(i);
   dolly.add(ctrl);
-  const wand = makeWand(HAND_COLORS[i]);
-  wand.group.visible = false;
-  ctrl.add(wand.group);
+  const wand = makeWand(HAND_COLORS[i]); wand.group.visible = false; ctrl.add(wand.group);
   const h = { i, ctrl, wand, source: null, handedness: i === 0 ? 'left' : 'right', active: false, drawing: false, pts: [], len: 0, cool: 0, tipWorld: V(), q0: new THREE.Quaternion(), stroke: makeStrokeViz(HAND_COLORS[i]) };
   ctrl.addEventListener('connected', e => { h.source = e.data; h.handedness = e.data.handedness || h.handedness; h.active = true; wand.group.visible = true; });
   ctrl.addEventListener('disconnected', () => { h.source = null; h.active = false; wand.group.visible = false; h.drawing = false; });
@@ -476,16 +272,12 @@ const hands = [0, 1].map(i => {
   ctrl.addEventListener('selectend', () => endStroke(h));
   return h;
 });
-
 function pulse(h, v, ms) { try { h.source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
-
-function canCast() { return G.state === 'playing'; }
-
+function canCast() { return S.inGame && LP.alive && !S.paused; }
 function camLocalQuat(out) {
   const qd = dolly.getWorldQuaternion(new THREE.Quaternion()).invert();
   return out.copy(camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(qd);
 }
-
 function beginStroke(h) {
   if (!canCast()) return;
   h.drawing = true; h.pts = []; h.len = 0;
@@ -493,7 +285,6 @@ function beginStroke(h) {
   h.stroke.n = 0; h.stroke.fade = 0; h.stroke.mat.opacity = 1; h.stroke.mat.color.set(HAND_COLORS[h.i]);
   pulse(h, 0.15, 30);
 }
-
 function sampleStroke(h) {
   const tipLocal = dolly.worldToLocal(h.tipWorld.clone());
   const last = h.pts[h.pts.length - 1];
@@ -501,15 +292,13 @@ function sampleStroke(h) {
     if (last) h.len += last.distanceTo(tipLocal);
     h.pts.push(tipLocal);
     const s = h.stroke;
-    if (s.n < s.max) { s.pos[s.n * 3] = tipLocal.x; s.pos[s.n * 3 + 1] = tipLocal.y; s.pos[s.n * 3 + 2] = tipLocal.z; s.n++; s.geo.setDrawRange(0, s.n); s.geo.attributes.position.needsUpdate = true; }
+    if (s.n < s.max) { s.pos.set([tipLocal.x, tipLocal.y, tipLocal.z], s.n * 3); s.n++; s.geo.setDrawRange(0, s.n); s.geo.attributes.position.needsUpdate = true; }
     if (h.pts.length % 6 === 0) pulse(h, 0.05, 10);
   }
 }
-
 function endStroke(h) {
   if (!h.drawing) return;
-  h.drawing = false;
-  h.stroke.fade = 0.6;
+  h.drawing = false; h.stroke.fade = 0.6;
   if (!canCast()) return;
   const origin = h.tipWorld.clone();
   const dir = V().set(0, 0, -1).applyQuaternion(h.ctrl.getWorldQuaternion(new THREE.Quaternion())).normalize();
@@ -526,20 +315,36 @@ function endStroke(h) {
 
 function tryCast(spell, origin, dir, h) {
   if (!spell) { sfx('fizzle'); fx.emit(origin, 15, 0x777777, { speed: 1, life: 0.5 }); texts.add('?', origin.clone().add(V().set(0, 0.12, 0)), '#bbbbbb', 0.16, 0.7); return; }
-  if (spell.level > save.level) { sfx('locked'); texts.add(`${spell.name}: ab Stufe ${spell.level}`, origin.clone().add(V().set(0, 0.15, 0)), '#e6b84a', 0.14); return; }
-  if (P.mana < spell.mana) { sfx('fizzle'); texts.add('Zu wenig Mana', origin.clone().add(V().set(0, 0.15, 0)), '#6aaaff', 0.14); return; }
+  if (spell.level > S.team.level) { sfx('locked'); texts.add(`${spell.name}: ab Stufe ${spell.level}`, origin.clone().addScaledVector(dir, 1).add(V().set(0, 0.2, 0)), '#e6b84a', 0.14); return; }
+  const free = Math.random() < LP.mods.echo;
+  if (!free && LP.mana < spell.mana) { sfx('fizzle'); texts.add('Zu wenig Mana', origin.clone().addScaledVector(dir, 1).add(V().set(0, 0.2, 0)), '#6aaaff', 0.14); return; }
   if (h.cool > 0) return;
   h.cool = spell.gesture === 'tippen' ? 0.22 : 0.35;
-  P.mana -= spell.mana;
-  castSpell(G, spell, origin, dir);
+  if (!free) LP.mana -= spell.mana; else texts.add('Echo!', origin.clone().addScaledVector(dir, 1).add(V().set(0, 0.35, 0)), '#60ffc0', 0.12, 0.6);
+  const cid = `${S.myId}-${++LP.castN}`;
+  const m = castMods(LP.mods);
+  // Sofort sichtbar machen, bevor der Host antwortet
+  if (spell.id === 'pfeil') {
+    const n = 1 + m.ms;
+    for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.09, c = Math.cos(a), s = Math.sin(a); view.predictProj(cid + '_' + i, 'missile', origin, V().set((dir.x * c - dir.z * s) * 22, dir.y * 22, (dir.x * s + dir.z * c) * 22)); }
+    fx.emit(origin, 10, spell.color, { speed: 1.5, life: 0.3 }); sfx('missile');
+  } else if (spell.id === 'feuer') { view.predictProj(cid + '_0', 'fireball', origin, dir.clone().multiplyScalar(15)); fx.emit(origin, 25, 0xffa040, { speed: 2, life: 0.4 }); sfx('fireball'); }
+  else if (spell.id === 'blitz') sfx('lightning');
+  else if (spell.id === 'frost') sfx('frost');
+  else if (spell.id === 'heil') {
+    healLocal(40 * (1 + 0.05 * (S.team.level - 1)), true);
+    const hp = headPos(); for (let i = 0; i < 4; i++) fx.emit(V().set(hp.x, 0.3 + i * 0.4, hp.z), 30, spell.color, { speed: 1.2, life: 1.2, gravity: -1.5, jitter: 1 });
+    sfx('heal');
+  }
   if (spell.gesture !== 'tippen') texts.add(spell.name, origin.clone().addScaledVector(dir, 1.2).add(V().set(0, 0.25, 0)), '#' + new THREE.Color(spell.color).getHexString(), 0.16, 0.8);
+  const msg = { t: 'cast', s: spell.id, o: [r2(origin.x), r2(origin.y), r2(origin.z)], d: [r3(dir.x), r3(dir.y), r3(dir.z)], cid, m };
+  if (net.role === 'client') net.send(msg); else S.sim?.onCast(S.myId, S.mySlot, msg);
   pulse(h, spell.gesture === 'tippen' ? 0.3 : 0.8, spell.gesture === 'tippen' ? 40 : 100);
 }
 
-// ================================================================ Browser-Steuerung (ohne VR)
+// ================================================================ Browser-Steuerung
 const deskWand = makeWand(0xc08aff);
-deskWand.group.position.set(0.2, -0.2, -0.42);
-deskWand.group.rotation.set(0.25, 0.15, 0);
+deskWand.group.position.set(0.2, -0.2, -0.42); deskWand.group.rotation.set(0.25, 0.15, 0);
 camera.add(deskWand.group);
 const deskHand = { i: 0, ctrl: deskWand.group, wand: deskWand, cool: 0, tipWorld: V(), desktop: true };
 const drawCv = $('draw'), dctx = drawCv.getContext('2d');
@@ -547,24 +352,21 @@ function sizeDrawCanvas() { drawCv.width = innerWidth * devicePixelRatio; drawCv
 sizeDrawCanvas();
 const keys = {};
 let mouseDraw = null, look = null;
+function deskTip() { deskWand.group.updateWorldMatrix(true, true); return deskWand.group.localToWorld(deskWand.tip.clone()); }
 
 addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
   keys[e.code] = true;
-  if (G.mode !== 'desk' || G.state === 'menu') return;
-  if (e.code === 'Escape') pauseToMenu();
+  if (S.phase !== 'game' || S.mode !== 'desk' || !S.inGame) return;
+  if (e.code === 'Escape') togglePause();
   if (e.code === 'KeyB') $('deskbook').classList.toggle('small');
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= SPELLS.length && canCast()) {
-    // Abkürzung zum Testen: Zauber auf die Bildschirmmitte
-    const dir = V(); camera.getWorldDirection(dir);
-    deskWand.group.updateWorldMatrix(true, true);
-    tryCast(SPELLS[n - 1], deskWand.group.localToWorld(deskWand.tip.clone()), dir, deskHand);
-  }
+  if (n >= 1 && n <= SPELLS.length && canCast()) tryCast(SPELLS[n - 1], deskTip(), camera.getWorldDirection(V()), deskHand);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (G.mode !== 'desk' || G.state === 'menu') return;
+  if (S.mode !== 'desk' || !S.inGame || S.paused) return;
   renderer.domElement.setPointerCapture(e.pointerId);
   if (e.button === 2 || e.button === 1) look = { x: e.clientX, y: e.clientY };
   else if (e.button === 0 && canCast()) { mouseDraw = [{ x: e.clientX, y: e.clientY }]; sfx('draw'); }
@@ -592,19 +394,15 @@ renderer.domElement.addEventListener('pointerup', e => {
   fadeMouseStroke(pts, spell);
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(aim.x / innerWidth * 2 - 1, -(aim.y / innerHeight) * 2 + 1), camera);
-  deskWand.group.updateWorldMatrix(true, true);
-  const origin = deskWand.group.localToWorld(deskWand.tip.clone());
-  // Richtung: vom Stab zu dem Punkt, auf den die Maus zeigt (in ~15 m Entfernung)
+  const origin = deskTip();
   const target = ray.ray.origin.clone().addScaledVector(ray.ray.direction, 15);
   tryCast(spell, origin, target.sub(origin).normalize(), deskHand);
 });
-
 function drawMouseStroke(pts = mouseDraw, color = '#d8b0ff', alpha = 1) {
   dctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   dctx.clearRect(0, 0, innerWidth, innerHeight);
   if (!pts || pts.length < 2) return;
-  dctx.globalAlpha = alpha;
-  dctx.lineCap = dctx.lineJoin = 'round';
+  dctx.globalAlpha = alpha; dctx.lineCap = dctx.lineJoin = 'round';
   for (const [w, c] of [[14, 'rgba(160,100,255,0.35)'], [5, color], [2, '#ffffff']]) {
     dctx.strokeStyle = c; dctx.lineWidth = w; dctx.beginPath();
     pts.forEach((p, i) => i ? dctx.lineTo(p.x, p.y) : dctx.moveTo(p.x, p.y)); dctx.stroke();
@@ -619,95 +417,81 @@ function fadeMouseStroke(pts, spell) {
 }
 
 // ================================================================ Anzeigen
-const hud = new CanvasPanel(1024, 170, 0.46, { onTop: true });
-hud.mesh.position.set(0, -0.3, -0.85);
-camera.add(hud.mesh);
-const book = new CanvasPanel(1024, 720, 0.52);
-book.mesh.visible = false;
-scene.add(book.mesh);
-const announcer = new CanvasPanel(1024, 340, 1.7, { onTop: true });
-announcer.mesh.renderOrder = 2100;
-announcer.mesh.visible = false;
-scene.add(announcer.mesh);
+const hud = new CanvasPanel(1024, 300, 0.5, { onTop: true });
+hud.mesh.position.set(0, -0.27, -0.85); camera.add(hud.mesh);
+const book = new CanvasPanel(1024, 900, 0.55); book.mesh.visible = false; scene.add(book.mesh);
+const announcer = new CanvasPanel(1024, 340, 1.7, { onTop: true }); announcer.mesh.visible = false; announcer.mesh.renderOrder = 2100; scene.add(announcer.mesh);
 let annT = 0, annMax = 1, annYaw = 0;
-
 function announce(lines, dur = 3) {
-  announcer.draw((g, W, H) => drawAnnouncement(g, W, H, lines.filter(l => (l.t ?? l) !== '')));
-  annT = annMax = dur;
-  announcer.mesh.visible = true;
-  annYaw = headYaw();
-  placeAnnouncer(1);
+  announcer.draw((g, W, H) => drawAnnouncement(g, W, H, lines.filter(l => (typeof l === 'string' ? l : l.t) !== '')));
+  annT = annMax = dur; announcer.mesh.visible = true; annYaw = headYaw(); placeAnnouncer(1);
 }
-function headYaw() { const d = V(); camera.getWorldDirection(d); return Math.atan2(d.x, d.z); }
-function headForward(dist) { const d = V(); camera.getWorldDirection(d); d.y = 0; d.normalize(); return G.playerHead.clone().addScaledVector(d, dist); }
 function placeAnnouncer(k) {
-  const yaw = headYaw();
-  let dy = yaw - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  annYaw += dy * k;
-  const target = G.playerHead.clone().add(V().set(Math.sin(annYaw) * 2.4, 0.2, Math.cos(annYaw) * 2.4));
-  announcer.mesh.position.lerp(target, k);
-  announcer.mesh.lookAt(G.playerHead);
+  let dy = headYaw() - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); annYaw += dy * k;
+  const h = headPos();
+  announcer.mesh.position.lerp(h.clone().add(V().set(Math.sin(annYaw) * 2.4, 0.2, Math.cos(annYaw) * 2.4)), k);
+  announcer.mesh.lookAt(h);
 }
-
 const bookCanvas = $('book');
 function redrawBook() {
-  book.draw((g, W, H) => drawSpellbook(g, W, H, SPELLS, save.level));
-  const bg = bookCanvas.getContext('2d');
-  bg.clearRect(0, 0, bookCanvas.width, bookCanvas.height);
-  drawSpellbook(bg, bookCanvas.width, bookCanvas.height, SPELLS, save.level);
+  book.draw((g, W, H) => drawSpellbook(g, W, H, SPELLS, S.team.level, LP.items));
+  const bg = bookCanvas.getContext('2d'); bg.clearRect(0, 0, bookCanvas.width, bookCanvas.height);
+  drawSpellbook(bg, bookCanvas.width, bookCanvas.height, SPELLS, S.team.level, LP.items);
 }
 let bookYaw = 0;
 function placeBook(dt) {
-  const yaw = headYaw();
-  let dy = yaw - bookYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  let dy = headYaw() - bookYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (Math.abs(dy) > 0.35) bookYaw += dy * Math.min(1, dt * 4);
-  const h = G.playerHead;
+  const h = headPos();
   book.mesh.position.set(h.x + Math.sin(bookYaw) * 0.45, h.y - 0.62, h.z + Math.cos(bookYaw) * 0.45);
   book.mesh.lookAt(h);
 }
-
 let hudSig = '', hudT = 0;
 function updateHud(dt) {
   hudT -= dt;
-  let info = '';
-  if (G.area) {
-    if (G.waveState === 'cleared') info = `${G.area.name} · gesäubert`;
-    else info = `${G.area.name} · Welle ${Math.min(G.wave + 1, WAVES[save.area].length)}/${WAVES[save.area].length}`;
-  }
-  const s = { hp: P.hp, maxHp: stats.maxHp(), mana: P.mana, maxMana: stats.maxMana(), level: save.level, xp: save.xp, xpNext: stats.xpNext(), gold: save.gold, runes: save.runes, info };
-  const sig = [Math.ceil(s.hp), s.maxHp, Math.floor(s.mana), s.maxMana, s.level, s.xp, s.gold, s.runes, info].join('|');
-  if (sig !== hudSig && hudT <= 0) { hudSig = sig; hudT = 0.08; hud.draw((g, W, H) => drawHud(g, W, H, s)); }
+  if (hudT > 0) return;
+  hudT = 0.1;
+  const L = S.layout; if (!L) return;
+  const h = headPos();
+  const markers = [];
+  const angTo = (x, z) => Math.atan2(x - h.x, z - h.z);
+  const portalOpen = view.objs?.portal.g.visible;
+  markers.push(portalOpen ? { ang: angTo(L.portal.x, L.portal.z), color: '#b090ff', shape: 'ring', dist: Math.hypot(L.portal.x - h.x, L.portal.z - h.z) } : { ang: angTo(L.lair.x, L.lair.z), color: '#ff5a6a', shape: 'skull', dist: Math.hypot(L.lair.x - h.x, L.lair.z - h.z) });
+  if (L.treasure && Object.values(view.objs?.altars || {}).some(a => !a.taken)) markers.push({ ang: angTo(L.treasure.x, L.treasure.z), color: '#ffd060', shape: 'star' });
+  if (L.shop) markers.push({ ang: angTo(L.shop.x, L.shop.z), color: '#ffc83a', shape: 'dot' });
+  for (const p of S.players.values()) if (p.id !== S.myId && p.inGame) markers.push({ ang: angTo(p.head.x, p.head.z), color: p.alive ? '#' + new THREE.Color(PLAYER_COLORS[p.slot % 4]).getHexString() : '#ff6060', shape: 'dot' });
+  const party = [...S.players.values()].filter(p => p.inGame && p.id !== S.myId).map(p => ({ name: p.name, hp: p.hp, alive: p.alive, col: '#' + new THREE.Color(PLAYER_COLORS[p.slot % 4]).getHexString() }));
+  const s = { yaw: headYaw(), markers, boss: view.bossInfo(), hp: LP.hp, maxHp: stats.maxHp(), mana: LP.mana, maxMana: stats.maxMana(), level: S.team.level, xp: S.team.xp, xpNext: S.team.next, gold: S.team.gold, alive: LP.alive, party, info: `${L.biome.name} · Stage ${S.stageInfo.stage + 1 + S.stageInfo.depth * BIOMES.length}` };
+  const sig = JSON.stringify([Math.round(s.yaw * 20), markers.map(m => Math.round(m.ang * 20) + (m.dist | 0)), s.boss, Math.ceil(s.hp), s.maxHp, Math.floor(s.mana), s.level, s.xp, s.gold, s.alive, party]);
+  if (sig !== hudSig) { hudSig = sig; hud.draw((g, W, H) => drawHud(g, W, H, s)); }
 }
-
-// Vignette (rot bei Treffern) und Abblenden
 const overlayMat = new THREE.ShaderMaterial({
   transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, fog: false,
-  uniforms: { hurt: { value: 0 }, fade: { value: 0 } },
+  uniforms: { hurt: { value: 0 }, fade: { value: 0 }, ghost: { value: 0 } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform float hurt; uniform float fade; varying vec3 vP;
+  fragmentShader: `uniform float hurt; uniform float fade; uniform float ghost; varying vec3 vP;
     void main(){ float c = dot(normalize(vP), vec3(0.,0.,-1.)); float v = smoothstep(0.95, 0.3, c) * hurt;
-      vec3 col = fade > v ? vec3(0.02,0.0,0.04) : vec3(0.75,0.0,0.06); gl_FragColor = vec4(col, max(v, fade)); }`,
+      vec3 col = fade > v ? vec3(0.02,0.0,0.04) : vec3(0.75,0.0,0.06);
+      float a = max(v, fade);
+      if (ghost > 0.0) { col = mix(col, vec3(0.25,0.25,0.35), ghost); a = max(a, ghost * 0.45); }
+      gl_FragColor = vec4(col, a); }`,
 });
 const overlay = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), overlayMat);
-overlay.renderOrder = 2000; overlay.frustumCulled = false;
-camera.add(overlay);
+overlay.renderOrder = 2000; overlay.frustumCulled = false; camera.add(overlay);
 
 // ================================================================ Bewegung
 let snapReady = true;
 function movePlayer(dt) {
   let mx = 0, mz = 0, turn = 0;
-  if (G.mode === 'vr') {
+  if (S.mode === 'vr') {
     for (const h of hands) {
       const gp = h.source?.gamepad; if (!gp) continue;
       const ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0] || 0;
       const ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1] || 0;
       if (h.handedness === 'left') { if (Math.hypot(ax, ay) > 0.15) { mx += ax; mz += ay; } }
-      else {
-        if (Math.abs(ax) > 0.65 && snapReady) { turn = -Math.sign(ax) * Math.PI / 6; snapReady = false; }
-        if (Math.abs(ax) < 0.3) snapReady = true;
-      }
+      else { if (Math.abs(ax) > 0.65 && snapReady) { turn = -Math.sign(ax) * Math.PI / 6; snapReady = false; } if (Math.abs(ax) < 0.3) snapReady = true; }
     }
-  } else {
+  } else if (!S.paused) {
     if (keys.KeyW || keys.ArrowUp) mz -= 1;
     if (keys.KeyS || keys.ArrowDown) mz += 1;
     if (keys.KeyA) mx -= 1;
@@ -715,51 +499,42 @@ function movePlayer(dt) {
     if (keys.KeyQ || keys.ArrowLeft) dolly.rotation.y += dt * 2;
     if (keys.KeyE || keys.ArrowRight) dolly.rotation.y -= dt * 2;
   }
-  if (turn) {
-    const c = camera.getWorldPosition(V());
-    dolly.position.sub(c).applyAxisAngle(UP, turn).add(c);
-    dolly.rotation.y += turn;
-  }
-  if (G.state !== 'playing') return;
+  if (turn) { const c = camera.getWorldPosition(V()); dolly.position.sub(c).applyAxisAngle(UP, turn).add(c); dolly.rotation.y += turn; }
   const l = Math.hypot(mx, mz);
   if (l > 0) {
     if (l > 1) { mx /= l; mz /= l; }
     const fwd = V(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
     const right = V().crossVectors(fwd, UP).normalize();
-    const speed = G.mode === 'vr' ? 2.6 : 4;
+    const speed = (S.mode === 'vr' ? 2.8 : 4.2) * LP.mods.speed * (LP.slowT > 0 ? 0.5 : 1) * (LP.alive ? 1 : 0.7);
     dolly.position.addScaledVector(fwd, -mz * speed * dt).addScaledVector(right, mx * speed * dt);
   }
-  // Kollision mit Arena-Rand und Hindernissen
-  const head = camera.getWorldPosition(V());
-  const p = head.clone();
-  resolveCollision(p, 0.3, G.area.colliders, ARENA_R);
-  dolly.position.x += p.x - head.x; dolly.position.z += p.z - head.z;
+  if (S.layout) {
+    const head = camera.getWorldPosition(V()), p = head.clone();
+    resolveCollision(p, 0.3, S.layout.colliders, WORLD_R);
+    dolly.position.x += p.x - head.x; dolly.position.z += p.z - head.z;
+  }
 }
 
 // ================================================================ Hauptschleife
 const clock = new THREE.Clock();
-let time = 0;
+let time = 0, netT = 0;
 renderer.setAnimationLoop(frame);
-
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   time += dt;
-  if (G.area) update(dt);
+  update(dt);
   renderer.render(scene, camera);
 }
 
 function update(dt) {
-  camera.getWorldPosition(G.playerHead);
-  camera.getWorldQuaternion(G.camQuat);
-
-  if (!G.started) {
-    // Menü-Hintergrund: langsame Kamerafahrt
-    dolly.rotation.y = time * 0.05;
-    dolly.position.set(Math.sin(time * 0.05) * 6, 0.6, Math.cos(time * 0.05) * 6);
-  } else if (G.state !== 'menu') {
-    movePlayer(dt);
-    camera.getWorldPosition(G.playerHead);
-  }
+  const camQuat = camera.getWorldQuaternion(new THREE.Quaternion());
+  if (!S.inGame) {
+    if (S.layout) {
+      const L = S.layout, a = time * 0.05;
+      dolly.rotation.set(0, a, 0);
+      dolly.position.set(L.start.x + Math.sin(a) * 6, 0.8, L.start.z - 12 + Math.cos(a) * 6);
+    }
+  } else movePlayer(dt);
 
   // Zauberstäbe
   for (const h of hands) {
@@ -775,165 +550,320 @@ function update(dt) {
     if (s.fade > 0) { s.fade -= dt; s.mat.opacity = Math.max(0, s.fade / 0.6); if (s.fade <= 0) { s.n = 0; s.geo.setDrawRange(0, 0); } }
   }
   deskHand.cool -= dt;
-  deskWand.group.visible = G.mode === 'desk' && G.started;
-  if (G.mode === 'desk') { deskWand.group.updateWorldMatrix(true, false); deskWand.group.localToWorld(deskHand.tipWorld.copy(deskWand.tip)); }
+  deskWand.group.visible = S.mode === 'desk' && S.inGame && LP.alive;
 
-  const running = G.started && G.state !== 'menu';
-  if (running) {
-    // Mana & Unverwundbarkeit
-    P.mana = Math.min(stats.maxMana(), P.mana + stats.regen() * dt);
-    P.invuln -= dt;
-    P.hurt = Math.max(0, P.hurt - dt * 1.6);
-
-    // Wellen
-    if (G.state === 'playing') {
-      if (G.waveState === 'between') {
-        G.nextWaveT -= dt;
-        if (G.nextWaveT <= 0) startWave();
-      } else if (G.waveState === 'fighting') {
-        for (const s of G.spawnQueue) { s.t -= dt; if (s.t <= 0 && !s.done) { s.done = true; spawnEnemy(s.type); if (s.type === 'golem') G.shake(0.3); } }
-        G.spawnQueue = G.spawnQueue.filter(s => !s.done);
-        if (!G.spawnQueue.length && G.enemies.every(e => e.dead)) {
-          G.wave++;
-          if (G.wave >= WAVES[save.area].length) areaCleared();
-          else { G.waveState = 'between'; G.nextWaveT = 3; announce([`Welle ${G.wave} geschafft`, { t: 'Atme kurz durch …', c: '#d8cce8' }], 2.2); }
-        }
-      }
-    }
-
-    // Timer
-    for (const t of G.timers) { t.t -= dt; if (t.t <= 0 && !t.done) { t.done = true; t.fn(); } }
-    G.timers = G.timers.filter(t => !t.done);
-
-    for (const e of G.enemies) if (G.state !== 'dead' || e.dead) e.update(dt, G);
-    G.enemies = G.enemies.filter(e => !e.removed);
-    for (const p of G.projectiles) if (!p.dead) p.update(dt, G);
-    G.projectiles = G.projectiles.filter(p => !p.dead);
-    for (const p of G.pickups) if (!p.dead) p.update(dt, G);
-    G.pickups = G.pickups.filter(p => !p.dead);
-    updateInteractables(dt, time);
+  if (S.inGame) {
+    LP.mana = Math.min(stats.maxMana(), LP.mana + stats.regen() * dt * (LP.alive ? 1 : 0));
+    LP.invuln -= dt; LP.slowT -= dt;
+    LP.hurt = Math.max(0, LP.hurt - dt * 1.6);
   }
+  updateMyRecord();
 
-  // Umgebung
-  const A = G.area;
-  A.update(dt, time);
-  A.emitters.forEach((em, i) => {
-    A.emitAcc[i] += em.rate * dt;
-    const n = Math.floor(A.emitAcc[i]); A.emitAcc[i] -= n;
-    if (n) fx.emit(em.pos, n, em.color, em.opts);
-  });
-  for (const tc of A.torches) {
-    const f = 0.85 + Math.random() * 0.3;
-    tc.sprite.scale.setScalar((tc.sprite.userData.s ??= tc.sprite.scale.x) * f);
-    if (tc.light) tc.light.intensity = tc.base * f;
+  // Simulation (nur Host) und Netzwerk
+  if (S.sim && !(S.paused && net.role === 'offline')) {
+    S.sim.update(dt);
+    view.applySnapshot(S.sim.snapshot());
+    netT -= dt;
+    if (net.role === 'host' && netT <= 0) { netT = 0.05; net.broadcast({ t: 'snap', s: S.sim.snapshot(), pl: compactPlayers() }); }
+    S.sim.clearFlags();
+  } else if (net.role === 'client' && S.phase === 'game') {
+    netT -= dt;
+    if (netT <= 0) { netT = 0.05; const p = me(); if (p) net.send({ t: 'pose', h: [r2(p.head.x), r2(p.head.y), r2(p.head.z)], y: r2(p.yaw), a: p.alive ? 1 : 0, hp: p.hp, H: p.hands, i: p.inGame ? 1 : 0, st: { th: p.thorns, gm: p.goldMul, f: p.fam, d: p.dmg } }); }
   }
-  if (flashT > 0) { flashT -= dt; flash.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flash.intensity = 0;
-
+  if (S.layout) view.update(dt, [...S.players.values()], camQuat);
+  if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   fx.update(dt); texts.update(dt); beams.update(dt);
 
-  // Anzeigen
-  if (G.started) {
+  if (S.inGame) {
     updateHud(dt);
     hud.mesh.visible = true;
-    book.mesh.visible = G.mode === 'vr';
-    if (G.mode === 'vr') placeBook(dt);
-  } else hud.mesh.visible = false;
+    book.mesh.visible = S.mode === 'vr';
+    if (S.mode === 'vr') placeBook(dt);
+  } else { hud.mesh.visible = false; book.mesh.visible = false; }
   if (annT > 0) {
-    annT -= dt;
-    placeAnnouncer(Math.min(1, dt * 2.5));
+    annT -= dt; placeAnnouncer(Math.min(1, dt * 2.5));
     announcer.mesh.material.opacity = Math.min(1, annT / 0.5, (annMax - annT) / 0.25 + 0.2);
     if (annT <= 0) announcer.mesh.visible = false;
   }
-  const lowHp = G.started && P.hp / stats.maxHp() < 0.3 ? 0.35 + Math.sin(time * 5) * 0.1 : 0;
-  overlayMat.uniforms.hurt.value = Math.max(P.hurt * 0.9, lowHp);
-  G.fade += (G.fadeTarget - G.fade) * Math.min(1, dt * 3);
-  overlayMat.uniforms.fade.value = G.fade;
-  overlay.visible = overlayMat.uniforms.hurt.value > 0.01 || G.fade > 0.01;
-
-  // Wackeln (nur ohne VR)
-  if (G.shakeT > 0) {
-    G.shakeT -= dt;
-    if (G.mode === 'desk') camera.position.set((Math.random() - 0.5) * G.shakeT * 0.3, 1.6 + (Math.random() - 0.5) * G.shakeT * 0.3, 0);
-  } else if (G.mode === 'desk' && G.started) camera.position.set(0, 1.6, 0);
+  const lowHp = S.inGame && LP.alive && LP.hp / stats.maxHp() < 0.3 ? 0.35 + Math.sin(time * 5) * 0.1 : 0;
+  overlayMat.uniforms.hurt.value = Math.max(LP.hurt * 0.9, lowHp);
+  overlayMat.uniforms.ghost.value = S.inGame && !LP.alive ? 1 : 0;
+  overlay.visible = overlayMat.uniforms.hurt.value > 0.01 || overlayMat.uniforms.ghost.value > 0;
+  if (shakeT > 0) { shakeT -= dt; if (S.mode === 'desk') camera.position.set((Math.random() - 0.5) * shakeT * 0.3, 1.6 + (Math.random() - 0.5) * shakeT * 0.3, 0); }
+  else if (S.mode === 'desk' && S.inGame) camera.position.set(0, 1.6, 0);
 }
 
-// ================================================================ Menü & Start
-function refreshMenu() {
-  const fresh = save.level === 1 && save.xp === 0 && save.area === 0 && save.loop === 0 && save.gold === 0;
-  $('progress').textContent = fresh ? 'Neues Abenteuer' : `Gespeichert: Stufe ${save.level} · ${AREA_NAMES[save.area]}${save.loop ? ' (Tiefe ' + (save.loop + 1) + ')' : ''} · ${save.gold} Gold`;
-  $('reset').hidden = fresh;
-  $('desk').textContent = G.started ? 'Weiterspielen im Browser' : 'Im Browser spielen';
+// ================================================================ Netzwerk-Nachrichten
+const io = { emit, sendTo, players: () => [...S.players.values()] };
+
+net.on('message', (from, msg) => {
+  if (net.role === 'host') hostMessage(from, msg);
+  else clientMessage(msg);
+});
+net.on('disconnect', (peerId) => {
+  const id = S.peerToId.get(peerId); if (!id) return;
+  const p = S.players.get(id);
+  S.players.delete(id); S.peerToId.delete(peerId);
+  broadcastLobby();
+  if (p && S.phase === 'game') emit({ t: 'ann', l: [`${p.name} hat das Spiel verlassen`], d: 2.5 });
+});
+net.on('hostlost', () => {
+  if (S.phase === 'menu') return;
+  leaveToMenu('Die Verbindung zum Host wurde getrennt.');
+});
+
+function hostMessage(peerId, msg) {
+  let id = S.peerToId.get(peerId);
+  if (msg.t === 'hello') {
+    if (msg.v !== PROTOCOL) { net.sendTo(peerId, { t: 'refuse', why: 'Unterschiedliche Spielversion – bitte Seite neu laden.' }); setTimeout(() => net.kick(peerId), 300); return; }
+    if (S.players.size >= MAX_PLAYERS) { net.sendTo(peerId, { t: 'refuse', why: 'Die Lobby ist voll (max. 4 Spieler).' }); setTimeout(() => net.kick(peerId), 300); return; }
+    const used = new Set([...S.players.values()].map(p => p.slot));
+    let slot = 0; while (used.has(slot)) slot++;
+    id = 'p' + slot + '-' + Math.random().toString(36).slice(2, 6);
+    const p = newPlayer(id, slot, String(msg.name || 'Magier').slice(0, 16));
+    p.peer = peerId; p.joined = S.phase === 'game';
+    S.players.set(id, p); S.peerToId.set(peerId, id);
+    net.sendTo(peerId, { t: 'welcome', id, slot, code: net.code });
+    broadcastLobby();
+    if (S.phase === 'game' && S.sim) net.sendTo(peerId, { t: 'start', sync: S.sim.syncState() });
+    sfx('join');
+    return;
+  }
+  const p = S.players.get(id); if (!p) return;
+  switch (msg.t) {
+    case 'pose':
+      p.head = { x: msg.h[0], y: msg.h[1], z: msg.h[2] }; p.yaw = msg.y; p.alive = !!msg.a; p.hp = msg.hp; p.hands = msg.H || [null, null]; p.inGame = !!msg.i;
+      if (msg.st) { p.thorns = msg.st.th || 0; p.goldMul = msg.st.gm || 1; p.fam = msg.st.f || 0; p.dmg = msg.st.d || 1; }
+      break;
+    case 'cast': if (S.sim && p.alive && p.inGame) S.sim.onCast(id, p.slot, msg); break;
+    case 'enter': p.inGame = true; p.joined = true; emit({ t: 'ann', l: [`${p.name} ist dabei!`], d: 2 }); break;
+  }
+}
+
+function clientMessage(msg) {
+  switch (msg.t) {
+    case 'welcome': S.myId = msg.id; S.mySlot = msg.slot; S.players.set(msg.id, newPlayer(msg.id, msg.slot, myName)); break;
+    case 'refuse': leaveToMenu(msg.why); break;
+    case 'start':
+      S.phase = 'game';
+      if (msg.sync) {
+        const y = msg.sync;
+        enterStage(y.stage, y.depth, y.seed, y.pc);
+        view.applyObjState(y.obj, y.boss, y.portal);
+        handleEvent(y.team);
+      }
+      showJoinButtons();
+      break;
+    case 'snap': expandPlayers(msg.pl); view.applySnapshot(msg.s); break;
+    default: handleEvent(msg);
+  }
+}
+
+function broadcastLobby() {
+  const list = [...S.players.values()].map(p => ({ id: p.id, name: p.name, slot: p.slot }));
+  if (net.role === 'host') net.broadcast({ t: 'lobby', players: list });
+  updateLobby(list);
+}
+
+// ================================================================ Menü, Lobby, Start
+function show(id) { for (const s of ['home', 'lobby']) $(s).hidden = s !== id; }
+
+function updateLobby(list) {
+  const ul = $('plist');
+  ul.textContent = '';
+  for (const p of list) {
+    const li = document.createElement('li');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = '#' + new THREE.Color(PLAYER_COLORS[p.slot % 4]).getHexString();
+    const nm = document.createElement('span'); nm.textContent = p.name + (p.id === S.myId ? ' (du)' : '') + (p.slot === 0 && net.role !== 'offline' ? ' · Host' : '');
+    li.append(dot, nm); ul.append(li);
+  }
+  $('pcount').textContent = `${list.length} / ${MAX_PLAYERS} Spieler`;
+}
+
+function readName() {
+  myName = ($('name').value || 'Magier').trim().slice(0, 16) || 'Magier';
+  try { localStorage.setItem(NAME_KEY, myName); } catch (e) { /* egal */ }
+}
+
+function setupHostLocal() {
+  S.players.clear(); S.peerToId.clear();
+  S.myId = 'p0-host'; S.mySlot = 0;
+  S.players.set(S.myId, newPlayer(S.myId, 0, myName));
+}
+
+async function soloStart() {
+  readName(); initAudio();
+  net.close();
+  setupHostLocal();
+  S.phase = 'lobby';
+  show('lobby');
+  $('codebox').hidden = true;
+  $('lobbytitle').textContent = 'Allein spielen';
+  $('hoststart').hidden = false; $('clientwait').hidden = true; $('joinbtns').hidden = true;
+  updateLobby([{ id: S.myId, name: myName, slot: 0 }]);
+}
+
+async function hostLobby() {
+  readName(); initAudio();
+  $('msg').textContent = 'Lobby wird erstellt …';
+  try {
+    net.close();
+    const code = await net.host();
+    setupHostLocal();
+    S.phase = 'lobby';
+    show('lobby');
+    $('codebox').hidden = false; $('code').textContent = code;
+    $('lobbytitle').textContent = 'Deine Lobby';
+    $('hoststart').hidden = false; $('clientwait').hidden = true; $('joinbtns').hidden = true;
+    $('msg').textContent = '';
+    broadcastLobby();
+  } catch (e) { $('msg').textContent = 'Lobby konnte nicht erstellt werden: ' + (e?.message || e); }
+}
+
+async function joinLobby() {
+  readName(); initAudio();
+  const code = $('joincode').value.trim();
+  if (code.length < 5) { $('msg').textContent = 'Bitte den 5-stelligen Code eingeben.'; return; }
+  $('msg').textContent = 'Verbinde …';
+  try {
+    net.close();
+    S.players.clear();
+    await net.join(code);
+    net.send({ t: 'hello', name: myName, v: PROTOCOL });
+    S.phase = 'lobby';
+    show('lobby');
+    $('codebox').hidden = false; $('code').textContent = net.code;
+    $('lobbytitle').textContent = 'Lobby beigetreten';
+    $('hoststart').hidden = true; $('clientwait').hidden = false; $('joinbtns').hidden = true;
+    $('msg').textContent = '';
+  } catch (e) { net.close(); $('msg').textContent = e?.message || String(e); }
+}
+
+function showJoinButtons() {
+  $('clientwait').hidden = true; $('joinbtns').hidden = false;
+  $('lobbytitle').textContent = 'Das Spiel läuft!';
+}
+
+// Host startet den Run
+function hostStart(mode) {
+  if (S.sim) { beginPlay(mode); return; }
+  S.phase = 'game';
+  const seed = (Math.random() * 2 ** 31) | 0;
+  for (const p of S.players.values()) p.joined = true;
+  if (net.role === 'host') net.broadcast({ t: 'start' });
+  LP.items = []; LP.phoenixUsed = 0; applyMods();
+  S.sim = new Sim(io);
+  S.sim.startRun(seed);
+  beginPlay(mode);
+}
+
+function clientEnter(mode) { beginPlay(mode); net.send({ t: 'enter' }); }
+
+async function beginPlay(mode) {
+  initAudio();
+  if (mode === 'vr') {
+    try {
+      const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+      await renderer.xr.setSession(session);
+      session.addEventListener('end', () => {
+        S.mode = 'desk';
+        hands.forEach(h => { h.active = false; h.wand.group.visible = false; h.drawing = false; });
+        camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
+        if (S.phase === 'game') { $('menu').hidden = false; show('lobby'); showJoinButtons(); S.inGame = false; }
+      });
+      S.mode = 'vr';
+    } catch (err) { $('msg').textContent = 'VR konnte nicht gestartet werden: ' + (err?.message || err); return; }
+  } else {
+    S.mode = 'desk';
+    camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
+    $('deskbook').appendChild(bookCanvas);
+  }
+  const first = !S.inGame && LP.hp > 0;
+  S.inGame = true;
+  if (first) { LP.alive = true; LP.hp = stats.maxHp(); LP.mana = stats.maxMana(); }
+  $('menu').hidden = true;
+  $('deskhud').hidden = mode !== 'desk';
+  placeAtStart();
+  setAmbient(S.layout?.biome.ambient);
   redrawBook();
 }
 
-function beginGame(mode) {
-  initAudio();
-  G.mode = mode;
-  $('menu').hidden = true;
-  $('deskhud').hidden = mode !== 'desk';
-  if (!G.started) {
-    G.started = true;
-    startArea(save.area);
-  } else {
-    setAmbient(G.area.key);
-  }
-  if (mode === 'desk') { camera.position.set(0, 1.6, 0); $('deskbook').appendChild(bookCanvas); }
-  G.state = G.resumeState || 'playing';
-  G.resumeState = null;
-}
-
-function pauseToMenu() {
-  if (G.state !== 'menu') G.resumeState = G.state;
-  G.state = 'menu';
-  $('bookslot').appendChild(bookCanvas);
+function togglePause() {
+  S.paused = !S.paused;
+  $('pausemenu').hidden = !S.paused;
+  $('pausenote').textContent = net.role === 'offline' ? 'Das Spiel ist angehalten.' : 'Achtung: Im Mehrspieler läuft das Spiel weiter!';
   mouseDraw = null; drawMouseStroke(null);
-  $('menu').hidden = false; $('deskhud').hidden = true;
-  refreshMenu();
 }
 
-async function enterVR() {
-  initAudio();
+function gameOver(ev) {
+  const lines = ['Run vorbei', { t: `Stage ${ev.stage + 1 + ev.depth * BIOMES.length} erreicht · ${ev.kills} Kreaturen besiegt · Stufe ${ev.level}`, c: '#ffe2a0' }];
   try {
-    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
-    await renderer.xr.setSession(session);
-    session.addEventListener('end', () => {
-      G.mode = 'desk';
-      hands.forEach(h => { h.active = false; h.wand.group.visible = false; h.drawing = false; });
-      camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
-      pauseToMenu();
-    });
-    beginGame('vr');
-  } catch (err) {
-    $('vrmsg').textContent = 'VR konnte nicht gestartet werden: ' + (err?.message || err);
-  }
+    const best = JSON.parse(localStorage.getItem('runenwaechter.best') || '{}');
+    const score = ev.stage + ev.depth * BIOMES.length;
+    if (!(best.score >= score)) { localStorage.setItem('runenwaechter.best', JSON.stringify({ score, kills: ev.kills })); lines.push({ t: 'Neuer Rekord!', c: '#9aff9a' }); }
+  } catch (e) { /* egal */ }
+  lines.push({ t: net.role === 'client' ? 'Der Host startet gleich einen neuen Run …' : 'Neuer Run startet in 10 Sekunden …', c: '#d8cce8' });
+  announce(lines, 10);
+  sfx('down');
+  if (S.sim) setTimeout(() => {
+    if (!S.sim) return;
+    emit({ t: 'newrun' });
+    const seed = (Math.random() * 2 ** 31) | 0;
+    S.sim.startRun(seed);
+  }, 10000);
 }
 
-$('vr').addEventListener('click', enterVR);
-$('desk').addEventListener('click', () => beginGame('desk'));
-$('pause').addEventListener('click', pauseToMenu);
-$('reset').addEventListener('click', () => { $('confirm').hidden = false; });
-$('no').addEventListener('click', () => { $('confirm').hidden = true; });
-$('yes').addEventListener('click', () => {
-  save = defaultSave(); persist();
-  $('confirm').hidden = true;
-  if (G.started) { G.started = false; G.state = 'menu'; G.resumeState = null; G.fade = G.fadeTarget = 0; }
-  loadArea(0);
-  refreshMenu();
-});
+function leaveToMenu(why) {
+  net.close();
+  if (renderer.xr.getSession()) renderer.xr.getSession().end().catch(() => {});
+  S.sim = null; S.inGame = false; S.phase = 'menu'; S.paused = false;
+  S.players.clear(); S.peerToId.clear();
+  LP.items = []; applyMods();
+  $('menu').hidden = false; $('deskhud').hidden = true; $('pausemenu').hidden = true;
+  $('bookslot').appendChild(bookCanvas);
+  show('home');
+  $('msg').textContent = why || '';
+  menuBackdrop();
+}
+
+function menuBackdrop() {
+  enterStage(Math.floor(Math.random() * BIOMES.length), 0, (Math.random() * 1e9) | 0, 1);
+  setAmbient(null);
+}
+
+// Knöpfe
+$('solo').addEventListener('click', soloStart);
+$('host').addEventListener('click', hostLobby);
+$('join').addEventListener('click', joinLobby);
+$('joincode').addEventListener('keydown', e => { if (e.key === 'Enter') joinLobby(); });
+$('startvr').addEventListener('click', () => hostStart('vr'));
+$('startdesk').addEventListener('click', () => hostStart('desk'));
+$('entervr').addEventListener('click', () => clientEnter('vr'));
+$('enterdesk').addEventListener('click', () => clientEnter('desk'));
+$('leave').addEventListener('click', () => leaveToMenu(''));
+$('resume').addEventListener('click', togglePause);
+$('pausebtn').addEventListener('click', togglePause);
+$('quit').addEventListener('click', () => leaveToMenu(''));
+$('copycode').addEventListener('click', async () => { try { await navigator.clipboard.writeText(net.code); $('copycode').textContent = 'Kopiert'; setTimeout(() => $('copycode').textContent = 'Code kopieren', 1500); } catch (e) { /* egal */ } });
 
 (async () => {
   let vrOk = false;
   try { vrOk = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch (e) { vrOk = false; }
-  $('vr').disabled = !vrOk;
-  if (!vrOk) $('vrmsg').textContent = 'Keine VR-Brille erkannt. Öffne diese Seite im Browser deiner Meta Quest, oder spiele erst mal hier mit der Maus.';
-  else $('vrmsg').textContent = 'Brille erkannt – setz sie auf und drück „In VR spielen“.';
+  for (const b of ['startvr', 'entervr']) $(b).disabled = !vrOk;
+  $('vrmsg').textContent = vrOk ? 'VR-Brille erkannt.' : 'Keine VR-Brille erkannt – öffne die Seite im Browser deiner Meta Quest. Im Browser geht es mit der Maus.';
+  if (!window.Peer) { $('host').disabled = $('join').disabled = true; $('netmsg').textContent = 'Online-Spiel ist hier nicht verfügbar (Netzwerk blockiert). Allein spielen geht.'; }
 })();
 
-loadArea(save.area);
+$('name').value = myName;
+menuBackdrop();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
-refreshMenu();
+redrawBook();
 $('loading').hidden = true;
 $('menu').hidden = false;
+const code = new URLSearchParams(location.search).get('lobby');
+if (code) $('joincode').value = code;
 
 // Für automatische Tests
-window.__game = { G, P, renderer, setSave: (o) => Object.assign(save, o), save: () => save, stats, SPELLS, tryCast: (i, dir) => { const o = deskHand.tipWorld.clone(); tryCast(SPELLS[i], o, dir || camera.getWorldDirection(V()), deskHand); } };
+window.__game = { S, LP, net, view, stats, renderer, SPELLS, V: (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tryCast: (i, dir) => tryCast(SPELLS[i], S.mode === 'vr' ? hands[1].tipWorld.clone() : deskTip(), dir || camera.getWorldDirection(V()), deskHand), handleEvent: (e) => handleEvent(e),
+  tp: (x, z) => { const h = headPos(); dolly.position.x += x - h.x; dolly.position.z += z - h.z; },
+  face: (x, z) => { const h = headPos(); const want = Math.atan2(-(x - h.x), -(z - h.z)); const c = headPos(); dolly.position.sub(c).applyAxisAngle(UP, want - headYaw() - Math.PI).add(c); dolly.rotation.y += want - headYaw() - Math.PI; } };

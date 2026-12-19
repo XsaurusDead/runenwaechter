@@ -72,6 +72,9 @@ const SFX = {
   chest: () => { tone('triangle', 330, 330, 0.15, 0.15); [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.1, 0.15 + i * 0.07)); },
   buy: () => { [784, 1046, 1318].forEach((f, i) => tone('square', f, f, 0.15, 0.07, i * 0.06)); },
   deny: () => { tone('square', 160, 120, 0.25, 0.1); },
+  ambush: () => { noise(0.9, 0.25, 'bandpass', 180, 90, 0, 6); tone('sawtooth', 70, 55, 0.9, 0.12); tone('sawtooth', 104, 80, 0.7, 0.06, 0.1); },
+  join: () => { [523, 784].forEach((f, i) => tone('triangle', f, f, 0.25, 0.1, i * 0.1)); },
+  down: () => { [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f, 0.4, 0.12, i * 0.15)); },
   wave: () => { tone('sawtooth', 110, 110, 0.8, 0.1); tone('sawtooth', 165, 165, 0.8, 0.08, 0.05); },
 };
 
@@ -82,7 +85,7 @@ export function setAmbient(kind) {
   if (!ctx) return;
   for (const n of ambientNodes) { try { n.stop(); } catch (e) {} }
   ambientNodes = [];
-  const notes = { wald: [55, 82.4, 110], burg: [49, 73.4, 98], gruft: [41.2, 61.7, 87.3] }[kind] || [55];
+  const notes = { wald: [55, 82.4, 110], moor: [46.2, 69.3, 92.5], berg: [65.4, 98, 130.8], vulkan: [41.2, 61.7, 82.4], kristall: [55, 82.4, 123.5], himmel: [73.4, 110, 146.8] }[kind] || [55];
   const g = ctx.createGain(); g.gain.value = 0.035; g.connect(master);
   for (const f of notes) {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
@@ -93,8 +96,8 @@ export function setAmbient(kind) {
     ambientNodes.push(o, lfo);
   }
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'wald' ? 500 : 250;
-  const ng = ctx.createGain(); ng.gain.value = kind === 'wald' ? 0.05 : 0.03;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'berg' ? 900 : kind === 'vulkan' ? 300 : 500;
+  const ng = ctx.createGain(); ng.gain.value = kind === 'berg' ? 0.07 : 0.04;
   s.connect(f).connect(ng).connect(master); s.start();
   ambientNodes.push(s);
 }

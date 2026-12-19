@@ -4,46 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Runenwächter</title>
-<meta name="claude:search" content="Runenwächter ist ein Zauber-Dungeon-Crawler in VR für die Meta Quest (WebXR), der auch im Browser mit der Maus spielbar ist. Man zeichnet Runen wie Kreis, Zickzack, V, Dreieck und Quadrat mit dem Controller in die Luft, um Feuerbälle, Blitze, Frost, Heilung und Meteore zu wirken. Man kämpft in Wellen gegen Schleime, Skelette, Geister und Golem-Bosse im Dunkelwald, einer verfallenen Burg und einer Kristallgruft, sammelt Gold und Runen und steigt Stufen auf.">
+<meta name="claude:search" content="Runenwächter ist ein Zauber-Roguelike in VR für die Meta Quest (WebXR) für 1 bis 4 Spieler online, auch im Browser mit der Maus spielbar. Man zeichnet Runen in die Luft, um Feuerbälle, Blitze, Frost, Heilung und Meteore zu wirken, und erkundet offene Stages wie Wald, Moor, Gebirge, Vulkan, Kristallgrotten und Sternengarten. Kreaturen aus Sagen wie Spinnen, Wolpertinger, Basilisk, Greif, Mantikor und Drachen lauern hinter Felsen; Relikte verändern die Zauber wie in einem Roguelike.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b0714;--ink:#f3ecff;--dim:#c4b8d6;--gold:#ffd27a;--violet:#9a6bff;--panel:rgba(16,10,28,.78)}
+:root{color-scheme:dark;--bg:#0b0714;--ink:#f3ecff;--dim:#c4b8d6;--gold:#ffd27a;--violet:#9a6bff;--panel:rgba(16,10,28,.8)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans","Segoe UI",sans-serif;overflow:hidden}
 #stage canvas{position:fixed;inset:0;display:block;touch-action:none}
 #draw{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-h1{font:700 clamp(40px,7vw,76px)/1.02 "Cinzel",Georgia,serif;margin:0;color:var(--gold);text-shadow:0 0 30px rgba(255,180,80,.35),0 3px 0 #2a1208}
+h1{font:700 clamp(40px,7vw,74px)/1.02 "Cinzel",Georgia,serif;margin:0;color:var(--gold);text-shadow:0 0 30px rgba(255,180,80,.35),0 3px 0 #2a1208}
 h2{font:700 20px/1.2 "Cinzel",Georgia,serif;color:var(--gold);margin:0 0 8px}
 p{margin:0 0 12px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:700 26px "Cinzel",serif;color:var(--gold);z-index:5}
-#menu{position:fixed;inset:0;z-index:4;overflow-y:auto;background:radial-gradient(ellipse at 30% 40%,rgba(11,7,20,.35),rgba(11,7,20,.88) 70%)}
-.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,5vw,56px) 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,48px);align-items:center;min-height:100%}
-.tag{font-size:20px;color:var(--dim);max-width:34em;margin:14px 0 22px}
+#menu{position:fixed;inset:0;z-index:4;overflow-y:auto;background:radial-gradient(ellipse at 30% 40%,rgba(11,7,20,.3),rgba(11,7,20,.88) 70%)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,5vw,52px) 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;min-height:100%}
+.tag{font-size:19px;color:var(--dim);max-width:34em;margin:12px 0 20px}
 .btns{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
-button{font:700 18px "Cinzel",Georgia,serif;min-height:52px;padding:0 24px;border-radius:12px;border:2px solid rgba(255,210,122,.6);background:linear-gradient(#3a2066,#22123e);color:#fff;cursor:pointer;transition:transform .1s,box-shadow .2s}
+button{font:700 18px "Cinzel",Georgia,serif;min-height:52px;padding:0 22px;border-radius:12px;border:2px solid rgba(255,210,122,.6);background:linear-gradient(#3a2066,#22123e);color:#fff;cursor:pointer;transition:transform .1s,box-shadow .2s}
 button:hover:not(:disabled){box-shadow:0 0 24px rgba(154,107,255,.6);transform:translateY(-1px)}
-button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:linear-gradient(#ffcf6a,#d98a2a);color:#2a1208;border-color:#ffe2a0}
 button.quiet{background:transparent;border-color:rgba(196,184,214,.4);font:600 15px "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px}
-#vrmsg{font-size:15px;color:var(--dim);min-height:1.5em}
-#progress{color:var(--gold);font-weight:700;margin:16px 0 8px}
-#confirm{background:var(--panel);border:1px solid rgba(255,120,100,.5);border-radius:12px;padding:12px 14px;margin-top:8px}
-#confirm .btns{margin:8px 0 0}
-.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+input{font:600 18px "Alegreya Sans",sans-serif;min-height:52px;padding:0 14px;border-radius:12px;border:2px solid rgba(196,184,214,.35);background:rgba(10,6,20,.7);color:#fff;width:100%}
+label{display:block;font-size:15px;color:var(--dim);margin:0 0 6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin:6px 0 12px}
+.box{background:var(--panel);border:1px solid rgba(255,210,122,.25);border-radius:16px;padding:16px 18px;margin-top:14px}
+#code{font:700 46px/1 "Cinzel",Georgia,serif;letter-spacing:.12em;color:var(--gold)}
+#plist{list-style:none;margin:10px 0;padding:0}
+#plist li{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:600}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+#msg,#vrmsg,#netmsg{font-size:15px;color:var(--dim);min-height:1.4em}
+#msg{color:#ffb0a0}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
 .card{background:var(--panel);border:1px solid rgba(255,210,122,.22);border-radius:14px;padding:14px 16px;font-size:15.5px;color:var(--dim)}
 .card ul{margin:0;padding-left:18px}
 .card b{color:var(--ink)}
 #bookslot canvas,#deskbook canvas{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .bookcap{font-size:14px;color:var(--dim);margin-top:10px;text-align:center}
 #deskhud{position:fixed;inset:0;pointer-events:none;z-index:3}
-#pause{position:absolute;top:14px;right:14px;pointer-events:auto;min-height:44px;font-size:15px;padding:0 16px}
-#deskbook{position:absolute;left:14px;bottom:14px;width:min(380px,42vw);opacity:.92;pointer-events:none;transition:width .2s}
-#deskbook.small{width:min(190px,28vw);opacity:.75}
-.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(10,6,20,.6);border-radius:10px;padding:6px 14px;font-size:14px;color:var(--dim);white-space:nowrap;max-width:calc(100vw - 180px);overflow:hidden;text-overflow:ellipsis}
+#pausebtn{position:absolute;top:14px;right:14px;pointer-events:auto;min-height:44px;font-size:15px;padding:0 16px}
+#deskbook{position:absolute;left:14px;bottom:14px;width:min(340px,40vw);opacity:.92;pointer-events:none;transition:width .2s}
+#deskbook.small{width:min(170px,26vw);opacity:.75}
+.hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(10,6,20,.6);border-radius:10px;padding:5px 14px;font-size:14px;color:var(--dim);white-space:nowrap;max-width:calc(100vw - 400px);overflow:hidden;text-overflow:ellipsis}
+#pausemenu{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(8,4,16,.7)}
+#pausemenu .box{min-width:min(420px,90vw);text-align:center}
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.controls{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 </style>
@@ -58,53 +66,95 @@ button.quiet{background:transparent;border-color:rgba(196,184,214,.4);font:600 1
   <div class="wrap">
     <section>
       <h1>Runenwächter</h1>
-      <p class="tag">Zeichne Runen in die Luft und entfessle Feuer, Blitz und Eis. Kämpfe dich durch Dunkelwald, Burg und Kristallgruft, sammle Beute und werde stärker.</p>
-      <div class="btns">
-        <button id="vr" class="primary">In VR spielen</button>
-        <button id="desk">Im Browser spielen</button>
+      <p class="tag">Zeichne Runen in die Luft und kämpfe dich mit bis zu drei Freunden durch offene Stages voller Kreaturen aus alten Sagen. Sammle Relikte, die deine Zauber verändern – und überlebe so weit du kannst.</p>
+
+      <div id="home">
+        <label for="name">Dein Name</label>
+        <input id="name" maxlength="16" autocomplete="nickname">
+        <div class="btns" style="margin-top:14px">
+          <button id="solo" class="primary">Allein spielen</button>
+          <button id="host">Lobby erstellen</button>
+        </div>
+        <label for="joincode">Lobby-Code eines Freundes</label>
+        <div class="row">
+          <input id="joincode" maxlength="6" autocomplete="off" placeholder="z. B. K7QXA" style="text-transform:uppercase">
+          <button id="join">Beitreten</button>
+        </div>
+        <p id="msg" role="status"></p>
+        <p id="netmsg"></p>
       </div>
-      <p id="vrmsg"></p>
-      <p id="progress"></p>
-      <button id="reset" class="quiet" hidden>Neu beginnen</button>
-      <div id="confirm" hidden>
-        Gesamten Fortschritt (Stufe, Gold, Runen) löschen?
-        <div class="btns"><button id="yes" class="quiet">Ja, neu beginnen</button><button id="no" class="quiet">Abbrechen</button></div>
+
+      <div id="lobby" hidden>
+        <div class="box">
+          <h2 id="lobbytitle">Lobby</h2>
+          <div id="codebox">
+            <label>Code für deine Freunde</label>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span id="code">-----</span><button id="copycode" class="quiet">Code kopieren</button></div>
+          </div>
+          <ul id="plist"></ul>
+          <p id="pcount" style="color:var(--dim);font-size:15px"></p>
+          <div id="hoststart" class="btns">
+            <button id="startvr" class="primary">Start in VR</button>
+            <button id="startdesk">Start im Browser</button>
+          </div>
+          <p id="clientwait" style="color:var(--dim)">Warte, bis der Host das Spiel startet …</p>
+          <div id="joinbtns" class="btns" hidden>
+            <button id="entervr" class="primary">In VR beitreten</button>
+            <button id="enterdesk">Im Browser beitreten</button>
+          </div>
+          <p id="vrmsg"></p>
+          <button id="leave" class="quiet">Lobby verlassen</button>
+        </div>
       </div>
+
       <div class="controls">
         <div class="card">
           <h2>Meta Quest</h2>
           <ul>
-            <li><b>Abzug halten</b>, Form zeichnen, loslassen = Zauber</li>
+            <li><b>Abzug halten</b>, Form zeichnen, loslassen</li>
             <li><b>Kurz tippen</b> = Arkaner Pfeil</li>
-            <li>Der Zauber fliegt, wohin der Stab zeigt</li>
-            <li><b>Linker Stick</b> laufen, <b>rechter Stick</b> drehen</li>
-            <li>Blick nach unten: Zauberbuch</li>
+            <li><b>Linker Stick</b> laufen, <b>rechter</b> drehen</li>
+            <li>Nach unten schauen: Zauberbuch &amp; Relikte</li>
+            <li>Relikte &amp; Händler: hinlaufen oder mit dem Stab berühren</li>
           </ul>
         </div>
         <div class="card">
-          <h2>Browser</h2>
+          <h2>So läuft ein Run</h2>
           <ul>
-            <li><b>Linke Maustaste</b> gedrückt halten und Form zeichnen – über dem Ziel</li>
-            <li><b>Klick</b> = Arkaner Pfeil</li>
-            <li><b>Rechte Maustaste</b> ziehen = umsehen</li>
-            <li><b>WASD</b> laufen, <b>Q/E</b> drehen, <b>1–6</b> Schnellzauber, <b>Esc</b> Pause</li>
+            <li>Folge der <b>roten Lichtsäule</b> zum Boss</li>
+            <li>Hinter Felsen und Ruinen lauern Kreaturen</li>
+            <li>Gold &amp; Stufe teilt die Gruppe</li>
+            <li>Am Boden? Ein Freund stellt sich 3 s neben dich</li>
+            <li>Alle am Boden = Run vorbei</li>
           </ul>
         </div>
       </div>
     </section>
     <section>
-      <div id="bookslot"><canvas id="book" width="1024" height="720" aria-label="Zauberbuch mit allen Gesten"></canvas></div>
-      <p class="bookcap">Der weiße Punkt zeigt, wo du anfängst. Richtung und Startpunkt sind beim Kreis, Dreieck und Quadrat egal.</p>
+      <div id="bookslot"><canvas id="book" width="1024" height="900" aria-label="Zauberbuch mit allen Gesten"></canvas></div>
+      <p class="bookcap">Der weiße Punkt zeigt, wo du anfängst. Im Browser: linke Maustaste halten und die Form über dem Ziel zeichnen, rechte Maustaste zum Umsehen, WASD zum Laufen.</p>
     </section>
   </div>
 </div>
 
 <div id="deskhud" hidden>
-  <div class="hint">Linke Maustaste: Rune zeichnen · Rechte Maustaste: umsehen · WASD laufen · B Zauberbuch</div>
-  <button id="pause" class="quiet">Pause (Esc)</button>
+  <div class="hint">Linke Maustaste: Rune zeichnen · Rechte Maustaste: umsehen · WASD laufen · Q/E drehen · 1–6 Schnellzauber · B Zauberbuch</div>
+  <button id="pausebtn" class="quiet">Menü (Esc)</button>
   <div id="deskbook"></div>
 </div>
 
+<div id="pausemenu" hidden>
+  <div class="box">
+    <h2>Pause</h2>
+    <p id="pausenote" style="color:var(--dim)"></p>
+    <div class="btns" style="justify-content:center">
+      <button id="resume" class="primary">Weiterspielen</button>
+      <button id="quit">Spiel verlassen</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
