@@ -22,7 +22,7 @@ export class Rig {
     this._btn = {};
 
     // Zauberstab (wandert zwischen VR-Hand und Kamera)
-    this.wand = new THREE.Group(); this.wand.add(instantiate('Stab_Lehrling'));
+    this.wand = new THREE.Group(); this.wandModel = instantiate('Stab_Lehrling'); this.wand.add(this.wandModel); this.wandBase = 0xb48cff; this.charm = null;
     this.wandGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     this.wandGlow.scale.setScalar(0.1); this.wandGlow.position.set(0, 0, -0.3); this.wand.add(this.wandGlow);
     this.wandTipLocal = V(0, 0, -0.318);
@@ -58,6 +58,14 @@ export class Rig {
     if (this.left.grip) { this.left.grip.add(this.bracer); this.bracer.position.set(...BRACER_POSE.pos); this.bracer.rotation.set(...BRACER_POSE.rot); this.bracer.scale.setScalar(1); }
   }
   setVR() { this.mode = 'vr'; this.attachVR(); }
+
+  // Anderen Stab (Modellname), Grundleuchten und Anhänger anlegen
+  setWand(model, glow, charm) {
+    this.wand.remove(this.wandModel); this.wandModel = instantiate(model); this.wand.add(this.wandModel);
+    this.wandBase = glow; this.wandGlow.material.color.set(glow);
+    if (this.charm) this.wand.remove(this.charm);
+    this.charm = charm; if (charm) { charm.position.set(0, -0.013, 0.062); this.wand.add(charm); }
+  }
 
   pulse(hand, v, ms) { try { this[hand].source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
 

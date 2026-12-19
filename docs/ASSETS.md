@@ -20,11 +20,17 @@ Quaternius: https://quaternius.com · KayKit: https://www.kaylousberg.com
 
 ## Selbst gebaut (Blender)
 
-Fertig (`tools/assets/custom.py` → `v2/assets/custom.glb`): drei Zauberstäbe, Trankflasche mit Korken, Armschiene,
-Zauberrolle, Laternenpfahl.
+Fertig (`tools/assets/custom.py` → `v2/assets/custom.glb`): neun Zauberstäbe (Lehrling, Wurzelholz, Elfenbein,
+Knochen, Drachenhorn, Gold, Urholz, Sternenholz, Falkenfeder), Trankflasche mit Korken, Armschiene, Zauberrolle,
+Laternenpfahl.
 
-Folgt in den Bauphasen: Minen-Bausatz (Stollen, Stützbalken, Gleise, Lore, Kohleflöz, Einsturz), Globus der
-Bibliothek, Lavafälle und Lavahalle, Zauberhüte und Umhänge, Stabanhänger.
+Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, Kapuzen, Kronen und Geweih
+(`v2/js/wizard.js`), die Stabanhänger, die Architektur des Schlosses mit Kuppel, Empore, Teppichen und Buntglas
+sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nutzen die Stein-, Putz- und
+Holztexturen der Quaternius-Pakete.
+
+Folgt in den Bauphasen: Minen-Bausatz (Stollen, Stützbalken, Gleise, Lore, Kohleflöz, Einsturz), Lavafälle und
+Lavahalle.
 
 ## Werkzeuge
 
@@ -34,10 +40,11 @@ Bibliothek, Lavafälle und Lavahalle, Zauberhüte und Umhänge, Stabanhänger.
 | `stage1_manifest.py` + `kit.py` | baut `v2/assets/stage1.glb` (Auswahl, Vereinfachung, WebP-Texturen) |
 | `creature.py` | vereinfacht animierte Kreaturen |
 | `custom.py` | baut die eigenen Modelle |
+| `hub_manifest.py` + `kit.py` | baut `v2/assets/hub.glb` (Möbel des Schlosses, zum Teil vereinfacht) |
 
 ## Bekannte Lücken
 
 - Die OpenUSD-Kopie enthält keine Animationen. Der Drache hat ein Skelett, aber keine Bewegungen; sie werden im
   Spiel über die Knochen erzeugt oder in Blender nachgebaut.
-- Das freie Outfit-Paket enthält Bauer und Waldläufer, kein Magier-Outfit. Hüte, Roben-Teile und Farbvarianten
-  für die Kostüme entstehen in Blender.
+- Die freien Figurenpakete enthalten kein einheitliches Magier-Set mit Animationen (geprüft: Quaternius RPG
+  Characters, Modular Men/Women, KayKit Adventurers). Die Magier sind deshalb schlichte, selbst erzeugte Figuren.

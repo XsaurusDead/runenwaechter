@@ -84,16 +84,41 @@ def torus(bm, center, R, r, mat_index, seg=16, tube=6):
 TO_FORWARD = Matrix.Rotation(-math.pi / 2, 4, 'X')  # Blender +Z -> Blender +Y (= three -Z, vom Körper weg)
 
 # ---------------------------------------------------------------- Zauberstäbe
-def wand(name, wood, accent, crystal, style=0):
+def wand(name, wood, accent, crystal, style=0, wood_metal=0.0, feature=None):
     bm = bmesh.new()
-    mats = [mat(name + '_Holz', hexc(wood), rough=0.75), mat(name + '_Metall', hexc(accent), rough=0.35, metal=0.9), mat(name + '_Kristall', hexc(crystal), emission=hexc(crystal), strength=3.0, rough=0.2)]
+    mats = [mat(name + '_Holz', hexc(wood), rough=0.75 if not wood_metal else 0.3, metal=wood_metal), mat(name + '_Metall', hexc(accent), rough=0.35, metal=0.9), mat(name + '_Kristall', hexc(crystal), emission=hexc(crystal), strength=3.0, rough=0.2)]
     # Griff mit Knauf (z von -0.09 bis 0.30)
     prof = [(0.0, -0.092), (0.010, -0.090), (0.0135, -0.082), (0.012, -0.072), (0.0095, -0.066), (0.0125, -0.058), (0.014, -0.03), (0.0135, 0.0), (0.0115, 0.03), (0.0125, 0.036), (0.0105, 0.042)]
     lathe(bm, prof, 12, 0, close_top=False)
     # Schaft, leicht gedreht und verjüngt
     n = 14
-    shaft = [(0.0105 - 0.0058 * (i / n) + (0.0012 * math.sin(i * 1.9) if style == 1 else 0), 0.042 + 0.238 * (i / n)) for i in range(n + 1)]
-    lathe(bm, shaft, 8 if style != 2 else 6, 0, close_bottom=False, twist=0.22 if style != 2 else 0.0)
+    def wob(i):
+        if style == 1: return 0.0012 * math.sin(i * 1.9)
+        if style == 3: return 0.0026 * max(0.0, math.sin(i * 1.35)) ** 3      # Knochen: Gelenkknoten
+        if style == 4: return 0.0016 * math.sin(i * 2.6) + 0.001               # Horn: Rillen
+        return 0
+    shaft = [(0.0105 - 0.0058 * (i / n) + wob(i), 0.042 + 0.238 * (i / n)) for i in range(n + 1)]
+    lathe(bm, shaft, 8 if style != 2 else 6, 0, close_bottom=False, twist={2: 0.0, 3: 0.05, 4: 0.55}.get(style, 0.22))
+    if feature == 'ringe':   # drei zusätzliche Zierringe am Schaft
+        for z in (0.09, 0.15, 0.21): torus(bm, (0, 0, z), 0.0105 - 0.0058 * ((z - 0.042) / 0.238) + 0.0012, 0.0016, 1, 12, 5)
+    if feature == 'feder':   # Feder am Griff (flach, zwei Seiten)
+        base = Vector((0.013, 0, 0.03)); tipv = Vector((0.05, 0, -0.075)); side = Vector((0, 0.013, 0))
+        mid = (base + tipv) * 0.5 + Vector((0.012, 0, 0))
+        vs = [bm.verts.new(base), bm.verts.new(mid + side), bm.verts.new(tipv), bm.verts.new(mid - side)]
+        f = bm.faces.new(vs); f.material_index = 2
+        f = bm.faces.new([bm.verts.new(v.co + Vector((0.0005, 0, 0.0005))) for v in reversed(vs)]); f.material_index = 2
+    if feature == 'stern':   # Sternenkranz: kleine Kristalle um die Fassung
+        for k in range(5):
+            a = 2 * math.pi * k / 5 + 0.3
+            gem(bm, (math.cos(a) * 0.019, math.sin(a) * 0.019, 0.285), 0.0032, 0.008, 2, 4)
+    if feature == 'dornen':  # Hornspitzen unterhalb der Fassung
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + 0.4
+            c = Vector((math.cos(a), math.sin(a), 0))
+            b0 = c * 0.007 + Vector((0, 0, 0.235)); t = c * 0.022 + Vector((0, 0, 0.262)); s2 = Vector((-c.y, c.x, 0)) * 0.003
+            v = [bm.verts.new(b0 + s2), bm.verts.new(b0 - s2), bm.verts.new(b0 + Vector((0, 0, 0.008))), bm.verts.new(t)]
+            for idx in ((0, 1, 3), (1, 2, 3), (2, 0, 3), (1, 0, 2)):
+                f = bm.faces.new([v[i] for i in idx]); f.material_index = 1
     # Metallringe
     for z in (-0.062, 0.039): torus(bm, (0, 0, z), 0.0128, 0.0026, 1, 14, 6)
     # Fassung und Kristall an der Spitze
@@ -111,6 +136,12 @@ def wand(name, wood, accent, crystal, style=0):
 wand('Stab_Lehrling', 0x5a3a24, 0xc9a227, 0xb48cff, 0)
 wand('Stab_Wurzelholz', 0x3a2a1c, 0x8a8f98, 0x6aff9a, 1)
 wand('Stab_Elfenbein', 0xe8dcc0, 0xd8b040, 0x7ad8ff, 2)
+wand('Stab_Knochen', 0xd8d0b8, 0x5a5048, 0xff4a3a, 3)
+wand('Stab_Drachenhorn', 0x3a1414, 0x1c1c22, 0xff8a20, 4, feature='dornen')
+wand('Stab_Gold', 0xe8b830, 0xfff0a0, 0xfff2c0, 0, wood_metal=0.95, feature='ringe')
+wand('Stab_Urholz', 0x4a4a2a, 0x3a6a2a, 0x9aff5a, 1, feature='ringe')
+wand('Stab_Sternenholz', 0x1c2248, 0xc8d0e8, 0xd8e8ff, 2, feature='stern')
+wand('Stab_Falkenfeder', 0x9a7a4a, 0x7a5a30, 0xffc04a, 0, feature='feder')
 
 # ---------------------------------------------------------------- Heiltrank mit Korken
 def potion():

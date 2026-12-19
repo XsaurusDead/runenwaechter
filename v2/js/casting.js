@@ -34,23 +34,24 @@ export class Casting {
     const qd = this.rig.dolly.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.q0.copy(this.rig.camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(qd);
     this.right = V(1, 0, 0).applyQuaternion(this.q0); this.up = V(0, 1, 0).applyQuaternion(this.q0);
-    this.n = 0; this.geo.setDrawRange(0, 0); this.mat.color.set(0xffffff); this.mat.opacity = 1; this.fade = 0;
+    const tr = this.g.trail?.() || { color: 0xffffff, size: 0.03 }; this.spark = tr.spark ?? 0xd0c0ff; this.sparkRate = tr.spark != null ? 0.9 : 0.5;
+    this.n = 0; this.geo.setDrawRange(0, 0); this.mat.color.set(tr.color); this.mat.size = tr.size; this.mat.opacity = 1; this.fade = 0;
     this.rig.pulse('right', 0.15, 30); sfx('draw');
   }
 
   // Loslassen: eingerastet -> wirken, sonst verpufft
   end() {
-    if (this.state === 'locked') { const L = this.locked; this.reset(); this.g.cast(L.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
+    if (this.state === 'locked') { const L = this.locked; this.reset(); this.g.onRune?.(L.res.score); this.g.cast(L.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
     if (this.state !== 'draw') return;
     // Letzter Versuch beim Loslassen (wer nicht stillhält, bekommt trotzdem seinen Zauber, wenn die Rune klar ist)
     const m = this.evaluate(true);
-    if (m) { this.reset(); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
+    if (m) { this.reset(); this.g.onRune?.(m.res.score); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
     const big = this.rig.mode === 'vr' ? this.len > 0.12 : this.len > 40;
     if (big) { sfx('fizzle'); this.g.fx.emit(this.rig.tip, 14, 0x777777, { speed: 1, life: 0.5 }); this.g.floatText('?', '#bbbbbb'); }
     this.reset();
   }
   cancel() { if (this.state !== 'idle') { this.reset(); sfx('fizzle'); } }
-  reset() { this.state = 'idle'; this.locked = null; this.fade = 0.5; this.beam.visible = false; this.dot.visible = false; this.rig.wandGlow.scale.setScalar(0.1); this.rig.wandGlow.material.color.set(0xb48cff); this.drawMouse(null); }
+  reset() { this.state = 'idle'; this.locked = null; this.fade = 0.5; this.beam.visible = false; this.dot.visible = false; this.rig.wandGlow.scale.setScalar(0.1); this.rig.wandGlow.material.color.set(this.rig.wandBase ?? 0xb48cff); this.drawMouse(null); }
 
   evaluate(final) {
     const eq = this.g.equipped().filter(e => e);
@@ -90,7 +91,7 @@ export class Casting {
         if (!last || moved > 2) { if (last) this.len += moved; this.pts2.push({ x: m.x, y: -m.y }); this.still = 0; this.drawMouse(this.pts2, '#ffffff'); } else this.still += dt;
       }
       rig.wandGlow.scale.setScalar(0.16 + Math.sin(this.t * 30) * 0.02);
-      if (vr && Math.random() < 0.5) this.g.fx.emit(rig.tip, 1, 0xd0c0ff, { speed: 0.2, life: 0.4 });
+      if (vr && Math.random() < this.sparkRate) this.g.fx.emit(rig.tip, 1, this.spark, { speed: 0.25, life: 0.45 });
       this.evalT -= dt;
       if (this.evalT <= 0) {
         this.evalT = 0.05;

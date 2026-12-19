@@ -55,9 +55,7 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
 <div id="menu" hidden>
   <div class="wrap">
     <h1>Runenwächter <small>2 · Vorschau</small></h1>
-    <p class="tag">Ebene 1: das offene Grasland. Finde den Schlüssel, den der Ork im Lager bewacht, und öffne das Dungeon-Tor bei der Turmruine.</p>
-    <h2>Wähle deinen Magier</h2>
-    <div id="chars"></div>
+    <p class="tag">Du startest im Magierschloss: Am Globus wählst du Ebene und Schwierigkeit, im Zauberladen schaltest du Zauber frei, in deinem Zimmer wechselst du Magier, Kostüm, Stab und Startzauber.</p>
     <div class="btns">
       <button id="vr" class="primary">In VR spielen</button>
       <button id="desk">Im Browser testen</button>
@@ -67,6 +65,7 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
     <div id="quality" class="btns" style="align-items:center;margin-top:0">
       <span style="color:var(--dim);font-size:15px">Grafik (lädt neu):</span>
       <button class="quiet" data-q="hoch">Hoch</button><button class="quiet" data-q="mittel">Mittel</button><button class="quiet" data-q="niedrig">Niedrig</button>
+      <button id="reset" class="quiet" style="margin-left:auto">Spielstand löschen</button>
     </div>
     <div class="cols">
       <div class="card"><b>Meta Quest</b>
@@ -75,6 +74,7 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
           <li>Rastet sie ein, <b>zielen und loslassen</b></li>
           <li>Linker Stick laufen, <b>eindrücken = Sprint</b></li>
           <li><b>Y</b>: Zauberliste · <b>X</b>: Pause</li>
+          <li>Im Schloss: mit dem Stab auf eine Tafel zeigen, <b>Abzug</b> wählt aus</li>
           <li>Linker Handrücken: Leben, Ausdauer, Mana</li>
           <li>Trank: links vom Gürtel greifen, rechts Korken ziehen, zum Mund kippen</li>
         </ul>
@@ -91,7 +91,7 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
 </div>
 
 <div id="deskhud" hidden>
-  <div class="hint">Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank</div>
+  <div class="hint" id="deskhint">Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank</div>
   <button id="pausebtn" class="quiet">Pause (Esc)</button>
 </div>
 

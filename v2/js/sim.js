@@ -1,6 +1,6 @@
 // Host-Simulation der Ebene: Gegner, Geschosse, Zonen, Beute, Truhen, Boss, Tor.
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
-import { spellStats, rollRarity, FINDABLE, SPELLS } from './spells.js';
+import { spellStats, rollRarity, boltVels, SPELLS } from './spells.js';
 
 export const ENEMIES = {
   wolf: { name: 'Wolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.55, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
@@ -15,9 +15,13 @@ export const ENEMIES = {
   frog: { name: 'Frosch', hp: 6, speed: 2.5, walk: 0.5, radius: 0.25, hc: 0.15, ai: 'critter' },
 };
 export const ENEMY_KEYS = Object.keys(ENEMIES);
-export const PROJ = { glut: { r: 0.12 }, eis: { r: 0.1 }, feuerball: { r: 0.22 }, funke: { r: 0.14, g: 9.8 }, lanze: { r: 0.14 }, schatten: { r: 0.13 }, arkan: { r: 0.1 }, gift: { r: 0.2, g: 9.8, enemy: true }, fels: { r: 0.45, g: 9.8, enemy: true } };
+export const PROJ = {
+  glut: { r: 0.12 }, eis: { r: 0.1 }, feuerball: { r: 0.22 }, funke: { r: 0.14, g: 9.8 }, lanze: { r: 0.14 }, schatten: { r: 0.13 }, arkan: { r: 0.1 }, gift: { r: 0.2, g: 9.8, enemy: true }, fels: { r: 0.45, g: 9.8, enemy: true },
+  dorn: { r: 0.1 }, phoenix: { r: 0.16 }, speer: { r: 0.2 }, kugel: { r: 0.3 }, klinge: { r: 0.9 }, kaefer: { r: 0.1 },
+};
 export const PROJ_KEYS = Object.keys(PROJ);
-export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen'];
+export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele'];
+const EL_C = { feuer: 1, eis: 3, sturm: 2, natur: 4, schatten: 5, arkan: 0 };
 const r2 = (v) => Math.round(v * 100) / 100;
 const MAX_POTIONS = 3;
 
@@ -30,20 +34,37 @@ export class Sim {
     this.kills = 0; this.coins = 0; this.hasKey = false; this.gateOpen = false; this.done = false; this.over = false; this.overT = 0;
     this.boss = null; this.bossState = 'sleep'; this.roamT = 70;
     this.rng = opts.rng || Math.random;
+    // Schwierigkeit: Faktoren für Gegner-Leben, Schaden, Gruppengröße, Münzen und Bonus auf die Seltenheit
+    this.diff = { hp: 1, dmg: 1, spawn: 1, coins: 1, loot: 0, ...(opts.diff || {}) };
+    // Im Laden freigeschaltete Zauber: { id: höchste Seltenheit }. Ohne Pool fallen keine Zauberrollen.
+    this.pool = Object.entries(opts.pool || {}).filter(([id, q]) => SPELLS[id] && !SPELLS[id].base && q >= 0);
+    this.chan = {}; this.ice = [];
+    for (const c of this.col.all) if (c.tag === 'eiswall') c.off = true; // Reste eines abgebrochenen Runs
   }
 
   start() {
     const L = this.L;
     for (const c of L.critters) this.spawn(c.k, c.x, c.z, { home: { x: c.x, z: c.z } });
-    this.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { s: this.pickSpell(), q: Math.max(1, rollRarity(this.rng)), still: true });
+    const first = this.rollScroll(1);
+    if (first) this.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
+    else this.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * this.diff.coins), still: true });
     this.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Ein Ork bewacht ihn im Lager im Nordosten (Rauchsäule)', c: '#d8cce8' }], d: 7 });
   }
 
   later(t, fn) { this.timers.push({ t, fn }); }
   players() { return this.io.players().filter(p => p.inGame); }
   alive() { return this.players().filter(p => p.alive); }
-  nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.alive()) { const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
-  pickSpell() { return FINDABLE[Math.floor(this.rng() * FINDABLE.length)]; }
+  hidden(p) { return ((this.buffs[p.id] || {}).schleier || 0) > this.time; }
+  // Nächster Spieler, den Gegner sehen können (unter dem Nachtschleier ist man unsichtbar)
+  nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.alive()) { if (this.hidden(p)) continue; const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
+  // Zauberrolle aus dem freigeschalteten Vorrat würfeln (oder null, wenn nichts freigeschaltet ist)
+  rollScroll(minQ = 0) {
+    if (!this.pool.length) return null;
+    const [s, max] = this.pool[Math.floor(this.rng() * this.pool.length)];
+    return { s, q: Math.min(max, Math.max(minQ, rollRarity(this.rng, this.diff.loot))) };
+  }
+  scaleMobs(list) { const n = Math.max(1, Math.round(list.length * this.diff.spawn)), out = []; for (let i = 0; i < n; i++) out.push(list[i % list.length]); return out; }
+  nearestEnemy(x, z, maxD, skip) { let b = null, bd = maxD; for (const e of this.enemies) { if (e.st === 5 || e.def.ai === 'critter' || e === skip || (skip && skip.has?.(e))) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < bd) { bd = d; b = e; } } return b; }
 
   // ------------------------------------------------------------ Gegner
   spawn(key, x, z, o = {}) {
@@ -51,9 +72,11 @@ export class Sim {
     const p = { x, z }; if (!def.fly) this.col.resolve(p, def.radius);
     const e = {
       id: this.nid++, key, ki: ENEMY_KEYS.indexOf(key), def, x: p.x, z: p.z, y: 0, fly: def.fly || 0, rot: this.rng() * 6.28,
-      hp: def.hp, maxHp: def.hp, st: 8, stT: 0, windT: 1, wind: 0, cool: 0.5 + this.rng(), slowT: 0, stunT: 0, kx: 0, kz: 0,
+      hp: 0, maxHp: 0, st: 8, stT: 0, windT: 1, wind: 0, cool: 0.5 + this.rng(), slowT: 0, stunT: 0, kx: 0, kz: 0,
+      rootT: 0, curseT: 0, curseK: 1, markT: 0, dots: [], dotT: 0.5,
       home: o.home || { x: p.x, z: p.z }, wanderT: this.rng() * 4, wx: p.x, wz: p.z, target: null, tgtT: 0, camp: o.camp || null, mv: 0, run: 0, ang: this.rng() * 6.28, hitOnce: new Set(),
     };
+    e.hp = e.maxHp = Math.round(def.hp * (def.ai === 'critter' ? 1 : this.diff.hp));
     Object.assign(e, o.set || {});
     e.y = this.H(e.x, e.z) + e.fly;
     this.enemies.push(e);
@@ -63,38 +86,56 @@ export class Sim {
   hurtPlayer(p, amount, src, o = {}) {
     if (!p || !p.alive) return false;
     const b = this.buffs[p.id] || {};
+    amount *= this.diff.dmg;
     if (o.melee && b.schild > this.time) amount *= 0.5;
     if (b.stein > this.time) amount *= 0.5;
     this.io.sendTo(p.id, { t: 'hurt', a: Math.round(amount), src, slow: o.slow || 0 });
     return true;
   }
 
+  // o: { slow, stun, root, el, cid, dot: {dps,t,spread}, mark, vsSlow, reap, soul }
   damage(e, amount, by, color = 0, o = {}) {
     if (e.st === 5) return;
+    if (e.curseT > 0) amount *= e.curseK;
+    if (e.markT > 0) amount *= 1.25;
+    if (o.vsSlow && e.slowT > 0) amount *= o.vsSlow;
     amount = Math.max(1, Math.round(amount));
     e.hp -= amount;
     if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
     if (o.stun && !e.def.boss) e.stunT = Math.max(e.stunT, o.stun);
     if (o.stun && e.def.boss) e.slowT = Math.max(e.slowT, o.stun);
+    if (o.root) { if (e.def.boss) e.slowT = Math.max(e.slowT, o.root); else e.rootT = Math.max(e.rootT, o.root); }
+    if (o.mark) e.markT = Math.max(e.markT, o.mark);
+    if (o.dot && e.hp > 0) this.addDot(e, { ...o.dot, el: o.el, by, c: color, cid: o.cid });
     this.dmg.push([e.id, amount, color]);
     if (e.def.ai === 'critter') { e.st = 9; e.stT = 6; }
     else if (e.st === 8 || e.st === 9) this.aggro(e, by ? this.io.players().find(p => p.id === by) : null);
-    if (e.hp <= 0) this.kill(e, by, o.el);
+    if (e.hp <= 0) this.kill(e, by, o);
   }
+  // Schaden über Zeit (Brand, Gift): je Element höchstens einer
+  addDot(e, d) { e.dots = e.dots.filter(x => x.el !== d.el); e.dots.push({ ...d }); }
 
   aggro(e, target, cascade = true) {
     if (e.def.ai === 'critter' || e.st === 5) return;
-    e.st = 1; e.target = target || this.nearest(e.x, e.z); e.tgtT = 2;
+    e.st = 1; e.target = target && !this.hidden(target) ? target : this.nearest(e.x, e.z); e.tgtT = 2;
     if (e.def.boss && this.bossState !== 'fight') { this.bossState = 'fight'; this.io.emit({ t: 'boss', st: 'fight', id: e.id }); this.io.emit({ t: 'ann', l: [e.def.name, { t: 'stellt sich euch in den Weg!', c: '#ff9a7a' }], d: 3.5 }); }
     // Rudel alarmieren
     if (cascade) for (const o of this.enemies) if (o !== e && (o.st === 8 || o.st === 9) && o.def.ai !== 'critter' && Math.hypot(o.x - e.x, o.z - e.z) < 15) this.aggro(o, e.target, false);
   }
 
-  kill(e, by, el) {
+  kill(e, by, o = {}) {
     e.st = 5; e.stT = 2.2;
-    if (e.def.ai !== 'critter') { this.kills++; this.io.emit({ t: 'kill', id: e.id, by, el: el || '' }); if (by) this.io.sendTo(by, { t: 'kh', el: el || '', boss: !!e.def.boss }); }
-    else this.io.emit({ t: 'kill', id: e.id });
+    const el = o.el || '';
+    if (e.def.ai !== 'critter') {
+      this.kills++; this.io.emit({ t: 'kill', id: e.id, by, el });
+      if (by) { const pl = this.io.players().find(p => p.id === by); this.io.sendTo(by, { t: 'kh', el, boss: !!e.def.boss, cid: o.cid || '', far: !!pl && Math.hypot(pl.head.x - e.x, pl.head.z - e.z) > 30 }); }
+    } else this.io.emit({ t: 'kill', id: e.id });
     const y = e.y + e.def.hc;
+    // Seelenernte: Mana für den Kill, legendär zusätzlich eine Heilseele
+    if (o.reap && by && e.def.ai !== 'critter') { this.io.sendTo(by, { t: 'mana', a: o.reap }); if (o.soul) this.spawnPickup('seele', e.x, y, e.z, { v: 10 }); }
+    // Fluch springt weiter, Giftwolke hinterlässt eine neue Wolke
+    if (e.curseT > 0 && e.curseJump) { const n = this.nearestEnemy(e.x, e.z, 9, e); if (n) this.curse(n, e.curseK, 8, true, e.curseBy); }
+    for (const zn of this.zones) if (zn.kind === 'wolke' && zn.respawn && zn.t > 0 && this.inZone(zn, e.x, e.z, e.def.radius)) { this.addZone('wolke', e.x, e.z, 2.5, 4, { edps: zn.edps, by: zn.by, cid: zn.cid, el: zn.el }); break; }
     if (e.def.boss) {
       this.bossState = 'dead';
       this.spawnPickup('schluessel', e.x, y, e.z, {});
@@ -102,9 +143,10 @@ export class Sim {
       this.io.emit({ t: 'boss', st: 'dead', id: e.id });
       this.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Nimm den Schlüssel und öffne das Dungeon-Tor im Norden', c: '#ffe2a0' }], d: 6 });
       this.io.emit({ t: 'obj', k: 'unlock', id: this.L.bossChest.id });
-      for (const o of this.enemies) if (o !== e && o.st !== 5 && o.camp === 'boss') this.damage(o, 9999, null);
+      for (const o2 of this.enemies) if (o2 !== e && o2.st !== 5 && o2.camp === 'boss') this.damage(o2, 9999, null);
     } else if (e.def.ai !== 'critter' && this.rng() < 0.07) this.spawnPickup('trank', e.x, y, e.z, {});
   }
+  curse(e, k, dur, jump, by) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z) }); }
 
   // ------------------------------------------------------------ Geschosse
   shoot(kind, x, y, z, vx, vy, vz, o = {}) {
@@ -137,32 +179,55 @@ export class Sim {
     }
     for (const p of this.projectiles) if (!p.owner && !p.dead && Math.hypot(p.x - x, p.y - y, p.z - z) < radius) p.dead = true;
     this.io.emit({ t: 'fx', k: 'boom', x: r2(x), y: r2(y), z: r2(z), r: r2(radius), el: o.el || 'feuer' });
-    this.hitChests(x, z, radius);
+    this.hitChests(x, z, radius, by);
   }
 
-  hitChests(x, z, r) { for (const c of [...this.L.chests, this.L.bossChest]) if (Math.hypot(c.x - x, c.z - z) < r + 0.5) this.openChest(c, null); }
+  hitChests(x, z, r, by) { for (const c of [...this.L.chests, this.L.bossChest]) if (Math.hypot(c.x - x, c.z - z) < r + 0.5) this.openChest(c, null, by); }
+  // Wände für Geschosse: eigene Geschosse fliegen durch den eigenen Eiswall
+  wallHit(p) {
+    if (!p.owner || !this.ice.length) return this.col.pointHit(p.x, p.z, p.def.r);
+    const on = this.ice.filter(c => !c.off); for (const c of on) c.off = true;
+    const hit = this.col.pointHit(p.x, p.z, p.def.r); for (const c of on) c.off = false;
+    return hit;
+  }
 
   updateProjectiles(dt) {
     const players = this.alive();
     for (const p of this.projectiles) {
       if (p.dead) continue;
-      p.life -= dt;
-      if (p.homing && p.owner) {
+      // Zeitblase bremst gegnerische Geschosse
+      const pdt = !p.owner && this.timeK(p.x, p.z) < 1 ? dt * this.timeK(p.x, p.z) : dt;
+      p.life -= pdt;
+      if (p.back) {
+        // Windklinge kehrt zum Zaubernden zurück
+        const pl = this.io.players().find(q => q.id === p.owner), sp = Math.hypot(p.vx, p.vy, p.vz) || 1;
+        if (!pl) p.life = 0;
+        else { const wx = pl.head.x - p.x, wy = pl.head.y - 0.4 - p.y, wz = pl.head.z - p.z, wl = Math.hypot(wx, wy, wz) || 1; if (wl < 1.3) { p.dead = true; continue; } p.vx = wx / wl * sp; p.vy = wy / wl * sp; p.vz = wz / wl * sp; }
+      } else if (p.homing && p.owner) {
         const sp = Math.hypot(p.vx, p.vy, p.vz), t = this.findTarget(p.x, p.y, p.z, p.vx / sp, p.vy / sp, p.vz / sp, 0.6, 26);
         if (t) { const wx = t.x - p.x, wy = t.y + t.def.hc - p.y, wz = t.z - p.z, wl = Math.hypot(wx, wy, wz) || 1, k = Math.min(1, p.homing * dt); p.vx += (wx / wl * sp - p.vx) * k; p.vy += (wy / wl * sp - p.vy) * k; p.vz += (wz / wl * sp - p.vz) * k; }
       }
-      p.vy -= p.g * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vy -= p.g * pdt;
+      p.x += p.vx * pdt; p.y += p.vy * pdt; p.z += p.vz * pdt;
       const gh = this.H(p.x, p.z);
-      if (p.owner) {
+      if (p.hover && p.y < gh + p.hover) { p.y = gh + p.hover; if (p.vy < 0) p.vy = 0; }
+      if (p.zap) {
+        // Kugelblitz: zappt regelmäßig die nächsten Gegner
+        p.zapT = (p.zapT ?? 0.25) - dt;
+        if (p.zapT <= 0) {
+          p.zapT = p.zap.iv; const done = new Set();
+          for (let i = 0; i < p.zap.n; i++) { const e = this.nearestEnemy(p.x, p.z, p.zap.r, done); if (!e) break; done.add(e); this.io.emit({ t: 'fx', k: 'zap', a: [r2(p.x), r2(p.y), r2(p.z)], b: [r2(e.x), r2(e.y + e.def.hc), r2(e.z)] }); this.damage(e, p.dmg, p.owner, p.c || 0, { el: p.el, cid: p.cast }); }
+        }
+      }
+      if (p.owner && !p.ghost) {
         for (const e of this.enemies) {
           if (e.st === 5 || p.hit.has(e.id)) continue;
           const hr = e.def.radius + p.def.r + (e.def.boss ? 0.3 : 0.15), dy = p.y - (e.y + e.def.hc);
           if (Math.hypot(p.x - e.x, p.z - e.z) < hr && Math.abs(dy) < hr + (e.def.boss ? 1.4 : 0.35)) { this.projHit(p, e); if (p.dead) break; }
         }
         if (p.dead) continue;
-        for (const q of this.projectiles) if (!q.owner && !q.dead && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.5) { q.dead = true; this.projHit(p, null); break; }
-      } else {
+        for (const q of this.projectiles) if (!q.owner && !q.dead && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.5 + (p.pierce > 9 ? p.def.r : 0)) { q.dead = true; if (!(p.pierce > 9)) this.projHit(p, null); break; }
+      } else if (!p.owner) {
         for (const pl of players) {
           if (Math.hypot(pl.head.x - p.x, pl.head.y - 0.25 - p.y, pl.head.z - p.z) < p.def.r + 0.36) {
             const b = this.buffs[pl.id] || {};
@@ -174,7 +239,8 @@ export class Sim {
         }
       }
       if (p.dead) continue;
-      const wall = p.y - gh < 3.2 && this.col.pointHit(p.x, p.z, p.def.r);
+      const wall = p.y - gh < 3.2 && !p.back && this.wallHit(p);
+      if (p.life <= 0 && p.boom && !p.back && !wall) { p.back = true; p.life = 1.6; p.hit = new Set(); continue; }
       if (p.y < gh + 0.05 || p.life <= 0 || wall) {
         if (p.owner) this.projHit(p, null);
         else {
@@ -188,38 +254,77 @@ export class Sim {
   }
 
   projHit(p, e) {
-    const o = { slow: p.slow, stun: p.stun, el: p.el };
+    const cid = p.cast || p.cid;
+    const o = { slow: p.slow, stun: p.stun, el: p.el, cid, dot: p.dot, mark: p.mark, vsSlow: p.vsSlow };
+    if (e && p.owner) { const pl = this.io.players().find(q => q.id === p.owner); if (pl && Math.hypot(pl.head.x - e.x, pl.head.z - e.z) > 30) this.io.sendTo(p.owner, { t: 'st', k: 'far' }); }
     if (p.radius) {
-      this.explode(p.x, Math.max(this.H(p.x, p.z) + 0.3, p.y), p.z, p.radius, p.dmg * 0.6, p.owner, 1, o, e, p.dmg);
-      if (p.split) for (let i = 0; i < p.split; i++) { const a = i / p.split * Math.PI * 2; this.shoot('funke', p.x, Math.max(this.H(p.x, p.z) + 0.6, p.y) + 0.3, p.z, Math.cos(a) * 6.5, 4.5, Math.sin(a) * 6.5, { owner: p.owner, slot: p.slot, dmg: p.dmg * 0.4, radius: 1.5, life: 1.6, el: p.el }); }
+      const y = Math.max(this.H(p.x, p.z) + 0.3, p.y);
+      this.explode(p.x, y, p.z, p.radius, p.dmg * 0.6, p.owner, p.c || 1, o, e, p.dmg);
+      if (p.split) for (let i = 0; i < p.split; i++) { const a = i / p.split * Math.PI * 2; this.shoot('funke', p.x, Math.max(this.H(p.x, p.z) + 0.6, p.y) + 0.3, p.z, Math.cos(a) * 6.5, 4.5, Math.sin(a) * 6.5, { owner: p.owner, slot: p.slot, dmg: p.dmg * 0.4, radius: 1.5, life: 1.6, el: p.el, c: p.c, cast: cid }); }
+      if (p.burn) this.addZone('brand', p.x, p.z, 1.7, 3.5, { edps: p.dmg * 0.6, by: p.owner, cid, el: p.el });
       p.dead = true; return;
     }
     if (e) {
       this.damage(e, p.dmg, p.owner, p.c || 0, o);
       if (p.leech) this.io.sendTo(p.owner, { t: 'heal', a: Math.round(p.dmg * p.leech) });
       if (p.stun) p.stun = 0;
+      // Phönixfunke: springt nach einem Kill auf das nächste Ziel
+      if (p.rebound > 0 && e.st === 5) {
+        const n = this.nearestEnemy(e.x, e.z, 14, e);
+        if (n) { const sx = e.x, sy = e.y + e.def.hc + 0.3, sz = e.z, wx = n.x - sx, wy = n.y + n.def.hc - sy, wz = n.z - sz, wl = Math.hypot(wx, wy, wz) || 1, sp = Math.hypot(p.vx, p.vy, p.vz); this.shoot(p.kind, sx, sy, sz, wx / wl * sp, wy / wl * sp, wz / wl * sp, { owner: p.owner, slot: p.slot, dmg: p.dmg, c: p.c, el: p.el, homing: p.homing, rebound: p.rebound - 1, life: 3, cast: cid, hit: new Set([e.id]) }); }
+      }
       if (p.pierce > 0) { p.pierce--; p.hit.add(e.id); return; }
     }
-    if (!e) this.hitChests(p.x, p.z, 0.3);
+    if (!e) this.hitChests(p.x, p.z, 0.3, p.owner);
     p.dead = true;
   }
 
   // ------------------------------------------------------------ Zonen
+  // Zonen: heil/gift wirken auf Spieler; Zonen mit edps wirken auf Gegner. Mit hl ist die Zone eine Strecke
+  // (Mitte x/z, Richtung a, halbe Länge hl), sonst ein Kreis mit Radius r.
   addZone(kind, x, z, r, dur, o = {}) {
-    const zn = { id: this.nid++, kind, x, z, r, t: dur, tick: 0, ...o };
+    const zn = { id: this.nid++, kind, x, z, r, t: dur, tick: 0, age: 0, ...o };
     this.zones.push(zn);
-    this.io.emit({ t: 'zn', id: zn.id, k: kind, x: r2(x), z: r2(z), r, d: dur });
+    this.io.emit({ t: 'zn', id: zn.id, k: kind, x: r2(x), z: r2(z), r, d: dur, a: zn.a != null ? r2(zn.a) : undefined, hl: zn.hl, vx: zn.vx || undefined, vz: zn.vz || undefined });
+    return zn;
+  }
+  inZone(zn, x, z, pad = 0) {
+    if (zn.hl) { const ux = Math.cos(zn.a), uz = Math.sin(zn.a), t = Math.max(-zn.hl, Math.min(zn.hl, (x - zn.x) * ux + (z - zn.z) * uz)); return Math.hypot(x - zn.x - ux * t, z - zn.z - uz * t) < (zn.w || 1) + pad; }
+    return Math.hypot(x - zn.x, z - zn.z) < zn.r + pad;
+  }
+  // Zeitfaktor an einem Ort (Zeitblase)
+  timeK(x, z) { for (const zn of this.zones) if (zn.kind === 'zeit' && zn.t > 0 && Math.hypot(x - zn.x, z - zn.z) < zn.r) return zn.tslow; return 1; }
+  endZone(zn) {
+    if (zn.col) { zn.col.off = true; this.ice = this.ice.filter(c => c !== zn.col); }
+    if (zn.burst) { const ux = Math.cos(zn.a), uz = Math.sin(zn.a); for (const k of [-0.7, 0, 0.7]) { const x = zn.x + ux * zn.hl * k, z = zn.z + uz * zn.hl * k; this.explode(x, this.H(x, z) + 0.8, z, 3.2, zn.burst, zn.by, 3, { el: 'eis', slow: 2.5, cid: zn.cid }); } }
   }
   updateZones(dt) {
     for (const zn of this.zones) {
-      zn.t -= dt; zn.tick -= dt;
-      if (zn.tick > 0) continue; zn.tick = 0.5;
-      for (const p of this.players()) {
-        if (Math.hypot(p.head.x - zn.x, p.head.z - zn.z) > zn.r) continue;
-        if (zn.kind === 'heil') { if (p.alive) this.io.sendTo(p.id, { t: 'heal', a: Math.round(zn.heal * 0.5), quiet: 1 }); else if (zn.revive) this.io.sendTo(p.id, { t: 'revive', hp: 0.4 }); }
-        else if (p.alive) this.hurtPlayer(p, zn.dps * 0.5, 'Gift');
+      if (zn.t <= 0) continue;
+      zn.t -= dt; zn.age += dt;
+      if (zn.vx || zn.vz) { zn.x += (zn.vx || 0) * dt; zn.z += (zn.vz || 0) * dt; }
+      if (zn.kind === 'falle') {
+        if (zn.age > 0.6) for (const e of this.enemies) if (e.st !== 5 && e.def.ai !== 'critter' && !e.fly && Math.hypot(e.x - zn.x, e.z - zn.z) < 1.4 + e.def.radius) { zn.t = 0; this.io.emit({ t: 'zx', id: zn.id }); this.explode(zn.x, this.H(zn.x, zn.z) + 0.5, zn.z, zn.r, zn.dmg, zn.by, 0, { el: 'arkan', cid: zn.cid }); break; }
+      } else if (zn.kind === 'turm') {
+        zn.fire -= dt;
+        if (zn.fire <= 0) {
+          const e = this.nearestEnemy(zn.x, zn.z, zn.range);
+          if (!e) zn.fire = 0.2;
+          else { zn.fire = zn.iv; const y = this.H(zn.x, zn.z) + 1.7, wx = e.x - zn.x, wy = e.y + e.def.hc - y, wz = e.z - zn.z, wl = Math.hypot(wx, wy, wz) || 1; this.shoot('arkan', zn.x, y, zn.z, wx / wl * 26, wy / wl * 26, wz / wl * 26, { owner: zn.by, dmg: zn.dmg, c: 0, el: 'arkan', homing: 4, life: 1.5, cast: zn.cid }); }
+        }
+      } else if (zn.edps != null) {
+        zn.tick -= dt; if (zn.tick > 0) continue; zn.tick = 0.5;
+        for (const e of this.enemies) { if (e.st === 5 || (e.fly && (zn.kind === 'ranken' || zn.kind === 'brand')) || !this.inZone(zn, e.x, e.z, e.def.radius)) continue; this.damage(e, zn.edps * 0.5, zn.by, EL_C[zn.el] ?? 0, { el: zn.el, cid: zn.cid, slow: zn.slow, root: zn.root ? 0.7 : 0, dot: zn.dot }); }
+      } else if (zn.kind === 'heil' || zn.kind === 'gift') {
+        zn.tick -= dt; if (zn.tick > 0) continue; zn.tick = 0.5;
+        for (const p of this.players()) {
+          if (Math.hypot(p.head.x - zn.x, p.head.z - zn.z) > zn.r) continue;
+          if (zn.kind === 'heil') { if (p.alive) this.io.sendTo(p.id, { t: 'heal', a: Math.round(zn.heal * 0.5), quiet: 1 }); else if (zn.revive) this.io.sendTo(p.id, { t: 'revive', hp: 0.4 }); }
+          else if (p.alive) this.hurtPlayer(p, zn.dps * 0.5, 'Gift');
+        }
       }
     }
+    for (const zn of this.zones) if (zn.t <= 0 && !zn.ended) { zn.ended = true; this.endZone(zn); }
     this.zones = this.zones.filter(z => z.t > 0);
   }
 
@@ -229,15 +334,19 @@ export class Sim {
     this.pickups.push({ id: this.nid++, kind, ki: PICK_KEYS.indexOf(kind), x, y: this.H(x, z) + (o.still ? y : Math.max(0.3, y - this.H(x, z))), z, vx: Math.cos(a) * s, vy: o.still ? 0 : 3.2, vz: Math.sin(a) * s, age: 0, rest: !!o.still, s: o.s || '', q: o.q || 0, v: o.v || 0 });
   }
 
-  openChest(c, pl) {
+  openChest(c, pl, by) {
     if (this.chests[c.id]) return;
     if (c.id === this.L.bossChest.id && this.bossState !== 'dead') { if (pl && (this.offer[pl.id + 'lock'] || 0) < this.time) { this.offer[pl.id + 'lock'] = this.time + 4; this.io.sendTo(pl.id, { t: 'hint', m: 'Die Truhe ist versiegelt. Besiege zuerst Grumak.' }); } return; }
     this.chests[c.id] = 1;
     this.io.emit({ t: 'obj', k: 'chest', id: c.id });
     const boss = c.id === this.L.bossChest.id, y = 0.9;
     const near = pl || this.nearest(c.x, c.z, 12), dir = near ? Math.atan2(near.head.z - c.z, near.head.x - c.x) : null;
-    this.spawnPickup('muenzen', c.x, y, c.z, { v: boss ? 60 : 8 + Math.floor(this.rng() * 14), dir });
-    if (boss || this.rng() < 0.75) this.spawnPickup('rolle', c.x, y, c.z, { s: this.pickSpell(), q: boss ? Math.max(2, rollRarity(this.rng)) : rollRarity(this.rng), dir });
+    const opener = pl?.id || by || near?.id; if (opener) this.io.sendTo(opener, { t: 'st', k: 'chest' });
+    const scroll = boss || this.rng() < 0.75 ? this.rollScroll(boss ? 2 : 0) : null;
+    // Ohne freigeschaltete Zauber gibt es statt der Rolle mehr Münzen
+    const base = boss ? 60 : 8 + Math.floor(this.rng() * 14), bonus = this.pool.length ? 0 : boss ? 40 : 10;
+    this.spawnPickup('muenzen', c.x, y, c.z, { v: Math.round((base + bonus) * this.diff.coins), dir });
+    if (scroll) this.spawnPickup('rolle', c.x, y, c.z, { ...scroll, dir });
     if (boss || this.rng() < 0.5) this.spawnPickup('trank', c.x, y, c.z, { dir });
   }
 
@@ -255,15 +364,16 @@ export class Sim {
       for (const pl of players) {
         const d = Math.hypot(pl.head.x - p.x, pl.head.z - p.z);
         // Münzen, Schlüssel und Tränke (wenn Platz ist) fliegen von selbst heran
-        if (d < 3.2 && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
-        if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }
+        if (d < (p.kind === 'seele' ? 5 : 3.2) && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || p.kind === 'seele' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
+        if (p.kind === 'seele' && d < 1.5) { p.dead = true; this.io.sendTo(pl.id, { t: 'heal', a: p.v }); this.io.emit({ t: 'pk', k: 'seele', by: pl.id }); }
+        else if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }
         else if (p.kind === 'schluessel' && d < 1.5) { p.dead = true; this.hasKey = true; this.io.emit({ t: 'pk', k: 'schluessel', by: pl.id }); this.io.emit({ t: 'ann', l: ['Schlüssel erhalten!', { t: 'Das Dungeon-Tor liegt im Norden bei der Turmruine', c: '#ffe2a0' }], d: 5 }); }
         else if (p.kind === 'trank' && d < 1.2 && (pl.potions || 0) < MAX_POTIONS) { p.dead = true; pl.potions = (pl.potions || 0) + 1; this.io.emit({ t: 'pk', k: 'trank', by: pl.id }); }
         else if (p.kind === 'rolle' && d < 1.25 && !this.offer[pl.id] && (this.offer[pl.id + p.id] || 0) < this.time) { this.offer[pl.id] = p.id; this.io.sendTo(pl.id, { t: 'offer', id: p.id, s: p.s, q: p.q }); }
         if (p.dead) break;
       }
     }
-    this.pickups = this.pickups.filter(p => !p.dead);
+    this.pickups = this.pickups.filter(p => !p.dead && !(p.kind === 'seele' && p.age > 20));
   }
 
   // Antwort eines Spielers auf ein Zauber-Angebot
@@ -287,11 +397,12 @@ export class Sim {
       if (this.camps[c.id]) continue;
       if (!players.some(p => Math.hypot(p.head.x - c.x, p.head.z - c.z) < 46)) continue;
       this.camps[c.id] = 1;
-      c.mobs.forEach((k, i) => { const a = i / c.mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4); this.spawn(k, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, { camp: c.id, home: { x: c.x, z: c.z } }); });
+      const mobs = this.scaleMobs(c.mobs);
+      mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4); this.spawn(k, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, { camp: c.id, home: { x: c.x, z: c.z } }); });
     }
     if (!this.boss && players.some(p => Math.hypot(p.head.x - L.camp.x, p.head.z - L.camp.z) < 60)) {
       this.boss = this.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } });
-      L.boss.guards.forEach((k, i) => this.spawn(k, L.camp.x - 5 + i * 9, L.camp.z + 5, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } }));
+      this.scaleMobs(L.boss.guards).forEach((k, i) => this.spawn(k, L.camp.x - 5 + i * 9, L.camp.z + 5, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } }));
     }
     this.roam(dt, players);
     for (const e of this.enemies) this.updateEnemy(e, dt);
@@ -308,12 +419,12 @@ export class Sim {
       }
       if (this.gateOpen && Math.abs(pl.head.x - L.gate.x) < 1.9 && pl.head.z < L.gate.z - 0.9) {
         this.done = true;
-        this.io.emit({ t: 'done', win: true, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: 120 });
+        this.io.emit({ t: 'done', win: true, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: Math.round(120 * this.diff.coins), level: L.level ?? 1 });
       }
     }
     // Wiederbelebung und Ende
     const ins = this.players();
-    if (ins.length && !players.length) { this.overT += dt; if (this.overT > 2 && !this.over) { this.over = true; this.io.emit({ t: 'done', win: false, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: 0 }); } } else this.overT = 0;
+    if (ins.length && !players.length) { this.overT += dt; if (this.overT > 2 && !this.over) { this.over = true; this.io.emit({ t: 'done', win: false, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: 0, level: this.L.level ?? 1 }); } } else this.overT = 0;
     if (this.dmg.length) { this.io.emit({ t: 'dmg', l: this.dmg }); this.dmg = []; }
   }
 
@@ -321,13 +432,13 @@ export class Sim {
   roam(dt, players) {
     this.roamT -= dt;
     if (this.roamT > 0 || !players.length) return;
-    this.roamT = 55 + this.rng() * 30;
+    this.roamT = (55 + this.rng() * 30) / this.diff.spawn;
     if (this.bossState === 'fight' || this.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
     const pl = players[Math.floor(this.rng() * players.length)];
     for (let tries = 0; tries < 12; tries++) {
       const a = this.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
       if (Math.hypot(x, z) > this.L.R - 6 || !this.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
-      const kind = this.rng() < 0.5 ? ['wolf', 'wolf'] : this.rng() < 0.5 ? ['spider', 'spider', 'spider'] : ['wasp', 'wasp', 'wasp'];
+      const kind = this.scaleMobs(this.rng() < 0.5 ? ['wolf', 'wolf'] : this.rng() < 0.5 ? ['spider', 'spider', 'spider'] : ['wasp', 'wasp', 'wasp']);
       for (const k of kind) { const e = this.spawn(k, x + this.rng() * 3, z + this.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
       this.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) });
       return;
@@ -352,8 +463,31 @@ export class Sim {
     e.y += (gy - e.y) * Math.min(1, dt * 12);
   }
 
+  // Dauerwirkungen (Brand, Gift, Fluch, Fessel, Zeitblase), dann die eigentliche KI
   updateEnemy(e, dt) {
     if (e.st === 5) { e.stT -= dt; return; }
+    if (e.curseT > 0) e.curseT -= dt;
+    if (e.markT > 0) e.markT -= dt;
+    if (e.dots.length) {
+      e.dotT -= dt;
+      if (e.dotT <= 0) {
+        e.dotT = 0.5;
+        for (const d of e.dots) {
+          d.t -= 0.5;
+          if (d.spread) for (const o of this.enemies) if (o !== e && o.st !== 5 && o.def.ai !== 'critter' && !o.dots.some(x => x.el === d.el) && Math.hypot(o.x - e.x, o.z - e.z) < 3.2) this.addDot(o, { ...d, t: 3, spread: 0 });
+          this.damage(e, d.dps * 0.5, d.by, d.c, { el: d.el, cid: d.cid });
+          if (e.st === 5) return;
+        }
+        e.dots = e.dots.filter(d => d.t > 0);
+      }
+    }
+    const rooted = e.rootT > 0, rx = e.x, rz = e.z;
+    if (rooted) e.rootT -= dt;
+    this.ai(e, dt * this.timeK(e.x, e.z));
+    if (rooted && e.st !== 5) { e.x = rx; e.z = rz; e.kx = e.kz = 0; e.mv = 0; e.jump = 0; }
+  }
+
+  ai(e, dt) {
     const def = e.def;
     e.mv = 0; e.run = 0;
     if (e.slowT > 0) e.slowT -= dt;
@@ -379,8 +513,10 @@ export class Sim {
       this.physics(e, dt); return;
     }
     e.tgtT -= dt;
-    if (e.tgtT <= 0 || !e.target || !e.target.alive) { e.target = this.nearest(e.x, e.z, 60); e.tgtT = 1; }
+    if (e.tgtT <= 0 || !e.target || !e.target.alive || this.hidden(e.target)) { e.target = this.nearest(e.x, e.z, 60); e.tgtT = 1; }
     const T = e.target;
+    // Ziel unter dem Nachtschleier verloren: ratlos stehen bleiben statt heimzulaufen
+    if (!T && this.alive().some(p => this.hidden(p) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < 60)) { if (e.st !== 1) { e.st = 1; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.jump = 0; } e.rot += dt * 1.5; this.physics(e, dt); return; }
     if (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.boss ? 34 : 62)) { e.st = 9; e.target = null; this.physics(e, dt); return; }
     const dx = T.head.x - e.x, dz = T.head.z - e.z, d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d;
     e.cool -= dt;
@@ -480,29 +616,50 @@ export class Sim {
   }
 
   // ------------------------------------------------------------ Zauber der Spieler
+  // Punkt am Boden entlang der Zielrichtung (optional auf einen Gegner einrastend)
+  aimPoint(ox, oy, oz, dx, dy, dz, max, snap = 0) {
+    if (snap) { const e = this.findTarget(ox, oy, oz, dx, dy, dz, snap, max + 6); if (e) return [e.x, e.z]; }
+    let t = 1; for (; t < max; t += 0.6) if (oy + dy * t < this.H(ox + dx * t, oz + dz * t) + 0.1) break;
+    t = Math.min(t, max);
+    return [ox + dx * t, oz + dz * t];
+  }
+
   onCast(pid, slot, msg) {
     const S = spellStats(msg.s, msg.r || 0);
     const [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
-    const el = S.el, c = { feuer: 1, eis: 3, sturm: 2, natur: 4, schatten: 5, arkan: 0 }[el] ?? 0;
-    const o = { slow: S.slow, stun: S.stun, el };
+    const el = S.el, c = EL_C[el] ?? 0, cid = msg.cid;
+    const o = { slow: S.slow, stun: S.stun, el, cid };
+    const hl = Math.hypot(dx, dz) || 1, fx = dx / hl, fz = dz / hl; // Blickrichtung in der Ebene
+    // Wer angreift, verliert den Nachtschleier
+    const veil = this.buffs[pid];
+    if (veil && veil.schleier > this.time && S.buff !== 'schleier' && S.kind !== 'teleport') { veil.schleier = 0; this.io.emit({ t: 'fx', k: 'unbuff', pid, b: 'schleier' }); }
     switch (S.kind) {
       case 'bolt': {
-        const n = S.count || 1;
-        for (let i = 0; i < n; i++) {
-          const a = (i - (n - 1) / 2) * (S.spread || 0), ca = Math.cos(a), sa = Math.sin(a);
-          this.shoot(S.proj, ox, oy, oz, (dx * ca - dz * sa) * S.speed, dy * S.speed, (dx * sa + dz * ca) * S.speed, { owner: pid, slot, cid: msg.cid + '_' + i, dmg: S.dmg, c, el, homing: S.homing || 0, pierce: S.pierce || 0, radius: S.radius || 0, split: S.split || 0, slow: S.slow || 0, stun: S.stun || 0, leech: S.leech || 0, life: 3 });
-        }
+        boltVels(S, dx, dy, dz).forEach(([vx, vy, vz], i) => {
+          this.shoot(S.proj, ox, oy, oz, vx, vy, vz, { owner: pid, slot, cid: cid + '_' + i, cast: cid, dmg: S.dmg, c, el, homing: S.homing || 0, pierce: S.pierce || 0, radius: S.radius || 0, split: S.split || 0, slow: S.slow || 0, stun: S.stun || 0, leech: S.leech || 0, life: S.life || 3,
+            dot: S.dot, mark: S.mark || 0, vsSlow: S.vsSlow || 0, rebound: S.rebound || 0, burn: S.burn || 0, zap: S.zap, ghost: !!S.ghost, hover: S.hover || 0, boom: S.boom || 0 });
+        });
         break;
       }
-      case 'cone': {
-        const cosMax = Math.cos(S.angle);
-        for (const e of this.enemies) {
-          if (e.st === 5) continue;
-          const cx = e.x - ox, cy = e.y + e.def.hc - oy, cz = e.z - oz, d = Math.hypot(cx, cy, cz);
-          if (d < S.range + e.def.radius && (cx * dx + cy * dy + cz * dz) / d > cosMax) { this.damage(e, S.dmg, pid, c, o); if (S.knock && !e.def.boss) { const l = Math.hypot(cx, cz) || 1; e.kx = cx / l * S.knock * 2.2; e.kz = cz / l * S.knock * 2.2; e.stunT = Math.max(e.stunT, 0.5); } }
+      case 'cone': this.cone(pid, S, msg, c, o); break;
+      case 'channel': {
+        // Gehaltener Zauber: der Zaubernde schickt alle S.iv Sekunden einen Tick; die Anzahl ist begrenzt
+        const key = pid + '|' + cid, ch = this.chan[key] ||= { n: 0, t0: this.time };
+        if (ch.n >= Math.round(S.dur / S.iv) || this.time - ch.t0 > S.dur + 0.6) break;
+        ch.n++;
+        if (S.mode === 'cone') this.cone(pid, S, msg, c, { ...o, dot: S.dot ? { ...S.dot, spread: S.dotSpread || 0 } : null }, true);
+        else {
+          const first = this.findTarget(ox, oy, oz, dx, dy, dz, 0.14, S.range);
+          let end = [r2(ox + dx * S.range), r2(oy + dy * S.range), r2(oz + dz * S.range)], end2;
+          if (!first) { let t = 1; for (; t < S.range; t += 0.8) if (oy + dy * t < this.H(ox + dx * t, oz + dz * t)) break; end = [r2(ox + dx * t), r2(oy + dy * t), r2(oz + dz * t)]; }
+          else {
+            end = [r2(first.x), r2(first.y + first.def.hc), r2(first.z)];
+            const second = S.fork ? this.nearestEnemy(first.x, first.z, 8, first) : null;
+            if (second) { end2 = [r2(second.x), r2(second.y + second.def.hc), r2(second.z)]; this.damage(second, S.dmg, pid, c, o); }
+            this.damage(first, S.dmg, pid, c, o);
+          }
+          this.io.emit({ t: 'fx', k: 'ray', a: msg.o, b: end, b2: end2, pid, n: ch.n });
         }
-        for (const p of this.projectiles) { if (p.owner) continue; const cx = p.x - ox, cy = p.y - oy, cz = p.z - oz, d = Math.hypot(cx, cy, cz); if (d < S.range && (cx * dx + cy * dy + cz * dz) / d > cosMax) p.dead = true; }
-        this.io.emit({ t: 'fx', k: 'cone', o: msg.o, d: msg.d, el, range: S.range, pid });
         break;
       }
       case 'chain': {
@@ -523,25 +680,108 @@ export class Sim {
         this.io.emit({ t: 'fx', k: 'nova', x: r2(ox), z: r2(oz), r: S.radius, el, pid });
         break;
       }
+      case 'pulse': {
+        for (const p of this.alive()) if (Math.hypot(p.head.x - ox, p.head.z - oz) < S.radius) this.io.sendTo(p.id, { t: 'heal', a: Math.round(S.heal) });
+        this.io.emit({ t: 'fx', k: 'bloom', x: r2(ox), z: r2(oz), r: S.radius, pid });
+        break;
+      }
       case 'strike': {
-        let tx, tz; const e = this.findTarget(ox, oy, oz, dx, dy, dz, 0.3, 40);
-        if (e) { tx = e.x; tz = e.z; }
-        else { let t = 0; for (t = 1; t < 34; t += 0.8) if (oy + dy * t < this.H(ox + dx * t, oz + dz * t) + 0.1) break; tx = ox + dx * t; tz = oz + dz * t; }
+        const [tx, tz] = this.aimPoint(ox, oy, oz, dx, dy, dz, 34, 0.3);
         const hits = [[tx, tz, S.radius, S.dmg, S.delay]];
         for (let i = 0; i < (S.extra || 0); i++) { const a = this.rng() * 6.28, rr = 2.5 + this.rng() * 3; hits.push([tx + Math.cos(a) * rr, tz + Math.sin(a) * rr, S.radius * 0.55, S.dmg * 0.4, S.delay + 0.3 + i * 0.25]); }
-        for (const [x, z, r, dmg, delay] of hits) { this.io.emit({ t: 'fx', k: S.fx, x: r2(x), z: r2(z), r, d: delay }); this.later(delay, () => this.explode(x, this.H(x, z) + 0.5, z, r, dmg, pid, c, { ...o, el }, null, 0)); }
+        for (const [x, z, r, dmg, delay] of hits) { this.io.emit({ t: 'fx', k: S.fx, x: r2(x), z: r2(z), r, d: delay }); this.later(delay, () => this.explode(x, this.H(x, z) + 0.5, z, r, dmg, pid, c, { ...o, reap: S.reap, soul: S.soul }, null, 0)); }
         break;
       }
       case 'zone': this.addZone(S.zone, ox, oz, S.radius, S.dur, { heal: S.heal, revive: S.revive, by: pid }); break;
-      case 'buff': { const b = this.buffs[pid] ||= {}; b[S.buff] = this.time + S.dur; if (S.thorns) b.thorns = S.thorns; else if (S.buff === 'stein') b.thorns = 0; this.io.emit({ t: 'fx', k: 'buff', pid, b: S.buff, d: S.dur }); break; }
+      case 'field': {
+        // Fläche am Zielort (oder um den Zaubernden), wirkt auf Gegner
+        const [tx, tz] = S.self ? [ox, oz] : this.aimPoint(ox, oy, oz, dx, dy, dz, S.range, 0.25);
+        const zo = { by: pid, cid, el, edps: S.dmg || undefined, slow: S.slow, root: S.root, respawn: S.respawn, tslow: S.tslow };
+        this.addZone(S.zone, tx, tz, S.radius, S.dur, zo);
+        // Legendäre Ranken greifen auf Nachbarn außerhalb der Fläche über
+        if (S.creep) this.later(0.6, () => { let n = 0; for (const e of this.enemies) { if (n >= S.creep) break; if (e.st === 5 || e.def.ai === 'critter') continue; const d = Math.hypot(e.x - tx, e.z - tz); if (d > S.radius + e.def.radius && d < S.radius + 7) { n++; this.addZone(S.zone, e.x, e.z, 1.6, 2.5, { ...zo, respawn: 0 }); } } });
+        break;
+      }
+      case 'wall': {
+        const [tx, tz] = this.aimPoint(ox, oy, oz, dx, dy, dz, S.range, 0.2);
+        this.addZone('fwall', tx, tz, S.hl, S.dur, { a: Math.atan2(fx, -fz), hl: S.hl, w: 1.1, by: pid, cid, el, edps: S.dmg, vx: fx * (S.drift || 0), vz: fz * (S.drift || 0) });
+        break;
+      }
+      case 'barrier': {
+        let [tx, tz] = this.aimPoint(ox, oy, oz, dx, dy, dz, S.range);
+        if (Math.hypot(tx - ox, tz - oz) < 2.2) { tx = ox + fx * 2.2; tz = oz + fz * 2.2; }
+        const a = Math.atan2(fx, -fz), ux = Math.cos(a), uz = Math.sin(a);
+        const col = this.col.addSeg(tx - ux * S.hl, tz - uz * S.hl, tx + ux * S.hl, tz + uz * S.hl, 0.4, 'eiswall'); this.ice.push(col);
+        const zn = this.addZone('eiswall', tx, tz, S.hl, S.dur, { a, hl: S.hl, w: 0.4, by: pid, cid, el, col, burst: S.burst ? S.dmg * 2 : 0 });
+        for (const e of this.enemies) if (e.st !== 5 && this.inZone(zn, e.x, e.z, e.def.radius + 1.4)) this.damage(e, S.dmg, pid, c, o);
+        break;
+      }
+      case 'trap': {
+        const [tx, tz] = this.aimPoint(ox, oy, oz, dx, dy, dz, S.range), n = S.count || 1;
+        for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 2.8, x = tx - fz * k, z = tz + fx * k; this.addZone('falle', x, z, S.radius, 45, { by: pid, cid, dmg: S.dmg }); }
+        break;
+      }
+      case 'turret': {
+        const n = S.count || 1;
+        for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 3.2, pos = { x: ox + fx * 3.6 - fz * k, z: oz + fz * 3.6 + fx * k }; this.col.resolve(pos, 0.3); this.addZone('turm', pos.x, pos.z, 0.5, S.dur, { by: pid, cid, dmg: S.dmg, iv: S.iv, fire: 0.4 + i * 0.25, range: S.range }); }
+        break;
+      }
+      case 'teleport': {
+        // Der Zaubernde hat sich selbst versetzt; legendär explodiert am alten Standort ein Abbild
+        const to = msg.to || [ox, oz];
+        this.io.emit({ t: 'fx', k: 'step', a: [r2(ox), r2(oz)], b: [r2(to[0]), r2(to[1])], pid, decoy: S.decoy ? 0.9 : 0 });
+        if (S.decoy) this.later(0.9, () => this.explode(ox, this.H(ox, oz) + 1, oz, S.radius, S.dmg, pid, c, o));
+        break;
+      }
+      case 'curse': {
+        const e = this.findTarget(ox, oy, oz, dx, dy, dz, 0.35, S.range);
+        if (!e) { this.io.emit({ t: 'fx', k: 'curse', x: r2(ox + dx * 4), y: r2(oy + dy * 4), z: r2(oz + dz * 4) }); break; }
+        this.curse(e, S.amp, S.dur, !!S.jump, pid);
+        this.damage(e, S.dmg, pid, c, o);
+        break;
+      }
+      case 'buff': {
+        const b = this.buffs[pid] ||= {}; b[S.buff] = this.time + S.dur;
+        if (S.thorns) b.thorns = S.thorns; else if (S.buff === 'stein') b.thorns = 0;
+        // Nachtschleier: wer diesen Spieler jagt, verliert ihn
+        if (S.buff === 'schleier') for (const e of this.enemies) if (e.target && e.target.id === pid) { e.target = null; e.tgtT = 0; }
+        this.io.emit({ t: 'fx', k: 'buff', pid, b: S.buff, d: S.dur });
+        break;
+      }
     }
+  }
+
+  // Kegel vor dem Zaubernden (Flammenwoge, Windstoß, Sturmfront, Schattenklinge, Drachenatem-Tick)
+  cone(pid, S, msg, c, o, tick = false) {
+    const [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d, cosMax = Math.cos(S.angle), hit = [];
+    let total = 0;
+    for (const e of this.enemies) {
+      if (e.st === 5) continue;
+      const cx = e.x - ox, cy = e.y + e.def.hc - oy, cz = e.z - oz, d = Math.hypot(cx, cy, cz);
+      if (d < S.range + e.def.radius && (d < e.def.radius + 0.6 || (cx * dx + cy * dy + cz * dz) / d > cosMax)) {
+        this.damage(e, S.dmg, pid, c, o); total += S.dmg; hit.push(e);
+        if (S.knock && !e.def.boss) { const l = Math.hypot(cx, cz) || 1; e.kx = cx / l * S.knock * 2.2; e.kz = cz / l * S.knock * 2.2; e.stunT = Math.max(e.stunT, 0.5); }
+      }
+    }
+    for (const p of this.projectiles) { if (p.owner) continue; const cx = p.x - ox, cy = p.y - oy, cz = p.z - oz, d = Math.hypot(cx, cy, cz); if (d < S.range && (cx * dx + cy * dy + cz * dz) / d > cosMax) p.dead = true; }
+    if (S.leech && total > 0) this.io.sendTo(pid, { t: 'heal', a: Math.round(Math.min(S.leechMax || 99, total * S.leech)) });
+    // Legendäre Sturmfront: zieht die Getroffenen danach zusammen
+    if (S.pull && hit.length > 1) this.later(0.7, () => {
+      const live = hit.filter(e => e.st !== 5 && !e.def.boss); if (live.length < 2) return;
+      let mx = 0, mz = 0; for (const e of live) { mx += e.x; mz += e.z; } mx /= live.length; mz /= live.length;
+      for (const e of live) { e.kx = (mx - e.x) * 3.4; e.kz = (mz - e.z) * 3.4; e.stunT = Math.max(e.stunT, 0.6); }
+      this.io.emit({ t: 'fx', k: 'pull', x: r2(mx), y: r2(this.H(mx, mz) + 1), z: r2(mz) });
+    });
+    this.io.emit({ t: 'fx', k: 'cone', o: msg.o, d: msg.d, el: S.el, range: S.range, pid, tick: tick ? 1 : 0 });
   }
 
   snapshot() {
     return {
-      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0), e.atk || 0]),
+      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0), e.atk || 0]),
       p: this.projectiles.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), p.slot, p.cid || 0]),
       k: this.pickups.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), p.q, p.s]),
+      // Laufende Zonen (für später Beitretende und zur Kontrolle): [id, Restzeit, x, z]
+      z: this.zones.map(zn => [zn.id, r2(zn.t), r2(zn.x), r2(zn.z)]),
       key: this.hasKey ? 1 : 0, coins: this.coins, kills: this.kills, time: Math.round(this.time),
     };
   }

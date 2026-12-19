@@ -1,7 +1,8 @@
 # Runenwächter 2 – Spielkonzept
 
-Stand: Phase 1 ist als Vorschau spielbar (`v2/`): Ebene 1 solo mit einem Stab, Einrasten-Zaubern, Armschiene, Tränken,
-Schlüssel-Boss und Tor. Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
+Stand: Phase 2 ist als Vorschau spielbar (`v2/`): Hub-Schloss mit Globus, Zauberladen und eigenem Zimmer, 5 Magier,
+alle 30 findbaren Zauber, Münzen, Erfolge und Freischaltungen, 4 Schwierigkeitsgrade, Ebene 1 solo.
+Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
 Die bisherige Version bleibt unter der Hauptadresse spielbar, bis Version 2 sie ablöst. Version 2 entsteht im Ordner `v2/`
 und ist dann unter `https://xsaurusdead.github.io/runenwaechter/v2/` testbar.
 
@@ -66,8 +67,12 @@ Jeder Charakter hat 2 eigene Basiszauber (immer verfügbar, kein Slot) und 4 Kos
 | Aldric, Feuermagier | Feuer | Glutpfeil (schneller Schuss) | Flammenwoge (kurzer Kegel) | Start |
 | Yselda, Frosthexe | Eis | Eissplitter (3er-Fächer, verlangsamt) | Frostschild (blockt 3 s Geschosse) | Start |
 | Mirela, Sturmruferin | Sturm | Funkenschlag (springt auf 2 Ziele) | Windstoß (stößt Gegner zurück) | Start |
-| Thorn, Hainwächter | Natur | Dornenwurf (Gift über Zeit) | Heilende Blüte (heilt Gruppe im Umkreis) | Erfolg „Lebensretter I“ |
-| Nyx, Schattenweberin | Schatten | Schattenklinge (Lebensraub) | Nachtschleier (kurz unsichtbar) | Erfolg „Höllenbezwinger: Mittel“ |
+| Thorn, Hainwächter | Natur | Dornenwurf (Gift über Zeit) | Heilende Blüte (heilt Gruppe im Umkreis) | Erfolg „Wiesenwanderer II“ (Ebene 1 auf Mittel) |
+| Nyx, Schattenweberin | Schatten | Schattenklinge (Lebensraub) | Nachtschleier (kurz unsichtbar) | Erfolg „Höllenbezwinger II“ (Ebene 3 auf Mittel) |
+
+Thorn war ursprünglich an „Lebensretter I“ gebunden. Das hätte ihn für Solo-Spieler unerreichbar gemacht, deshalb
+hängt er jetzt an Ebene 1 auf Mittel. Runen der Basiszauber: senkrechter, waagerechter, steigender und fallender
+Strich, Dach, Winkel, Schild, Gamma (Γ), Keil (<) und Sieben (7).
 
 ## 5. Die 30 findbaren Zauber
 
@@ -81,6 +86,8 @@ Ein Zauber kann in Runs nur auftauchen, wenn er im Zauberladen freigeschaltet wu
 | Legendär | Gold | 190 % | 70 % | 2.000 | Spezialeffekt (siehe Tabelle) |
 
 Man trägt 4 Slots. Findet man einen fünften Zauber, wählt man, welchen man tauscht (oder lässt ihn liegen).
+Zwei der vier Slots kann man am Lesepult im eigenen Zimmer schon vor dem Run füllen: in der gekauften Seltenheit,
+höchstens Episch. Legendäre Zauber gibt es nur als Fund.
 
 | # | Zauber | Element | Wirkung | Rune | Legendär-Effekt |
 |---|---|---|---|---|---|
@@ -169,7 +176,7 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 |---|---|---|
 | Kreaturenjäger (Gegner besiegt) | 100 / 500 / 1.500 / 4.000 / 10.000 | Stabanhänger |
 | Bosstöter (Bosse besiegt) | 1 / 10 / 30 / 75 | Zauberstäbe |
-| Wiesenwanderer (Ebene 1 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Zugang Ebene 2, Kostüme |
+| Wiesenwanderer (Ebene 1 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Zugang Ebene 2, Charakter Thorn, Kostüme |
 | Grubenlicht (Ebene 2 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Zugang Ebene 3, Kostüme |
 | Höllenbezwinger (Ebene 3 abgeschlossen) | Leicht / Mittel / Schwer / Experte | Charakter Nyx, Kostüme |
 | Marathon (alle 3 Ebenen in einem Run) | Leicht / Mittel / Schwer / Experte | goldener Zauberstab |
@@ -185,11 +192,11 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 | Volles Buch (Run mit 4 legendären Zaubern beendet) | einmalig | Zauberstab „Sternenholz“ |
 | Elementarmeister (je Element eigener Eintrag, 6 Stück: Kills mit dem Element) | 250 / 1.000 / 3.000 | Element-Kostüme und -Anhänger |
 | Charaktertreue (je Charakter eigener Eintrag, 5 Stück: Ebenen abgeschlossen) | 5 / 20 / 50 | Kostüme des Charakters |
-| Lebensretter (Mitspieler wiederbelebt) | 5 / 25 / 100 | Charakter Thorn, Anhänger |
+| Lebensretter (Mitspieler wiederbelebt) | 5 / 25 / 100 | Anhänger |
 | Gefährten (Ebenen zu viert abgeschlossen) | 1 / 10 / 50 | Gruppen-Kostüm |
 | Schatzsucher (Truhen und Häuser geplündert) | 25 / 100 / 400 | Anhänger |
 | Kettenreaktion (Gegner mit einem Zauber besiegt) | 5 / 8 / 12 | Leuchtspur |
-| Scharfschütze (Treffer aus über 30 m) | 10 / 100 | Zauberstab „Falkenfeder“ |
+| Scharfschütze (Treffer aus über 30 m) | 10 / 100 | 100 Münzen, Zauberstab „Falkenfeder“ |
 | Zeichenkünstler (Zauber gewirkt) | 500 / 5.000 / 25.000 | Anhänger |
 | Makellose Rune (sehr sauber gezeichnete Zauber) | 50 / 500 | Leuchtspur |
 | Kartograf (alle Sackgassen der Mine erkundet) | einmalig | Stabanhänger „Grubenlampe“ |
@@ -200,22 +207,42 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 |---|---|---|
 | 0 | Assets, Blender-Pipeline, Stilprobe, dieses Konzept | erledigt |
 | 1 | Neues Grundgerüst in `v2/`: ein Stab, Einrasten-Zaubern, Mana/Ausdauer/Sprint, Handrücken-Anzeige, Zauberliste auf Knopf, Tränke; Ebene 1 komplett (Häuser, Laternen, Tiere, Gegner, Schlüssel-Boss, Tor); optimiert für die Quest | erledigt als Vorschau; Test auf echter Quest steht aus |
-| 2 | Hub-Schloss (Bibliothek, Globus, Laden, Zimmer), 5 Charaktere mit Kostümen, alle 30 Zauber mit Seltenheiten und Tausch, Münzen, Erfolge, Freischaltungen | kompletter Spielkreislauf |
-| 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer, 4 Schwierigkeiten | alle 3 Ebenen |
+| 2 | Hub-Schloss (Bibliothek, Globus, Laden, Zimmer), 5 Charaktere mit Kostümen, alle 30 Zauber mit Seltenheiten und Tausch, Münzen, Erfolge, Freischaltungen, 4 Schwierigkeiten | erledigt als Vorschau; Test auf echter Quest steht aus |
+| 3 | Ebene 2 (Mine als Irrgarten, Wächter), Ebene 3 (Lavahalle, Endboss), Nebel-Timer | alle 3 Ebenen |
 | 4 | Koop für 4 (Schloss als Lobby, eigene Zimmer), Feinschliff, Leistung auf der Quest, Ablösung der alten Version | Version 2 ersetzt Version 1 |
 
-## 11. Stand von Phase 1 (Vorschau)
+## 11. Stand von Phase 2 (Vorschau)
 
-Enthalten: 3 Start-Charaktere mit je 2 Basiszaubern, 10 der 30 findbaren Zauber in allen 4 Seltenheiten mit
-Legendär-Effekten, Slot-Tausch beim fünften Zauber, 5 Gegnerarten (Wolf, Riesenspinne, Riesenwespe, Giftnatter,
-Kellerratte), friedliches Wild (Hirsch, Reh, Fuchs, Frosch), Boss „Grumak der Schlüsselträger“, 6 Truhen und ein
-Zauber-Altar, Münzen im Profil, Grafikstufen Hoch/Mittel/Niedrig.
+**Schloss.** Man startet in der runden Bibliothek (Regale auf zwei Etagen, Sternenkuppel, Globus in der Mitte).
+Östlich liegt der Zauberladen mit Händler, westlich das eigene Zimmer. Bedient wird über Tafeln, auf die man mit dem
+Stab zeigt (Abzug wählt aus), im Browser mit der Maus.
 
-Bewusst noch nicht enthalten (folgt laut Phasenplan): Hub-Schloss, Laden, Zimmer, Kostüme, Erfolge, die übrigen
-20 Zauber, Nebel-Timer, Schwierigkeitsgrade, Ebene 2 und 3, Koop.
+| Station | Ort | Funktion |
+|---|---|---|
+| Globus | Bibliothek | Ebene und Schwierigkeit wählen, Run starten |
+| Zauberladen | Ostflügel | Zauber und ihre Seltenheiten mit Münzen freischalten (150 / 400 / 900 / 2.000) |
+| Spiegel | Zimmer | Magier und Kostüm wählen, das Abbild zeigt die Wahl |
+| Stabständer | Zimmer | Zauberstab (9), Anhänger (23), Leuchtspur (9) |
+| Lesepult | Zimmer | zwei Startzauber aus dem gekauften Vorrat |
+| Trophäenwand | Zimmer | alle Erfolge mit Stufen, Fortschritt und nächster Belohnung |
+
+**Zauber.** Alle 30 findbaren Zauber und 10 Basiszauber sind gebaut, jeder mit eigener Rune und Legendär-Effekt.
+In Runs fallen nur Zauber, die im Laden freigeschaltet sind, höchstens in der gekauften Seltenheit. Ohne
+freigeschaltete Zauber geben Altar und Truhen stattdessen mehr Münzen.
+
+**Erfolge.** 35 Einträge mit zusammen 101 Stufen (`v2/js/progress.js`). Stufen ohne Gegenstand geben Münzen
+(100 × Stufe). Erfolge zu Ebene 2 und 3, Nebel, Marathon und Koop sind angelegt, aber erst mit Phase 3 und 4
+erreichbar. Damit ist auch Nyx erst mit Ebene 3 spielbar.
+
+**Schwierigkeit.** Leicht, Mittel, Schwer, Experte wirken auf Gegner-Leben, Schaden, Gruppengröße, Münzen und die
+Chance auf seltene Beute (Tabelle in Abschnitt 8).
+
+**Spielstand.** Liegt im Browser des Geräts (`localStorage`), nicht online. Ein Stand von Phase 1 wird übernommen.
+
+Bewusst noch nicht enthalten (folgt laut Phasenplan): Ebene 2 und 3, Nebel-Timer, Koop.
 
 Auf dem Gerät zu prüfen: Lage der Armschiene am linken Handrücken (`BRACER_POSE` in `v2/js/rig.js`), Haltung des
-Stabs, Bildrate je Grafikstufe, Griffweiten beim Trank.
+Stabs, Bildrate je Grafikstufe, Griffweiten beim Trank, Lesbarkeit und Höhe der Tafeln im Schloss.
 
-Gemessen im Browser pro Auge: 115 bis 198 Zeichenaufrufe und 200.000 bis 305.000 übergebene Dreiecke (davon wird
-ein Teil per Shader ausgeblendet). Start der Messreihe waren 510 bis 600 Aufrufe und bis zu 665.000 Dreiecke.
+Gemessen im Browser pro Auge: Schloss 27 bis 66 Zeichenaufrufe und 105.000 bis 150.000 Dreiecke; Ebene 1 wie in
+Phase 1 (115 bis 218 Aufrufe, 200.000 bis 305.000 übergebene Dreiecke).
