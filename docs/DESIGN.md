@@ -307,7 +307,8 @@ Der Deckel klappt mit Schwung auf, Gold quillt heraus.
 **Grafik für die Quest 3.** Bäume, Büsche und Felsen sind bis zum Horizont sichtbar und blenden nicht mehr ein:
 ab etwa 58 m zeigt das Spiel denselben Baum als Fernstufe mit einem Drittel der Dreiecke, Gras ab 28 m als
 leichtere Fernstufe bis 90 m. Laub und Gras wiegen sich im Wind. Mauerwerk, Holz, Rinde und Fels haben Normal-Maps,
-die Texturen der Pakete liegen in voller Auflösung (1024) vor, der Boden hat eine Detailtextur. Typische Last im
+die Texturen der Pakete liegen in voller Auflösung (1024) vor, der Boden hat eine Detailtextur. Der Fels der
+Lavahalle trägt eine Feinstruktur aus Körnung und Rissen, die der Shader nach Weltkoordinaten auflegt. Typische Last im
 Grasland: 500.000 bis 700.000 Dreiecke und 150 bis 220 Zeichenaufrufe je Auge (schlimmster Blick über die ganze
 Karte: rund 1 Mio. und 340). Im Menü lässt sich die Qualität auf „mittel“ oder „niedrig“ stellen.
 

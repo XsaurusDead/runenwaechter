@@ -61,7 +61,7 @@ if (Q < 1) renderer.xr.setFramebufferScaleFactor(Q < 0.7 ? 0.85 : 0.95);
 const WORLDS = {}, levelLoads = {};
 // Ebenen mit Zufallskarte werden für jeden Run mit einem neuen Seed gebaut (die alte Welt wird freigegeben); feste Ebenen nur einmal.
 // Jeder Run würfelt eine neue Karte. Zum Testen lässt sich der Seed festlegen: ?seed=123 (oder zur Laufzeit __g.seed = 123)
-const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0 };
+const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, skip: +new URLSearchParams(location.search).get('skip') || 0, n: 0 };   // skip=N: nur jedes N-te Bild zeichnen (automatische Tests ohne Grafikkarte)
 const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
   const cur = WORLDS[id], fixed = !!LEVEL_MODS[id].meta.fixed;
@@ -492,7 +492,7 @@ let time = 0, birdT = 4;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()); time += dt;
   update(dt);
-  renderer.render(scene, camera);
+  if (!TEST.skip || TEST.n++ % TEST.skip === 0) renderer.render(scene, camera);
 });
 
 function update(dt) {
@@ -677,4 +677,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { get layout() { return WORLDS[1].layout; }, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

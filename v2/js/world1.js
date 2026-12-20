@@ -32,6 +32,7 @@ function skyDome() {
       gl_FragColor = vec4(col, 1.0); }` }));
 }
 
+let DETAIL = null;
 // Kachelbare Feinstruktur für den Boden (Halme, Krümel): wird über die große Bodentextur gelegt, damit es aus der Nähe nicht verwaschen wirkt
 function detailTexture(r) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
@@ -104,7 +105,7 @@ export function buildWorld1(L, scene, Q = 1) {
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, 150, 150).rotateX(-Math.PI / 2);
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
-  { const det = detailTexture(r);   // Feinstruktur aus der Nähe
+  { const det = DETAIL || (DETAIL = detailTexture(makeRng(4711)));   // Feinstruktur aus der Nähe (einmal erzeugt, bleibt über alle Runs erhalten)
     groundMat.onBeforeCompile = (sh) => { sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
   const ground = new THREE.Mesh(geo, groundMat); ground.matrixAutoUpdate = false; group.add(ground);

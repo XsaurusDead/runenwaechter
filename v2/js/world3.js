@@ -57,6 +57,23 @@ function basaltTex(r) {
   });
 }
 
+// Feinstruktur für den Fels: Körnung, Flecken und Risse, nahtlos kachelbar. Der Shader legt sie nach Weltkoordinaten
+// auf jede Felsfläche (zwei Größen übereinander), so bekommen Wände, Decke, Säulen und Tropfsteine Textur ohne eigene UVs.
+function rockDetailTex() {
+  const r = makeRng(7331);
+  return canvasTex(512, 512, (g, W) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, W, W);
+    const wrap = (fn) => { for (const ox of [-W, 0, W]) for (const oy of [-W, 0, W]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+    for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * W, a = 8 + r() * 46, b = 5 + r() * 26, rot = r() * 3.14, dark = r() < 0.55, al = 0.04 + r() * 0.1;
+      wrap(() => { g.fillStyle = `rgba(${dark ? '0,0,0' : '255,255,255'},${al})`; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, 7); g.fill(); }); }
+    for (let i = 0; i < 46; i++) { let x = r() * W, y = r() * W, a = r() * 6.28; const n = 5 + Math.floor(r() * 9), pts = [[x, y]]; for (let k = 0; k < n; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * (8 + r() * 20); y += Math.sin(a) * (8 + r() * 20); pts.push([x, y]); }
+      const lw = 0.8 + r() * 1.8, al = 0.25 + r() * 0.4;
+      wrap(() => { g.strokeStyle = `rgba(0,0,0,${al})`; g.lineWidth = lw; g.beginPath(); pts.forEach(([px, py], k) => k ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke();
+        g.strokeStyle = `rgba(255,255,255,${al * 0.35})`; g.lineWidth = lw * 0.7; g.beginPath(); pts.forEach(([px, py], k) => k ? g.lineTo(px + 1.2, py + 1.4) : g.moveTo(px + 1.2, py + 1.4)); g.stroke(); }); }
+    const img = g.getImageData(0, 0, W, W), d = img.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 34; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(img, 0, 0);
+  });
+}
+
 // ---------------------------------------------------------------- Aufbau
 export function buildWorld3(L, scene, Q = 1) {
   const r = makeRng(L.seed ^ 0x51f3);
@@ -64,6 +81,17 @@ export function buildWorld3(L, scene, Q = 1) {
   const U = { t: { value: 0 }, heat: { value: 1 } };
   const fogColor = new THREE.Color(0x2a0c06);
   const rockMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const rockDet = rockDetailTex(); rockDet.colorSpace = THREE.NoColorSpace;
+  rockMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uDet = { value: rockDet };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec3 vWp;').replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 fn = abs(normalize(cross(dFdx(vWp), dFdy(vWp))));
+      vec2 duv = fn.x > fn.y && fn.x > fn.z ? vWp.zy : (fn.y > fn.z ? vWp.xz : vWp.xy);
+      float det = texture2D(uDet, duv * 0.085).r * 0.6 + texture2D(uDet, duv * 0.37 + 0.31).r * 0.4;
+      diffuseColor.rgb *= 0.42 + det * 1.16;`);
+  };
+  rockMat.customProgramCacheKey = () => 'fels3';
   const rock = new Rock(), near = new Rock();
   const pick = () => BASALT[Math.floor(r() * BASALT.length)];
 
