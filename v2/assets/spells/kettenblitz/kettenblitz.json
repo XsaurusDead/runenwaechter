@@ -1,0 +1,32 @@
+{
+  "id": "kettenblitz",
+  "parts": [
+    "cast",
+    "beam",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 310
+    },
+    "beam": {
+      "duration": 0.36,
+      "loop": true,
+      "triangles": 1272
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 1108
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "runenturm",
+  "parts": [
+    "flight",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "flight": {
+      "duration": 0.68,
+      "loop": true,
+      "triangles": 228
+    },
+    "area": {
+      "duration": 2,
+      "loop": true,
+      "triangles": 890
+    },
+    "impact": {
+      "duration": 0.493,
+      "loop": false,
+      "triangles": 658
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

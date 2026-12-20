@@ -1,0 +1,26 @@
+{
+  "id": "flutring",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.39,
+      "loop": false,
+      "triangles": 310
+    },
+    "area": {
+      "duration": 0.59,
+      "loop": false,
+      "triangles": 728
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

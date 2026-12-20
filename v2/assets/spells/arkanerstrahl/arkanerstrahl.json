@@ -1,0 +1,32 @@
+{
+  "id": "arkanerstrahl",
+  "parts": [
+    "cast",
+    "beam",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 310
+    },
+    "beam": {
+      "duration": 0.62,
+      "loop": true,
+      "triangles": 1148
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 972
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

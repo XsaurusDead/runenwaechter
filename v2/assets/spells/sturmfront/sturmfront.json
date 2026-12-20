@@ -1,0 +1,26 @@
+{
+  "id": "sturmfront",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 310
+    },
+    "area": {
+      "duration": 0.51,
+      "loop": false,
+      "triangles": 1096
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "schattenschritt",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 278
+    },
+    "area": {
+      "duration": 0.9,
+      "loop": false,
+      "triangles": 596
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 493
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

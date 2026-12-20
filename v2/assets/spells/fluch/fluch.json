@@ -1,0 +1,32 @@
+{
+  "id": "fluch",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 326
+    },
+    "area": {
+      "duration": 1.8,
+      "loop": true,
+      "triangles": 352
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 420
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

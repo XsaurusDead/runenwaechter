@@ -1,0 +1,1299 @@
+{
+  "glutpfeil": {
+    "name": "Glutpfeil",
+    "el": "feuer",
+    "rune": "strich_v",
+    "kind": "bolt",
+    "speed": 27,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 262
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 268
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 662
+      }
+    },
+    "bytes": 141944,
+    "default": "flight",
+    "accent": "#ff7a20"
+  },
+  "flammenwoge": {
+    "name": "Flammenwoge",
+    "el": "feuer",
+    "rune": "dach",
+    "kind": "cone",
+    "range": 7,
+    "angle": 0.7,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 278
+      },
+      "area": {
+        "duration": 0.51,
+        "loop": false,
+        "triangles": 1188
+      }
+    },
+    "bytes": 97088,
+    "default": "area",
+    "accent": "#ff7a20"
+  },
+  "eissplitter": {
+    "name": "Eissplitter",
+    "el": "eis",
+    "rune": "strich_h",
+    "kind": "bolt",
+    "count": 3,
+    "spread": 0.13,
+    "speed": 24,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 262
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 116
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 644
+      }
+    },
+    "bytes": 107144,
+    "default": "flight",
+    "accent": "#8fe4ff"
+  },
+  "frostschild": {
+    "name": "Frostschild",
+    "el": "eis",
+    "rune": "schild",
+    "kind": "buff",
+    "dur": 3.5,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 310
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1472
+      }
+    },
+    "bytes": 94956,
+    "default": "area",
+    "accent": "#8fe4ff"
+  },
+  "funkenschlag": {
+    "name": "Funkenschlag",
+    "el": "sturm",
+    "rune": "strich_auf",
+    "kind": "chain",
+    "range": 24,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 262
+      },
+      "beam": {
+        "duration": 0.36,
+        "loop": true,
+        "triangles": 456
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 664
+      }
+    },
+    "bytes": 127368,
+    "default": "beam",
+    "accent": "#7ab8ff"
+  },
+  "windstoss": {
+    "name": "Windstoß",
+    "el": "sturm",
+    "rune": "winkel",
+    "kind": "cone",
+    "range": 8,
+    "angle": 0.75,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 278
+      },
+      "area": {
+        "duration": 0.51,
+        "loop": false,
+        "triangles": 976
+      }
+    },
+    "bytes": 89612,
+    "default": "area",
+    "accent": "#7ab8ff"
+  },
+  "dornenwurf": {
+    "name": "Dornenwurf",
+    "el": "natur",
+    "rune": "strich_ab",
+    "kind": "bolt",
+    "speed": 26,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 262
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 256
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 372
+      }
+    },
+    "bytes": 115292,
+    "default": "flight",
+    "accent": "#7ae06a"
+  },
+  "heilendebluete": {
+    "name": "Heilende Blüte",
+    "el": "natur",
+    "rune": "gamma",
+    "kind": "pulse",
+    "radius": 7,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 278
+      },
+      "area": {
+        "duration": 0.59,
+        "loop": false,
+        "triangles": 1004
+      }
+    },
+    "bytes": 112604,
+    "default": "area",
+    "accent": "#7ae06a"
+  },
+  "schattenklinge": {
+    "name": "Schattenklinge",
+    "el": "schatten",
+    "rune": "keil",
+    "kind": "cone",
+    "range": 4.5,
+    "angle": 0.65,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 278
+      },
+      "area": {
+        "duration": 0.51,
+        "loop": false,
+        "triangles": 700
+      }
+    },
+    "bytes": 60008,
+    "default": "area",
+    "accent": "#a060e0"
+  },
+  "nachtschleier": {
+    "name": "Nachtschleier",
+    "el": "schatten",
+    "rune": "sieben",
+    "kind": "buff",
+    "dur": 4,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 278
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1016
+      }
+    },
+    "bytes": 73992,
+    "default": "area",
+    "accent": "#a060e0"
+  },
+  "sternschnuppe": {
+    "name": "Sternschnuppe",
+    "el": "arkan",
+    "rune": "tee",
+    "kind": "bolt",
+    "speed": 24,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 278
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 322
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 450
+      }
+    },
+    "bytes": 115120,
+    "default": "flight",
+    "accent": "#d09aff"
+  },
+  "sternenregen": {
+    "name": "Sternenregen",
+    "el": "arkan",
+    "rune": "sigma",
+    "kind": "strike",
+    "radius": 2.4,
+    "delay": 0.5,
+    "base": true,
+    "clips": {
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 696
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 462
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 602
+      }
+    },
+    "bytes": 185380,
+    "default": "area",
+    "accent": "#d09aff"
+  },
+  "hammerwurf": {
+    "name": "Hammerwurf",
+    "el": "feuer",
+    "rune": "stufe",
+    "kind": "bolt",
+    "speed": 19,
+    "radius": 1.4,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 310
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 454
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 1160
+      }
+    },
+    "bytes": 177196,
+    "default": "flight",
+    "accent": "#ff7a20"
+  },
+  "runenturm": {
+    "name": "Runenturm",
+    "el": "feuer",
+    "rune": "emm",
+    "kind": "turret",
+    "dur": 7,
+    "iv": 0.6,
+    "range": 16,
+    "base": true,
+    "clips": {
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 228
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 890
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 658
+      }
+    },
+    "bytes": 156616,
+    "default": "area",
+    "accent": "#ff7a20"
+  },
+  "wasserstrahl": {
+    "name": "Wasserstrahl",
+    "el": "eis",
+    "rune": "pfeil_r",
+    "kind": "bolt",
+    "speed": 27,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 294
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 376
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 814
+      }
+    },
+    "bytes": 144820,
+    "default": "flight",
+    "accent": "#8fe4ff"
+  },
+  "flutring": {
+    "name": "Flutring",
+    "el": "eis",
+    "rune": "fisch",
+    "kind": "nova",
+    "radius": 5,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 310
+      },
+      "area": {
+        "duration": 0.59,
+        "loop": false,
+        "triangles": 728
+      }
+    },
+    "bytes": 104436,
+    "default": "area",
+    "accent": "#8fe4ff"
+  },
+  "sonnenstrahl": {
+    "name": "Sonnenstrahl",
+    "el": "feuer",
+    "rune": "blitz",
+    "kind": "chain",
+    "range": 30,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 294
+      },
+      "beam": {
+        "duration": 0.36,
+        "loop": true,
+        "triangles": 794
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 624
+      }
+    },
+    "bytes": 136668,
+    "default": "beam",
+    "accent": "#ffb436"
+  },
+  "lichtblitz": {
+    "name": "Lichtblitz",
+    "el": "feuer",
+    "rune": "fuenf",
+    "kind": "nova",
+    "radius": 5.5,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 342
+      },
+      "area": {
+        "duration": 0.59,
+        "loop": false,
+        "triangles": 760
+      }
+    },
+    "bytes": 88216,
+    "default": "area",
+    "accent": "#ffb436"
+  },
+  "mondsichel": {
+    "name": "Mondsichel",
+    "el": "schatten",
+    "rune": "ypsilon",
+    "kind": "bolt",
+    "speed": 21,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 294
+      },
+      "flight": {
+        "duration": 0.68,
+        "loop": true,
+        "triangles": 503
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 545
+      }
+    },
+    "bytes": 139380,
+    "default": "flight",
+    "accent": "#a060e0"
+  },
+  "mondfluch": {
+    "name": "Mondfluch",
+    "el": "schatten",
+    "rune": "drei",
+    "kind": "curse",
+    "dur": 6,
+    "range": 28,
+    "base": true,
+    "clips": {
+      "cast": {
+        "duration": 0.39,
+        "loop": false,
+        "triangles": 326
+      },
+      "area": {
+        "duration": 1.8,
+        "loop": true,
+        "triangles": 246
+      },
+      "impact": {
+        "duration": 0.493,
+        "loop": false,
+        "triangles": 412
+      }
+    },
+    "bytes": 125996,
+    "default": "area",
+    "accent": "#a060e0"
+  },
+  "feuerball": {
+    "name": "Feuerball",
+    "el": "feuer",
+    "rune": "kreis",
+    "kind": "bolt",
+    "speed": 16,
+    "radius": 2.6,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 374
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 592
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 1024
+      }
+    },
+    "bytes": 223208,
+    "default": "flight",
+    "accent": "#ff7a20"
+  },
+  "meteor": {
+    "name": "Meteor",
+    "el": "feuer",
+    "rune": "quadrat",
+    "kind": "strike",
+    "radius": 4,
+    "delay": 1.0,
+    "clips": {
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 894
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 500
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 1304
+      }
+    },
+    "bytes": 266280,
+    "default": "area",
+    "accent": "#ff7a20"
+  },
+  "eislanze": {
+    "name": "Eislanze",
+    "el": "eis",
+    "rune": "pfeil",
+    "kind": "bolt",
+    "speed": 34,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 294
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 508
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 644
+      }
+    },
+    "bytes": 151760,
+    "default": "flight",
+    "accent": "#8fe4ff"
+  },
+  "frostnova": {
+    "name": "Frostnova",
+    "el": "eis",
+    "rune": "raute",
+    "kind": "nova",
+    "radius": 6,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 310
+      },
+      "area": {
+        "duration": 0.59,
+        "loop": false,
+        "triangles": 1072
+      }
+    },
+    "bytes": 99148,
+    "default": "area",
+    "accent": "#8fe4ff"
+  },
+  "kettenblitz": {
+    "name": "Kettenblitz",
+    "el": "sturm",
+    "rune": "zickzack",
+    "kind": "chain",
+    "range": 30,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 310
+      },
+      "beam": {
+        "duration": 0.36,
+        "loop": true,
+        "triangles": 1272
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 1108
+      }
+    },
+    "bytes": 166888,
+    "default": "beam",
+    "accent": "#7ab8ff"
+  },
+  "donnerschlag": {
+    "name": "Donnerschlag",
+    "el": "sturm",
+    "rune": "nblitz",
+    "kind": "strike",
+    "radius": 2.6,
+    "delay": 0.4,
+    "clips": {
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 1092
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 484
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 1200
+      }
+    },
+    "bytes": 198520,
+    "default": "area",
+    "accent": "#7ab8ff"
+  },
+  "heilquell": {
+    "name": "Heilquell",
+    "el": "natur",
+    "rune": "herz",
+    "kind": "zone",
+    "radius": 3.2,
+    "dur": 5,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1162
+      }
+    },
+    "bytes": 80632,
+    "default": "area",
+    "accent": "#7ae06a"
+  },
+  "steinhaut": {
+    "name": "Steinhaut",
+    "el": "natur",
+    "rune": "haus",
+    "kind": "buff",
+    "dur": 6,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 342
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1280
+      }
+    },
+    "bytes": 93660,
+    "default": "area",
+    "accent": "#ce9858"
+  },
+  "schattenpfeil": {
+    "name": "Schattenpfeil",
+    "el": "schatten",
+    "rune": "v",
+    "kind": "bolt",
+    "speed": 28,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 278
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 386
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 692
+      }
+    },
+    "bytes": 143784,
+    "default": "flight",
+    "accent": "#a060e0"
+  },
+  "arkanesalve": {
+    "name": "Arkane Salve",
+    "el": "arkan",
+    "rune": "stern",
+    "kind": "bolt",
+    "count": 5,
+    "spread": 0.11,
+    "speed": 22,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 342
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 272
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 366
+      }
+    },
+    "bytes": 107868,
+    "default": "flight",
+    "accent": "#d09aff"
+  },
+  "flammenwand": {
+    "name": "Flammenwand",
+    "el": "feuer",
+    "rune": "welle",
+    "kind": "wall",
+    "hl": 4,
+    "dur": 6,
+    "range": 14,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1376
+      }
+    },
+    "bytes": 165404,
+    "default": "area",
+    "accent": "#ff7a20"
+  },
+  "glutregen": {
+    "name": "Glutregen",
+    "el": "feuer",
+    "rune": "krone",
+    "kind": "bolt",
+    "count": 5,
+    "spread": 0.14,
+    "speed": 13,
+    "lift": 5,
+    "radius": 1.8,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 358
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 474
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 748
+      }
+    },
+    "bytes": 158416,
+    "default": "flight",
+    "accent": "#ff7a20"
+  },
+  "phoenixfunke": {
+    "name": "Phönixfunke",
+    "el": "feuer",
+    "rune": "haken",
+    "kind": "bolt",
+    "speed": 17,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 310
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 608
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 612
+      }
+    },
+    "bytes": 172076,
+    "default": "flight",
+    "accent": "#ff7a20"
+  },
+  "drachenatem": {
+    "name": "Drachenatem",
+    "el": "feuer",
+    "rune": "spirale",
+    "kind": "channel",
+    "mode": "cone",
+    "iv": 0.2,
+    "dur": 2,
+    "range": 8,
+    "angle": 0.5,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 374
+      },
+      "area": {
+        "duration": 0.832,
+        "loop": true,
+        "triangles": 1362
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 650
+      }
+    },
+    "bytes": 173700,
+    "default": "area",
+    "accent": "#ff7a20"
+  },
+  "blizzard": {
+    "name": "Blizzard",
+    "el": "eis",
+    "rune": "sechseck",
+    "kind": "field",
+    "radius": 4.5,
+    "dur": 5,
+    "range": 30,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1208
+      }
+    },
+    "bytes": 163968,
+    "default": "area",
+    "accent": "#8fe4ff"
+  },
+  "eiswall": {
+    "name": "Eiswall",
+    "el": "eis",
+    "rune": "torbogen",
+    "kind": "barrier",
+    "hl": 3.2,
+    "dur": 6,
+    "range": 12,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1411
+      },
+      "impact": {
+        "duration": 0.87,
+        "loop": false,
+        "triangles": 1360
+      }
+    },
+    "bytes": 374540,
+    "default": "area",
+    "accent": "#8fe4ff"
+  },
+  "gletscherspeer": {
+    "name": "Gletscherspeer",
+    "el": "eis",
+    "rune": "dreieck",
+    "kind": "bolt",
+    "speed": 30,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 294
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 520
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 824
+      }
+    },
+    "bytes": 171336,
+    "default": "flight",
+    "accent": "#8fe4ff"
+  },
+  "kugelblitz": {
+    "name": "Kugelblitz",
+    "el": "sturm",
+    "rune": "acht",
+    "kind": "bolt",
+    "speed": 4.5,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 390
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 1020
+      },
+      "beam": {
+        "duration": 0.36,
+        "loop": true,
+        "triangles": 456
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 844
+      }
+    },
+    "bytes": 178000,
+    "default": "flight",
+    "accent": "#7ab8ff"
+  },
+  "windklinge": {
+    "name": "Windklinge",
+    "el": "sturm",
+    "rune": "halbmond",
+    "kind": "bolt",
+    "speed": 22,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 310
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 531
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 415
+      }
+    },
+    "bytes": 137288,
+    "default": "flight",
+    "accent": "#7ab8ff"
+  },
+  "sturmfront": {
+    "name": "Sturmfront",
+    "el": "sturm",
+    "rune": "w",
+    "kind": "cone",
+    "range": 10,
+    "angle": 0.8,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 310
+      },
+      "area": {
+        "duration": 0.51,
+        "loop": false,
+        "triangles": 1096
+      }
+    },
+    "bytes": 91144,
+    "default": "area",
+    "accent": "#7ab8ff"
+  },
+  "dornenranken": {
+    "name": "Dornenranken",
+    "el": "natur",
+    "rune": "skurve",
+    "kind": "field",
+    "radius": 3,
+    "dur": 3,
+    "range": 26,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1276
+      }
+    },
+    "bytes": 85132,
+    "default": "area",
+    "accent": "#7ae06a"
+  },
+  "giftwolke": {
+    "name": "Giftwolke",
+    "el": "natur",
+    "rune": "tropfen",
+    "kind": "field",
+    "radius": 3.5,
+    "dur": 6,
+    "range": 26,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 1304
+      }
+    },
+    "bytes": 113492,
+    "default": "area",
+    "accent": "#a5e343"
+  },
+  "schwarmruf": {
+    "name": "Schwarmruf",
+    "el": "natur",
+    "rune": "blatt",
+    "kind": "bolt",
+    "count": 4,
+    "spread": 0.22,
+    "speed": 13,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 326
+      },
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 396
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 284
+      }
+    },
+    "bytes": 111784,
+    "default": "flight",
+    "accent": "#7ae06a"
+  },
+  "seelenernte": {
+    "name": "Seelenernte",
+    "el": "schatten",
+    "rune": "sanduhr",
+    "kind": "strike",
+    "radius": 3.5,
+    "delay": 0.35,
+    "clips": {
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 461
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 532
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 791
+      }
+    },
+    "bytes": 178000,
+    "default": "area",
+    "accent": "#a060e0"
+  },
+  "schattenschritt": {
+    "name": "Schattenschritt",
+    "el": "schatten",
+    "rune": "ecke",
+    "kind": "teleport",
+    "radius": 4,
+    "range": 12,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 278
+      },
+      "area": {
+        "duration": 0.9,
+        "loop": false,
+        "triangles": 596
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 493
+      }
+    },
+    "bytes": 171560,
+    "default": "area",
+    "accent": "#a060e0"
+  },
+  "fluch": {
+    "name": "Fluch der Schwäche",
+    "el": "schatten",
+    "rune": "auge",
+    "kind": "curse",
+    "dur": 8,
+    "range": 30,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 326
+      },
+      "area": {
+        "duration": 1.8,
+        "loop": true,
+        "triangles": 352
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 420
+      }
+    },
+    "bytes": 131340,
+    "default": "area",
+    "accent": "#a060e0"
+  },
+  "arkanerstrahl": {
+    "name": "Arkaner Strahl",
+    "el": "arkan",
+    "rune": "angelhaken",
+    "kind": "channel",
+    "mode": "ray",
+    "iv": 0.2,
+    "dur": 2.5,
+    "range": 30,
+    "clips": {
+      "cast": {
+        "duration": 0.482,
+        "loop": false,
+        "triangles": 310
+      },
+      "beam": {
+        "duration": 0.62,
+        "loop": true,
+        "triangles": 1148
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 972
+      }
+    },
+    "bytes": 155928,
+    "default": "beam",
+    "accent": "#d09aff"
+  },
+  "zeitblase": {
+    "name": "Zeitblase",
+    "el": "arkan",
+    "rune": "kelch",
+    "kind": "field",
+    "radius": 6.5,
+    "dur": 6,
+    "clips": {
+      "area": {
+        "duration": 4,
+        "loop": true,
+        "triangles": 1440
+      }
+    },
+    "bytes": 84808,
+    "default": "area",
+    "accent": "#d09aff"
+  },
+  "runenfalle": {
+    "name": "Runenfalle",
+    "el": "arkan",
+    "rune": "schleife",
+    "kind": "trap",
+    "radius": 3.2,
+    "range": 16,
+    "clips": {
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 912
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 772
+      }
+    },
+    "bytes": 134164,
+    "default": "area",
+    "accent": "#d09aff"
+  },
+  "arkanesgeschuetz": {
+    "name": "Arkanes Geschütz",
+    "el": "arkan",
+    "rune": "omega",
+    "kind": "turret",
+    "dur": 10,
+    "iv": 0.55,
+    "range": 20,
+    "clips": {
+      "flight": {
+        "duration": 1,
+        "loop": true,
+        "triangles": 212
+      },
+      "area": {
+        "duration": 2,
+        "loop": true,
+        "triangles": 818
+      },
+      "impact": {
+        "duration": 0.79,
+        "loop": false,
+        "triangles": 620
+      }
+    },
+    "bytes": 162456,
+    "default": "area",
+    "accent": "#d09aff"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "lichtblitz",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.39,
+      "loop": false,
+      "triangles": 342
+    },
+    "area": {
+      "duration": 0.59,
+      "loop": false,
+      "triangles": 760
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

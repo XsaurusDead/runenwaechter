@@ -1,0 +1,32 @@
+{
+  "id": "sonnenstrahl",
+  "parts": [
+    "cast",
+    "beam",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.39,
+      "loop": false,
+      "triangles": 294
+    },
+    "beam": {
+      "duration": 0.36,
+      "loop": true,
+      "triangles": 794
+    },
+    "impact": {
+      "duration": 0.493,
+      "loop": false,
+      "triangles": 624
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

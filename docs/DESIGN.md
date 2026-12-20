@@ -493,3 +493,12 @@ Stabs, Bildrate je Grafikstufe, Griffweiten beim Trank, Lesbarkeit und Höhe der
 
 Gemessen im Browser pro Auge: Schloss 27 bis 66 Zeichenaufrufe und 105.000 bis 150.000 Dreiecke; Ebene 1 wie in
 Phase 1 (115 bis 218 Aufrufe, 200.000 bis 305.000 übergebene Dreiecke).
+
+## 10h. RuneFX – animierte Zauber-Modelle
+
+Alle 50 Zauber haben ein eigenes Modell mit Animationen (`v2/assets/spells/<id>/<id>.glb`, Clips `cast, flight, area, beam, impact`).
+`v2/js/rune-player.js` lädt und spielt die Clips ab (Pool, Mixer), `v2/js/rune-bridge.js` übersetzt die Ereignisse der Simulation
+(Geschosse, Zonen, `bolt/zap`, `ray/cone`, Buffs, `nova/bloom`, Einschläge, Fluch, Schattenschritt) in diese Clips.
+`view.js` fragt zuerst die Brücke (`this.runeFX`); fehlt ein Modell oder ist ein Ereignis unbekannt, greift die bisherige
+Darstellung aus `spellfx.js` als Rückfall. Beim Start einer Ebene werden alle Modelle vorgeladen (`view.runeFX.ready` liefert
+fehlgeschlagene IDs). Einzelheiten: `docs/RUNEFX_EINBAU.md`, Clip-Tabelle: `docs/RUNEFX_CLIPS.md`.

@@ -1,0 +1,26 @@
+{
+  "id": "frostnova",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 310
+    },
+    "area": {
+      "duration": 0.59,
+      "loop": false,
+      "triangles": 1072
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "drachenatem",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 374
+    },
+    "area": {
+      "duration": 0.832,
+      "loop": true,
+      "triangles": 1362
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 650
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

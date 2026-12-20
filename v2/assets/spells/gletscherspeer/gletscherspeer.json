@@ -1,0 +1,32 @@
+{
+  "id": "gletscherspeer",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 294
+    },
+    "flight": {
+      "duration": 1,
+      "loop": true,
+      "triangles": 520
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 824
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

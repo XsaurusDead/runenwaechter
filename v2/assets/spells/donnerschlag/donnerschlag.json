@@ -1,0 +1,32 @@
+{
+  "id": "donnerschlag",
+  "parts": [
+    "flight",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "flight": {
+      "duration": 1,
+      "loop": true,
+      "triangles": 1092
+    },
+    "area": {
+      "duration": 2,
+      "loop": true,
+      "triangles": 484
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 1200
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

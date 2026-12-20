@@ -1,0 +1,20 @@
+{
+  "id": "zeitblase",
+  "parts": [
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 4,
+      "loop": true,
+      "triangles": 1440
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

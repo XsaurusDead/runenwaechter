@@ -1,0 +1,32 @@
+{
+  "id": "seelenernte",
+  "parts": [
+    "flight",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "flight": {
+      "duration": 1,
+      "loop": true,
+      "triangles": 461
+    },
+    "area": {
+      "duration": 2,
+      "loop": true,
+      "triangles": 532
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 791
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "schattenklinge",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.39,
+      "loop": false,
+      "triangles": 278
+    },
+    "area": {
+      "duration": 0.51,
+      "loop": false,
+      "triangles": 700
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

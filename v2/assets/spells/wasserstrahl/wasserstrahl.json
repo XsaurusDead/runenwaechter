@@ -1,0 +1,32 @@
+{
+  "id": "wasserstrahl",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.39,
+      "loop": false,
+      "triangles": 294
+    },
+    "flight": {
+      "duration": 0.68,
+      "loop": true,
+      "triangles": 376
+    },
+    "impact": {
+      "duration": 0.493,
+      "loop": false,
+      "triangles": 814
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

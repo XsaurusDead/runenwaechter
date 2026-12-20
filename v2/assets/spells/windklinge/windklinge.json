@@ -1,0 +1,32 @@
+{
+  "id": "windklinge",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 310
+    },
+    "flight": {
+      "duration": 1,
+      "loop": true,
+      "triangles": 531
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 415
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

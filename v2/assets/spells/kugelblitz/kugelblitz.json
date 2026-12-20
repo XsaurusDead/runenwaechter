@@ -1,0 +1,38 @@
+{
+  "id": "kugelblitz",
+  "parts": [
+    "cast",
+    "flight",
+    "beam",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 390
+    },
+    "flight": {
+      "duration": 1,
+      "loop": true,
+      "triangles": 1020
+    },
+    "beam": {
+      "duration": 0.36,
+      "loop": true,
+      "triangles": 456
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 844
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

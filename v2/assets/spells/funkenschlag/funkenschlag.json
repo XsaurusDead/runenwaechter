@@ -1,0 +1,32 @@
+{
+  "id": "funkenschlag",
+  "parts": [
+    "cast",
+    "beam",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.39,
+      "loop": false,
+      "triangles": 262
+    },
+    "beam": {
+      "duration": 0.36,
+      "loop": true,
+      "triangles": 456
+    },
+    "impact": {
+      "duration": 0.493,
+      "loop": false,
+      "triangles": 664
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

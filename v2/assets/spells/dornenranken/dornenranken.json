@@ -1,0 +1,20 @@
+{
+  "id": "dornenranken",
+  "parts": [
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 2,
+      "loop": true,
+      "triangles": 1276
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

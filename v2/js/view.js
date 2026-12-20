@@ -1,5 +1,6 @@
 // Darstellung der Simulation: animierte Kreaturen, Geschosse, Beute, Truhen, Zonen, Effekte.
 import * as THREE from 'three';
+import { RuneBridge } from './rune-bridge.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { PROJ_STYLE, spellFx, boomFx } from './spellfx.js';
 import { spawnCreature, instantiate, lib } from './assets.js';
@@ -81,6 +82,7 @@ export class View {
     this.ctx = ctx; this.scene = ctx.scene; this.L = layout; this.world = world;
     this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.zones = [];
     this.time = 0; this.bossId = null; this.buffs = [];
+    this.runeFX = new RuneBridge(this);
     const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
     this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
     this.shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -226,6 +228,8 @@ export class View {
   createProj(kind, x, y, z) {
     const [col, size, trail] = PROJ_LOOK[kind] || [0xffffff, 0.5, 1];
     // Zauber der Spieler: eigenes Modell, eigener Schweif und Einschlag je Geschoss (spellfx.js)
+    const animated = this.runeFX.projectile(kind, x, y, z, PROJ[kind]?.g || 0);
+    if (animated) return animated;
     const st = PROJ_STYLE[kind];
     if (st) { const mesh = st.make(); mesh.userData.orient = st.orient; mesh.position.set(x, y, z); this.scene.add(mesh); return { mesh, kind, col, trail: 0, st, t: Math.random() * 3, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }
     const mesh = new THREE.Group();
@@ -263,7 +267,7 @@ export class View {
       case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
       case 'boss': this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;
       case 'zn': this.addZone(ev); break;
-      case 'zx': { const z = this.zones.find(q => q.id === ev.id); if (z) z.t = 0; break; }
+      case 'zx': { const z = this.zones.find(q => q.id === ev.id); if (z) { z.triggered = z.t > 0; z.t = 0; } break; }
       case 'obj':
         if (ev.k === 'chest') { const c = this.chests[ev.id]; if (c && !c.opened) { c.opened = true; c.openT = 0; c.gl.visible = false; sfx('chest'); fx.emit(c.g.position.clone().add(V(0, 0.45, 0)), 26, 0xffffff, { speed: 2.2, life: 0.35, drag: 3 }); } }
         else if (ev.k === 'unlock') { const c = this.chests[ev.id]; if (c) { c.locked = false; c.gl.material.color.set(0xffd060); } }
@@ -276,6 +280,7 @@ export class View {
   fxEvent(ev) {
     const { fx, beams } = this.ctx;
     if (FX_EXT[ev.k]) { FX_EXT[ev.k](this, ev); return; }
+    if (this.runeFX.event(ev)) return;
     // Jeder Zauber hat seinen eigenen Effekt (spellfx.js); wo er den Standard ganz ersetzt, bleibt hier nur der Klang
     const tools = { fx, beams, H: this.L.heightAt, flash: this.ctx.flash, pos: (pid) => { const p = this.players?.find(q => q.id === pid); return p ? V(p.head.x, p.head.y, p.head.z) : null; } };
     if (ev.s && spellFx(ev, tools)) { const snd = { bolt: ev.pid !== this.ctx.myId() ? 'lightning' : null, nova: 'frost', curse: 'fizzle', donner: 'meteorCall' }[ev.k]; if (snd) sfx(snd); return; }
@@ -326,6 +331,8 @@ export class View {
     const g = new THREE.Group(); g.position.set(ev.x, y, ev.z);
     const Z = { id: ev.id, k, g, t: ev.d, max: ev.d, x: ev.x, y, z: ev.z, r: ev.r, a: ev.a || 0, hl: ev.hl || 0, vx: ev.vx || 0, vz: ev.vz || 0, col, op, rate, fade: [] };
     const add = (geo, mat, baseOp) => { const m = new THREE.Mesh(geo, mat); g.add(m); if (baseOp) Z.fade.push([mat, baseOp]); return m; };
+    if (this.runeFX.zone(ev, Z)) { this.scene.add(g); this.zones.push(Z); }
+    else {
     if (op) add(new THREE.CircleGeometry(ev.r, 28).rotateX(-Math.PI / 2), basic(col, { transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }), op);
     if (k === 'ranken') { const m = add(thornGeo(), new THREE.MeshLambertMaterial({ color: 0x4a6a2a })); m.scale.set(ev.r / 1.2, 1, ev.r / 1.2); Z.grow = m; m.scale.y = 0.01; }
     else if (k === 'zeit') { add(new THREE.SphereGeometry(ev.r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), basic(col, { transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0.1); add(new THREE.RingGeometry(ev.r - 0.18, ev.r, 48).rotateX(-Math.PI / 2), basic(col, { transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0.8); }
@@ -340,16 +347,18 @@ export class View {
     }
     else if (k === 'eiswall') { const m = add(new THREE.BoxGeometry(ev.hl * 2, 2.6, 0.75).translate(0, 1.3, 0), new THREE.MeshLambertMaterial({ color: 0xbfeaff, emissive: 0x2a5a7a, transparent: true, opacity: 0.78, flatShading: true }), 0.78); m.rotation.y = -Z.a; Z.grow = m; m.scale.y = 0.01; }
     this.scene.add(g); this.zones.push(Z);
+    }
     sfx(k === 'heil' ? 'heal' : k === 'blizzard' || k === 'eiswall' ? 'frost' : k === 'fwall' || k === 'brand' ? 'fireball' : k === 'falle' || k === 'turm' || k === 'zeit' ? 'rune' : 'fizzle');
   }
 
-  dropZone(z) { this.scene.remove(z.g); z.g.traverse(o => { if (o.geometry && o.geometry !== THORNS && o.geometry !== TRAP) o.geometry.dispose(); if (o.material && o.material.map !== GLOW) o.material.dispose(); }); }
+  dropZone(z) { if (z.rune) { this.runeFX.drop(z); return; } this.scene.remove(z.g); z.g.traverse(o => { if (o.geometry && o.geometry !== THORNS && o.geometry !== TRAP) o.geometry.dispose(); if (o.material && o.material.map !== GLOW) o.material.dispose(); }); }
 
   updateZones(dt, fx) {
     const H = this.L.heightAt;
     for (const z of this.zones) {
       z.t -= dt;
       if (z.vx || z.vz) { z.x += z.vx * dt; z.z += z.vz * dt; z.y = H(z.x, z.z) + 0.07; z.g.position.set(z.x, z.y, z.z); }
+      if (z.rune) { if (z.t <= 0) this.runeFX.drop(z, true); continue; }
       const f = Math.min(1, Math.max(0, z.t) / 0.6);
       for (const [m, o] of z.fade) m.opacity = o * f;
       if (z.grow) z.grow.scale.y = Math.min(1, (z.max - z.t) / 0.25) * Math.max(0.05, Math.min(1, z.t / 0.3));
@@ -377,6 +386,7 @@ export class View {
   // ------------------------------------------------------------ Pro Frame
   update(dt, players, camQuat) {
     this.players = players;
+    this.runeFX.update(dt);
     this.updateFog(dt);
     this.time += dt;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
@@ -408,7 +418,7 @@ export class View {
       if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       if (v.key === 'wasp' && Math.random() < dt * 4) sfx('buzz');
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
-      const sign = v.dead ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
+      const sign = v.dead || this.runeFX.live.has(v.runeMark) ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
       if (sign !== (v.sign || 0)) { v.sign = sign; if (sign && !v.marker) { v.marker = glow(0xffffff, 0.55, 0.95); v.marker.position.y = (v.look.bar || v.def.hc * 2) + 0.75; v.marker.material.depthTest = false; v.root.add(v.marker); } if (v.marker) { v.marker.visible = !!sign; v.marker.material.color.set(sign === 1 ? 0xb04aff : 0xffe04a); } }
       if (v.marker?.visible) v.marker.scale.setScalar(0.5 + Math.sin(this.time * 6 + id) * 0.08);
       if (!v.dead && (v.burn || v.poison || v.rooted) && Math.random() < dt * 14) { const p = v.root.position.clone(); p.y += v.burn || v.poison ? v.def.hc : 0.2; fx.emit(p, 1, v.burn ? (Math.random() < 0.5 ? 0xff7a20 : 0xffc040) : v.poison ? 0x9aff3a : 0x5fc04a, { speed: 0.6, life: 0.6, gravity: v.burn ? -2.5 : -1, jitter: v.def.radius }); }
@@ -475,6 +485,7 @@ export class View {
   inFog() { return (this.fogOut || 0) > 0.5; }
 
   clear() {
+    this.runeFX.clear();
     if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
     for (const v of this.enemies.values()) this.scene.remove(v.root);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);

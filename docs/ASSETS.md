@@ -96,3 +96,8 @@ Shader; ein eigenes Kit gibt es nicht.
   Spiel über die Knochen erzeugt oder in Blender nachgebaut.
 - Die freien Figurenpakete enthalten kein einheitliches Magier-Set mit Animationen (geprüft: Quaternius RPG
   Characters, Modular Men/Women, KayKit Adventurers). Die Magier sind deshalb schlichte, selbst erzeugte Figuren.
+
+## RuneFX-Zauberpaket
+
+`v2/assets/spells/` (50 GLB-Modelle mit 126 Animationsclips, je eine JSON-Beschreibung, `manifest.json`) sowie
+`v2/js/rune-player.js` und `v2/js/rune-bridge.js`: vom Projektinhaber bereitgestellt.

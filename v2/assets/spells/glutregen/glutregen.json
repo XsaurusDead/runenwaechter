@@ -1,0 +1,32 @@
+{
+  "id": "glutregen",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.482,
+      "loop": false,
+      "triangles": 358
+    },
+    "flight": {
+      "duration": 1,
+      "loop": true,
+      "triangles": 474
+    },
+    "impact": {
+      "duration": 0.79,
+      "loop": false,
+      "triangles": 748
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}
