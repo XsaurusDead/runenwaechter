@@ -226,7 +226,39 @@ export function buildHub(L, scene) {
     const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; }
     for (const p of e.parts) { const tint = tints?.[baseName(p.mat.name)]; if (p.mat.map) fixed.addGeo(p.geo, tint != null ? tinted(p.mat, tint) : p.mat, m, chunk); else fixed.addGeo(flatGeo(p, tint), flatMat, m, chunk); }
   };
-  const put = (name, x, y, z, rot = 0, s = 1, chunk = 'h', tints = null) => putM(name, mtx(x, y, z, rot, s), chunk, tints);
+  // Auflegen: Kleinkram (Bücher, Schriftrollen, Krüge, Flaschen …), der über dem Boden steht, wird auf die echte Oberfläche des
+  // Möbels darunter gesetzt (Strahl von oben gegen die Geometrie) und so weit zur Mitte geschoben (notfalls etwas verkleinert),
+  // bis er ganz aufliegt und nicht übersteht. Zwei Dinge auf derselben Fläche weichen einander aus.
+  const ITEM = /^(Book|MD_Book|Scroll|Mug|Bottle|SmallBottle|Potion|Chalice|CoinPile|Feder|Sanduhr|Pot\d|Skull|Apple|Candles_)/;
+  const supports = [], items = [], ray = new THREE.Raycaster(), rayMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), DOWN = V(0, -1, 0);
+  const partsOf = (name) => (lib['SH_' + name] || lib[name])?.parts || [];
+  const boxOf = (name) => { const b = new THREE.Box3(); for (const p of partsOf(name)) { p.geo.computeBoundingBox(); b.union(p.geo.boundingBox); } return b; };
+  const addSupport = (name, m) => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(m); for (const p of partsOf(name)) g.add(new THREE.Mesh(p.geo, rayMat)); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); if (b.isEmpty() || b.max.y < 0.25) return; supports.push({ g, b }); };
+  const surface = (x, y, z, list) => { ray.set(V(x, y + 0.12, z), DOWN); ray.far = 0.45; let best = null; for (const sp of list) for (const h of ray.intersectObject(sp.g, true)) if (best == null || h.point.y > best) best = h.point.y; return best; };
+  const settle = (name, x, y, z, rot, s) => {
+    if (!ITEM.test(name)) return [x, y, z, s];
+    if (y < 0.05) {   // am Boden: steckt der Gegenstand in einem Möbel, wird er daneben gestellt
+      const bx = boxOf(name), hx = Math.max(Math.abs(bx.min.x), Math.abs(bx.max.x)) * s, hz = Math.max(Math.abs(bx.min.z), Math.abs(bx.max.z)) * s, rr = Math.hypot(hx, hz);
+      const blocked = (px, pz) => { const near = supports.filter(sp => px > sp.b.min.x - rr && px < sp.b.max.x + rr && pz > sp.b.min.z - rr && pz < sp.b.max.z + rr && sp.b.min.y < 0.3); if (!near.length) return null;
+        for (const [u, v] of [[0, 0], [hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]]) { ray.set(V(px + u, 3, pz + v), DOWN); ray.far = 3; for (const sp of near) for (const h of ray.intersectObject(sp.g, true)) if (h.point.y > 0.06 && h.point.y < 2.2) return sp; } return null; };
+      let px = x, pz = z; for (let i = 0; i < 30; i++) { const sp = blocked(px, pz); if (!sp) return [px, y, pz, s]; const c = sp.b.getCenter(V()), dx = px - c.x, dz = pz - c.z, l = Math.hypot(dx, dz) || 1; px += dx / l * 0.05; pz += dz / l * 0.05; }
+      return [x, y, z, s];
+    }
+    const near = supports.filter(sp => x > sp.b.min.x - 0.05 && x < sp.b.max.x + 0.05 && z > sp.b.min.z - 0.05 && z < sp.b.max.z + 0.05 && sp.b.max.y > y - 0.3 && sp.b.min.y < y);
+    if (!near.length) return [x, y, z, s];
+    const y0 = surface(x, y, z, near); if (y0 == null) return [x, y, z, s];
+    const bx = boxOf(name), c = Math.cos(rot), sn = Math.sin(rot), cen = near.reduce((a, sp) => a.add(sp.b.getCenter(V())), V()).multiplyScalar(1 / near.length);
+    const fits = (px, pz, sc) => { const hx = Math.max(Math.abs(bx.min.x), Math.abs(bx.max.x)) * sc * 0.9, hz = Math.max(Math.abs(bx.min.z), Math.abs(bx.max.z)) * sc * 0.9;
+      for (const [u, v] of [[hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz], [hx, 0], [-hx, 0], [0, hz], [0, -hz]]) { const wx = px + u * c + v * sn, wz = pz - u * sn + v * c, h = surface(wx, y0, wz, near); if (h == null || Math.abs(h - y0) > 0.035) return false; }
+      const rr = Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) * sc * 0.35; return !items.some(it => Math.abs(it.y - y0) < 0.05 && Math.hypot(it.x - px, it.z - pz) < it.r + rr); };
+    let px = x, pz = z, sc = s;
+    for (let k = 0; k < 4; k++, sc *= 0.86) { px = x; pz = z; for (let i = 0; i < 18; i++) { if (fits(px, pz, sc)) { items.push({ x: px, z: pz, y: y0, r: Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) * sc * 0.35 }); return [px, y0 + 0.002, pz, sc]; } const dx = cen.x - px, dz = cen.z - pz, l = Math.hypot(dx, dz) || 1; px += dx / l * 0.025; pz += dz / l * 0.025; } }
+    return [x, y0 + 0.002, z, s * 0.8];
+  };
+  const put = (name, x, y, z, rot = 0, s = 1, chunk = 'h', tints = null) => {
+    if (typeof s === 'number') [x, y, z, s] = settle(name, x, y, z, rot, s);
+    const m = mtx(x, y, z, rot, s); putM(name, m, chunk, tints); if (!ITEM.test(name)) addSupport(name, m);
+  };
   const add = (mb, mat, chunk) => fixed.addGeo(mb.geo(), mat, I, chunk);
   // Balken zwischen zwei Punkten (Handläufe, Leitern, Rahmen)
   const beam = (p0, p1, w, h, mat, chunk) => { const d = p1.clone().sub(p0), len = d.length(); fixed.addGeo(new THREE.BoxGeometry(1, 1, 1), mat, new THREE.Matrix4().compose(p0.clone().add(p1).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), d.normalize()), V(len, h, w)), chunk); };

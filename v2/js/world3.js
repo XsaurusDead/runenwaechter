@@ -298,7 +298,7 @@ export function buildWorld3(L, scene, Q = 1) {
     var crackMat = new THREE.MeshBasicMaterial({ color: 0xff6a18, side: THREE.DoubleSide }); mk(core, 0.024, crackMat);
   }
 
-  // ---- Lavafälle: ein Netz für alle, Fließmuster im Shader
+  // ---- Lavafälle: ein Netz für alle, Fließmuster im Shader (vU.y wächst nach unten, das Muster wandert mit der Zeit abwärts)
   {
     const pos = [], uv = [], sd = [], idx = []; let n = 0;
     for (const f of falls) {
@@ -314,8 +314,8 @@ export function buildWorld3(L, scene, Q = 1) {
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.t, heat: U.heat },
       vertexShader: 'attribute vec2 sd; varying vec2 vU; varying vec2 vS; void main(){ vU = uv; vS = sd; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `uniform float t; uniform float heat; varying vec2 vU; varying vec2 vS; ${NOISE}
-        void main(){ float x = (vU.x - 0.5) * 2.0; float w = vS.y; vec2 q = vec2(vU.x * w * 0.9 + vS.x, vU.y * 1.3 + t * 0.55);
-          float f1 = vn(q * vec2(1.6, 0.5)); float f2 = vn(q * vec2(4.0, 1.1) + 7.0 + vec2(0.0, t * 0.5)); float flow = f1 * 0.6 + f2 * 0.4;
+        void main(){ float x = (vU.x - 0.5) * 2.0; float w = vS.y; vec2 q = vec2(vU.x * w * 0.9 + vS.x, vU.y * 1.3 - t * 0.85);
+          float f1 = vn(q * vec2(1.6, 0.5)); float f2 = vn(q * vec2(4.0, 1.1) + 7.0 - vec2(0.0, t * 0.6)); float flow = f1 * 0.6 + f2 * 0.4;
           float edge = 1.0 - smoothstep(0.62, 1.0, abs(x) + (flow - 0.5) * 0.5);
           vec3 col = mix(vec3(1.0, 0.27, 0.03), vec3(1.0, 0.88, 0.4), smoothstep(0.38, 0.75, flow) * (1.0 - abs(x) * 0.55));
           col = mix(col, vec3(0.3, 0.06, 0.015), smoothstep(0.45, 0.22, flow) * 0.6); col *= 0.92 + 0.14 * heat;

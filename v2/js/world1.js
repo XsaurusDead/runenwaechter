@@ -8,6 +8,15 @@ import { makeRng } from './rng.js';
 
 const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 const up = new THREE.Vector3(0, 1, 0);
+// Flach auf dem Gelände: kippt den Baustein in die Hangneigung und setzt ihn auf den tiefsten Punkt seiner Grundfläche,
+// damit Wegsteine, Bodenplatten und Kiesel am Hang nicht in der Luft schweben (rad = halbe Breite der Grundfläche)
+const FLAT = /^(Floor|RockPath|Pebble|Bricks|Brick$|ChainCoil|Rope|BearTrap|Pot\dBroken|AxeBronze)/;
+function onSlope(H, x, z, rot = 0, s = 1, rad = 0.6, sink = 0.02) {
+  const e = Math.max(0.3, rad), hx0 = H(x - e, z), hx1 = H(x + e, z), hz0 = H(x, z - e), hz1 = H(x, z + e);
+  const n = new THREE.Vector3(hx0 - hx1, 2 * e, hz0 - hz1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, rot));
+  const y = Math.min(H(x, z), (hx0 + hx1 + hz0 + hz1) / 4) - sink;
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s));
+}
 function mtx(x, y, z, rot = 0, s = 1) { return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s)); }
 
 function colored(geo, color, darkBottom = 0) {
@@ -138,8 +147,11 @@ export function buildWorld1(source, scene, Q = 1) {
   }
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
   for (const s of L.statics) {
-    const y = H(s.x, s.z) + s.dy;
-    if (s.n === '_pole') { fixed.addGeo(poleGeo, poleMat, mtx(s.x, y, s.z), ck(s.x, s.z)); continue; }
+    if (s.n === '_pole') { fixed.addGeo(poleGeo, poleMat, mtx(s.x, H(s.x, s.z) + s.dy, s.z), ck(s.x, s.z)); continue; }
+    // Größe der Grundfläche: flache Dinge folgen dem Hang, stehende Dinge sitzen auf dem tiefsten Punkt ihrer Grundfläche (schweben nie)
+    const bx = (lib['RW_' + s.n] || lib[s.n])?.box, rad = bx && !bx.isEmpty() ? Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 * s.s : 0.5;
+    if (FLAT.test(s.n)) { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
+    const e = Math.min(rad * 0.7, 2), y = Math.min(H(s.x, s.z), H(s.x + e, s.z), H(s.x - e, s.z), H(s.x, s.z + e), H(s.x, s.z - e)) + s.dy;
     fixed.add(s.n, mtx(s.x, y, s.z, s.rot, s.s), ck(s.x, s.z));
   }
   { const base = mtx(L.tower.x, H(L.tower.x, L.tower.z) - 0.1, L.tower.z, L.tower.rot); for (const p of L.towerPieces) marks.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), 'ruine'); }
@@ -160,7 +172,7 @@ export function buildWorld1(source, scene, Q = 1) {
     { const [gx, gz] = T.toW(1.7, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
   }
   for (const l of L.lanterns) fixed.add('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
-  for (const s of L.stones) fixed.add(s.n, mtx(s.x, H(s.x, s.z) + 0.02, s.z, s.rot, s.s), ck(s.x, s.z));
+  for (const s of L.stones) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
   const tag = (list, type) => { for (const c of list) c.type = type; return list; };
   chunks.push(...tag(houses.build(group), 'haus'), ...tag(inside.build(group), 'innen'), ...tag(fixed.build(group), 'fest'), ...tag(marks.build(group), 'marke'));
 
