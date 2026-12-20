@@ -513,3 +513,24 @@ Maustaste wirkt den ersten Basiszauber, 1–6 den Zauber im jeweiligen Platz. Ö
 wird der Zeiger freigegeben (normal klicken); ein Klick danach fängt ihn wieder. Esc gibt den Zeiger frei und öffnet die
 Pause. Einstellungen → Steuerung zeigt im Browser Mausempfindlichkeit und „Maus umkehren“ statt Drehen/Vibration.
 Lehnt der Browser den Pointer Lock dreimal in Folge ab, gilt die alte Steuerung (Zeiger zielt, rechte Taste ziehen dreht).
+
+## 10j. Windhain (Ebene 1) und Erzlicht (Ebene 2) – neue Modellpakete
+
+Beide Ebenen sind mit den neuen Paketen neu eingekleidet; die Karten werden weiter aus dem Seed gewürfelt.
+
+**Ebene 1 – Windhain** (`v2/assets/windhain.glb`, Zuordnung in `v2/js/windhain.js`): neue Häuser (Sonnenhof, Kräuterhaus,
+Jagdhütte), Bäume, Büsche, Gräser, Blumen, Felsen, Zaun, Laternen, Rohrkolben am Teich; alles hängt am Wind-Shader des
+Spiels. Zusätzlich würfelt `layout1.js` (eigener Würfel aus dem Seed, mit Kollision): einen **Ziehbrunnen** auf dem
+Dorfplatz, zwei bis vier **Sonnenmale** mit Blumenkranz als Landmarken, **Wegweiser** an Kreuzung, Start und Gabelungen
+und rund zwei Dutzend **Wurzelstöcke** im Wald samt Holzschlag an der Jagdhütte.
+
+**Ebene 2 – Erzlicht** (`v2/assets/erzlicht.glb`): alle Bausteine der Mine (Fels, Gleise, Loren, Lampen, Ausbau, Kisten mit
+Fundstücken, Wegweiser, Sperren) kommen aus dem neuen Paket; Ketten und Lampen pendeln, Leuchtfarben pulsieren. Zusätzlich
+stellt `layout2.js` (ohne zu würfeln, mit Kollision): den **Schachtkorb** in der Eingangshalle, die **Dampfwinde** an einer
+freien Wand der Verladestation, den **Felsbohrer** an der Abbaufront der Flözkammer, zwei **Amethystdrusen** vor
+**Schieferwänden** in der Wächterhalle und **Schmelzfeuer** in Eingangshalle und Lagerkammer. Dampfwinde, Bohrer, Druse und
+Feuerkorb stehen als eigene Objekte mit ihrem Idle-Clip in der Welt (`v2/assets/erzlicht/EL_*.glb`, `loadErzLive` in
+`world2.js`): Schwungrad und Bohrkopf drehen sich, der Kern der Druse schwebt, die Flammen züngeln und sprühen Funken.
+
+Die Gerüste der Kartengeneratoren (Orte, Wege, Irrgarten, Gegner, Fallen, Beute) sind dieselben wie zuvor.
+Einzelheiten der Pakete: `docs/WINDHAIN.md`, `docs/ERZLICHT.md`.

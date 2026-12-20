@@ -419,6 +419,24 @@ export function makeLayout1(seed = 1337) {
   L.critters = [];
   for (let i = 0, n = 0; i < 120 && n < 9; i++) { const p = pol(r() * 6.283, rnd(10, 96)); if (!free(p.x, p.z, 4) || forest(p.x, p.z) > 0.6 || dist(p, L.camp) < 30) continue; L.critters.push({ k: ['deer', 'stag', 'deer', 'fox', 'deer', 'stag', 'fox', 'deer', 'deer'][n], x: p.x, z: p.z }); n++; }
   L.critters.push({ k: 'frog', x: L.pond.x - L.pond.r + 1.2, z: L.pond.z + 2 }, { k: 'frog', x: L.pond.x + 4, z: L.pond.z + L.pond.r - 1.5 });
+  // ---- Windhain-Ergänzungen: Ziehbrunnen im Weiler, Sonnenmale als Landmarken, Wegweiser an den Gabelungen, Wurzelstöcke im Wald.
+  // Eigener Würfel, damit die übrige Karte je Seed gleich bleibt. Alles bekommt eine Kollision und hält Abstand zu Wegen und Orten.
+  { const q = makeRng((seed ^ 0x57a9e1) >>> 0), qr = (a, b) => a + q() * (b - a);
+    const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
+    L.landmarks = [];
+    { const h = L.hamlet, x = h.x + 0.6, z = h.z - 1.3; S('RW_Well', x, z, qr(0, 6.283), 1, -0.03, 1.3); L.landmarks.push({ k: 'brunnen', x, z }); }
+    // Sonnenmale: eines hinter dem Steinkreis, dazu zwei bis drei frei in der Landschaft, je mit einem Kranz aus Blumen und Kieseln
+    const menhir = (x, z, s) => { S('RW_Menhir', x, z, qr(0, 6.283), s, -0.12, 1.05 * s); L.landmarks.push({ k: 'sonnenmal', x, z });
+      for (let i = 0, n = 7 + Math.floor(q() * 4); i < n; i++) { const a = i / n * 6.283 + qr(-0.2, 0.2), d = qr(2.1, 3.3) * s; (q() < 0.3 ? L.small : L.flowers).push({ n: q() < 0.3 ? 'Pebble_Round_2' : ['Flower_1_Group', 'Flower_3_Group', 'Flower_7_Group', 'Flower_3_Single'][Math.floor(q() * 4)], x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, rot: qr(0, 6.283), s: qr(0.8, 1.2) }); } };
+    { const a = Math.atan2(L.grove.z - L.cross.z, L.grove.x - L.cross.x) + qr(-0.5, 0.5); const x = L.grove.x + Math.cos(a) * 11.5, z = L.grove.z + Math.sin(a) * 11.5; if (free(x, z, 2) && L.pathDist(x, z) > 3 && clear(x, z, 1.6)) menhir(x, z, 1.15); }
+    for (let i = 0, n = 0, want = 2 + Math.floor(q() * 2); i < 300 && n < want; i++) { const p = pol(qr(0, 6.283), qr(24, 90)); if (!free(p.x, p.z, 4) || L.pathDist(p.x, p.z) < 5 || forest(p.x, p.z) > 0.35 || sites.some(s => dist(s, p) < 18) || L.landmarks.some(s => dist(s, p) < 34) || !clear(p.x, p.z, 2)) continue; menhir(p.x, p.z, qr(0.95, 1.25)); n++; }
+    // Wegweiser: an der Kreuzung, am Start und an jeder Gabelung der Hauptwege, neben dem Weg und quer zu ihm
+    const sign = (c, to) => { for (let t = 0; t < 12; t++) { const a = qr(0, 6.283), d = qr(2.6, 3.6), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (L.pathDist(x, z) < 1.9 || !free(x, z, 1) || !clear(x, z, 0.6)) continue; S('RW_Sign', x, z, face(x, z, to.x, to.z) + Math.PI / 2, 1, -0.04, 0.24); return; } };
+    sign(L.cross, L.grove); sign(toward(L.start, L.cross, 9), L.cross); sign(L.grove, gateFront); sign(toward(L.hamlet, L.cross, 8), L.hamlet); sign(toward(L.farm, L.cross, 9), L.farm);
+    // Wurzelstöcke: im Wald verstreut, dazu ein kleiner Holzschlag bei der Jagdhütte
+    for (let i = 0, n = 0; i < 500 && n < 22; i++) { const p = pol(qr(0, 6.283), qr(16, 98)); if (forest(p.x, p.z) < 0.45 || !free(p.x, p.z, 2) || L.pathDist(p.x, p.z) < 2.2 || !clear(p.x, p.z, 1.3)) continue; const s = qr(0.75, 1.25); S('RW_Stump', p.x, p.z, qr(0, 6.283), s, -0.04, 0.72 * s); n++; }
+    for (let i = 0, n = 0; i < 80 && n < 4; i++) { const a = qr(0, 6.283), d = qr(7, 12), x = L.hut.x + Math.cos(a) * d, z = L.hut.z + Math.sin(a) * d; if (!free(x, z, 1.5) || L.pathDist(x, z) < 2 || !clear(x, z, 1.3)) continue; const s = qr(0.8, 1.1); S('RW_Stump', x, z, qr(0, 6.283), s, -0.04, 0.72 * s); n++; }
+  }
   L.sites = sites;
   return L;
 }

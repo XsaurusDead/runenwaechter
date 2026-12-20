@@ -101,3 +101,8 @@ Shader; ein eigenes Kit gibt es nicht.
 
 `v2/assets/spells/` (50 GLB-Modelle mit 126 Animationsclips, je eine JSON-Beschreibung, `manifest.json`) sowie
 `v2/js/rune-player.js` und `v2/js/rune-bridge.js`: vom Projektinhaber bereitgestellt.
+
+## Windhain und Erzlicht
+
+`v2/assets/windhain.glb`, `v2/js/windhain.js`, `v2/assets/erzlicht.glb` und `v2/assets/erzlicht/EL_*.glb`
+(Modellpakete für Ebene 1 und 2 samt Einbau-Patches): vom Projektinhaber bereitgestellt.

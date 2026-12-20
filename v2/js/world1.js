@@ -1,6 +1,7 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
 import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND } from './assets.js';
+import { meadowView } from './windhain.js';
 import { FLOOR2 } from './layout1.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -54,7 +55,8 @@ function beam(a, b, w) { // Kantholz zwischen zwei Punkten
   g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(up, d.normalize()), new THREE.Vector3(1, 1, 1))); return g;
 }
 
-export function buildWorld1(L, scene, Q = 1) {
+export function buildWorld1(source, scene, Q = 1) {
+  const L = meadowView(source);
   const r = makeRng(L.seed ^ 0x77aa);
   const group = new THREE.Group(); scene.add(group);
   const H = L.heightAt, I = new THREE.Matrix4();
@@ -96,7 +98,7 @@ export function buildWorld1(L, scene, Q = 1) {
   // Gemalte Schatten (fallen von der Sonne weg)
   const sx = -L.sun.x / L.sun.y, sz = -L.sun.z / L.sun.y;
   const shadow = (x, z, rx, rz, h, a = 0.34) => { const cx = px(x + sx * h * 0.5), cz = px(z + sz * h * 0.5), rad = Math.max(rx, rz) * pm; const gr = g.createRadialGradient(cx, cz, rad * 0.2, cx, cz, rad); gr.addColorStop(0, `rgba(20,40,30,${a})`); gr.addColorStop(1, 'rgba(20,40,30,0)'); g.fillStyle = gr; g.save(); g.translate(cx, cz); g.rotate(Math.atan2(sz, sx)); g.scale(1 + h * 0.12, rz / Math.max(rx, rz)); g.beginPath(); g.arc(0, 0, rad, 0, 6.3); g.fill(); g.restore(); };
-  for (const t of L.trees) { const b = lib[t.n]?.box; if (!b) continue; const w = (b.max.x - b.min.x) * 0.5 * t.s; shadow(t.x, t.z, w * 1.15, w * 1.05, b.max.y * t.s * 0.55, t.n.startsWith('Dead') ? 0.16 : 0.36); }
+  for (const t of L.trees) { const b = lib[t.n]?.box; if (!b) continue; const w = (b.max.x - b.min.x) * 0.5 * t.s; shadow(t.x, t.z, w * 1.15, w * 1.05, b.max.y * t.s * 0.55, (t.n.startsWith('Dead') || t.n === 'RW_Dead') ? 0.16 : 0.36); }
   for (const h of L.houses) shadow(h.x, h.z, h.l * 0.9, h.w * 0.85, 5, 0.42);
   for (const k of L.rocks) shadow(k.x, k.z, 1.8 * k.s, 1.6 * k.s, 1.2 * k.s, 0.3);
   for (const b of L.bushes) shadow(b.x, b.z, 1.3 * b.s, 1.2 * b.s, 0.8, 0.26);
@@ -157,7 +159,7 @@ export function buildWorld1(L, scene, Q = 1) {
     for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
     { const [gx, gz] = T.toW(1.7, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
   }
-  for (const l of L.lanterns) fixed.add('Laternenpfahl', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
+  for (const l of L.lanterns) fixed.add('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
   for (const s of L.stones) fixed.add(s.n, mtx(s.x, H(s.x, s.z) + 0.02, s.z, s.rot, s.s), ck(s.x, s.z));
   const tag = (list, type) => { for (const c of list) c.type = type; return list; };
   chunks.push(...tag(houses.build(group), 'haus'), ...tag(inside.build(group), 'innen'), ...tag(fixed.build(group), 'fest'), ...tag(marks.build(group), 'marke'));
@@ -191,9 +193,11 @@ export function buildWorld1(L, scene, Q = 1) {
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
   for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep()) deko.add(o.n, mtx(o.x, H(o.x, o.z) - 0.03, o.z, o.rot, o.s), c64(o));
   for (const o of L.small) if (keep()) klein.add(o.n, mtx(o.x, H(o.x, o.z) - 0.03, o.z, o.rot, o.s), c36(o));
-  for (const o of L.bushes) mid.add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), big(o));
+  // Supply centers to the existing wind shader without fading bushes inside the map.
+  const windBushes = new StaticBatch({ lod: ['near', 512] });
+  for (const o of L.bushes) (o.n.startsWith('RW_') ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), big(o));
   for (const o of L.rocks) mid.add(o.n, mtx(o.x, H(o.x, o.z) - 0.25 * o.s, o.z, o.rot, o.s), big(o));
-  chunks.push(...tag(trees.build(group), 'baum'), ...tag(treesFar.build(group), 'baum'), ...tag(rim.build(group), 'baum'), ...tag(gNear.build(group), 'gras'), ...tag(gFar.build(group), 'gras'), ...tag(deko.build(group), 'gras'), ...tag(klein.build(group), 'gras'), ...tag(mid.build(group), 'busch'));
+  chunks.push(...tag(trees.build(group), 'baum'), ...tag(treesFar.build(group), 'baum'), ...tag(rim.build(group), 'baum'), ...tag(gNear.build(group), 'gras'), ...tag(gFar.build(group), 'gras'), ...tag(deko.build(group), 'gras'), ...tag(klein.build(group), 'gras'), ...tag(windBushes.build(group), 'busch'), ...tag(mid.build(group), 'busch'));
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };

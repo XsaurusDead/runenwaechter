@@ -329,7 +329,7 @@ export function makeLayout2(seed = 49) {
   }
   // Eingangshalle: das Tor von Ebene 1 liegt im Rücken, zwei Lampen, Kisten, Werkzeug
   lamp(entry.x - 2.2, entry.z + 0.5, 3.4, false, 1.3); lamp(entry.x + 2.2, entry.z + 1.6, 3.4, false, 1.1);
-  prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Lore', entry.x + 2.6, entry.z + 2.4, 1.3, 1, 0.1, 0.6); props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);
+  prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Foerderkorb', entry.x + 2.75, entry.z + 2.65, Math.PI, 0.8, 0, 1.05);   // der Schachtkorb, mit dem man eingefahren ist props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);
   for (let t = 1.2; t < SP * GS; t += 2.4) rails.push({ x: nodes[S].x + GS / 2, z: nodes[S].z + t, rot: 0 });
   // Wächterhalle: Kristalle an den Felssäulen, Portal an der Nordwand
   const portal = { x: arena.x, z: arena.z - arena.r + 1.7 };
@@ -342,6 +342,37 @@ export function makeLayout2(seed = 49) {
   for (let t = 1.2; t < SP * GS + 3; t += 2.4) rails.push({ x: nodes[G].x + GS / 2, z: nodes[G].z - t, rot: 0 });
   lamp(nodes[G].x + GS / 2, nodes[G].z - 5, 2.55, false, 1);
 
+  // ---- Erzlicht-Ergänzungen: Dampfwinde an der Verladestation, Felsbohrer an der Abbaufront, Amethystdrusen in Nischen der
+  // Wächterhalle (mit Schieferwand dahinter), Schmelzfeuer an Rastplätzen. Nichts davon würfelt: gleiche Karte je Seed wie zuvor.
+  const fires = [];
+  const clearAround = (x, z, rad) => { for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (!p.top && !p.wall && p.n !== 'Lore' && Math.hypot(p.x - x, p.z - z) < rad) props.splice(i, 1); } };
+  const fire = (x, z) => { prop('Feuerkorb', x, z, (x * 7 + z * 3) % 6.283, 1, 0, 0.5); lamps.push({ x, y: 1.35, z, c: [1.0, 0.5, 0.18], k: 1.5, crystal: true }); fires.push({ x, y: 1.25, z }); };
+  for (const c of chambers) {
+    const nd = nodes[c.n], used = [...adj[c.n]].map(q => [Math.sign(nodes[q].x - nd.x), Math.sign(nodes[q].z - nd.z)]);
+    for (const q of stubs) if (q.a === c.n) used.push([q.dx, q.dz]);
+    const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => !used.some(([ux, uz]) => ux === dx && uz === dz) && !(cut && cut.includes(c.n)));
+    if (c.kind === 'station' && open.length) {   // Dampfwinde an einer Wand ohne Strecke, längs zur Wand
+      const [dx, dz] = open[0], d = c.h * GS - 1.3, x = nd.x + dx * d, z = nd.z + dz * d;
+      for (const o of [-0.75, 0.85]) clearAround(x + (dx ? 0 : o), z + (dx ? o : 0), 1.25);
+      props.push({ n: 'Dampfwinde', x, y: 0, z, rot: dx ? Math.PI / 2 : 0, s: 1 }); for (const o of [-0.7, 0.8]) circle(x + (dx ? 0 : o), z + (dx ? o : 0), 0.85, 'ding');
+      lamps.push({ x: x - dx * 0.9, y: 1.6, z: z - dz * 0.9, c: [0.75, 0.83, 1.0], k: 0.8, crystal: true });
+    }
+    if (c.kind === 'floez') {   // Felsbohrer: steht quer zum Eingang und frisst sich in den Stoß
+      const nb = nodes[[...adj[c.n]][0] ?? c.n], ex = Math.sign(nd.x - nb.x), ez = Math.sign(nd.z - nb.z), sx = -ez || (ex ? 0 : 1), sz = ex, k = 0.85;
+      const d = c.h * GS - 2.3 * k - 0.05, x = nd.x + sx * d, z = nd.z + sz * d;
+      for (const o of [-0.3, 1.1]) clearAround(x + sx * o, z + sz * o, 1.3);
+      props.push({ n: 'Bohrer', x, y: 0, z, rot: Math.atan2(-sx, -sz), s: k }); circle(x, z, 0.8, 'ding'); circle(x + sx * 1.1, z + sz * 1.1, 0.7, 'ding');
+      lamps.push({ x: x - sx * 0.6 + ex * 0.9, y: 2.2, z: z - sz * 0.6 + ez * 0.9, c: [1.0, 0.72, 0.4], k: 0.9, R: 5, soft: 2.2, hidden: true });
+    }
+    if (c.kind === 'lager') { clearAround(nd.x, nd.z, 1.0); fire(nd.x + 0.3, nd.z - 0.2); }
+  }
+  fire(entry.x - 2.1, entry.z + 3.4);
+  for (const a of [Math.PI + 0.13, -0.15]) {   // Drusen in der Wächterhalle, links und rechts, dahinter Schieferwand als Nische
+    const ux = Math.cos(a), uz = Math.sin(a), d = arena.r - 2.0, x = arena.x + ux * d, z = arena.z + uz * d;
+    props.push({ n: 'Felswand', x: arena.x + ux * (arena.r - 0.35), y: 0, z: arena.z + uz * (arena.r - 0.35), rot: Math.atan2(-ux, -uz), s: 1.05 });
+    props.push({ n: 'Geode', x, y: 0, z, rot: Math.atan2(-ux, -uz), s: 1 }); circle(x, z, 1.0, 'ding');
+    lamps.push({ x: x - ux * 0.8, y: 1.2, z: z - uz * 0.8, c: [0.6, 0.32, 1.0], k: 1.5, crystal: true });
+  }
   // ---- Beute: Truhe in jeder Sackgasse (an der Rückwand, frei anzuzielen), Bosstruhe in der Halle
   const chests = dead.map((n, k) => { const nd = nodes[n], nb = nodes[[...adj[n]][0] ?? (cut[0] === n ? cut[1] : cut[0])], dx = Math.sign(nd.x - nb.x), dz = Math.sign(nd.z - nb.z), back = (nd.chamber ? nd.h * GS : 1.6) - 0.75; return { id: 'm' + k, x: nd.x + dx * back, z: nd.z + dz * back, rot: Math.atan2(-dx, -dz), node: n }; });
   for (const c of chests) for (let i = props.length - 1; i >= 0; i--) if (Math.hypot(props[i].x - c.x, props[i].z - c.z) < 1.5 && !props[i].top && !props[i].wall) props.splice(i, 1);
@@ -374,7 +405,7 @@ export function makeLayout2(seed = 49) {
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
     frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
-    chests, bossChest, camps, ambush, critters: [],
+    chests, bossChest, camps, ambush, fires, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },
     boss: { key: 'waechter', x: arena.x, z: arena.z - 2.5 },

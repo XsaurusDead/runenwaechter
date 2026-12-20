@@ -4,11 +4,24 @@
 // Fallen (Bohlen über dem Schacht, Druckplatten, Dampf, Lore) zeigt die Welt nur an: ausgelöst werden sie vom Spielleiter über Ereignisse.
 // Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
-import { lib, StaticBatch, updateChunks, disposeGroup } from './assets.js';
+import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout2.js';
 import { mineSfx } from './mine_sfx.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
+// Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
+const LIVE = {};
+export async function loadErzLive() {
+  const ld = new GLTFLoader();
+  await Promise.all(['Dampfwinde', 'Bohrer', 'Geode', 'Feuerkorb'].map(async (n) => {
+    if (LIVE[n]) return;
+    try { const g = await ld.loadAsync(`assets/erzlicht/EL_${n}.glb`); g.scene.traverse(o => { if (o.geometry) o.geometry.userData.shared = true; }); LIVE[n] = { scene: g.scene, clip: g.animations[0] }; }
+    catch (e) { console.warn('Erzlicht-Animation fehlt (Baustein steht dann still):', n); }
+  }));
+}
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), AX = V(1, 0, 0);
@@ -34,7 +47,7 @@ function bakedMat(src, tint) {
   baked.set(key, bakeify(m)); return m;
 }
 function findMat(name, fallback) {
-  for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === name) return p.mat;
+  for (const e of Object.values(allKits)) for (const p of e.parts) if (p.mat.name === name) return p.mat;
   return new THREE.MeshLambertMaterial({ color: fallback, name });
 }
 
@@ -140,17 +153,29 @@ function paintSteam(r) {
 
 // Alles, was über die Runs hinweg bestehen bleibt (wird beim Entsorgen einer Welt übersprungen)
 let SH = null;
+const erzTime = { value: 0 };
 function shared() {
   if (SH) return SH;
   const r = makeRng(20249), rock = paintRock(r), floor = paintFloor(r);
   const keep = (o) => { o.userData.shared = true; return o; };
-  const flat = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const flat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   // Einfarbige Bausteine: Farbe pro Ecke, das gebackene Licht (samt Eigenleuchten) als eigene Größe „bake“
   flat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBake = bake;');
+    sh.uniforms.erzTime = erzTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec3 bake;
+        attribute vec3 erz;
+        varying vec3 vBake;
+        uniform float erzTime;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float phase = erzTime * 2.35619 + erz.y;
+        transformed.x += erz.x * sin(phase);
+        transformed.z += erz.x * 0.39 * cos(phase);
+        vBake = bake * (1.0 + erz.z * sin(phase * 0.667));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vBake;');
   };
-  flat.customProgramCacheKey = () => 'mine-flat';
+  flat.customProgramCacheKey = () => 'mine-flat-erzlicht';
   const tri = keep(new THREE.RingGeometry(0.4, 0.56, 3)); tri.rotateX(-Math.PI / 2);
   SH = {
     rock: bakeify(new THREE.MeshLambertMaterial({ map: tex(rock), normalMap: reliefFrom(rock, 5), normalScale: new THREE.Vector2(1, 1), flatShading: true })),
@@ -169,6 +194,15 @@ function shared() {
 
 export function buildWorld2(L, scene, Q = 1) {
   const S = shared();
+  // Only this world receives the replacements. The hub and other stages keep their own kits.
+  const lib = Object.create(allKits);
+  for (const [id, entry] of Object.entries(allKits)) {
+    if (!id.startsWith('EL_') || id.endsWith('_fern')) continue;
+    const name = id.slice(3);
+    const chosen = Q < 0.7 && allKits[id + '_fern'] || entry;
+    lib[name] = chosen;
+    for (const p of chosen.parts) p.geo.userData.erzName = name;
+  }
   const r = makeRng((L.seed * 31 + 7) >>> 0);
   const group = new THREE.Group(); group.name = 'mine'; scene.add(group);
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
@@ -282,12 +316,31 @@ export function buildWorld2(L, scene, Q = 1) {
   const glowOf = (mat) => { const e = mat.emissive; return (e && (e.r + e.g + e.b) > 0.01) ? (/Kristall/.test(mat.name) ? 1.0 : /Rune|Pilz/.test(mat.name) ? 1.1 : 1.6) : 0; };
   // b = Sammelbecken { pos, nor, col, bake }, lr = Licht am Standort, emis = andere Leuchtfarbe (Warnlampen)
   function flatInto(b, geo, mat, m, lr, k = 1, emis = null, kTri = null) {
-    const P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, n = I ? I.count : P.count, c = mat.color, e = emis || mat.emissive, ei = glowOf(mat);
-    const dim = /Kristall/.test(mat.name) ? 0.22 : 1;
+    const {position:P, normal:N, color:C} = geo.attributes;
+    const I = geo.index, n = I ? I.count : P.count, e = emis || mat.emissive;
+    const id = geo.userData.erzName, painted = id && C;
+    const swing = id === 'Kette' || id === 'Grubenlampe' || id === 'Grubenlampe_Gruen';
+    const phase = m.elements[12] * .61 + m.elements[14] * .47;
+    const ei = id ? Math.min(1, glowOf(mat)) : glowOf(mat);
+    const pulse = id && ei && !emis && !/Warn|Licht|Gruen/.test(mat.name) ? .13 : 0;
+    const dim = /Kristall/.test(mat.name) ? .22 : 1;
+    b.erz ||= [];
     nm.getNormalMatrix(m);
-    for (let q = 0; q < n; q++) { const i = I ? I.getX(q) : q, kk = kTri ? k * kTri(Math.floor(q / 3)) : k; tv.fromBufferAttribute(P, i).applyMatrix4(m); b.pos.push(tv.x, tv.y, tv.z); tv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); b.nor.push(tv.x, tv.y, tv.z); b.col.push(c.r * dim, c.g * dim, c.b * dim); b.bake.push(c.r * dim * lr[0] * kk + (ei ? e.r * ei : 0), c.g * dim * lr[1] * kk + (ei ? e.g * ei : 0), c.b * dim * lr[2] * kk + (ei ? e.b * ei : 0)); }
+    for (let q = 0; q < n; q++) {
+      const i = I ? I.getX(q) : q, kk = kTri ? k * kTri(Math.floor(q / 3)) : k;
+      tv.fromBufferAttribute(P, i).applyMatrix4(m);
+      b.pos.push(tv.x, tv.y, tv.z);
+      b.erz.push(swing ? Math.max(0, m.elements[13]-tv.y)*.081 : 0, phase, pulse);
+      tv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+      b.nor.push(tv.x, tv.y, tv.z);
+      const r = (painted ? C.getX(i) : mat.color.r) * dim;
+      const g = (painted ? C.getY(i) : mat.color.g) * dim;
+      const a = (painted ? C.getZ(i) : mat.color.b) * dim;
+      b.col.push(r,g,a);
+      b.bake.push(r*lr[0]*kk+(ei ? e.r*ei : 0), g*lr[1]*kk+(ei ? e.g*ei : 0), a*lr[2]*kk+(ei ? e.b*ei : 0));
+    }
   }
-  const flatGeo = (b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b.bake, 3)); return g; };
+  const flatGeo = (b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b.bake, 3)); g.setAttribute('erz', new THREE.Float32BufferAttribute(b.erz, 3)); return g; };
   function putFlat(geo, mat, m, lx, ly, lz, k = 1, emis, kTri) {
     light(lx, ly, lz, tmpC, L.walkAt(lx, lz)); // Teile, die im Fels stecken (Säulen, Geröll), ohne Sichtprüfung
     const ck = ckey(lx, lz); let b = flat.get(ck); if (!b) { b = { pos: [], nor: [], col: [], bake: [] }; flat.set(ck, b); }
@@ -333,10 +386,16 @@ export function buildWorld2(L, scene, Q = 1) {
     return merge(parts);
   }
   const frameCache = new Map();
+  let freshFrame = 0;
   for (const f of L.frames) {
     const key = f.w.toFixed(1) + f.kind + (f.kind === 'neu' ? Math.floor(r() * 2) : Math.floor(r() * 3));
     let g = frameCache.get(key); if (!g) { g = frameGeo(f.w, f.kind); frameCache.set(key, g); }
     const m = M4().compose(V(f.x, 0, f.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.rot, f.tilt)), V(1, 1, 1));
+    if (f.kind === 'neu' && ++freshFrame % 4 === 1) {
+      m.scale(V(f.w / 4, 1, 1));
+      for (const p of lib.Strecke.parts) putFlat(p.geo, p.mat, m, f.x, 2.2, f.z, 1.24);
+      continue;
+    }
     put(g, woodSrc, m, f.x, 2.2, f.z, 1, f.kind === 'neu' ? WOOD_NEW : WOOD_OLD);
   }
   // Verzug: Bretter unter der Firste zwischen zwei Türstöcken
@@ -347,9 +406,7 @@ export function buildWorld2(L, scene, Q = 1) {
   }
   // Wegweiser: Pfahl mit Pfeilbrett in Richtung des richtigen Wegs
   for (const s of L.signs) {
-    const tip = new THREE.CylinderGeometry(0.19, 0.19, 0.035, 3); tip.rotateX(Math.PI / 2); tip.rotateZ(-Math.PI / 2); tip.translate(0.44, 1.55, 0.06); { const uv = tip.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.2 + uv.getX(i) * 0.1, 0.06 + uv.getY(i) * 0.18); }
-    const g = merge([log(V(0, 0, 0), V(0.04, 1.9, 0), 0.06), board(0, 1.55, 0.06, 0.7, 0.2, 0.035), tip]);
-    put(g, woodSrc, mtx(s.x, 0, s.z, s.dir - Math.PI / 2), s.x, 1.5, s.z, 1.2, WOOD_NEW);
+    model('Wegweiser',s.x,0,s.z,s.dir-Math.PI/2,1,1.3);
   }
   // Kohleflöz: schwarzes, kantiges Band am Stoß. Jede Bruchfläche fängt das Licht anders (Glanzkohle)
   const coalMat = findMat('Mine_Kohle', 0x17181e), coalGlint = findMat('Mine_Kohleglanz', 0x2c3442);
@@ -371,17 +428,19 @@ export function buildWorld2(L, scene, Q = 1) {
     putFlat(mk(false), coalGlint, M4(), lx, 1.2, lz, 1.3, null, (t) => shine[t]); putFlat(mk(true), coalGlint, M4(), lx, 1.2, lz, 1.3, null, (t) => shine[t]);
   }
   // Gleise, Drehplatten, Loren, Geröll, Kisten …
-  const WARN = new THREE.MeshLambertMaterial({ color: 0xc23a1e, emissive: 0x9a2408, name: 'Warn_Rune' }); // nur Farbwerte, wird nie gezeichnet
-  const drips = [];
+  // Anchors on the actual roof, including the taller station chambers.
+  const cable = new THREE.CylinderGeometry(.013,.013,1,5);
+  const chainMetal = new THREE.MeshLambertMaterial({color:0x8997a9});
+  function suspend(x,y,z) {
+    const h = Math.max(.12,L.ceilAt(x,z) - y + .42);
+    putFlat(cable,chainMetal,mtx(x,y+h/2-.022,z,0,V(1,h,1)),x,y-.23,z);
+  }
+  const drips = [], finds = ['Proben','Helm','Vesper','Kerzen','Vermessung','Marken'];
+  let crate = 0;
   for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot);
+  const live = [];
   for (const p of L.props) {
-    if (p.n === 'Prellbock') { const g = merge([log(V(-0.42, 0, 0), V(-0.42, 0.9, 0.12), 0.09), log(V(0.42, 0, 0), V(0.42, 0.9, 0.12), 0.09), log(V(-0.62, 0.62, 0.02), V(0.62, 0.62, 0.02), 0.1), log(V(-0.42, 0.8, 0.1), V(-0.42, 0, 0.95), 0.06), log(V(0.42, 0.8, 0.1), V(0.42, 0, 0.95), 0.06)]); put(g, woodSrc, mtx(p.x, 0, p.z, p.rot), p.x, 1, p.z, 1, WOOD_NEW); continue; }
-    if (p.n === 'Warnschild') { // Sperre vor der abgerissenen Brücke: Bock mit rotem Kreuz
-      const m = mtx(p.x, 0, p.z, p.rot);
-      put(merge([log(V(-0.55, 0, 0.18), V(-0.5, 1.15, 0), 0.055), log(V(-0.55, 0, -0.18), V(-0.5, 1.15, 0), 0.055), log(V(0.55, 0, 0.18), V(0.5, 1.15, 0), 0.055), log(V(0.55, 0, -0.18), V(0.5, 1.15, 0), 0.055), board(0, 1.02, 0, 1.5, 0.16, 0.035), board(0, 0.55, 0, 1.5, 0.12, 0.035)]), woodSrc, m, p.x, 1, p.z, 1.3, WOOD_NEW);
-      for (const a of [0.62, -0.62]) { const g = new THREE.BoxGeometry(0.62, 0.075, 0.02); g.applyMatrix4(M4().makeRotationZ(a)); g.translate(0, 0.8, 0.03); putFlat(g, WARN, m, p.x, 1, p.z, 1.6); const g2 = g.clone(); g2.translate(0, 0, -0.06); putFlat(g2, WARN, m, p.x, 1, p.z, 1.6); }
-      continue;
-    }
+    if (LIVE[p.n]) { live.push(p); continue; }   // bewegte Bausteine: eigene Objekte, siehe unten
     // Messpunkt des Lichts: an der Firste darunter, am Stoß ein Stück im Gang
     const o = p.top ? { ly: p.y - 0.9 } : (p.wall || p.flat) ? { lx: p.x - Math.sin(p.rot) * 0.55, lz: p.z - Math.cos(p.rot) * 0.55, ly: p.y + (p.wall ? 0 : 1) } : p.lean ? { lean: p.lean, lx: p.x - Math.sin(p.rot) * 0.4, lz: p.z - Math.cos(p.rot) * 0.4 } : {};
     // Was am Stoß hängt, wird an den echten Fels gesetzt: In Kammern und an Kreuzungen liegt die Wand weiter außen als die
@@ -394,7 +453,17 @@ export function buildWorld2(L, scene, Q = 1) {
       const want = p.wall ? d + 0.03 : d - 0.03;                       // Erzadern stecken leicht im Fels, Werkzeug und Leitern lehnen davor
       if (Math.abs(want - (p.wall ? 0.02 : -0.02)) > 0.08) { px = p.x + ox * want; pz = p.z + oz * want; if (o.lx != null) { o.lx = px - ox * 0.55; o.lz = pz - oz * 0.55; } }
     }
-    model(p.n, px, p.y, pz, p.rot, p.s, p.k || 1, o);
+    if (p.n === 'Kette') suspend(px,p.y,pz);
+    // Keep parked vehicles on the floor when there is no track underneath.
+    let y = p.y;
+    if (p.n === 'Lore' || p.n === 'Lore_Ladung') {
+      y = L.rails.some(q => Math.hypot(q.x-px,q.z-pz)<1.25) ? .15 : .006;
+    }
+    model(p.n, px, y, pz, p.rot, p.s, p.k || 1, o);
+    if (p.n === 'CrateWooden') {
+      const find = finds[crate++ % finds.length];
+      model(find, px, p.y + .8 * p.s, pz, p.rot, p.s, 1.65);
+    }
     if (p.n === 'Stalaktit') drips.push([p.x, p.y - 1.0 * p.s, p.z]);
   }
   // Kleine Brocken am Fuß der Stöße (aus dem Raster gestreut, überall gleich für denselben Seed)
@@ -409,9 +478,26 @@ export function buildWorld2(L, scene, Q = 1) {
   const glowPos = [], glowCol = [];
   for (const l of L.lamps) {
     if (l.hidden) continue;
+    if (!l.crystal) suspend(l.x,l.y+.34,l.z);
     if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : {});
     glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; glowCol.push(l.c[0] * k, l.c[1] * k, l.c[2] * k);
   }
+  cable.dispose();
+  chainMetal.dispose();
+  // Bewegte Bausteine aufstellen: Farbe je Ecke, das Licht des Standorts als feste Grundhelligkeit, Eigenleuchten aus der Datei
+  const liveFx = live.map((p) => {
+    const src = LIVE[p.n], root = src.scene.clone(true); root.position.set(p.x, p.y, p.z); root.rotation.y = p.rot; root.scale.setScalar(p.s);
+    light(p.x, p.y + 1.0, p.z, tmpC, true); const bake = { value: new THREE.Vector3(tmpC[0], tmpC[1], tmpC[2]) }, mats = new Map();
+    root.traverse((o) => { if (!o.isMesh) return; let m = mats.get(o.material);
+      if (!m) { m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: o.material.emissive ? o.material.emissive.clone() : new THREE.Color(0) });
+        m.onBeforeCompile = (sh) => { sh.uniforms.uBake = bake; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uBake;'); };
+        m.customProgramCacheKey = () => 'erz-live'; mats.set(o.material, m); }
+      o.material = m; });
+    group.add(root);
+    const mixer = src.clip ? new THREE.AnimationMixer(root) : null; if (mixer) { const a = mixer.clipAction(src.clip); a.play(); mixer.setTime((p.x * 1.7 + p.z * 0.9) % 8 + 8); }
+    return { root, mixer, x: p.x, z: p.z };
+  });
+  let fireT = 0;
   for (const p of L.props) if (p.n === 'Leuchtpilz') { glowPos.push(p.x, 0.3, p.z); glowCol.push(0.04, 0.2, 0.17); }
   const glowGeo = new THREE.BufferGeometry(); glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
   const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
@@ -541,14 +627,14 @@ export function buildWorld2(L, scene, Q = 1) {
     const b = { pos: [], nor: [], col: [], bake: [] }, amb = [0.3, 0.27, 0.25];
     for (const name of ['Lore', 'Lore_Ladung']) for (const p of lib[name]?.parts || []) flatInto(b, p.geo, p.mat, M4(), amb, 1);
     const g = new THREE.Group(), mesh = new THREE.Mesh(flatGeo(b), S.flat); g.add(mesh);
-    const lampS = new THREE.Sprite(S.spark); lampS.position.set(0, 1.25, -0.8); lampS.scale.setScalar(0.01); g.add(lampS);
+    const lampS = new THREE.Sprite(S.spark); lampS.position.set(0, .716, -.87); lampS.scale.setScalar(0.01); g.add(lampS);
     const yaw = c.horiz ? (c.ux > 0 ? -Math.PI / 2 : Math.PI / 2) : (c.uz > 0 ? Math.PI : 0); // Nase (−z des Bausteins) in Fahrtrichtung
     group.add(g);
     const stop = V(c.x1 + (c.horiz ? 0 : 1.1), 0.42, c.z1 + (c.horiz ? 1.1 : 0));
     const fxc = { c, g, lampS, yaw, stop, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
     return fxc;
   });
-  const cartPark = (f) => { f.st = 0; f.t = 0; f.s = 0; f.g.position.set(f.c.x0, 0.1, f.c.z0); f.g.rotation.set(0, f.yaw, 0); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = true; };
+  const cartPark = (f) => { f.st = 0; f.t = 0; f.s = 0; f.g.position.set(f.c.x0, .15, f.c.z0); f.g.rotation.set(0, f.yaw, 0); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = true; };
   const cartWreck = (f) => { f.st = 4; f.g.position.copy(f.stop); f.g.rotation.set(0, f.yaw + 0.5, f.c.horiz ? -1.35 : 1.35, 'YXZ'); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = false; };
   cartFx.forEach(cartPark);
 
@@ -578,8 +664,10 @@ export function buildWorld2(L, scene, Q = 1) {
     group, fog, background, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
-      now = t; cam.copy(camPos);
+      now = t; erzTime.value = t; cam.copy(camPos);
       updateChunks(chunks, camPos);
+      for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
+      if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02);
       glows.material.size = 1.5 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
       portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
@@ -618,11 +706,11 @@ export function buildWorld2(L, scene, Q = 1) {
         if (f.st === 1 || f.st === 2) {
           f.t += dt;
           if (f.st === 1) { f.g.rotation.z = Math.sin(t * 46) * 0.03 * Math.min(1, f.t / f.w); if (f.t >= f.w) { f.st = 2; f.g.rotation.z = 0; } }
-          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, 0.1 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
-          const glow = Math.min(1, f.t / 0.5) * (0.85 + Math.sin(t * 40) * 0.15); f.lampS.scale.setScalar(0.9 * glow + 0.01); cl = 7 * glow; cartLight.position.set(f.g.position.x + c.ux * 0.6, 1.3, f.g.position.z + c.uz * 0.6);
+          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, .15 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
+          const glow = Math.min(1, f.t / 0.5) * (0.85 + Math.sin(t * 40) * 0.15); f.lampS.scale.setScalar(0.9 * glow + 0.01); cl = 7 * glow; cartLight.position.set(f.g.position.x + c.ux * .94, .94, f.g.position.z + c.uz * .94);
           if (fx && f.g.visible) { f.acc += dt * (f.st === 2 ? 60 : 14); while (f.acc > 1) { f.acc--; fx.emit(tmp.set(f.g.position.x + (Math.random() - 0.5) * 0.7, 0.12, f.g.position.z + (Math.random() - 0.5) * 0.7), 1, Math.random() < 0.6 ? 0xffb040 : 0xff6a20, { speed: 2.2, dir: tmp2.set(-c.ux, 0.5, -c.uz), spread: 0.7, life: 0.35, gravity: 5 }); } }
         } else if (f.st === 3) { // springt aus dem Gleis und kippt gegen den Stoß (bis das Ende vom Spielleiter bestätigt ist)
-          f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, 0.1, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
+          f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, .15, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
           if (f.t > 1.2) { cartWreck(f); f.burst = true; mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); }
         }
         if (f.burst && fx) { f.burst = false; fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
