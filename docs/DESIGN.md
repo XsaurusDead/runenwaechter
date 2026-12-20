@@ -613,3 +613,15 @@ Wer das Fenster öffnet, fragt die Liste einmal ab. Private Lobbys erscheinen ni
   auf den nächsten freien Platz gesetzt (`rig.unstuck`). Zusätzlich im Pausenmenü: „Ich stecke fest – befreien“.
 - **Mikrofon:** Einstellungen → Stimmen → Mikrofon: mit ‹ › durch die Geräte blättern, ein Pegelbalken zeigt, ob Ton ankommt.
   Der Wechsel tauscht die Tonspur in den laufenden Gesprächen; die Wahl wird gespeichert.
+
+## 10r. Sternhof – neue Modelle im Magierschloss
+
+`v2/assets/sternhof.glb` (25 Modelle). Im Schloss ersetzen sie 21 bisherige Modelle (Lesetische, Stühle, Sessel, Theke,
+runder Tisch, Bank, Pult, Atlas, Bücherstapel, Brief, Tränke, Kessel, Kelch, Käfig, Postament, Kronleuchter, Pflanzen) und
+den bisher im Code erzeugten Globus: Der **Weltenkompass** trägt eine eigene Weltkarte mit Wappen für die drei Ebenen,
+die Ebenenwahl dreht ihn. Neu dazu: **Armillarsphäre** am Fernrohr auf der Empore, **Tintenfeder** und **Sternenuhr** auf
+dem Schreibtisch im eigenen Zimmer. Pflanzen, Himmelsringe, Sanduhr, Irrlicht und Kesselfunken bewegen sich.
+Einzelheiten: `docs/STERNHOF.md`.
+
+**Prüfung der anderen Pakete:** Über je 12 Seeds gezählt werden in Ebene 1 alle 36 Windhain-Modelle und in Ebene 2 alle
+48 Erzlicht-Modelle tatsächlich platziert; es gibt kein ungenutztes Modell.

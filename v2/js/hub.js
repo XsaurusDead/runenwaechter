@@ -167,27 +167,7 @@ function archProfile(name, sx, sy, n) {
   return out;
 }
 
-// Weltkarte für den Globus: Kontinente aus Rauschen
-function globeMap(seed) {
-  const r = makeRng(seed);
-  const P = Array.from({ length: 5 }, () => [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28]);
-  const noise = (lon, lat) => { let v = 0, a = 1, f = 1.3; for (let o = 0; o < 5; o++) { v += a * (Math.sin(lon * Math.round(f) + P[o][0] + Math.sin(lat * f * 1.7 + P[o][1]) * 1.4) * Math.cos(lat * f * 2.1 + P[o][2]) + Math.sin(lon * Math.round(f * 1.6) - lat * f + P[o][3]) * 0.6); a *= 0.55; f *= 1.9; } return v; };
-  return canvasTex(1024, 512, (g, W, H) => {
-    const img = g.createImageData(W, H), d = img.data;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const lon = x / W * Math.PI * 2, lat = (0.5 - y / H) * Math.PI, n = noise(lon, lat) - Math.abs(lat) * 0.25, i = (y * W + x) * 4;
-      let R, G, B;
-      if (n > 0.22) { const k = Math.min(1, (n - 0.22) * 1.4); R = 96 + k * 80; G = 150 - k * 30 + (Math.abs(lat) > 1.05 ? 60 : 0); B = 70 + k * 20 + (Math.abs(lat) > 1.05 ? 130 : 0); if (Math.abs(lat) > 1.05) R += 90; }
-      else if (n > 0.14) { R = 222; G = 204; B = 150; }
-      else { const k = Math.max(0, Math.min(1, (n + 1.2) / 1.4)); R = 20 + k * 40; G = 60 + k * 80; B = 110 + k * 80; }
-      d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-    g.strokeStyle = 'rgba(255,235,180,0.28)'; g.lineWidth = 1.5;
-    for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(i / 12 * W, 0); g.lineTo(i / 12 * W, H); g.stroke(); }
-    for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(0, i / 6 * H); g.lineTo(W, i / 6 * H); g.stroke(); }
-  });
-}
+// Die Weltkarte ist in SH_Globus eingebettet.
 
 // ================================================================ Aufbau
 export function buildHub(L, scene) {
@@ -222,7 +202,27 @@ export function buildHub(L, scene) {
   const tintCache = new Map();
   const tinted = (mat, color) => { const k = mat.uuid + '|' + color; if (!tintCache.has(k)) { const m = mat.clone(); m.color.set(color); tintCache.set(k, m); } return tintCache.get(k); };
   // Kit-Baustein setzen. chunk: Bereich fürs Ausblenden außerhalb des Blickfelds. tints: { Materialname: Farbe } färbt einzelne Teile um
+  // Sternhof: retain existing layouts and only substitute models inside the castle.
+  const orbit = [];
+  const pivots = { Ekliptik:.391, Zeit:.209, Funken:.82, Irrlicht:.262, Blaetter:.426 };
   const putM = (name, m, chunk = 'h', tints = null) => {
+    const alternate = lib['SH_'+name];
+    if (alternate) {
+      for (const p of alternate.parts) {
+        const track = p.mat.name.split('_')[2];
+        p.mat.side = THREE.DoubleSide;
+        const lit = p.mat.emissive.getHex() !== 0;
+        if (Object.hasOwn(pivots,track)) {
+          const pivot = new THREE.Group(), base = new THREE.Group();
+          base.matrix.copy(m); base.matrixAutoUpdate=false;
+          const part = new THREE.Mesh(p.geo,p.mat);
+          pivot.position.y=pivots[track]; part.position.y=-pivot.position.y;
+          pivot.add(part); base.add(pivot); group.add(base); orbit.push({pivot,track});
+        } else if (lit) fixed.addGeo(p.geo,p.mat,m,chunk);
+        else fixed.addGeo(flatGeo(p),flatMat,m,chunk);
+      }
+      return;
+    }
     const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; }
     for (const p of e.parts) { const tint = tints?.[baseName(p.mat.name)]; if (p.mat.map) fixed.addGeo(p.geo, tint != null ? tinted(p.mat, tint) : p.mat, m, chunk); else fixed.addGeo(flatGeo(p, tint), flatMat, m, chunk); }
   };
@@ -440,7 +440,7 @@ export function buildHub(L, scene) {
     const c = Math.cos(rot), s = Math.sin(rot), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     for (const [lx, lz, ry] of [[-0.7, 0.85, Math.PI], [0.6, 0.85, Math.PI], [0.1, -0.85, 0]]) { const [px, pz] = at(lx, lz); put('Chair_1', px, 0, pz, rot + ry + (r() - 0.5) * 0.5); }
     { const [px, pz] = at(-0.8, 0); put('BookStack_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.9, 0.1); put('CandleStickTriple_hub', px, 0.81, pz, rot); for (const k of [-1, 0, 1]) candle(px + k * 0.15 * c, 1.33, pz - k * 0.15 * s); }
-    { const [px, pz] = at(0.1, 0); put(r() < 0.5 ? 'MD_BookOpen' : 'BookGroupSmall_1', px, 0.81, pz, rot + 1.4, r() < 0.5 ? 0.34 : 1); } { const [px, pz] = at(-0.3, -0.25); put('Scroll_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.5, -0.2); put('Mug', px, 0.81, pz, r() * 6); }
+    { const [px, pz] = at(0.1, 0); const open = r() < .5, size = r() < .5 ? .34 : 1; put(open ? 'MD_BookOpen' : 'BookGroupSmall_1', px, .814, pz, rot + 1.4, open ? Math.min(size,.41) : size); } { const [px, pz] = at(-0.3, -0.25); put('Scroll_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.5, -0.2); put('Mug', px, 0.81, pz, r() * 6); }
   }
   // ---- Eingang im Süden: Läufer, Pflanzen, Banner
   rug(['#2a3a5a', '#1a2238', '#c9a240', '#5a6a9a'], 2.0, 3.6, 0, 9.2, 0, 5);
@@ -520,7 +520,7 @@ export function buildHub(L, scene) {
   { const sx = SHOP.x1, wx = SHOP.x0, ch = 's';
     // Theke mit Auslage, dahinter der Händler
     put('Workbench', CX, 0, -1.02, Math.PI / 2, 1, ch); put('Workbench', CX, 0, 1.02, Math.PI / 2, 1, ch);
-    put('ShelfSmallBottles', CX - 0.05, 0.9, -1.5, -Math.PI / 2, 1, ch); put('Scroll_1', CX - 0.1, 0.9, -0.2, 0.5, 1, ch); put('Scroll_2', CX + 0.1, 0.9, 0.2, 2, 1, ch); put('Potion_1', CX - 0.2, 0.9, 0.75, 0, 1, ch); put('Potion_2', CX + 0.05, 0.9, 1.05, 0, 1, ch); put('Potion_4', CX - 0.15, 0.9, 1.45, 0, 1, ch);
+    put('ShelfSmallBottles', CX - 0.05, 0.9, -1.5, -Math.PI / 2, 1, ch); put('Scroll_1', CX - 0.1, 0.9, -0.2, 0.5, 1, ch); put('Scroll_2', CX + 0.1, 0.9, 0.2, 2, 1, ch); put('Potion_1', CX - 0.2, 0.9, 0.75, -Math.PI / 2, 1, ch); put('Potion_2', CX + 0.05, 0.9, 1.05, -Math.PI / 2, 1, ch); put('Potion_4', CX - 0.15, 0.9, 1.45, -Math.PI / 2, 1, ch);
     put('CoinPile', CX + 0.1, 0.9, -0.65, 0, 1, ch); put('Chalice', CX - 0.1, 0.9, 1.8, 0, 1, ch); put('BookStack_1', CX + 0.1, 0.9, -1.0, 1, 1, ch); put('CandleStick', CX - 0.15, 0.9, -0.55, 0, 1, ch); candle(CX - 0.2, 1.13, -0.55, true);
     // Ostwand: zwei Regale, links und rechts Fenster mit Nachtblick und Vorhängen
     shelf(sx - 0.3, 0, -0.75, -Math.PI / 2, true, ch); shelf(sx - 0.3, 0, 0.75, -Math.PI / 2, true, ch);
@@ -571,6 +571,12 @@ export function buildHub(L, scene) {
       fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float w = sin(vU.y * 9.0 + t * 0.7) * 0.5 + sin((vU.x + vU.y) * 14.0 - t) * 0.5; vec3 c = mix(vec3(0.16,0.22,0.36), vec3(0.42,0.55,0.75), vU.y * 0.7 + w * 0.08); gl_FragColor = vec4(c, 1.0); }' }));
     glassM.position.set(0, 1.55, 0.045); mirror.add(glassM); mirror.userData.glass = glassM; }
 
+  { const [x,z] = pol(10.5,-Math.PI/2+.2);
+    put('Armillar',x-.271,GY+.57,z-.142,0,.62,'g');
+  }
+  put('Feder',-14.27,.815,-4.41,0,.78,'r');
+  put('Sanduhr',-15.15,.815,-4.06,0,.72,'r');
+  for (const p of lib.SH_MD_BookOpen.parts) p.mat.side = THREE.DoubleSide;
   const chunks = fixed.build(group);
   void chunks;
 
@@ -606,7 +612,7 @@ export function buildHub(L, scene) {
   const wispPts = new THREE.Points(wg, new THREE.PointsMaterial({ map: GLOW, vertexColors: true, size: 0.75, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts);
   // schwebende Bücher
   const floaters = [];
-  for (let i = 0; i < 5; i++) { const b = instantiate('MD_BookOpen'); b.scale.setScalar(0.3); const f = { o: b, r: 3.6 + r() * 2.4, y: 4.4 + r() * 2.2, a: i / 5 * 6.28 + r(), sp: 0.05 + r() * 0.05, ph: r() * 6 }; group.add(b); floaters.push(f); }
+  for (let i = 0; i < 5; i++) { const b = instantiate('SH_MD_BookOpen'); b.scale.setScalar(0.3); const f = { o: b, r: 3.6 + r() * 2.4, y: 4.4 + r() * 2.2, a: i / 5 * 6.28 + r(), sp: 0.05 + r() * 0.05, ph: r() * 6 }; group.add(b); floaters.push(f); }
   // Kerzen: Wachsstumpf (wo das Modell keinen hat), eine kleine flackernde Flamme und ein zarter Lichthof.
   // Vorher verdeckte ein großer Leuchtpunkt die Kerze ganz – man sah nur schwebende Kugeln.
   { const wax = new THREE.MeshLambertMaterial({ color: 0xf2e2ba, emissive: 0x3a2c14 }), wg = new THREE.CylinderGeometry(0.02, 0.023, 0.13, 7).translate(0, -0.09, 0);
@@ -629,20 +635,20 @@ export function buildHub(L, scene) {
 
   // ================================================================ Globus
   const globe = new THREE.Group(); group.add(globe);
-  { const base = instantiate('D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
+  { const base = instantiate('SH_D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
   const GYC = 2.7, GRAD = 1.28;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(GRAD, 48, 28), new THREE.MeshLambertMaterial({ map: globeMap(77), emissive: 0x223344, emissiveIntensity: 0.5 }));
+  const compass = instantiate('SH_Globus'); compass.position.y = GYC; globe.add(compass);
+  const ball = compass.children.find(m => m.material.name === 'SH_Weltkarte');
+  const map = ball.material.map;
+  ball.material = new THREE.MeshPhongMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.38, shininess: 31, specular: 0x1b2533 });
+  for (const mesh of compass.children) if (mesh !== ball) mesh.material.side = THREE.DoubleSide;
   const tilt = new THREE.Group(); tilt.position.y = GYC; tilt.rotation.z = 0.41; globe.add(tilt); tilt.add(ball);
-  { const m1 = new THREE.Mesh(new THREE.TorusGeometry(GRAD + 0.09, 0.035, 6, 48), gold); tilt.add(m1);
-    const m2 = new THREE.Mesh(new THREE.TorusGeometry(GRAD + 0.16, 0.03, 6, 48).rotateX(Math.PI / 2), gold); m2.position.y = GYC; globe.add(m2);
-    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, GRAD * 2 + 0.5, 6), gold); tilt.add(ax);
-    for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.55, 6), gold); arm.position.set(s * (GRAD + 0.16), GYC - 0.77, 0); globe.add(arm); } }
   const markers = LEVELS.map(l => {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd870, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
     const c = Math.cos(l.lat); m.position.set(Math.cos(l.lon) * c, Math.sin(l.lat), -Math.sin(l.lon) * c).multiplyScalar(GRAD + 0.03); m.scale.setScalar(0.3); ball.add(m); return m;
   });
   const globeGlow = new THREE.PointLight(0x9ad0ff, 5, 9, 1.2); globeGlow.position.set(0, GYC, 0); group.add(globeGlow);
-  let selLevel = 0, spin = 0, spinTarget = null;
+  let selLevel = 0, spin = -2.08, spinTarget = null;
   // ---- Der Globus lebt: ziehende Wolken, leuchtende Lufthülle, funkelnde Lichter der Städte, ein kleiner Mond,
   // dazu Luftschiffe und Drachen, die ihn umkreisen
   const globeT = { value: 0 };
@@ -650,7 +656,7 @@ export function buildHub(L, scene) {
     vertexShader: 'varying vec3 vO; varying vec3 vN; varying vec3 vV; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform float t; varying vec3 vO; varying vec3 vN; varying vec3 vV; ${NOISE}
       void main(){ vec3 o = normalize(vO); float c = fbm(o * 3.2 + vec3(t * 0.02, 0.0, t * 0.013)) * 0.7 + fbm(o * 8.0 - vec3(0.0, t * 0.01, t * 0.02)) * 0.3; float a = smoothstep(0.5, 0.72, c) * (1.0 - smoothstep(0.75, 1.0, abs(o.y)) * 0.4);
-        float l = 0.75 + 0.25 * max(0.0, dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(1.0, 0.99, 0.96) * l, a * 0.8); }` }));
+        float l = 0.75 + 0.25 * max(0.0, dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(1.0, 0.99, 0.96) * l, a * 0.23); }` }));
   tilt.add(clouds);
   const air = new THREE.Mesh(new THREE.SphereGeometry(GRAD * 1.1, 40, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, uniforms: { t: globeT },
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -713,8 +719,12 @@ export function buildHub(L, scene) {
     setLevel(i) { selLevel = i; const l = LEVELS[i]; spinTarget = -l.lon - Math.PI / 2 + 0.3; },
     update(dt, t, camPos, fx) {
       if (spinTarget != null) { let d = spinTarget - spin; d = Math.atan2(Math.sin(d), Math.cos(d)); spin += d * Math.min(1, dt * 2.2); } else spin += dt * 0.12;
+      for (const {pivot,track} of orbit) {
+        if (track==='Blaetter') pivot.rotation.z=.038*Math.sin(t*Math.PI/2);
+        else pivot.rotation.y=t*Math.PI*(track==='Ekliptik'||track==='Zeit' ? .25 : .5);
+      }
       ball.rotation.y = spin; animGlobe(t);
-      markers.forEach((m, i) => { const on = i === selLevel; m.material.color.set(on ? 0xffe890 : 0x8a7a5a); m.scale.setScalar(on ? 0.42 + Math.sin(t * 4) * 0.07 : 0.22); });
+      markers.forEach((m, i) => { const on = i === selLevel; m.material.color.set(on ? 0xffe890 : 0x8a7a5a); m.material.opacity = on ? 0.68 : 0.52; m.scale.setScalar(on ? 0.42 + Math.sin(t * 4) * 0.07 : 0.22); });
       globeGlow.intensity = 5 + Math.sin(t * 1.3) * 0.8;
       // Feuer flackert (Kamine stärker als die Leuchter)
       const fl = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 5.3) * 0.05;

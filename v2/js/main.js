@@ -48,8 +48,8 @@ setLoad('Lade Welt und Kreaturen …');
 // Kreaturen der Ebene 1: Schlüssel in der Simulation -> Modelldatei
 const CREATURE_FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };
 const CREATURES = Object.keys(CREATURE_FILES);
-let loaded = 0; const total = 5 + CREATURES.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/windhain.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${CREATURE_FILES[k]}.glb`).then(tick))]);
+let loaded = 0; const total = 6 + CREATURES.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
+await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/windhain.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${CREATURE_FILES[k]}.glb`).then(tick))]);
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 

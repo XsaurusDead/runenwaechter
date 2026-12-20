@@ -106,3 +106,7 @@ Shader; ein eigenes Kit gibt es nicht.
 
 `v2/assets/windhain.glb`, `v2/js/windhain.js`, `v2/assets/erzlicht.glb` und `v2/assets/erzlicht/EL_*.glb`
 (Modellpakete für Ebene 1 und 2 samt Einbau-Patches): vom Projektinhaber bereitgestellt.
+
+## Sternhof
+
+`v2/assets/sternhof.glb` (Modellpaket für das Magierschloss samt Einbau-Patch): vom Projektinhaber bereitgestellt.
