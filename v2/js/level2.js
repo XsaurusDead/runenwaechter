@@ -164,7 +164,7 @@ export const script2 = {
 };
 
 // ---------------------------------------------------------------- Anbindung
-export const meta = { id: 2, ambient: 'mine' };
+export const meta = { id: 2, ambient: 'mine', fixed: true };
 
 export function register() {
   registerEnemies({

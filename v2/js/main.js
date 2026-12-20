@@ -18,6 +18,7 @@ import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure } from './mages.js';
 import { profile, saveProfile, resetProfile, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel } from './progress.js';
 import { initAudio, sfx, setAmbient } from './audio.js';
+import { setMusic, unlockMusic } from './music.js';
 import { RUNES } from './runes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,10 +59,17 @@ renderer.xr.setFoveation(1);
 if (Q < 1) renderer.xr.setFramebufferScaleFactor(Q < 0.7 ? 0.85 : 0.95);
 // Ebenen: Nummer -> { layout, world }. Gebaut wird beim ersten Betreten; Ebene 1 sofort (Hintergrund des Startmenüs).
 const WORLDS = {}, levelLoads = {};
-function buildLevel(id) { if (!WORLDS[id]) { const w = LEVEL_MODS[id].build(scene, Q); w.world.group.visible = false; WORLDS[id] = w; } return WORLDS[id]; }
+// Ebenen mit Zufallskarte werden für jeden Run mit einem neuen Seed gebaut (die alte Welt wird freigegeben); feste Ebenen nur einmal.
+const newSeed = () => 1 + Math.floor(Math.random() * 2147483000);
+function buildLevel(id, seed) {
+  const cur = WORLDS[id], fixed = !!LEVEL_MODS[id].meta.fixed;
+  if (cur && (fixed || seed == null || cur.seed === seed)) return cur;
+  if (cur) { const vis = cur.world.group.visible; cur.world.dispose?.(); scene.remove(cur.world.group); WORLDS[id] = null; if (vis) { /* wird gleich ersetzt */ } }
+  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
+}
 const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature }));
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
-const { layout, world } = buildLevel(1); world.group.visible = true;
+buildLevel(1, newSeed()).world.group.visible = true;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
@@ -75,12 +83,12 @@ const rig = new Rig(renderer, scene, camera);
 const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
 const me = { id: 'p0', slot: 0, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1 };
 const G = {
-  scene, rig, fx, texts, beams, layout, world, camera,
+  scene, rig, fx, texts, beams, layout: WORLDS[1].layout, world: WORLDS[1].world, camera,
   state: 'menu', paused: false, char: CHARACTERS[0], slots: [null, null, null, null], cds: {}, sim: null, view: null, key: false, coins: 0, listOpen: false, diff: DIFFS[0], level: LEVELS[0],
 };
 // Mehrspieler: Der Host rechnet die Welt und verteilt Ereignisse und Schnappschüsse, alle anderen zeigen sie an.
 const net = new Net();
-const MP = { role: 'offline', remotes: new Map(), poses: [], roster: {}, h: null, runId: 0, myRun: null, carry: false, casts: 0, sendT: 0, log: [] };
+const MP = { role: 'offline', remotes: new Map(), poses: [], roster: {}, h: null, seed: 0, runId: 0, myRun: null, carry: false, casts: 0, sendT: 0, log: [] };
 const online = () => MP.role !== 'offline';
 const io = {
   emit: (ev) => { handleEvent(ev); if (MP.role !== 'host') return; if (ev.t === 'obj' || ev.t === 'boss') MP.log.push(ev); for (const r of MP.remotes.values()) if (r.inGame) net.sendTo(r.peer, { t: 'ev', e: ev }); },
@@ -148,9 +156,11 @@ function handleEvent(ev) {
       else if (ev.k === 'schluessel') { G.key = true; sfx('rune'); }
       else if (ev.k === 'rolle') { if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
+    case 'tp': rig.teleport(ev.x, ev.z, ev.yaw ?? rig.dolly.rotation.y, G.layout, ev.y); break; // die Ebene setzt den Spieler um (z. B. nach einem Sturz)
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
     case 'ann': announce(ev.l, ev.d); break;
     case 'done': endRun(ev); break;
+    case 'boss': setMusic(ev.st === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id, { restart: ev.st === 'fight' }); G.view?.handle(ev); break; // Boss-Musik erst, wenn der Boss angreift
     default: G.view?.handle(ev);
   }
 }
@@ -205,7 +215,8 @@ function updateHud(dt) {
     const p = bracerPanel.mesh.getWorldPosition(V()), h = rig.headPos(), to = p.clone().sub(h), d = to.length();
     const look = camera.getWorldDirection(V()).dot(to.normalize());
     const n = V(0, 0, 1).applyQuaternion(bracerPanel.mesh.getWorldQuaternion(new THREE.Quaternion())), facing = -n.dot(to);
-    const want = look > 0.86 && facing > 0.25 && d < 0.9 ? 1 : 0;
+    // Nur wenn man hinsieht UND den linken Abzug hält (sonst bleibt die Hand frei von Anzeigen)
+    const want = leftHeld && look > 0.8 && facing > 0.15 && d < 0.95 ? 1 : 0;
     bracerPanel.mesh.material.opacity += (want - bracerPanel.mesh.material.opacity) * Math.min(1, dt * 10);
   } else bracerPanel.mesh.material.opacity = 1;
   if (G.listOpen) {
@@ -284,17 +295,18 @@ rig.on.trigger = (down) => {
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
 };
-rig.on.triggerL = (down) => { if (menu.open && down) menu.choose(); };
+let leftHeld = false; // linker Abzug gehalten: zeigt die Balken an der Armschiene
+rig.on.triggerL = (down) => { leftHeld = down; if (menu.open && down) menu.choose(); };
 rig.on.list = toggleList;
 rig.on.menu = () => {
   if (G.state !== 'play' && G.state !== 'hub') return;
-  if (menu.open && G.paused) { menu.hide(); G.paused = false; return; }
+  if (menu.open && G.paused) { menu.hide(); G.paused = false; resumeMusic(); return; }
   if (menu.open || fadeDir !== 0) return;
-  G.paused = true;
+  G.paused = true; if (!online()) setMusic('pause');
   const leave = { key: '9', label: 'Lobby verlassen', fn: () => { G.paused = false; leaveLobby('Du hast die Lobby verlassen.'); } };
   if (G.state === 'play') openMenu({ title: online() ? 'Menü' : 'Pause', lines: [{ t: online() ? 'Im Mehrspieler läuft das Spiel weiter.' : 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }],
-    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
-  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
+    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
+  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
 };
 rig.on.key = (code, key) => {
   if (menu.open) { const o = menu.spec.options.findIndex(o => o.key === key); if (o >= 0) menu.choose(o); return; }
@@ -426,7 +438,7 @@ function updateAvatars(dt) {
     a.fig.root.visible = a.orb.visible = show; if (!show) { a.x = x; a.z = z; continue; }
     const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
     a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += dy * k;
-    a.fig.root.position.set(a.x, G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
+    a.fig.root.position.set(a.x, G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
     a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
     if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
     a.fig.update(dt, moved > 0.04);
@@ -443,7 +455,7 @@ function mpUpdate(dt) {
     if (MP.role === 'client') net.send({ t: 'pose', p: myPose() });
     else if (MP.remotes.size) {
       const pl = [myPose(), ...[...MP.remotes.values()].map(r => r.pose).filter(Boolean)];
-      const h = [myPhase(), G.level?.id || 1, Math.max(0, DIFFS.indexOf(G.diff)), MP.runId, MP.carry ? 1 : 0, G.state === 'end' ? 1 : 0, FOG_START];
+      const h = [myPhase(), G.level?.id || 1, Math.max(0, DIFFS.indexOf(G.diff)), MP.runId, MP.carry ? 1 : 0, G.state === 'end' ? 1 : 0, FOG_START, MP.seed];
       const snap = G.sim && (G.state === 'play' || G.state === 'end') ? G.sim.snapshot() : null;
       for (const r of MP.remotes.values()) net.sendTo(r.peer, { t: 'snap', pl, h, s: r.inGame ? snap : null });
     }
@@ -463,7 +475,7 @@ function mpUpdate(dt) {
   // Mitspieler: dem Host folgen (Schloss oder Ebene). Gleicht sich laufend ab, damit niemand zurückbleibt.
   if (MP.role === 'client' && MP.h && fadeDir <= 0 && (G.state === 'hub' || G.state === 'play' || G.state === 'end')) {
     const [ph, lv, di, run, carry] = MP.h;
-    if (ph === 1 && MP.myRun !== run) { const lvl = LEVELS.find(l => l.id === lv), keep = !!carry && G.state !== 'hub'; MP.myRun = run; if (lvl) transition(() => beginLevel(lvl, DIFFS[di] || DIFFS[0], keep)); }
+    if (ph === 1 && MP.myRun !== run) { const lvl = LEVELS.find(l => l.id === lv), keep = !!carry && G.state !== 'hub'; MP.myRun = run; const seed = MP.h[7]; if (lvl) transition(() => beginLevel(lvl, DIFFS[di] || DIFFS[0], keep, seed)); }
     else if (ph === 0 && G.state !== 'hub') transition(() => enterHub());
   }
 }
@@ -484,7 +496,7 @@ function update(dt) {
   if (G.state === 'menu') {
     // Kamerafahrt über die Wiese als Hintergrund
     const a = time * 0.04; rig.dolly.rotation.set(0, a + Math.PI, 0);
-    const x = Math.sin(a) * 30, z = 45 + Math.cos(a) * 26; rig.dolly.position.set(x, layout.heightAt(x, z) + 2.5, z);
+    const x = Math.sin(a) * 30, z = 45 + Math.cos(a) * 26; rig.dolly.position.set(x, WORLDS[1].layout.heightAt(x, z) + 2.5, z);
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
     rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
@@ -538,10 +550,11 @@ function update(dt) {
 
 // ================================================================ Schloss betreten, Run starten und beenden
 function resetPlayer() { Object.assign(LP, { hp: 100, mana: 100, stamina: 100, potions: 1, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
+const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
 function clearRun() { G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = false; caster.reset(); }
 
 function enterHub(mode) {
-  initAudio(); setAmbient('kristall');
+  initAudio(); setAmbient('kristall'); unlockMusic(); setMusic('hub');
   clearRun(); resetPlayer(); setWorld('hub'); G.state = 'hub'; announcer.mesh.visible = false; annT = 0;
   if (mode === 'vr') rig.setVR(); else if (mode === 'desk') { rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); }
   MP.myRun = null;
@@ -559,17 +572,20 @@ function startRun(li, di) {
   transition(() => beginLevel(lvl, DIFFS[di], false));
 }
 // Ebene laden (falls nötig), bauen und betreten. carry = true: Zauber, Tränke und Leben aus der vorigen Ebene mitnehmen
-async function beginLevel(lvl, diff, carry) {
+// seed: Karte der Ebene (nur Mitspieler bekommen ihn vom Host; der Host würfelt für jede Ebene neu)
+async function beginLevel(lvl, diff, carry, seed) {
   const slots = carry ? G.slots : null;
   announce([{ t: `${lvl.name} …`, c: '#d8cce8' }], 60);
   // Laden mit Zeitgrenze: schlägt es fehl, geht es zurück ins Schloss statt im Schwarzen zu hängen
   try { await Promise.race([loadLevel(lvl.id), new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), 60000))]); }
   catch (e) { levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
-  if (MP.role === 'host') { MP.runId++; MP.carry = !!carry; MP.log = []; }
+  if (MP.role !== 'client') seed = newSeed();
+  if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log = []; }
   clearRun();
   if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer();
   hudSig = ''; held = null;
-  setWorld(lvl.id); setAmbient(LEVEL_MODS[lvl.id].meta.ambient);
+  buildLevel(lvl.id, seed);
+  setWorld(lvl.id); setAmbient(LEVEL_MODS[lvl.id].meta.ambient); setMusic('stage' + lvl.id, { restart: true });
   const { layout: L, world: W } = WORLDS[lvl.id]; W.reset?.();
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
@@ -587,7 +603,7 @@ async function beginLevel(lvl, diff, carry) {
 }
 
 function endRun(ev, silent = false) {
-  G.state = 'end'; casting.cancel();
+  G.state = 'end'; casting.cancel(); if (!silent) setMusic('ende', { restart: true });
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
   recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run
@@ -613,7 +629,7 @@ function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ 
 
 function backToMenu() {
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
-  clearRun(); G.state = 'menu'; setWorld(1); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
+  clearRun(); G.state = 'menu'; setWorld(1); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu();
 }
@@ -637,6 +653,8 @@ for (const b of document.querySelectorAll('#quality button')) {
   b.classList.toggle('sel', b.dataset.q === quality);
   b.addEventListener('click', () => { try { localStorage.setItem('runenwaechter2.grafik', b.dataset.q); } catch (e) { /* egal */ } location.reload(); });
 }
+setMusic('menu');
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { initAudio(); unlockMusic(); }, { once: true });
 $('mphost').addEventListener('click', hostLobby);
 $('mpjoin').addEventListener('click', joinLobby);
 $('vr').addEventListener('click', enterVR);
@@ -653,4 +671,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { MP, net, avatars, G, LP, me, rig, layout, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return WORLDS[1].layout; }, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

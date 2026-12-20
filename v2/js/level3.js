@@ -183,7 +183,7 @@ const script3 = {
 };
 
 // ================================================================ Anbindung
-export const meta = { id: 3, ambient: 'lava' };
+export const meta = { fixed: true, id: 3, ambient: 'lava' };
 
 export function register() {
   registerEnemies({

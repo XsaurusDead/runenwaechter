@@ -1,7 +1,7 @@
 // Darstellung der Simulation: animierte Kreaturen, Geschosse, Beute, Truhen, Zonen, Effekte.
 import * as THREE from 'three';
 import { GLOW, makeTextSprite } from './fx.js';
-import { spawnCreature, instantiate } from './assets.js';
+import { spawnCreature, instantiate, lib } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { RARITY, ELEMENT, SPELLS } from './spells.js';
@@ -59,6 +59,16 @@ function dissolvable(m, geo) {
   m.customProgramCacheKey = () => 'aufloesen';
 }
 
+// Truhen bekommen die Holztextur des Dorf-Pakets (die Modelle bringen dafür passende Koordinaten mit)
+let chestWoodDone = false;
+function chestWood() {
+  if (chestWoodDone) return; chestWoodDone = true;
+  let wood = null; for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === 'MI_WoodTrim') wood = p.mat;
+  if (!wood) return; const m = wood.clone(); m.color.set(0xd8b890); m.name = 'Truhe_Holz_Textur';
+  m.side = THREE.DoubleSide; m.userData.shared = true;
+  for (const k of ['Truhe_Korpus', 'Truhe_Deckel']) for (const p of lib[k]?.parts || []) { if (p.mat.name === 'Truhe_Holz') p.mat = m; else { p.mat.side = THREE.DoubleSide; if (p.mat.name === 'Truhe_Gold') { p.mat.color.set(0xf0b030); p.mat.emissive.set(0x6a4208); p.mat.emissiveIntensity = 1; } } }
+}
+
 // Ebenen melden das Aussehen eigener Gegner, Geschosse und Effekte an (siehe levels.js)
 const FX_EXT = {};
 export function registerLooks(defs) { Object.assign(LOOK, defs); }
@@ -80,14 +90,15 @@ export class View {
 
   buildChests() {
     this.chests = {};
+    chestWood();
     const H = this.L.heightAt;
     for (const c of [...(this.L.chests || []), this.L.bossChest].filter(Boolean)) {
       const g = new THREE.Group(); g.position.set(c.x, c.y ?? H(c.x, c.z), c.z); g.rotation.y = c.rot;
-      const shut = instantiate('Truhe_Zu'), open = instantiate('Truhe_Offen'); open.visible = false; g.add(shut, open);
+      const body = instantiate('Truhe_Korpus'), lid = instantiate('Truhe_Deckel'); lid.position.set(0, 0.4, -0.28); g.add(body, lid); g.scale.setScalar(1.08);
       const boss = c.id === this.L.bossChest?.id;
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
-      this.chests[c.id] = { g, shut, open, gl, opened: false, locked: boss };
+      this.chests[c.id] = { g, lid, gl, opened: false, locked: boss, openT: -1 };
     }
   }
 
@@ -249,7 +260,7 @@ export class View {
       case 'zn': this.addZone(ev); break;
       case 'zx': { const z = this.zones.find(q => q.id === ev.id); if (z) z.t = 0; break; }
       case 'obj':
-        if (ev.k === 'chest') { const c = this.chests[ev.id]; if (c && !c.opened) { c.opened = true; c.shut.visible = false; c.open.visible = true; c.gl.visible = false; sfx('chest'); fx.emit(c.g.position.clone().add(V(0, 0.7, 0)), 50, 0xffd060, { speed: 3, life: 1, gravity: 2 }); } }
+        if (ev.k === 'chest') { const c = this.chests[ev.id]; if (c && !c.opened) { c.opened = true; c.openT = 0; c.gl.visible = false; sfx('chest'); fx.emit(c.g.position.clone().add(V(0, 0.45, 0)), 26, 0xffffff, { speed: 2.2, life: 0.35, drag: 3 }); } }
         else if (ev.k === 'unlock') { const c = this.chests[ev.id]; if (c) { c.locked = false; c.gl.material.color.set(0xffd060); } }
         else { this.world.onObj?.(ev); if (ev.k === 'gate') { this.world.setGateOpen?.(true); sfx('portal'); } }
         break;
@@ -410,7 +421,15 @@ export class View {
       if (b.t <= 0) this.scene.remove(b.mesh);
     }
     this.buffs = this.buffs.filter(b => b.t > 0);
-    for (const c of Object.values(this.chests)) if (!c.opened) c.gl.material.opacity = 0.5 + Math.sin(this.time * 3) * 0.2;
+    for (const c of Object.values(this.chests)) {
+      if (!c.opened) { c.gl.material.opacity = 0.5 + Math.sin(this.time * 3) * 0.2; continue; }
+      if (c.openT < 0 || c.openT > 1.4) continue;
+      // Deckel klappt mit Schwung auf (leichtes Überschwingen), danach sprüht Gold heraus
+      const t0 = c.openT; c.openT += dt; const x = Math.min(1, c.openT / 0.5), back = 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+      c.lid.rotation.x = -1.95 * back;
+      c.g.scale.setScalar(1.08 * (1 + Math.sin(Math.min(1, c.openT / 0.25) * Math.PI) * 0.06));
+      if (t0 < 0.22 && c.openT >= 0.22) { fx.emit(c.g.position.clone().add(V(0, 0.5, 0)), 60, 0xffd060, { speed: 3.4, life: 1.0, gravity: 3.5, spread: 0.6, dir: V(0, 1, 0) }); this.ctx.flash?.(c.g.position.clone().add(V(0, 0.8, 0)), 0xffd060, 0.18); }
+    }
   }
 
   bossInfo() { if (this.bossId == null) return null; const v = this.enemies.get(this.bossId); return v && !v.dead ? { name: v.def.name, hp: v.hp } : null; }

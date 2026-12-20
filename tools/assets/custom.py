@@ -263,6 +263,80 @@ for o in bpy.data.objects:
     if o.type == 'MESH':
         for p in o.data.polygons:
             pass
+
+# ---------------------------------------------------------------- Schatztruhe mit eigenem Deckel (klappt im Spiel auf)
+# Blender: x = Breite, y = Tiefe (Vorderseite bei -y), z = hoch. Der Deckel hat seinen Ursprung am Scharnier.
+def chest():
+    W, D, H, T = 0.45, 0.28, 0.40, 0.028      # halbe Breite, halbe Tiefe, Höhe des Korpus, Wandstärke
+    def mats():
+        return [mat('Truhe_Holz', hexc(0x7a4a26), rough=0.85), mat('Truhe_Eisen', hexc(0x2e2e36), rough=0.45, metal=0.85),
+                mat('Truhe_Gold', hexc(0xffc83a), emission=hexc(0xffb020), strength=1.4, rough=0.3, metal=0.9), mat('Truhe_Innen', hexc(0x3a2414), rough=0.95)]
+    def quad(bm, uvl, pts, mi, grain=None):
+        vs = [bm.verts.new(p) for p in pts]; f = bm.faces.new(vs); f.material_index = mi
+        if grain is not None:   # Holzmaserung: u läuft die lange Kante entlang, v füllt einen Streifen der Holztextur
+            a, b, c, d = [Vector(p) for p in pts]; lu = (b - a).length; r0 = grain
+            for loop, (u, v) in zip(f.loops, ((r0, 0.04), (r0 + lu * 0.9, 0.04), (r0 + lu * 0.9, 0.26), (r0, 0.26))): loop[uvl].uv = (u, v)
+        return f
+    def boxq(bm, uvl, x0, x1, y0, y1, z0, z1, mi, grain=None):
+        g = (lambda: None) if grain is None else None
+        n = 0
+        for pts in (((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)), ((x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)),
+                    ((x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)), ((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)),
+                    ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)), ((x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0))):
+            quad(bm, uvl, pts, mi, None if grain is None else grain + n * 0.37); n += 1
+    # ---- Korpus: Bretterwände (je drei Bretter mit Fuge), Boden, Innenraum, Eisenbänder, Füße, Schlossblech
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
+    z0 = 0.05
+    for k in range(3):   # drei Bretter übereinander, leicht versetzt
+        a, b = z0 + k * (H - z0) / 3 + 0.004, z0 + (k + 1) * (H - z0) / 3 - 0.004; o = 0.004 * (k % 2)
+        boxq(bm, uvl, -W - o, W + o, -D - o, -D + T, a, b, 0, 0.1 + k * 0.3)       # vorn
+        boxq(bm, uvl, -W - o, W + o, D - T, D + o, a, b, 0, 0.5 + k * 0.3)         # hinten
+        boxq(bm, uvl, -W - o, -W + T, -D + T, D - T, a, b, 0, 0.2 + k * 0.3)       # links
+        boxq(bm, uvl, W - T, W + o, -D + T, D - T, a, b, 0, 0.7 + k * 0.3)         # rechts
+    boxq(bm, uvl, -W, W, -D, D, z0 - 0.02, z0 + 0.012, 0, 0.9)                     # Boden
+    quad(bm, uvl, ((-W + T, -D + T, z0 + 0.013), (W - T, -D + T, z0 + 0.013), (W - T, D - T, z0 + 0.013), (-W + T, D - T, z0 + 0.013)), 3)
+    for sx in (-1, 1):
+        for sy in (-1, 1): boxq(bm, uvl, sx * W - 0.05 * (sx > 0) - 0.0, sx * W + 0.05 * (sx < 0), sy * D - 0.05 * (sy > 0), sy * D + 0.05 * (sy < 0), 0.0, z0 - 0.02, 1)
+    for x in (-0.27, 0.27):   # Eisenbänder um den Korpus
+        boxq(bm, uvl, x - 0.03, x + 0.03, -D - 0.012, -D, z0, H, 1); boxq(bm, uvl, x - 0.03, x + 0.03, D, D + 0.012, z0, H, 1)
+        for z in (0.12, 0.22, 0.32): boxq(bm, uvl, x - 0.012, x + 0.012, -D - 0.022, -D - 0.012, z - 0.012, z + 0.012, 2)   # Nieten
+    for sx in (-1, 1):        # Eckbeschläge
+        boxq(bm, uvl, sx * W - 0.012 * (sx < 0) - 0.07 * (sx > 0), sx * W + 0.012 * (sx > 0) + 0.07 * (sx < 0), -D - 0.012, -D, H - 0.09, H, 1)
+        boxq(bm, uvl, sx * W - 0.012 * (sx < 0), sx * W + 0.012 * (sx > 0), -D - 0.012, -D + 0.07, H - 0.09, H, 1)
+    boxq(bm, uvl, -0.07, 0.07, -D - 0.02, -D, H - 0.16, H - 0.02, 1)                # Schlossblech
+    boxq(bm, uvl, -0.018, 0.018, -D - 0.028, -D - 0.02, H - 0.12, H - 0.07, 2)      # Schlüsselloch (golden)
+    # Goldschatz im Inneren: flacher Hügel und ein paar Münzen
+    n0 = len(bm.verts)
+    lathe(bm, [(0.0, 0.30), (0.12, 0.285), (0.24, 0.24), (0.33, 0.16), (0.36, 0.08)], 12, 2, close_top=False, close_bottom=False)
+    bm.verts.ensure_lookup_table()
+    for v in list(bm.verts)[n0:]: v.co.y *= 0.62; v.co.x *= 1.08   # Hügel an den Korpus anpassen
+    for (cx, cy, cz, tilt) in ((0.12, -0.06, 0.305, 0.3), (-0.15, 0.04, 0.29, -0.4), (0.02, 0.1, 0.31, 0.2), (-0.05, -0.1, 0.3, 0.5), (0.22, 0.08, 0.26, -0.2)):
+        ring = [Vector((cx + math.cos(2 * math.pi * i / 8) * 0.035, cy + math.sin(2 * math.pi * i / 8) * 0.035, cz + math.cos(2 * math.pi * i / 8) * 0.035 * math.sin(tilt))) for i in range(8)]
+        f = bm.faces.new([bm.verts.new(p) for p in ring]); f.material_index = 2
+    ob = finish('Truhe_Korpus', bm, mats())
+    # ---- Deckel: gewölbt aus Leisten, Stirnbretter, Bänder, Überfalle. Ursprung = Scharnier (hinten oben am Korpus)
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
+    N, R = 7, 0.20
+    def arc(i, r):   # Punkt des Bogens: y von -D (vorn) bis +D (hinten), z nach oben; relativ zum Scharnier bei (y = D, z = 0)
+        a = math.pi * i / N; return (-math.cos(a) * D - D, math.sin(a) * r)
+    for i in range(N):
+        (y0, za), (y1, zb) = arc(i, R), arc(i + 1, R); (y0i, zai), (y1i, zbi) = arc(i, R - T), arc(i + 1, R - T)
+        g = 0.15 + i * 0.41
+        quad(bm, uvl, ((-W - 0.006, y0, za + 0.004), (W + 0.006, y0, za + 0.004), (W + 0.006, y1, zb + 0.004), (-W - 0.006, y1, zb + 0.004)), 0, g)        # außen
+        quad(bm, uvl, ((-W + T, y1i, zbi), (W - T, y1i, zbi), (W - T, y0i, zai), (-W + T, y0i, zai)), 3)                                                    # innen
+        for sx in (-1, 1):   # Stirnseiten als Fächer
+            x = sx * (W + 0.006); pts = ((x, y0, za + 0.004), (x, y1, zb + 0.004), (x, -D, 0.0)) if sx < 0 else ((x, y1, zb + 0.004), (x, y0, za + 0.004), (x, -D, 0.0))
+            f = bm.faces.new([bm.verts.new(p) for p in pts]); f.material_index = 0
+            for loop, uv in zip(f.loops, ((0.1, 0.05), (0.3, 0.05), (0.2, 0.25))): loop[uvl].uv = uv
+        for x in (-0.27, 0.27):   # Bänder über den Deckel
+            quad(bm, uvl, ((x - 0.03, y0, za + 0.016), (x + 0.03, y0, za + 0.016), (x + 0.03, y1, zb + 0.016), (x - 0.03, y1, zb + 0.016)), 1)
+            for sx in (-1, 1): quad(bm, uvl, ((x + sx * 0.03, y0, za + 0.004), (x + sx * 0.03, y0, za + 0.016), (x + sx * 0.03, y1, zb + 0.016), (x + sx * 0.03, y1, zb + 0.004)) if sx > 0 else ((x + sx * 0.03, y0, za + 0.016), (x + sx * 0.03, y0, za + 0.004), (x + sx * 0.03, y1, zb + 0.004), (x + sx * 0.03, y1, zb + 0.016)), 1)
+    boxq(bm, uvl, -0.04, 0.04, -2 * D - 0.022, -2 * D - 0.004, -0.07, 0.05, 1)      # Überfalle vorn
+    boxq(bm, uvl, -0.022, 0.022, -2 * D - 0.03, -2 * D - 0.022, -0.05, -0.01, 2)
+    lid = finish('Truhe_Deckel', bm, mats())
+    lid.location = (0, D, H)
+chest()
+
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_apply=True, export_animations=False, export_materials='EXPORT', export_cameras=False, export_lights=False)
 import os
 print('DONE', OUT, os.path.getsize(OUT) // 1024, 'KB', [o.name for o in bpy.data.objects])

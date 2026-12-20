@@ -1,6 +1,7 @@
 // Ebene 1 – Offenes Grasland: Ablauf (Schlüssel-Boss im Lager, Tor bei der Turmruine) und Anbindung an das Spiel.
 import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
+import { disposeGroup } from './assets.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -64,8 +65,8 @@ export const script1 = {
 export const meta = { id: 1, ambient: 'wiese' };
 export function register() { /* Gegner und Aussehen der Ebene 1 stehen noch direkt in sim.js und view.js */ }
 export async function load() { /* Kit und Kreaturen der Ebene 1 lädt main.js schon beim Start (das Schloss nutzt dieselben Möbel) */ }
-export function build(scene, Q) {
-  const layout = makeLayout1();
+export function build(scene, Q, seed) {
+  const layout = makeLayout1(seed);
   layout.level = 1; layout.script = script1; layout.reward = 120;
   layout.keyHint = 'Das Dungeon-Tor liegt im Norden bei der Turmruine';
   layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 205, r1: 20 };
@@ -73,6 +74,7 @@ export function build(scene, Q) {
   layout.goal = (s) => s.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor im Norden (Turmruine)' : 'Ziel: Hol den Schlüssel vom Waldriesen im Lager im Nordosten (Rauchsäule)';
   const world = buildWorld1(layout, scene, Q); world.fog = scene.fog; world.background = scene.background;
   // Zurücksetzen für einen neuen Run
+  world.dispose = () => disposeGroup(world.group);
   world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; world.setGateOpen(false); };
   return { layout, world };
 }

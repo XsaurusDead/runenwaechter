@@ -235,6 +235,8 @@ export class Sim {
           if (Math.hypot(p.x - e.x, p.z - e.z) < hr && Math.abs(dy) < hr + (e.def.boss ? 1.4 : 0.35)) { this.projHit(p, e); if (p.dead) break; }
         }
         if (p.dead) continue;
+        for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(p.x - c.x, p.z - c.z) < 0.62 + p.def.r && Math.abs(p.y - ((c.y ?? this.H(c.x, c.z)) + 0.35)) < 0.8) { this.openChest(c, null, p.owner); this.projHit(p, null); break; }
+        if (p.dead) continue;
         for (const q of this.projectiles) if (!q.owner && !q.dead && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.5 + (p.pierce > 9 ? p.def.r : 0)) { q.dead = true; if (!(p.pierce > 9)) this.projHit(p, null); break; }
       } else if (!p.owner) {
         for (const pl of players) {
@@ -346,7 +348,7 @@ export class Sim {
   openChest(c, pl, by) {
     if (this.chests[c.id]) return;
     const locked = this.S.chestLocked?.(this, c); // Text, warum die Truhe noch zu ist
-    if (locked) { if (pl && (this.offer[pl.id + 'lock'] || 0) < this.time) { this.offer[pl.id + 'lock'] = this.time + 4; this.io.sendTo(pl.id, { t: 'hint', m: locked }); } return; }
+    if (locked) { const who = pl?.id || by; if (who && (this.offer[who + 'lock'] || 0) < this.time) { this.offer[who + 'lock'] = this.time + 4; this.io.sendTo(who, { t: 'hint', m: locked }); } return; }
     this.chests[c.id] = 1;
     this.io.emit({ t: 'obj', k: 'chest', id: c.id });
     const boss = c.id === this.L.bossChest?.id, y = 0.9;
@@ -415,8 +417,11 @@ export class Sim {
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
     this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
-    // Truhen
-    for (const pl of players) for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(pl.head.x - c.x, pl.head.z - c.z) < 1.35) this.openChest(c, pl);
+    // Truhen öffnen sich nur durch einen Zauber. Wer davorsteht, bekommt einen Hinweis.
+    for (const pl of players) for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(pl.head.x - c.x, pl.head.z - c.z) < 1.9 && (this.offer[pl.id + 'ch' + c.id] || 0) < this.time) {
+      this.offer[pl.id + 'ch' + c.id] = this.time + 12;
+      this.io.sendTo(pl.id, { t: 'hint', m: this.S.chestLocked?.(this, c) || 'Verschlossen. Triff die Truhe mit einem Zauber, um sie zu öffnen.' });
+    }
     // Wiederbelebung und Ende
     const ins = this.players();
     if (ins.length && !players.length) { this.overT += dt; if (this.overT > 2) this.finish(false); } else this.overT = 0;
@@ -617,7 +622,20 @@ export class Sim {
     return [ox + dx * t, oz + dz * t];
   }
 
+  // Zauber ohne Geschoss (Kegel, Ring, Kette, Strahl, Fluch) öffnen Truhen, auf die sie zeigen oder die in ihrem Bereich liegen
+  castChests(pid, msg) {
+    const S = spellStats(msg.s, msg.r || 0), [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
+    if (!['cone', 'nova', 'pulse', 'chain', 'curse', 'channel'].includes(S.kind)) return;
+    for (const c of this.allChests()) {
+      if (this.chests[c.id]) continue;
+      const cx = c.x - ox, cy = (c.y ?? this.H(c.x, c.z)) + 0.35 - oy, cz = c.z - oz, d = Math.hypot(cx, cy, cz) || 0.01, dot = (cx * dx + cy * dy + cz * dz) / d;
+      const hit = S.kind === 'nova' || S.kind === 'pulse' ? Math.hypot(cx, cz) < (S.radius || 4) : S.kind === 'cone' || (S.kind === 'channel' && S.angle) ? d < (S.range || 6) + 0.5 && dot > Math.cos(S.angle || 0.6) : d < (S.range || 24) && Math.acos(Math.min(1, dot)) < Math.max(0.1, 0.7 / d);
+      if (hit) this.openChest(c, null, pid);
+    }
+  }
+
   onCast(pid, slot, msg) {
+    this.castChests(pid, msg);
     const S = spellStats(msg.s, msg.r || 0);
     const [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
     const el = S.el, c = EL_C[el] ?? 0, cid = msg.cid;

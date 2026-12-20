@@ -140,9 +140,10 @@ export class Rig {
     }
     if (layout) {
       const head = this.headPos(), p = { x: head.x, z: head.z };
-      layout.col.resolve(p, 0.3);
+      // Mehrere Stockwerke: colFor(y) liefert die Kollision des Stockwerks, groundAt(x, z, y) den Boden unter den Füßen
+      (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3);
       this.dolly.position.x += p.x - head.x; this.dolly.position.z += p.z - head.z;
-      const gy = layout.heightAt(p.x, p.z);
+      const gy = layout.groundAt ? layout.groundAt(p.x, p.z, this.dolly.position.y) : layout.heightAt(p.x, p.z);
       this.dolly.position.y += (gy - this.dolly.position.y) * Math.min(1, dt * 10);
     }
     // Stabspitze, Zielrichtung, Handpositionen
@@ -156,8 +157,9 @@ export class Rig {
   }
 
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen
-  teleport(x, z, yaw, layout) {
-    this.dolly.rotation.set(0, yaw, 0); this.dolly.position.set(x, layout ? layout.heightAt(x, z) : 0, z);
+  // y (optional): Höhe des Stockwerks, sonst der Boden der Ebene
+  teleport(x, z, yaw, layout, y) {
+    this.dolly.rotation.set(0, yaw, 0); this.dolly.position.set(x, y ?? (layout ? layout.heightAt(x, z) : 0), z);
     this.dolly.updateMatrixWorld(true);
     const h = this.headPos(); this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;
     if (this.mode === 'desk') this.camera.rotation.set(0, 0, 0);

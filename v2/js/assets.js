@@ -26,6 +26,7 @@ export function toLambert(m, geo) {
   if (/RoundTiles|WoodTrim|Plaster|UnevenBrick|RockTrim/.test(m.name)) out.side = THREE.DoubleSide; // Dächer und Wände auch von innen sichtbar
   if (geo?.attributes.color && m.vertexColors) out.vertexColors = true;
   if (m.name === 'MI_WindowGlass') { out.color.set(0x9fc4d8); out.emissive.set(0x1a2a34); }
+  out.userData.shared = true; // gehört zum Kit, wird beim Entsorgen einer Welt nicht freigegeben
   matCache.set(key, out);
   return out;
 }
@@ -39,7 +40,7 @@ export async function loadKit(url) {
     top.traverse(o => {
       if (!o.isMesh) return;
       const geo = o.geometry.clone();
-      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true;
       parts.push({ geo, mat: toLambert(o.material, geo) });
     });
     const box = new THREE.Box3();
@@ -127,6 +128,7 @@ export function lodMaterial(mat, mode, dist, instanced) {
         ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}`);
   };
   m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm');
+  m.userData.shared = true;
   lodCache.set(key, m);
   return m;
 }
@@ -241,4 +243,20 @@ export class Scatter {
 // Gebiete ein- und ausschalten: sichtbar, wenn die Kamera näher als range + Gebietsradius ist
 export function updateChunks(chunks, cam) {
   for (const c of chunks) c.group.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.range + c.r;
+}
+
+// Eine gebaute Welt wieder freigeben (für Zufallskarten, die je Run neu entstehen). Geometrie und Materialien der Kits
+// bleiben erhalten; freigegeben wird nur, was die Welt selbst erzeugt hat (zusammengefasste Geometrie, gemalte Texturen).
+export function disposeGroup(group) {
+  group.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) {
+      if (!m || m.userData.shared) continue;
+      for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && (t.isCanvasTexture || t.isDataTexture || t.userData.own)) t.dispose(); }
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) { const t = u?.value; if (t?.isTexture && (t.isCanvasTexture || t.isDataTexture || t.userData.own)) t.dispose(); }
+      m.dispose();
+    }
+  });
+  group.removeFromParent();
 }
