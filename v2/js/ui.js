@@ -72,11 +72,18 @@ export function drawAnnouncement(g, W, H, lines) {
   const grd = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W / 2);
   grd.addColorStop(0, 'rgba(10,5,20,0.7)'); grd.addColorStop(1, 'rgba(10,5,20,0)');
   g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  const n = lines.length;
+  // Lange Einzelzeilen (Hinweise) werden in der Mitte umbrochen; was dann noch zu breit ist, wird kleiner gesetzt
+  if (lines.length === 1) {
+    const ln = lines[0], t = typeof ln === 'string' ? ln : ln.t, c = typeof ln === 'object' ? ln.c : null;
+    g.font = `700 64px ${FONT}`;
+    if (g.measureText(t).width > W - 70) { let cut = -1; for (let i = 0; i < t.length; i++) if (t[i] === ' ' && (cut < 0 || Math.abs(i - t.length / 2) < Math.abs(cut - t.length / 2))) cut = i; if (cut > 0) lines = [{ t: t.slice(0, cut), c, big: 1 }, { t: t.slice(cut + 1), c, big: 1 }]; }
+  }
+  const n = lines.length, two = n === 2 && lines[1].big;
   lines.forEach((ln, i) => {
-    const big = i === 0, text = typeof ln === 'string' ? ln : ln.t;
-    g.font = big ? `700 64px ${FONT}` : `600 34px ${BODY}`;
-    const y = H / 2 + (i - (n - 1) / 2) * (big ? 62 : 50) + (big ? -8 : 8);
+    const big = i === 0 || !!ln.big, text = typeof ln === 'string' ? ln : ln.t;
+    let size = two ? 50 : big ? 64 : 34; const font = () => { g.font = big ? `700 ${size}px ${FONT}` : `600 ${size}px ${BODY}`; };
+    font(); while (g.measureText(text).width > W - 60 && size > 18) { size -= 2; font(); }
+    const y = two ? H / 2 + (i - 0.5) * 60 : H / 2 + (i - (n - 1) / 2) * (big ? 62 : 50) + (big ? -8 : 8);
     g.lineWidth = big ? 10 : 7; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(text, W / 2, y);
     g.fillStyle = (typeof ln === 'object' && ln.c) || (big ? '#ffe2a0' : '#ffffff'); g.fillText(text, W / 2, y);
   });

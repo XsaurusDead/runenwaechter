@@ -15,6 +15,7 @@ Repository; `tools/assets/fetch_assets.sh` lädt sie, `tools/assets/kit.py` baut
 | Modular Character Outfits Fantasy, Universal Base Characters, Universal Animation Library 1+2 | Quaternius | quaternius-stage, tilakverse-assets | Spielerfiguren und ihre Animationen |
 | Character Pack Skeletons | Kay Lousberg (KayKit) | github.com/KayKit-Game-Assets | Skelett-Kumpel, Grubengeist und Wächter der Mine (mit Animationen, eingefärbt) |
 | Dungeon Remastered, Furniture Bits | Kay Lousberg (KayKit) | github.com/KayKit-Game-Assets | Ergänzende Möbel und Requisiten |
+| Ultimate House Interior Pack | Quaternius | github.com/trebeljahr/quaternius-showcase (GLB) | Kamin, Sessel, runder Tisch, Vorhänge und Zimmerpflanzen im Schloss |
 
 Quaternius: https://quaternius.com · KayKit: https://www.kaylousberg.com
 
@@ -33,11 +34,18 @@ Quaternius- und KayKit-Paketen (Wolf, Spinne, Wespe, Natter, Ratte, Ork, Skelett
 erzeugten Magier-Figuren; nur der Händler ist noch eine erzeugte Figur. Das Wild der Ebene 1 (Hirsch, Reh, Fuchs,
 Frosch) stammt weiter von Quaternius.
 
+## Musik (selbst erzeugt)
+
+Die zehn Musikstücke in `v2/assets/music/` (Menü, Schloss, drei Ebenen, drei Bosse, Pause, Ende) sind vollständig
+per Skript komponiert und gerendert: `tools/music/synth.py` enthält die Klangerzeuger (Streicher, Zupfsaiten, Flöte,
+Blech, Chor, Celesta und Glocken, Pauken, Taiko und weiteres Schlagwerk), `tools/music/compose.py` die Stücke. Es werden keine fremden Aufnahmen, Samples oder
+Melodien verwendet. Aufruf: `python3 tools/music/compose.py` (braucht numpy und ffmpeg).
+
 ## Selbst gebaut (Blender)
 
 Fertig (`tools/assets/custom.py` → `v2/assets/custom.glb`): neun Zauberstäbe (Lehrling, Wurzelholz, Elfenbein,
 Knochen, Drachenhorn, Gold, Urholz, Sternenholz, Falkenfeder), Trankflasche mit Korken, Armschiene, Zauberrolle,
-Laternenpfahl.
+Laternenpfahl, Schatztruhe (Korpus und Deckel getrennt, damit der Deckel aufklappen kann).
 
 Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, Kapuzen, Kronen und Geweih
 (`v2/js/wizard.js`), die Stabanhänger, die Architektur des Schlosses mit Kuppel, Empore, Teppichen und Buntglas
@@ -45,7 +53,9 @@ sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nu
 Holztexturen der Quaternius-Pakete.
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
-Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen. Türstöcke, Verzug, Wegweiser und Spinnweben
+Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,
+Dampfrohr, Tropfsteine, Leuchtpilze, Schubkarre, Werkzeug, Leiter, Seilrolle, Knochen, Holzstapel, Kette, Erzader
+und Balkenschutt. Türstöcke, Verzug, Wegweiser und Spinnweben
 der Mine entstehen im Spiel (`v2/js/world2.js`) mit den Holztexturen des Dorf-Pakets.
 
 Lavahalle (`v2/js/world3.js`): Fels, Lavasee, Lavafälle, Tropfsteine und Basaltsäulen entstehen im Code und im
@@ -56,11 +66,12 @@ Shader; ein eigenes Kit gibt es nicht.
 | Skript | Zweck |
 |---|---|
 | `fetch_assets.sh` | lädt die Rohpakete |
-| `stage1_manifest.py` + `kit.py` | baut `v2/assets/stage1.glb` (Auswahl, Vereinfachung, WebP-Texturen) |
+| `stage1_manifest.py` + `kit.py` | baut `v2/assets/stage1.glb` (Auswahl, Vereinfachung, WebP-Texturen bis 1024, Normal-Maps für Mauerwerk, Holz, Rinde, Fels; dazu Fernstufen `<Name>_fern` der Bäume und Gräser) |
 | `creature.py` | vereinfacht animierte Kreaturen |
 | `custom.py` | baut die eigenen Modelle |
 | `hub_manifest.py` + `kit.py` | baut `v2/assets/hub.glb` (Möbel des Schlosses, zum Teil vereinfacht) |
 | `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
+| `tools/music/compose.py` | komponiert und rendert die Musik |
 
 ## Bekannte Lücken
 

@@ -50,7 +50,8 @@ Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 4
 - **Ein Zauberstab** in der rechten Hand. Die linke Hand greift (Tränke, Truhen, Türen) und trägt die Anzeige.
 
 ### Anzeigen
-- **Linker Handrücken:** Leben, Ausdauer und Mana als drei schmale Balken, sichtbar, wenn man auf die Hand schaut.
+- **Linker Handrücken:** Leben, Ausdauer und Mana als drei schmale Balken. Sie erscheinen nur, wenn man auf die
+  Hand schaut **und** den linken Abzug hält – sonst bleibt das Sichtfeld frei.
 - **Zauberliste:** erscheint nur auf Knopfdruck (Y-Taste links, im Browser Tab) als schwebendes Buch mit Runen,
   Abklingzeiten und Seltenheit. Sonst ist das Sichtfeld frei.
 - Abklingzeiten der Slots zusätzlich klein am Stab (leuchtende Ringe).
@@ -129,17 +130,21 @@ damit der Standardangriff schnell geht. Genaue Formen werden beim Bau gegen die 
 
 ## 6. Hub: das Magierschloss
 
-- **Bibliothek (Zentrum):** runde Halle mit Bücherregalen, Kronleuchtern und einem großen **Globus**.
-  Am Globus wählt der Host Ebene (1 bis 3, nacheinander freigespielt) und Schwierigkeit und startet den Run.
-- **Zauberladen:** Seitenflügel mit Händler. Hier schaltet man mit Münzen Zauber und ihre Seltenheiten frei.
-- **Eigenes Zimmer:** Jeder Spieler hat eine Tür zu seinem Zimmer (Vorbild: Kammern in „Dungeons of Eternity“).
-  Darin: Spiegel und Kleiderschrank (Charakter, Kostüm), Stabständer (Zauberstab, Anhänger), Lesepult (Start-Zauber
-  für die Slots aus dem freigeschalteten Vorrat), Trophäenwand (Erfolge und Fortschritt).
-- Im Koop ist das Schloss die Lobby: Alle laufen frei herum, bis der Host am Globus startet.
+- **Bibliothek (Zentrum):** runde Halle (23 m Durchmesser) unter einer **Glaskuppel**. Durch das Glas sieht man den
+  Nachthimmel: rund 2300 Sterne, die ruhig und jeder in eigenem Takt funkeln, Milchstraße, Mond und ab und zu eine
+  Sternschnuppe. In der Mitte steht der **Globus**; dort wählt der Host Ebene und Schwierigkeit und startet den Run.
+- **Gemütlich eingerichtet:** Kamin mit Sesseln, Lesetische mit Kerzen, Teppiche, Bilder, Banner, Zimmerpflanzen,
+  schwebende Bücher, Kronleuchter, Bodenmosaik mit Runenkreis. Wegweiser zeigen zu Laden, Zimmer und Empore.
+- **Empore (zweites Stockwerk):** zwei geschwungene Treppen führen auf eine umlaufende Galerie in 4,5 m Höhe. Oben:
+  die **Ruhmeshalle** mit der Trophäenwand, ein Bestiarium, eine Sternwarte und ein Lesebalkon.
+- **Zauberladen** (Ostflügel) mit Händler und **Skin-Laden**; **eigenes Zimmer** (Westflügel) mit Spiegel
+  (Magier und Skin), Stabständer (Stab, Anhänger, Leuchtspur) und Lesepult (Start-Zauber).
+- Im Koop ist das Schloss die Lobby: Alle laufen frei herum (auch auf der Empore), bis der Host am Globus startet.
 
 ## 7. Die Ebenen
 
-Jede Ebene ist fest gebaut (kein Zufallslayout), mit zufällig verteilten Gegnergruppen und Beute.
+Ebene 1 und 2 entstehen **bei jedem Run neu aus einem Seed** (Zufallskarte); der Host würfelt, alle Mitspieler
+bauen dieselbe Karte. Ebene 3 (die Halle des Endbosses) ist fest.
 
 ### Ebene 1: Offenes Grasland
 Blauer Himmel, Wolken, grüne Wiesen, Vögel und Wild, Bäume in vielen Arten, Wege mit Laternen, verlassene
@@ -266,6 +271,45 @@ Vierbeiner und Krabbler auf die Seite, Schwebende fallen), dann löst sich der K
 der Zauberfarbe auf (rund 1,2 Sekunden). Bosse brauchen 3,4 Sekunden, beben und entladen sich dabei mehrfach.
 Bosse tragen einen großen **Lebensbalken mit Namen** über dem Kopf. Er kommt aus dem Schnappschuss und ist damit
 bei allen Spielern gleich.
+
+## 10b. Stand: Musik, Zufallskarten, Fallen, neues Schloss
+
+**Musik.** Zehn eigene Stücke, je 60 bis 90 Sekunden, als Schleife: Hauptmenü, Schloss, Ebene 1 bis 3, je ein
+Boss-Stück pro Ebene, Pause und Endbildschirm. Die Stücke sind per Skript komponiert und gerendert
+(`tools/music`), es gibt keine fremden Aufnahmen. Das Boss-Stück setzt erst ein, wenn der Boss auf die Spieler
+losgeht; fällt er, läuft wieder das Stück der Ebene. Beim Wechsel wird weich übergeblendet, und jedes Stück merkt
+sich, wo es war.
+
+**Zufallskarten.** Der Host würfelt zu jedem Run einen Seed und schickt ihn mit; alle Geräte bauen daraus dieselbe
+Karte (zum Testen: `?seed=123` an die Adresse hängen).
+- *Grasland:* Startpunkt am Rand, Tor gegenüber, dazwischen Weiler, Hof, Hain, Teich, Lager des Waldriesen
+  (Rauchsäule als Wegweiser), Turmruine, zwei **Wachtürme**, zwei Ruinen und ein Schrein – jedes Mal an anderer
+  Stelle, mit anderem Gelände und anderen Wegen.
+- *Wachtürme:* innen eingerichtet (Fässer, Regale, Bett, Tisch, Fackeln), über eine **Leiter** geht es durch eine
+  Luke ins Obergeschoss, dort steht eine Truhe. Nahkämpfer erreichen einen oben nicht, Fernkämpfer schon.
+- *Schrein der Waldgeister:* wer ihn betritt, löst eine Prüfung in zwei Wellen aus; danach ist die Schreintruhe
+  entsiegelt. *Hinterhalte* lauern abseits der Wege.
+- *Kohlemine:* Irrgarten aus 7 × 6 Streckenkreuzen. Eingang, Wächterhalle, richtiger Weg (dem Gleis nach),
+  Sackgassen mit Beute, Ringschlüsse und der alte Teil entstehen aus dem Seed.
+
+**Gefahren der Mine** (rechnet der Host, alle sehen dasselbe; Gegner trifft es genauso):
+- **Schluchten:** eine abgerissene Gleisbrücke (Umweg nötig) und eine Bohlenbrücke auf dem richtigen Weg. Wer über
+  die Kante tritt, stürzt, verliert Leben und steht wieder am Rand. Warnlampen markieren die Kanten.
+- **Morscher Boden:** Bohlen über einem alten Schacht knarren und brechen kurz darauf ein; ein Sims bleibt stehen.
+- **Dampf:** Ventile blasen im Takt quer durch die Strecke (vorher zischt es).
+- **Druckplatten:** eine glimmende Rune am Boden; wer drauftritt, löst einen Steinschlag aus.
+- **Rollende Lore:** kommt auf der längsten Gleisstrecke entgegen und zerschellt am Ende; das Wrack bleibt liegen.
+- **Teilverbruch:** an einer Stelle liegt der halbe Querschnitt voll Geröll.
+
+**Truhen** öffnen sich nicht mehr durch Annähern, sondern nur durch einen Zauber (Geschoss, Kegel, Welle, Kette).
+Der Deckel klappt mit Schwung auf, Gold quillt heraus.
+
+**Grafik für die Quest 3.** Bäume, Büsche und Felsen sind bis zum Horizont sichtbar und blenden nicht mehr ein:
+ab etwa 58 m zeigt das Spiel denselben Baum als Fernstufe mit einem Drittel der Dreiecke, Gras ab 28 m als
+leichtere Fernstufe bis 90 m. Laub und Gras wiegen sich im Wind. Mauerwerk, Holz, Rinde und Fels haben Normal-Maps,
+die Texturen der Pakete liegen in voller Auflösung (1024) vor, der Boden hat eine Detailtextur. Typische Last im
+Grasland: 500.000 bis 700.000 Dreiecke und 150 bis 220 Zeichenaufrufe je Auge (schlimmster Blick über die ganze
+Karte: rund 1 Mio. und 340). Im Menü lässt sich die Qualität auf „mittel“ oder „niedrig“ stellen.
 
 ## 11. Stand von Phase 3 (Vorschau)
 

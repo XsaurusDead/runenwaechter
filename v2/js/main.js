@@ -51,8 +51,8 @@ await new Promise(r => setTimeout(r, 30));
 
 // Grafikstufe: bestimmt Sichtweiten und Grasdichte (Standard auf der Quest: Mittel)
 const QUALITY = { hoch: 1, mittel: 0.75, niedrig: 0.55 };
-let quality = 'hoch';
-try { quality = localStorage.getItem('runenwaechter2.grafik') || (/OculusBrowser|Quest/i.test(navigator.userAgent) ? 'mittel' : 'hoch'); } catch (e) { /* egal */ }
+let quality = 'hoch';   // Quest 3 und PC starten mit voller Qualität, ältere Quest-Geräte mit „mittel“
+try { quality = localStorage.getItem('runenwaechter2.grafik') || (/OculusBrowser|Quest/i.test(navigator.userAgent) && !/Quest 3/i.test(navigator.userAgent) ? 'mittel' : 'hoch'); } catch (e) { /* egal */ }
 if (!(quality in QUALITY)) quality = 'hoch';
 const Q = QUALITY[quality];
 renderer.xr.setFoveation(1);
@@ -415,10 +415,14 @@ net.on('message', (peer, msg) => {
 });
 
 // Lebenszeichen: läuft auch, wenn gerade nichts gezeichnet wird. Wer zu lange schweigt (Browser geschlossen, Netz weg), fliegt aus der Lobby.
+// War dieses Gerät selbst kurz eingefroren (Ebene laden, Shader übersetzen), liegen die Nachrichten der anderen noch unverarbeitet
+// in der Warteschlange: dann beginnen die Fristen neu, statt jemanden zu Unrecht aus der Lobby zu werfen.
+let hbLast = performance.now();
 setInterval(() => {
-  const now = performance.now();
-  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 20000) leaveLobby('Die Verbindung zum Host ist abgerissen.'); }
-  else if (MP.role === 'host') { net.broadcast({ t: 'ping' }); for (const r of [...MP.remotes.values()]) if (now - r.lastRx > 15000) { net.kick(r.peer); dropRemote(r.peer); } }
+  const now = performance.now(), stalled = now - hbLast > 6000; hbLast = now;
+  if (stalled) { MP.lastRx = now; for (const r of MP.remotes.values()) r.lastRx = now; }
+  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 30000) leaveLobby('Die Verbindung zum Host ist abgerissen.'); }
+  else if (MP.role === 'host') { net.broadcast({ t: 'ping' }); for (const r of [...MP.remotes.values()]) if (now - r.lastRx > 25000) { net.kick(r.peer); dropRemote(r.peer); } }
 }, 2000);
 
 // Figuren der Mitspieler
