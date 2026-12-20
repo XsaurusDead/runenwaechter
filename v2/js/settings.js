@@ -72,7 +72,7 @@ export function makeSettings(ctx) {
       choice(ui, y0, 'Nachbearbeitung', vr ? 'nur im Browser – in VR zu teuer, dort wirken Farbstil und MSAA' : 'Leuchten, Linsenreflexe, Farbgebung, Kantenglättung', [['aus', 'aus'], ['leicht', 'leicht'], ['voll', 'voll']], SET.post, (v) => set('post', v), { w: 130 });
       choice(ui, y0 + 96, 'Farbstil', 'Tonwertkurve (wirkt auch in VR)', [['film', 'Film'], ['weich', 'Weich'], ['natur', 'Natürlich']], SET.ton, (v) => set('ton', v), { w: 150 });
       choice(ui, y0 + 192, 'Helligkeit', 'Belichtung des Bildes', [[0.85, 'dunkler'], [1, 'normal'], [1.18, 'heller']], SET.hell, (v) => set('hell', v), { w: 140 });
-      choice(ui, y0 + 288, 'Sonnenblendung', 'Linsenreflexe am Tag (Browser) bzw. Lichthof (VR)', [[true, 'an'], [false, 'aus']], SET.sonne, (v) => set('sonne', v), { w: 120 });
+      choice(ui, y0 + 288, 'Sonnenblendung', 'Linsenreflexe der Sonne am Tag (nur Browser)', [[true, 'an'], [false, 'aus']], SET.sonne, (v) => set('sonne', v), { w: 120 });
       choice(ui, y0 + 384, 'Blitze', 'helle Blitze beim Gewitter (aus bei Lichtempfindlichkeit)', [[true, 'an'], [false, 'gedämpft']], SET.blitz, (v) => set('blitz', v), { w: 140 });
     } else {
       if (ctx.vr()) {
