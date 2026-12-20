@@ -178,7 +178,7 @@ export function buildWorld1(source, scene, Q = 1) {
     { const [gx, gz] = T.toW(1.7, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
   }
   for (const l of L.lanterns) fixed.add('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
-  for (const s of L.stones) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
+  for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
   const tag = (list, type) => { for (const c of list) c.type = type; return list; };
   chunks.push(...tag(houses.build(group), 'haus'), ...tag(inside.build(group), 'innen'), ...tag(fixed.build(group), 'fest'), ...tag(marks.build(group), 'marke'));
 

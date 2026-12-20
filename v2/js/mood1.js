@@ -119,7 +119,7 @@ export function buildMood1(L, prep, ctx) {
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const pts = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); ctx.nightGlow = pts;
     // Echte Lichter: ein kleiner Vorrat wandert zu den Lichtquellen in der Nähe des Spielers (feste Anzahl, damit nichts neu übersetzt werden muss)
-    for (let i = 0; i < (Q >= 1 ? 5 : 3); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
+    for (let i = 0; i < (Q >= 1 ? 4 : 2); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
     const hand = new THREE.PointLight(0xaec4ff, 2.2, 9, 1.4); group.add(hand); lights.hand = hand;
   }
   let assignT = 0;
