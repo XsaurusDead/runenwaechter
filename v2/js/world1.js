@@ -118,6 +118,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const k of L.rocks) shadow(k.x, k.z, 1.8 * k.s, 1.6 * k.s, 1.2 * k.s, 0.3);
   for (const b of L.bushes) shadow(b.x, b.z, 1.3 * b.s, 1.2 * b.s, 0.8, 0.26);
   shadow(L.tower.x, L.tower.z, 5, 4, 9, 0.42); shadow(L.gate.x, L.gate.z, 12, 5, 4, 0.4); for (const T of L.towers) shadow(T.x, T.z, 4.5, 4, 7, 0.42); for (const R of L.ruins) shadow(R.x, R.z, 6, 5, 2.5, 0.3);
+  prep.paint?.(g, px, pm);   // Stimmung: Laub, Pfützen …
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, 150, 150).rotateX(-Math.PI / 2);
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }

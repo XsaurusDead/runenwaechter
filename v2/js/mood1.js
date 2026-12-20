@@ -71,6 +71,26 @@ function rainMesh(n = 2200) {
 // Gibt die Lichtquellen zurück: [{ x, y, z, c, k }]  (y = Höhe über dem Boden)
 export function prepareMood1(L, H, r) {
   const M = moodOf(L), src = [];
+  if (L.variant === 'herbst') {
+    // Erntezeit: Apfelkisten, Fässer und Garbenhaufen an den Häusern, Vogelscheuchen auf der Wiese, mehr Pilze im Wald
+    for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); L.statics.push({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); } }
+    for (let i = 0, n = 0; i < 300 && n < 7; i++) { const a = r() * 6.283, d = 20 + r() * 80, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) > 0.2 || L.pathDist(x, z) < 3) continue;
+      L.statics.push({ n: 'Dummy', x, z, rot: r() * 6, s: 1.1, dy: 0 }); for (let k = 0; k < 5; k++) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, rot: r() * 6, s: 1.2 + r() * 0.4 }); n++; }
+    for (let i = 0, n = 0; i < 1200 && n < 160; i++) { const a = r() * 6.283, d = 10 + Math.sqrt(r()) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.4 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: ['Mushroom_Laetiporus', 'Mushroom_RedCap', 'Mushroom_Oyster', 'Mushroom_Common'][Math.floor(r() * 4)], x, z, rot: r() * 6, s: 0.9 + r() * 0.9 }); n++; }
+    // Laub auf dem Boden: unter Bäumen dicht, auf der Wiese verstreut
+    const leaves = L.trees.filter(t => Math.hypot(t.x, t.z) < L.R + 4);
+    return { M, src, paint(g, px, pm) { const col = ['rgba(214,96,26,0.75)', 'rgba(236,160,40,0.7)', 'rgba(170,52,24,0.7)', 'rgba(120,70,30,0.6)', 'rgba(230,190,70,0.6)'];
+      for (const t of leaves) for (let k = 0; k < 26; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * 4.2 * (t.s || 1); g.fillStyle = col[Math.floor(r() * col.length)]; g.beginPath(); g.ellipse(px(t.x + Math.cos(a) * d), px(t.z + Math.sin(a) * d), (0.18 + r() * 0.16) * pm, (0.09 + r() * 0.07) * pm, r() * 3, 0, 6.3); g.fill(); }
+      for (let i = 0; i < 9000; i++) { const x = (r() - 0.5) * 240, z = (r() - 0.5) * 240; g.fillStyle = col[i % col.length]; g.beginPath(); g.ellipse(px(x), px(z), (0.14 + r() * 0.12) * pm, (0.07 + r() * 0.05) * pm, r() * 3, 0, 6.3); g.fill(); } } };
+  }
+  if (L.variant === 'gewitter') {
+    // Vom Blitz getroffen: zwei Bäume brennen (verkohlt, mit Glut und Rauch); Pfützen auf Wegen und in Senken
+    const burn = []; for (let i = 0; i < 200 && burn.length < 2; i++) { const t = L.trees[Math.floor(r() * L.trees.length)]; if (!t || Math.hypot(t.x, t.z) > L.R - 10 || L.pathDist(t.x, t.z) > 14 || burn.some(b => Math.hypot(b.x - t.x, b.z - t.z) < 40) || /Pine/.test(t.n)) continue; t.n = 'DeadTree_2'; burn.push(t); }
+    return { M, src, burn, paint(g, px, pm) {
+      for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = r() * 6; t < len; t += 5 + r() * 9) { const x = ax + (bx - ax) * t / len + (r() - 0.5) * 2, z = az + (bz - az) * t / len + (r() - 0.5) * 2, rx = (0.6 + r() * 1.1) * pm, rz = rx * (0.5 + r() * 0.4), a = r() * 3;
+        g.fillStyle = 'rgba(60,70,82,0.55)'; g.beginPath(); g.ellipse(px(x), px(z), rx * 1.15, rz * 1.15, a, 0, 6.3); g.fill(); g.fillStyle = 'rgba(120,140,160,0.55)'; g.beginPath(); g.ellipse(px(x), px(z), rx, rz, a, 0, 6.3); g.fill(); g.fillStyle = 'rgba(200,215,230,0.35)'; g.beginPath(); g.ellipse(px(x) - rx * 0.25, px(z) - rz * 0.2, rx * 0.35, rz * 0.25, a, 0, 6.3); g.fill(); } }
+      for (const b of burn) { const gr = g.createRadialGradient(px(b.x), px(b.z), 0, px(b.x), px(b.z), 5 * pm); gr.addColorStop(0, 'rgba(20,16,14,0.85)'); gr.addColorStop(1, 'rgba(20,16,14,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(b.x), px(b.z), 5 * pm, 0, 6.3); g.fill(); } } };
+  }
   if (L.variant !== 'nacht') return { M, src };
   const doorOf = (h) => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 0.9);
   for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 });
@@ -86,7 +106,10 @@ export function prepareMood1(L, H, r) {
       if (L.pathDist(x, z) < 1.6 || Math.hypot(x, z) > L.R - 4 || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.5)) continue; candle(x, z, r() * 6, r() < 0.4); } }
   // Leuchtpilze im Wald (blaugrün)
   for (let i = 0, n = 0; i < 900 && n < 70; i++) { const a = r() * 6.283, d = 12 + Math.sqrt(r()) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.45 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: 'Mushroom_Common', x, z, rot: r() * 6, s: 1.2 + r() * 0.6 }); src.push({ x, z, y: 0.35, c: 0x48f0d0, k: 0.35, cold: true }); n++; }
-  return { M, src };
+  const wisps = []; for (let i = 0, n = 0; i < 600 && n < 26; i++) { const a = r() * 6.283, d = 15 + Math.sqrt(r()) * 85, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.35) continue; wisps.push({ x, z, ph: r() * 6.28, rad: 2 + r() * 4 }); n++; }
+  for (const m of L.landmarks || []) if (m.k === 'sonnenmal') src.push({ x: m.x, z: m.z, y: 1.9, c: 0xb890ff, k: 0.8, cold: true });
+  if (L.pond) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; src.push({ x: L.pond.x + Math.cos(a) * L.pond.r * 0.6, z: L.pond.z + Math.sin(a) * L.pond.r * 0.6, y: 1.2, c: 0x8ab8ff, k: 0.4, cold: true }); }
+  return { M, src, wisps };
 }
 
 // ---------------------------------------------------------------- Aufbauen (nach dem Boden)
@@ -122,6 +145,10 @@ export function buildMood1(L, prep, ctx) {
     for (let i = 0; i < (Q >= 1 ? 4 : 2); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
     const hand = new THREE.PointLight(0xaec4ff, 2.2, 9, 1.4); group.add(hand); lights.hand = hand;
   }
+  // Nacht: Irrlichter im Wald (blau schimmernde Punkte, die langsam kreisen)
+  let wispPts = null; if (v === 'nacht' && prep.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(prep.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 1.1, color: 0x8ad0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
+  // Gewitter: brennende Bäume (Feuerschein wandert zum nächsten)
+  let burnLight = null; if (v === 'gewitter' && prep.burn?.length) { burnLight = new THREE.PointLight(0xff7a2a, 0, 16, 1.4); group.add(burnLight); }
   let assignT = 0;
   return {
     foliage: M.fol,
@@ -148,6 +175,10 @@ export function buildMood1(L, prep, ctx) {
         leafAcc += dt * 7; while (leafAcc > 1) { leafAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 13; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); if (L.forest(tmp.x, tmp.z) < 0.2 && Math.random() < 0.6) continue; tmp.y = H(tmp.x, tmp.z) + 4 + Math.random() * 4;
           fx.emit(tmp, 1, [0xe0601a, 0xf0a028, 0xb8301a, 0xd88a2a][Math.floor(Math.random() * 4)], { speed: 0.5, life: 3.2, gravity: 0.9, drag: 0.6, spread: 1, jitter: 0.4 }); }
       }
+      if (wispPts) { const P = wispPts.geometry.attributes.position; prep.wisps.forEach((w, i) => { const a = t * 0.25 + w.ph, x = w.x + Math.cos(a) * w.rad, z = w.z + Math.sin(a * 1.3) * w.rad; P.setXYZ(i, x, H(x, z) + 1.3 + Math.sin(t * 0.8 + w.ph) * 0.5, z); }); P.needsUpdate = true; wispPts.material.size = 1.0 + Math.sin(t * 2.3) * 0.15; }
+      if (burnLight) { let best = null, bd = 1e9; for (const b of prep.burn) { const d = Math.hypot(b.x - camPos.x, b.z - camPos.z); if (d < bd) { bd = d; best = b; } }
+        burnLight.position.set(best.x, H(best.x, best.z) + 3, best.z); burnLight.intensity = bd < 50 ? 14 + Math.sin(t * 13) * 3 + Math.sin(t * 29) * 2 : 0;
+        if (fx && bd < 60 && Math.random() < dt * 30) { const y = H(best.x, best.z); fx.emit(tmp.set(best.x + (Math.random() - 0.5) * 2, y + 1.5 + Math.random() * 3.5, best.z + (Math.random() - 0.5) * 2), 1, Math.random() < 0.5 ? 0xff6a14 : 0xffb030, { speed: 0.8, life: 0.9, gravity: -2.5, spread: 1 }); if (Math.random() < 0.3) fx.emit(tmp.set(best.x, y + 5, best.z), 1, 0x3a3836, { speed: 0.6, life: 2.5, gravity: -1.2, spread: 1 }); } }
       if (v === 'nacht') {
         if (fx) { flyAcc += dt * 3; while (flyAcc > 1) { flyAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 12; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.6; fx.emit(tmp, 1, Math.random() < 0.7 ? 0xd8ff6a : 0x8affd0, { speed: 0.12, life: 2.6, gravity: -0.05, spread: 1 }); } }
         assignT -= dt;

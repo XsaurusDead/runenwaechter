@@ -694,3 +694,10 @@ Sonne im Bild ist), **Farbgebung** (Kontrast, Sättigung, Vignette, feines Filmk
 („voll“: SMAA, „leicht“: FXAA). **VR (Quest 3):** keine Vollbild-Durchgänge (kosten in Stereo doppelt und heben das MSAA der
 Brille auf); dort wirken **Farbstil** (Tonwertkurve Film/ACES, Weich/AgX, Natürlich/Neutral), **Helligkeit**, das 4× MSAA
 der Brille und Foveated Rendering. Dazu: Sonnenblendung an/aus und gedämpfte Blitze beim Gewitter (Lichtempfindlichkeit).
+
+**Mehr Unterschied zwischen den Varianten:** Glutschacht mit fließenden Lavarinnen am Stoß (verbrennen) und glühenden
+Bodenrissen; Verfallene Stollen mit Geröllhalden, quer liegenden Balken, umgekippten Loren, Gerippen und Spinnweben überall;
+Nebelgrube mit schwebenden Irrlichtern, Wasser auf der Sohle, Leuchtpilz-Nestern und Kerzen an Grabstellen. Ebene 1:
+Herbstabend mit Laub auf dem Boden, Apfelkisten und Fässern an den Häusern, Vogelscheuchen mit Garben und mehr Pilzen;
+Gewitter mit Pfützen auf den Wegen und zwei vom Blitz getroffenen, brennenden Bäumen; Mondnacht mit Irrlichtern im Wald,
+leuchtenden Sonnenmalen und Mondschein über dem Teich.
