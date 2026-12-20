@@ -4,6 +4,7 @@
 // Gleicher Seed = gleiche Mine auf jedem Gerät: hier wird ausschließlich makeRng(seed) benutzt.
 import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
+import { pickVariant } from './variant.js';
 
 export const GS = 0.8;                         // Rasterweite (m)
 const SP = 12, NX = 7, NZ = 6;                 // Knotenabstand in Rasterzellen, Zahl der Kreuze
@@ -87,7 +88,7 @@ export function makeMaze(seed = 49) {
 export function makeLayout2(seed = 49) {
   seed = (seed >>> 0) || 49;
   const r = makeRng((seed * 7919 + 5) >>> 0);
-  const maze = makeMaze(seed);
+  const maze = makeMaze(seed), VAR = pickVariant(2, seed);   // Stimmung aus dem Seed: Standard, Glutschacht, Verfallene Stollen, Nebelgrube
   const { N, S, G, adj, path, dead, cut, bypass } = maze;
   const nodeX = (n) => (n % NX - (NX - 1) / 2) * SP * GS, nodeZ = (n) => (Math.floor(n / NX) - (NZ - 1) / 2) * SP * GS;
   const isOld = (n) => maze.oldEast ? n % NX >= 5 : n % NX <= 1;
@@ -114,7 +115,7 @@ export function makeLayout2(seed = 49) {
   // Strecken: rail = mit Gleis (der ursprüngliche Hauptweg samt abgerissener Brücke), main = Teil des richtigen Wegs
   const edges = [];
   const addEdge = (a, b, broken) => {
-    const k = ekey(a, b), main = pathEdge.has(k), rail = broken || (main && !byKey.has(k)), old = nodes[a].old && nodes[b].old, w = rail ? 5 : 4;
+    const k = ekey(a, b), main = pathEdge.has(k), rail = broken || (main && !byKey.has(k)), old = (nodes[a].old && nodes[b].old) || VAR.id === 'zerfall', w = rail ? 5 : 4;   // verfallene Stollen: überall Ausbau wie im alten Teil
     const A = nodes[a], B = nodes[b], horiz = Math.abs(A.x - B.x) > 1, ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), h = Math.floor(w / 2);
     // Querschnitt in Zellen und Mittellinie in Metern (ungerade Breiten liegen eine halbe Zelle versetzt)
     const l0 = (horiz ? cz(A.z) : cx(A.x)) - h, lat = (horiz ? Z0 : X0) + (l0 + w / 2) * GS;
@@ -447,8 +448,20 @@ export function makeLayout2(seed = 49) {
     return best;
   };
 
+  // ---- Stimmung: Lampenfarben und -anzahl, zusätzliche Glut, Schutt und Gerippe (eigener Würfel, die Karte bleibt gleich)
+  { const q = makeRng((seed * 48271 + 4049) >>> 0);
+    if (VAR.id === 'lava') {
+      for (const l of lamps) l.c = l.crystal ? [1.0, 0.36, 0.1] : l.green ? [1.0, 0.3, 0.06] : [1.0, 0.56, 0.22];
+      for (const p of pits) lamps.push({ x: p.cx, y: -2.0, z: p.cz, c: [1.0, 0.36, 0.06], k: 2.4, R: 9, soft: 6, hidden: true, lava: true });   // Glut aus der Tiefe
+      for (const e of edges) if (q() < 0.35) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 + 0.02)); props.push({ n: 'Erzader', x: p.x, y: 0.9 + q() * 0.9, z: p.z, rot: e.horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2), s: 0.9 + q() * 0.5, wall: true }); const g = e.at(t, sd * (e.wM / 2 - 0.5)); lamps.push({ x: g.x, y: 1.2, z: g.z, c: [1.0, 0.4, 0.1], k: 0.6, R: 3.6, soft: 2.2, hidden: true }); }
+    } else if (VAR.id === 'zerfall') {
+      for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden || l.crystal) continue; if (q() < 0.35) lamps.splice(i, 1); else { l.c = [0.62, 0.82, 0.5]; l.k *= 0.85; l.flicker = true; } }
+    } else if (VAR.id === 'nebel') {
+      for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden) continue; if (!l.crystal && q() < 0.25) { lamps.splice(i, 1); continue; } l.c = l.crystal ? [0.4, 0.95, 0.8] : [0.62, 0.92, 0.82]; l.k *= 0.9; }
+    }
+  }
   return {
-    name: 'Die verlassene Kohlemine', level: 2, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
+    name: 'Die verlassene Kohlemine', variant: VAR.id, variantName: VAR.name, level: 2, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,

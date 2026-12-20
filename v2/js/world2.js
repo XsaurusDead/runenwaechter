@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { FOLIAGE as FOL0 } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
+import { NOISE } from './hubsky.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout2.js';
 import { mineSfx } from './mine_sfx.js';
@@ -209,13 +210,19 @@ export function buildWorld2(L, scene, Q = 1) {
   const group = new THREE.Group(); group.name = 'mine'; scene.add(group);
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
   const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
-  const fog = new THREE.Fog(0x070b10, 2.5, range - 1.5), background = new THREE.Color(0x05080c);
+  // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler
+  const VARC = { standard: { fog: 0x070b10, bg: 0x05080c, amb: [0.02, 0.03, 0.042], near: 2.5, far: 1, lamp: 0xc4e2ff, hemi: [0x5a7890, 0x161a20, 0.3] },
+    lava: { fog: 0x1e0a05, bg: 0x140503, amb: [0.07, 0.022, 0.01], near: 3, far: 1, lamp: 0xffc49a, hemi: [0xb0583a, 0x200806, 0.42] },
+    zerfall: { fog: 0x0b0c0a, bg: 0x070807, amb: [0.022, 0.026, 0.02], near: 2, far: 0.9, lamp: 0xffe2b8, hemi: [0x6a705a, 0x16160f, 0.26] },
+    nebel: { fog: 0x22302e, bg: 0x111a19, amb: [0.035, 0.05, 0.05], near: 0.6, far: 0.62, lamp: 0xd4f2ea, hemi: [0x6a8a84, 0x18201e, 0.38] } };
+  const VC = VARC[L.variant] || VARC.standard;
+  const fog = new THREE.Fog(VC.fog, VC.near, (range - 1.5) * VC.far), background = new THREE.Color(VC.bg);
   const PP = (p, a, y, q) => p.horiz ? V(a, y, q) : V(q, y, a); // Punkt an einer Schlucht: a längs der Strecke, q quer
 
   // ================================================================ Gebackenes Licht
   const LB = 8, buckets = new Map(), LR = 10.5;
   for (const l of L.lamps) for (let bx = Math.floor((l.x - (l.R || LR)) / LB); bx <= Math.floor((l.x + (l.R || LR)) / LB); bx++) for (let bz = Math.floor((l.z - (l.R || LR)) / LB); bz <= Math.floor((l.z + (l.R || LR)) / LB); bz++) { const k = bx * 1000 + bz; (buckets.get(k) || buckets.set(k, []).get(k)).push(l); }
-  const AMB = [0.02, 0.03, 0.042];
+  const AMB = VC.amb;
   function light(x, y, z, out, los = true) {
     let R = AMB[0], G = AMB[1], B = AMB[2];
     const list = buckets.get(Math.floor(x / LB) * 1000 + Math.floor(z / LB));
@@ -481,7 +488,7 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const l of L.lamps) {
     if (l.hidden) continue;
     if (!l.crystal) suspend(l.x,l.y+.34,l.z);
-    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : {});
+    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : L.variant && L.variant !== 'standard' ? { emis: new THREE.Color(l.c[0] * 0.8, l.c[1] * 0.8, l.c[2] * 0.8) } : {});
     glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; glowCol.push(l.c[0] * k, l.c[1] * k, l.c[2] * k);
   }
   cable.dispose();
@@ -583,8 +590,31 @@ export function buildWorld2(L, scene, Q = 1) {
   }
 
   // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
-  group.add(new THREE.HemisphereLight(0x5a7890, 0x161a20, 0.3));
-  const myLamp = new THREE.PointLight(0xc4e2ff, LAMP, 13, 1.25); group.add(myLamp);
+  group.add(new THREE.HemisphereLight(VC.hemi[0], VC.hemi[1], VC.hemi[2]));
+  const myLamp = new THREE.PointLight(VC.lamp, LAMP, 13, 1.25); group.add(myLamp);
+  // Glutschacht: in jeder Schlucht brodelt tief unten Lava
+  let lavaMat = null;
+  if (L.variant === 'lava') {
+    lavaMat = new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec3 vW; ${NOISE}
+        void main(){ vec2 p = vW.xz * 0.45; float a = fbm(vec3(p + vec2(t * 0.06, t * 0.04), t * 0.05)); float b = fbm(vec3(p * 2.3 - vec2(t * 0.05, 0.0) + a, 2.0));
+          float crust = smoothstep(0.42, 0.62, b); vec3 hot = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.82, 0.32), smoothstep(0.3, 0.7, a));
+          gl_FragColor = vec4(mix(hot, vec3(0.16, 0.04, 0.02), crust * 0.85), 1.0); }` });
+    for (const p of L.pits) { const m = new THREE.Mesh(new THREE.PlaneGeometry(p.x1 - p.x0 + 0.6, p.z1 - p.z0 + 0.6).rotateX(-Math.PI / 2), lavaMat); m.position.set((p.x0 + p.x1) / 2, -DEPTH + 0.55, (p.z0 + p.z1) / 2); group.add(m); }   // kein eigenes Punktlicht je Schlucht (teuer auf der Quest): die Glut steckt im gebackenen Licht
+  }
+  // Nebelgrube: weiche Schwaden ziehen dicht über der Sohle (ein Punktnetz rund um den Spieler, im Shader bewegt)
+  let mist = null;
+  if (L.variant === 'nebel') {
+    const N = Math.round(90 + 70 * Q), pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { pos[i * 3] = Math.random(); pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = Math.random(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, cam: { value: V() }, map: { value: GLOW } },
+      vertexShader: `uniform float t; uniform vec3 cam; varying float vA; void main(){ float B = 22.0; vec3 p;
+        p.x = cam.x + (fract(position.x - cam.x / B + t * 0.006 * (position.z - 0.5)) - 0.5) * B; p.z = cam.z + (fract(position.y - cam.z / B + t * 0.004) - 0.5) * B; p.y = 0.25 + position.z * 1.6 + sin(t * 0.3 + position.x * 20.0) * 0.15;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = length(p.xz - cam.xz); vA = 0.12 * smoothstep(11.0, 6.0, d) * smoothstep(0.6, 2.5, -mv.z); gl_PointSize = (260.0 + position.z * 220.0) / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: 'uniform sampler2D map; varying float vA; void main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.62, 0.74, 0.7), c.a * vA); }' });
+    mist = new THREE.Points(g, mat); mist.frustumCulled = false; mist.renderOrder = 6; group.add(mist);
+  }
   const portalLight = new THREE.PointLight(0x4ae8d0, 2, 26, 1.0); portalLight.position.set(L.portal.x, 2.4, L.portal.z + 2.5); group.add(portalLight);
   const cartLight = new THREE.PointLight(0xff9a50, 0, 11, 1.3); group.add(cartLight);
   const portalMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, open: { value: 0 } },
@@ -670,7 +700,10 @@ export function buildWorld2(L, scene, Q = 1) {
       updateChunks(chunks, camPos);
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
-      myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02);
+      myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
+      if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
+      if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
+      if (L.variant === 'zerfall' && fx && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
       glows.material.size = 1.5 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
       portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
       portalMat.uniforms.t.value = t; portalMat.uniforms.open.value = portalOpen; portalLight.intensity = 2 + portalOpen * 5 + Math.sin(t * 2.1) * 0.3;

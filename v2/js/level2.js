@@ -191,7 +191,7 @@ export const script2 = {
     const L = sim.L; L.resetHazards();
     sim.m2 = { amb: {}, seen: new Set(), karto: false, t: 0,
       hz: { pl: {}, cover: {}, plates: {}, vents: L.vents.map(v => ({ t: v.ph % v.per, on: false, tick: 0 })), carts: L.carts.map(() => ({ st: 0 })) } };
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Wächter am Ende des Irrgartens', c: '#9af0e0' }, { t: 'Die Gleise weisen den Weg', c: '#d8cce8' }, { t: 'Vorsicht: Schluchten, Dampf und morsche Bohlen', c: '#ffb48a' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Finde den Wächter am Ende des Irrgartens', c: '#9af0e0' }, { t: 'Die Gleise weisen den Weg', c: '#d8cce8' }, { t: 'Vorsicht: Schluchten, Dampf und morsche Bohlen', c: '#ffb48a' }], d: 7 });
   },
 
   update(sim, dt, players) {
