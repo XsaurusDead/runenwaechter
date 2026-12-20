@@ -467,8 +467,8 @@ export function makeLayout2(seed = 49) {
       for (const l of lamps) l.c = l.crystal ? [1.0, 0.36, 0.1] : l.green ? [1.0, 0.3, 0.06] : [1.0, 0.56, 0.22];
       // Lavarinnen: entlang eines Stoßes fließt ein schmaler Glutstrom (verbrennt, wer hineintritt), in Kammern und an Kreuzen bricht der Boden auf
       for (const e of edges) { if (e.broken || q() < 0.45) continue; const ko = keepOut(e), sd = q() < 0.5 ? -1 : 1, lat = e.lat + sd * (e.wM / 2 - 0.38);
-        let t0 = 1.4; const ends = [...ko.map(k => [k[0], k[1]]).sort((a, b) => a[0] - b[0]), [e.len - 1.4, e.len]];
-        for (const [a0, a1] of ends) { const t1 = Math.min(a0, e.len - 1.4); if (t1 - t0 > 2.5) { const A = e.at(t0, sd * (e.wM / 2 - 0.38)), B = e.at(t1, sd * (e.wM / 2 - 0.38)); lavaStrips.push({ x0: Math.min(A.x, B.x) - (e.horiz ? 0 : 0.3), x1: Math.max(A.x, B.x) + (e.horiz ? 0 : 0.3), z0: Math.min(A.z, B.z) - (e.horiz ? 0.3 : 0), z1: Math.max(A.z, B.z) + (e.horiz ? 0.3 : 0), horiz: e.horiz, dir: q() < 0.5 ? 1 : -1 });
+        let t0 = 2.7; const ends = [...ko.map(k => [k[0], k[1]]).sort((a, b) => a[0] - b[0]), [e.len - 2.7, e.len]];   // Abstand zu den Kreuzen: keine Rinne quer vor einer Seitenstrecke
+        for (const [a0, a1] of ends) { const t1 = Math.min(a0, e.len - 2.7); if (t1 - t0 > 2.5) { const A = e.at(t0, sd * (e.wM / 2 - 0.38)), B = e.at(t1, sd * (e.wM / 2 - 0.38)); lavaStrips.push({ x0: Math.min(A.x, B.x) - (e.horiz ? 0 : 0.3), x1: Math.max(A.x, B.x) + (e.horiz ? 0 : 0.3), z0: Math.min(A.z, B.z) - (e.horiz ? 0.3 : 0), z1: Math.max(A.z, B.z) + (e.horiz ? 0.3 : 0), horiz: e.horiz, dir: q() < 0.5 ? 1 : -1 });
             for (let tt = t0 + 1.5; tt < t1; tt += 3.2) { const g = e.at(tt, sd * (e.wM / 2 - 0.5)); lamps.push({ x: g.x, y: 0.3, z: g.z, c: [1.0, 0.38, 0.06], k: 0.9, R: 4, soft: 2.4, hidden: true }); } }
           t0 = Math.max(t0, a1); }
         for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (p.top || p.wall) continue; if (lavaStrips.some(b => p.x > b.x0 - 0.25 && p.x < b.x1 + 0.25 && p.z > b.z0 - 0.25 && p.z < b.z1 + 0.25)) props.splice(i, 1); } }
