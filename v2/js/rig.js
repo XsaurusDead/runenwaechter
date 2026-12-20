@@ -14,7 +14,9 @@ export class Rig {
     this.dolly = new THREE.Group(); this.dolly.add(camera); scene.add(this.dolly);
     camera.position.set(0, 1.6, 0);
     this.mode = 'desk';
-    this.on = {}; // Ereignisse: trigger(down), gripL(down), gripR(down), list(), menu()
+    this.on = {}; // Ereignisse: trigger(down), gripL(down), gripR(down), list(), menu(), settings(), jump()
+    this.opt = { turn: 30, vib: true };   // Einstellungen: Drehschritt in Grad (0 = weich drehen), Vibration
+    this.jumpY = 0; this.jumpV = 0;       // Sprung: Höhe über dem Boden und Steiggeschwindigkeit
     this.move = { x: 0, z: 0, sprint: false }; this.snapReady = true;
     this.keys = {}; this.mouse = { x: 0, y: 0, down: false };
     this.right = { active: false, source: null, ctrl: null, grip: null }; this.left = { active: false, source: null, ctrl: null, grip: null };
@@ -67,7 +69,7 @@ export class Rig {
     this.charm = charm; if (charm) { charm.position.set(0, -0.013, 0.062); this.wand.add(charm); }
   }
 
-  pulse(hand, v, ms) { try { this[hand].source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
+  pulse(hand, v, ms) { if (!this.opt.vib) return; try { this[hand].source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
 
   bindDesktop() {
     const el = this.renderer.domElement;
@@ -75,6 +77,7 @@ export class Rig {
       if (e.target.tagName === 'INPUT') return;
       if (e.code === 'Tab') { e.preventDefault(); if (!this.keys.Tab) this.on.list?.(); }
       if (e.code === 'Escape') this.on.menu?.();
+      if (e.code === 'Space') { e.preventDefault(); if (!this.keys.Space) this.on.jump?.(); }
       if (!this.keys[e.code]) this.on.key?.(e.code, e.key);
       this.keys[e.code] = true;
     });
@@ -114,11 +117,15 @@ export class Rig {
           if (Math.hypot(ax, ay) > 0.15) { mx += ax; mz += ay; }
           if (gp.buttons[3]?.pressed) sprint = true;
           const y = !!gp.buttons[5]?.pressed, x = !!gp.buttons[4]?.pressed;
-          if (y && !this._btn.y) this.on.list?.(); this._btn.y = y;
-          if (x && !this._btn.x) this.on.menu?.(); this._btn.x = x;
+          if (y && !this._btn.y) this.on.settings?.(); this._btn.y = y;   // Y: Einstellungen
+          if (x && !this._btn.x) this.on.menu?.(); this._btn.x = x;       // X: Pause
         } else {
-          if (Math.abs(ax) > 0.65 && this.snapReady) { turn = -Math.sign(ax) * Math.PI / 6; this.snapReady = false; }
-          if (Math.abs(ax) < 0.3) this.snapReady = true;
+          const a = !!gp.buttons[4]?.pressed, b = !!gp.buttons[5]?.pressed;
+          if (a && !this._btn.a) this.on.jump?.(); this._btn.a = a;       // A: Springen
+          if (b && !this._btn.b) this.on.list?.(); this._btn.b = b;       // B: Zauberliste
+          if (!this.opt.turn) { if (Math.abs(ax) > 0.2) turn = -ax * 2.2 * dt; }   // weich drehen
+          else { if (Math.abs(ax) > 0.65 && this.snapReady) { turn = -Math.sign(ax) * this.opt.turn * Math.PI / 180; this.snapReady = false; }
+            if (Math.abs(ax) < 0.3) this.snapReady = true; }
         }
       }
     } else {
@@ -143,11 +150,16 @@ export class Rig {
       // Mehrere Stockwerke: colFor(y) liefert die Kollision des Stockwerks, groundAt(x, z, y) den Boden unter den Füßen
       (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3);
       this.dolly.position.x += p.x - head.x; this.dolly.position.z += p.z - head.z;
-      const gy = layout.groundAt ? layout.groundAt(p.x, p.z, this.dolly.position.y) : layout.heightAt(p.x, p.z);
+      // Fußhöhe ohne Sprung: der Boden wird für sie bestimmt, der Sprung kommt obendrauf
+      let by = this.dolly.position.y - this.jumpY;
+      const gy = layout.groundAt ? layout.groundAt(p.x, p.z, by) : layout.heightAt(p.x, p.z);
       // Große Höhensprünge (Leiter, Sturz) laufen mit begrenztem Tempo, alles andere folgt dem Boden weich
-      const dy = gy - this.dolly.position.y;
-      if (Math.abs(dy) > 0.6) this.dolly.position.y += Math.sign(dy) * Math.min(Math.abs(dy), (dy > 0 ? 2.1 : 5) * dt);
-      else this.dolly.position.y += dy * Math.min(1, dt * 10);
+      const dy = gy - by, air = this.jumpY > 0;
+      if (Math.abs(dy) > 0.6) { if (dy > 0 || !air) by += Math.sign(dy) * Math.min(Math.abs(dy), (dy > 0 ? 2.1 : 5) * dt); }   // in der Luft fällt man noch nicht in die Tiefe: Lücken lassen sich überspringen
+      else by += dy * Math.min(1, dt * 10);
+      // Sprung: einfache Wurfbahn
+      if (air || this.jumpV > 0) { this.jumpV -= 12.5 * dt; this.jumpY += this.jumpV * dt; if (this.jumpY <= 0) { this.jumpY = 0; this.jumpV = 0; this.on.land?.(); } }
+      this.dolly.position.y = by + this.jumpY;
     }
     // Stabspitze, Zielrichtung, Handpositionen
     this.dolly.updateMatrixWorld(true);
@@ -159,9 +171,14 @@ export class Rig {
     return sprinting;
   }
 
+  // Abspringen (nur vom Boden aus). Gibt zurück, ob der Sprung begonnen hat
+  jump(v = 4.3) { if (this.jumpY > 0 || this.jumpV > 0) return false; this.jumpV = v; return true; }
+  get baseY() { return this.dolly.position.y - this.jumpY; }
+
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen
   // y (optional): Höhe des Stockwerks, sonst der Boden der Ebene
   teleport(x, z, yaw, layout, y) {
+    this.jumpY = 0; this.jumpV = 0;
     this.dolly.rotation.set(0, yaw, 0); this.dolly.position.set(x, y ?? (layout ? layout.heightAt(x, z) : 0), z);
     this.dolly.updateMatrixWorld(true);
     const h = this.headPos(); this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;

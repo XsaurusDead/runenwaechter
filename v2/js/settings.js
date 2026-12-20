@@ -1,0 +1,74 @@
+// Einstellungsmenü im Spiel: eine schwebende Tafel, auf die man mit dem Stab (oder der Maus) zeigt.
+// Öffnen: Y am linken Controller, im Browser Taste O. Reiter: Ton, Grafik, Steuerung. Alles wird im Browser gespeichert.
+import { Board } from './board.js';
+import { musicVolume, trackInfo, skipTrack } from './music.js';
+import { sfxVolume, ambientVolume, sfx } from './audio.js';
+
+const KEY = 'runenwaechter2.einstellungen';
+// rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
+export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false };
+try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
+
+// ctx: { quality(): 'hoch'|'mittel'|'niedrig', setQuality(q), apply(), stats(): { fps, calls, tris }, vr(): bool, where(): 'play'|'hub', online(): bool, onClose() }
+export function makeSettings(ctx) {
+  const board = new Board(1.08, 1024, 768); board.mesh.visible = false; board.mesh.renderOrder = 2050;
+  const S = { open: false, tab: 0, t: 0 };
+  const set = (k, v) => { SET[k] = v; save(); ctx.apply(); sfx('click'); board.invalidate(); };
+  const pct = (v) => `${Math.round(v * 100)} %`;
+  function slider(ui, y, label, sub, v, fn, color) {
+    ui.text(label, 52, y + 18, { size: 30, bold: true, color: '#ffe2a0' }); ui.text(sub, 52, y + 50, { size: 20, color: '#a89cb8', maxW: 255 });
+    const step = (d) => () => { fn(Math.round(Math.max(0, Math.min(1, v + d)) * 10) / 10); sfx('click'); board.invalidate(); };
+    ui.button(318, y + 4, 62, 60, '–', step(-0.1), { size: 38, off: v <= 0.001 });
+    for (let i = 1; i <= 10; i++) ui.button(390 + (i - 1) * 43, y + 12, 39, 44, '', () => { fn(i / 10); sfx('click'); board.invalidate(); }, { fill: i / 10 <= v + 0.001 ? color : 'rgba(255,255,255,0.08)' });
+    ui.button(826, y + 4, 62, 60, '+', step(0.1), { size: 34, off: v >= 0.999 });
+    ui.text(v <= 0.001 ? 'aus' : pct(v), 984, y + 34, { size: 28, bold: true, align: 'right', color: v <= 0.001 ? '#ff9a7a' : '#ffffff' });
+  }
+  function choice(ui, y, label, sub, options, cur, fn, { w = 150 } = {}) {
+    ui.text(label, 52, y + 18, { size: 30, bold: true, color: '#ffe2a0' }); ui.text(sub, 52, y + 50, { size: 20, color: '#a89cb8', maxW: 930 - options.length * (w + 10) });
+    options.forEach(([val, name], i) => ui.button(984 - (options.length - i) * (w + 10) + 10, y + 4, w, 60, name, () => fn(val), { sel: val === cur, size: 25 }));
+  }
+  board.set((ui) => {
+    const { W, H } = ui;
+    ui.frame('Einstellungen', ctx.vr() ? 'Y schließt · mit dem Stab zeigen, Abzug drücken' : 'O oder Esc schließt');
+    ui.tabs(['Ton', 'Grafik', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
+    const y0 = 196;
+    if (S.tab === 0) {
+      slider(ui, y0, 'Musik', 'Menü, Schloss, Ebenen, Bosse', musicVolume(), (v) => musicVolume(v), '#b48cff');
+      slider(ui, y0 + 96, 'Effekte', 'Zauber, Treffer, Fallen', sfxVolume(), (v) => sfxVolume(v), '#ffc83a');
+      slider(ui, y0 + 192, 'Umgebung', 'Klangteppich der Gebiete', ambientVolume(), (v) => ambientVolume(v), '#5ad0a0');
+      const tr = trackInfo();
+      ui.text('Jetzt läuft', 52, y0 + 318, { size: 22, color: '#a89cb8' });
+      ui.text(tr ? `${tr.title}  ·  ${tr.artist}` : 'keine Musik', 52, y0 + 352, { size: 28, bold: true, maxW: 640 });
+      ui.button(724, y0 + 304, 260, 64, 'Nächstes Stück ›', () => { if (skipTrack()) sfx('click'); S.t = 0.6; }, { off: !tr || tr.n < 2, size: 25 });
+      ui.button(52, y0 + 392, 300, 56, 'Alles stumm', () => { musicVolume(0); sfxVolume(0); ambientVolume(0); }, { size: 24 });
+      ui.button(366, y0 + 392, 300, 56, 'Standard', () => { musicVolume(0.55); sfxVolume(1); ambientVolume(1); sfx('click'); }, { size: 24 });
+    } else if (S.tab === 1) {
+      choice(ui, y0, 'Qualität', 'Gras und Details · ab der nächsten Ebene', [['hoch', 'hoch'], ['mittel', 'mittel'], ['niedrig', 'niedrig']], ctx.quality(), (q) => { ctx.setQuality(q); sfx('click'); });
+      choice(ui, y0 + 96, 'Schärfe am Bildrand', '„schnell“ = flüssiger (nur in VR)', [[0, 'voll'], [0.5, 'mittel'], [1, 'schnell']], SET.rand, (v) => set('rand', v));
+      choice(ui, y0 + 192, 'Auflösung in VR', 'gilt beim nächsten Start in VR', [[0.8, '80 %'], [1, '100 %'], [1.2, '120 %']], SET.aufl, (v) => set('aufl', v));
+      choice(ui, y0 + 288, 'Bildrate anzeigen', 'zeigt hier, wie flüssig das Spiel läuft', [[true, 'an'], [false, 'aus']], SET.fps, (v) => set('fps', v), { w: 120 });
+      if (SET.fps) { const st = ctx.stats(); ui.text(`${st.fps} Bilder/s   ·   ${st.calls} Zeichenaufrufe   ·   ${Math.round(st.tris / 1000)} Tsd. Dreiecke`, W / 2, y0 + 404, { size: 27, bold: true, align: 'center', color: st.fps >= 70 ? '#9aff9a' : st.fps >= 55 ? '#ffe2a0' : '#ff9a7a' });
+        ui.text('Ruckelt es? Erst „Schärfe am Bildrand: schnell“, dann Qualität „mittel“.', W / 2, y0 + 442, { size: 21, align: 'center', color: '#a89cb8' }); }
+    } else {
+      choice(ui, y0, 'Drehen', 'rechter Stick: in Schritten oder weich', [[30, '30°'], [45, '45°'], [90, '90°'], [0, 'weich']], SET.drehen, (v) => set('drehen', v), { w: 118 });
+      choice(ui, y0 + 96, 'Vibration', 'Rückmeldung der Controller', [[true, 'an'], [false, 'aus']], SET.vib, (v) => set('vib', v), { w: 120 });
+      ui.text('Belegung', 52, y0 + 206, { size: 30, bold: true, color: '#ffe2a0' });
+      const rows = ctx.vr()
+        ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Zauberliste'], ['X', 'Pause'], ['Y', 'Einstellungen'], ['Linker Abzug', 'Anzeige an der Hand'], ['Linker Griff', 'Trank greifen']]
+        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Q / E', 'drehen'], ['Maus', 'Rune zeichnen und zaubern'], ['Leertaste', 'springen'], ['Tab', 'Zauberliste'], ['Esc', 'Pause'], ['O', 'Einstellungen'], ['H', 'Trank trinken']];
+      rows.forEach(([k, v], i) => { const cx = 52 + (i % 2) * 478, cy = y0 + 248 + Math.floor(i / 2) * 40; ui.text(k, cx, cy, { size: 23, bold: true, color: '#ffffff' }); ui.text(v, cx + 170, cy, { size: 23, color: '#cbbfd8', maxW: 290 }); });
+    }
+    ui.text(ctx.where() === 'play' ? (ctx.online() ? 'Im Koop läuft das Spiel weiter, während das Menü offen ist.' : 'Das Spiel ist angehalten, solange das Menü offen ist.') : '', 52, H - 56, { size: 21, color: '#8a809a', maxW: 640 });
+    ui.button(W - 276, H - 88, 236, 60, 'Schließen', () => api.close(), { size: 26, color: '#9aff9a' });
+  });
+  const api = {
+    board, mesh: board.mesh, get open() { return S.open; },
+    show(tab) { if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); sfx('draw'); },
+    close() { if (!S.open) return; S.open = false; board.mesh.visible = false; board.unpoint(); sfx('draw'); ctx.onClose?.(); },
+    point(o, d) { return board.point(o, d, 5); },
+    click() { return board.click(); },
+    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = 0.5; if (SET.fps || S.tab === 0) board.invalidate(); } board.update(); },
+  };
+  return api;
+}

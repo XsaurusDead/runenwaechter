@@ -50,9 +50,9 @@ Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 4
 - **Ein Zauberstab** in der rechten Hand. Die linke Hand greift (Tränke, Truhen, Türen) und trägt die Anzeige.
 
 ### Anzeigen
-- **Linker Handrücken:** Leben, Ausdauer und Mana als drei schmale Balken. Sie erscheinen nur, wenn man auf die
-  Hand schaut **und** den linken Abzug hält – sonst bleibt das Sichtfeld frei.
-- **Zauberliste:** erscheint nur auf Knopfdruck (Y-Taste links, im Browser Tab) als schwebendes Buch mit Runen,
+- **Linke Hand:** Die Armschiene (Holzschild mit Balken für Leben, Ausdauer und Mana) erscheint nur, solange der
+  linke Abzug gehalten wird. Sonst ist die Hand leer und das Sichtfeld frei.
+- **Zauberliste:** erscheint nur auf Knopfdruck (B-Taste rechts, im Browser Tab) als schwebendes Buch mit Runen,
   Abklingzeiten und Seltenheit. Sonst ist das Sichtfeld frei.
 - Abklingzeiten der Slots zusätzlich klein am Stab (leuchtende Ringe).
 
@@ -311,6 +311,35 @@ die Texturen der Pakete liegen in voller Auflösung (1024) vor, der Boden hat ei
 Lavahalle trägt eine Feinstruktur aus Körnung und Rissen, die der Shader nach Weltkoordinaten auflegt. Typische Last im
 Grasland: 500.000 bis 700.000 Dreiecke und 150 bis 220 Zeichenaufrufe je Auge (schlimmster Blick über die ganze
 Karte: rund 1 Mio. und 340). Im Menü lässt sich die Qualität auf „mittel“ oder „niedrig“ stellen.
+
+## 10c. Stand: Einstellungsmenü, Springen, Einrasten in Bewegung, Musik des Projektinhabers
+
+**Belegung (Quest).** Rechter Abzug zaubern · **A springen** · **B Zauberliste** · linker Stick laufen (drücken:
+sprinten) · rechter Stick drehen · **X Pause** · **Y Einstellungen** · linker Abzug Armschiene · linker Griff Trank.
+Im Browser: Leertaste springen, Tab Zauberliste, O Einstellungen, Esc Pause.
+
+**Einstellungsmenü** (Y, im Browser O; auch über das Pausenmenü). Eine schwebende Tafel, die man mit dem Stab bedient.
+- *Ton:* getrennte Regler für Musik, Effekte und Umgebung, Anzeige des laufenden Stücks, „Nächstes Stück“.
+- *Grafik:* Qualität (gilt ab der nächsten Ebene), Schärfe am Bildrand (Foveation, wirkt sofort), Auflösung in VR
+  (gilt beim nächsten Start in VR), Anzeige von Bildrate, Zeichenaufrufen und Dreiecken.
+- *Steuerung:* Drehen in Schritten von 30°, 45°, 90° oder weich; Vibration an/aus; Übersicht der Belegung.
+- Allein hält das Spiel an, solange das Menü offen ist; im Koop läuft es weiter. Alles wird im Browser gespeichert.
+
+**Springen.** Etwa 0,7 m hoch, kostet 8 Ausdauer. In der Luft fällt man nicht in die Tiefe: Mit Anlauf (Sprint) lassen
+sich schmale Lücken wie der eingebrochene Boden der Mine überspringen. Mitspieler sehen den Sprung: Die Figur streckt
+sich beim Absprung, neigt sich in der Luft vor und federt bei der Landung ein; dazu Geräusch, Staub und Vibration.
+
+**Einrasten in Bewegung.** Eine Rune rastet ein, wenn die Stabspitze kurz (0,11 bis 0,14 s) in einer Kugel von 3,5 cm
+verweilt. Gemessen wird relativ zum eigenen Körper, also unabhängig von Laufen, Drehen und Springen, und unabhängig
+von der Bildrate. Vorher setzte jedes kleine Zittern die Zeit zurück, sodass es praktisch nur im Stehen klappte.
+
+**Musik.** Die Stücke für Hauptmenü (2), Schloss (2), Ebene 1 (3), Ebene 2 (3), Bosse der Ebenen 1 und 2 (3, je Kampf
+wird neu gelost) und Endboss (3) hat der Projektinhaber bereitgestellt. Hat ein Zustand mehrere Stücke, laufen sie
+nacheinander. Ebene 3, Pause und Endbildschirm nutzen weiter die eigenen Stücke. Titel und Urheber stehen in
+`docs/ASSETS.md` und im Einstellungsmenü.
+
+**Schilder.** Die Namensschilder im Bestiarium sitzen bündig an der Deckplatte ihrer Sockel, die Sockel sind zur
+Hallenmitte ausgerichtet, das Schild „Bestiarium“ hängt über den Bannern.
 
 ## 11. Stand von Phase 3 (Vorschau)
 

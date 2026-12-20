@@ -19,6 +19,7 @@ import { MageFigure } from './mages.js';
 import { profile, saveProfile, resetProfile, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel } from './progress.js';
 import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
+import { makeSettings, SET } from './settings.js';
 import { RUNES } from './runes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,9 +55,10 @@ const QUALITY = { hoch: 1, mittel: 0.75, niedrig: 0.55 };
 let quality = 'hoch';   // Quest 3 und PC starten mit voller Qualität, ältere Quest-Geräte mit „mittel“
 try { quality = localStorage.getItem('runenwaechter2.grafik') || (/OculusBrowser|Quest/i.test(navigator.userAgent) && !/Quest 3/i.test(navigator.userAgent) ? 'mittel' : 'hoch'); } catch (e) { /* egal */ }
 if (!(quality in QUALITY)) quality = 'hoch';
-const Q = QUALITY[quality];
-renderer.xr.setFoveation(1);
-if (Q < 1) renderer.xr.setFramebufferScaleFactor(Q < 0.7 ? 0.85 : 0.95);
+let Q = QUALITY[quality];
+// Schärfe am Bildrand wirkt sofort, die Auflösung beim nächsten Start in VR (beides im Einstellungsmenü)
+const applyGraphics = () => { renderer.xr.setFoveation(SET.rand); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
+applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Gebaut wird beim ersten Betreten; Ebene 1 sofort (Hintergrund des Startmenüs).
 const WORLDS = {}, levelLoads = {};
 // Ebenen mit Zufallskarte werden für jeden Run mit einem neuen Seed gebaut (die alte Welt wird freigegeben); feste Ebenen nur einmal.
@@ -65,9 +67,9 @@ const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, ski
 const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
   const cur = WORLDS[id], fixed = !!LEVEL_MODS[id].meta.fixed;
-  if (cur && (fixed || seed == null || cur.seed === seed)) return cur;
+  if (cur && cur.q === Q && (fixed || seed == null || cur.seed === seed)) return cur;   // andere Grafikstufe: neu bauen
   if (cur) { const vis = cur.world.group.visible; cur.world.dispose?.(); scene.remove(cur.world.group); WORLDS[id] = null; if (vis) { /* wird gleich ersetzt */ } }
-  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
+  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.q = Q; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
 const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature }));
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
@@ -111,7 +113,7 @@ G.equipped = () => [
   { id: G.char.base[0], rarity: 0, key: 'b0' }, { id: G.char.base[1], rarity: 0, key: 'b1' },
   ...G.slots.map((s, i) => s ? { ...s, key: 's' + i } : null),
 ];
-G.canCast = () => G.state === 'play' && LP.alive && !G.paused && !menu.open && !held && fadeDir <= 0 && !caster.channeling?.();
+G.canCast = () => G.state === 'play' && LP.alive && !G.paused && !menu.open && !settings.open && !held && fadeDir <= 0 && !caster.channeling?.();
 G.trail = () => currentTrail();
 G.blocked = (e) => caster.blocked(e);
 G.floatText = (text, color = '#ffffff') => texts.add(text, rig.tip.clone().addScaledVector(rig.aimDir, 1.0).add(V(0, 0.22, 0)), color, 0.15, 0.9);
@@ -212,15 +214,9 @@ function updateHud(dt) {
     const sig = `${Math.round(s.hp)}|${Math.round(s.mana)}|${Math.round(s.stamina)}|${s.low}`;
     if (sig !== hudSig) { hudSig = sig; bracerPanel.draw((g, W, H) => drawBracer(g, W, H, s)); }
   }
-  // In VR blendet die Anzeige ein, wenn man auf den Handrücken schaut
-  if (rig.mode === 'vr') {
-    const p = bracerPanel.mesh.getWorldPosition(V()), h = rig.headPos(), to = p.clone().sub(h), d = to.length();
-    const look = camera.getWorldDirection(V()).dot(to.normalize());
-    const n = V(0, 0, 1).applyQuaternion(bracerPanel.mesh.getWorldQuaternion(new THREE.Quaternion())), facing = -n.dot(to);
-    // Nur wenn man hinsieht UND den linken Abzug hält (sonst bleibt die Hand frei von Anzeigen)
-    const want = leftHeld && look > 0.8 && facing > 0.15 && d < 0.95 ? 1 : 0;
-    bracerPanel.mesh.material.opacity += (want - bracerPanel.mesh.material.opacity) * Math.min(1, dt * 10);
-  } else bracerPanel.mesh.material.opacity = 1;
+  // In VR erscheint die ganze Armschiene (Holz und Balken) nur, solange der linke Abzug gehalten wird
+  if (rig.mode === 'vr') { bracerK += ((leftHeld ? 1 : 0) - bracerK) * Math.min(1, dt * 14); bracerPanel.mesh.material.opacity = bracerK; }
+  else { bracerK = 1; bracerPanel.mesh.material.opacity = 1; }
   if (G.listOpen) {
     listT -= dt;
     if (listT <= 0) { listT = 0.2; const entries = G.equipped().map(e => e ? { ...e, cd: G.cds[e.key] || 0 } : null); listPanel.draw((g, W, H) => drawSpellList(g, W, H, { entries, potions: LP.potions, coins: G.state === 'hub' ? profile.coins : G.coins, key: G.key, goal: G.state === 'hub' ? 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit' : goalText() })); }
@@ -292,25 +288,57 @@ rig.on.gripR = (down) => {
 const casting = new Casting(G);
 G.casting = casting;
 rig.on.trigger = (down) => {
+  if (settings.open) { if (down && settings.click()) rig.pulse('right', 0.4, 30); return; }
   if (menu.open) { if (down) menu.choose(); return; }
   if (G.state === 'hub') { if (down && fadeDir <= 0 && stations.click()) rig.pulse('right', 0.4, 30); return; }
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
 };
-let leftHeld = false; // linker Abzug gehalten: zeigt die Balken an der Armschiene
+let leftHeld = false, bracerK = 0; // linker Abzug gehalten: zeigt die Armschiene mit den Balken (bracerK = Einblendung 0..1)
 rig.on.triggerL = (down) => { leftHeld = down; if (menu.open && down) menu.choose(); };
-rig.on.list = toggleList;
+rig.on.list = toggleList;      // B rechts (Browser: Tab)
+// Springen: A rechts (Browser: Leertaste). Kostet etwas Ausdauer; in der Luft lässt sich weiter zielen und zaubern
+rig.on.jump = () => {
+  if ((G.state !== 'play' && G.state !== 'hub') || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
+  if (G.state === 'play' && LP.stamina < 8) { sfx('locked'); return; }
+  if (!rig.jump()) return;
+  if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - 8); LP.stamPause = Math.max(LP.stamPause, 0.6); }
+  sfx('jump'); rig.pulse('left', 0.3, 40); rig.pulse('right', 0.3, 40);
+};
+rig.on.land = () => { sfx('land'); rig.pulse('left', 0.5, 50); rig.pulse('right', 0.5, 50); const h = rig.headPos(); fx.emit(V(h.x, rig.baseY + 0.05, h.z), 10, 0xb8a888, { speed: 1.1, life: 0.45 }); };
+// Einstellungen: Y links (Browser: Taste O)
+let settingsPaused = false;
+function applySettings() { applyGraphics(); rig.opt.turn = SET.drehen; rig.opt.vib = SET.vib; }
+const STATS = { fps: 0, calls: 0, tris: 0, n: 0, t: 0 };
+const settings = makeSettings({
+  quality: () => quality,
+  setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
+  apply: applySettings, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
+  onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } },
+});
+settings.mesh.material.depthTest = false; scene.add(settings.mesh); applySettings();
+function toggleSettings() {
+  if (settings.open) { settings.close(); return; }
+  if ((G.state !== 'play' && G.state !== 'hub') || fadeDir > 0) return;
+  if (menu.open) { menu.hide(); G.paused = false; resumeMusic(); }
+  casting.cancel();
+  if (G.state === 'play' && !online()) { G.paused = true; settingsPaused = true; }   // allein: Spiel hält an; die Musik läuft weiter, damit man die Lautstärke hört
+  settings.show(); placeFront(settings.mesh, 1.3, -0.02, 1);
+}
+rig.on.settings = toggleSettings;
 rig.on.menu = () => {
+  if (settings.open) { settings.close(); return; }
   if (G.state !== 'play' && G.state !== 'hub') return;
   if (menu.open && G.paused) { menu.hide(); G.paused = false; resumeMusic(); return; }
   if (menu.open || fadeDir !== 0) return;
   G.paused = true; setMusic('pause');   // auch im Koop: dort läuft das Spiel weiter, aber im Menü klingt die Pausenmusik
   const leave = { key: '9', label: 'Lobby verlassen', fn: () => { G.paused = false; leaveLobby('Du hast die Lobby verlassen.'); } };
   if (G.state === 'play') openMenu({ title: online() ? 'Menü' : 'Pause', lines: [{ t: online() ? 'Im Mehrspieler läuft das Spiel weiter.' : 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }],
-    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
-  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
+    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
+  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
 };
 rig.on.key = (code, key) => {
+  if (code === 'KeyO' && !menu.open) { toggleSettings(); return; }
   if (menu.open) { const o = menu.spec.options.findIndex(o => o.key === key); if (o >= 0) menu.choose(o); return; }
   if (G.state !== 'play' || rig.mode !== 'desk') return;
   if (code === 'KeyH' && LP.potions > 0 && LP.alive && LP.hp < LP.maxHp) drink();
@@ -340,7 +368,7 @@ function applyEquip() {
 const stations = makeStations(hub, { sfx, startRun: (li, di) => startRun(li, di), onEquip: () => { applyEquip(); statsDirty = true; } });
 // Zeiger auf die Tafeln
 const ptrBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ptrBeam.visible = false; scene.add(ptrBeam);
-const ptrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe2a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); ptrDot.scale.setScalar(0.09); ptrDot.visible = false; ptrDot.renderOrder = 1500; scene.add(ptrDot);
+const ptrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe2a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); ptrDot.scale.setScalar(0.09); ptrDot.visible = false; ptrDot.renderOrder = 2300; scene.add(ptrDot);
 // Schwarzblende beim Wechsel zwischen Schloss und Ebene
 let fadeDir = 0, fadeV = 0, fadeFn = null;
 function transition(fn) { if (fadeDir > 0) return; casting.cancel(); fadeDir = 1; fadeFn = fn; }
@@ -357,7 +385,7 @@ const achLine = (n) => `${n.a.name}${n.a.tiers.length > 1 ? ' ' + 'I II III IV V
 const r2n = (v) => Math.round(v * 100) / 100;
 const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 'hub' ? 0 : -1;
 // Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run]
-function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun]; }
+function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY)]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyMsg = (m, bad) => { const el = $('mpmsg'); el.textContent = m; el.style.color = bad ? '#ff9a7a' : ''; };
@@ -431,7 +459,7 @@ function updateAvatars(dt) {
   const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
   const seen = new Set(), ph = myPhase();
   for (const p of list) {
-    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts] = p; seen.add(slot);
+    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts, , , jy] = p; seen.add(slot);
     let a = avatars.get(slot);
     if (!a) {
       a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), x, z, yaw, rx, ry, rz, casts, label: null, name: '' };
@@ -447,7 +475,7 @@ function updateAvatars(dt) {
     a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
     a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
     if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
-    a.fig.update(dt, moved > 0.04);
+    a.fig.update(dt, moved > 0.04); a.fig.air(alive ? jy || 0 : 0, dt);
   }
   for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); avatars.delete(slot); }
 }
@@ -490,14 +518,16 @@ function mpUpdate(dt) {
 const clock = new THREE.Clock();
 let time = 0, birdT = 4;
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(0.05, clock.getDelta()); time += dt;
+  const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt;
+  STATS.n++; STATS.t += raw; if (STATS.t >= 0.5) { STATS.fps = Math.round(STATS.n / STATS.t); STATS.n = 0; STATS.t = 0; STATS.calls = renderer.info.render.calls; STATS.tris = renderer.info.render.triangles; }
   update(dt);
   if (!TEST.skip || TEST.n++ % TEST.skip === 0) renderer.render(scene, camera);
 });
 
 function update(dt) {
   const camQuat = camera.getWorldQuaternion(new THREE.Quaternion());
-  rig.wand.visible = G.state !== 'menu'; rig.bracer.visible = G.state !== 'menu' && !(G.state === 'hub' && rig.mode === 'desk');
+  rig.wand.visible = G.state !== 'menu'; rig.bracer.visible = G.state !== 'menu' && !(G.state === 'hub' && rig.mode === 'desk') && (rig.mode !== 'vr' || bracerK > 0.03);
+  if (rig.mode === 'vr') rig.bracer.scale.setScalar(0.35 + 0.65 * bracerK);
   ptrBeam.visible = ptrDot.visible = false;
   if (G.state === 'menu') {
     // Kamerafahrt über die Wiese als Hintergrund
@@ -509,7 +539,7 @@ function update(dt) {
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);
-    else {
+    else if (!settings.open) {
       const hit = stations.point(o, d);
       if (hit) { ptrDot.visible = true; ptrDot.position.copy(hit); if (rig.mode === 'vr') { const v = hit.clone().sub(o), len = v.length(); ptrBeam.visible = true; ptrBeam.position.copy(o); ptrBeam.scale.set(1, len, 1); ptrBeam.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize()); } }
     }
@@ -536,6 +566,12 @@ function update(dt) {
     updateHud(dt);
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
+  }
+  if (settings.open) {
+    const vr = rig.mode === 'vr', ray = vr ? null : rig.mouseRay(), o = vr ? rig.tip : ray.origin, d = vr ? rig.aimDir : ray.direction, hit = settings.point(o, d);
+    if (hit) { ptrDot.visible = true; ptrDot.position.copy(hit); if (vr) { const v = hit.clone().sub(o), len = v.length(); ptrBeam.visible = true; ptrBeam.position.copy(o); ptrBeam.scale.set(1, len, 1); ptrBeam.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize()); } }
+    settings.update(dt);
+    if ((G.state !== 'play' && G.state !== 'hub') || settings.mesh.position.distanceTo(rig.headPos()) > 3.2) settings.close();   // weggelaufen oder Ebene vorbei
   }
   G.world.update(dt, time, rig.headPos(), fx);
   mpUpdate(dt);
@@ -566,7 +602,7 @@ function enterHub(mode) {
   MP.myRun = null;
   rig.teleport(hubLayout.start.x + (me.slot ? (me.slot - 1.5) * 1.4 : 0), hubLayout.start.z + (me.slot ? 0.8 : 0), hubLayout.start.yaw, hubLayout);
   applyEquip(); stations.refresh(); checkAchievements();
-  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · mit der Maus auf eine Tafel zeigen und klicken · Tab Zauberliste · Esc Menü';
+  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · mit der Maus auf eine Tafel zeigen und klicken · Tab Zauberliste · O Einstellungen · Esc Menü';
 }
 
 // Vom Globus aus: neuer Run auf der gewählten Ebene
@@ -604,7 +640,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
-  $('deskhint').textContent = 'Maus: Rune zeichnen, stillhalten, zielen, loslassen · WASD · Umschalt Sprint · Tab Zauberliste · H Trank';
+  $('deskhint').textContent = 'Maus: Rune zeichnen, zielen, loslassen · WASD · Leertaste springen · Tab Zauberliste · H Trank · O Einstellungen';
   G.sim.start();
 }
 
@@ -677,4 +713,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, settings, STATS, toggleSettings, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

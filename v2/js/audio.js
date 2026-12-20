@@ -1,5 +1,12 @@
 // Alle Geräusche werden live mit der Web Audio API erzeugt – keine Audiodateien nötig.
-let ctx = null, master = null, ambientNodes = [];
+let ctx = null, master = null, amb = null, ambientNodes = [];
+// Lautstärken (0..1), im Einstellungsmenü regelbar und im Browser gespeichert
+const VOL = { ton: 1, umgebung: 1 };
+try { for (const k of Object.keys(VOL)) { const v = parseFloat(localStorage.getItem('runenwaechter2.' + k)); if (v >= 0 && v <= 1) VOL[k] = v; } } catch (e) { /* egal */ }
+const apply = () => { if (master) master.gain.value = 0.55 * VOL.ton; if (amb) amb.gain.value = 0.55 * VOL.umgebung; };
+function vol(k, v) { if (v == null) return VOL[k]; VOL[k] = Math.max(0, Math.min(1, v)); try { localStorage.setItem('runenwaechter2.' + k, String(VOL[k])); } catch (e) { /* egal */ } apply(); return VOL[k]; }
+export const sfxVolume = (v) => vol('ton', v);            // Effekte (Zauber, Treffer, Truhen, Fallen)
+export const ambientVolume = (v) => vol('umgebung', v);   // Klangteppich der Gebiete
 let noiseBuf = null;
 
 export function initAudio() {
@@ -7,8 +14,8 @@ export function initAudio() {
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
-    master.gain.value = 0.55;
     master.connect(ctx.destination);
+    amb = ctx.createGain(); amb.connect(ctx.destination); apply();
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -48,6 +55,9 @@ function noise(dur, vol, filterType, f0, f1, delay = 0, q = 1) {
 
 const SFX = {
   draw: () => tone('sine', 520, 700, 0.12, 0.05),
+  jump: () => { noise(0.16, 0.1, 'bandpass', 900, 2600); tone('sine', 260, 420, 0.12, 0.05); },
+  land: () => { noise(0.14, 0.16, 'lowpass', 700, 120); tone('sine', 110, 55, 0.12, 0.16); },
+  click: () => tone('triangle', 1100, 1400, 0.05, 0.06),
   missile: () => { tone('triangle', 900, 300, 0.18, 0.18); noise(0.15, 0.1, 'bandpass', 3000, 800); },
   fireball: () => { noise(0.45, 0.35, 'lowpass', 2500, 300); tone('sawtooth', 160, 60, 0.4, 0.12); },
   explode: () => { noise(0.8, 0.6, 'lowpass', 1800, 80); tone('sine', 90, 35, 0.6, 0.5); },
@@ -90,7 +100,7 @@ export function setAmbient(kind) {
   for (const n of ambientNodes) { try { n.stop(); } catch (e) {} }
   ambientNodes = [];
   const notes = { wiese: [98, 146.8, 196], wald: [55, 82.4, 110], moor: [46.2, 69.3, 92.5], berg: [65.4, 98, 130.8], vulkan: [41.2, 61.7, 82.4], mine: [43.7, 65.4, 87.3], lava: [36.7, 55, 73.4], kristall: [55, 82.4, 123.5], himmel: [73.4, 110, 146.8] }[kind] || [55];
-  const g = ctx.createGain(); g.gain.value = 0.035; g.connect(master);
+  const g = ctx.createGain(); g.gain.value = 0.035; g.connect(amb);
   for (const f of notes) {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07 + Math.random() * 0.1;
@@ -102,6 +112,6 @@ export function setAmbient(kind) {
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'berg' ? 900 : kind === 'vulkan' ? 300 : 500;
   const ng = ctx.createGain(); ng.gain.value = kind === 'berg' ? 0.07 : 0.04;
-  s.connect(f).connect(ng).connect(master); s.start();
+  s.connect(f).connect(ng).connect(amb); s.start();
   ambientNodes.push(s);
 }

@@ -424,12 +424,14 @@ export function buildHub(L, scene) {
   signAt('Ruhmeshalle', 2.0, -(RL - 0.2), GY + 3.2, 0, Math.PI / 2, 'Erfolge und Trophäen');
   for (const s of [-1, 1]) { const [x, z] = pol(RL - 0.1, Math.PI + s * 0.16); put(s < 0 ? 'Banner1Cloth' : 'Banner2Cloth', x, GY + 3.3, z, -(Math.PI + s * 0.16) - Math.PI / 2, 1.2, 'g', { MI_Banner: s < 0 ? 0xd0a030 : 0x7a48b0 }); const [px, pz] = pol(10.75, Math.PI + s * 0.2); put('CandleStickStand', px, GY, pz, 0, 1, 'g'); for (let i = 0; i < 4; i++) candle(px + Math.cos(i * 1.57) * 0.22, GY + 1.36, pz + Math.sin(i * 1.57) * 0.22); }
   // ---- Osten: Bestiarium – besiegte Bosse stehen als kleine Abbilder auf Sockeln
-  signAt('Bestiarium', 2.0, RL - 0.2, GY + 3.2, 0, -Math.PI / 2, 'Besiegte Wächter');
+  signAt('Bestiarium', 2.0, RL - 0.2, GY + 4.35, 0, -Math.PI / 2, 'Besiegte Wächter');   // über den Bannern, damit keines das Schild verdeckt
   const BEASTS = [{ a: -0.3, lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { a: 0, lvl: 2, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { a: 0.3, lvl: 3, file: 'assets/creatures/LavaDragon.glb', name: 'Azgoroth, der Lavadrache', s: 0.3 }];
   for (const b of BEASTS) {
-    const [x, z] = pol(10.75, b.a); put('D_Pedestal2', x, GY - 0.02, z, 0, V(0.5, 0.36, 0.5), 'g');
+    const [x, z] = pol(10.75, b.a); put('D_Pedestal2', x, GY - 0.02, z, -b.a - Math.PI / 2, V(0.5, 0.36, 0.5), 'g');   // Sockel zur Hallenmitte gedreht, damit das Schild gerade davor sitzt
     b.fig = new MageFigure(b.s); b.fig.root.position.set(x, GY + 0.82, z); b.fig.root.rotation.y = -b.a - Math.PI / 2; b.fig.root.visible = false; group.add(b.fig.root);
-    const [sx, sz] = pol(10.22, b.a); b.plate = signAt('???', 0.8, sx, GY + 0.5, sz, -b.a - Math.PI / 2, 'noch unbesiegt'); b.shown = false;
+    // Namensschild: bündig an der Vorderseite des Sockels, genau in dessen Flucht (nicht mehr frei davor und verdreht)
+    const front = ((lib.D_Pedestal2?.box.max.z ?? 1) - (lib.D_Pedestal2?.box.min.z ?? -1)) / 2 * 0.5 + 0.012;
+    const [sx, sz] = pol(10.75 - front, b.a); b.plate = signAt('???', 0.66, sx, GY + 0.7, sz, -b.a - Math.PI / 2, 'noch unbesiegt'); b.shown = false;   // an der Deckplatte, gut lesbar
     const [bx, bz] = pol(RL - 0.1, b.a); put(b.lvl % 2 ? 'Banner_1' : 'Banner_2', bx, GY + 3.4, bz, -b.a - Math.PI / 2, 1, 'g', { MI_Banner: [0x4a9a4a, 0x7088a8, 0xd05a28][b.lvl - 1] });
   }
   // ---- Süden: Lesebalkon über dem Portal

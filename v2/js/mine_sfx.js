@@ -1,12 +1,13 @@
 // Geräusche der Fallen in der Kohlemine: live erzeugt, mit eigenem kleinen Mischer (audio.js bleibt unberührt).
 // Aufruf: mineSfx('dampf', lautstaerke 0..1). Ohne Ton-Ausgabe passiert einfach nichts.
+import { sfxVolume } from './audio.js';
 let ctx = null, out = null, buf = null;
 
 function ready() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume?.(); return true; }
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume?.(); out.gain.value = 0.5 * sfxVolume(); return true; }
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    ctx = new AC(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination);
+    ctx = new AC(); out = ctx.createGain(); out.gain.value = 0.5 * sfxVolume(); out.connect(ctx.destination);
     buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch (e) { ctx = null; }

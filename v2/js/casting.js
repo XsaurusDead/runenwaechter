@@ -30,7 +30,7 @@ export class Casting {
 
   begin() {
     if (this.state !== 'idle' || !this.g.canCast()) return;
-    this.state = 'draw'; this.pts3 = []; this.pts2 = []; this.len = 0; this.still = 0; this.evalT = 0; this.locked = null; this.guess = null; this.t = 0;
+    this.state = 'draw'; this.pts3 = []; this.pts2 = []; this.len = 0; this.still = 0; this.anchor = null; this.evalT = 0; this.locked = null; this.guess = null; this.t = 0;
     const qd = this.rig.dolly.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.q0.copy(this.rig.camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(qd);
     this.right = V(1, 0, 0).applyQuaternion(this.q0); this.up = V(0, 1, 0).applyQuaternion(this.q0);
@@ -62,7 +62,7 @@ export class Casting {
     this.guess = res;
     if (!res.id || res.score < LOCK_SCORE || res.margin < LOCK_MARGIN) return null;
     const rune = RUNES[res.id];
-    const ready = final || (rune.closed && res.closed && res.score > 0.84) || this.still > (rune.line != null ? 0.12 : 0.15);
+    const ready = final || (rune.closed && res.closed && res.score > 0.84) || this.still > (rune.line != null ? 0.11 : 0.14);
     if (!ready) return null;
     const entry = eq.find(e => SPELLS[e.id].rune === res.id);
     return { entry, res };
@@ -84,11 +84,14 @@ export class Casting {
           if (this.n < this.max) { this.pos.set([p.x, p.y, p.z], this.n * 3); this.n++; this.geo.setDrawRange(0, this.n); this.geo.attributes.position.needsUpdate = true; }
           if (this.pts3.length % 6 === 0) rig.pulse('right', 0.05, 10);
         }
-        this.still = moved / Math.max(dt, 1e-4) < 0.3 ? this.still + dt : 0;
+        // Einrasten durch Verweilen: bleibt die Stabspitze kurz in einer kleinen Kugel (3,5 cm), gilt die Rune als fertig.
+        // Gemessen wird relativ zum eigenen Körper (Laufen, Drehen und Springen zählen nicht) und unabhängig von der Bildrate;
+        // leichtes Zittern der Hand in Bewegung setzt die Zeit nicht mehr zurück.
+        if (!this.anchor || this.anchor.distanceTo(p) > 0.035) { (this.anchor ||= p.clone()).copy(p); this.still = 0; } else this.still += dt;
       } else {
         const m = rig.mouse, last = this.pts2[this.pts2.length - 1];
         moved = last ? Math.hypot(m.x - last.x, -m.y - last.y) : 99;
-        if (!last || moved > 2) { if (last) this.len += moved; this.pts2.push({ x: m.x, y: -m.y }); this.still = 0; this.drawMouse(this.pts2, '#ffffff'); } else this.still += dt;
+        if (!last || moved > 2) { if (last) this.len += moved; this.pts2.push({ x: m.x, y: -m.y }); if (moved > 6) this.still = 0; this.drawMouse(this.pts2, '#ffffff'); } else this.still += dt;
       }
       rig.wandGlow.scale.setScalar(0.16 + Math.sin(this.t * 30) * 0.02);
       if (vr && Math.random() < this.sparkRate) this.g.fx.emit(rig.tip, 1, this.spark, { speed: 0.25, life: 0.45 });

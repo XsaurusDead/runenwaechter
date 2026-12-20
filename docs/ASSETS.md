@@ -34,12 +34,29 @@ Quaternius- und KayKit-Paketen (Wolf, Spinne, Wespe, Natter, Ratte, Ork, Skelett
 erzeugten Magier-Figuren; nur der Händler ist noch eine erzeugte Figur. Das Wild der Ebene 1 (Hirsch, Reh, Fuchs,
 Frosch) stammt weiter von Quaternius.
 
-## Musik (selbst erzeugt)
+## Musik
 
-Die zehn Musikstücke in `v2/assets/music/` (Menü, Schloss, drei Ebenen, drei Bosse, Pause, Ende) sind vollständig
-per Skript komponiert und gerendert: `tools/music/synth.py` enthält die Klangerzeuger (Streicher, Zupfsaiten, Flöte,
-Blech, Chor, Celesta und Glocken, Pauken, Taiko und weiteres Schlagwerk), `tools/music/compose.py` die Stücke. Es werden keine fremden Aufnahmen, Samples oder
-Melodien verwendet. Aufruf: `python3 tools/music/compose.py` (braucht numpy und ffmpeg).
+**Vom Projektinhaber bereitgestellt** (als MP3 geliefert, für das Spiel auf einheitliche Lautheit gebracht und als
+OGG gespeichert). Der Projektinhaber gibt an, dass die Stücke frei verwendbar sind. Titel und Urheber laut den
+Angaben in den Dateien:
+
+| Datei | Einsatz | Titel | Urheber |
+|---|---|---|---|
+| `menu_1`, `menu_2` | Hauptmenü | Spiral of Time · glass house | Guillermo Guareschi · numbthefeelings |
+| `hub_1`, `hub_2` | Schloss | Face The Future · Lounge | Aylex · Chill Pulse |
+| `stage1_1` bis `_3` | Ebene 1 | Medieval Village · Breton · Ballad | Walen · Pufino · Pufino |
+| `stage2_1` bis `_3` | Ebene 2 | Area 16 · Arbiters Trial · Arrival | Project Ex · Pufino · Aylex |
+| `boss_1` bis `_3` | Bosse der Ebenen 1 und 2 | Roar · Back To Life · Adrenaline Drive | Zambolino · Aylex · Aylex |
+| `endboss_1` bis `_3` | Endboss | Metal Is Trash · Iron Pulse · Machine Head | Pufino · Nebulite · Zambolino |
+
+Hinweis: Mehrere dieser Urheber veröffentlichen über „Free To Use“ (https://freetouse.com/music). Dort ist die
+kostenlose Nutzung an eine Namensnennung (Urheber, Titel, Link) gebunden und für nicht-kommerzielle Inhalte gedacht.
+Die Nennung steht in dieser Tabelle und im Einstellungsmenü des Spiels (Reiter „Ton“). Vor einer kommerziellen
+Veröffentlichung sollten die Lizenzen je Stück geprüft werden.
+
+**Selbst erzeugt:** `stage3`, `pause` und `ende` sind per Skript komponiert und gerendert (`tools/music/synth.py`
+mit den Klangerzeugern, `tools/music/compose.py` mit den Stücken; keine fremden Aufnahmen). Das Skript kann auch
+Stücke für Menü, Schloss, Ebene 1 und 2 und die Bosse erzeugen; sie werden derzeit nicht verwendet.
 
 ## Selbst gebaut (Blender)
 
