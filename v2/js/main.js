@@ -337,7 +337,7 @@ rig.on.jump = () => {
 rig.on.land = () => { sfx('land'); rig.pulse('left', 0.5, 50); rig.pulse('right', 0.5, 50); const h = rig.headPos(); fx.emit(V(h.x, rig.baseY + 0.05, h.z), 10, 0xb8a888, { speed: 1.1, life: 0.45 }); };
 // Einstellungen: Y links (Browser: Taste O)
 let settingsPaused = false;
-function applySettings() { applyGraphics(); rig.opt.turn = SET.drehen; rig.opt.vib = SET.vib; }
+function applySettings() { applyGraphics(); rig.opt.turn = SET.drehen; rig.opt.vib = SET.vib; rig.sens = SET.maus; rig.invY = SET.invY; }
 const STATS = { fps: 0, calls: 0, tris: 0, n: 0, t: 0 };
 const settings = makeSettings({
   quality: () => quality,
@@ -355,6 +355,11 @@ function toggleSettings() {
   settings.show(); placeFront(settings.mesh, 1.3, -0.02, 1);
 }
 rig.on.settings = toggleSettings;
+// Browser: Maus fangen nur im Spiel und im Schloss, solange kein Menü offen ist; beim Zeichnen steht die Kamera still
+rig.canLock = () => rig.mode === 'desk' && (G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open;
+rig.lookBlocked = () => casting.state === 'draw';
+rig.on.unlocked = () => { if ((G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open) rig.on.menu(); };   // Esc gibt die Maus frei -> Pause
+rig.on.quick = () => { if (!G.canCast() || casting.state !== 'idle') return; const e = G.equipped()[0]; if (e && !G.blocked(e)) G.cast(e, rig.tip.clone(), rig.aimDir.clone()); else if (e) sfx('locked'); };
 rig.on.menu = () => {
   if (settings.open) { settings.close(); return; }
   if (G.state !== 'play' && G.state !== 'hub') return;
@@ -554,10 +559,12 @@ function mpUpdate(dt) {
 // ================================================================ Hauptschleife
 const clock = new THREE.Clock();
 let time = 0, birdT = 4;
+let lockHint = false;   // Browser: Hinweis „Klicken, um mit der Maus zu steuern“
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt;
   STATS.n++; STATS.t += raw; if (STATS.t >= 0.5) { STATS.fps = Math.round(STATS.n / STATS.t); STATS.n = 0; STATS.t = 0; STATS.calls = renderer.info.render.calls; STATS.tris = renderer.info.render.triangles; }
   update(dt);
+  { const cl = rig.mode === 'desk' && !rig.noLock && rig.canLock(); if (cl !== lockHint) { lockHint = cl; document.body.classList.toggle('canlock', cl); } }
   if (!TEST.skip || TEST.n++ % TEST.skip === 0) renderer.render(scene, camera);
 });
 
@@ -639,7 +646,7 @@ function enterHub(mode) {
   MP.myRun = null;
   rig.teleport(hubLayout.start.x + (me.slot ? (me.slot - 1.5) * 1.4 : 0), hubLayout.start.z + (me.slot ? 0.8 : 0), hubLayout.start.yaw, hubLayout);
   applyEquip(); stations.refresh(); checkAchievements();
-  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · mit der Maus auf eine Tafel zeigen und klicken · Tab Zauberliste · O Einstellungen · Esc Menü';
+  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Fadenkreuz auf eine Tafel und klicken · Tab Zauberliste · O Einstellungen · Esc Menü';
 }
 
 // Vom Globus aus: neuer Run auf der gewählten Ebene
@@ -677,7 +684,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
-  $('deskhint').textContent = 'Maus: Rune zeichnen, zielen, loslassen · WASD · Leertaste springen · Tab Zauberliste · H Trank · O Einstellungen';
+  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · H/M Trank · Tab · O · Esc';
   G.sim.start();
 }
 

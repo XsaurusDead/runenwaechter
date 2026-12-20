@@ -42,6 +42,12 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #deskhud{position:fixed;inset:0;pointer-events:none;z-index:3}
 #pausebtn{position:absolute;top:14px;right:14px;pointer-events:auto}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;display:none}
+#cross::before,#cross::after{content:"";position:absolute;background:rgba(255,236,190,.9);box-shadow:0 0 3px #000}
+#cross::before{left:10px;top:0;width:2px;height:22px}#cross::after{top:10px;left:0;height:2px;width:22px}
+body.mlock #cross{display:block}body.mlock #pausebtn{display:none}
+#clickhint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:rgba(10,6,20,.7);border:1px solid rgba(255,210,122,.4);border-radius:10px;padding:8px 16px;font-size:16px;color:var(--ink);display:none}
+body.canlock:not(.mlock) #clickhint{display:block}
 .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(10,6,20,.6);border-radius:10px;padding:5px 14px;font-size:14px;color:var(--dim);white-space:nowrap;max-width:calc(100vw - 40px);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:760px){#chars,.cols{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
 </style>
@@ -106,6 +112,8 @@ button.char.sel{border-color:var(--gold);border-left-color:var(--c);box-shadow:0
 <div id="deskhud" hidden>
   <div class="hint" id="deskhint">Maus: Rune zeichnen, zielen, loslassen · WASD · Leertaste springen · Tab Zauberliste · H Trank · O Einstellungen</div>
   <button id="pausebtn" class="quiet">Pause (Esc)</button>
+  <div id="cross"></div>
+  <div id="clickhint">Klicken, um mit der Maus zu steuern</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>

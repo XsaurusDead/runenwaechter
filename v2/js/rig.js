@@ -73,31 +73,76 @@ export class Rig {
 
   bindDesktop() {
     const el = this.renderer.domElement;
+    // Browser: Mauszeiger fangen (Pointer Lock). Dann dreht die Maus die Kamera, gezielt wird über das Fadenkreuz in der Bildmitte.
+    // Während eine Rune gezeichnet wird, steht die Kamera still und die Mausbewegung zeichnet. Ohne Pointer Lock (nicht erlaubt
+    // oder abgelehnt) bleibt die alte Steuerung: Zeiger zielt, rechte Maustaste gedrückt halten dreht die Kamera.
+    this.sens = 1; this.invY = false;                 // Mausempfindlichkeit und umgekehrte Y-Achse (Einstellungen)
+    this.canLock = () => false;                       // vom Spiel gesetzt: darf die Maus jetzt gefangen werden?
+    this.lookBlocked = () => false;                   // vom Spiel gesetzt: wird gerade eine Rune gezeichnet?
+    this.noLock = !('requestPointerLock' in el); this._quiet = false; this._escT = -1e9;
+    const center = () => { this.mouse.x = innerWidth / 2; this.mouse.y = innerHeight / 2; };
+    this.center = center;
+    this.lock = () => {
+      if (this.noLock || this.locked || this._pending || this.mode !== 'desk' || !this.canLock()) return;
+      this._pending = true; setTimeout(() => { this._pending = false; }, 800);
+      try { el.requestPointerLock()?.catch?.(() => {}); } catch (e) { this.noLock = true; }
+    };
+    this.unlock = () => { if (!this.locked) return; this._quiet = true; document.exitPointerLock(); };
+    document.addEventListener('pointerlockchange', () => {
+      const now = document.pointerLockElement === el; this._pending = false;
+      if (now) { center(); this.look = null; this._lockFails = 0; }
+      else if (this.locked && !this._quiet) { this._escT = performance.now(); this.on.unlocked?.(); }   // Esc hat den Zeiger freigegeben
+      this.locked = now; this._quiet = false;
+      document.body.classList.toggle('mlock', now);
+    });
+    // Abgelehnt (z. B. kurz nach Esc sperrt der Browser kurz): erst nach drei Fehlschlägen in Folge auf die alte Steuerung wechseln
+    this._lockFails = 0;
+    document.addEventListener('pointerlockerror', () => { this._pending = false; if (++this._lockFails >= 3) this.noLock = true; });
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') return;
       if (e.code === 'Tab') { e.preventDefault(); if (!this.keys.Tab) this.on.list?.(); }
-      if (e.code === 'Escape') this.on.menu?.();
+      if (e.code === 'Escape' && performance.now() - this._escT > 400) this.on.menu?.();
       if (e.code === 'Space') { e.preventDefault(); if (!this.keys.Space) this.on.jump?.(); }
       if (!this.keys[e.code]) this.on.key?.(e.code, e.key);
       this.keys[e.code] = true;
     });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    addEventListener('blur', () => { this.keys = {}; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'desk') return;
-      el.setPointerCapture(e.pointerId);
-      this.mouse.x = e.clientX; this.mouse.y = e.clientY;
-      if (e.button === 2 || e.button === 1) this.look = { x: e.clientX, y: e.clientY };
-      else if (e.button === 0) { this.mouse.down = true; this.on.trigger?.(true); }
+      // Erster Klick fängt nur den Zeiger, damit dabei nicht aus Versehen gezaubert wird
+      if (!this.locked && !this.noLock && this.canLock()) { this.lock(); return; }
+      if (!this.locked) { el.setPointerCapture(e.pointerId); this.mouse.x = e.clientX; this.mouse.y = e.clientY; }
+      if (!this.locked && (e.button === 2 || e.button === 1)) this.look = { x: e.clientX, y: e.clientY };
+      else if (e.button === 0) { if (this.locked) center(); this.mouse.down = true; this.on.trigger?.(true); }
+      else if (e.button === 2 && this.locked) this.on.quick?.();   // rechte Maustaste: erster Basiszauber sofort
     });
     el.addEventListener('pointermove', (e) => {
+      if (this.mode !== 'desk') return;
+      if (this.locked) {
+        const mx = e.movementX || 0, my = e.movementY || 0;
+        if (Math.abs(mx) > 400 || Math.abs(my) > 400) return;   // Ausreißer mancher Browser beim Fangen
+        if (this.lookBlocked()) {   // Rune zeichnen: unsichtbarer Zeiger wandert über den Bildschirm
+          this.mouse.x = THREE.MathUtils.clamp(this.mouse.x + mx, 0, innerWidth); this.mouse.y = THREE.MathUtils.clamp(this.mouse.y + my, 0, innerHeight);
+        } else { this.turnLook(mx, my); center(); }
+        return;
+      }
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
-      if (this.look) { this.dolly.rotation.y -= (e.clientX - this.look.x) * 0.004; this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - (e.clientY - this.look.y) * 0.004, -1.2, 1.2); this.look = { x: e.clientX, y: e.clientY }; }
+      if (this.look) { this.turnLook(e.clientX - this.look.x, e.clientY - this.look.y); this.look = { x: e.clientX, y: e.clientY }; }
     });
     el.addEventListener('pointerup', (e) => {
+      if (this.mode !== 'desk') return;
       if (e.button === 2 || e.button === 1) { this.look = null; return; }
-      if (e.button === 0 && this.mouse.down) { this.mouse.down = false; this.on.trigger?.(false); }
+      if (e.button === 0 && this.mouse.down) { this.mouse.down = false; this.on.trigger?.(false); if (this.locked) center(); }
+      if (!this.locked) this.lock();   // z. B. nach dem Schließen eines Menüs per Klick: Zeiger gleich wieder fangen
     });
+  }
+  // Blick drehen (Browser): Pixel der Maus -> Gieren am Körper, Nicken an der Kamera
+  turnLook(dx, dy) {
+    const k = 0.0024 * this.sens;
+    this.dolly.rotation.y -= dx * k;
+    this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - dy * k * (this.invY ? -1 : 1), -1.35, 1.35);
   }
 
   headPos(out = V()) { return this.camera.getWorldPosition(out); }
@@ -133,6 +178,9 @@ export class Rig {
       if (k.KeyW || k.ArrowUp) mz -= 1; if (k.KeyS || k.ArrowDown) mz += 1; if (k.KeyA) mx -= 1; if (k.KeyD) mx += 1;
       if (k.KeyQ || k.ArrowLeft) this.dolly.rotation.y += dt * 2; if (k.KeyE || k.ArrowRight) this.dolly.rotation.y -= dt * 2;
       sprint = !!(k.ShiftLeft || k.ShiftRight);
+      // Menü oder Einstellungen offen: Zeiger freigeben, damit man normal klicken kann; sonst beim Zeichnen nicht stören
+      if (this.locked && !this.canLock()) this.unlock();
+      if (this.locked && !this.lookBlocked()) this.center();
     }
     if (turn) { const c = this.headPos(); this.dolly.position.sub(c).applyAxisAngle(UP, turn).add(c); this.dolly.rotation.y += turn; }
     const l = Math.hypot(mx, mz);
@@ -167,7 +215,16 @@ export class Rig {
     if (this.mode === 'vr') {
       if (this.right.ctrl) { this.aimDir.set(0, 0, -1).applyQuaternion(this.right.ctrl.getWorldQuaternion(new THREE.Quaternion())).normalize(); this.right.ctrl.getWorldPosition(this.rightPos); }
       if (this.left.grip) this.left.grip.getWorldPosition(this.leftPos);
-    } else { const ray = this.mouseRay(); this.aimDir.copy(ray.origin).addScaledVector(ray.direction, 18).sub(this.tip).normalize(); }
+    } else {
+      // Browser: Ziel ist der Punkt, den der Strahl durch Zeiger/Fadenkreuz am Boden trifft (höchstens 40 m) – so fliegt der Zauber genau dorthin
+      const ray = this.mouseRay(), o = ray.origin, d = ray.direction; let t = 18;
+      if (layout?.heightAt) { for (t = 1.5; t < 40; t += 0.5) if (o.y + d.y * t < layout.heightAt(o.x + d.x * t, o.z + d.z * t)) break; t = Math.max(3, t); }
+      const goal = o.clone().addScaledVector(d, t);
+      // Stab zeigt sanft auf das Ziel (wie eine Hand, die zielt); Grundhaltung leicht schräg
+      this.wand.lookAt(goal); this.wand.rotateY(Math.PI); this.wand.rotateX(0.12);
+      this.wand.updateMatrixWorld(true); this.wand.localToWorld(this.tip.copy(this.wandTipLocal));
+      this.aimDir.copy(goal).sub(this.tip).normalize();
+    }
     return sprinting;
   }
 

@@ -502,3 +502,14 @@ Alle 50 Zauber haben ein eigenes Modell mit Animationen (`v2/assets/spells/<id>/
 `view.js` fragt zuerst die Brücke (`this.runeFX`); fehlt ein Modell oder ist ein Ereignis unbekannt, greift die bisherige
 Darstellung aus `spellfx.js` als Rückfall. Beim Start einer Ebene werden alle Modelle vorgeladen (`view.runeFX.ready` liefert
 fehlgeschlagene IDs). Einzelheiten: `docs/RUNEFX_EINBAU.md`, Clip-Tabelle: `docs/RUNEFX_CLIPS.md`.
+
+## 10i. Browser-Steuerung mit Maus (nur Browser, VR unverändert)
+
+Ein Klick ins Bild fängt den Mauszeiger (Pointer Lock). Dann dreht die Maus die Kamera wie in einem Ego-Spiel, gezielt
+wird über das Fadenkreuz in der Bildmitte; der Stab zeigt auf den Punkt am Boden unter dem Fadenkreuz (höchstens 40 m),
+und dorthin fliegen die Zauber. Linke Maustaste halten zeichnet die Rune: solange gezeichnet wird, steht die Kamera still
+und die Mausbewegung zeichnet; ist die Rune eingerastet, zielt die Maus wieder, Loslassen wirkt. Kurz klicken oder rechte
+Maustaste wirkt den ersten Basiszauber, 1–6 den Zauber im jeweiligen Platz. Öffnet sich ein Menü oder die Einstellungen,
+wird der Zeiger freigegeben (normal klicken); ein Klick danach fängt ihn wieder. Esc gibt den Zeiger frei und öffnet die
+Pause. Einstellungen → Steuerung zeigt im Browser Mausempfindlichkeit und „Maus umkehren“ statt Drehen/Vibration.
+Lehnt der Browser den Pointer Lock dreimal in Folge ab, gilt die alte Steuerung (Zeiger zielt, rechte Taste ziehen dreht).

@@ -6,7 +6,7 @@ import { sfxVolume, ambientVolume, sfx } from './audio.js';
 
 const KEY = 'runenwaechter2.einstellungen';
 // rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
-export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false };
+export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
 
@@ -51,12 +51,17 @@ export function makeSettings(ctx) {
       if (SET.fps) { const st = ctx.stats(); ui.text(`${st.fps} Bilder/s   ·   ${st.calls} Zeichenaufrufe   ·   ${Math.round(st.tris / 1000)} Tsd. Dreiecke`, W / 2, y0 + 404, { size: 27, bold: true, align: 'center', color: st.fps >= 70 ? '#9aff9a' : st.fps >= 55 ? '#ffe2a0' : '#ff9a7a' });
         ui.text('Ruckelt es? Erst „Schärfe am Bildrand: schnell“, dann Qualität „mittel“.', W / 2, y0 + 442, { size: 21, align: 'center', color: '#a89cb8' }); }
     } else {
+      if (ctx.vr()) {
       choice(ui, y0, 'Drehen', 'rechter Stick: in Schritten oder weich', [[30, '30°'], [45, '45°'], [90, '90°'], [0, 'weich']], SET.drehen, (v) => set('drehen', v), { w: 118 });
       choice(ui, y0 + 96, 'Vibration', 'Rückmeldung der Controller', [[true, 'an'], [false, 'aus']], SET.vib, (v) => set('vib', v), { w: 120 });
+      } else {   // Browser: Maus statt Controller
+      choice(ui, y0, 'Mausempfindlichkeit', 'wie schnell sich die Kamera dreht', [[0.5, 'langsam'], [1, 'normal'], [1.6, 'schnell'], [2.4, 'sehr schnell']], SET.maus, (v) => set('maus', v), { w: 150 });
+      choice(ui, y0 + 96, 'Maus umkehren', 'nach oben schieben = nach unten schauen', [[false, 'aus'], [true, 'an']], SET.invY, (v) => set('invY', v), { w: 120 });
+      }
       ui.text('Belegung', 52, y0 + 206, { size: 30, bold: true, color: '#ffe2a0' });
       const rows = ctx.vr()
         ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Zauberliste'], ['X', 'Pause'], ['Y', 'Einstellungen'], ['Linker Abzug', 'Anzeige an der Hand'], ['Linker Griff', 'Trank greifen']]
-        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Q / E', 'drehen'], ['Maus', 'Rune zeichnen und zaubern'], ['Leertaste', 'springen'], ['Tab', 'Zauberliste'], ['Esc', 'Pause'], ['O', 'Einstellungen'], ['H', 'Trank trinken']];
+        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Maus', 'umsehen und zielen'], ['Linke Taste', 'halten: Rune zeichnen'], ['Rechte Taste', 'erster Basiszauber'], ['1 – 6', 'Zauber sofort wirken'], ['Leertaste', 'springen'], ['Tab', 'Zauberliste'], ['Esc', 'Pause · Maus frei'], ['O', 'Einstellungen'], ['H / M', 'Heil- / Manatrank']];
       rows.forEach(([k, v], i) => { const cx = 52 + (i % 2) * 478, cy = y0 + 248 + Math.floor(i / 2) * 40; ui.text(k, cx, cy, { size: 23, bold: true, color: '#ffffff' }); ui.text(v, cx + 170, cy, { size: 23, color: '#cbbfd8', maxW: 290 }); });
     }
     ui.text(ctx.where() === 'play' ? (ctx.online() ? 'Im Koop läuft das Spiel weiter, während das Menü offen ist.' : 'Das Spiel ist angehalten, solange das Menü offen ist.') : '', 52, H - 56, { size: 21, color: '#8a809a', maxW: 640 });
