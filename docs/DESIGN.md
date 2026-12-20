@@ -549,3 +549,12 @@ Bewuchs: Mohnwiese, Flachsfeld, Sternwiese, Heide, Kleegrund, Hochgras, im Wald 
 Tropfsteinstrecke, Kohlerevier, Vorratsstrecke, Kumpelschrein); im alten Teil liegen Gebeine und Einstürze. Je Strecke
 stehen ein bis zwei Gruppen am Stoß, meist passend zum Revier, dazu bis zu drei Rastplätze mit Schmelzfeuer.
 Gleise, Fallen, Schluchten und Kammern bleiben frei.
+
+## 10l. Fallen in Ebene 1
+
+- **Fangeisen** (11 bis 14 je Karte): im Wald, an Jäger- und Holzfällerlagern und neben den Hinterhalten. Wer hineintritt,
+  nimmt Schaden und ist drei Sekunden gebremst; jedes Eisen schnappt nur einmal zu. Sie liegen sichtbar im Gras.
+- **Giftsporen** in den Hexenringen: Wer in den Pilzkreis tritt, wirbelt für vier Sekunden eine Giftwolke auf
+  (Schaden pro Sekunde, solange man darin steht); nach 16 Sekunden ist der Ring wieder scharf.
+
+Ausgelöst wird beides vom Spielleiter in `level1.js` (im Koop beim Host), die Lage kommt aus dem Seed (`layout1.js`).

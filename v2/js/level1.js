@@ -43,6 +43,12 @@ export const script1 = {
         else if (sim.trial === 2.5) { sim.trial = 3; sim.io.emit({ t: 'obj', k: 'schrein', st: 2 }); sim.io.emit({ t: 'obj', k: 'unlock', id: L.shrineChest.id }); sim.io.emit({ t: 'ann', l: ['Die Waldgeister sind zufrieden', { t: 'Die Schreintruhe ist entsiegelt', c: '#9aff9a' }], d: 4 }); }
       } else if (sim.trial === 2.5 && !sim.enemies.some(e => e.camp === 'schrein' && e.st !== 5)) { sim.trial = 3; sim.io.emit({ t: 'obj', k: 'schrein', st: 2 }); sim.io.emit({ t: 'obj', k: 'unlock', id: L.shrineChest.id }); sim.io.emit({ t: 'ann', l: ['Die Waldgeister sind zufrieden', { t: 'Die Schreintruhe ist entsiegelt', c: '#9aff9a' }], d: 4 }); }
     }
+    // Fangeisen: schnappt einmal zu, verletzt und bremst
+    if (L.traps) for (const t of L.traps) { if (t.off) continue; for (const p of sim.alive()) if (Math.hypot(p.head.x - t.x, p.head.z - t.z) < 0.75) { t.off = true; sim.hurtPlayer(p, 14, 'Fangeisen', { slow: 3 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(t.x), z: r2(t.z), r: 0.5 }); sim.io.sendTo(p.id, { t: 'hint', m: 'Ein Fangeisen! Im Wald liegt Eisen im Gras – schau auf den Boden.' }); break; } }
+    // Hexenring: wer hineintritt, wirbelt Giftsporen auf (Wolke für 4 Sekunden, danach erholt sich der Ring)
+    if (L.spores) for (const s of L.spores) { if ((s.cd || 0) > sim.time) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - s.x, q.head.z - s.z) < s.r); if (!p) continue;
+      s.cd = sim.time + 16; s.n = (s.n || 0) + 1; sim.io.emit({ t: 'zn', id: -1000 - Math.round(s.x * 7 + s.z * 13) - s.n * 100000, k: 'wolke', x: r2(s.x), z: r2(s.z), r: 3.2, d: 4 }); sim.io.sendTo(p.id, { t: 'hint', m: 'Giftsporen! Raus aus dem Hexenring.' });
+      for (let k = 0; k < 4; k++) sim.later(0.5 + k, () => { for (const q of sim.alive()) if (Math.hypot(q.head.x - s.x, q.head.z - s.z) < 3.3) sim.hurtPlayer(q, 4, 'Giftsporen'); }); }
     // Tor: öffnet sich mit dem Schlüssel, wer hindurchgeht, schließt die Ebene ab (lokal: Vorderseite des Tors ist +z)
     for (const pl of players) {
       const [lx, lz] = L.gate.toL(pl.head.x, pl.head.z);
@@ -100,6 +106,6 @@ export function build(scene, Q, seed) {
   // Zurücksetzen für einen neuen Run
   world.dispose = () => disposeGroup(world.group);
   const reset0 = world.reset;
-  world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; reset0?.(); world.setGateOpen(false); };
+  world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; for (const t of layout.traps || []) t.off = false; for (const sp of layout.spores || []) sp.cd = 0; reset0?.(); world.setGateOpen(false); };
   return { layout, world };
 }

@@ -502,6 +502,14 @@ export function makeLayout1(seed = 1337) {
       L.biomes.push({ k, x: p.x, z: p.z, r: rad });
       for (let j = 0, n = Math.round(rad * rad * 0.42); j < n; j++) { const a = qr(0, 6.283), d = Math.pow(q(), 0.7) * rad, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.hypot(x, z) > R1 + 2 || L.pathDist(x, z) < 1.5 || !free(x, z, 0) || L.sets.some(s => Math.hypot(s.x - x, s.z - z) < s.r * 0.7)) continue; BIOME[k](x, z); }
     }
+
+    // ---- Fallen: Fangeisen im Wald, an den Lagern der Jäger und Holzfäller und neben den Hinterhalten (verletzen und bremsen, einmalig),
+    // dazu Giftsporen in den Hexenringen (wer hineintritt, wirbelt eine Wolke auf). Ausgelöst vom Spielleiter in level1.js.
+    L.traps = []; L.spores = L.sets.filter(s => s.k === 'hexen').map(s => ({ x: s.x, z: s.z, r: 2.4 }));
+    const trap = (x, z) => { if (L.pathDist(x, z) < 1.6 || !free(x, z, 1) || !clear(x, z, 0.5) || L.traps.some(t => Math.hypot(t.x - x, t.z - z) < 6) || dist({ x, z }, L.start) < 30) return false; S('BearTrapClosed', x, z, qr(0, 6.283), 1.35, 0.02); L.traps.push({ x, z }); return true; };
+    for (const st of L.sets) if (st.k === 'lager' || st.k === 'holz') for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = st.r + qr(1.5, 4); if (trap(st.x + Math.cos(a) * d, st.z + Math.sin(a) * d)) break; }
+    for (const am of L.ambush) for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = qr(2.4, 5); if (trap(am.x + Math.cos(a) * d, am.z + Math.sin(a) * d)) break; }
+    for (let i = 0, n = 0; i < 400 && n < 7; i++) { const p = pol(qr(0, 6.283), qr(22, 96)); if (forest(p.x, p.z) > 0.45 && trap(p.x, p.z)) n++; }
   }
   L.sites = sites;
   return L;
