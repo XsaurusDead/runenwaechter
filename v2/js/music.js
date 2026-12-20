@@ -27,7 +27,8 @@ function player(id) {
     const p = players[id] = { a, vol: 0, list, i: Math.floor(Math.random() * list.length), fails: 0 };
     const load = () => { a.src = `assets/music/${list[p.i]}.ogg`; };
     p.next = (random) => { if (list.length > 1) p.i = random ? (p.i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length : (p.i + 1) % list.length; load(); };
-    a.addEventListener('ended', () => { p.next(false); if (id === current) a.play().catch(() => {}); });
+    a.addEventListener('ended', () => { p.next(true);   // nach dem Ende sofort ein anderes, zufälliges Stück aus dem Pool
+      if (id === current) a.play().catch(() => {}); });
     // fehlt eine Datei, geht es mit der nächsten weiter (höchstens einmal durch die Liste)
     a.addEventListener('error', () => { if (++p.fails <= list.length) { p.next(false); if (id === current) a.play().catch(() => {}); } });
     a.addEventListener('playing', () => { p.fails = 0; });

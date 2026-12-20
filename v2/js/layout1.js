@@ -50,8 +50,9 @@ export function housePieces(type, r) {
   add(T.roof, 0, 3.12, 0); add(T.gable, 0, 3.12, hl); add(T.gable, 0, 3.12, -hl, Math.PI);
   if (T.chimney) add(r() < 0.5 ? 'PropChimney' : 'PropChimney2', ...T.chimney);
   // Ranken (verlassen)
-  if (r() < 0.8) add('PropVine5', -hw - 0.12, 2.1, 1 - r() * 2, -Math.PI / 2);
-  if (r() < 0.8) add('PropVine6', hw + 0.12, 1.3, -1 + r() * 2, Math.PI / 2);
+  // nur flache Ranken an die Wand: die Eck-Ranken des Pakets (PropVine5/6) sind über 1 m tief und ragten grün durch die Wand ins Haus
+  if (r() < 0.8) add('PropVine2', -hw - 0.12, 2.4, 1 - r() * 2, -Math.PI / 2);
+  if (r() < 0.8) add('PropVine1', hw + 0.12, 2.4, -1 + r() * 2, Math.PI / 2);
   if (r() < 0.6) add('PropVine1', hw - 1.1, 2.4, hl + 0.12, 0);
   // Einrichtung (eigene Liste: wird nur aus der Nähe gezeichnet)
   const nOuter = P.length;
