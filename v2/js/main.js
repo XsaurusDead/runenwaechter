@@ -346,7 +346,7 @@ const settings = makeSettings({
   quality: () => quality,
   setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
   apply: applySettings, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
-  voices: () => { const v = voiceInfo(); return { mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
+  voices: () => { const v = voiceInfo(); return { mics: v.mics, mikro: v.mikro, pegel: v.pegel, mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
   onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } },
 });
 settings.mesh.material.depthTest = false; scene.add(settings.mesh); applySettings();
@@ -369,6 +369,7 @@ function toggleMap() {
   if (holoMap.show(G.layout, rig.headPos(), d)) sfx('rune');
 }
 rig.on.map = toggleMap;
+rig.on.freed = () => { sfx('portal'); if (G.state === 'play') announce([{ t: 'Du warst eingeklemmt – befreit', c: '#9aff9a' }], 2); };
 // Browser: Maus fangen nur im Spiel und im Schloss, solange kein Menü offen ist; beim Zeichnen steht die Kamera still
 rig.canLock = () => rig.mode === 'desk' && (G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open;
 rig.lookBlocked = () => casting.state === 'draw';
@@ -382,7 +383,7 @@ rig.on.menu = () => {
   G.paused = true; setMusic('pause');   // auch im Koop: dort läuft das Spiel weiter, aber im Menü klingt die Pausenmusik
   const leave = { key: '9', label: 'Lobby verlassen', fn: () => { G.paused = false; leaveLobby('Du hast die Lobby verlassen.'); } };
   if (G.state === 'play') openMenu({ title: online() ? 'Menü' : 'Pause', lines: [{ t: online() ? 'Im Mehrspieler läuft das Spiel weiter.' : 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }],
-    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
+    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, { key: '3', label: 'Ich stecke fest – befreien', fn: () => { G.paused = false; resumeMusic(); if (rig.unstuck(G.layout)) announce([{ t: 'Befreit', c: '#9aff9a' }], 1.5); else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
   else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
 };
 rig.on.key = (code, key) => {

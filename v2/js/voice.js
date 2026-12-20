@@ -3,11 +3,12 @@
 // kommt als Links-Rechts-Verteilung dazu. Jede Stimme hat ihren eigenen Lautstärkeregler (Einstellungen → Stimmen).
 const KEY = 'runenwaechter2.stimme';
 // modus: 2 = sprechen und hören, 1 = nur hören (Mikrofon stumm), 0 = aus · laut = alle Stimmen · per = Lautstärke je Spielerplatz
-export const VOX = { modus: 2, laut: 1, weit: 32, per: {} };
+export const VOX = { modus: 2, laut: 1, weit: 32, per: {}, mikro: '' };   // mikro = Kennung des gewählten Mikrofons ('' = Standard des Geräts)
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(VOX)) if (typeof o[k] === typeof VOX[k]) VOX[k] = o[k]; } catch (e) { /* egal */ }
 export const saveVoice = () => { try { localStorage.setItem(KEY, JSON.stringify(VOX)); } catch (e) { /* egal */ } applyMic(); };
 
 let peer = null, mySlot = 0, stream = null, ctx = null, micOk = false, starting = null;
+let devices = [], meter = null, meterBuf = null, meterSrc = null;   // Mikrofone des Geräts, Pegelmesser am eigenen Mikrofon
 const calls = new Map();   // Spielerplatz -> { call, el, src, gain, pan }
 
 function applyMic() { if (stream) for (const t of stream.getAudioTracks()) t.enabled = micOk && VOX.modus === 2; }
@@ -35,12 +36,29 @@ export function voiceStart(p) {
   peer.on('call', (call) => { (starting || Promise.resolve()).then(() => { try { call.answer(stream); hook(call.metadata?.slot, call); } catch (e) { /* egal */ } }); });
   if (stream) return Promise.resolve();
   starting = (async () => {
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); micOk = true; }
-    catch (e) { stream = silentStream(); micOk = false; }
-    applyMic();
+    try { stream = await openMic(VOX.mikro); micOk = true; }
+    catch (e) { try { stream = await openMic(''); micOk = true; } catch (e2) { stream = silentStream(); micOk = false; } }
+    applyMic(); watchLevel(); listMics();
   })();
   return starting;
 }
+const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const openMic = (id) => navigator.mediaDevices.getUserMedia({ audio: id ? { ...AUDIO, deviceId: { exact: id } } : AUDIO });
+function watchLevel() { try { meterSrc?.disconnect(); if (!micOk) { meter = null; return; } meter = ctx.createAnalyser(); meter.fftSize = 256; meterBuf = new Uint8Array(meter.fftSize); meterSrc = ctx.createMediaStreamSource(stream); meterSrc.connect(meter); } catch (e) { meter = null; } }
+// Mikrofone des Geräts (Namen gibt der Browser erst nach der Freigabe heraus)
+export async function listMics() { try { devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId).map((d, i) => ({ id: d.deviceId, name: (d.label || `Mikrofon ${i + 1}`).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '') })); } catch (e) { devices = []; } return devices; }
+try { navigator.mediaDevices?.addEventListener?.('devicechange', () => { listMics(); }); } catch (e) { /* egal */ }
+// Anderes Mikrofon wählen: neuer Strom, in allen laufenden Gesprächen wird nur die Tonspur getauscht
+export async function setMic(id) {
+  if (!ctx) { VOX.mikro = id; saveVoice(); return false; }
+  let fresh; try { fresh = await openMic(id); } catch (e) { return false; }
+  const old = stream, track = fresh.getAudioTracks()[0]; stream = fresh; micOk = true; VOX.mikro = id; saveVoice(); watchLevel();
+  for (const c of calls.values()) { try { const snd = c.call.peerConnection?.getSenders().find(q => q.track?.kind === 'audio' || !q.track); await snd?.replaceTrack(track); } catch (e) { /* dieses Gespräch behält die alte Spur */ } }
+  try { old?.getTracks().forEach(t => t.stop()); } catch (e) { /* egal */ }
+  listMics(); return true;
+}
+function level() { if (!meter) return 0; meter.getByteTimeDomainData(meterBuf); let m = 0; for (const v of meterBuf) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 60); }
+
 // Liste aller Teilnehmer (Platz -> Peer-Kennung). Der höhere Platz ruft den niedrigeren an, so entsteht jede Verbindung genau einmal.
 export function voiceSync(map, slot) {
   mySlot = slot; if (!peer) return;
@@ -50,12 +68,13 @@ export function voiceSync(map, slot) {
   });
 }
 export function voiceStop() { for (const s of [...calls.keys()]) drop(s); peer = null; }
-export const voiceInfo = () => ({ mic: micOk, on: [...calls.entries()].filter(([, c]) => c.src).map(([s]) => s), gains: [...calls.entries()].map(([s, c]) => [s, c.gain ? Math.round(c.gain.gain.value * 100) / 100 : null]) });
+export const voiceInfo = () => ({ mics: devices, mikro: stream?.getAudioTracks?.()[0]?.getSettings?.().deviceId || VOX.mikro, pegel: level(), ctx: ctx?.state || 'aus', mic: micOk, on: [...calls.entries()].filter(([, c]) => c.src).map(([s]) => s), gains: [...calls.entries()].map(([s, c]) => [s, c.gain ? Math.round(c.gain.gain.value * 100) / 100 : null]) });
 
 // Jedes Bild: Lautstärke und Richtung je Stimme. me = { x, z, yaw } oder null (im Menü: alle normal laut),
 // others = [{ slot, x, z, near }]  near = false: steht in einer anderen Welt (Schloss / Ebene) und ist nicht zu hören
 export function voiceUpdate(me, others) {
   if (!ctx || !calls.size) return;
+  if (ctx.state === 'suspended') ctx.resume?.();   // manche Browser halten den Ton an, bis wieder etwas gedrückt wurde
   for (const [slot, c] of calls) {
     if (!c.gain) continue;
     const o = others?.find(q => q.slot === slot); let g = 1, pan = 0;

@@ -191,14 +191,19 @@ export function makeLayout1(seed = 1337) {
 
   // ---- Feste Objekte (Name, Position, Drehung, Größe, Höhenversatz); col = Kollisionsradius
   L.statics = []; L.inner = [];
-  const S = (n, x, z, rot = 0, s = 1, dy = 0, col = 0) => { L.statics.push({ n, x, z, rot, s, dy }); if (col) L.col.addCircle(x, z, col, 'prop'); };
+  // Längliche Dinge bekommen eine Kapsel entlang ihrer Achse statt eines Kreises (sonst stößt man seitlich an Luft und läuft an den Enden hindurch):
+  // [halbe Länge der Mittellinie, Radius, Achse]  – Maße aus den Modellen
+  const LONG = { PropWagon: [1.2, 0.8, 'z'], Bench: [1.1, 0.3, 'x'], StallEmpty: [0.55, 0.45, 'x'], StallCartEmpty: [1.05, 0.5, 'x'], StatueStag: [0.5, 0.55, 'x'], RW_Well: [0.6, 1.0, 'x'], BarrelHolder: [0.35, 0.38, 'x'], WeaponStand: [0.3, 0.5, 'x'], Whetstone: [0.15, 0.45, 'x'] };
+  const S = (n, x, z, rot = 0, s = 1, dy = 0, col = 0) => { L.statics.push({ n, x, z, rot, s, dy }); if (!col) return; const g = LONG[n];
+    if (g) { const c = Math.cos(rot), sn = Math.sin(rot), ax = g[2] === 'x' ? c : sn, az = g[2] === 'x' ? -sn : c, h = g[0] * s; L.col.addSeg(x - ax * h, z - az * h, x + ax * h, z + az * h, g[1] * s, 'prop'); }
+    else L.col.addCircle(x, z, col, 'prop'); };
   const SL = (o, n, lx, lz, rot = 0, s = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); S(n, x, z, o.rot + rot, s, dy, col); };   // in lokalen Koordinaten eines Ortes
   // Weiler: Dorfplatz mit Marktstand, Wagen, Fässern
   { const h = L.hamlet;
     S('PropWagon', h.x + 1.5, h.z + 2, r() * 6, 1, 0, 1.2); S('Barrel', h.x - 3, h.z - 1, 0, 1, 0, 0.4); S('CrateWooden', h.x - 3.6, h.z + 0.2, 0.4, 1, 0, 0.5); S('BarrelApples', h.x - 2.4, h.z - 2.2, 1, 1, 0, 0.4);
     S('StallEmpty', h.x + 4.4, h.z - 3.6, r() * 6, 1, 0, 1.0); S('StallCartEmpty', h.x - 1.5, h.z + 5.2, r() * 6, 1, 0, 1.0); S('BarrelHolder', h.x + 2.6, h.z + 5.4, 1.2, 1, 0, 0.6); S('BucketMetal', h.x - 4.2, h.z - 2.6, 0, 1.2); S('FarmCrateCarrot', h.x + 5.4, h.z + 1.2, 0.4, 1.3, 0, 0.4); S('Bench', h.x - 0.5, h.z - 4.6, r() * 0.6, 1, 0, 0.6); }
   // Hof: Feld mit Zaun, Vogelscheuche, Kisten
-  const fence = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 2.06), rot = Math.atan2(-(bz - az), bx - ax); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (r() < 0.12) continue; L.statics.push({ n: 'PropWoodenFenceSingle', x: ax + (bx - ax) * t, z: az + (bz - az) * t, rot, s: 1, dy: 0 }); } L.col.addSeg(ax, az, bx, bz, 0.12, 'fence'); };
+  const fence = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 2.06), rot = Math.atan2(-(bz - az), bx - ax); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (r() < 0.12) continue; L.statics.push({ n: 'PropWoodenFenceSingle', x: ax + (bx - ax) * t, z: az + (bz - az) * t, rot, s: 1, dy: 0 }); const t0 = i / n, t1 = (i + 1) / n; L.col.addSeg(ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, 0.12, 'fence'); } };   // Kollision nur, wo ein Zaunfeld steht (Lücken sind begehbar)
   { const c = toward(L.farm, L.cross, -17), k = Math.min(1, 92 / Math.hypot(c.x, c.z)); c.x *= k; c.z *= k;
     L.field = { x0: c.x - 8, z0: c.z - 8, x1: c.x + 8, z1: c.z + 8 }; const f = L.field;
     fence(f.x0 - 1, f.z0 - 1, f.x1 + 1, f.z0 - 1); fence(f.x1 + 1, f.z0 - 1, f.x1 + 1, f.z1 + 1); fence(f.x1 + 1, f.z1 + 1, f.x0 + 4, f.z1 + 1); fence(f.x0 - 1, f.z0 - 1, f.x0 - 1, f.z1 - 3);
@@ -510,6 +515,16 @@ export function makeLayout1(seed = 1337) {
     for (const st of L.sets) if (st.k === 'lager' || st.k === 'holz') for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = st.r + qr(1.5, 4); if (trap(st.x + Math.cos(a) * d, st.z + Math.sin(a) * d)) break; }
     for (const am of L.ambush) for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = qr(2.4, 5); if (trap(am.x + Math.cos(a) * d, am.z + Math.sin(a) * d)) break; }
     for (let i = 0, n = 0; i < 400 && n < 7; i++) { const p = pol(qr(0, 6.283), qr(22, 96)); if (forest(p.x, p.z) > 0.45 && trap(p.x, p.z)) n++; }
+  }
+  // ---- Eingänge frei halten: vor jeder Haustür und jeder Turmtür bleibt eine Gasse (3,2 m breit, 5 m tief) ohne Dinge und ohne Kollision
+  { const gates = [...L.houses.map(h => ({ o: h, dx: h.type === 'C' ? 1 : 0, z0: h.l / 2 - 0.3, z1: h.l / 2 + 5 })), ...L.towers.map(T => ({ o: T, dx: 1, z0: 1.7, z1: 6.5 }))];
+    const inGate = (x, z, m = 0) => gates.some(g => { const c = Math.cos(g.o.rot), sn = Math.sin(g.o.rot), dx = x - g.o.x, dz = z - g.o.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx - g.dx) < 1.6 + m && lz > g.z0 - m && lz < g.z1 + m; });
+    const gone = [];
+    for (const c of L.col.all) { if (c.off || !['prop', 'rock', 'bush', 'tree', 'lantern', 'fence'].includes(c.tag)) continue; const x = c.t === 0 ? c.x : (c.ax + c.bx) / 2, z = c.t === 0 ? c.z : (c.az + c.bz) / 2, m = Math.min(c.r, 2.5) + 0.3; if (inGate(x, z, m) || (c.t === 1 && (inGate(c.ax, c.az, m) || inGate(c.bx, c.bz, m)))) { c.off = true; c.gone = true; gone.push([x, z]); } }
+    const drop = (o) => inGate(o.x, o.z, 0.3) || gone.some(([x, z]) => Math.abs(o.x - x) < 0.05 && Math.abs(o.z - z) < 0.05);
+    const flat = /^(Floor|RockPath)/;
+    L.statics = L.statics.filter(o => flat.test(o.n) || !drop(o)); L.rocks = L.rocks.filter(o => !drop(o)); L.bushes = L.bushes.filter(o => !drop(o)); L.lanterns = L.lanterns.filter(o => !drop(o));
+    L.trees = L.trees.filter(o => !drop(o)); if (L.traps) L.traps = L.traps.filter(o => !inGate(o.x, o.z, 1)); L.small = L.small.filter(o => !/Mushroom|Fern|Plant/.test(o.n) || !inGate(o.x, o.z, 0));
   }
   L.sites = sites;
   return L;

@@ -6,7 +6,7 @@ import { sfxVolume, ambientVolume, sfx } from './audio.js';
 
 const KEY = 'runenwaechter2.einstellungen';
 // rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
-import { VOX, saveVoice } from './voice.js';
+import { VOX, saveVoice, setMic, listMics } from './voice.js';
 export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
@@ -34,12 +34,21 @@ export function makeSettings(ctx) {
     ui.frame('Einstellungen', ctx.vr() ? 'Y schließt · mit dem Stab zeigen, Abzug drücken' : 'O oder Esc schließt');
     ui.tabs(['Ton', 'Stimmen', 'Grafik', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
     const y0 = 196;
-    if (S.tab === 1) {   // Sprachchat: an/aus, alle Stimmen, jede Stimme einzeln
-      const vo = ctx.voices ? ctx.voices() : { mic: false, list: [] }, vset = (fn) => (v) => { fn(v); saveVoice(); sfx('click'); board.invalidate(); };
+    if (S.tab === 1) {   // Sprachchat: an/aus, Mikrofon wählen (mit Pegel), alle Stimmen, jede Stimme einzeln
+      const vo = ctx.voices ? ctx.voices() : { mic: false, list: [], mics: [] }, vset = (fn) => (v) => { fn(v); saveVoice(); sfx('click'); board.invalidate(); };
       choice(ui, y0, 'Sprachchat', vo.mic || !ctx.online() ? `wer näher steht, ist lauter · bis ${VOX.weit} m` : 'kein Mikrofon freigegeben – du hörst nur zu', [[2, 'sprechen'], [1, 'nur hören'], [0, 'aus']], VOX.modus, vset((v) => { VOX.modus = v; }), { w: 150 });
-      slider(ui, y0 + 96, 'Alle Stimmen', 'Lautstärke aller Mitspieler', VOX.laut, (v) => { VOX.laut = v; saveVoice(); }, '#7ad0ff');
-      if (!vo.list.length) ui.text(ctx.online() ? 'Noch kein Mitspieler in der Lobby.' : 'Der Sprachchat läuft, sobald du in einer Lobby bist (Hauptmenü → Mit Freunden spielen).', 52, y0 + 226, { size: 24, color: '#a89cb8', maxW: 920 });
-      vo.list.slice(0, 3).forEach((p, i) => slider(ui, y0 + 192 + i * 88, p.name, p.on ? `Spieler ${p.slot + 1} · verbunden` : `Spieler ${p.slot + 1} · verbindet …`, VOX.per[p.slot] ?? 1, (v) => { VOX.per[p.slot] = v; saveVoice(); }, '#9aff9a'));
+      // Mikrofon: mit ‹ › durch die Geräte blättern; der Balken zeigt, ob etwas ankommt
+      const mics = vo.mics || [], cur = Math.max(0, mics.findIndex(m => m.id === vo.mikro)), pick = (d) => () => { if (mics.length < 2) return; const m = mics[(cur + d + mics.length) % mics.length]; sfx('click'); setMic(m.id).then(() => board.invalidate()); };
+      ui.text('Mikrofon', 52, y0 + 98, { size: 30, bold: true, color: '#ffe2a0' });
+      ui.text(!ctx.online() ? 'wählbar, sobald du in einer Lobby bist' : !vo.mic ? 'im Browser freigeben, dann Lobby neu betreten' : 'Pegel: sprich zum Testen', 52, y0 + 130, { size: 20, color: '#a89cb8', maxW: 255 });
+      ui.button(318, y0 + 84, 62, 60, '‹', pick(-1), { size: 36, off: mics.length < 2 });
+      ui.text(mics.length ? mics[cur].name : (vo.mic ? 'Standard-Mikrofon' : '–'), 604, y0 + 104, { size: 23, bold: true, align: 'center', maxW: 420 });
+      ui.g.fillStyle = 'rgba(255,255,255,0.1)'; ui.g.fillRect(394, y0 + 124, 420, 12); ui.g.fillStyle = (vo.pegel || 0) > 0.05 ? '#9aff9a' : '#6a6078'; ui.g.fillRect(394, y0 + 124, 420 * Math.min(1, vo.pegel || 0), 12);
+      ui.button(826, y0 + 84, 62, 60, '›', pick(1), { size: 36, off: mics.length < 2 });
+      ui.text(`${mics.length || (vo.mic ? 1 : 0)} Gerät${mics.length === 1 ? '' : 'e'}`, 984, y0 + 114, { size: 22, align: 'right', color: '#cbbfd8' });
+      slider(ui, y0 + 164, 'Alle Stimmen', 'Lautstärke aller Mitspieler', VOX.laut, (v) => { VOX.laut = v; saveVoice(); }, '#7ad0ff');
+      if (!vo.list.length) ui.text(ctx.online() ? 'Noch kein Mitspieler in der Lobby.' : 'Der Sprachchat läuft, sobald du in einer Lobby bist (Hauptmenü → Mehrspieler).', 52, y0 + 280, { size: 24, color: '#a89cb8', maxW: 920 });
+      vo.list.slice(0, 3).forEach((p, i) => slider(ui, y0 + 246 + i * 80, p.name, p.on ? `Spieler ${p.slot + 1} · verbunden` : `Spieler ${p.slot + 1} · verbindet …`, VOX.per[p.slot] ?? 1, (v) => { VOX.per[p.slot] = v; saveVoice(); }, '#9aff9a'));
     } else if (S.tab === 0) {
       slider(ui, y0, 'Musik', 'Menü, Schloss, Ebenen, Bosse', musicVolume(), (v) => musicVolume(v), '#b48cff');
       slider(ui, y0 + 96, 'Effekte', 'Zauber, Treffer, Fallen', sfxVolume(), (v) => sfxVolume(v), '#ffc83a');
@@ -76,11 +85,11 @@ export function makeSettings(ctx) {
   });
   const api = {
     board, mesh: board.mesh, get open() { return S.open; },
-    show(tab) { if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); sfx('draw'); },
+    show(tab) { listMics(); if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); sfx('draw'); },
     close() { if (!S.open) return; S.open = false; board.mesh.visible = false; board.unpoint(); sfx('draw'); ctx.onClose?.(); },
     point(o, d) { return board.point(o, d, 5); },
     click() { return board.click(); },
-    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = 0.5; if (SET.fps || S.tab === 0 || S.tab === 1) board.invalidate(); } board.update(); },
+    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = S.tab === 1 ? 0.15 : 0.5; if (SET.fps || S.tab === 0 || S.tab === 1) board.invalidate(); } board.update(); },
   };
   return api;
 }

@@ -194,6 +194,7 @@ export class Rig {
       const sp = speed * (sprinting ? sprintMul : 1);
       this.dolly.position.addScaledVector(fwd, -mz * sp * dt).addScaledVector(right, mx * sp * dt);
     }
+    const want = l > 0.3 && !frozen, before = want ? this.headPos() : null;
     if (layout) {
       const head = this.headPos(), p = { x: head.x, z: head.z };
       // Mehrere Stockwerke: colFor(y) liefert die Kollision des Stockwerks, groundAt(x, z, y) den Boden unter den Füßen
@@ -210,6 +211,11 @@ export class Rig {
       if (air || this.jumpV > 0) { this.jumpV -= 12.5 * dt; this.jumpY += this.jumpV * dt; if (this.jumpY <= 0) { this.jumpY = 0; this.jumpV = 0; this.on.land?.(); } }
       this.dolly.position.y = by + this.jumpY;
     }
+    // Festgeklemmt? Wer laufen will, aber 1,2 s lang nicht vom Fleck kommt und ringsum eingeschlossen ist, wird befreit
+    if (layout && before) { this.dolly.updateMatrixWorld(true); const now = this.headPos();
+      // Anker: kommt man trotz Laufens 1,2 s lang keine 35 cm von der Stelle (Zittern zwischen Hindernissen zählt nicht), wird geprüft
+      const A = this._anchor ||= { x: now.x, z: now.z }; if (Math.hypot(now.x - A.x, now.z - A.z) > 0.35) { A.x = now.x; A.z = now.z; this._stuckT = 0; } else this._stuckT = (this._stuckT || 0) + dt;
+      if (this._stuckT > 1.2) { this._stuckT = 0.6; if (this._boxed(layout, now.x, now.z)) this.unstuck(layout); } }
     // Stabspitze, Zielrichtung, Handpositionen
     this.dolly.updateMatrixWorld(true);
     this.wand.localToWorld(this.tip.copy(this.wandTipLocal));
@@ -229,8 +235,24 @@ export class Rig {
     return sprinting;
   }
 
+  // Ist der Platz frei? (keine Kollision, begehbar, kein Abgrund)
+  _free(layout, x, z) {
+    const col = layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col, p = { x, z }; col.resolve(p, 0.3);
+    return Math.hypot(p.x - x, p.z - z) < 0.06 && (!layout.walkAt || layout.walkAt(x, z)) && !(layout.pitAt && layout.pitAt(x, z));
+  }
+  // Eingeklemmt? Dann ist von hier aus in (fast) keine Richtung ein halber Meter frei
+  _boxed(layout, x, z) { let n = 0; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; if (this._free(layout, x + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5)) n++; } return n < 2; }
+  // Befreien: setzt den Spieler auf den nächsten freien Platz, von dem aus man wieder laufen kann. Gibt zurück, ob es einen gab
+  unstuck(layout) {
+    if (!layout) return false; const h = this.headPos();
+    for (let r = 0.7; r < 9; r += 0.35) for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283 + r, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
+      if (!this._free(layout, x, z) || this._boxed(layout, x, z)) continue;
+      this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z; this._stuckT = 0; this._anchor = null; this.on.freed?.(); return true; }
+    return false;
+  }
+
   // Abspringen (nur vom Boden aus). Gibt zurück, ob der Sprung begonnen hat
-  jump(v = 4.3) { if (this.jumpY > 0 || this.jumpV > 0) return false; this.jumpV = v; return true; }
+  jump(v = 5.0) { if (this.jumpY > 0 || this.jumpV > 0) return false; this.jumpV = v; return true; }
   get baseY() { return this.dolly.position.y - this.jumpY; }
 
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen

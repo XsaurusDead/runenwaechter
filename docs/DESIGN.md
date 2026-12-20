@@ -600,3 +600,16 @@ aufklappbaren Kasten. Im Hintergrund kreist die Kamera über dem Weiler der Wind
 öffentlichen Lobby übernimmt sie und führt die Liste; weitere Hosts melden sich dort alle 15 Sekunden (Name „Lobby von
 <Magier>“, Code, Spielerzahl, Ort). Geht der Listenführer, übernimmt der nächste Host. Einträge verfallen nach 45 Sekunden.
 Wer das Fenster öffnet, fragt die Liste einmal ab. Private Lobbys erscheinen nie in der Liste.
+
+## 10q. Hitboxen, freie Eingänge, Befreiung, Mikrofonwahl
+
+- **Hitboxen (Ebene 1):** Längliche Dinge (Wagen, Bank, Marktstand, Handkarren, Brunnen, Fasslager, Waffenständer, Statue)
+  haben eine Kapsel entlang ihrer Achse statt eines Kreises (Tabelle `LONG` in `layout1.js`). Zäune sperren nur noch dort,
+  wo ein Zaunfeld steht; Lücken sind begehbar.
+- **Eingänge:** Vor jeder Haustür und Turmtür bleibt eine Gasse (3,2 m breit, 5 m tief) frei: Dinge, Felsen, Büsche,
+  Bäume, Laternen, Zaunfelder und Fallen darin werden samt Kollision entfernt.
+- **Sprung:** rund 0,95 m hoch (vorher 0,74 m).
+- **Befreiung:** Wer laufen will, 1,2 Sekunden lang keine 35 cm vorankommt und ringsum eingeschlossen ist, wird automatisch
+  auf den nächsten freien Platz gesetzt (`rig.unstuck`). Zusätzlich im Pausenmenü: „Ich stecke fest – befreien“.
+- **Mikrofon:** Einstellungen → Stimmen → Mikrofon: mit ‹ › durch die Geräte blättern, ein Pegelbalken zeigt, ob Ton ankommt.
+  Der Wechsel tauscht die Tonspur in den laufenden Gesprächen; die Wahl wird gespeichert.
