@@ -568,3 +568,12 @@ PeerJS-Verbindung, der höhere Spielerplatz ruft den niedrigeren). Lautstärke j
 nicht zu hören; im Hauptmenü hört man alle normal laut.
 **Einstellungen → Stimmen:** Sprachchat „sprechen / nur hören / aus“, Regler für alle Stimmen und ein eigener Regler je
 Mitspieler (wird im Browser gespeichert, je Spielerplatz).
+
+## 10n. Holo-Karte
+
+`v2/js/holomap.js`. **Rechten Stick drücken** (Browser: Taste K) blendet vor dem Spieler eine holografische 3D-Karte der
+gerade gespielten Ebene ein und wieder aus. Die Karte ist wie die echte Welt ausgerichtet, zeigt das begehbare Gelände als
+leuchtendes Gitter (Hügel überhöht, in der Mine die Stollen, in der Lavahalle die Dämme), in Ebene 1 dazu Wege, Häuser und
+Türme, das Ziel als violetten Punkt, dich als weißen Pfeil, Mitspieler als blaue Punkte und **jede noch ungeöffnete Truhe
+als goldenen Punkt**; geöffnete Truhen verschwinden. Am linken Controller ist keine Taste mehr frei (Abzug: Handanzeige,
+Griff: Trank, X: Pause, Y: Einstellungen, Stick: Sprint), deshalb liegt die Karte auf dem rechten Stick.

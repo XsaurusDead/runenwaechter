@@ -168,6 +168,7 @@ export class Rig {
           const a = !!gp.buttons[4]?.pressed, b = !!gp.buttons[5]?.pressed;
           if (a && !this._btn.a) this.on.jump?.(); this._btn.a = a;       // A: Springen
           if (b && !this._btn.b) this.on.list?.(); this._btn.b = b;       // B: Zauberliste
+          const st = !!gp.buttons[3]?.pressed; if (st && !this._btn.rs) this.on.map?.(); this._btn.rs = st;   // rechten Stick drücken: Holo-Karte
           if (!this.opt.turn) { if (Math.abs(ax) > 0.2) turn = -ax * 2.2 * dt; }   // weich drehen
           else { if (Math.abs(ax) > 0.65 && this.snapReady) { turn = -Math.sign(ax) * this.opt.turn * Math.PI / 180; this.snapReady = false; }
             if (Math.abs(ax) < 0.3) this.snapReady = true; }
