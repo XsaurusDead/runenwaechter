@@ -144,7 +144,10 @@ export class Rig {
       (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3);
       this.dolly.position.x += p.x - head.x; this.dolly.position.z += p.z - head.z;
       const gy = layout.groundAt ? layout.groundAt(p.x, p.z, this.dolly.position.y) : layout.heightAt(p.x, p.z);
-      this.dolly.position.y += (gy - this.dolly.position.y) * Math.min(1, dt * 10);
+      // Große Höhensprünge (Leiter, Sturz) laufen mit begrenztem Tempo, alles andere folgt dem Boden weich
+      const dy = gy - this.dolly.position.y;
+      if (Math.abs(dy) > 0.6) this.dolly.position.y += Math.sign(dy) * Math.min(Math.abs(dy), (dy > 0 ? 2.1 : 5) * dt);
+      else this.dolly.position.y += dy * Math.min(1, dt * 10);
     }
     // Stabspitze, Zielrichtung, Handpositionen
     this.dolly.updateMatrixWorld(true);

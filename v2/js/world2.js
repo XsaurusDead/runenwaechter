@@ -1,63 +1,180 @@
 // Ebene 2 – Die verlassene Kohlemine: baut aus dem Layout die sichtbare Welt.
-// Der Fels entsteht aus dem Raster (Sohle, Stöße, Firste mit gemeinsamen Eckpunkten, dadurch überall dicht).
-// Licht: das Meiste ist vorab in die Eckfarben gerechnet (Lampen mit Sichtprüfung), dazu ein Punktlicht am Spieler und eines am Portal.
+// Der Fels entsteht aus dem Raster (Sohle, Stöße, Firste, Schluchtwände mit gemeinsamen Eckpunkten, dadurch überall dicht).
+// Licht: das Meiste ist vorab in die Eckfarben gerechnet (Lampen mit Sichtprüfung), dazu ein Punktlicht am Spieler, eines am Portal, eines an der Lore.
+// Fallen (Bohlen über dem Schacht, Druckplatten, Dampf, Lore) zeigt die Welt nur an: ausgelöst werden sie vom Spielleiter über Ereignisse.
+// Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
-import { lib, StaticBatch, updateChunks, instantiate } from './assets.js';
+import { lib, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
+import { PIT_FALL } from './layout2.js';
+import { mineSfx } from './mine_sfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const UP = V(0, 1, 0);
+const UP = V(0, 1, 0), AX = V(1, 0, 0);
 const M4 = () => new THREE.Matrix4();
-const mtx = (x, y, z, rot = 0, s = 1) => M4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), typeof s === 'number' ? V(s, s, s) : s);
+const mtx = (x, y, z, rot = 0, s = 1, lean = 0) => { const q = new THREE.Quaternion().setFromAxisAngle(UP, rot); if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(AX, lean)); return M4().compose(V(x, y, z), q, typeof s === 'number' ? V(s, s, s) : s); };
 const CHUNK = 15; // Rasterzellen je Gebiet (12 m)
 const LAMP = 3.4; // Stärke der Lampe am Spieler
+const DEPTH = PIT_FALL + 0.5; // Sohle der Schluchten
+const C4 = [[0, 0], [-1, 0], [0, -1], [-1, -1]];
 
 // Material, das die Eckfarbe als vorab berechnetes Licht behandelt (statt als Farbe der Oberfläche):
 // Ergebnis = Oberfläche × (gebackenes Licht + echte Lichter)
+function bakeify(m) {
+  m.vertexColors = true;
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * diffuseColor.rgb;'); };
+  m.customProgramCacheKey = () => 'mine-bake'; m.userData.shared = true; return m;
+}
 const baked = new Map();
 function bakedMat(src, tint) {
   const key = src.uuid + (tint ?? '');
   if (baked.has(key)) return baked.get(key);
-  const m = src.clone(); m.vertexColors = true; if (tint != null) m.color.multiply(new THREE.Color(tint));
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * diffuseColor.rgb;'); };
-  m.customProgramCacheKey = () => 'mine-bake';
-  baked.set(key, m); return m;
+  const m = src.clone(); if (tint != null) m.color.multiply(new THREE.Color(tint));
+  baked.set(key, bakeify(m)); return m;
 }
 function findMat(name, fallback) {
   for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === name) return p.mat;
-  return new THREE.MeshLambertMaterial({ color: fallback });
+  return new THREE.MeshLambertMaterial({ color: fallback, name });
 }
 
-// ---- gemalte Texturen
-function rockTexture(r) {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = '#5c606b'; g.fillRect(0, 0, 512, 512);
-  const wrap = (fn) => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
-  // Schichtung: wellige Bänder, heller und dunkler
-  for (let i = 0; i < 26; i++) { const y = r() * 512, h = 6 + r() * 26, a = r() * 6, amp = 4 + r() * 10, dark = r() < 0.55; g.fillStyle = dark ? `rgba(34,38,48,${0.1 + r() * 0.2})` : `rgba(168,178,190,${0.06 + r() * 0.12})`; wrap(() => { g.beginPath(); g.moveTo(-10, y); for (let x = -10; x <= 522; x += 16) g.lineTo(x, y + Math.sin(x / 512 * Math.PI * 2 * 2 + a) * amp); for (let x = 522; x >= -10; x -= 16) g.lineTo(x, y + h + Math.sin(x / 512 * Math.PI * 2 * 3 + a) * amp); g.closePath(); g.fill(); }); }
-  // Flecken, Risse, Kohleadern
-  for (let i = 0; i < 90; i++) { const x = r() * 512, y = r() * 512, s = 8 + r() * 40; g.fillStyle = r() < 0.5 ? `rgba(30,34,44,${0.08 + r() * 0.14})` : `rgba(190,200,210,${0.04 + r() * 0.08})`; wrap(() => { g.beginPath(); g.ellipse(x, y, s, s * (0.3 + r() * 0.5), r() * 3, 0, 7); g.fill(); }); }
-  g.lineCap = 'round';
-  for (let i = 0; i < 22; i++) { let x = r() * 512, y = r() * 512; const pts = [[x, y]]; for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 44; y += (r() - 0.3) * 30; pts.push([x, y]); } g.strokeStyle = `rgba(16,18,26,${0.22 + r() * 0.28})`; g.lineWidth = 0.8 + r() * 1.4; wrap(() => { g.beginPath(); pts.forEach(([px, py], k) => k ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); }); g.strokeStyle = 'rgba(200,210,220,0.14)'; g.lineWidth = 1; wrap(() => { g.beginPath(); pts.forEach(([px, py], k) => k ? g.lineTo(px + 1.5, py + 1.5) : g.moveTo(px + 1.5, py + 1.5)); g.stroke(); }); }
-  for (let i = 0; i < 9; i++) { const x = r() * 512, y = r() * 512, w = 14 + r() * 40, h = 1.5 + r() * 3, a = (r() - 0.5) * 0.4; g.fillStyle = 'rgba(12,13,18,0.5)'; wrap(() => { g.beginPath(); g.ellipse(x, y, w, h, a, 0, 7); g.fill(); }); }
-  for (let i = 0; i < 700; i++) { g.fillStyle = r() < 0.5 ? 'rgba(220,230,240,0.10)' : 'rgba(20,22,30,0.16)'; g.fillRect(r() * 512, r() * 512, 1 + r() * 2.5, 1 + r() * 2.5); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+// ================================================================ Gemalte Texturen (1024 px, kachelbar) mit Relief aus der Helligkeit
+function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function tex(c, srgb = true, repeat = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+// Relief: dunkel = tief. Aus der (leicht geglätteten) Helligkeit wird die Neigung der Oberfläche
+function reliefFrom(src, strength) {
+  const n = src.width, d = src.getContext('2d').getImageData(0, 0, n, n).data, h = new Float32Array(n * n), b = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) h[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+  for (let y = 0; y < n; y++) { const yu = ((y + n - 1) % n) * n, yd = ((y + 1) % n) * n, y0 = y * n; for (let x = 0; x < n; x++) { const xl = (x + n - 1) % n, xr = (x + 1) % n; b[y0 + x] = (h[y0 + x] * 4 + h[y0 + xl] + h[y0 + xr] + h[yu + x] + h[yd + x]) / 8; } }
+  const out = canvas(n), g = out.getContext('2d'), img = g.createImageData(n, n), o = img.data;
+  for (let y = 0; y < n; y++) { const yu = ((y + n - 1) % n) * n, yd = ((y + 1) % n) * n, y0 = y * n; for (let x = 0; x < n; x++) {
+    const dx = (b[y0 + (x + 1) % n] - b[y0 + (x + n - 1) % n]) * strength, dy = (b[yd + x] - b[yu + x]) * strength, l = 1 / Math.hypot(dx, dy, 1), k = (y0 + x) * 4;
+    o[k] = (-dx * l * 0.5 + 0.5) * 255; o[k + 1] = (dy * l * 0.5 + 0.5) * 255; o[k + 2] = (l * 0.5 + 0.5) * 255; o[k + 3] = 255; } }
+  g.putImageData(img, 0, 0); return tex(out, false);
 }
-function webTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+function paintRock(r, S = 1024) {
+  const c = canvas(S), g = c.getContext('2d'), k = S / 512;
+  g.fillStyle = '#5a5e6a'; g.fillRect(0, 0, S, S);
+  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+  // große weiche Wolken: der Fels ist nicht überall gleich hell
+  for (let i = 0; i < 16; i++) { const x = r() * S, y = r() * S, s = (60 + r() * 110) * k, dark = r() < 0.55, a = 0.1 + r() * 0.14; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, dark ? `rgba(26,30,40,${a})` : `rgba(176,186,198,${a * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }); }
+  // Schichtung: wellige Bänder mit harter Schichtfuge an der Oberkante
+  for (let i = 0; i < 38; i++) {
+    const y = r() * S, h = (5 + r() * 24) * k, a = r() * 6.283, a2 = r() * 6.283, amp = (3 + r() * 9) * k, m1 = 1 + Math.floor(r() * 3), m2 = 2 + Math.floor(r() * 3), dark = r() < 0.55, al = dark ? 0.1 + r() * 0.2 : 0.05 + r() * 0.12;
+    const top = (x) => y + Math.sin(x / S * 6.283 * m1 + a) * amp, bot = (x) => y + h + Math.sin(x / S * 6.283 * m2 + a2) * amp;
+    wrap(() => { g.fillStyle = dark ? `rgba(34,38,48,${al})` : `rgba(168,178,190,${al})`; g.beginPath(); g.moveTo(-10, top(-10)); for (let x = -10; x <= S + 10; x += 12) g.lineTo(x, top(x)); for (let x = S + 10; x >= -10; x -= 12) g.lineTo(x, bot(x)); g.closePath(); g.fill();
+      g.strokeStyle = `rgba(14,16,24,${0.25 + al})`; g.lineWidth = 1.2 * k; g.beginPath(); for (let x = -10; x <= S + 10; x += 12) x === -10 ? g.moveTo(x, top(x)) : g.lineTo(x, top(x)); g.stroke();
+      g.strokeStyle = 'rgba(205,214,224,0.13)'; g.lineWidth = 1 * k; g.beginPath(); for (let x = -10; x <= S + 10; x += 12) x === -10 ? g.moveTo(x, top(x) + 1.6 * k) : g.lineTo(x, top(x) + 1.6 * k); g.stroke(); });
+  }
+  // Flecken
+  for (let i = 0; i < 240; i++) { const x = r() * S, y = r() * S, s = (6 + r() * 34) * k, q = 0.3 + r() * 0.5, rot = r() * 3, dark = r() < 0.5, a = dark ? 0.07 + r() * 0.13 : 0.04 + r() * 0.07; wrap(() => { g.fillStyle = dark ? `rgba(30,34,44,${a})` : `rgba(190,200,210,${a})`; g.beginPath(); g.ellipse(x, y, s, s * q, rot, 0, 7); g.fill(); }); }
+  // Klüfte und Haarrisse: dunkle Linie, daneben eine helle Kante
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < 64; i++) {
+    let x = r() * S, y = r() * S; const pts = [[x, y]], big = i < 20, n = big ? 6 : 3 + Math.floor(r() * 3);
+    for (let q = 0; q < n; q++) { x += (r() - 0.5) * (big ? 30 : 50) * k; y += (big ? 14 + r() * 34 : (r() - 0.3) * 26) * k; pts.push([x, y]); }
+    const a = 0.25 + r() * 0.35, w = (big ? 1.4 + r() * 1.6 : 0.7 + r() * 0.9) * k;
+    wrap(() => { g.strokeStyle = `rgba(12,14,22,${a})`; g.lineWidth = w; g.beginPath(); pts.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke();
+      g.strokeStyle = 'rgba(205,215,225,0.16)'; g.lineWidth = Math.max(1, w * 0.6); g.beginPath(); pts.forEach(([px, py], q) => q ? g.lineTo(px + w * 0.9, py + w * 0.7) : g.moveTo(px + w * 0.9, py + w * 0.7)); g.stroke(); });
+  }
+  // Abplatzungen: kleine helle Bruchflächen mit Schatten an der Unterkante
+  for (let i = 0; i < 170; i++) { const x = r() * S, y = r() * S, s = (3 + r() * 9) * k, a0 = r() * 6.283, p = [0, 1, 2, 3].map(q => [x + Math.cos(a0 + q * 1.57 + r() * 0.6) * s * (0.6 + r() * 0.5), y + Math.sin(a0 + q * 1.57 + r() * 0.6) * s * (0.4 + r() * 0.4)]), al = 0.07 + r() * 0.1;
+    wrap(() => { g.fillStyle = `rgba(14,16,22,${al * 2})`; g.beginPath(); p.forEach(([px, py], q) => q ? g.lineTo(px + 1.5 * k, py + 2 * k) : g.moveTo(px + 1.5 * k, py + 2 * k)); g.closePath(); g.fill(); g.fillStyle = `rgba(196,206,216,${al})`; g.beginPath(); p.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); }); }
+  // Kohleadern: schwarze Linsen mit Glanzpunkten
+  for (let i = 0; i < 14; i++) { const x = r() * S, y = r() * S, w = (18 + r() * 60) * k, h = (2 + r() * 5) * k, a = (r() - 0.5) * 0.4, gl = [0, 1, 2, 3, 4].map(() => [(r() - 0.5) * 1.6, (r() - 0.5) * 1.2, 0.6 + r()]);
+    wrap(() => { g.fillStyle = 'rgba(10,11,16,0.62)'; g.beginPath(); g.ellipse(x, y, w, h, a, 0, 7); g.fill(); g.fillStyle = 'rgba(150,170,200,0.4)'; for (const [u, v, s] of gl) g.fillRect(x + u * w * 0.5, y + v * h * 0.5, s * 1.5 * k, s * k); }); }
+  // Körnung
+  for (let i = 0; i < 3400; i++) { const q = r(); g.fillStyle = q < 0.45 ? 'rgba(220,230,240,0.10)' : q < 0.93 ? 'rgba(18,20,28,0.17)' : 'rgba(120,190,200,0.16)'; g.fillRect(r() * S, r() * S, (1 + r() * 2.4) * k * 0.8, (1 + r() * 2.4) * k * 0.8); }
+  return c;
+}
+function paintFloor(r, S = 1024) {
+  const c = canvas(S), g = c.getContext('2d'), k = S / 512;
+  g.fillStyle = '#56555a'; g.fillRect(0, 0, S, S);
+  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+  // festgetretener Lehm und Kohlestaub in weichen Feldern
+  for (let i = 0; i < 26; i++) { const x = r() * S, y = r() * S, s = (40 + r() * 110) * k, q = r(), a = 0.12 + r() * 0.16; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, q < 0.5 ? `rgba(18,18,22,${a})` : q < 0.8 ? `rgba(120,108,96,${a * 0.6})` : `rgba(70,92,104,${a * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }); }
+  // nasse Stellen: dunkel mit kleinen Glanzlichtern
+  for (let i = 0; i < 14; i++) { const x = r() * S, y = r() * S, bl = [0, 1, 2, 3, 4].map(() => [(r() - 0.5) * 50 * k, (r() - 0.5) * 50 * k, (14 + r() * 30) * k, 0.5 + r() * 0.5, r() * 3]), sp = [0, 1, 2, 3, 4, 5].map(() => [(r() - 0.5) * 60 * k, (r() - 0.5) * 60 * k]);
+    wrap(() => { g.fillStyle = 'rgba(8,11,16,0.22)'; for (const [u, v, s, q, a] of bl) { g.beginPath(); g.ellipse(x + u, y + v, s, s * q, a, 0, 7); g.fill(); } g.fillStyle = 'rgba(160,200,214,0.28)'; for (const [u, v] of sp) g.fillRect(x + u, y + v, 2.4 * k, 1.1 * k); }); }
+  // Platten und Schotter: jedes Steinchen mit Schatten unten rechts und Licht oben links
+  const stone = (x, y, s, q, rot, tone, al) => wrap(() => { g.fillStyle = `rgba(10,10,14,${al * 0.9})`; g.beginPath(); g.ellipse(x + s * 0.22, y + s * 0.26, s, s * q, rot, 0, 7); g.fill(); g.fillStyle = `rgba(${tone},${tone},${tone + 8},${al})`; g.beginPath(); g.ellipse(x, y, s, s * q, rot, 0, 7); g.fill(); g.fillStyle = `rgba(215,222,230,${al * 0.32})`; g.beginPath(); g.ellipse(x - s * 0.25, y - s * 0.25, s * 0.5, s * q * 0.4, rot, 0, 7); g.fill(); });
+  for (let i = 0; i < 46; i++) stone(r() * S, r() * S, (9 + r() * 16) * k, 0.5 + r() * 0.4, r() * 3, 70 + Math.floor(r() * 50), 0.5 + r() * 0.25);
+  for (let i = 0; i < 1100; i++) stone(r() * S, r() * S, (1.4 + r() * 4.2) * k, 0.55 + r() * 0.4, r() * 3, 50 + Math.floor(r() * 90), 0.45 + r() * 0.4);
+  // Kohlebröckchen
+  for (let i = 0; i < 260; i++) { const x = r() * S, y = r() * S, s = (1.5 + r() * 3.5) * k; wrap(() => { g.fillStyle = 'rgba(8,9,12,0.8)'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x + s * 0.2, y + s); g.lineTo(x - s, y + s * 0.3); g.closePath(); g.fill(); g.fillStyle = 'rgba(150,170,200,0.3)'; g.fillRect(x - s * 0.3, y - s * 0.5, s * 0.6, s * 0.3); }); }
+  // feine Risse im Lehm
+  g.lineCap = 'round';
+  for (let i = 0; i < 40; i++) { let x = r() * S, y = r() * S; const pts = [[x, y]]; for (let q = 0; q < 4; q++) { x += (r() - 0.5) * 60 * k; y += (r() - 0.5) * 60 * k; pts.push([x, y]); } const a = 0.14 + r() * 0.2; wrap(() => { g.strokeStyle = `rgba(10,10,14,${a})`; g.lineWidth = (0.7 + r() * 0.8) * k; g.beginPath(); pts.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); }); }
+  for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.5 ? 'rgba(225,230,236,0.09)' : 'rgba(12,12,16,0.2)'; g.fillRect(r() * S, r() * S, (0.8 + r() * 1.8) * k, (0.8 + r() * 1.8) * k); }
+  return c;
+}
+// Aufleger für die Sohle, vier Felder: Pfütze | Ruß / Kalkspur | Kohlestaub
+function paintDecals(r) {
+  const c = canvas(512), g = c.getContext('2d');
+  const blob = (cx, cy, R, n, fill, sq = 1) => { g.fillStyle = fill; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = r() * R * 0.5, s = R * (0.3 + r() * 0.35); g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * sq, s, s * (0.6 + r() * 0.4) * sq, r() * 3, 0, 7); g.fill(); } };
+  // Pfütze: nasser Rand, dunkles Wasser, darin Spiegelungen
+  blob(128, 128, 104, 9, 'rgba(10,13,18,0.3)'); blob(128, 128, 84, 9, 'rgba(5,8,13,0.86)');
+  g.save(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 9; i++) { const x = 60 + r() * 136, y = 60 + r() * 136, w = 12 + r() * 30; const gr = g.createRadialGradient(x, y, 0, x, y, w); gr.addColorStop(0, `rgba(150,196,214,${0.22 + r() * 0.3})`); gr.addColorStop(1, 'rgba(150,196,214,0)'); g.fillStyle = gr; g.fillRect(x - w, y - w, w * 2, w * 2); }
+  g.strokeStyle = 'rgba(190,225,240,0.5)'; g.lineWidth = 1.4; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(90 + r() * 76, 90 + r() * 76, 8 + r() * 22, 3 + r() * 8, r() * 3, r() * 3, r() * 3 + 2); g.stroke(); } g.restore();
+  // Ruß
+  { const gr = g.createRadialGradient(384, 128, 4, 384, 128, 112); gr.addColorStop(0, 'rgba(4,4,6,0.78)'); gr.addColorStop(0.5, 'rgba(4,4,6,0.4)'); gr.addColorStop(1, 'rgba(4,4,6,0)'); g.fillStyle = gr; g.fillRect(266, 10, 236, 236); }
+  // Kalkspur: heller, streifiger Belag quer über die Sohle (hier schlägt der Dampf auf)
+  for (let i = 0; i < 46; i++) { const y = 296 + r() * 176, x0 = 30 + r() * 40, x1 = 226 - r() * 40, a = 0.05 + r() * 0.12; const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(196,208,206,0)'); gr.addColorStop(0.3, `rgba(196,208,206,${a})`); gr.addColorStop(0.8, `rgba(196,208,206,${a})`); gr.addColorStop(1, 'rgba(196,208,206,0)'); g.fillStyle = gr; g.fillRect(x0, y, x1 - x0, 2 + r() * 9); }
+  // Kohlestaub
+  blob(384, 384, 100, 26, 'rgba(6,6,9,0.2)'); for (let i = 0; i < 160; i++) { const a = r() * 6.283, d = r() * 96; g.fillStyle = 'rgba(5,5,8,0.7)'; g.fillRect(384 + Math.cos(a) * d, 384 + Math.sin(a) * d, 1.5 + r() * 4, 1.5 + r() * 3); }
+  return c;
+}
+function paintWeb() {
+  const c = canvas(128), g = c.getContext('2d');
   g.strokeStyle = 'rgba(210,225,230,0.85)'; g.lineWidth = 1.3;
   for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; g.beginPath(); g.moveTo(2, 2); g.lineTo(2 + Math.cos(a) * 124, 2 + Math.sin(a) * 124); g.stroke(); }
   for (let k = 1; k <= 6; k++) { g.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2, rr = k * 19 * (i % 2 ? 0.93 : 1.0); const x = 2 + Math.cos(a) * rr, y = 2 + Math.sin(a) * rr; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return c;
+}
+// Dampf: weiche, längs gestreifte Schwaden (in Strahlrichtung kachelbar)
+function paintSteam(r) {
+  const c = canvas(256, 64), g = c.getContext('2d');
+  for (let i = 0; i < 70; i++) { const x = r() * 256, y = 32 + (r() - 0.5) * 36, w = 20 + r() * 60, h = 3 + r() * 9, a = 0.06 + r() * 0.12; for (const ox of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y, 0, x + ox, y, w); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(0, y); g.scale(1, h / w); g.translate(0, -y); g.fillStyle = gr; g.fillRect(x + ox - w, y - w, w * 2, w * 2); g.restore(); } }
+  const t = tex(c, true); t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+
+// Alles, was über die Runs hinweg bestehen bleibt (wird beim Entsorgen einer Welt übersprungen)
+let SH = null;
+function shared() {
+  if (SH) return SH;
+  const r = makeRng(20249), rock = paintRock(r), floor = paintFloor(r);
+  const keep = (o) => { o.userData.shared = true; return o; };
+  const flat = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // Einfarbige Bausteine: Farbe pro Ecke, das gebackene Licht (samt Eigenleuchten) als eigene Größe „bake“
+  flat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBake = bake;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vBake;');
+  };
+  flat.customProgramCacheKey = () => 'mine-flat';
+  const tri = keep(new THREE.RingGeometry(0.4, 0.56, 3)); tri.rotateX(-Math.PI / 2);
+  SH = {
+    rock: bakeify(new THREE.MeshLambertMaterial({ map: tex(rock), normalMap: reliefFrom(rock, 5), normalScale: new THREE.Vector2(1, 1), flatShading: true })),
+    floor: bakeify(new THREE.MeshLambertMaterial({ map: tex(floor), normalMap: reliefFrom(floor, 6), normalScale: new THREE.Vector2(1, 1) })),
+    decal: bakeify(new THREE.MeshLambertMaterial({ map: tex(paintDecals(r), true, false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    flat,
+    glow: keep(new THREE.PointsMaterial({ map: GLOW, size: 1.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })),
+    web: keep(new THREE.MeshBasicMaterial({ map: tex(paintWeb(), true, false), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0x9ab0b4 })),
+    rockDyn: keep(new THREE.MeshLambertMaterial({ color: 0x6a6e78, emissive: 0x0c1418, flatShading: true })),
+    rune: keep(new THREE.MeshBasicMaterial({ color: 0xff5a28, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
+    spark: keep(new THREE.SpriteMaterial({ map: GLOW, color: 0xffa050, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
+    steam: paintSteam(r), tri,
+  };
+  return SH;
 }
 
 export function buildWorld2(L, scene, Q = 1) {
-  const r = makeRng(L.seed * 31 + 7);
+  const S = shared();
+  const r = makeRng((L.seed * 31 + 7) >>> 0);
   const group = new THREE.Group(); group.name = 'mine'; scene.add(group);
-  const { GS, X0, Z0, CW, CH, walk } = L;
+  const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
   const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
   const fog = new THREE.Fog(0x070b10, 2.5, range - 1.5), background = new THREE.Color(0x05080c);
+  const PP = (p, a, y, q) => p.horiz ? V(a, y, q) : V(q, y, a); // Punkt an einer Schlucht: a längs der Strecke, q quer
 
   // ================================================================ Gebackenes Licht
   const LB = 8, buckets = new Map(), LR = 10.5;
@@ -76,51 +193,78 @@ export function buildWorld2(L, scene, Q = 1) {
     out[0] = R; out[1] = G; out[2] = B; return out;
   }
 
-  // ================================================================ Fels: Sohle, Stöße, Firste aus dem Raster
+  // ================================================================ Fels: Sohle, Stöße, Firste und Schluchtwände aus dem Raster
   const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const LEAN = [0, -0.16, 0.06, 0.5], AMP = [0, 0.17, 0.2, 0.22], FRAC = [0, 0.4, 0.78, 1];
+  const FRAC = [0, 0.2, 0.48, 0.8, 1], LEAN = [0, -0.1, -0.2, 0.05, 0.5], AMP = [0, 0.15, 0.22, 0.2, 0.22], TOP = 4;
+  // Wo etwas am Stoß hängt (Rohr, Erzader, Leiter), bleibt der Fels glatter, sonst schwebt es vor der Wand
+  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz }))];
+  const calm = (x, z) => { for (const c of calmSpots) if (Math.abs(c.x - x) < 1.5 && Math.abs(c.z - z) < 1.5) return 0.2; return 1; };
   const vcache = new Map(), tmpL = [0, 0, 0];
-  // Eckpunkt (i, j) des Rasters auf Höhe level 0..3: Lage und gebackene Farbe
+  // Eckpunkt (i, j) des Rasters auf Höhe level 0..4: Lage und gebackene Farbe
   function vert(i, j, level) {
-    const key = (i * 1024 + j) * 4 + level; let v = vcache.get(key); if (v) return v;
+    const key = (i * 1024 + j) * 8 + level; let v = vcache.get(key); if (v) return v;
     const x = X0 + i * GS, z = Z0 + j * GS;
     // Richtung zum begehbaren Raum (Summe über die vier Zellen um die Ecke)
-    let nx = 0, nz = 0, open = 0;
-    for (const [di, dj] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const w = walk(i + di, j + dj); if (w) open++; const s = w ? 1 : -1; nx += s * (di + 0.5); nz += s * (dj + 0.5); }
+    let nx = 0, nz = 0, open = 0, pits = 0;
+    for (const [di, dj] of C4) { const w = walk(i + di, j + dj); if (w) open++; if (pitCell(i + di, j + dj)) pits++; const s = w ? 1 : -1; nx += s * (di + 0.5); nz += s * (dj + 0.5); }
     const nl = Math.hypot(nx, nz), edge = open > 0 && open < 4;
     if (nl > 1e-6) { nx /= nl; nz /= nl; }
     const H = L.ceilAt(x, z);
     let px = x, pz = z, py = FRAC[level] * H;
-    if (edge) { const a = hash(i, j, level) * 6.283, m = hash(j, i, level + 7) * AMP[level]; px += nx * LEAN[level] * (H / 3.15) + Math.cos(a) * m; pz += nz * LEAN[level] * (H / 3.15) + Math.sin(a) * m; }
-    if (level === 3) py += (hash(i, j, 11) - 0.5) * 0.4;
+    if (edge) {
+      const c = level < TOP ? calm(x, z) : 1, a = hash(i, j, level) * 6.283, m = hash(j, i, level + 7) * AMP[level] * c;
+      const band = level && level < TOP ? Math.sin(x * 0.8 + z * 1.1 + level * 2.3) * 0.08 * c : 0, ln = (LEAN[level] * c + band) * (H / 3.15);
+      px += nx * ln + Math.cos(a) * m; pz += nz * ln + Math.sin(a) * m;
+    } else if (level === 0 && pits > 0 && pits < 4) { px += (hash(i, j, 5) - 0.5) * 0.2; pz += (hash(j, i, 6) - 0.5) * 0.2; } // Abbruchkante der Schlucht: nicht wie mit dem Lineal
+    if (level === TOP) py += (hash(i, j, 11) - 0.5) * 0.4;
     light(x + nx * 0.35, Math.max(0.2, py - 0.2), z + nz * 0.35, tmpL);
-    const tint = level === 0 ? 0.62 + hash(i, j, 3) * 0.2 : level === 3 ? 0.72 : 0.85 + hash(i, j, level + 20) * 0.25;
+    const tint = level === 0 ? 0.92 + hash(i, j, 3) * 0.2 : level === TOP ? 0.72 : 0.85 + hash(i, j, level + 20) * 0.25;
     v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint };
     vcache.set(key, v); return v;
   }
-  const shell = new Map(); // Gebiet -> { pos, col, uv, box }
-  const bucket = (i, j) => { const k = Math.floor(i / CHUNK) + ',' + Math.floor(j / CHUNK); let b = shell.get(k); if (!b) { b = { pos: [], col: [], uv: [], cx: (Math.floor(i / CHUNK) + 0.5) * CHUNK * GS + X0, cz: (Math.floor(j / CHUNK) + 0.5) * CHUNK * GS + Z0 }; shell.set(k, b); } return b; };
-  const T = 2.5;
-  const tri = (b, a, c, d, wall) => { for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(v.r, v.g, v.b); if (wall) b.uv.push((v.x + v.z) / T, v.y / T); else b.uv.push(v.x / T, v.z / T); } };
-  const quad = (b, p0, p1, p2, p3, wall) => { tri(b, p0, p1, p2, wall); tri(b, p0, p2, p3, wall); };
+  // Eckpunkt einer Schluchtwand in der Tiefe k 1..3 (0 = Kante, gemeinsam mit der Sohle)
+  const PY = [0, -0.8, -3.1, -DEPTH], PLEAN = [0, 0.2, -0.14, 0.22], PAMP = [0, 0.14, 0.3, 0.24], PTINT = [1, 0.8, 0.62, 0.5];
+  function pvert(i, j, k) {
+    if (!k) return vert(i, j, 0);
+    const key = (i * 1024 + j) * 8 + 4 + k; let v = vcache.get(key); if (v) return v;
+    const x = X0 + i * GS, z = Z0 + j * GS;
+    let nx = 0, nz = 0; // zeigt aus der Schlucht hinaus in den Fels
+    for (const [di, dj] of C4) { const s = pitCell(i + di, j + dj) ? -1 : 1; nx += s * (di + 0.5); nz += s * (dj + 0.5); }
+    const nl = Math.hypot(nx, nz); if (nl > 1e-6) { nx /= nl; nz /= nl; }
+    let px = x, pz = z, py = PY[k] + (hash(i, j, 30 + k) - 0.5) * (k === 3 ? 0.5 : 0.3);
+    if (nl > 1e-6) { const a = hash(i, j, 40 + k) * 6.283, m = hash(j, i, 50 + k) * PAMP[k]; px += nx * PLEAN[k] + Math.cos(a) * m; pz += nz * PLEAN[k] + Math.sin(a) * m; }
+    light(x - nx * 0.4, py + 0.3, z - nz * 0.4, tmpL);
+    const tint = PTINT[k] * (0.85 + hash(i, j, 60 + k) * 0.3);
+    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint };
+    vcache.set(key, v); return v;
+  }
+  const shell = new Map(); // Gebiet -> { rock, floor, cx, cz }
+  const part = () => ({ pos: [], col: [], uv: [] });
+  const bucket = (i, j) => { const k = Math.floor(i / CHUNK) + ',' + Math.floor(j / CHUNK); let b = shell.get(k); if (!b) { b = { rock: part(), floor: part(), cx: (Math.floor(i / CHUNK) + 0.5) * CHUNK * GS + X0, cz: (Math.floor(j / CHUNK) + 0.5) * CHUNK * GS + Z0 }; shell.set(k, b); } return b; };
+  const TR = 3.2, TF = 2.4; // Meter je Wiederholung der Fels- und der Sohlentextur
+  const tri = (b, a, c, d, mode) => { for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(v.r, v.g, v.b); if (mode === 1) b.uv.push((v.x + v.z) / TR, v.y / TR); else if (mode === 2) b.uv.push(v.x / TF, v.z / TF); else b.uv.push(v.x / TR, v.z / TR); } };
+  const quad = (b, p0, p1, p2, p3, mode) => { tri(b, p0, p1, p2, mode); tri(b, p0, p2, p3, mode); };
   for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) {
     if (!walk(i, j)) continue;
-    const b = bucket(i, j);
-    quad(b, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), false);
-    quad(b, vert(i, j, 3), vert(i + 1, j, 3), vert(i + 1, j + 1, 3), vert(i, j + 1, 3), false);
-    // Stöße zu den vier Nachbarn (Ecken so geordnet, dass die Fläche in den Gang zeigt)
+    const b = bucket(i, j), pit = pitCell(i, j);
+    if (pit) quad(b.rock, pvert(i, j, 3), pvert(i, j + 1, 3), pvert(i + 1, j + 1, 3), pvert(i + 1, j, 3), 0);
+    else quad(b.floor, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), 2);
+    quad(b.rock, vert(i, j, TOP), vert(i + 1, j, TOP), vert(i + 1, j + 1, TOP), vert(i, j + 1, TOP), 0);
+    // Stöße zu den vier Nachbarn (Ecken so geordnet, dass die Fläche in den Gang zeigt), in Schluchten zusätzlich die Wand nach unten
     const sides = [[i, j, i + 1, j, 0, -1], [i + 1, j, i + 1, j + 1, 1, 0], [i + 1, j + 1, i, j + 1, 0, 1], [i, j + 1, i, j, -1, 0]];
-    for (const [ai, aj, bi, bj, di, dj] of sides) { if (walk(i + di, j + dj)) continue; for (let k = 0; k < 3; k++) quad(b, vert(ai, aj, k), vert(bi, bj, k), vert(bi, bj, k + 1), vert(ai, aj, k + 1), true); }
+    for (const [ai, aj, bi, bj, di, dj] of sides) {
+      if (!walk(i + di, j + dj)) for (let k = 0; k < TOP; k++) quad(b.rock, vert(ai, aj, k), vert(bi, bj, k), vert(bi, bj, k + 1), vert(ai, aj, k + 1), 1);
+      if (pit && !pitCell(i + di, j + dj)) for (let k = 0; k < 3; k++) quad(b.rock, pvert(ai, aj, k + 1), pvert(bi, bj, k + 1), pvert(bi, bj, k), pvert(ai, aj, k), 1);
+    }
   }
-  const rockMat = bakedMat(new THREE.MeshLambertMaterial({ map: rockTexture(r), flatShading: true }));
-  const chunks = [];
-  const chunkOf = new Map();
+  const chunks = [], chunkOf = new Map();
+  const shellMesh = (p, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; return m; };
   for (const [k, b] of shell) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2)); g.computeVertexNormals();
-    const cg = new THREE.Group(); const mesh = new THREE.Mesh(g, rockMat); mesh.matrixAutoUpdate = false; cg.add(mesh); group.add(cg);
+    const cg = new THREE.Group(); cg.add(shellMesh(b.rock, S.rock)); if (b.floor.pos.length) cg.add(shellMesh(b.floor, S.floor)); group.add(cg);
     const c = { key: k, x: b.cx, z: b.cz, r: CHUNK * GS * 0.75, group: cg, range }; chunks.push(c); chunkOf.set(k, c);
   }
   const ckey = (x, z) => Math.floor((x - X0) / GS / CHUNK) + ',' + Math.floor((z - Z0) / GS / CHUNK);
+  const attach = (o, x, z) => { (chunkOf.get(ckey(x, z))?.group || group).add(o); return o; }; // bewegliche Teile hängen am Gebiet (gleiche Sichtweite)
 
   // ================================================================ Ausbau und Gerät (zusammengefasst je Gebiet und Material)
   const batch = new StaticBatch({ range });
@@ -133,18 +277,24 @@ export function buildWorld2(L, scene, Q = 1) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     batch.addGeo(g, bakedMat(mat, tint), m, ckey(lx, lz));
   }
-  // Einfarbige Teile (der ganze Minen-Bausatz) landen ohne Rücksicht auf ihr Material in EINEM Mesh je Gebiet:
-  // Farbe pro Ecke, das gebackene Licht (und das Eigenleuchten von Lampenglas und Kristall) als eigene Größe „bake“.
+  // Einfarbige Teile (der ganze Minen-Bausatz) landen ohne Rücksicht auf ihr Material in EINEM Mesh je Gebiet
   const flat = new Map(), nm = new THREE.Matrix3(), tv = V();
-  function putFlat(geo, mat, m, lx, ly, lz, k = 1) {
-    light(lx, ly, lz, tmpC, L.walkAt(lx, lz)); // Teile, die im Fels stecken (Säulen, Geröll), ohne Sichtprüfung
-    const ck = ckey(lx, lz); let b = flat.get(ck); if (!b) { b = { pos: [], nor: [], col: [], bake: [] }; flat.set(ck, b); }
-    const P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, n = I ? I.count : P.count, c = mat.color, e = mat.emissive, ei = (e && (e.r + e.g + e.b) > 0.01) ? (/Kristall/.test(mat.name) ? 1.0 : /Rune/.test(mat.name) ? 1.1 : 1.6) : 0;
+  const glowOf = (mat) => { const e = mat.emissive; return (e && (e.r + e.g + e.b) > 0.01) ? (/Kristall/.test(mat.name) ? 1.0 : /Rune|Pilz/.test(mat.name) ? 1.1 : 1.6) : 0; };
+  // b = Sammelbecken { pos, nor, col, bake }, lr = Licht am Standort, emis = andere Leuchtfarbe (Warnlampen)
+  function flatInto(b, geo, mat, m, lr, k = 1, emis = null, kTri = null) {
+    const P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, n = I ? I.count : P.count, c = mat.color, e = emis || mat.emissive, ei = glowOf(mat);
     const dim = /Kristall/.test(mat.name) ? 0.22 : 1;
     nm.getNormalMatrix(m);
-    for (let q = 0; q < n; q++) { const i = I ? I.getX(q) : q; tv.fromBufferAttribute(P, i).applyMatrix4(m); b.pos.push(tv.x, tv.y, tv.z); tv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); b.nor.push(tv.x, tv.y, tv.z); b.col.push(c.r * dim, c.g * dim, c.b * dim); b.bake.push(c.r * dim * tmpC[0] * k + (ei ? e.r * ei : 0), c.g * dim * tmpC[1] * k + (ei ? e.g * ei : 0), c.b * dim * tmpC[2] * k + (ei ? e.b * ei : 0)); }
+    for (let q = 0; q < n; q++) { const i = I ? I.getX(q) : q, kk = kTri ? k * kTri(Math.floor(q / 3)) : k; tv.fromBufferAttribute(P, i).applyMatrix4(m); b.pos.push(tv.x, tv.y, tv.z); tv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); b.nor.push(tv.x, tv.y, tv.z); b.col.push(c.r * dim, c.g * dim, c.b * dim); b.bake.push(c.r * dim * lr[0] * kk + (ei ? e.r * ei : 0), c.g * dim * lr[1] * kk + (ei ? e.g * ei : 0), c.b * dim * lr[2] * kk + (ei ? e.b * ei : 0)); }
   }
-  const model = (name, x, y, z, rot = 0, s = 1, k = 1) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s); for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, x, y + 1.0, z, k); };
+  const flatGeo = (b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b.bake, 3)); return g; };
+  function putFlat(geo, mat, m, lx, ly, lz, k = 1, emis, kTri) {
+    light(lx, ly, lz, tmpC, L.walkAt(lx, lz)); // Teile, die im Fels stecken (Säulen, Geröll), ohne Sichtprüfung
+    const ck = ckey(lx, lz); let b = flat.get(ck); if (!b) { b = { pos: [], nor: [], col: [], bake: [] }; flat.set(ck, b); }
+    flatInto(b, geo, mat, m, tmpC, k, emis, kTri);
+  }
+  // Baustein setzen. o: { k Helligkeit, lean Neigung, lx/ly/lz Messpunkt des Lichts, emis Leuchtfarbe }
+  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
 
   // ---- Holz: Stämme und Bretter mit der Holztextur des Dorf-Pakets (Maserung längs)
   const woodSrc = findMat('MI_WoodTrim', 0x6a4a2c);
@@ -174,7 +324,9 @@ export function buildWorld2(L, scene, Q = 1) {
       const sag = kind === 'alt' ? 0.16 + r() * 0.14 : 0;
       parts.push(log(V(-h + 0.16, 0, 0), V(-h + 0.4, 2.9, 0), 0.115), log(V(h - 0.16, 0, 0), V(h - 0.4 - (kind === 'alt' ? 0.12 : 0), 2.9 - sag * 0.4, 0), 0.115));
       if (sag) { parts.push(log(V(-h + 0.12, 2.98, 0), V(0.1, 2.98 - sag, 0), 0.125), log(V(-0.05, 2.9 - sag, 0), V(h - 0.2, 2.94 - sag * 0.4, 0), 0.12)); parts.push(log(V(-h + 0.3, 1.5, 0.05), V(-h + 1.25, 2.85, 0.05), 0.07)); }
-      else { parts.push(log(V(-h + 0.1, 2.99, 0), V(h - 0.1, 2.99, 0), 0.125)); parts.push(board(-h + 0.52, 2.86, 0, 0.26, 0.09, 0.2), board(h - 0.52, 2.86, 0, 0.26, 0.09, 0.2)); }
+      else { parts.push(log(V(-h + 0.1, 2.99, 0), V(h - 0.1, 2.99, 0), 0.125)); parts.push(board(-h + 0.52, 2.86, 0, 0.26, 0.09, 0.2), board(h - 0.52, 2.86, 0, 0.26, 0.09, 0.2));
+        // Kopfbänder und Keile: der neue Ausbau ist sauber gezimmert
+        parts.push(log(V(-h + 0.34, 2.2, 0.04), V(-h + 1.0, 2.9, 0.04), 0.06), log(V(h - 0.34, 2.2, 0.04), V(h - 1.0, 2.9, 0.04), 0.06)); }
     } else { // gebrochen: ein Stumpf steht, Kappe hängt schräg, zweiter Stempel liegt
       parts.push(log(V(-h + 0.16, 0, 0), V(-h + 0.34, 2.2, 0.1), 0.115), log(V(-h + 0.3, 2.3, 0), V(h * 0.4, 0.2, 0.5), 0.12), log(V(h - 0.5, 0.12, -0.6), V(h - 0.2, 0.14, 1.5), 0.11), log(V(h - 0.16, 0, 0), V(h - 0.22, 0.9, -0.05), 0.115));
     }
@@ -199,48 +351,123 @@ export function buildWorld2(L, scene, Q = 1) {
     const g = merge([log(V(0, 0, 0), V(0.04, 1.9, 0), 0.06), board(0, 1.55, 0.06, 0.7, 0.2, 0.035), tip]);
     put(g, woodSrc, mtx(s.x, 0, s.z, s.dir - Math.PI / 2), s.x, 1.5, s.z, 1.2, WOOD_NEW);
   }
-  // Kohleflöz: schwarzes, kantiges Band am Stoß
+  // Kohleflöz: schwarzes, kantiges Band am Stoß. Jede Bruchfläche fängt das Licht anders (Glanzkohle)
   const coalMat = findMat('Mine_Kohle', 0x17181e), coalGlint = findMat('Mine_Kohleglanz', 0x2c3442);
   for (const s of L.seams) {
     const along = s.horiz ? [1, 0] : [0, 1], out = s.horiz ? [0, s.side] : [s.side, 0];
-    const wx = s.x + out[0] * (s.w / 2), wz = s.z + out[1] * (s.w / 2), n = Math.ceil(s.len / 0.55), pos = [], uv = [];
+    const wx = s.x + out[0] * (s.w / 2), wz = s.z + out[1] * (s.w / 2), n = Math.ceil(s.len / 0.42), pos = [], shine = [];
     const pt = (t, y, d) => [wx + along[0] * t - out[0] * d, y, wz + along[1] * t - out[1] * d];
     let prev = null;
-    for (let i = 0; i <= n; i++) { const t = -s.len / 2 + i * s.len / n, top = pt(t, 1.5 + r() * 0.35, 0.02), mid = pt(t + (r() - 0.5) * 0.2, 0.95 + r() * 0.2, 0.2 + r() * 0.16), bot = pt(t, 0.42 - r() * 0.2, 0.03); if (prev) { for (const [a, b, c] of [[prev.top, prev.mid, top], [top, prev.mid, mid], [prev.mid, prev.bot, mid], [mid, prev.bot, bot]]) { pos.push(...a, ...b, ...c); uv.push(0, 0, 0, 0, 0, 0); } } prev = { top, mid, bot }; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+    for (let i = 0; i <= n; i++) {
+      const t = -s.len / 2 + i * s.len / n, end = i === 0 || i === n ? 0.5 : 1;
+      const row = [pt(t, 0.95 + (0.6 + r() * 0.4) * end, 0.0), pt(t + (r() - 0.5) * 0.16, 1.28 + r() * 0.12, (0.12 + r() * 0.14) * end), pt(t + (r() - 0.5) * 0.2, 0.92 + r() * 0.14, (0.2 + r() * 0.18) * end), pt(t + (r() - 0.5) * 0.16, 0.6 + r() * 0.1, (0.1 + r() * 0.14) * end), pt(t, 0.95 - (0.5 + r() * 0.25) * end, 0.01)];
+      if (prev) for (let q = 0; q < 4; q++) for (const [a, b, c] of [[prev[q], prev[q + 1], row[q]], [row[q], prev[q + 1], row[q + 1]]]) { pos.push(...a, ...b, ...c); shine.push(r() < 0.22 ? 2.6 + r() * 2.4 : 0.7 + r() * 0.9); }
+      prev = row;
+    }
+    const mk = (flip) => { const p = pos.slice(); if (flip) for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };
     // beide Seiten sichtbar machen (Reihenfolge der Ecken hängt von der Wandseite ab)
-    const g2 = g.clone(); { const p = g2.attributes.position.array; for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; } g2.computeVertexNormals(); }
     const lx = wx - out[0] * 0.6, lz = wz - out[1] * 0.6;
-    putFlat(g, r() < 0.5 ? coalMat : coalGlint, M4(), lx, 1.2, lz, 1.4); putFlat(g2, coalMat, M4(), lx, 1.2, lz, 1.4);
+    putFlat(mk(false), coalGlint, M4(), lx, 1.2, lz, 1.3, null, (t) => shine[t]); putFlat(mk(true), coalGlint, M4(), lx, 1.2, lz, 1.3, null, (t) => shine[t]);
   }
   // Gleise, Drehplatten, Loren, Geröll, Kisten …
+  const WARN = new THREE.MeshLambertMaterial({ color: 0xc23a1e, emissive: 0x9a2408, name: 'Warn_Rune' }); // nur Farbwerte, wird nie gezeichnet
+  const drips = [];
   for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot);
   for (const p of L.props) {
     if (p.n === 'Prellbock') { const g = merge([log(V(-0.42, 0, 0), V(-0.42, 0.9, 0.12), 0.09), log(V(0.42, 0, 0), V(0.42, 0.9, 0.12), 0.09), log(V(-0.62, 0.62, 0.02), V(0.62, 0.62, 0.02), 0.1), log(V(-0.42, 0.8, 0.1), V(-0.42, 0, 0.95), 0.06), log(V(0.42, 0.8, 0.1), V(0.42, 0, 0.95), 0.06)]); put(g, woodSrc, mtx(p.x, 0, p.z, p.rot), p.x, 1, p.z, 1, WOOD_NEW); continue; }
-    model(p.n, p.x, p.y, p.z, p.rot, p.s, p.k || 1);
+    if (p.n === 'Warnschild') { // Sperre vor der abgerissenen Brücke: Bock mit rotem Kreuz
+      const m = mtx(p.x, 0, p.z, p.rot);
+      put(merge([log(V(-0.55, 0, 0.18), V(-0.5, 1.15, 0), 0.055), log(V(-0.55, 0, -0.18), V(-0.5, 1.15, 0), 0.055), log(V(0.55, 0, 0.18), V(0.5, 1.15, 0), 0.055), log(V(0.55, 0, -0.18), V(0.5, 1.15, 0), 0.055), board(0, 1.02, 0, 1.5, 0.16, 0.035), board(0, 0.55, 0, 1.5, 0.12, 0.035)]), woodSrc, m, p.x, 1, p.z, 1.3, WOOD_NEW);
+      for (const a of [0.62, -0.62]) { const g = new THREE.BoxGeometry(0.62, 0.075, 0.02); g.applyMatrix4(M4().makeRotationZ(a)); g.translate(0, 0.8, 0.03); putFlat(g, WARN, m, p.x, 1, p.z, 1.6); const g2 = g.clone(); g2.translate(0, 0, -0.06); putFlat(g2, WARN, m, p.x, 1, p.z, 1.6); }
+      continue;
+    }
+    // Messpunkt des Lichts: an der Firste darunter, am Stoß ein Stück im Gang
+    const o = p.top ? { ly: p.y - 0.9 } : (p.wall || p.flat) ? { lx: p.x - Math.sin(p.rot) * 0.55, lz: p.z - Math.cos(p.rot) * 0.55, ly: p.y + (p.wall ? 0 : 1) } : p.lean ? { lean: p.lean, lx: p.x - Math.sin(p.rot) * 0.4, lz: p.z - Math.cos(p.rot) * 0.4 } : {};
+    model(p.n, p.x, p.y, p.z, p.rot, p.s, p.k || 1, o);
+    if (p.n === 'Stalaktit') drips.push([p.x, p.y - 1.0 * p.s, p.z]);
+  }
+  // Kleine Brocken am Fuß der Stöße (aus dem Raster gestreut, überall gleich für denselben Seed)
+  for (let j = 2; j < CH - 2; j++) for (let i = 2; i < CW - 2; i++) {
+    if (!walk(i, j) || pitCell(i, j) || hash(i, j, 91) > 0.075) continue;
+    const dx = (walk(i - 1, j) ? 0 : -1) + (walk(i + 1, j) ? 0 : 1), dz = (walk(i, j - 1) ? 0 : -1) + (walk(i, j + 1) ? 0 : 1); if (!dx && !dz) continue;
+    const x = X0 + (i + 0.5 + dx * (0.2 + hash(i, j, 92) * 0.2)) * GS, z = Z0 + (j + 0.5 + dz * (0.2 + hash(j, i, 93) * 0.2)) * GS, big = hash(i, j, 94) < 0.3, name = big ? 'Fels_1' : 'Fels_3', s = big ? 0.5 + hash(i, j, 95) * 0.4 : 0.7 + hash(i, j, 95) * 0.9;
+    if (L.pitAt(x, z, -1.2) || L.props.some(p => Math.abs(p.x - x) < 0.7 && Math.abs(p.z - z) < 0.7)) continue;
+    model(name, x, -(lib[name]?.box.min.y ?? 0) * s - 0.04, z, hash(i, j, 96) * 6.28, s, 1, { ly: 0.6 });
   }
   // Lampen: Modell am Haken, Leuchtpunkt als Sprite
   const glowPos = [], glowCol = [];
   for (const l of L.lamps) {
     if (l.hidden) continue;
-    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5);
+    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : {});
     glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; glowCol.push(l.c[0] * k, l.c[1] * k, l.c[2] * k);
   }
+  for (const p of L.props) if (p.n === 'Leuchtpilz') { glowPos.push(p.x, 0.3, p.z); glowCol.push(0.04, 0.2, 0.17); }
   const glowGeo = new THREE.BufferGeometry(); glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
-  const glows = new THREE.Points(glowGeo, new THREE.PointsMaterial({ map: GLOW, size: 1.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })); glows.frustumCulled = false; group.add(glows);
+  const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
   // Eingang: das Dungeon-Tor von Ebene 1 im Rücken
   { const e = L.entry, z = e.z + 3.72; model('DoorsGothicArch', e.x, 0, z, Math.PI, 1.0, 1.2); model('ArchGothic', e.x, 0, z + 0.1, Math.PI, V(0.86, 0.9, 1), 1.2); }
   // Portal der Wächterhalle
   model('Portalbogen', L.portal.x, 0, L.portal.z, 0, 0.92, 1.6);
-  const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  flatMat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBake = bake;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vBake;');
-  };
-  flatMat.customProgramCacheKey = () => 'mine-flat';
+
+  // ================================================================ Schluchten: Schwellen, Brücke, Reste der abgerissenen Brücke, Bohlen über dem alten Schacht
+  const covers = new Map();
+  for (const p of L.pits) {
+    const mid = (p.a0 + p.a1) / 2, span = p.a1 - p.a0, lat = p.lat, cxw = p.cx, czw = p.cz;
+    const deep = [], top = [];
+    // Tropfsteine und Trümmer auf dem Grund
+    for (let k = 0; k < 4; k++) { const a = p.a0 + 0.6 + r() * (span - 1.2), q = p.q0 + 0.5 + r() * (p.q1 - p.q0 - 1.0), c = PP(p, a, 0, q); model('Stalagmit', c.x, -DEPTH + 0.1, c.z, r() * 6.28, 1.2 + r() * 1.3, 1.4); }
+    if (p.kind !== 'boden') for (const a of [p.a0 - 0.14, p.a1 + 0.14]) top.push(log(PP(p, a, -0.1, p.q0 + 0.15), PP(p, a, -0.1, p.q1 - 0.15), 0.13)); // Schwellen an beiden Kanten
+    if (p.kind === 'bruecke') {
+      const hw = p.bridge - 0.15;
+      for (const s of [-1, 1]) { top.push(log(PP(p, p.a0 - 0.6, -0.17, lat + s * 0.5), PP(p, p.a1 + 0.6, -0.17, lat + s * 0.5), 0.1), log(PP(p, p.a0 - 0.3, 0.05, lat + s * (hw - 0.05)), PP(p, p.a1 + 0.3, 0.05, lat + s * (hw - 0.05)), 0.055, false)); }
+      // Bohlenbelag: liegt dicht, ein paar Bohlen sind schief oder gerissen (trägt trotzdem überall)
+      for (let a = p.a0 - 0.28; a < p.a1 + 0.3; a += 0.27) { const w = hw * 2 - (r() < 0.2 ? 0.25 : 0), off = (r() - 0.5) * 0.06, c = PP(p, a, -0.03, lat + off); top.push(p.horiz ? board(c.x, c.y, c.z, 0.23, 0.05, w, (r() - 0.5) * 0.05) : board(c.x, c.y, c.z, w, 0.05, 0.23, (r() - 0.5) * 0.05)); }
+      // zwei Böcke tragen die Brücke aus der Tiefe
+      for (const f of [0.3, 0.7]) { const a = p.a0 + span * f; deep.push(log(PP(p, a, -DEPTH, lat - 1.05), PP(p, a, -0.24, lat - 0.5), 0.1), log(PP(p, a, -DEPTH, lat + 1.05), PP(p, a, -0.24, lat + 0.5), 0.1), log(PP(p, a, -0.3, lat - 0.85), PP(p, a, -0.3, lat + 0.85), 0.09), log(PP(p, a, -1.0, lat - 0.62), PP(p, a, -3.4, lat + 0.86), 0.06), log(PP(p, a, -1.0, lat + 0.62), PP(p, a, -3.4, lat - 0.86), 0.06)); }
+    } else if (p.kind === 'bruch') {
+      // abgerissen: an beiden Kanten ragen Stümpfe der Längsbalken hinaus und hängen durch, in der Mitte steht ein gebrochener Bock
+      for (const [a, s] of [[p.a0, 1], [p.a1, -1]]) for (const q of [-0.5, 0.5]) { const len = 0.35 + r() * 0.5; top.push(log(PP(p, a - s * 0.7, -0.17, lat + q), PP(p, a + s * len, -0.3 - r() * 0.25, lat + q), 0.1)); if (r() < 0.6) { const c = PP(p, a + s * (len - 0.05), -0.62, lat + q * 1.1); top.push(p.horiz ? board(c.x, c.y, c.z, 0.04, 0.7, 0.2, 0, s * 0.25) : board(c.x, c.y, c.z, 0.2, 0.7, 0.04, 0, 0)); } }
+      deep.push(log(PP(p, mid - 0.3, -DEPTH, lat - 1.0), PP(p, mid + 0.1, -1.9, lat - 0.55), 0.1), log(PP(p, mid + 0.4, -DEPTH, lat + 1.0), PP(p, mid - 0.5, -3.6, lat + 0.2), 0.1), log(PP(p, mid - 1.6, -DEPTH + 0.2, lat - 0.9), PP(p, mid + 1.4, -DEPTH + 0.5, lat + 0.7), 0.09), log(PP(p, mid + 1.8, -DEPTH + 0.15, lat - 0.4), PP(p, mid + 0.2, -DEPTH + 0.3, lat + 1.3), 0.09));
+      // die Lore, die mit der Brücke abgestürzt ist
+      { const c = PP(p, mid + 0.7, 0, lat + 0.35); model('Lore', c.x, -DEPTH + 0.62, c.z, 0.7, 1, 1.5, { lean: 1.25 }); const d = PP(p, mid - 0.9, 0, lat - 0.3); model('Balkenschutt', d.x, -DEPTH + 0.15, d.z, 1.1, 1.1, 1.4); const g = PP(p, mid - 0.2, 0, lat + 0.9); model('Kohlehaufen', g.x, -DEPTH + 0.0, g.z, 2, 0.9, 1.5); }
+    } else {
+      // morsche Bohlen über dem Schacht: jede ein eigenes Teil, damit sie beim Einbruch einzeln fallen
+      const cover = { p, planks: [], st: 0, t: 0 }; covers.set(p.id, cover);
+      const lenP = span + 0.5, n = Math.floor((p.q1 - p.q0) / 0.27), woodOld = bakedMat(woodSrc, WOOD_OLD);
+      light(cxw, 0.4, czw, tmpC);
+      for (let i = 0; i < n; i++) {
+        const q = p.q0 + 0.15 + i * ((p.q1 - p.q0 - 0.3) / Math.max(1, n - 1)), short = r() < 0.2 ? 0.55 + r() * 0.3 : 1, sh = (r() < 0.5 ? -1 : 1) * (1 - short) * lenP / 2;
+        const g = p.horiz ? board(0, 0, 0, lenP * short, 0.045, 0.24) : board(0, 0, 0, 0.24, 0.045, lenP * short), col = new Float32Array(g.attributes.position.count * 3), k = 0.75 + r() * 0.4;
+        for (let v = 0; v < col.length; v += 3) { col[v] = tmpC[0] * k; col[v + 1] = tmpC[1] * k; col[v + 2] = tmpC[2] * k; }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const m = new THREE.Mesh(g, woodOld), c = PP(p, mid + sh, 0.03 + r() * 0.025, q); m.position.copy(c); m.rotation.set((r() - 0.5) * 0.05, (r() - 0.5) * 0.07, (r() - 0.5) * 0.05);
+        attach(m, cxw, czw); cover.planks.push({ m, home: c.clone(), rot: m.rotation.clone(), vy: 0, w: V((r() - 0.5) * 5, (r() - 0.5) * 2, (r() - 0.5) * 5), delay: r() * 0.25 });
+      }
+      // zwei Querriegel darunter (bleiben stehen und zeigen nach dem Einbruch, wo der Belag lag)
+      for (const f of [0.22, 0.78]) deep.push(log(PP(p, p.a0 + span * f, -0.09, p.q0 - 0.1), PP(p, p.a0 + span * f, -0.09, p.q1 + 0.1), 0.07));
+    }
+    if (top.length) put(merge(top), woodSrc, M4(), cxw, 0.6, czw, 1.15, p.kind === 'bruch' ? WOOD_OLD : WOOD_NEW);
+    if (deep.length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
+  }
+
+  // ================================================================ Aufleger auf der Sohle: Pfützen, Ruß, Kalkspuren des Dampfs, Kohlestaub
+  {
+    const pos = [], col = [], uv = [], nor = [];
+    const add = (tile, x, z, hx, hz, rot, k, y = 0.012) => {
+      if (L.pitAt(x, z, -Math.max(hx, hz)) || !L.walkAt(x, z)) return;
+      light(x, 0.3, z, tmpC); const tx = tile % 2, ty = tile >> 1, c = Math.cos(rot), s = Math.sin(rot);
+      const P = [[-hx, -hz, 0, 0], [-hx, hz, 0, 1], [hx, hz, 1, 1], [-hx, -hz, 0, 0], [hx, hz, 1, 1], [hx, -hz, 1, 0]];
+      for (const [px, pz, u, v] of P) { pos.push(x + px * c - pz * s, y, z + px * s + pz * c); nor.push(0, 1, 0); col.push(tmpC[0] * k, tmpC[1] * k, tmpC[2] * k); uv.push((tx + 0.02 + u * 0.96) / 2, 1 - (ty + 0.02 + v * 0.96) / 2); }
+    };
+    for (const d of L.decals) { if (d.k === 'pfuetze') add(0, d.x, d.z, d.s * 0.8, d.s * 0.8, d.rot, 1.7); else add(1, d.x, d.z, d.s * 0.9, d.s * 0.9, d.rot, 1); }
+    for (const v of L.vents) add(2, v.x, v.z, v.horiz ? 0.95 : v.w / 2 - 0.1, v.horiz ? v.w / 2 - 0.1 : 0.95, v.horiz ? Math.PI / 2 : 0, 1.5, 0.016);
+    for (const p of L.props) if (p.n === 'Kohlehaufen' && p.y > -1) add(3, p.x, p.z, 1.3 * p.s, 1.3 * p.s, p.x, 1);
+    if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, S.decal); m.frustumCulled = false; m.renderOrder = 1; m.matrixAutoUpdate = false; group.add(m); }
+  }
+
   for (const [k, b] of flat) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b.bake, 3));
-    const mesh = new THREE.Mesh(g, flatMat); mesh.matrixAutoUpdate = false;
+    const g = flatGeo(b);
+    const mesh = new THREE.Mesh(g, S.flat); mesh.matrixAutoUpdate = false;
     let c = chunkOf.get(k); if (!c) { const cg = new THREE.Group(); group.add(cg); g.computeBoundingSphere(); c = { key: k, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, group: cg, range }; chunks.push(c); chunkOf.set(k, c); }
     c.group.add(mesh);
   }
@@ -253,13 +480,14 @@ export function buildWorld2(L, scene, Q = 1) {
     const pos = [], uv = [];
     for (const w of L.webs) { const m = mtx(w.x, 0, w.z, w.rot), h = w.w / 2 - 0.35, s = 1.15 + r() * 0.5; const a = V(w.side * h, 2.9, 0).applyMatrix4(m), b = V(w.side * (h - s), 2.92, 0).applyMatrix4(m), c = V(w.side * (h - 0.12), 2.9 - s, 0).applyMatrix4(m); pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); uv.push(0, 1, 1, 1, 0, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const webs = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: webTexture(), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0x9ab0b4 })); webs.frustumCulled = false; group.add(webs);
+    const webs = new THREE.Mesh(g, S.web); webs.frustumCulled = false; group.add(webs);
   }
 
-  // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal
+  // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
   group.add(new THREE.HemisphereLight(0x5a7890, 0x161a20, 0.3));
   const myLamp = new THREE.PointLight(0xc4e2ff, LAMP, 13, 1.25); group.add(myLamp);
   const portalLight = new THREE.PointLight(0x4ae8d0, 2, 26, 1.0); portalLight.position.set(L.portal.x, 2.4, L.portal.z + 2.5); group.add(portalLight);
+  const cartLight = new THREE.PointLight(0xff9a50, 0, 11, 1.3); group.add(cartLight);
   const portalMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, open: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform float t; uniform float open; varying vec2 vU; void main(){ float d = length(vU) * 2.0; float a = atan(vU.y, vU.x);
@@ -269,27 +497,134 @@ export function buildWorld2(L, scene, Q = 1) {
   const portal = new THREE.Mesh(new THREE.CircleGeometry(1.78, 28), portalMat); portal.position.set(L.portal.x, 1.12, L.portal.z + 0.05); group.add(portal);
   let portalOpen = 0, portalTarget = 0;
 
-  // Steinschlag des Wächters: Brocken fallen von der Firste
+  // ================================================================ Fallen: bewegliche Teile
+  const cam = V(), tmp = V(), tmp2 = V();
+  let now = 0;
+  const vol = (x, z, reach = 26) => Math.max(0, 1 - Math.hypot(cam.x - x, cam.z - z) / reach);
+  // Steinschlag (Wächter und Druckplatten): Brocken fallen von der Firste
   const rocks = [];
-  const rockGeo = lib.Fels_2?.parts[0].geo, rockMatFall = new THREE.MeshLambertMaterial({ color: 0x6a6e78, emissive: 0x0c1418, flatShading: true });
-  function rockfall(x, z, delay) { if (!rockGeo) return; const m = new THREE.Mesh(rockGeo, rockMatFall); const y0 = Math.min(8, L.ceilAt(x, z) - 0.6); m.position.set(x, y0, z); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.scale.setScalar(0.8 + Math.random() * 0.5); m.visible = false; group.add(m); rocks.push({ m, t: 0, delay, y0 }); }
+  const rockGeo = lib.Fels_2?.parts[0].geo;
+  function rockfall(x, z, delay) { if (!rockGeo) return; const m = new THREE.Mesh(rockGeo, S.rockDyn); const y0 = Math.min(8, L.ceilAt(x, z) - 0.6); m.position.set(x, y0, z); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.scale.setScalar(0.8 + Math.random() * 0.5); m.visible = false; group.add(m); rocks.push({ m, t: 0, delay, y0 }); }
+  // Druckplatten: glimmende Rune über der Platte, nach dem Auslösen bleibt Schutt liegen
+  const plateFx = new Map();
+  L.plates.forEach((q, i) => {
+    const rune = new THREE.Mesh(S.tri, S.rune); rune.position.set(q.x, 0.1, q.z); attach(rune, q.x, q.z);
+    const rubble = new THREE.Group(); rubble.visible = false; attach(rubble, q.x, q.z);
+    for (let k = 0; k < 6; k++) { const name = k < 2 ? 'Fels_2' : k < 4 ? 'Fels_1' : 'Fels_3', e = lib[name]; if (!e) continue; const a = hash(i, k, 71) * 6.283, d = k ? 0.5 + hash(i, k, 72) * 1.3 : 0.1, s = (k < 2 ? 0.55 : 0.8) + hash(i, k, 73) * 0.4; const m = new THREE.Mesh(e.parts[0].geo, S.rockDyn); m.scale.setScalar(s); m.position.set(q.x + Math.cos(a) * d, -e.box.min.y * s - 0.05, q.z + Math.sin(a) * d); m.rotation.y = a * 3; rubble.add(m); }
+    plateFx.set(q.id, { q, rune, rubble, st: 0, t: 0 });
+  });
+  // Dampf: Strahl quer durch die Strecke (zwei gekreuzte Flächen, zur Wand hin breiter und blasser)
+  const ventFx = L.vents.map((v) => {
+    const dir = v.horiz ? V(0, 0, -v.side) : V(-v.side, 0, 0), noz = V(v.px + dir.x * 0.6, 1.15, v.pz + dir.z * 0.6), len = v.w - 0.8;
+    const pos = [], uv = [], col = [], N = 6;
+    for (const plane of [0, 1]) for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, h0 = 0.1 + 0.62 * t0, h1 = 0.1 + 0.62 * t1, a0 = Math.sin(Math.min(1, t0 * 5) * 1.57) * (1 - t0 * 0.8), a1 = Math.sin(Math.min(1, t1 * 5) * 1.57) * (1 - t1 * 0.8);
+      const P = (t, h) => plane ? [t * len, 0, h] : [t * len, h, 0];
+      for (const [t, h, a, vv] of [[t0, -h0, a0, 0], [t1, -h1, a1, 0], [t1, h1, a1, 1], [t0, -h0, a0, 0], [t1, h1, a1, 1], [t0, h0, a0, 1]]) { pos.push(...P(t, h)); uv.push(t * 1.5, vv); col.push(1, 1, 1, a); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    const mat = new THREE.MeshBasicMaterial({ map: S.steam, color: 0xb4ccd4, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(g, mat); mesh.position.copy(noz); mesh.rotation.y = Math.atan2(-dir.z, dir.x); mesh.visible = false; mesh.renderOrder = 2; attach(mesh, v.x, v.z);
+    return { v, dir, noz, len, mesh, mat, t: -1, w: 0, d: 0, acc: 0 };
+  });
+  // Lore: steht am fernen Ende der Strecke, rollt nach dem Auslösen heran und kippt am Ende aus dem Gleis
+  const cartFx = L.carts.map((c) => {
+    const b = { pos: [], nor: [], col: [], bake: [] }, amb = [0.3, 0.27, 0.25];
+    for (const name of ['Lore', 'Lore_Ladung']) for (const p of lib[name]?.parts || []) flatInto(b, p.geo, p.mat, M4(), amb, 1);
+    const g = new THREE.Group(), mesh = new THREE.Mesh(flatGeo(b), S.flat); g.add(mesh);
+    const lampS = new THREE.Sprite(S.spark); lampS.position.set(0, 1.25, -0.8); lampS.scale.setScalar(0.01); g.add(lampS);
+    const yaw = c.horiz ? (c.ux > 0 ? -Math.PI / 2 : Math.PI / 2) : (c.uz > 0 ? Math.PI : 0); // Nase (−z des Bausteins) in Fahrtrichtung
+    group.add(g);
+    const stop = V(c.x1 + (c.horiz ? 0 : 1.1), 0.42, c.z1 + (c.horiz ? 1.1 : 0));
+    const fxc = { c, g, lampS, yaw, stop, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
+    return fxc;
+  });
+  const cartPark = (f) => { f.st = 0; f.t = 0; f.s = 0; f.g.position.set(f.c.x0, 0.1, f.c.z0); f.g.rotation.set(0, f.yaw, 0); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = true; };
+  const cartWreck = (f) => { f.st = 4; f.g.position.copy(f.stop); f.g.rotation.set(0, f.yaw + 0.5, f.c.horiz ? -1.35 : 1.35, 'YXZ'); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = false; };
+  cartFx.forEach(cartPark);
 
-  const tmp = V();
-  let dustAcc = 0;
+  // Ereignisse der Fallen vom Spielleiter (level2.js reicht sie durch)
+  function hazard(ev) {
+    if (ev.k === 'm2dampf') { const f = ventFx[ev.i]; if (!f) return; f.t = 0; f.w = ev.w; f.d = ev.d; f.hiss = false; mineSfx('zisch', vol(f.v.x, f.v.z, 18)); }
+    else if (ev.k === 'm2lore') { const f = cartFx[ev.i]; if (!f || f.st) return; f.st = 1; f.t = 0; f.w = ev.w; f.v = ev.v; mineSfx('rollen', vol(f.c.tx, f.c.tz, 40), ev.w + f.c.len / ev.v); }
+    else if (ev.k === 'm2knarren') { const c = covers.get(ev.id); if (!c || c.st) return; c.st = 1; c.t = 0; mineSfx('knarren', vol(c.p.cx, c.p.cz, 16)); }
+  }
+  function onObj(ev) {
+    if (ev.k === 'portal') portalTarget = 1;
+    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
+    else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
+    else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
+  }
+  function reset() {
+    portalOpen = portalTarget = 0; for (const q of rocks) group.remove(q.m); rocks.length = 0;
+    L.resetHazards();
+    for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
+    for (const f of plateFx.values()) { f.st = 0; f.rune.visible = true; f.rune.scale.setScalar(1); f.rubble.visible = false; }
+    for (const f of ventFx) { f.t = -1; f.mesh.visible = false; }
+    cartFx.forEach(cartPark); cartLight.intensity = 0;
+  }
+
+  let dustAcc = 0, dripT = 0, mistAcc = 0, falling = false;
   return {
-    group, fog, background, chunks, rockfall,
-    reset() { portalOpen = portalTarget = 0; for (const q of rocks) group.remove(q.m); rocks.length = 0; },
-    onObj(ev) { if (ev.k === 'portal') portalTarget = 1; },
+    group, fog, background, chunks, rockfall, hazard, onObj, reset,
+    dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
+      now = t; cam.copy(camPos);
       updateChunks(chunks, camPos);
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02);
       glows.material.size = 1.5 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
       portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
       portalMat.uniforms.t.value = t; portalMat.uniforms.open.value = portalOpen; portalLight.intensity = 2 + portalOpen * 5 + Math.sin(t * 2.1) * 0.3;
       for (let i = rocks.length - 1; i >= 0; i--) { const q = rocks[i]; q.t += dt; const fall = 0.45, k = (q.t - (q.delay - fall)) / fall; if (k > 0) { q.m.visible = true; q.m.position.y = Math.max(0.3, q.y0 * (1 - Math.min(1, k) ** 2)); q.m.rotation.x += dt * 5; } if (q.t > q.delay + 1.6) { group.remove(q.m); rocks.splice(i, 1); } else if (q.t > q.delay + 0.9) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); }
+      // Sturz in eine Schlucht: Windgeräusch für den, der fällt
+      { const down = L.groundAt(camPos.x, camPos.z) < -1; if (down && !falling) mineSfx('sturz', 1); falling = down; }
+      // Druckplatten
+      S.rune.opacity = 0.5 + Math.sin(t * 3.2) * 0.25;
+      for (const f of plateFx.values()) { if (!f.st) continue; f.t += dt; if (f.st === 1) { f.rune.scale.setScalar(1 + f.t * 5); if (f.t > 0.35) f.rune.visible = false; if (f.t > f.d + 0.1) { f.st = 2; f.rubble.visible = true; } } }
+      // Bohlen über dem Schacht: erst knarren und wackeln sie, dann brechen sie weg
+      for (const c of covers.values()) {
+        if (c.st === 1) { c.t += dt; for (const k of c.planks) { k.m.rotation.z = k.rot.z + Math.sin(t * 38 + k.delay * 30) * 0.035; k.m.position.y = k.home.y + Math.sin(t * 31 + k.delay * 50) * 0.012; } if (fx && Math.random() < dt * 30) fx.emit(tmp.set(c.p.x0 + Math.random() * (c.p.x1 - c.p.x0), 0.1, c.p.z0 + Math.random() * (c.p.z1 - c.p.z0)), 2, 0xa89878, { speed: 0.6, life: 0.7, gravity: 1.5 }); }
+        else if (c.st === 2) {
+          if (c.t === 0 && fx) for (let k = 0; k < 14; k++) fx.emit(tmp.set(c.p.x0 + Math.random() * (c.p.x1 - c.p.x0), 0.2, c.p.z0 + Math.random() * (c.p.z1 - c.p.z0)), 5, k % 2 ? 0xa89878 : 0x6a5a48, { speed: 1.8, life: 0.9, gravity: 4 });
+          c.t += dt; let any = false;
+          for (const k of c.planks) { if (!k.m.visible) continue; any = true; if (c.t < k.delay) continue; k.vy -= 11 * dt; k.m.position.y += k.vy * dt; k.m.rotation.x += k.w.x * dt; k.m.rotation.y += k.w.y * dt; k.m.rotation.z += k.w.z * dt; if (k.m.position.y < -DEPTH - 0.5) k.m.visible = false; }
+          if (!any) c.st = 3;
+        }
+      }
+      // Dampf
+      for (const f of ventFx) {
+        if (f.t < 0) continue; f.t += dt;
+        const on = f.t >= f.w, end = f.w + f.d, near = Math.hypot(camPos.x - f.v.x, camPos.z - f.v.z) < 24;
+        if (on && !f.hiss) { f.hiss = true; mineSfx('dampf', vol(f.v.x, f.v.z, 20), f.d); }
+        if (f.t > end + 0.35) { f.t = -1; f.mesh.visible = false; continue; }
+        const k = on ? Math.min(1, (f.t - f.w) / 0.12) * Math.min(1, Math.max(0, (end + 0.35 - f.t) / 0.35)) : 0;
+        f.mesh.visible = true; f.mat.opacity = on ? 0.62 * k : 0.16 * (f.t / f.w); f.mesh.scale.set(on ? 0.3 + 0.7 * k : 0.22, 1, 1);
+        if (fx && near) { f.acc += dt * (on ? 70 : 16); while (f.acc > 1) { f.acc--; if (on && f.t < end) fx.emit(f.noz, 1, Math.random() < 0.5 ? 0xd4e6ec : 0x9ab4be, { speed: f.len / 0.42, dir: f.dir, spread: 0.2, life: 0.5, drag: 0.6, gravity: -0.8 }); else if (!on) fx.emit(f.noz, 1, 0xb8ccd4, { speed: 0.9, dir: f.dir, spread: 0.6, life: 0.5, gravity: -0.7 }); } }
+      }
+      S.steam.offset.x = -t * 1.7;
+      // Lore
+      let cl = 0;
+      for (const f of cartFx) {
+        const c = f.c; f.g.visible = Math.hypot(camPos.x - f.g.position.x, camPos.z - f.g.position.z) < range + 4;
+        if (f.st === 1 || f.st === 2) {
+          f.t += dt;
+          if (f.st === 1) { f.g.rotation.z = Math.sin(t * 46) * 0.03 * Math.min(1, f.t / f.w); if (f.t >= f.w) { f.st = 2; f.g.rotation.z = 0; } }
+          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, 0.1 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
+          const glow = Math.min(1, f.t / 0.5) * (0.85 + Math.sin(t * 40) * 0.15); f.lampS.scale.setScalar(0.9 * glow + 0.01); cl = 7 * glow; cartLight.position.set(f.g.position.x + c.ux * 0.6, 1.3, f.g.position.z + c.uz * 0.6);
+          if (fx && f.g.visible) { f.acc += dt * (f.st === 2 ? 60 : 14); while (f.acc > 1) { f.acc--; fx.emit(tmp.set(f.g.position.x + (Math.random() - 0.5) * 0.7, 0.12, f.g.position.z + (Math.random() - 0.5) * 0.7), 1, Math.random() < 0.6 ? 0xffb040 : 0xff6a20, { speed: 2.2, dir: tmp2.set(-c.ux, 0.5, -c.uz), spread: 0.7, life: 0.35, gravity: 5 }); } }
+        } else if (f.st === 3) { // springt aus dem Gleis und kippt gegen den Stoß (bis das Ende vom Spielleiter bestätigt ist)
+          f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, 0.1, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
+          if (f.t > 1.2) { cartWreck(f); f.burst = true; mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); }
+        }
+        if (f.burst && fx) { f.burst = false; fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
+      }
+      cartLight.intensity += (cl - cartLight.intensity) * Math.min(1, dt * 12);
+      if (!fx) return;
       // Staub im Lampenlicht
-      if (fx) { dustAcc += dt * 5; while (dustAcc > 1) { dustAcc--; fx.emit(tmp.set(camPos.x + (Math.random() - 0.5) * 7, 0.4 + Math.random() * 2.2, camPos.z + (Math.random() - 0.5) * 7), 1, 0x6a8a98, { speed: 0.06, life: 2.6, gravity: -0.03, drag: 0.5 }); } }
-      if (fx && portalOpen > 0.5 && Math.random() < dt * 14) fx.emit(tmp.set(L.portal.x + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 3, L.portal.z + 0.3), 1, 0x6affe0, { speed: 0.5, life: 1.2, gravity: -0.6 });
+      dustAcc += dt * 5; while (dustAcc > 1) { dustAcc--; fx.emit(tmp.set(camPos.x + (Math.random() - 0.5) * 7, 0.4 + Math.random() * 2.2, camPos.z + (Math.random() - 0.5) * 7), 1, 0x6a8a98, { speed: 0.06, life: 2.6, gravity: -0.03, drag: 0.5 }); }
+      // Tropfen von den Tropfsteinen in der Nähe
+      dripT -= dt; if (dripT <= 0) { dripT = 0.12 + Math.random() * 0.2; const d = drips[Math.floor(Math.random() * drips.length)]; if (d && Math.hypot(d[0] - camPos.x, d[2] - camPos.z) < 14) fx.emit(tmp.set(d[0], d[1], d[2]), 1, 0x9ad4e6, { speed: 0.02, life: 0.85, gravity: 9, drag: 0 }); }
+      // Dunst steigt aus den Schluchten: so erkennt man den Abgrund schon von weitem
+      mistAcc += dt * 9; while (mistAcc > 1) { mistAcc--; const p = L.pits[Math.floor(Math.random() * L.pits.length)]; if (p && p.open && Math.hypot(p.cx - camPos.x, p.cz - camPos.z) < 18) fx.emit(tmp.set(p.x0 + Math.random() * (p.x1 - p.x0), -2.5 + Math.random() * 2, p.z0 + Math.random() * (p.z1 - p.z0)), 1, 0x2a8a96, { speed: 0.25, dir: UP, spread: 0.4, life: 2.4, gravity: -0.35, drag: 0.4 }); }
+      if (portalOpen > 0.5 && Math.random() < dt * 14) fx.emit(tmp.set(L.portal.x + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 3, L.portal.z + 0.3), 1, 0x6affe0, { speed: 0.5, life: 1.2, gravity: -0.6 });
     },
   };
 }

@@ -17,8 +17,9 @@ export function toLambert(m, geo) {
   const key = m.uuid + (geo?.attributes.color ? 'c' : '');
   if (matCache.has(key)) return matCache.get(key);
   const p = { color: m.color?.clone() ?? new THREE.Color(0xffffff), map: m.map || null, name: m.name };
-  if (m.map) { m.map.anisotropy = 4; }
+  if (m.map) { m.map.anisotropy = 8; }
   if (TINT[m.name]) p.color.set(TINT[m.name]);
+  if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = new THREE.Vector2(0.9, 0.9); m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }
   if (m.map && (m.transparent || m.alphaTest > 0 || ALPHA.test(m.name))) { out.alphaTest = 0.45; out.side = THREE.DoubleSide; }
@@ -110,24 +111,49 @@ export function instantiate(name) {
 // ---------------------------------------------------------------- Detailstufen per Shader
 // Blendet Geometrie abhängig vom Abstand ihres "Zentrums" (Standort der Pflanze) zur Kamera ein oder aus.
 // mode 'near': sichtbar bis dist (schrumpft davor weich ein). mode 'far': sichtbar ab dist.
+// Wind: Gras, Blumen und Laub wiegen sich leicht. WIND.value ist die laufende Zeit (setzt die Welt jedes Bild).
+export const WIND = { value: 0 };
+const SWAY = /Grass|Flowers|Leaves|Leaf|Wheat/i;
+const windCache = new Map();
+export function windMaterial(mat) {
+  if (!SWAY.test(mat.name)) return mat;
+  if (windCache.has(mat.uuid)) return windCache.get(mat.uuid);
+  const m = mat.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = WIND;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 wC = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float wH = max(0.0, transformed.y - 0.8), wP = wC.x * 0.35 + wC.z * 0.27;
+          transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;
+        #endif`);
+  };
+  m.customProgramCacheKey = () => 'wind';
+  m.userData.shared = true;
+  windCache.set(mat.uuid, m);
+  return m;
+}
 const lodCache = new Map();
 export function lodMaterial(mat, mode, dist, instanced) {
   const key = mat.uuid + mode + dist + (instanced ? 'i' : 'm');
   if (lodCache.has(key)) return lodCache.get(key);
-  const m = mat.clone();
+  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band', tree = /Leaves_|Leaf/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uLod = { value: dist };
+    sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uLod;\n${instanced ? '' : 'attribute vec3 center;'}`)
+      .replace('#include <common>', `#include <common>\nuniform float uLod; uniform float uLod0; uniform float uWind;\n${instanced ? '' : 'attribute vec3 center;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${instanced
           ? 'vec3 lodC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;'
           : 'vec3 lodC = (modelMatrix * vec4(center, 1.0)).xyz;'}
         float lodD = distance(lodC.xz, cameraPosition.xz);
-        float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : 'step(uLod, lodD)'};
-        ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}`);
+        float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : mode === 'cut' ? 'step(lodD, uLod)' : band ? 'smoothstep(uLod0 - 6.0, uLod0, lodD) * (1.0 - smoothstep(uLod - 8.0, uLod, lodD))' : 'step(uLod, lodD)'};
+        ${instanced && sway ? 'float wH = max(0.0, transformed.y - 0.8), wP = lodC.x * 0.35 + lodC.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;' : ''}
+        ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}
+        ${!instanced && sway && !tree ? 'float wH = max(0.0, transformed.y - center.y), wP = center.x * 0.6 + center.z * 0.5; transformed.x += sin(uWind * 1.7 + wP) * 0.07 * wH; transformed.z += cos(uWind * 1.4 + wP * 1.2) * 0.05 * wH;' : ''}
+        ${!instanced && tree ? 'float wY = transformed.y - center.y, wH = max(0.0, wY - 0.8), wP = center.x * 0.35 + center.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + wY * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + wY * 0.4) * 0.016 * wH;' : ''}`);
   };
-  m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm');
+  m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm') + (sway ? 'w' : '') + (tree ? 't' : '');
   m.userData.shared = true;
   lodCache.set(key, m);
   return m;
@@ -201,9 +227,11 @@ export class StaticBatch {
   }
 }
 
-// Gleiche Bausteine als Instanzen (volle Bäume), nach Gebiet gruppiert, mit Shader-Ausblendung ab dist
+// Gleiche Bausteine als Instanzen (volle Bäume), nach Gebiet gruppiert.
+// dist < 1e8: Shader blendet jede Instanz ab dist Metern aus (mode 'near' weich, 'cut' hart – für den Wechsel auf eine
+// Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Sonst immer sichtbar.
 export class Scatter {
-  constructor(cell, dist) { this.cell = cell; this.dist = dist; this.map = new Map(); }
+  constructor(cell, dist, mode = 'near') { this.cell = cell; this.dist = dist; this.mode = mode; this.map = new Map(); }
   add(name, x, y, z, rot, scale) {
     const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
     const key = `${cx},${cz}|${name}`;
@@ -222,7 +250,7 @@ export class Scatter {
       if (!c) { c = { key: ck, x: (b.cx + 0.5) * this.cell, z: (b.cz + 0.5) * this.cell, r: this.cell * 0.71, group: new THREE.Group(), range: this.dist }; parent.add(c.group); chunks.set(ck, c); }
       const n = b.list.length / 5;
       for (const part of e.parts) {
-        const im = new THREE.InstancedMesh(part.geo, lodMaterial(part.mat, 'near', this.dist, true), n);
+        const im = new THREE.InstancedMesh(part.geo, this.dist < 1e8 ? lodMaterial(part.mat, this.mode, this.dist, true) : windMaterial(part.mat), n);
         for (let i = 0; i < n; i++) {
           const o = i * 5;
           q.setFromAxisAngle(up, b.list[o + 3]);
@@ -260,3 +288,6 @@ export function disposeGroup(group) {
   });
   group.removeFromParent();
 }
+
+// Material eines Kits nach Namen (z. B. 'MI_WoodTrim' für eigene Geometrie mit den Texturen des Dorf-Pakets)
+export function libMat(name) { for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === name) return p.mat; return null; }

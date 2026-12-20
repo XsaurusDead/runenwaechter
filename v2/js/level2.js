@@ -1,7 +1,7 @@
 // Ebene 2 – Die verlassene Kohlemine: Gegner, Wächter-Boss, Ablauf und Anbindung an das Spiel (Form siehe levels.js).
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { makeLayout2 } from './layout2.js';
+import { makeLayout2, PIT_EDGE } from './layout2.js';
 import { buildWorld2 } from './world2.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -120,15 +120,83 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
   if (d > 2.4) { const [sx, sz] = los ? [ux, uz] : steer(sim, e, T.head.x, T.head.z, ux, uz); sim.move(e, sx, sz, sp * (rage ? 1.22 : 1) * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0); }
 }
 
+// ---------------------------------------------------------------- Gefahren der Mine
+// Alles rechnet der Spielleiter: Schluchten (Sturz), morscher Boden, Dampf im Takt, Steinschlag-Platten, rollende Lore.
+// Die Welt (world2.js) zeigt nur an – über die Ereignisse { t: 'fx', k: 'm2…' } (flüchtig) und { t: 'obj', … } (bleibender Zustand,
+// wird Nachzüglern nachgereicht). Gegner trifft es genauso wie Spieler: wer sie in eine Falle lockt, spart Mana.
+const FALL_T = 1.05;                                   // Dauer des Sturzes, danach steht der Spieler wieder an der Kante
+const inBox = (x, z, b, m = 0) => x > b.x0 + m && x < b.x1 - m && z > b.z0 + m && z < b.z1 - m;
+function hazards(sim, dt, players) {
+  const L = sim.L, hz = sim.m2.hz, alive = players.filter(p => p.alive), foes = () => sim.enemies.filter(e => e.st !== 5 && e.def.ai !== 'critter' && !e.def.boss);
+  // Schluchten: wer über die Kante tritt, stürzt, nimmt Schaden und wird an seinen letzten sicheren Standort gesetzt
+  for (const p of players) {
+    const s = hz.pl[p.id] || (hz.pl[p.id] = { x: L.start.x, z: L.start.z, fall: 0 });
+    if (s.fall < 0) { s.fall += dt; continue; }        // Schonfrist, bis der Spieler wirklich oben angekommen ist
+    if (L.pitAt(p.head.x, p.head.z, PIT_EDGE)) {
+      s.fall += dt;
+      if (s.fall > FALL_T) {
+        s.fall = -1.5; sim.io.sendTo(p.id, { t: 'tp', x: r2(s.x), z: r2(s.z), y: 0 });
+        if (p.alive) { sim.hurtPlayer(p, 22, 'Sturz in die Schlucht'); sim.io.sendTo(p.id, { t: 'hint', m: 'Abgestürzt! Die Warnlampen zeigen, wo der Boden endet.' }); }
+      }
+    } else { s.fall = 0; if (!L.pits.some(q => inBox(p.head.x, p.head.z, q, -1.1))) { s.x = p.head.x; s.z = p.head.z; } }
+  }
+  // Morscher Boden: knarrt, wenn jemand darauf tritt, und bricht kurz danach ein
+  for (const q of L.pits) {
+    if (q.kind !== 'boden') continue;
+    const c = hz.cover[q.id] || (hz.cover[q.id] = { st: 0, t: 0 });
+    if (c.st === 0 && alive.some(p => inBox(p.head.x, p.head.z, q, 0.15))) { c.st = 1; c.t = 0.9; sim.io.emit({ t: 'fx', k: 'm2knarren', id: q.id }); }
+    else if (c.st === 1 && (c.t -= dt) <= 0) {
+      c.st = 2; L.setPit(q.id, true); sim.io.emit({ t: 'obj', k: 'einbruch', id: q.id });
+      for (const e of foes()) if (inBox(e.x, e.z, q, 0.1) && !(e.def.hc > 1.2)) sim.damage(e, 9999, null);   // wer nicht fliegt, stürzt mit
+    }
+  }
+  // Dampf: bläst im Takt quer durch die Strecke; kurz vorher zischt und tropft das Ventil
+  hz.vents.forEach((s, i) => {
+    const v = L.vents[i]; s.t += dt;
+    if (s.t >= v.per) { s.t = 0; s.tick = 0; s.on = players.some(p => Math.hypot(p.head.x - v.x, p.head.z - v.z) < 45); if (s.on) sim.io.emit({ t: 'fx', k: 'm2dampf', i, w: v.warn, d: v.on }); }
+    if (!s.on || s.t < v.warn || s.t > v.warn + v.on) return;
+    if ((s.tick -= dt) > 0) return; s.tick = 0.35;
+    for (const p of alive) if (inBox(p.head.x, p.head.z, v)) sim.hurtPlayer(p, 7, 'Heißer Dampf');
+    for (const e of foes()) if (inBox(e.x, e.z, v)) sim.damage(e, 14, null, 0xb4ccd4);
+  });
+  // Druckplatten: ein Klick, dann fällt die Firste herunter
+  for (const q of L.plates) {
+    const s = hz.plates[q.id] || (hz.plates[q.id] = { st: 0 });
+    if (s.st || !alive.some(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < 0.8)) continue;
+    s.st = 1; const d = 1.25;
+    sim.io.emit({ t: 'obj', k: 'falle', id: q.id, d }); sim.io.emit({ t: 'fx', k: 'ring', x: r2(q.x), z: r2(q.z), r: q.r, d: d + 0.3 });
+    sim.later(d + 0.3, () => {
+      for (const p of sim.alive()) if (Math.hypot(p.head.x - q.x, p.head.z - q.z) < q.r) sim.hurtPlayer(p, 26, 'Steinschlag');
+      for (const e of foes()) if (Math.hypot(e.x - q.x, e.z - q.z) < q.r) sim.damage(e, 70, null, 0x9a8f80);
+      sim.io.emit({ t: 'fx', k: 'thud', x: r2(q.x), z: r2(q.z), r: q.r });
+    });
+  }
+  // Lore: rollt los, sobald jemand die Strecke betritt, und zerschellt an deren Ende (das Wrack bleibt liegen)
+  L.carts.forEach((c, i) => {
+    const s = hz.carts[i];
+    if (s.st === 0) { if (alive.some(p => Math.hypot(p.head.x - c.tx, p.head.z - c.tz) < 2.4)) { s.st = 1; s.t = 0; s.hit = new Set(); sim.io.emit({ t: 'fx', k: 'm2lore', i, w: c.warn, v: c.speed }); } return; }
+    if (s.st !== 1) return;
+    s.t += dt; const d = (s.t - c.warn) * c.speed; if (d < 0) return;
+    const x = c.x0 + c.ux * Math.min(d, c.len), z = c.z0 + c.uz * Math.min(d, c.len);
+    const hit = (o, ox, oz) => !s.hit.has(o) && Math.abs(c.horiz ? oz - c.lat : ox - c.lat) < 0.95 && Math.abs(c.horiz ? ox - x : oz - z) < 1.25 && s.hit.add(o);
+    for (const p of alive) if (hit(p.id, p.head.x, p.head.z)) sim.hurtPlayer(p, 30, 'Rollende Lore');
+    for (const e of foes()) if (hit(e, e.x, e.z)) sim.damage(e, 90, null, 0xffc070);
+    if (d >= c.len) { s.st = 2; for (const k of c.stop) k.off = false; sim.io.emit({ t: 'obj', k: 'lore_ende', id: c.id }); }
+  });
+}
+
 // ---------------------------------------------------------------- Ablauf der Ebene
 export const script2 = {
   start(sim) {
-    sim.m2 = { amb: {}, seen: new Set(), karto: false, t: 0 };
-    sim.io.emit({ t: 'ann', l: [sim.L.name, { t: 'Finde den Wächter am Ende des Irrgartens', c: '#9af0e0' }, { t: 'Die Gleise weisen den Weg – nicht jede Strecke ist offen', c: '#d8cce8' }], d: 7 });
+    const L = sim.L; L.resetHazards();
+    sim.m2 = { amb: {}, seen: new Set(), karto: false, t: 0,
+      hz: { pl: {}, cover: {}, plates: {}, vents: L.vents.map(v => ({ t: v.ph % v.per, on: false, tick: 0 })), carts: L.carts.map(() => ({ st: 0 })) } };
+    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Wächter am Ende des Irrgartens', c: '#9af0e0' }, { t: 'Die Gleise weisen den Weg', c: '#d8cce8' }, { t: 'Vorsicht: Schluchten, Dampf und morsche Bohlen', c: '#ffb48a' }], d: 7 });
   },
 
   update(sim, dt, players) {
     const L = sim.L, st = sim.m2, A = L.arena;
+    hazards(sim, dt, players);
     // Wächter erscheint, sobald sich jemand der Halle nähert
     if (!sim.boss && players.some(p => Math.hypot(p.head.x - A.x, p.head.z - A.z) < 34)) sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: A.x, z: A.z } });
     // Hinterhalte: Kumpel steigen aus dem Boden, wenn jemand das Kreuz betritt
@@ -164,7 +232,7 @@ export const script2 = {
 };
 
 // ---------------------------------------------------------------- Anbindung
-export const meta = { id: 2, ambient: 'mine', fixed: true };
+export const meta = { id: 2, ambient: 'mine' };   // Karte entsteht je Run neu aus dem Seed
 
 export function register() {
   registerEnemies({
@@ -188,6 +256,8 @@ export function register() {
   registerProjLooks({ irrlicht: [0x5affc8, 0.8, 2] });
   // Steinschlag: Brocken fallen sichtbar von der Firste (die Welt der Mine zeichnet sie)
   registerFx('steinschlag', (view, ev) => view.world.rockfall?.(ev.x, ev.z, ev.d));
+  // Fallen: die Welt der Mine spielt Vorwarnung und Bewegung ab
+  for (const k of ['m2dampf', 'm2lore', 'm2knarren']) registerFx(k, (view, ev) => view.world.hazard?.(ev));
 }
 
 const FILES = { kumpel: 'CryptKnight', geist: 'LanternWraith', skorpion: 'AmethystScorpion', fledermaus: 'CaveBat', mimic: 'VaultMimic', waechter: 'SkeletonCoalMiner' };
@@ -195,10 +265,10 @@ export async function load({ loadKit, loadCreature }) {
   await Promise.all([loadKit('assets/stage2.glb'), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
-export function build(scene, Q) {
-  const layout = makeLayout2();
+export function build(scene, Q, seed) {
+  const layout = makeLayout2(seed);
   layout.script = script2;
-  layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Tritt durch das Portal in der Wächterhalle' : 'Ziel: Folge den Gleisen durch den Irrgarten zum Grubenwächter (Norden)';
+  layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Tritt durch das Portal in der Wächterhalle' : 'Ziel: Folge den Gleisen durch den Irrgarten zum Grubenwächter';
   const world = buildWorld2(layout, scene, Q);
   return { layout, world };
 }

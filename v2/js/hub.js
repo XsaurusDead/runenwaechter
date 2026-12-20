@@ -1,136 +1,155 @@
-// Hub: das Magierschloss. Runde Bibliothek mit Globus, östlich der Zauberladen, westlich das eigene Zimmer.
+// Hub: das Magierschloss. Runde Bibliothek unter einer Glaskuppel mit Nachthimmel, Kaminecke, zwei Treppen zur begehbaren Empore
+// (Ruhmeshalle mit Trophäenwand, Bestiarium, Sternwarte, Lesebalkon), östlich der Zauberladen mit Skin-Ecke, westlich das eigene Zimmer.
 import * as THREE from 'three';
 import { lib, StaticBatch, instantiate } from './assets.js';
 import { Colliders } from './collide.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
-import { LEVELS, LOOKS } from './progress.js';
+import { LEVELS, LOOKS, profile } from './progress.js';
 import { makeWizard } from './wizard.js';
 import { MageFigure } from './mages.js';
+import { makeNightSky, nightWindowMaterial, MOON_DIR } from './hubsky.js';
+import { canvasTex, normalFrom, plankTexture, mosaicTexture, rugTexture, paintingTexture, signTexture, makeFire } from './hubparts.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const mtx = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), typeof s === 'number' ? V(s, s, s) : s);
 
-export const RL = 9.5, HL = 8.2;            // Radius und Wandhöhe der Bibliothek
-const DOOR = 1.6, DOORH = 3.85;             // halbe Breite und Höhe der Durchgänge
-const SHOP = { x0: 9.2, x1: 18.6, z0: -4.2, z1: 4.2, h: 4.6 };
-const ROOM = { x0: -18.2, x1: -9.2, z0: -4.2, z1: 4.2, h: 4.3 };
+// ---- Maße (Meter). Winkel a: 0 = Osten (+x), π/2 = Süden (+z), π = Westen, -π/2 = Norden
+export const RL = 11.5, HL = 9.6;           // Radius der Halle und Höhe der Wand bis zum Kuppelfuß
+const DH = 7.2;                             // Höhe der Glaskuppel
+const GY = 4.5, GR = 9.0;                   // Empore: Bodenhöhe und Innenkante (Geländer)
+const RS0 = 7.55, RS1 = GR;                 // Treppen laufen innen an der Empore entlang (Band zwischen diesen Radien)
+const STEPS = 26, LAND = 0.2;               // Stufen je Treppe; Länge des Podests als Anteil der Treppe
+// Zwei Treppen: beginnen neben den Türen im Osten und Westen und steigen nach Süden zum Balkon über dem Portal
+const STAIRS = [{ aB: 0.40, aT: 1.22 }, { aB: Math.PI - 0.40, aT: Math.PI - 1.22 }];
+for (const s of STAIRS) s.aE = s.aB + (s.aT - s.aB) * (1 + LAND);
+const DOOR = 1.7, DOORH = 3.9;              // halbe Breite und Höhe der Durchgänge
+const SHOP = { x0: 11.65, x1: 21.6, z0: -4.8, z1: 4.8, h: 4.9 };
+const ROOM = { x0: -21.6, x1: -11.65, z0: -4.8, z1: 4.8, h: 4.7 };
+// Feste Plätze der Einrichtung (gelten für Aufbau und Kollision)
+const CX = SHOP.x1 - 2.9;                   // Ladentheke
+const DOLL = [17.0, 3.7];                   // Puppe im Skin-Laden
+const FIG = [ROOM.x0 + 1.0, 0];             // Abbild vor dem Spiegel
+const BED = [ROOM.x1 - 1.05, 3.4];
+const HEARTH = [ROOM.x1 - 0.5, -3.2];       // Kamin im Zimmer
+const CHAIRS = [[-1.95, -7.5], [1.95, -7.5]];   // Sessel am Kamin der Halle
+const TABLES = [[3.66, -3.41, 0.82], [-3.66, -3.41, -0.82], [4.07, 2.9, -0.95], [-4.07, 2.9, 0.95]];
+const pol = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
 
-// ================================================================ Layout: Kollision, Startpunkt, Stationen
+// ================================================================ Layout: Kollision je Stockwerk, Boden, Startpunkt, Stationen
 export function makeHubLayout() {
-  const col = new Colliders(4, 40);
+  const col = new Colliders(4, 40), colUp = new Colliders(4, 40);
+  const arc = (c, r, a0, a1, rad = 0.2) => { const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) * r / 0.7)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; c.addSeg(Math.cos(a) * r, Math.sin(a) * r, Math.cos(b) * r, Math.sin(b) * r, rad); } };
   const rc = RL - 0.78, da = Math.asin(DOOR / rc);
-  // Rundwand (Vorderkante der Regale), Durchgänge nach Osten (Winkel 0) und Westen (Winkel π)
-  const arc = (a0, a1) => { const n = 14; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; col.addSeg(Math.cos(a) * rc, Math.sin(a) * rc, Math.cos(b) * rc, Math.sin(b) * rc, 0.2); } };
-  arc(da, Math.PI - da); arc(Math.PI + da, Math.PI * 2 - da);
+  // ---- Erdgeschoss: Rundwand (Vorderkante der Regale) mit Durchgängen nach Osten und Westen
+  arc(col, rc, da, Math.PI - da); arc(col, rc, Math.PI + da, Math.PI * 2 - da);
   for (const [R, s] of [[SHOP, 1], [ROOM, -1]]) {
     const xi = s > 0 ? R.x0 : R.x1, xo = s > 0 ? R.x1 : R.x0, xc = s * Math.cos(da) * rc;
     for (const z of [-DOOR, DOOR]) { col.addSeg(xc, z, xi, z, 0.2); col.addSeg(xi, z, xi, z < 0 ? R.z0 : R.z1, 0.2); }
     col.addSeg(xi, R.z0, xo, R.z0, 0.2); col.addSeg(xo, R.z0, xo, R.z1, 0.2); col.addSeg(xo, R.z1, xi, R.z1, 0.2);
   }
-  col.addCircle(0, 0, 1.55, 'globus');
-  const tables = [[-4.7, -3.6, 0.5], [4.7, -3.6, -0.5], [-4.9, 3.5, -0.45], [4.9, 3.5, 0.45]];
-  for (const [x, z] of tables) col.addCircle(x, z, 1.25);
-  col.addSeg(15.5, -1.9, 15.5, 2.3, 0.55, 'theke');           // Ladentheke
-  col.addCircle(-17.3, 0, 0.75);                              // Podest vor dem Spiegel
-  col.addCircle(14.9, 3.2, 0.7);                              // Puppe im Skin-Laden
-  col.addSeg(-10.3, 1.9, -10.3, 4.0, 1.0);                    // Bett
-  col.addCircle(-12.0, -3.5, 0.7); col.addCircle(-16.4, -3.6, 0.45); col.addCircle(-12.5, 3.5, 0.4);
-  return {
-    name: 'Das Magierschloss', R: 40, col, heightAt: () => 0, tables,
-    start: { x: 0, z: 6.4, yaw: 0 },
+  // ---- Treppen: Wangen auf beiden Stockwerken; unten ist der Raum unter dem Podest zu, oben öffnet sich das Podest zur Empore
+  for (const s of STAIRS) {
+    for (const c of [col, colUp]) { arc(c, RS0, s.aB, s.aE, 0.12); arc(c, RS1, s.aB, s.aT, 0.12); const [x0, z0] = pol(RS0, s.aE), [x1, z1] = pol(RS1, s.aE); c.addSeg(x0, z0, x1, z1, 0.12); }
+    arc(col, RS1, s.aT, s.aE, 0.12);
+  }
+  // ---- Empore: außen die Regale, innen das Geländer (offen an den beiden Podesten)
+  arc(colUp, rc, 0, Math.PI * 2);
+  { const gaps = STAIRS.map(s => [Math.min(s.aB, s.aE), Math.max(s.aB, s.aE)]).sort((a, b) => a[0] - b[0]); let a = gaps[1][1] - Math.PI * 2; for (const [g0, g1] of gaps) { arc(colUp, GR, a, g0, 0.12); a = g1; } }
+  // ---- Möbel im Erdgeschoss
+  col.addCircle(0, 0, 1.6, 'globus');
+  for (const [x, z] of TABLES) col.addCircle(x, z, 1.25);
+  for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.2, (i + 0.5) / 16 * Math.PI * 2); col.addCircle(x, z, 0.3); }   // Säulen unter der Empore
+  col.addSeg(-1.7, -RL + 1.25, 1.7, -RL + 1.25, 0.25);                                  // Kamin
+  for (const [x, z] of CHAIRS) { col.addCircle(x, z, 0.55); col.addCircle(Math.sign(x) * 3.1, -9.5, 0.42); }   // Sessel und Beistelltische am Kamin
+  for (const a of [-0.95, Math.PI + 0.95]) { const [x, z] = pol(10.0, a); col.addCircle(x, z, 0.55); }     // Leseecken unter der Empore
+  // Laden
+  col.addSeg(CX, -2.1, CX, 2.1, 0.55, 'theke'); col.addCircle(DOLL[0], DOLL[1], 0.7); col.addCircle(SHOP.x1 - 1.0, -3.9, 0.6); col.addCircle(SHOP.x1 - 2.3, -4.2, 0.45); col.addCircle(SHOP.x0 + 0.85, -4.15, 0.75); col.addCircle(SHOP.x0 + 0.45, 4.25, 0.4);
+  col.addSeg(SHOP.x1 - 2.3, SHOP.z1 - 0.35, SHOP.x1 - 0.7, SHOP.z1 - 0.35, 0.3); col.addSeg(SHOP.x1 - 0.35, -0.75, SHOP.x1 - 0.35, 0.75, 0.3);
+  // Zimmer
+  col.addCircle(FIG[0], FIG[1], 0.75); col.addSeg(BED[0], BED[1] - 1.0, BED[0], BED[1] + 1.0, 1.0); col.addSeg(-15.3, -4.3, -13.7, -4.3, 0.5); col.addCircle(-18.6, -4.1, 0.45); col.addCircle(-15.0, 4.0, 0.42);
+  col.addSeg(HEARTH[0] - 0.1, HEARTH[1] - 1.2, HEARTH[0] - 0.1, HEARTH[1] + 1.2, 0.45); col.addCircle(-13.6, -2.2, 0.52); col.addSeg(ROOM.x0 + 0.4, -3.6, ROOM.x0 + 0.4, -2.2, 0.4);
+  // ---- Möbel auf der Empore
+  for (const a of [-0.3, 0, 0.3]) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
+  colUp.addCircle(0, -10.45, 0.42);                                                                         // Fernrohr
+  for (const a of [1.45, 1.69]) { const [x, z] = pol(10.5, a); colUp.addCircle(x, z, 0.45); }               // Lesebalkon
+  const L = {
+    name: 'Das Magierschloss', R: 40, col, colUp, heightAt: () => 0, tables: TABLES,
+    // Kollision des Stockwerks, auf dem man steht (auf der Treppe gelten ohnehin deren Wangen)
+    colFor: (y) => y > GY - 1.0 ? colUp : col,
+    // Boden unter den Füßen: Treppe (Rampe), Podest, Empore oder Hallenboden. y = aktuelle Fußhöhe
+    groundAt(x, z, y) {
+      const r = Math.hypot(x, z), a = Math.atan2(z, x);
+      if (r > RS0 - 0.35 && r < RS1 + 0.35) for (const s of STAIRS) {
+        const t = (a - s.aB) / (s.aT - s.aB);
+        if (t > -0.04 && t < 1 + LAND + 0.02) { const h = GY * Math.max(0, Math.min(1, t)); if (Math.abs(y - h) < 1.5) return h; }
+      }
+      return y > GY - 1.2 && r > GR - 0.4 ? GY : 0;
+    },
+    start: { x: 0, z: 5.4, yaw: 0 },
     // Tafeln: Mitte, Drehung um die Hochachse (Vorderseite zeigt zum Betrachter), Breite in Metern
     stations: {
-      globus: { x: 2.55, y: 1.5, z: 1.75, ry: -0.56, w: 1.5 },
-      laden: { x: 12.6, y: 1.78, z: SHOP.z0 + 0.14, ry: 0, w: 2.3 },
-      spiegel: { x: ROOM.x0 + 0.14, y: 1.72, z: 2.45, ry: Math.PI / 2, w: 2.0 },
-      stab: { x: -14.4, y: 1.72, z: ROOM.z0 + 0.14, ry: 0, w: 2.0 },
-      pult: { x: -14.7, y: 1.72, z: ROOM.z1 - 0.14, ry: Math.PI, w: 2.0 },
-      trophaeen: { x: ROOM.x1 - 0.2, y: 1.72, z: -2.95, ry: -Math.PI / 2, w: 2.0 },
-      skins: { x: 12.3, y: 1.78, z: SHOP.z1 - 0.14, ry: Math.PI, w: 2.3 },
+      globus: { x: 2.8, y: 1.5, z: 1.95, ry: -0.56, w: 1.5 },
+      laden: { x: 15.2, y: 1.8, z: SHOP.z0 + 0.14, ry: 0, w: 2.3 },
+      skins: { x: 14.4, y: 1.8, z: SHOP.z1 - 0.14, ry: Math.PI, w: 2.3 },
+      spiegel: { x: ROOM.x0 + 0.14, y: 1.74, z: 2.75, ry: Math.PI / 2, w: 2.0 },
+      stab: { x: -17.2, y: 1.74, z: ROOM.z0 + 0.14, ry: 0, w: 2.0 },
+      pult: { x: -17.2, y: 1.74, z: ROOM.z1 - 0.14, ry: Math.PI, w: 2.0 },
+      trophaeen: { x: -(RL - 0.2), y: GY + 1.78, z: 0, ry: Math.PI / 2, w: 2.0 },   // Ruhmeshalle auf der Empore (Westseite)
     },
   };
+  return L;
 }
 
-// ================================================================ Bauteile
-function findMat(name, fallback) {
-  for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === name) { const m = p.mat.clone(); m.side = THREE.DoubleSide; return m; }
-  return new THREE.MeshLambertMaterial({ color: fallback, side: THREE.DoubleSide });
+// ================================================================ Netz-Baukasten: Vierecke mit richtiger Blickseite
+class MB {
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; }
+  // a,b,c,d umlaufend; want = grobe Richtung der sichtbaren Seite; uvs/normals optional je Ecke; color optional
+  quad(a, b, c, d, want, uvs, normals, color) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    let P = [a, b, c, d], U = uvs || [[0, 0], [1, 0], [1, 1], [0, 1]], N = normals;
+    if (nx * want[0] + ny * want[1] + nz * want[2] < 0) { P = [a, d, c, b]; U = [U[0], U[3], U[2], U[1]]; if (N) N = [N[0], N[3], N[2], N[1]]; nx = -nx; ny = -ny; nz = -nz; }
+    const k = this.pos.length / 3;
+    for (let i = 0; i < 4; i++) { this.pos.push(...P[i]); if (N) this.nor.push(...N[i]); else this.nor.push(nx, ny, nz); this.uv.push(U[i][0], U[i][1]); if (color) this.col.push(color[0], color[1], color[2]); }
+    this.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  geo() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setIndex(this.idx); return g;
+  }
 }
-function geoFrom(pos, nor, uv, idx) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  return g;
+// Gebogene Wand: sichtbar von innen (inward) oder außen; Normale radial, damit die Rundung weich beleuchtet wird
+function arcWall(mb, r, a0, a1, y0, y1, tile, inward = true, yTop = null) {
+  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) * r / 0.8)), s = inward ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    const ta = yTop ? yTop(a) : y1, tb = yTop ? yTop(b) : y1;
+    mb.quad([ca * r, y0, sa * r], [cb * r, y0, sb * r], [cb * r, tb, sb * r], [ca * r, ta, sa * r], [s * ca, 0, s * sa],
+      [[a * r / tile, -y0 / tile], [b * r / tile, -y0 / tile], [b * r / tile, -tb / tile], [a * r / tile, -ta / tile]], [[s * ca, 0, s * sa], [s * cb, 0, s * sb], [s * cb, 0, s * sb], [s * ca, 0, s * sa]]);
+  }
 }
-// Gebogene Wand (Innenseite eines Zylinders) zwischen zwei Winkeln
-function arcWall(r, a0, a1, y0, y1, tile) {
-  const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / 0.9)), pos = [], nor = [], uv = [], idx = [];
-  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, c = Math.cos(a), s = Math.sin(a); for (const y of [y0, y1]) { pos.push(c * r, y, s * r); nor.push(-c, 0, -s); uv.push(a * r / tile, -y / tile); } }
-  for (let i = 0; i < n; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-  return geoFrom(pos, nor, uv, idx);
+// Kreisring-Boden (oder -Decke) zwischen zwei Radien, Textur läuft den Bogen entlang
+function ringFloor(mb, r0, r1, a0, a1, y, tile, up = 1, color = null) {
+  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) * r1 / 0.8)), rm = (r0 + r1) / 2;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n;
+    mb.quad([Math.cos(a) * r0, y, Math.sin(a) * r0], [Math.cos(a) * r1, y, Math.sin(a) * r1], [Math.cos(b) * r1, y, Math.sin(b) * r1], [Math.cos(b) * r0, y, Math.sin(b) * r0], [0, up, 0],
+      [[a * rm / tile, r0 / tile], [a * rm / tile, r1 / tile], [b * rm / tile, r1 / tile], [b * rm / tile, r0 / tile]], null, color);
+  }
 }
-// Gerade Wand von A nach B; die Normale zeigt nach links der Laufrichtung
-function flatWall(ax, az, bx, bz, y0, y1, tile) {
-  const l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l;
-  return geoFrom([ax, y0, az, bx, y0, bz, ax, y1, az, bx, y1, bz], [nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz], [0, -y0 / tile, l / tile, -y0 / tile, 0, -y1 / tile, l / tile, -y1 / tile], [0, 1, 2, 1, 3, 2]);
+function flatWall(mb, ax, az, bx, bz, y0, y1, tile, want) {
+  const l = Math.hypot(bx - ax, bz - az);
+  mb.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], want, [[0, -y0 / tile], [l / tile, -y0 / tile], [l / tile, -y1 / tile], [0, -y1 / tile]]);
 }
-function flatRect(x0, z0, x1, z1, y, tile, up = 1) {
-  return geoFrom([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1], [0, up, 0, 0, up, 0, 0, up, 0, 0, up, 0], [x0 / tile, z0 / tile, x1 / tile, z0 / tile, x0 / tile, z1 / tile, x1 / tile, z1 / tile], [0, 2, 1, 1, 2, 3]);
+function flatRect(mb, x0, z0, x1, z1, y, tile, up = 1, alongZ = false) {
+  const uv = alongZ ? [[z0 / tile, x0 / tile], [z0 / tile, x1 / tile], [z1 / tile, x1 / tile], [z1 / tile, x0 / tile]] : [[x0 / tile, z0 / tile], [x1 / tile, z0 / tile], [x1 / tile, z1 / tile], [x0 / tile, z1 / tile]];
+  mb.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, up, 0], uv);
 }
-// Dielenboden: Streifen aus dem hellen oder dunklen Holz der Trim-Textur (v0..v1), Maserung längs x
-function planks(x0, z0, x1, z1, y, r, v0 = 0.03, v1 = 0.27, w = 0.28, up = 1) {
-  const pos = [], nor = [], uv = [], idx = []; let k = 0;
-  const col = [];
-  for (let z = z0; z < z1 - 1e-3; z += w) { const zb = Math.min(z1, z + w), u0 = r() * 3, c = 0.72 + r() * 0.28; pos.push(x0, y, z, x1, y, z, x0, y, zb, x1, y, zb); for (let i = 0; i < 4; i++) { nor.push(0, up, 0); col.push(c, c, c * 0.97); } uv.push(u0, v0, u0 + (x1 - x0) / 2.2, v0, u0, v1, u0 + (x1 - x0) / 2.2, v1); idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); k += 4; }
-  const g = geoFrom(pos, nor, uv, idx); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
-}
-function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
-// ---- Gemalte Texturen
-function carpetRound() {
-  return canvasTex(512, 512, (g, W) => {
-    const c = W / 2; g.clearRect(0, 0, W, W);
-    const ring = (r, col) => { g.fillStyle = col; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill(); };
-    ring(254, '#3a1420'); ring(244, '#c9a227'); ring(236, '#6a1c2a'); ring(190, '#c9a227'); ring(184, '#4a1626'); ring(120, '#c9a227'); ring(115, '#5a1a2c');
-    g.strokeStyle = '#d8b040'; g.lineWidth = 3;
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.beginPath(); g.moveTo(c + Math.cos(a) * 122, c + Math.sin(a) * 122); g.lineTo(c + Math.cos(a + 0.1) * 182, c + Math.sin(a + 0.1) * 182); g.stroke(); g.beginPath(); g.arc(c + Math.cos(a + 0.2) * 212, c + Math.sin(a + 0.2) * 212, 9, 0, 7); g.stroke(); }
-  });
-}
-function carpetRect(a, b) {
-  return canvasTex(256, 512, (g, W, H) => {
-    g.fillStyle = a; g.fillRect(0, 0, W, H); g.strokeStyle = b; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28); g.lineWidth = 3; g.strokeRect(34, 34, W - 68, H - 68);
-    for (let i = 0; i < 5; i++) { const y = 90 + i * 83; g.beginPath(); g.moveTo(W / 2, y - 30); g.lineTo(W / 2 + 40, y); g.lineTo(W / 2, y + 30); g.lineTo(W / 2 - 40, y); g.closePath(); g.stroke(); }
-  });
-}
-function domeSky(r) {
-  return canvasTex(1024, 512, (g, W, H) => {
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0c1238'); gr.addColorStop(0.6, '#1c2466'); gr.addColorStop(1, '#3a2a6a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 420; i++) { const x = r() * W, y = r() * H * 0.95, s = r() * r() * 2.4 + 0.5; g.fillStyle = `rgba(255,${230 + Math.floor(r() * 25)},${190 + Math.floor(r() * 60)},${0.45 + r() * 0.55})`; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); }
-    g.strokeStyle = 'rgba(230,200,120,0.5)'; g.lineWidth = 1.5;
-    for (let k = 0; k < 9; k++) { let x = r() * W, y = 40 + r() * (H * 0.7); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += (r() - 0.5) * 110; y += (r() - 0.5) * 70; g.lineTo(x, y); g.fillStyle = '#fff2c8'; g.fillRect(x - 2.5, y - 2.5, 5, 5); } g.stroke(); }
-    g.strokeStyle = 'rgba(200,160,80,0.9)'; g.lineWidth = 7; for (let i = 0; i < 8; i++) { const x = i / 8 * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-    g.fillStyle = '#7a5a2a'; g.fillRect(0, H - 14, W, 14);
-  });
-}
-function stainedWindow() {
-  return canvasTex(256, 640, (g, W, H) => {
-    g.fillStyle = '#1c1410'; g.fillRect(0, 0, W, H);
-    g.save(); g.beginPath(); g.moveTo(14, H - 14); g.lineTo(14, 190); g.quadraticCurveTo(14, 40, W / 2, 14); g.quadraticCurveTo(W - 14, 40, W - 14, 190); g.lineTo(W - 14, H - 14); g.closePath(); g.clip();
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffe9a8'); gr.addColorStop(0.5, '#9ad0ff'); gr.addColorStop(1, '#6a8ae0'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const cols = ['#ffd870', '#8ad0ff', '#c8a0ff', '#ff9a7a', '#9af0c0'];
-    for (let y = 0; y < 9; y++) for (let x = 0; x < 4; x++) { g.fillStyle = cols[(x * 3 + y * 2) % 5]; g.globalAlpha = 0.55; g.beginPath(); const cx = 32 + x * 64, cy = 60 + y * 68; g.moveTo(cx, cy - 34); g.lineTo(cx + 32, cy); g.lineTo(cx, cy + 34); g.lineTo(cx - 32, cy); g.closePath(); g.fill(); }
-    g.globalAlpha = 1; g.strokeStyle = '#2a1e16'; g.lineWidth = 4; for (let x = 0; x <= 4; x++) { g.beginPath(); g.moveTo(x * 64, 0); g.lineTo(x * 64, H); g.stroke(); } for (let y = 0; y < 10; y++) { g.beginPath(); g.moveTo(0, 26 + y * 68); g.lineTo(W, 26 + y * 68); g.stroke(); }
-    g.fillStyle = 'rgba(255,240,180,0.9)'; g.beginPath(); g.arc(W / 2, 150, 46, 0, 7); g.fill(); g.strokeStyle = '#2a1e16'; g.stroke();
-    g.restore();
-  });
-}
-function sign(text) {
-  return canvasTex(512, 128, (g, W, H) => {
-    g.fillStyle = '#2a1c12'; g.fillRect(0, 0, W, H); g.strokeStyle = '#c9a227'; g.lineWidth = 8; g.strokeRect(8, 8, W - 16, H - 16);
-    g.font = '700 58px "Cinzel", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe2a0'; g.fillText(text, W / 2, H / 2 + 4);
-  });
-}
 // Weltkarte für den Globus: Kontinente aus Rauschen
 function globeMap(seed) {
   const r = makeRng(seed);
@@ -157,40 +176,129 @@ function globeMap(seed) {
 export function buildHub(L, scene) {
   const r = makeRng(4242);
   const group = new THREE.Group(); group.name = 'hub'; scene.add(group);
-  const brick = findMat('MI_Brick', 0x8a8478), stone = findMat('MI_UnevenBrick', 0x7a766c), plaster = findMat('MI_Plaster', 0xd8c8a0), wood = findMat('MI_WoodTrim', 0x6a4a2a);
-  const darkWood = new THREE.MeshLambertMaterial({ color: 0x3a2618, side: THREE.DoubleSide });
-  const floorWood = wood.clone(); floorWood.vertexColors = true;
-  const bookMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const gold = new THREE.MeshLambertMaterial({ color: 0xc9a227, emissive: 0x3a2a08 });
-  const fixed = new StaticBatch();
   const I = new THREE.Matrix4();
-  const put = (name, x, y, z, rot = 0, s = 1) => fixed.add(name, mtx(x, y, z, rot, s));
+  // ---- Materialien: Stein, Putz und Holz aus dem Dorf-Paket (mit Relief aus der eigenen Zeichnung), dazu eigene Dielen
+  const findMat = (name, fallback) => {
+    for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === name) { const m = p.mat.clone(); m.side = THREE.DoubleSide; if (!m.normalMap && m.map) { m.normalMap = normalFrom(m.map, 2.4); if (m.normalMap) m.normalScale = new THREE.Vector2(0.9, 0.9); } return m; }
+    return new THREE.MeshLambertMaterial({ color: fallback, side: THREE.DoubleSide });
+  };
+  const brick = findMat('MI_Brick', 0x8a8478), stone = findMat('MI_UnevenBrick', 0x7a766c), plaster = findMat('MI_Plaster', 0xd8c8a0);
+  const plankMap = plankTexture(5), plankNor = normalFrom(plankMap, 3.0);
+  const planks = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, side: THREE.DoubleSide }); planks.normalScale.set(0.8, 0.8);
+  const planksDark = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, color: 0xa08a72, side: THREE.DoubleSide });   // Decken und Unterseiten
+  const darkWood = new THREE.MeshLambertMaterial({ color: 0x3a2618, side: THREE.DoubleSide });
+  const gold = new THREE.MeshLambertMaterial({ color: 0xc9a227, emissive: 0x3a2a08 });
+  const bronze = new THREE.MeshLambertMaterial({ color: 0x7a5a30, emissive: 0x241808 });
+  const bookMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });   // einfarbige Möbel (Kamin, Sessel, Pflanzen) in einem Zeichenaufruf
+  const runnerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(128, 128, (g, W, H) => { g.fillStyle = '#6a1626'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9a240'; g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H); g.fillStyle = '#8a2234'; g.fillRect(18, 0, 5, H); g.fillRect(W - 23, 0, 5, H); g.fillStyle = 'rgba(255,220,160,0.25)'; for (let y = 0; y < H; y += 32) { g.beginPath(); g.moveTo(W / 2, y + 4); g.lineTo(W / 2 + 14, y + 16); g.lineTo(W / 2, y + 28); g.lineTo(W / 2 - 14, y + 16); g.closePath(); g.fill(); } }, { repeat: true }) });
+  const fixed = new StaticBatch();
+  const flatCache = new Map();
+  const baseName = (n) => n.replace(/\.\d+$/, '');
+  const flatGeo = (p, tint) => {
+    const key = p.geo.uuid + '|' + (tint ?? ''); if (flatCache.has(key)) return flatCache.get(key);
+    const g = p.geo.clone(), n = g.attributes.position.count, c = new Float32Array(n * 3), col = tint != null ? new THREE.Color(tint) : p.mat.color, src = p.mat.vertexColors ? p.geo.attributes.color : null;
+    for (let i = 0; i < n; i++) { c[i * 3] = col.r * (src ? src.getX(i) : 1); c[i * 3 + 1] = col.g * (src ? src.getY(i) : 1); c[i * 3 + 2] = col.b * (src ? src.getZ(i) : 1); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    flatCache.set(key, g); return g;
+  };
+  const tintCache = new Map();
+  const tinted = (mat, color) => { const k = mat.uuid + '|' + color; if (!tintCache.has(k)) { const m = mat.clone(); m.color.set(color); tintCache.set(k, m); } return tintCache.get(k); };
+  // Kit-Baustein setzen. chunk: Bereich fürs Ausblenden außerhalb des Blickfelds. tints: { Materialname: Farbe } färbt einzelne Teile um
+  const putM = (name, m, chunk = 'h', tints = null) => {
+    const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; }
+    for (const p of e.parts) { const tint = tints?.[baseName(p.mat.name)]; if (p.mat.map) fixed.addGeo(p.geo, tint != null ? tinted(p.mat, tint) : p.mat, m, chunk); else fixed.addGeo(flatGeo(p, tint), flatMat, m, chunk); }
+  };
+  const put = (name, x, y, z, rot = 0, s = 1, chunk = 'h', tints = null) => putM(name, mtx(x, y, z, rot, s), chunk, tints);
+  const add = (mb, mat, chunk) => fixed.addGeo(mb.geo(), mat, I, chunk);
+  // Balken zwischen zwei Punkten (Handläufe, Leitern, Rahmen)
+  const beam = (p0, p1, w, h, mat, chunk) => { const d = p1.clone().sub(p0), len = d.length(); fixed.addGeo(new THREE.BoxGeometry(1, 1, 1), mat, new THREE.Matrix4().compose(p0.clone().add(p1).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), d.normalize()), V(len, h, w)), chunk); };
   const da = Math.asin(DOOR / RL);
+  const extra = [];       // Dinge mit eigener Textur (Bilder, Schilder, Teppiche, Fenster)
+  const windows = [];     // Fenstermaterialien (Zeit für das Funkeln)
+  const flames = [];      // Kerzenlichter als Leuchtpunkte
+  const candle = (x, y, z) => flames.push(x, y, z);
 
-  // ---------------- Bibliothek: Boden, Wände, Empore, Kuppel
-  { const g = new THREE.CircleGeometry(RL + 0.3, 40).rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 8, uv.getY(i) * 8); fixed.addGeo(g, stone, I); }
-  fixed.addGeo(arcWall(RL, da, Math.PI - da, 0, DOORH, 2.4), brick, I);
-  fixed.addGeo(arcWall(RL, Math.PI + da, Math.PI * 2 - da, 0, DOORH, 2.4), brick, I);
-  fixed.addGeo(arcWall(RL, 0, Math.PI * 2, DOORH, HL, 2.4), brick, I);
-  // Empore mit Geländer
-  const GY = 4.15, GR = RL - 1.25;
-  fixed.addGeo(new THREE.RingGeometry(GR, RL, 48).rotateX(Math.PI / 2), darkWood, mtx(0, GY - 0.12, 0));
-  fixed.addGeo(new THREE.RingGeometry(GR, RL, 48).rotateX(-Math.PI / 2), darkWood, mtx(0, GY, 0));
-  fixed.addGeo(new THREE.CylinderGeometry(GR, GR, 0.14, 48, 1, true), darkWood, mtx(0, GY - 0.06, 0));
-  fixed.addGeo(new THREE.TorusGeometry(GR + 0.02, 0.045, 5, 64).rotateX(Math.PI / 2), gold, mtx(0, GY + 0.95, 0));
-  for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; fixed.addGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.95, 5), darkWood, mtx(Math.cos(a) * (GR + 0.02), GY + 0.475, Math.sin(a) * (GR + 0.02))); }
-  for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * Math.PI * 2; fixed.addGeo(new THREE.BoxGeometry(0.22, 0.3, 1.5), darkWood, mtx(Math.cos(a) * (RL - 0.7), GY - 0.3, Math.sin(a) * (RL - 0.7), -a + Math.PI / 2)); }
-  // Kuppel mit Sternenhimmel
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(RL, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ map: domeSky(r), side: THREE.BackSide, fog: false }));
-  dome.scale.y = 0.62; dome.position.y = HL; group.add(dome);
-  fixed.addGeo(new THREE.TorusGeometry(RL - 0.05, 0.16, 6, 48).rotateX(Math.PI / 2), gold, mtx(0, HL, 0));
+  // ================================================================ Halle: Boden, Wände, Empore, Kuppel
+  { // Mosaik in der Mitte, außen Steinplatten
+    const mosaic = new THREE.Mesh(new THREE.CircleGeometry(7.0, 72).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: mosaicTexture(), color: 0xd8d0c6 })); mosaic.position.y = 0.002; group.add(mosaic); extra.push(mosaic);
+    const mb = new MB(); ringFloor(mb, 6.95, RL + 0.2, 0, Math.PI * 2, 0, 2.6); add(mb, stone, 'h');
+  }
+  { // Wände unten und oben, Gesims am Kuppelfuß
+    const mb = new MB();
+    arcWall(mb, RL, da, Math.PI - da, 0, DOORH, 2.4); arcWall(mb, RL, Math.PI + da, Math.PI * 2 - da, 0, DOORH, 2.4); arcWall(mb, RL, 0, Math.PI * 2, DOORH, HL + 0.05, 2.4);
+    add(mb, brick, 'h');
+    fixed.addGeo(new THREE.TorusGeometry(RL - 0.12, 0.26, 8, 72).rotateX(Math.PI / 2), stone, mtx(0, HL, 0), 'g');
+    fixed.addGeo(new THREE.CylinderGeometry(RL - 0.02, RL - 0.02, 0.5, 72, 1, true), stone, mtx(0, HL - 0.42, 0), 'g');
+  }
+  { // Empore: Dielen oben, Balkendecke unten, Stirnbrett
+    const top = new MB(), under = new MB();
+    ringFloor(top, GR, RL, 0, Math.PI * 2, GY, 2.2, 1); ringFloor(under, GR, RL, 0, Math.PI * 2, GY - 0.3, 2.2, -1);
+    for (const s of STAIRS) ringFloor(top, RS0, RS1, s.aT, s.aE, GY, 2.2, 1);
+    add(top, planks, 'g'); add(under, planksDark, 'h');
+    const fascia = new MB(); arcWall(fascia, GR, 0, Math.PI * 2, GY - 0.32, GY + 0.02, 1.2, true); add(fascia, planksDark, 'h');
+    for (let i = 0; i < 32; i++) { const a = (i + 0.5) / 32 * Math.PI * 2; fixed.addGeo(new THREE.BoxGeometry(0.2, 0.24, RL - GR - 0.1), darkWood, mtx(Math.cos(a) * (GR + RL) / 2, GY - 0.42, Math.sin(a) * (GR + RL) / 2, -a + Math.PI / 2), 'h'); }
+  }
+  // Geländer der Empore: Stäbe, Handlauf und Fußleiste; an den Podesten offen
+  const railing = (rr, a0, a1, yOf, chunk) => {
+    const n = Math.max(2, Math.round(Math.abs(a1 - a0) * rr / 0.42)); let prev = null;
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (a1 - a0) * i / n, y = yOf(a), [x, z] = pol(rr, a), post = i % 4 === 0 || i === n;
+      fixed.addGeo(new THREE.CylinderGeometry(post ? 0.045 : 0.022, post ? 0.05 : 0.022, 0.96, post ? 8 : 5), post ? darkWood : gold, mtx(x, y + 0.48, z), chunk);
+      if (post) fixed.addGeo(new THREE.SphereGeometry(0.07, 8, 6), gold, mtx(x, y + 1.02, z), chunk);
+      const top = V(x, y + 0.96, z), low = V(x, y + 0.08, z);
+      if (prev) { beam(prev[0], top, 0.09, 0.06, darkWood, chunk); beam(prev[1], low, 0.05, 0.05, darkWood, chunk); }
+      prev = [top, low];
+    }
+  };
+  { const gaps = STAIRS.map(s => [Math.min(s.aT, s.aE), Math.max(s.aT, s.aE)]).sort((a, b) => a[0] - b[0]); let a = gaps[1][1] - Math.PI * 2; for (const [g0, g1] of gaps) { railing(GR, a, g0, () => GY, 'g'); a = g1; } }
 
-  // ---------------- Regale (unten und auf der Empore), Säulen, Bögen
-  // Bücher: farbige Quader auf den vier Regalböden. Unten mit Seiten und Deckel, oben auf der Empore nur die Rücken.
+  // ---- Treppen: Stufen aus Dielen mit rotem Läufer, gemauerte Wangen, Geländer auf beiden Seiten
+  for (const s of STAIRS) {
+    const tread = new MB(), runner = new MB(), wall = new MB(), dir = Math.sign(s.aT - s.aB), hOf = (a) => GY * Math.max(0, Math.min(1, (a - s.aB) / (s.aT - s.aB)));
+    for (let i = 0; i < STEPS; i++) {
+      const a0 = s.aB + (s.aT - s.aB) * i / STEPS, a1 = s.aB + (s.aT - s.aB) * (i + 1) / STEPS, y0 = GY * i / STEPS, y1 = GY * (i + 1) / STEPS;
+      const P = (rr, a, y) => [Math.cos(a) * rr, y, Math.sin(a) * rr], down = [Math.sin(a0) * dir, 0, -Math.cos(a0) * dir];   // Richtung treppab
+      tread.quad(P(RS0, a0, y1), P(RS1, a0, y1), P(RS1, a1, y1), P(RS0, a1, y1), [0, 1, 0], [[0, i * 0.3], [0.66, i * 0.3], [0.66, i * 0.3 + 0.12], [0, i * 0.3 + 0.12]]);
+      tread.quad(P(RS0, a0, y0), P(RS1, a0, y0), P(RS1, a0, y1), P(RS0, a0, y1), down, [[0, i * 0.3 + 0.13], [0.66, i * 0.3 + 0.13], [0.66, i * 0.3 + 0.2], [0, i * 0.3 + 0.2]]);
+      const q0 = RS0 + 0.32, q1 = RS1 - 0.32, e = 0.008;
+      runner.quad(P(q0, a0, y1 + e), P(q1, a0, y1 + e), P(q1, a1, y1 + e), P(q0, a1, y1 + e), [0, 1, 0], [[0, i], [1, i], [1, i + 0.6], [0, i + 0.6]]);
+      runner.quad([P(q0, a0, y0)[0] + down[0] * e, y0, P(q0, a0, y0)[2] + down[2] * e], [P(q1, a0, y0)[0] + down[0] * e, y0, P(q1, a0, y0)[2] + down[2] * e], [P(q1, a0, y1)[0] + down[0] * e, y1 + e, P(q1, a0, y1)[2] + down[2] * e], [P(q0, a0, y1)[0] + down[0] * e, y1 + e, P(q0, a0, y1)[2] + down[2] * e], down, [[0, i + 0.6], [1, i + 0.6], [1, i + 1], [0, i + 1]]);
+    }
+    // Wangen: innen zur Halle, außen zum Gang unter der Empore; Stirnwand unter dem Podest
+    const stepTop = (a) => GY * Math.min(STEPS, Math.ceil((a - s.aB) / (s.aT - s.aB) * STEPS - 1e-6)) / STEPS;
+    for (let i = 0; i < STEPS; i++) { const a0 = s.aB + (s.aT - s.aB) * i / STEPS, a1 = s.aB + (s.aT - s.aB) * (i + 1) / STEPS, y = GY * (i + 1) / STEPS; arcWall(wall, RS0 - 0.01, a0, a1, 0, y, 2.4, true); arcWall(wall, RS1 + 0.01, a0, a1, 0, y, 2.4, false); }
+    arcWall(wall, RS0 - 0.01, s.aT, s.aE, 0, GY, 2.4, true); arcWall(wall, RS1 + 0.01, s.aT, s.aE, 0, GY - 0.3, 2.4, false);
+    { const [x0, z0] = pol(RS0 - 0.01, s.aE), [x1, z1] = pol(RS1 + 0.01, s.aE); flatWall(wall, x0, z0, x1, z1, 0, GY, 2.4, [-Math.sin(s.aE) * dir, 0, Math.cos(s.aE) * dir]); }
+    add(tread, planks, 'h'); add(runner, runnerMat, 'h'); add(wall, brick, 'h');
+    void stepTop;
+    // Geländer: innen über Treppe und Podest, außen entlang der Treppe, quer am Ende des Podests
+    railing(RS0 + 0.06, s.aB, s.aE, hOf, 'h'); railing(RS1 - 0.06, s.aB, s.aT, hOf, 'h');
+    { const n = 4; let prev = null; for (let i = 0; i <= n; i++) { const rr = RS0 + 0.06 + (RS1 - RS0 - 0.12) * i / n, [x, z] = pol(rr, s.aE - dir * 0.008); fixed.addGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.96, 5), gold, mtx(x, GY + 0.48, z), 'g'); const top = V(x, GY + 0.96, z); if (prev) beam(prev, top, 0.09, 0.06, darkWood, 'g'); prev = top; } }
+    // Wegweiser am Fuß der Treppe
+    { const [x, z] = pol(RS0 - 0.5, s.aB - dir * 0.07); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Zur Empore'), fog: false })); m.position.set(x, 2.35, z); m.lookAt(0, 2.35, 0); group.add(m); extra.push(m); fixed.addGeo(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), darkWood, mtx(x, 1.1, z), 'h'); }
+  }
+
+  // ---- Säulen unter der Empore, Bögen an den Durchgängen, Südportal
+  for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.2, (i + 0.5) / 16 * Math.PI * 2); put('ColumnRound', x, 0, z, 0, V(0.8, (GY - 0.3) / 3.99, 0.8)); }
+  put('ArchGothic', RL - 0.12, 0, 0, -Math.PI / 2, V(1.1, 1.05, 1)); put('ArchGothic', -RL + 0.12, 0, 0, Math.PI / 2, V(1.1, 1.05, 1));
+  put('DoorsGothicArch', 0, 0, RL - 0.2, Math.PI, 1.16); put('ArchGothic', 0, 0, RL - 0.05, Math.PI, V(1.04, 1.08, 1));
+
+  // ---- Glaskuppel: Rippen und Ringe aus Bronze, hauchdünnes Glas, dahinter der Nachthimmel
+  const domeP = (a, e) => V(Math.cos(a) * RL * Math.cos(e) * 0.985, HL + DH * Math.sin(e), Math.sin(a) * RL * Math.cos(e) * 0.985);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, pts = []; for (let k = 0; k <= 10; k++) pts.push(domeP(a, 0.02 + k / 10 * 1.42)); fixed.addGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, i % 2 ? 0.05 : 0.08, 5, false), bronze, I, 'g'); }
+  for (const [e, t] of [[0.42, 0.06], [0.82, 0.055], [1.16, 0.05], [1.44, 0.08]]) fixed.addGeo(new THREE.TorusGeometry(RL * Math.cos(e) * 0.985, t, 6, 64).rotateX(Math.PI / 2), bronze, mtx(0, HL + DH * Math.sin(e), 0), 'g');
+  fixed.addGeo(new THREE.SphereGeometry(0.3, 10, 8), gold, mtx(0, HL + DH - 0.05, 0), 'g');
+  const glassTex = canvasTex(512, 256, (g, W, H) => { g.clearRect(0, 0, W, H); for (let i = 0; i < 26; i++) { const x = Math.random() * W, y = Math.random() * H, l = 30 + Math.random() * 70; const gr = g.createLinearGradient(x, y, x + l, y + l * 0.5); gr.addColorStop(0, 'rgba(190,215,255,0)'); gr.addColorStop(0.5, `rgba(190,215,255,${0.1 + Math.random() * 0.14})`); gr.addColorStop(1, 'rgba(190,215,255,0)'); g.strokeStyle = gr; g.lineWidth = 2 + Math.random() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + l * 0.5); g.stroke(); } }, { repeat: true });
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(RL * 0.99, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ map: glassTex, color: 0xcfe0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, fog: false }));
+  glass.scale.y = DH / (RL * 0.99); glass.position.y = HL; glass.renderOrder = -5; group.add(glass); extra.push(glass);
+  const sky = makeNightSky(V(0, HL - 1, 0), 90); group.add(sky.group);
+
+  // ================================================================ Regale mit Büchern
   const BOOKC = [0x7a2a2a, 0x2a4a7a, 0x2f6a3a, 0x6a4a2a, 0x4a2a6a, 0x8a6a2a, 0x2a5a6a, 0x5a2a3a, 0x3a3a4a, 0x8a3a1a, 0xb8a888].map(c => new THREE.Color(c));
-  function books(m, full) {
-    const pos = [], nor = [], col = [], idx = []; let k = 0;
-    const quad = (a, b, c, d, n, cc) => { pos.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) { nor.push(...n); col.push(cc.r, cc.g, cc.b); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4; };
+  function books(m, full, chunk) {
+    const pos = [], nor = [], colr = [], idx = []; let k = 0;
+    const quad = (a, b, c, d, n, cc) => { pos.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) { nor.push(...n); colr.push(cc.r, cc.g, cc.b); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4; };
     for (const sy of [0.775, 1.155, 1.535, 1.925]) {
       let x = -0.575;
       while (x < 0.55) {
@@ -202,106 +310,254 @@ export function buildHub(L, scene) {
         x = x1 + 0.004;
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx);
-    fixed.addGeo(g, bookMat, m);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx);
+    fixed.addGeo(g, bookMat, m, chunk);
   }
-  const shelf = (x, y, z, rot, full) => { const m = mtx(x, y, z, rot); fixed.add('Bookcase_2_hub', m); books(m, full); };
-  const step = 1.52 / (RL - 0.3), skip = (a, c, w) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < w;
-  for (let i = 0; i < Math.floor(Math.PI * 2 / step); i++) {
-    const a = (i + 0.5) * step, x = Math.cos(a) * (RL - 0.3), z = Math.sin(a) * (RL - 0.3), rot = -a - Math.PI / 2;
-    if (!(skip(a, 0, 0.3) || skip(a, Math.PI, 0.3) || skip(a, Math.PI / 2, 0.24) || skip(a, -Math.PI / 2, 0.26))) shelf(x, 0, z, rot, true);
-    if (!skip(a, -Math.PI / 2, 0.2)) shelf(x, GY, z, rot, false);
+  const shelf = (x, y, z, rot, full = true, chunk = 'h') => { const m = mtx(x, y, z, rot); fixed.add('Bookcase_2_hub', m, chunk); books(m, full, chunk); };
+  const near = (a, c, w) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < w;
+  // Rollleiter, die an einem Regal lehnt
+  const ladder = (a, y, chunk) => { const rr = RL - 0.62, [x0, z0] = pol(rr - 0.75, a), [x1, z1] = pol(rr, a), tx = -Math.sin(a) * 0.26, tz = Math.cos(a) * 0.26; for (const s of [-1, 1]) beam(V(x0 + tx * s, y, z0 + tz * s), V(x1 + tx * s, y + 2.9, z1 + tz * s), 0.05, 0.06, darkWood, chunk); for (let i = 1; i < 9; i++) { const k = i / 9.2; beam(V(x0 + (x1 - x0) * k - tx, y + 2.9 * k, z0 + (z1 - z0) * k - tz), V(x0 + (x1 - x0) * k + tx, y + 2.9 * k, z0 + (z1 - z0) * k + tz), 0.04, 0.035, darkWood, chunk); } };
+  { const step = 1.52 / (RL - 0.3), n = Math.floor(Math.PI * 2 / step);
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.5) / n * Math.PI * 2, [x, z] = pol(RL - 0.3, a), rot = -a - Math.PI / 2;
+      if (!(near(a, 0, 0.3) || near(a, Math.PI, 0.3) || near(a, Math.PI / 2, 0.24) || near(a, -Math.PI / 2, 0.34))) shelf(x, 0, z, rot, true, 'h');
+      if (!(near(a, -Math.PI / 2, 0.3) || near(a, Math.PI, 0.22) || near(a, 0, 0.44) || near(a, Math.PI / 2, 0.26))) shelf(x, GY, z, rot, false, 'g');
+    }
+    for (const a of [-0.62, Math.PI + 0.62, 2.1, 1.02]) ladder(a, 0, 'h');
+    for (const a of [-1.1, Math.PI + 1.1, 0.95, 2.45]) ladder(a, GY, 'g');
   }
-  for (const c of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) for (const s of [-1, 1]) { const a = c + s * 0.215; put('ColumnRound', Math.cos(a) * (RL - 0.62), 0, Math.sin(a) * (RL - 0.62), 0, V(0.8, 1.03, 0.8)); }
-  put('ArchGothic', RL - 0.12, 0, 0, -Math.PI / 2, V(1.04, 1.04, 1)); put('ArchGothic', -RL + 0.12, 0, 0, Math.PI / 2, V(1.04, 1.04, 1));
-  // Südportal (verschlossen) und Nordfenster
-  put('DoorsGothicArch', 0, 0, RL - 0.2, Math.PI, 1.12); put('ArchGothic', 0, 0, RL - 0.05, Math.PI, V(1.0, 1.04, 1));
-  const win = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 5.6), new THREE.MeshBasicMaterial({ map: stainedWindow(), fog: false })); win.position.set(0, 3.9, -RL + 0.06); group.add(win);
-  const shaft = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9), new THREE.MeshBasicMaterial({ color: 0xffe9b8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  shaft.position.set(0, 3.3, -RL + 3.6); shaft.rotation.x = -1.02; group.add(shaft);
-  put('MD_CandelabrumTall', -1.9, 0, -RL + 1.1); put('MD_CandelabrumTall', 1.9, 0, -RL + 1.1);
-  put('TableLarge', 0, 0, -RL + 1.25, 0, 0.8); put('MD_BookOpen', 0, 0.66, -RL + 1.25, Math.PI / 2, 0.42); put('BookStack_2', -0.8, 0.66, -RL + 1.2, 0.4); put('Chalice', 0.85, 0.66, -RL + 1.2);
-  // Schilder über den Durchgängen
-  for (const [text, x, ry] of [['Zauberladen', RL - 1.33, -Math.PI / 2], ['Dein Zimmer', -RL + 1.33, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: sign(text), fog: false })); m.position.set(x, 4.66, 0); m.rotation.y = ry; group.add(m); }
-  // Teppich
-  const carpet = new THREE.Mesh(new THREE.CircleGeometry(4.3, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: carpetRound() })); carpet.position.y = 0.012; group.add(carpet);
-  // Lesetische
-  for (const [x, z, rot] of L.tables) {
+
+  // ================================================================ Bilder, Schilder, Teppiche, Fenster
+  // Gemälde im Goldrahmen; (x, y, z) = Mitte, ry = Blickrichtung der Bildseite
+  const picture = (kind, seed, w, h, x, y, z, ry, chunk = 'h') => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: paintingTexture(kind, seed) })); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
+    const m = mtx(x, y, z, ry), fr = (lx, ly, sx, sy) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, 0.07), gold, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, -0.012)), chunk);
+    fr(0, h / 2 + 0.04, w + 0.16, 0.08); fr(0, -h / 2 - 0.04, w + 0.16, 0.08); fr(-w / 2 - 0.04, 0, 0.08, h); fr(w / 2 + 0.04, 0, 0.08, h);
+  };
+  const signAt = (text, w, x, y, z, ry, sub) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: signTexture(text, { sub }), fog: false })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); return m; };
+  const rug = (colors, w, l, x, z, ry = 0, seed = 1, y = 0.014) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(colors, { seed }) })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); };
+  // Fenster mit Nachtblick: Glasfläche mit Sternen, Holzrahmen, auf Wunsch Vorhänge
+  const nightWindow = (x, y, z, ry, w, h, seed, { moon = false, curtain = 0, tint = 0x7a2430, frame = true, chunk = 'h' } = {}) => {
+    const mat = nightWindowMaterial(seed, { moon }); windows.push(mat);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
+    const m = mtx(x, y, z, ry), box = (lx, ly, sx, sy, sz = 0.1) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, sz), darkWood, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, 0.02)), chunk);
+    if (frame) { box(0, -h / 2 - 0.06, w + 0.3, 0.12, 0.3); box(-w / 2 - 0.05, -h * 0.11, 0.1, h * 0.78); box(w / 2 + 0.05, -h * 0.11, 0.1, h * 0.78); }
+    // Vorhänge: curtain = Breite der Stange im Verhältnis zum Fenster
+    if (curtain) putM('Vorhang', new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(V(-0.012 * w * curtain, -h / 2 - 0.5, 0.16), new THREE.Quaternion(), V(w * curtain / 3.46, (h + 0.9) / 4.34, 0.8))), chunk, { Couch_Blue: tint });
+  };
+  // Sessel: face = Blickrichtung als Drehung um die Hochachse (0 = nach Süden, +z)
+  const sessel = (x, z, face, color, chunk = 'h', y = 0) => put('Sessel', x, y, z, face, 0.42, chunk, { Couch_Blue: color });
+  const plant = (n, x, z, s = 1, chunk = 'h', y = 0) => put('Pflanze_' + n, x, y, z, r() * 6.28, s, chunk);
+  const sideTable = (x, z, chunk = 'h', y = 0) => { put('Tisch_Rund', x, y, z, 0, 0.44, chunk); put(r() < 0.5 ? 'BookStack_1' : 'BookStack_2', x + 0.08, y + 0.5, z - 0.05, r() * 6, 1, chunk); put('CandleStick', x - 0.16, y + 0.5, z + 0.1, r() * 6, 1, chunk); candle(x - 0.16, y + 0.72, z + 0.1); };
+
+  // Schilder über den Durchgängen (hängen unter der Empore) und auf der Empore
+  signAt('Zauberladen', 2.6, GR - 0.06, 3.72, 0, -Math.PI / 2, 'Zauber · Skins'); signAt('Dein Zimmer', 2.6, -GR + 0.06, 3.72, 0, Math.PI / 2, 'Spiegel · Stab · Lesepult');
+
+  // Kamin: Modell in Steinfarbe, rußige Feuerkammer, Scheite und Flammen. Liefert das Feuer (für die Animation)
+  const fires = [];
+  const fireplace = (x, z, rot, s, chunk) => {
+    const m = mtx(x, 0, z, rot, s), at = (lx, ly, lz, ry = 0, sc = 1) => new THREE.Matrix4().multiplyMatrices(m, mtx(lx, ly, lz, ry, sc));
+    put('Kamin', x, 0, z, rot, s, chunk, { Marble: 0xb4a894 });
+    const mb = new MB(), ca = [0.05, 0.04, 0.035], cb = [0.09, 0.07, 0.06], x0 = -0.895, x1 = 0.895, y0 = 0.725, y1 = 1.875, z0 = -0.355, z1 = 0.245;
+    mb.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, 1], null, null, ca);
+    mb.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [1, 0, 0], null, null, cb); mb.quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [-1, 0, 0], null, null, cb);
+    mb.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, -1, 0], null, null, ca); mb.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, 1, 0], null, null, cb);
+    fixed.addGeo(mb.geo(), flatMat, m, chunk);
+    const log = new THREE.CylinderGeometry(0.075, 0.085, 0.95, 7).rotateZ(Math.PI / 2);
+    fixed.addGeo(log, darkWood, at(-0.12, 0.81, -0.13, 0.25), chunk); fixed.addGeo(log, darkWood, at(0.15, 0.81, 0.06, -0.3), chunk); fixed.addGeo(log, darkWood, at(0.02, 0.95, -0.04, 0.06, 0.85), chunk);
+    const f = makeFire(1.4 * s, 1.05 * s); f.group.position.set(0, 0.76, -0.05).applyMatrix4(m); f.group.rotation.y = rot; group.add(f.group); fires.push(f);
+    f.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff8a30, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); f.glow.scale.setScalar(2.4 * s); f.glow.position.set(0, 1.25, 0.3).applyMatrix4(m); group.add(f.glow);
+    f.pos = V(0, 1.05, 0.05).applyMatrix4(m); f.s = s;   // Ausgangspunkt der Funken
+    return f;
+  };
+
+  // ================================================================ Erdgeschoss der Halle
+  // ---- Kaminecke im Norden
+  fireplace(0, -RL + 0.6, 0, 1.0, 'h');
+  { const mb = new MB(); flatWall(mb, -1.75, -RL + 0.95, 1.75, -RL + 0.95, 2.5, GY - 0.3, 2.4, [0, 0, 1]); flatWall(mb, -1.75, -RL + 0.95, -1.75, -RL + 0.1, 2.5, GY - 0.3, 2.4, [-1, 0, 0]); flatWall(mb, 1.75, -RL + 0.95, 1.75, -RL + 0.1, 2.5, GY - 0.3, 2.4, [1, 0, 0]); add(mb, brick, 'h'); }
+  picture('schloss', 3, 1.5, 1.05, 0, 3.35, -RL + 0.99, 0);
+  put('CandleStickTriple_hub', -1.1, 2.56, -RL + 0.75, 0); put('CandleStickTriple_hub', 1.1, 2.56, -RL + 0.75, 0); put('BookGroupSmall_1', 0.3, 2.56, -RL + 0.7, 0.2); put('Chalice', -0.35, 2.56, -RL + 0.75);
+  for (const s of [-1, 1]) { for (const k of [-1, 0, 1]) candle(s * 1.1 + k * 0.15, 3.08, -RL + 0.75); }
+  rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.2, 4.6, 0, -8.3, Math.PI / 2, 2);
+  sessel(CHAIRS[0][0], CHAIRS[0][1], 2.56, 0x7a2430); sessel(CHAIRS[1][0], CHAIRS[1][1], -2.56, 0x2f5a3a);
+  sideTable(-3.1, -9.5); sideTable(3.1, -9.5);
+  plant(8, -2.45, -10.55, 1.25); plant(8, 2.45, -10.55, 1.25); put('Barrel', 3.15, 0, -10.55, 0, 0.75); for (let i = 0; i < 4; i++) fixed.addGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), darkWood, mtx(3.15 + (i % 2 - 0.5) * 0.16, 0.72 + Math.floor(i / 2) * 0.13, -10.55), 'h');
+
+  // ---- Lesetische
+  for (const [x, z, rot] of TABLES) {
     put('TableLarge', x, 0, z, rot);
     const c = Math.cos(rot), s = Math.sin(rot), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     for (const [lx, lz, ry] of [[-0.7, 0.85, Math.PI], [0.6, 0.85, Math.PI], [0.1, -0.85, 0]]) { const [px, pz] = at(lx, lz); put('Chair_1', px, 0, pz, rot + ry + (r() - 0.5) * 0.5); }
-    { const [px, pz] = at(-0.8, 0); put('BookStack_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.9, 0.1); put('CandleStickTriple_hub', px, 0.81, pz, rot); }
-    { const [px, pz] = at(0.1, 0); put(r() < 0.5 ? 'MD_BookOpen' : 'BookGroupSmall_1', px, 0.81, pz, rot + 1.4, r() < 0.5 ? 0.34 : 1); } { const [px, pz] = at(-0.3, -0.25); put('Scroll_1', px, 0.81, pz, r() * 6); }
+    { const [px, pz] = at(-0.8, 0); put('BookStack_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.9, 0.1); put('CandleStickTriple_hub', px, 0.81, pz, rot); for (const k of [-1, 0, 1]) candle(px + k * 0.15 * c, 1.33, pz - k * 0.15 * s); }
+    { const [px, pz] = at(0.1, 0); put(r() < 0.5 ? 'MD_BookOpen' : 'BookGroupSmall_1', px, 0.81, pz, rot + 1.4, r() < 0.5 ? 0.34 : 1); } { const [px, pz] = at(-0.3, -0.25); put('Scroll_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.5, -0.2); put('Mug', px, 0.81, pz, r() * 6); }
   }
-  // Kronleuchter
-  const chand = [[0, HL + 3.6, 0, 2.6], [5.6, 7.4, 0, 1.25], [-5.6, 7.4, 0, 1.25], [0, 7.4, 5.6, 1.25], [0, 7.4, -5.6, 1.25]];
-  const flames = [];
-  for (const [x, y, z, s] of chand) { put('Chandelier_hub', x, y, z, r() * 6, s); fixed.addGeo(new THREE.CylinderGeometry(0.02, 0.02, 4, 4), darkWood, mtx(x, y + 2, z)); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; flames.push(x + Math.cos(a) * 0.55 * s, y - 1.0 * s, z + Math.sin(a) * 0.55 * s); } }
+  // ---- Eingang im Süden: Läufer, Pflanzen, Banner
+  rug(['#2a3a5a', '#1a2238', '#c9a240', '#5a6a9a'], 2.0, 3.6, 0, 9.2, 0, 5);
+  plant(6, -1.9, 10.6, 1.2); plant(6, 1.9, 10.6, 1.2); put('MD_CandelabrumTall', -2.7, 0, 10.2); put('MD_CandelabrumTall', 2.7, 0, 10.2); for (const s of [-1, 1]) for (const k of [-0.3, 0, 0.3]) candle(s * 2.7 + k, 1.9, 10.2);
+  put('Banner1Cloth', -2.15, 4.1, RL - 0.1, Math.PI, 1.3, 'h', { MI_Banner: 0xb03040 }); put('Banner2Cloth', 2.15, 4.1, RL - 0.1, Math.PI, 1.3, 'h', { MI_Banner: 0x3558b0 });
+  // ---- Leseecken unter der Empore (Nordost und Nordwest)
+  for (const [a, col] of [[-0.95, 0x2a4a7a], [Math.PI + 0.95, 0x6a3a6a]]) {
+    const [x, z] = pol(10.0, a); sessel(x, z, -a - Math.PI / 2, col); const [tx, tz] = pol(10.15, a + 0.11); sideTable(tx, tz); const [px, pz] = pol(10.35, a - 0.12); plant(7, px, pz, 0.8);
+    const [rx, rz] = pol(9.6, a); const m = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#3a2a4a', '#1e1428', '#c9a240', '#6a4a8a'], { round: true, seed: 7 }) })); m.position.set(rx, 0.014, rz); group.add(m); extra.push(m);
+  }
+  // ---- Gang hinter den Treppen: Bank, Bücherstapel, Kisten
+  for (const s of [1, -1]) { const a = s > 0 ? 0.85 : Math.PI - 0.85, [x, z] = pol(10.35, a); put('Bench', x, 0, z, -a - Math.PI / 2); const [bx, bz] = pol(10.3, a + s * 0.2); put('BookStack_2', bx, 0, bz, r() * 6, 1.6); const [cx, cz] = pol(10.3, a - s * 0.22); put('CrateWooden', cx, 0, cz, r(), 0.7); put('BookGroupMedium_2', cx, 0.62, cz, r()); }
+  // ---- Bilder an den Treppenwangen (zur Halle hin)
+  for (const [s, kinds] of [[STAIRS[0], ['wiese', 'portrait']], [STAIRS[1], ['mine', 'lava']]]) kinds.forEach((kind, i) => { const a = s.aB + (s.aT - s.aB) * (0.62 + i * 0.3), [x, z] = pol(RS0 - 0.06, a), wide = kind !== 'portrait'; picture(kind, 3 + i, wide ? 1.3 : 0.85, wide ? 0.95 : 1.1, x, 1.5 + i * 0.9, z, -a - Math.PI / 2); });
 
-  // ---------------- Flügel: Laden und Zimmer
-  for (const [R, s] of [[SHOP, 1], [ROOM, -1]]) {
-    const xi = s > 0 ? R.x0 : R.x1, xo = s > 0 ? R.x1 : R.x0, xr = s * RL * Math.cos(da);
-    const [xa, xb] = [Math.min(xi, xo), Math.max(xi, xo)];
-    fixed.addGeo(planks(xa, R.z0, xb, R.z1, 0.0, r), floorWood, I);
-    fixed.addGeo(planks(xa, R.z0, xb, R.z1, R.h, r, 0.36, 0.56, 0.4, -1), floorWood, I);
-    fixed.addGeo(planks(Math.min(xr, xi) - 0.3, -DOOR, Math.max(xr, xi) + 0.3, DOOR, 0.004, r), floorWood, I);
+  // ================================================================ Empore
+  // ---- Norden: Sternwarte mit Fernrohr vor dem großen Fenster
+  nightWindow(0, GY + 2.05, -RL + 0.08, 0, 2.5, 3.7, 3, { moon: true, frame: false, chunk: 'g' }); put('ArchGothic', 0, GY, -RL + 0.14, 0, V(1.12, 1.2, 1), 'g');
+  signAt('Sternwarte', 1.6, 0, GY + 4.95, -RL + 0.2, 0);
+  { // Fernrohr auf Dreibein, auf den Mond gerichtet
+    const base = V(0, GY, -10.45), head = base.clone().add(V(0, 1.35, 0)), dir = MOON_DIR.clone();
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; beam(base.clone().add(V(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42)), head, 0.05, 0.05, darkWood, 'g'); }
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
+    fixed.addGeo(new THREE.CylinderGeometry(0.09, 0.07, 1.5, 12), bronze, new THREE.Matrix4().compose(head.clone().addScaledVector(dir, 0.35), q, V(1, 1, 1)), 'g');
+    fixed.addGeo(new THREE.CylinderGeometry(0.115, 0.115, 0.12, 12), gold, new THREE.Matrix4().compose(head.clone().addScaledVector(dir, 1.1), q, V(1, 1, 1)), 'g');
+    fixed.addGeo(new THREE.CylinderGeometry(0.05, 0.055, 0.3, 10), gold, new THREE.Matrix4().compose(head.clone().addScaledVector(dir, -0.5), q, V(1, 1, 1)), 'g');
+    fixed.addGeo(new THREE.SphereGeometry(0.09, 10, 8), gold, mtx(head.x, head.y, head.z), 'g');
+  }
+  { const [x, z] = pol(10.5, -Math.PI / 2 + 0.2); put('Tisch_Rund', x, GY, z, 0, 0.5, 'g'); put('MD_BookOpen', x, GY + 0.57, z, 0.6, 0.3, 'g'); put('Scroll_2', x + 0.2, GY + 0.57, z + 0.25, 1, 1, 'g'); }
+  picture('sterne', 1, 0.9, 1.2, ...(() => { const [x, z] = pol(RL - 0.06, -Math.PI / 2 - 0.2); return [x, GY + 1.9, z]; })(), -(-Math.PI / 2 - 0.2) - Math.PI / 2, 'g');
+  // ---- Westen: Ruhmeshalle mit der Trophäenwand
+  signAt('Ruhmeshalle', 2.0, -(RL - 0.2), GY + 3.2, 0, Math.PI / 2, 'Erfolge und Trophäen');
+  for (const s of [-1, 1]) { const [x, z] = pol(RL - 0.1, Math.PI + s * 0.16); put(s < 0 ? 'Banner1Cloth' : 'Banner2Cloth', x, GY + 3.3, z, -(Math.PI + s * 0.16) - Math.PI / 2, 1.2, 'g', { MI_Banner: s < 0 ? 0xd0a030 : 0x7a48b0 }); const [px, pz] = pol(10.75, Math.PI + s * 0.2); put('CandleStickStand', px, GY, pz, 0, 1, 'g'); for (let i = 0; i < 4; i++) candle(px + Math.cos(i * 1.57) * 0.22, GY + 1.36, pz + Math.sin(i * 1.57) * 0.22); }
+  // ---- Osten: Bestiarium – besiegte Bosse stehen als kleine Abbilder auf Sockeln
+  signAt('Bestiarium', 2.0, RL - 0.2, GY + 3.2, 0, -Math.PI / 2, 'Besiegte Wächter');
+  const BEASTS = [{ a: -0.3, lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { a: 0, lvl: 2, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { a: 0.3, lvl: 3, file: 'assets/creatures/LavaDragon.glb', name: 'Azgoroth, der Lavadrache', s: 0.3 }];
+  for (const b of BEASTS) {
+    const [x, z] = pol(10.75, b.a); put('D_Pedestal2', x, GY - 0.02, z, 0, V(0.5, 0.36, 0.5), 'g');
+    b.fig = new MageFigure(b.s); b.fig.root.position.set(x, GY + 0.82, z); b.fig.root.rotation.y = -b.a - Math.PI / 2; b.fig.root.visible = false; group.add(b.fig.root);
+    const [sx, sz] = pol(10.22, b.a); b.plate = signAt('???', 0.8, sx, GY + 0.5, sz, -b.a - Math.PI / 2, 'noch unbesiegt'); b.shown = false;
+    const [bx, bz] = pol(RL - 0.1, b.a); put(b.lvl % 2 ? 'Banner_1' : 'Banner_2', bx, GY + 3.4, bz, -b.a - Math.PI / 2, 1, 'g', { MI_Banner: [0x4a9a4a, 0x7088a8, 0xd05a28][b.lvl - 1] });
+  }
+  // ---- Süden: Lesebalkon über dem Portal
+  nightWindow(...(() => { const [x, z] = pol(RL - 0.08, Math.PI / 2); return [x, GY + 2.3, z]; })(), Math.PI, 2.6, 3.4, 8, { chunk: 'g' });
+  for (const [a, col] of [[1.45, 0x7a2430], [1.69, 0x2a4a7a]]) { const [x, z] = pol(10.5, a); sessel(x, z, -a - Math.PI / 2, col, 'g', GY); }
+  { const [x, z] = pol(10.7, Math.PI / 2); sideTable(x, z, 'g', GY); const [px, pz] = pol(10.8, 1.3); plant(8, px, pz, 1.1, 'g', GY); const [qx, qz] = pol(10.8, 1.84); plant(3, qx, qz, 1.2, 'g', GY); }
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], { seed: 9 }) })); m.position.set(0, GY + 0.014, 10.0); m.rotation.y = Math.PI / 2; group.add(m); extra.push(m); }
+
+  // ================================================================ Flügel: Zauberladen und eigenes Zimmer (Wände, Böden, Balkendecken)
+  for (const [R, s, ch] of [[SHOP, 1, 's'], [ROOM, -1, 'r']]) {
+    const xi = s > 0 ? R.x0 : R.x1, xo = s > 0 ? R.x1 : R.x0, xr = s * RL * Math.cos(da), xa = Math.min(xi, xo), xb = Math.max(xi, xo), cx = (xa + xb) / 2;
+    const fl = new MB(), ce = new MB(), wp = new MB(), wb = new MB();
+    flatRect(fl, xa, R.z0, xb, R.z1, 0, 2.6, 1); flatRect(fl, Math.min(xr, xi) - 0.3, -DOOR, Math.max(xr, xi) + 0.3, DOOR, 0.004, 2.6, 1); flatRect(ce, xa, R.z0, xb, R.z1, R.h, 2.6, -1);
     for (const [ax, az, bx, bz] of [[xi, R.z0, xo, R.z0], [xo, R.z0, xo, R.z1], [xo, R.z1, xi, R.z1], [xi, R.z1, xi, DOOR], [xi, -DOOR, xi, R.z0]]) {
-      fixed.addGeo(flatWall(ax, az, bx, bz, 1.15, R.h, 3), plaster, I); fixed.addGeo(flatWall(ax, az, bx, bz, 0, 1.15, 2.4), brick, I);
+      const want = [cx - (ax + bx) / 2, 0, -(az + bz) / 2]; if (Math.abs(bx - ax) > 0.01) want[0] = 0; else want[2] = 0;
+      flatWall(wp, ax, az, bx, bz, 1.15, R.h, 3, want); flatWall(wb, ax, az, bx, bz, 0, 1.15, 2.4, want);
       const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.4)), ang = Math.atan2(-(bz - az), bx - ax);
-      for (let i = 0; i <= n; i++) fixed.addGeo(new THREE.BoxGeometry(0.2, R.h, 0.2), darkWood, mtx(ax + (bx - ax) * i / n, R.h / 2, az + (bz - az) * i / n));
-      fixed.addGeo(new THREE.BoxGeometry(l, 0.16, 0.12), darkWood, mtx((ax + bx) / 2, 1.15, (az + bz) / 2, ang));
+      for (let i = 0; i <= n; i++) fixed.addGeo(new THREE.BoxGeometry(0.2, R.h, 0.2), darkWood, mtx(ax + (bx - ax) * i / n, R.h / 2, az + (bz - az) * i / n), ch);
+      fixed.addGeo(new THREE.BoxGeometry(l, 0.16, 0.12), darkWood, mtx((ax + bx) / 2, 1.15, (az + bz) / 2, ang), ch);
+      fixed.addGeo(new THREE.BoxGeometry(l, 0.2, 0.16), darkWood, mtx((ax + bx) / 2, R.h - 0.1, (az + bz) / 2, ang), ch);
     }
-    fixed.addGeo(flatWall(xi, -DOOR, xi, DOOR, DOORH - 0.3, R.h, 3), plaster, I);
-    for (const z of [-DOOR, DOOR]) fixed.addGeo(flatWall(xr, z, xi, z, 0, DOORH, 2.4), brick, I);   // Laibung des Durchgangs
-    fixed.addGeo(flatRect(Math.min(xr, xi), -DOOR, Math.max(xr, xi), DOOR, DOORH, 2.4, -1), brick, I);
-    for (let x = xa + 1.6; x < xb; x += 2.3) fixed.addGeo(new THREE.BoxGeometry(0.22, 0.26, R.z1 - R.z0), darkWood, mtx(x, R.h - 0.13, 0));
+    flatWall(wp, xi, -DOOR, xi, DOOR, DOORH - 0.3, R.h, 3, [s, 0, 0]);
+    for (const z of [-DOOR, DOOR]) flatWall(wb, xr, z, xi, z, 0, DOORH, 2.4, [0, 0, -z]);   // Laibung des Durchgangs
+    flatRect(wb, Math.min(xr, xi), -DOOR, Math.max(xr, xi), DOOR, DOORH, 2.4, -1);
+    add(fl, planks, ch); add(ce, planksDark, ch); add(wp, plaster, ch); add(wb, brick, ch);
+    for (let x = xa + 1.7; x < xb; x += 2.2) fixed.addGeo(new THREE.BoxGeometry(0.24, 0.3, R.z1 - R.z0), darkWood, mtx(x, R.h - 0.15, 0), ch);
   }
-  // Laden
-  const sx = SHOP.x1;
-  put('Workbench', 15.5, 0, -0.8, Math.PI / 2); put('Workbench', 15.5, 0, 1.25, Math.PI / 2);
-  put('ShelfSmallBottles', 15.45, 0.9, -1.3, -Math.PI / 2); put('Scroll_1', 15.4, 0.9, 0.1, 0.5); put('Scroll_2', 15.6, 0.9, 0.45, 2); put('Potion_1', 15.3, 0.9, 1.0); put('Potion_2', 15.55, 0.9, 1.3); put('Potion_4', 15.35, 0.9, 1.7); put('CoinPile', 15.6, 0.9, -0.35); put('Chalice', 15.4, 0.9, 2.05); put('BookStack_1', 15.6, 0.9, 1.75, 1);
-  for (const z of [-2.8, -0.9, 1.0, 2.9]) { put('ShelfArch', sx - 0.1, 2.05, z, -Math.PI / 2, 1.15); put('SmallBottles_1', sx - 0.32, 2.2, z - 0.3, -Math.PI / 2, 1.6); put('SmallBottles_1', sx - 0.32, 2.2, z + 0.25, -Math.PI / 2, 1.6); put('BookGroupSmall_2', sx - 0.3, 1.55, z, -Math.PI / 2); }
-  shelf(sx - 0.3, 0, -3.3, -Math.PI / 2, true); shelf(sx - 0.3, 0, 3.3, -Math.PI / 2, true);
-  put('Cauldron', 10.1, 0, 3.3, 0, 0.8); put('Barrel', 10.2, 0, -3.5); put('Barrel', 11.0, 0, -3.6); put('CrateWooden', 17.6, 0, -1.6, 0.3); put('CandleStickStand', 17.9, 0, 0.2); put('D_Pedestal2', 14.9, -0.52, 3.2, 0, V(0.62, 0.3, 0.62));
-  shelf(16.7, 0, SHOP.z1 - 0.3, Math.PI, true); put('Banner_2', 17.0, 3.4, SHOP.z0 + 0.12, 0);
-  put('D_Chair', 17.4, 0, 1.6, -Math.PI / 2 - 0.4); put('Chandelier_hub', 13.2, SHOP.h + 0.1, 0.4, 0, 1.2);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; flames.push(13.2 + Math.cos(a) * 0.66, SHOP.h - 1.1, 0.4 + Math.sin(a) * 0.66); }
-  const shopCarpet = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: carpetRect('#2a3a5a', '#c9a227') })); shopCarpet.position.set(12.6, 0.012, 0.1); group.add(shopCarpet);
-  const brew = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x6aff8a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); brew.scale.setScalar(1.1); brew.position.set(10.1, 0.7, 3.3); group.add(brew);
-  // Zimmer
-  const rx = ROOM.x0;
-  put('D_Pedestal2', -17.3, -0.52, 0, 0, V(0.62, 0.3, 0.62));
-  put('Cabinet', rx + 0.35, 0, -2.6, Math.PI / 2, V(1.25, 1.9, 1.25)); put('BedTwin1', -10.3, 0, 2.95); put('NightstandShelf', -11.75, 0, 3.85, Math.PI); put('CandleStick', -11.75, 1.21, 3.85);
-  put('WeaponStand', -12.0, 0, -3.55); put('Stool', -16.4, 0, -3.6); put('BookStand', -12.5, 0, 3.5, Math.PI); put('CrateWooden', -10.1, 0, -3.6, 0.2); put('Vase_2', -17.6, 0, 3.7);
-  put('Banner_2', -16.6, 3.3, ROOM.z0 + 0.12, 0); put('Banner_1', -11.6, 3.2, ROOM.z1 - 0.12, Math.PI); put('Chandelier_hub', -13.7, ROOM.h + 0.1, 0, 0, 1.1); put('BookGroupMedium_2', -11.75, 0.62, 3.85, Math.PI);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; flames.push(-13.7 + Math.cos(a) * 0.6, ROOM.h - 1.02, Math.sin(a) * 0.6); }
-  const roomCarpet = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 5.0).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: carpetRect('#5a1a2c', '#c9a227') })); roomCarpet.position.set(-13.7, 0.012, 0); roomCarpet.rotation.y = Math.PI / 2; group.add(roomCarpet);
+
+  // ---------------- Zauberladen
+  { const sx = SHOP.x1, wx = SHOP.x0, ch = 's';
+    // Theke mit Auslage, dahinter der Händler
+    put('Workbench', CX, 0, -1.02, Math.PI / 2, 1, ch); put('Workbench', CX, 0, 1.02, Math.PI / 2, 1, ch);
+    put('ShelfSmallBottles', CX - 0.05, 0.9, -1.5, -Math.PI / 2, 1, ch); put('Scroll_1', CX - 0.1, 0.9, -0.2, 0.5, 1, ch); put('Scroll_2', CX + 0.1, 0.9, 0.2, 2, 1, ch); put('Potion_1', CX - 0.2, 0.9, 0.75, 0, 1, ch); put('Potion_2', CX + 0.05, 0.9, 1.05, 0, 1, ch); put('Potion_4', CX - 0.15, 0.9, 1.45, 0, 1, ch);
+    put('CoinPile', CX + 0.1, 0.9, -0.65, 0, 1, ch); put('Chalice', CX - 0.1, 0.9, 1.8, 0, 1, ch); put('BookStack_1', CX + 0.1, 0.9, -1.0, 1, 1, ch); put('CandleStick', CX - 0.15, 0.9, -0.55, 0, 1, ch); candle(CX - 0.2, 1.13, -0.55);
+    // Ostwand: zwei Regale, links und rechts Fenster mit Nachtblick und Vorhängen
+    shelf(sx - 0.3, 0, -0.75, -Math.PI / 2, true, ch); shelf(sx - 0.3, 0, 0.75, -Math.PI / 2, true, ch);
+    for (const z of [-3.1, 3.1]) nightWindow(sx - 0.07, 2.4, z, -Math.PI / 2, 1.7, 2.3, z > 0 ? 11 : 12, { moon: z < 0, curtain: 1.8, tint: 0x2c3c6c, chunk: ch });
+    put('D_Chair', sx - 1.1, 0, 1.7, -Math.PI / 2 - 0.4, 1, ch);
+    // Nordwand: Tafel des Zauberladens, links Fässer und Trankbord, rechts Kessel und Käfig
+    put('Barrel', wx + 0.5, 0, -4.2, 0, 1, ch); put('Barrel', wx + 1.25, 0, -4.25, 1, 1, ch); put('CrateWooden', wx + 0.5, 0.9, -4.2, 0.3, 0.6, ch);
+    put('ShelfArch', wx + 1.0, 2.3, SHOP.z0 + 0.1, 0, 1.1, ch); put('SmallBottles_1', wx + 0.8, 2.45, SHOP.z0 + 0.3, 0, 1.6, ch); put('SmallBottles_1', wx + 1.3, 2.45, SHOP.z0 + 0.3, 0, 1.6, ch); put('BookGroupSmall_3', wx + 1.0, 1.82, SHOP.z0 + 0.28, 0, 1, ch);
+    put('Cauldron', sx - 1.0, 0, -3.9, 0, 0.95, ch); put('CageSmall', sx - 2.3, 0, -4.2, 0.4, 0.8, ch);
+    put('ShelfArch', sx - 3.4, 2.3, SHOP.z0 + 0.1, 0, 1.1, ch); put('Potion_1', sx - 3.6, 2.42, SHOP.z0 + 0.28, 0, 1.3, ch); put('Potion_2', sx - 3.2, 2.42, SHOP.z0 + 0.28, 0, 1.3, ch); put('Potion_4', sx - 3.4, 1.86, SHOP.z0 + 0.28, 0, 1.3, ch);
+    put('Banner_2', sx - 2.0, 3.6, SHOP.z0 + 0.12, 0, 1, ch, { MI_Banner: 0x7a48b0 });
+    // Südwand: Skin-Tafel, Puppe auf dem Sockel, Stoffbahnen, Schrank
+    put('D_Pedestal2', DOLL[0], -0.52, DOLL[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', sx - 1.5, 0, SHOP.z1 - 0.35, Math.PI, V(1.2, 1.8, 1.2), ch); put('PegRack', sx - 3.4, 2.0, SHOP.z1 - 0.06, Math.PI, 1, ch);
+    put('Banner1Cloth', wx + 0.8, 3.9, SHOP.z1 - 0.1, Math.PI, 1.25, ch, { MI_Banner: 0xb03040 }); put('Banner2Cloth', 16.15, 3.9, SHOP.z1 - 0.1, Math.PI, 1.25, ch, { MI_Banner: 0x2f7a4a });
+    plant(8, wx + 0.45, 4.25, 1.3, ch); plant(1, sx - 0.5, 4.3, 1.4, ch);
+    picture('portrait', 5, 0.8, 1.05, wx + 0.13, 2.3, -3.3, Math.PI / 2, ch); picture('lava', 2, 1.25, 0.9, wx + 0.13, 2.3, 3.3, Math.PI / 2, ch);
+    put('Chandelier_hub', 15.6, SHOP.h + 0.1, 0, 0, 1.3, ch); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(15.6 + Math.cos(a) * 0.72, SHOP.h - 1.2, Math.sin(a) * 0.72); }
+    rug(['#2a3a5a', '#1a2238', '#c9a240', '#5a6a9a'], 3.0, 6.0, 15.2, 0, 0, 3);
+  }
+  const BREW = V(SHOP.x1 - 1.0, 0.82, -3.9);
+  const brew = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x6aff8a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); brew.scale.setScalar(1.2); brew.position.copy(BREW); group.add(brew);
+
+  // ---------------- Eigenes Zimmer
+  { const rx = ROOM.x0, ex = ROOM.x1, ch = 'r';
+    // Westwand: Spiegel mit Abbild auf dem Podest, Schrank
+    put('D_Pedestal2', FIG[0], -0.52, FIG[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', rx + 0.35, 0, -2.9, Math.PI / 2, V(1.25, 1.9, 1.25), ch); plant(8, rx + 0.5, -4.2, 1.3, ch); plant(6, rx + 0.6, 4.2, 1.0, ch);
+    // Nordwand: Stabständer-Tafel mit ausgestelltem Stab, Schreibtisch unter dem Fenster
+    put('Stool', -18.7, 0, -4.1, 0, 1, ch);
+    put('TableLarge', -14.5, 0, -4.25, 0, V(0.62, 1, 0.85), ch); put('Chair_1', -14.5, 0, -3.5, Math.PI, 1, ch); put('MD_BookOpen', -14.7, 0.81, -4.2, 0.3, 0.3, ch); put('CandleStick', -13.85, 0.81, -4.3, 0, 1, ch); candle(-13.9, 1.04, -4.3); put('Scroll_1', -14.2, 0.81, -4.05, 1, 1, ch); put('Bottle_1', -15.1, 0.81, -4.35, 0, 0.8, ch);
+    nightWindow(-14.5, 2.5, ROOM.z0 + 0.07, 0, 1.7, 2.1, 21, { moon: true, curtain: 2.0, chunk: ch });
+    put('Banner_2', -20.3, 3.5, ROOM.z0 + 0.12, 0, 1, ch, { MI_Banner: 0x3558b0 });
+    // Ostwand (nördlich der Tür): Kamin mit Sessel
+    picture('portrait', 2, 0.75, 1.0, ex - 0.13, 3.0, HEARTH[1], -Math.PI / 2, ch);
+    sessel(-13.6, -2.2, 2.05, 0x7a2430, ch); plant(4, ex - 0.35, -1.95, 1.0, ch);
+    put('CandleStickTriple_hub', ex - 0.75, 2.0, HEARTH[1] + 0.7, Math.PI / 2, 1, ch); for (const k of [-1, 0, 1]) candle(ex - 0.75, 2.52, HEARTH[1] + 0.7 + k * 0.15); put('BookGroupSmall_2', ex - 0.75, 2.0, HEARTH[1] - 0.6, Math.PI / 2, 1, ch);
+    // Südwand: Lesepult-Tafel mit Pult, Bett mit Nachttisch
+    put('BookStand', -15.0, 0, 4.0, Math.PI, 1, ch); put('BedTwin1', BED[0], 0, BED[1], 0, 1, ch); put('NightstandShelf', BED[0] - 1.35, 0, 4.4, Math.PI, 1, ch); put('CandleStick', BED[0] - 1.35, 1.21, 4.4, 0, 1, ch); candle(BED[0] - 1.4, 1.44, 4.4); put('BookGroupMedium_2', BED[0] - 1.35, 0.62, 4.4, Math.PI, 1, ch);
+    picture('wiese', 6, 1.3, 0.95, BED[0], 2.5, ROOM.z1 - 0.13, Math.PI, ch); put('Banner_1', -19.8, 3.4, ROOM.z1 - 0.12, Math.PI, 1, ch, { MI_Banner: 0xb03040 });
+    put('BookStack_2', BED[0] - 1.3, 0, 3.3, 1, 1.5, ch);
+    put('Chandelier_hub', -16.4, ROOM.h + 0.1, 0.4, 0, 1.1, ch); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(-16.4 + Math.cos(a) * 0.6, ROOM.h - 1.02, 0.4 + Math.sin(a) * 0.6); }
+    rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.2, 5.4, -16.8, 0, Math.PI / 2, 4); rug(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], 1.5, 2.4, -13.6, -2.7, 0.5, 6);
+  }
+  fireplace(HEARTH[0], HEARTH[1], -Math.PI / 2, 0.78, 'r');
   // Spiegel: goldener Rahmen mit schimmernder Fläche, davor das eigene Abbild
-  const mirror = new THREE.Group(); mirror.position.set(rx + 0.1, 0, 0); mirror.rotation.y = Math.PI / 2; group.add(mirror);
-  { const frame = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.7, 0.08), gold); frame.position.y = 1.5; mirror.add(frame);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.5), new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  const mirror = new THREE.Group(); mirror.position.set(ROOM.x0 + 0.1, 0, FIG[1]); mirror.rotation.y = Math.PI / 2; group.add(mirror);
+  { const frame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 0.08), gold); frame.position.y = 1.55; mirror.add(frame);
+    const glassM = new THREE.Mesh(new THREE.PlaneGeometry(1.58, 2.58), new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float w = sin(vU.y * 9.0 + t * 0.7) * 0.5 + sin((vU.x + vU.y) * 14.0 - t) * 0.5; vec3 c = mix(vec3(0.16,0.22,0.36), vec3(0.42,0.55,0.75), vU.y * 0.7 + w * 0.08); gl_FragColor = vec4(c, 1.0); }' }));
-    glass.position.set(0, 1.5, 0.045); mirror.add(glass); mirror.userData.glass = glass; }
+    glassM.position.set(0, 1.55, 0.045); mirror.add(glassM); mirror.userData.glass = glassM; }
 
-  fixed.build(group);
+  const chunks = fixed.build(group);
+  void chunks;
 
-  // ---------------- Licht
-  group.add(new THREE.HemisphereLight(0xffe8c8, 0x3a3048, 1.25));
-  const lights = [[0, 6.2, 0, 0xffd9a0, 16, 30], [13.4, 3.3, 0.2, 0xffcf90, 8, 13], [-13.7, 3.0, 0, 0xffcf90, 8, 13]].map(([x, y, z, c, i, d]) => { const l = new THREE.PointLight(c, i, d, 0.9); l.position.set(x, y, z); l.userData.base = i; group.add(l); return l; });
-  const sun = new THREE.DirectionalLight(0xfff0d0, 0.9); sun.position.set(0, 9, -12); group.add(sun);
+  // ================================================================ Licht: warm von innen, kühl vom Mond
+  group.add(new THREE.HemisphereLight(0xffe6c4, 0x4a4258, 1.05));
+  const lights = [[0, 7.0, 0, 0xffd9a0, 26, 44], [0, 1.5, -RL + 1.9, 0xff9a4a, 11, 15], [15.6, 3.5, 0, 0xffcf90, 9, 15], [-15.2, 3.2, -0.8, 0xffc080, 9, 15]].map(([x, y, z, c, i, d]) => { const l = new THREE.PointLight(c, i, d, 0.9); l.position.set(x, y, z); l.userData.base = i; group.add(l); return l; });
+  const moonLight = new THREE.DirectionalLight(0x9ab6ff, 0.55); moonLight.position.copy(MOON_DIR).multiplyScalar(40).add(V(0, HL, 0)); group.add(moonLight);
+  // Mondlicht fällt durch die Kuppel: zarter Lichtkegel und heller Fleck auf dem Mosaik
+  const pool = V(1.3, 0, 3.1);
+  { const top = pool.clone().addScaledVector(MOON_DIR, (HL + 4) / MOON_DIR.y), mid = pool.clone().add(top).multiplyScalar(0.5), len = top.distanceTo(pool);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.5, len, 24, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float a = (0.05 + 0.02 * sin(vU.x * 50.0 + t * 0.2)) * smoothstep(1.0, 0.55, vU.y) * smoothstep(0.0, 0.12, vU.y); gl_FragColor = vec4(vec3(0.55, 0.68, 1.0) * a, 1.0); }' }));
+    shaft.position.copy(mid); shaft.quaternion.setFromUnitVectors(UP, MOON_DIR); shaft.renderOrder = 6; group.add(shaft); mirror.userData.shaft = shaft;
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(3.0, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: GLOW, color: 0x7a9cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); spot.position.set(pool.x, 0.02, pool.z); spot.renderOrder = 4; group.add(spot); mirror.userData.spot = spot; }
+  // Kerzen, Laternen unter der Empore
+  for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02); candle(x, GY - 0.95, z); }
+  // ---- Schwebender Lichterkranz über dem Globus und wandernde Irrlichter
+  const crown = new THREE.Group(); crown.position.y = 7.3; group.add(crown);
+  { crown.add(new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.07, 6, 64).rotateX(Math.PI / 2), gold)); crown.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.045, 6, 48).rotateX(Math.PI / 2), bronze));
+    const cg = new THREE.OctahedronGeometry(0.16), cm = new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false }); const pts = [];
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); c.scale.y = 1.5; crown.add(c); pts.push(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); }
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2); c.scale.setScalar(0.7); crown.add(c); pts.push(Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2); for (const s of [0, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 4), bronze); const a2 = (i + 0.5 + (s ? 0.5 : -0.5)) / 6 * Math.PI * 2; m.position.set((Math.cos(a) * 2.2 + Math.cos(a2) * 3.1) / 2, 0, (Math.sin(a) * 2.2 + Math.sin(a2) * 3.1) / 2); m.lookAt(Math.cos(a2) * 3.1, 0, Math.sin(a2) * 3.1); m.rotateX(Math.PI / 2); crown.add(m); } }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); crown.add(new THREE.Points(pg, new THREE.PointsMaterial({ map: GLOW, color: 0xffd890, size: 1.1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
+  const WISPS = 16, wispPos = new Float32Array(WISPS * 3), wispCol = new Float32Array(WISPS * 3), wisps = [];
+  for (let i = 0; i < WISPS; i++) { wisps.push({ r: 2.5 + r() * 5.5, y: 3.2 + r() * 6.5, a: r() * 6.28, sp: (0.04 + r() * 0.07) * (r() < 0.5 ? 1 : -1), ph: r() * 6.28, bob: 0.3 + r() * 0.6 }); const c = new THREE.Color(r() < 0.7 ? 0xffd890 : 0x9ad8ff); wispCol.set([c.r, c.g, c.b], i * 3); }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(wispPos, 3).setUsage(THREE.DynamicDrawUsage)); wg.setAttribute('color', new THREE.BufferAttribute(wispCol, 3));
+  const wispPts = new THREE.Points(wg, new THREE.PointsMaterial({ map: GLOW, vertexColors: true, size: 0.75, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts);
+  // schwebende Bücher
+  const floaters = [];
+  for (let i = 0; i < 5; i++) { const b = instantiate('MD_BookOpen'); b.scale.setScalar(0.3); const f = { o: b, r: 3.6 + r() * 2.4, y: 4.4 + r() * 2.2, a: i / 5 * 6.28 + r(), sp: 0.05 + r() * 0.05, ph: r() * 6 }; group.add(b); floaters.push(f); }
+  // Kerzenflammen als Leuchtpunkte
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
-  const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffc070, size: 0.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(flameGlow);
+  const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffc070, size: 0.55, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
 
-  // ---------------- Globus
-  const globe = new THREE.Group(); globe.position.set(0, 0, 0); group.add(globe);
-  { const base = instantiate('D_Pedestal2'); base.scale.set(0.72, 0.52, 0.72); globe.add(base); }
-  const GYC = 2.62, GRAD = 1.2;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(GRAD, 40, 24), new THREE.MeshLambertMaterial({ map: globeMap(77), emissive: 0x223344, emissiveIntensity: 0.5 }));
+  // ================================================================ Globus
+  const globe = new THREE.Group(); group.add(globe);
+  { const base = instantiate('D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
+  const GYC = 2.7, GRAD = 1.28;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(GRAD, 48, 28), new THREE.MeshLambertMaterial({ map: globeMap(77), emissive: 0x223344, emissiveIntensity: 0.5 }));
   const tilt = new THREE.Group(); tilt.position.y = GYC; tilt.rotation.z = 0.41; globe.add(tilt); tilt.add(ball);
   { const m1 = new THREE.Mesh(new THREE.TorusGeometry(GRAD + 0.09, 0.035, 6, 48), gold); tilt.add(m1);
     const m2 = new THREE.Mesh(new THREE.TorusGeometry(GRAD + 0.16, 0.03, 6, 48).rotateX(Math.PI / 2), gold); m2.position.y = GYC; globe.add(m2);
     const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, GRAD * 2 + 0.5, 6), gold); tilt.add(ax);
-    for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.5, 6), gold); arm.position.set(s * (GRAD + 0.16), GYC - 0.75, 0); globe.add(arm); } }
+    for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.55, 6), gold); arm.position.set(s * (GRAD + 0.16), GYC - 0.77, 0); globe.add(arm); } }
   const markers = LEVELS.map(l => {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd870, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
     const c = Math.cos(l.lat); m.position.set(Math.cos(l.lon) * c, Math.sin(l.lat), -Math.sin(l.lon) * c).multiplyScalar(GRAD + 0.03); m.scale.setScalar(0.3); ball.add(m); return m;
@@ -309,20 +565,22 @@ export function buildHub(L, scene) {
   const globeGlow = new THREE.PointLight(0x9ad0ff, 5, 9, 1.2); globeGlow.position.set(0, GYC, 0); group.add(globeGlow);
   let selLevel = 0, spin = 0, spinTarget = null;
 
-  // ---------------- Figuren: Abbild im Spiegel und Händler
+  // ================================================================ Figuren: Abbild im Spiegel, Puppe im Skin-Laden, Händler
   let wandShow = null;
-  const figure = new MageFigure(0.9); figure.root.position.set(-17.3, 0.19, 0); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
-  const doll = new MageFigure(0.9); doll.root.position.set(14.9, 0.19, 3.2); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
-  let dollT = 0;
+  const figure = new MageFigure(0.9); figure.root.position.set(FIG[0], 0.19, FIG[1]); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
+  const doll = new MageFigure(0.9); doll.root.position.set(DOLL[0], 0.19, DOLL[1]); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
+  let dollT = 0, beastT = 0;
   const merchant = makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
-  merchant.root.position.set(17.0, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
-  const wandSpot = new THREE.Group(); wandSpot.position.set(-16.4, 1.02, -3.6); group.add(wandSpot);
+  merchant.root.position.set(SHOP.x1 - 1.6, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
+  const wandSpot = new THREE.Group(); wandSpot.position.set(-18.7, 1.02, -4.1); group.add(wandSpot);
   const wandLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.6 })); wandLight.scale.setScalar(0.5); wandSpot.add(wandLight);
+  // Bestiarium: Abbild erscheint, sobald der Boss der Ebene einmal besiegt wurde
+  const beasts = () => { for (const b of BEASTS) { const won = (profile.stats?.['lvl' + b.lvl] || 0) >= 1; if (won === b.shown) continue; b.shown = won; b.fig.root.visible = won; if (won) b.fig.set(b.file); b.plate.material.map = signTexture(won ? b.name.split(',')[0] : '???', { sub: won ? b.name.split(', ')[1] || '' : 'noch unbesiegt' }); b.plate.material.needsUpdate = true; } };
+  beasts();
 
   const tmp = V();
   return {
-    group, fog: new THREE.Fog(0x1a1420, 30, 90), background: new THREE.Color(0x100c16), stations: L.stations,
-    // Abbild im Spiegel neu einkleiden
+    group, fog: new THREE.Fog(0x14101c, 40, 120), background: new THREE.Color(0x0a0812), stations: L.stations,
     // Abbild im Spiegel und Puppe im Skin-Laden: Datei des Skins (assets/mages/...)
     setFigure(file) { figure.set(file); },
     setDoll(file) { doll.set(file); dollT = 0; },
@@ -334,14 +592,27 @@ export function buildHub(L, scene) {
       ball.rotation.y = spin;
       markers.forEach((m, i) => { const on = i === selLevel; m.material.color.set(on ? 0xffe890 : 0x8a7a5a); m.scale.setScalar(on ? 0.42 + Math.sin(t * 4) * 0.07 : 0.22); });
       globeGlow.intensity = 5 + Math.sin(t * 1.3) * 0.8;
-      for (const l of lights) l.intensity = l.userData.base * (1 + Math.sin(t * 9 + l.position.x) * 0.025 + Math.sin(t * 23 + l.position.x * 2) * 0.02);
-      flameGlow.material.size = 0.6 + Math.sin(t * 11) * 0.04;
-      mirror.userData.glass.material.uniforms.t.value = t;
+      // Feuer flackert (Kamine stärker als die Leuchter)
+      const fl = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 5.3) * 0.05;
+      lights[0].intensity = lights[0].userData.base * (1 + Math.sin(t * 7) * 0.012); lights[1].intensity = lights[1].userData.base * fl; lights[2].intensity = lights[2].userData.base * (1 + Math.sin(t * 9) * 0.02); lights[3].intensity = lights[3].userData.base * (0.9 + (fl - 1) * 0.6 + 0.1);
+      fires.forEach((f, i) => { f.update(t + i * 3.3); f.glow.material.opacity = 0.42 + (fl - 1) * 0.9; });
+      flameGlow.material.size = 0.55 + Math.sin(t * 11) * 0.035;
+      sky.update(dt, t, Math.min(2, window.devicePixelRatio || 1) * 1.2); for (const w of windows) w.uniforms.t.value = t;
+      mirror.userData.glass.material.uniforms.t.value = t; mirror.userData.shaft.material.uniforms.t.value = t; mirror.userData.spot.material.opacity = 0.27 + Math.sin(t * 0.23) * 0.05;
+      crown.rotation.y = t * 0.05; crown.position.y = 7.3 + Math.sin(t * 0.5) * 0.08;
+      for (let i = 0; i < WISPS; i++) { const w = wisps[i], a = w.a + t * w.sp; wispPos[i * 3] = Math.cos(a) * (w.r + Math.sin(t * 0.21 + w.ph) * 0.8); wispPos[i * 3 + 1] = w.y + Math.sin(t * 0.37 + w.ph) * w.bob; wispPos[i * 3 + 2] = Math.sin(a) * (w.r + Math.cos(t * 0.17 + w.ph) * 0.8); }
+      wg.attributes.position.needsUpdate = true;
+      for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       figure.update(dt); dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); } doll.update(dt); merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
+      beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) b.fig.update(dt);
       if (wandShow) { wandShow.rotation.y = t * 0.8; wandShow.position.y = 0.42 + Math.sin(t * 1.6) * 0.04; }
       brew.material.opacity = 0.5 + Math.sin(t * 3) * 0.15;
-      if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.28, rr = GRAD + 0.3 + Math.random() * 0.5; fx.emit(tmp.set(Math.cos(a) * rr, GYC + (Math.random() - 0.5) * 2, Math.sin(a) * rr), 1, 0xbfe0ff, { speed: 0.15, life: 1.6, gravity: -0.15 }); }
-      if (fx && Math.random() < dt * 4) fx.emit(tmp.set(10.1 + (Math.random() - 0.5) * 0.4, 0.7, 3.3 + (Math.random() - 0.5) * 0.4), 1, 0x6aff8a, { speed: 0.2, life: 1.4, gravity: -0.5 });
+      if (fx) {
+        if (Math.random() < dt * 6) { const a = Math.random() * 6.28, rr = GRAD + 0.3 + Math.random() * 0.5; fx.emit(tmp.set(Math.cos(a) * rr, GYC + (Math.random() - 0.5) * 2, Math.sin(a) * rr), 1, 0xbfe0ff, { speed: 0.15, life: 1.6, gravity: -0.15 }); }
+        if (Math.random() < dt * 4) fx.emit(tmp.set(BREW.x + (Math.random() - 0.5) * 0.5, 0.85, BREW.z + (Math.random() - 0.5) * 0.5), 1, 0x6aff8a, { speed: 0.2, life: 1.4, gravity: -0.5 });
+        // Funken aus den Kaminen
+        for (const f of fires) if (Math.random() < dt * 7 * f.s) fx.emit(tmp.copy(f.pos).add(V((Math.random() - 0.5) * 0.9 * f.s, (Math.random() - 0.3) * 0.4, (Math.random() - 0.5) * 0.2)), 1, Math.random() < 0.5 ? 0xff8a30 : 0xffd060, { speed: 0.35, life: 1.0, gravity: -1.2, jitter: 0.5 });
+      }
     },
   };
 }

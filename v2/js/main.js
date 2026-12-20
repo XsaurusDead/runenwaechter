@@ -60,7 +60,9 @@ if (Q < 1) renderer.xr.setFramebufferScaleFactor(Q < 0.7 ? 0.85 : 0.95);
 // Ebenen: Nummer -> { layout, world }. Gebaut wird beim ersten Betreten; Ebene 1 sofort (Hintergrund des Startmenüs).
 const WORLDS = {}, levelLoads = {};
 // Ebenen mit Zufallskarte werden für jeden Run mit einem neuen Seed gebaut (die alte Welt wird freigegeben); feste Ebenen nur einmal.
-const newSeed = () => 1 + Math.floor(Math.random() * 2147483000);
+// Jeder Run würfelt eine neue Karte. Zum Testen lässt sich der Seed festlegen: ?seed=123 (oder zur Laufzeit __g.seed = 123)
+const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0 };
+const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
   const cur = WORLDS[id], fixed = !!LEVEL_MODS[id].meta.fixed;
   if (cur && (fixed || seed == null || cur.seed === seed)) return cur;
@@ -438,7 +440,7 @@ function updateAvatars(dt) {
     a.fig.root.visible = a.orb.visible = show; if (!show) { a.x = x; a.z = z; continue; }
     const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
     a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += dy * k;
-    a.fig.root.position.set(a.x, G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
+    a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
     a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
     if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
     a.fig.update(dt, moved > 0.04);
@@ -671,4 +673,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { get layout() { return WORLDS[1].layout; }, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return WORLDS[1].layout; }, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

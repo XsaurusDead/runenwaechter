@@ -1,5 +1,5 @@
-// Ebene 1 "Offenes Grasland": feste Karte als reine Daten (ohne Grafik).
-// Simulation und Darstellung bauen beide auf diesem Layout auf. Norden ist -z.
+// Ebene 1 "Offenes Grasland": Zufallskarte als reine Daten (ohne Grafik). Gleicher Seed = gleiche Karte auf jedem Gerät.
+// Simulation und Darstellung bauen beide auf diesem Layout auf.
 import { makeRng } from './rng.js';
 import { Colliders } from './collide.js';
 
@@ -68,43 +68,89 @@ export function housePieces(type, r) {
 }
 
 // ---------------------------------------------------------------- Layout
+// Jeder Run würfelt die Karte neu: Lage von Start, Tor, Riesenlager, Weiler, Hof, Teich, Steinkreis, Hütte, Wachtürmen,
+// Ruinen und Schrein, dazu Wege, Hügel, Wälder, Gegnergruppen und Beute. Alles hängt nur am Seed.
+export const FLOOR2 = 3.14; // Höhe des Obergeschosses der Wachtürme über dem Turmboden
+
+// Turm aus Bruchstein: Wandteile (je 2 m breit), Tür an der Vorderseite (+z, rechts der Mitte)
+function towerShell(levels, door = true) {
+  const pieces = [], segs = [];
+  for (let lvl = 0; lvl < levels; lvl++) for (let s = 0; s < 4; s++) for (const k of [-1, 1]) {
+    const a = s * Math.PI / 2, wx = k * Math.cos(a) + 2 * Math.sin(a), wz = -k * Math.sin(a) + 2 * Math.cos(a);
+    const isDoor = door && lvl === 0 && s === 0 && k === 1, c = Math.cos(a), sn = Math.sin(a);
+    pieces.push({ n: isDoor ? 'WallUnevenBrickDoorRound' : (lvl * 3 + s * 2 + (k > 0 ? 1 : 0)) % 3 === 1 ? 'WallUnevenBrickWindowThinRound' : 'WallUnevenBrickStraight', x: wx, y: lvl * 3.12, z: wz, r: a });
+    if (isDoor) pieces.push({ n: 'DoorFrameRoundBrick', x: wx, y: 0, z: wz, r: a });
+    if (lvl === 0) { if (isDoor) segs.push([wx - c, wz + sn, wx - 0.66 * c, wz + 0.66 * sn], [wx + 0.66 * c, wz - 0.66 * sn, wx + c, wz - sn]); else segs.push([wx - c, wz + sn, wx + c, wz - sn]); }
+  }
+  return { pieces, segs };
+}
+
 export function makeLayout1(seed = 1337) {
   const r = makeRng(seed);
-  const L = { key: 'wiese', name: 'Offenes Grasland', R: R1, seed };
-  L.start = { x: 0, z: 96, yaw: 0 };
-  L.cross = { x: 0, z: 32 };
-  L.hamlet = { x: -40, z: 27 };
-  L.farm = { x: 47, z: 50 };
-  L.pond = { x: 34, z: 2, r: 8.5 };
-  L.grove = { x: -8, z: -22 };
-  L.camp = { x: 58, z: -56, r: 13 };
-  L.gate = { x: -24, z: -86, rot: 0 };
-  L.tower = { x: -37, z: -80 };
-  L.hut = { x: -74, z: -22 };
+  const L = { key: 'wiese', name: 'Offenes Grasland', R: R1, seed, level: 1 };
+  const pol = (a, d) => ({ x: Math.cos(a) * d, z: Math.sin(a) * d });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const rnd = (a, b) => a + r() * (b - a);
+  const pick = (list) => list[Math.floor(r() * list.length)];
+  const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);   // Drehung, bei der die lokale Vorderseite (+z) zum Ziel zeigt
+  // Lokales Koordinatensystem eines Ortes: toW (lokal -> Welt) und toL (Welt -> lokal)
+  const frame = (o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); o.toW = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; o.toL = (x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * c - dz * s, dx * s + dz * c]; }; return o; };
   L.sun = { x: -0.45, y: 0.62, z: -0.64 };
 
-  L.paths = [
-    [[0, 100], [0, 72], [-3, 52], [0, 32]],
-    [[0, 32], [-18, 31], [-34, 28], [-46, 24]],
-    [[0, 32], [18, 36], [36, 43], [47, 44]],
-    [[0, 32], [2, 14], [-4, -4], [-8, -18]],
-    [[-8, -26], [-14, -42], [-21, -60], [-24, -80]],
-    [[-6, -24], [10, -29], [30, -41], [47, -51]],
-    [[-46, 24], [-60, 8], [-69, -10], [-73, -17]],
-  ];
-  const segs = [];
-  for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) segs.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]]);
+  // ---- Orte würfeln: Start am Rand, Tor ungefähr gegenüber, das Lager des Riesen seitlich davon
+  const a0 = r() * Math.PI * 2, side = r() < 0.5 ? 1 : -1;
+  L.start = pol(a0, 96); L.start.yaw = Math.atan2(L.start.x, L.start.z);
+  const ag = a0 + Math.PI + rnd(-0.45, 0.45);
+  L.gate = frame({ ...pol(ag, 86), rot: 0 }); L.gate.rot = face(L.gate.x, L.gate.z, 0, 0); frame(L.gate);
+  const ac = ag + side * rnd(0.95, 1.3);
+  L.camp = { ...pol(ac, rnd(70, 76)), r: 13 };
+  L.cross = pol(r() * 6.283, rnd(0, 12));
+  const sites = [L.start, L.gate, L.camp, L.cross];
+  const place = (aMin, aMax, dMin, dMax, minD) => {
+    let p = null;
+    for (let i = 0; i < 80; i++) { p = pol(rnd(aMin, aMax), rnd(dMin, dMax)); const relax = i > 50 ? 0.7 : 1; if (sites.every(q => dist(q, p) > minD * relax)) break; }
+    sites.push(p); return p;
+  };
+  { const t = rnd(0.34, 0.46), o = rnd(-9, 9), nx = -Math.sin(ag), nz = Math.cos(ag); L.grove = { x: L.cross.x + (L.gate.x - L.cross.x) * t + nx * o, z: L.cross.z + (L.gate.z - L.cross.z) * t + nz * o }; sites.push(L.grove); }
+  L.hamlet = place(a0 + side * 0.8, a0 + side * 1.4, 44, 58, 28);
+  L.farm = place(a0 - side * 1.35, a0 - side * 0.75, 46, 58, 28);
+  L.hut = place(ac + Math.PI - 0.8, ac + Math.PI + 0.8, 74, 84, 24);
+
+  // ---- Wege: geschwungene Linien zwischen den Orten. Erst die Hauptwege, dann die Nebenorte abseits davon.
+  const way = (a, b, bend = 0.13) => {
+    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1, n = Math.max(2, Math.round(len / 17)), pts = [[a.x, a.z]]; let o = 0;
+    for (let i = 1; i < n; i++) { const t = i / n; o = o * 0.35 + (r() - 0.5) * len * bend; pts.push([a.x + dx * t - dz / len * o, a.z + dz * t + dx / len * o]); }
+    pts.push([b.x, b.z]); return pts;
+  };
+  const toward = (a, b, d) => { const l = dist(a, b) || 1; return { x: a.x + (b.x - a.x) / l * d, z: a.z + (b.z - a.z) / l * d }; };
+  const gateFront = (() => { const [x, z] = L.gate.toW(0, 9); return { x, z }; })();
+  const campDoor = toward(L.camp, L.grove, L.camp.r + 1.5);
+  L.paths = []; const segs = [];
+  const addPath = (p) => { L.paths.push(p); for (let i = 0; i < p.length - 1; i++) segs.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]]); };
   L.pathDist = (x, z) => {
     let best = 1e9;
     for (const [ax, az, bx, bz] of segs) {
-      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
       const d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < best) best = d;
     }
     return best;
   };
+  for (const p of [way(pol(a0, 105), L.start, 0), way(L.start, L.cross), way(L.cross, L.hamlet), way(L.cross, L.farm), way(L.cross, L.grove), way(L.grove, gateFront), way(L.grove, campDoor), way(L.hamlet, toward(L.hut, L.hamlet, 5))]) addPath(p);
+  // Nebenorte: mindestens 11 m neben jedem Hauptweg
+  const placeOff = (aMin, aMax, dMin, dMax, minD) => { let p = null; for (let i = 0; i < 120; i++) { p = pol(rnd(aMin, aMax), rnd(dMin, dMax)); const relax = i > 80 ? 0.7 : 1; if (sites.every(q => dist(q, p) > minD * relax) && L.pathDist(p.x, p.z) > 11 * relax) break; } sites.push(p); return p; };
+  L.pond = { ...placeOff(0, 6.283, 22, 62, 26), r: rnd(7.5, 9.5) };
+  L.tower = (() => { const [x, z] = L.gate.toW(-13 * side, 5); return frame({ x, z, rot: L.gate.rot + 0.5 }); })(); sites.push(L.tower);   // Turmruine neben dem Tor (Landmarke)
+  L.towers = [0, 1].map(i => { const p = i === 0 ? placeOff(ac - side * 0.9, ac - side * 0.35, 38, 60, 24) : placeOff(0, 6.283, 48, 80, 26); return frame({ id: 'wt' + i, ...p, rot: face(p.x, p.z, L.cross.x, L.cross.z) + rnd(-0.4, 0.4) }); });
+  L.ruins = [0, 1].map(i => { const p = placeOff(0, 6.283, 34, 86, 24); return frame({ id: 'ru' + i, ...p, rot: r() * 6.283 }); });
+  L.shrine = (() => { const p = placeOff(0, 6.283, 30, 72, 26); return frame({ ...p, rot: face(p.x, p.z, L.grove.x, L.grove.z) }); })();
+  // Nebenwege zu Schrein und Wachtürmen
+  addPath(way(L.grove, toward(L.shrine, L.grove, 4), 0.08));
+  for (const T of L.towers) { const near = [L.cross, L.hamlet, L.farm, L.grove, campDoor].reduce((b, p) => dist(p, T) < dist(b, T) ? p : b); const [dx, dz] = T.toW(1, 4.5); addPath(way(near, { x: dx, z: dz }, 0.08)); }
 
-  // --- Gelände
-  const raw = (x, z) => Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.038) * 1.3 + Math.sin(x * 0.11 + z * 0.07) * 0.3 + Math.cos(z * 0.09 - x * 0.03) * 0.45;
+  // ---- Gelände: Wellen mit gewürfelter Lage und ein paar Hügel und Senken
+  const ph = [r() * 6.283, r() * 6.283, r() * 6.283, r() * 6.283];
+  const hills = Array.from({ length: 6 }, () => ({ ...pol(r() * 6.283, rnd(18, 96)), h: rnd(-1.4, 3.4), w: rnd(14, 26) }));
+  const raw = (x, z) => { let h = Math.sin(x * 0.045 + ph[0]) * Math.cos(z * 0.038 + ph[1]) * 1.4 + Math.sin(x * 0.11 + z * 0.07 + ph[2]) * 0.3 + Math.cos(z * 0.09 - x * 0.03 + ph[3]) * 0.45; for (const k of hills) { const d2 = (x - k.x) ** 2 + (z - k.z) ** 2; if (d2 < k.w * k.w * 6) h += k.h * Math.exp(-d2 / (k.w * k.w)); } return h; };
   const pads = [];
   const pad = (x, z, rad) => { const p = { x, z, r: rad, h: raw(x, z) }; pads.push(p); return p; };
   L.heightAt = (x, z) => {
@@ -117,16 +163,14 @@ export function makeLayout1(seed = 1337) {
     return h;
   };
 
-  // --- Häuser
-  const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
-  const houseSpecs = [
-    { id: 'h1', type: 'A', x: -31, z: 38, to: [L.hamlet.x, L.hamlet.z] },
-    { id: 'h2', type: 'B', x: -50, z: 33, to: [L.hamlet.x, L.hamlet.z] },
-    { id: 'h3', type: 'A', x: -42, z: 14, to: [L.hamlet.x, L.hamlet.z] },
-    { id: 'h4', type: 'A', x: 50, z: 53, to: [44, 44] },
-    { id: 'h5', type: 'C', x: -77, z: -23, to: [-72, -16] },
-  ];
-  L.col = new Colliders(8, R1);
+  // ---- Häuser: drei im Weiler um den Platz, eines am Hof, die Jägerhütte im Wald
+  const houseSpecs = [];
+  { const used = [Math.atan2(L.cross.z - L.hamlet.z, L.cross.x - L.hamlet.x), Math.atan2(L.hut.z - L.hamlet.z, L.hut.x - L.hamlet.x)];
+    const adiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    ['A', 'B', 'A'].forEach((type, i) => { let a = 0; for (let t = 0; t < 60; t++) { a = r() * 6.283; if (used.every((u, j) => adiff(a, u) > (j < 2 ? 0.55 : 1.25))) break; } used.push(a); const d = rnd(11.5, 13.5); houseSpecs.push({ id: 'h' + (i + 1), type, x: L.hamlet.x + Math.cos(a) * d, z: L.hamlet.z + Math.sin(a) * d, to: [L.hamlet.x, L.hamlet.z] }); }); }
+  { const out = toward(L.farm, L.cross, -1), nx = -(out.z - L.farm.z), nz = out.x - L.farm.x; houseSpecs.push({ id: 'h4', type: 'A', x: L.farm.x + nx * 8 * side, z: L.farm.z + nz * 8 * side, to: [L.farm.x, L.farm.z] }); }
+  houseSpecs.push({ id: 'h5', type: 'C', x: L.hut.x, z: L.hut.z, to: [L.hamlet.x, L.hamlet.z] });
+  L.col = new Colliders(8, R1); L.colUp = new Colliders(8, R1);
   L.houses = []; L.chests = [];
   for (const s of houseSpecs) {
     const rot = face(s.x, s.z, s.to[0], s.to[1]);
@@ -141,99 +185,143 @@ export function makeLayout1(seed = 1337) {
     L.chests.push({ id: 'c_' + s.id, x: cx, z: cz, y: H.y + 0.03, rot: rot + c.rot, house: s.id });
     L.col.addCircle(cx, cz, 0.45, 'chest');
   }
-  pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); pad(L.camp.x, L.camp.z, L.camp.r + 1); pad(L.gate.x, L.gate.z + 6, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
+  pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); pad(L.camp.x, L.camp.z, L.camp.r + 1); pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
+  for (const T of L.towers) T.y = pad(T.x, T.z, 5).h; for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
 
-  // --- Zusätzliche feste Objekte (Name, Position, Drehung, Größe); y wird beim Bauen aus dem Gelände genommen
-  L.statics = []; L.dyn = {};
+  // ---- Feste Objekte (Name, Position, Drehung, Größe, Höhenversatz); col = Kollisionsradius
+  L.statics = []; L.inner = [];
   const S = (n, x, z, rot = 0, s = 1, dy = 0, col = 0) => { L.statics.push({ n, x, z, rot, s, dy }); if (col) L.col.addCircle(x, z, col, 'prop'); };
-  // Weiler: Brunnenplatz mit Wagen, Fässern, Zaunresten
-  S('PropWagon', L.hamlet.x + 1.5, L.hamlet.z + 2, 0.9, 1, 0, 1.2); S('Barrel', L.hamlet.x - 3, L.hamlet.z - 1, 0, 1, 0, 0.4); S('CrateWooden', L.hamlet.x - 3.6, L.hamlet.z + 0.2, 0.4, 1, 0, 0.5);
-  S('BarrelApples', L.hamlet.x - 2.4, L.hamlet.z - 2.2, 1, 1, 0, 0.4); S('StallEmpty', L.hamlet.x + 5, L.hamlet.z - 5, -0.6, 1, 0, 1.0); S('Dummy', L.hamlet.x + 8, L.hamlet.z + 6, 2.4, 1, 0, 0.4);
-  // Hof: Feldzaun, Vogelscheuche, Kisten
+  const SL = (o, n, lx, lz, rot = 0, s = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); S(n, x, z, o.rot + rot, s, dy, col); };   // in lokalen Koordinaten eines Ortes
+  // Weiler: Dorfplatz mit Marktstand, Wagen, Fässern
+  { const h = L.hamlet;
+    S('PropWagon', h.x + 1.5, h.z + 2, r() * 6, 1, 0, 1.2); S('Barrel', h.x - 3, h.z - 1, 0, 1, 0, 0.4); S('CrateWooden', h.x - 3.6, h.z + 0.2, 0.4, 1, 0, 0.5); S('BarrelApples', h.x - 2.4, h.z - 2.2, 1, 1, 0, 0.4);
+    S('StallEmpty', h.x + 4.4, h.z - 3.6, r() * 6, 1, 0, 1.0); S('StallCartEmpty', h.x - 1.5, h.z + 5.2, r() * 6, 1, 0, 1.0); S('BarrelHolder', h.x + 2.6, h.z + 5.4, 1.2, 1, 0, 0.6); S('BucketMetal', h.x - 4.2, h.z - 2.6, 0, 1.2); S('FarmCrateCarrot', h.x + 5.4, h.z + 1.2, 0.4, 1.3, 0, 0.4); S('Bench', h.x - 0.5, h.z - 4.6, r() * 0.6, 1, 0, 0.6); }
+  // Hof: Feld mit Zaun, Vogelscheuche, Kisten
   const fence = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 2.06), rot = Math.atan2(-(bz - az), bx - ax); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (r() < 0.12) continue; L.statics.push({ n: 'PropWoodenFenceSingle', x: ax + (bx - ax) * t, z: az + (bz - az) * t, rot, s: 1, dy: 0 }); } L.col.addSeg(ax, az, bx, bz, 0.12, 'fence'); };
-  L.field = { x0: 58, z0: 30, x1: 74, z1: 46 };
-  fence(57, 29, 75, 29); fence(75, 29, 75, 47); fence(75, 47, 62, 47); fence(57, 29, 57, 43);
-  S('Dummy', 66, 38, -1.2, 1.1, 0, 0.3); S('FarmCrateApple', 53.5, 47, 0.3, 1.4); S('FarmCrateEmpty', 54.6, 46.2, 1.1, 1.4); S('BucketWooden_1', 52.4, 47.6, 0, 1.2); S('PropWagon', 44, 46, -1.9, 1, 0, 1.2); S('Barrel', 53.2, 49.5, 0, 1, 0, 0.4);
+  { const c = toward(L.farm, L.cross, -17), k = Math.min(1, 92 / Math.hypot(c.x, c.z)); c.x *= k; c.z *= k;
+    L.field = { x0: c.x - 8, z0: c.z - 8, x1: c.x + 8, z1: c.z + 8 }; const f = L.field;
+    fence(f.x0 - 1, f.z0 - 1, f.x1 + 1, f.z0 - 1); fence(f.x1 + 1, f.z0 - 1, f.x1 + 1, f.z1 + 1); fence(f.x1 + 1, f.z1 + 1, f.x0 + 4, f.z1 + 1); fence(f.x0 - 1, f.z0 - 1, f.x0 - 1, f.z1 - 3);
+    S('Dummy', c.x, c.z, r() * 6, 1.1, 0, 0.3); const fh = L.houses[3], [dx, dz] = fh.toW(2.6, fh.l / 2 + 1.6), [ex, ez] = fh.toW(-2.8, fh.l / 2 + 1.2);
+    S('FarmCrateApple', dx, dz, 0.3, 1.4); S('FarmCrateEmpty', dx + 1.1, dz - 0.8, 1.1, 1.4); S('BucketWooden_1', ex, ez, 0, 1.2); S('Barrel', ex - 0.9, ez + 0.6, 0, 1, 0, 0.4); S('PropWagon', L.farm.x + 2, L.farm.z + 1.5, r() * 6, 1, 0, 1.2); S('AnvilLog', dx - 4.5, dz + 0.5, 1, 1, 0, 0.5); }
   // Steinkreis mit Altar
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; const short = i % 3 === 1; S(short ? 'ColumnRoundShort' : 'ColumnRound', L.grove.x + Math.cos(a) * 6.2, L.grove.z + Math.sin(a) * 6.2, r() * 6, 1, short ? -0.1 : -0.3, 0.45); }
-  S('FloorSquareLarge', L.grove.x, L.grove.z, 0.4, 1.5, 0.06); S('BookStand', L.grove.x, L.grove.z, Math.PI, 1, 0.08, 0.4); S('StatueStag', L.grove.x - 9.5, L.grove.z - 3, 1.2, 1, -0.1, 0.9); S('Bricks', L.grove.x + 4, L.grove.z + 2.5, 1, 1); S('Pot2Broken', L.grove.x - 3.2, L.grove.z + 3.4, 2, 1);
+  S('FloorSquareLarge', L.grove.x, L.grove.z, 0.4, 1.5, 0.06); S('BookStand', L.grove.x, L.grove.z, Math.PI, 1, 0.08, 0.4); S('StatueStag', L.grove.x - 9.5, L.grove.z - 3, 1.2, 1, -0.1, 0.9); S('Bricks', L.grove.x + 4, L.grove.z + 2.5, 1, 1); S('Pot2Broken', L.grove.x - 3.2, L.grove.z + 3.4, 2, 1); S('Candles_1', L.grove.x + 1.4, L.grove.z - 1.2, 0, 1.4, 0.08); S('Candles_2', L.grove.x - 1.5, L.grove.z + 1.1, 1, 1.4, 0.08);
   L.altar = { id: 'altar', x: L.grove.x, z: L.grove.z + 0.15 };
-  // Ork-Lager: Ruinenring mit Öffnung nach Südwesten
-  const open = Math.atan2(-51 - L.camp.z, 47 - L.camp.x);
+  // Lager des Waldriesen: Ruinenring, offen zum Weg hin
+  const open = Math.atan2(campDoor.z - L.camp.z, campDoor.x - L.camp.x);
   for (let i = 0; i < 22; i++) {
     const a = i / 22 * Math.PI * 2;
-    let da = Math.abs(((a - open + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+    const da = Math.abs(((a - open + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
     if (da < 0.5) continue;
     const x = L.camp.x + Math.cos(a) * L.camp.r, z = L.camp.z + Math.sin(a) * L.camp.r, rot = Math.PI / 2 - a;
-    const n = r() < 0.25 ? 'WallDoubleBroken' : r() < 0.5 ? 'WallBroken' : 'Wall';
+    const n = r() < 0.2 ? 'WallDoubleBroken' : r() < 0.4 ? 'WallBroken' : r() < 0.55 ? 'WallHole' : 'Wall';
     L.statics.push({ n, x, z, rot, s: 1.85, dy: -0.05 });
     L.col.addSeg(x - Math.cos(rot) * 1.85, z + Math.sin(rot) * 1.85, x + Math.cos(rot) * 1.85, z - Math.sin(rot) * 1.85, 0.3, 'wall');
   }
-  S('Banner_1', L.camp.x - 2, L.camp.z - 9, 0.5, 1.6, 4.2); S('Banner_2', L.camp.x + 7, L.camp.z - 5, -1.2, 1.6, 4.2); S('WeaponStand', L.camp.x + 6, L.camp.z + 4, -2, 1.2, 0, 0.7); S('Cauldron', L.camp.x - 5, L.camp.z + 3, 0, 1.3, 0, 0.6);
-  S('CrateWooden', L.camp.x + 8.5, L.camp.z - 1, 0.3, 1.2, 0, 0.6); S('Barrel', L.camp.x + 8.2, L.camp.z + 0.6, 0, 1.2, 0, 0.45); S('Skull', L.camp.x - 1.5, L.camp.z + 6, 1, 2); S('Skull', L.camp.x + 3, L.camp.z - 7, 2, 2.4); S('Cart', L.camp.x - 8, L.camp.z - 4, 1, 1, 0, 1.2);
-  for (const [dx, dz] of [[-2, -9], [7, -5]]) { L.statics.push({ n: '_pole', x: L.camp.x + dx, z: L.camp.z + dz, rot: 0, s: 1, dy: 0 }); L.col.addCircle(L.camp.x + dx, L.camp.z + dz, 0.2, 'prop'); }
-  L.fire = { x: L.camp.x - 1, z: L.camp.z + 1 };
-  L.col.addCircle(L.fire.x, L.fire.z, 0.9, 'fire');
-  L.bossChest = { id: 'c_boss', x: L.camp.x + 3, z: L.camp.z - 3, rot: -2.3 };
-  // Dungeon-Tor: Felswand mit gotischem Bogen, daneben die Turmruine als Landmarke
-  const G = L.gate;
-  for (let i = -4; i <= 4; i++) { if (i === 0) continue; const x = G.x + i * 4.6, z = G.z - 2.5 - Math.abs(i) * 0.7 + r() * 1.5; S(i % 2 ? 'Rock_Big_1' : 'Rock_Big_2', x, z, r() * 6, 2.0 + r() * 0.6, -0.8, 4.2); }
-  for (let i = -3; i <= 3; i++) S(i % 2 ? 'Rock_Big_2' : 'Rock_Big_1', G.x + i * 5 + 2, G.z - 8 - r() * 2, r() * 6, 2.8, -0.5, 5);
-  S('ArchGothic', G.x, G.z, 0, 1.55, 0); S('WallArchGothic', G.x, G.z - 0.9, 0, 1.6, 0.0);
-  L.col.addSeg(G.x - 2.6, G.z, G.x - 1.7, G.z, 0.5, 'wall'); L.col.addSeg(G.x + 1.7, G.z, G.x + 2.6, G.z, 0.5, 'wall');
-  L.gateDoorCol = L.col.addSeg(G.x - 1.7, G.z - 0.2, G.x + 1.7, G.z - 0.2, 0.35, 'gate');
-  L.col.addSeg(G.x - 2.2, G.z - 4.5, G.x + 2.2, G.z - 4.5, 0.6, 'wall');
-  for (let x = -2; x <= 2; x += 2) for (let z = 2; z <= 6; z += 2) S('FloorSquareLarge', G.x + x, G.z + z, 0, 1.0, 0.05);
-  S('Stairs', G.x, G.z + 8, Math.PI, 1.0, -0.75); S('ColumnRound', G.x - 3.6, G.z + 3, 0, 1.1, -0.2, 0.45); S('ColumnRound', G.x + 3.6, G.z + 3, 0, 1.1, -0.2, 0.45); S('StatueFox', G.x - 6.5, G.z + 5.5, 0.4, 1.1, -0.1, 0.8); S('StatueFox', G.x + 6.5, G.z + 5.5, -0.4, 1.1, -0.1, 0.8);
-  L.torches = [{ x: G.x - 3.6, z: G.z + 3, y: 4.6 }, { x: G.x + 3.6, z: G.z + 3, y: 4.6 }];
-  // Turmruine (3 Stockwerke Bruchstein + Dach)
-  L.towerPieces = [];
-  for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 4; s++) for (const k of [-1, 1]) {
-    const a = s * Math.PI / 2, lx = k, lz = 2;
-    const wx = lx * Math.cos(a) + lz * Math.sin(a), wz = -lx * Math.sin(a) + lz * Math.cos(a);
-    const door = lvl === 0 && s === 0 && k === 1;
-    L.towerPieces.push({ n: door ? 'WallUnevenBrickDoorRound' : (lvl + s + (k > 0 ? 1 : 0)) % 3 === 1 ? 'WallUnevenBrickWindowThinRound' : 'WallUnevenBrickStraight', x: wx, y: lvl * 3.12, z: wz, r: a });
-    if (lvl === 0 && !door) L.col.addSeg(L.tower.x + wx - Math.cos(a), L.tower.z + wz + Math.sin(a), L.tower.x + wx + Math.cos(a), L.tower.z + wz - Math.sin(a), 0.25, 'wall');
+  { const c = L.camp;
+    S('Banner_1', c.x - 2, c.z - 9, 0.5, 1.6, 4.2); S('Banner_2', c.x + 7, c.z - 5, -1.2, 1.6, 4.2); S('WeaponStand', c.x + 6, c.z + 4, -2, 1.2, 0, 0.7); S('Cauldron', c.x - 5, c.z + 3, 0, 1.3, 0, 0.6);
+    S('CrateWooden', c.x + 8.5, c.z - 1, 0.3, 1.2, 0, 0.6); S('Barrel', c.x + 8.2, c.z + 0.6, 0, 1.2, 0, 0.45); S('Skull', c.x - 1.5, c.z + 6, 1, 2); S('Skull', c.x + 3, c.z - 7, 2, 2.4); S('Cart', c.x - 8, c.z - 4, 1, 1, 0, 1.2); S('CageSmall', c.x - 6.5, c.z + 7, 0.6, 1.5, 0, 0.7); S('ChainCoil', c.x + 5, c.z + 7.5, 0, 1.5); S('Pot3Broken', c.x + 1, c.z + 8.5, 1, 1.2);
+    for (const [dx, dz] of [[-2, -9], [7, -5]]) { L.statics.push({ n: '_pole', x: c.x + dx, z: c.z + dz, rot: 0, s: 1, dy: 0 }); L.col.addCircle(c.x + dx, c.z + dz, 0.2, 'prop'); }
+    L.fire = { x: c.x - 1, z: c.z + 1 }; L.col.addCircle(L.fire.x, L.fire.z, 0.9, 'fire');
+    L.bossChest = { id: 'c_boss', x: c.x + 3, z: c.z - 3, rot: face(c.x + 3, c.z - 3, c.x, c.z) }; L.col.addCircle(L.bossChest.x, L.bossChest.z, 0.45, 'chest'); }
+  // Dungeon-Tor: Felswand mit gotischem Bogen (lokal: Vorderseite +z zeigt zur Kartenmitte)
+  const G = L.gate, GS = (n, lx, lz, rot, s, dy, col) => SL(G, n, lx, lz, rot, s, dy, col);
+  for (let i = -4; i <= 4; i++) { if (i === 0) continue; GS(i % 2 ? 'Rock_Big_1' : 'Rock_Big_2', i * 4.6, -2.5 - Math.abs(i) * 0.7 + r() * 1.5, r() * 6, 2.0 + r() * 0.6, -0.8, 4.2); }
+  for (let i = -3; i <= 3; i++) GS(i % 2 ? 'Rock_Big_2' : 'Rock_Big_1', i * 5 + 2, -8 - r() * 2, r() * 6, 2.8, -0.5, 5);
+  GS('ArchGothic', 0, 0, 0, 1.55, 0); GS('WallArchGothic', 0, -0.9, 0, 1.6, 0.0);
+  const gseg = (ax, az, bx, bz, rad, tag) => { const [x0, z0] = G.toW(ax, az), [x1, z1] = G.toW(bx, bz); return L.col.addSeg(x0, z0, x1, z1, rad, tag); };
+  gseg(-2.6, 0, -1.7, 0, 0.5, 'wall'); gseg(1.7, 0, 2.6, 0, 0.5, 'wall');
+  L.gateDoorCol = gseg(-1.7, -0.2, 1.7, -0.2, 0.35, 'gate');
+  gseg(-2.2, -4.5, 2.2, -4.5, 0.6, 'wall');
+  for (let x = -2; x <= 2; x += 2) for (let z = 2; z <= 6; z += 2) GS('FloorSquareLarge', x, z, 0, 1.0, 0.05);
+  GS('Stairs', 0, 8, Math.PI, 1.0, -0.75); GS('ColumnRound', -3.6, 3, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 3, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
+  GS('FlagWall2', -2.9, 0.5, 0, 1.4, 3.2); GS('FlagWall2', 2.9, 0.5, 0, 1.4, 3.2); GS('Candles_1', -1.4, 1.2, 0, 1.5, 0.08); GS('Candles_2', 1.5, 1.3, 0, 1.5, 0.08);
+  L.torches = [[-3.6, 3], [3.6, 3]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });
+  // Turmruine neben dem Tor (drei Stockwerke Bruchstein mit Dach, weithin sichtbar)
+  { const sh = towerShell(3, true); L.towerPieces = sh.pieces; L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });
+    for (const [ax, az, bx, bz] of sh.segs) { const [x0, z0] = L.tower.toW(ax, az), [x1, z1] = L.tower.toW(bx, bz); L.col.addSeg(x0, z0, x1, z1, 0.25, 'wall'); }
+    SL(L.tower, 'Bricks', 2.8, 3, 1, 1.2); SL(L.tower, 'Pot1Broken', -0.6, 0.4, 2, 1); SL(L.tower, 'Skull', 0.5, -0.8, 1, 1.6); }
+  // Wachtürme: begehbar, unten Lager, oben über die Leiter eine Truhe. Lokal: Tür vorn (+z) rechts, Leiter hinten links.
+  for (const T of L.towers) {
+    const sh = towerShell(2, true); T.pieces = sh.pieces; T.pieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 6.24, z: 0, r: 0, s: 0.92 });
+    for (const [ax, az, bx, bz] of sh.segs) { const [x0, z0] = T.toW(ax, az), [x1, z1] = T.toW(bx, bz); L.col.addSeg(x0, z0, x1, z1, 0.22, 'wall'); }
+    for (const [ax, az, bx, bz] of [[-2, -2, 2, -2], [2, -2, 2, 2], [2, 2, -2, 2], [-2, 2, -2, -2]]) { const [x0, z0] = T.toW(ax, az), [x1, z1] = T.toW(bx, bz); L.colUp.addSeg(x0, z0, x1, z1, 0.22, 'wall'); }
+    // Einrichtung: [Name, lx, Höhe, lz, Drehung, Größe]
+    T.furniture = [
+      ['Barrel', 1.3, 0.03, -1.35, 0, 1], ['CrateWooden', 0.3, 0.03, -1.4, 0.3, 0.9], ['NightstandShelf', -1.55, 0.03, 0.95, Math.PI / 2, 1], ['Stool', -0.8, 0.03, 0.4, 1, 1], ['Mug', -1.5, 1.24, 0.9, 0, 1], ['TorchMetal', 1.9, 2.0, -0.2, -Math.PI / 2, 1], ['Rope_2', 1.5, 0.03, 0.7, 0, 1.2], ['Whetstone', 0.9, 0.03, -0.6, 1, 1.2],
+      ['Bookcase_2', 1.66, FLOOR2, 0.3, -Math.PI / 2, 0.92], ['NightstandShelf', -1.55, FLOOR2, 1.1, Math.PI / 2, 1], ['CandleStick', -1.5, FLOOR2 + 1.21, 1.1, 0, 1], ['BookStack_1', -1.45, FLOOR2 + 0.62, 1.05, 0.5, 1], ['Stool', -0.2, FLOOR2, 1.2, 0.4, 1], ['Banner_2', 0, FLOOR2 + 2.4, -1.9, 0, 1], ['Bottle_1', 0.2, FLOOR2, -1.5, 0, 1.2], ['SmallBottle', 0.45, FLOOR2, -1.6, 0, 1.4],
+    ];
+    { const [x, z] = T.toW(1.3, -1.35); L.col.addCircle(x, z, 0.4, 'prop'); } { const [x, z] = T.toW(0.3, -1.4); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(-1.55, 0.95); L.col.addCircle(x, z, 0.35, 'prop'); }
+    { const [x0, z0] = T.toW(1.6, -0.4), [x1, z1] = T.toW(1.6, 1.0); L.colUp.addSeg(x0, z0, x1, z1, 0.25, 'prop'); }
+    const [cx, cz] = T.toW(0.9, -1.2); L.chests.push({ id: 'c_' + T.id, x: cx, z: cz, y: T.y + FLOOR2 + 0.02, rot: T.rot, tower: T.id }); L.colUp.addCircle(cx, cz, 0.45, 'chest');
+    // außen: Feuerstelle, Holz, Karren
+    SL(T, 'Cart', -4.2, 2.5, 0.7, 1, 0, 1.1); SL(T, 'CrateWooden', 3.2, 1.2, 0.2, 1, 0, 0.5); SL(T, 'Barrel', 3.1, 2.2, 0, 1, 0, 0.4); SL(T, 'WeaponStand', -3.4, -1.2, 1.4, 1, 0, 0.7);
   }
-  L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });
-  // Jägerhütte: Holzstapel
-  S('AxeBronze', L.hut.x + 4.5, L.hut.z + 3, 1, 1.2); S('CrateWooden', L.hut.x + 3.6, L.hut.z + 4.2, 0.5, 1, 0, 0.5); S('Barrel', L.hut.x - 3.4, L.hut.z + 3.6, 0, 1, 0, 0.4);
-  // Start: Wegweiser-Steine
-  S('ColumnRoundShort', L.start.x - 2.6, L.start.z - 5, 0, 1, -0.1, 0.35); S('ColumnRoundShort', L.start.x + 2.6, L.start.z - 5, 0, 1, -0.1, 0.35);
+  // Ruinen: Mauerreste um einen kleinen Hof, darin eine Truhe
+  for (const R of L.ruins) {
+    const W = (n, lx, lz, rot, s = 1.5, dy = -0.05) => { SL(R, n, lx, lz, rot, s, dy); const c = Math.cos(rot), sn = Math.sin(rot), [x0, z0] = R.toW(lx - c * s, lz + sn * s), [x1, z1] = R.toW(lx + c * s, lz - sn * s); L.col.addSeg(x0, z0, x1, z1, 0.3, 'wall'); };
+    W(pick(['Wall', 'WallHole', 'WallBroken']), -1.5, -4.5, 0); W(pick(['WallBroken', 'WallDoubleBroken']), 1.5, -4.5, 0); W(pick(['Wall', 'WallDoubleHole']), -4.5, -1.5, Math.PI / 2); W('WallBroken', 4.5, -1.5, -Math.PI / 2); W(pick(['WallHalf', 'WallBroken']), -4.5, 1.5, Math.PI / 2);
+    SL(R, 'WallArchRoundOvergrown', 0, 4.5, 0, 1.5, -0.05); SL(R, 'ColumnRound', -3, 4.5, 0, 1, -0.2, 0.45); SL(R, 'ColumnRoundShort', 3, 4.5, 0, 1, -0.1, 0.45); SL(R, 'Bricks', 2.5, 1.5, r() * 6, 1.3); SL(R, 'Brick', -1, 2.6, r() * 6, 1.5); SL(R, 'Pot3Broken', -3.2, -3.2, 1, 1.2); SL(R, 'Pot2', 3.2, -3.4, 0, 1.2, 0, 0.4);
+    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, 2, 1.8); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -0.9, -3.1, 0, 1.4, 0.06);
+    const [cx, cz] = R.toW(0, -3.2); L.chests.push({ id: 'c_' + R.id, x: cx, z: cz, rot: R.rot }); L.col.addCircle(cx, cz, 0.45, 'chest');
+  }
+  // Schrein der Waldgeister: Prüfung in zwei Wellen, danach öffnet sich die Schreintruhe
+  { const Z = L.shrine;
+    SL(Z, 'FloorSquareLarge', 0, 0, 0, 2.2, 0.05); SL(Z, 'StatueStag', 0, -4.2, Math.PI / 2 + 0.35, 0.9, -0.1, 1.0); SL(Z, 'StatueFox', -4.4, -1.2, 0.6, 1.0, -0.1, 0.8); SL(Z, 'StatueFox', 4.4, -1.2, -0.6, 1.0, -0.1, 0.8);
+    for (const [lx, lz] of [[-3, 3], [3, 3], [-3, -3], [3, -3]]) SL(Z, 'ColumnRoundShort', lx, lz, 0, 1, -0.1, 0.4);
+    SL(Z, 'Candles_1', -1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'Candles_2', 1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'FlagWall2', -3, -3, 0, 1.3, 2.4); SL(Z, 'FlagWall2', 3, -3, 0, 1.3, 2.4);
+    const [cx, cz] = Z.toW(0, -1.7); L.shrineChest = { id: 'c_schrein', x: cx, z: cz, rot: Z.rot }; L.chests.push(L.shrineChest); L.col.addCircle(cx, cz, 0.45, 'chest');
+    L.shrineLights = [[-3, 3], [3, 3], [-3, -3], [3, -3]].map(([lx, lz]) => { const [x, z] = Z.toW(lx, lz); return { x, z, y: 2.3 }; }); }
+  // Jägerhütte: Holz und Werkzeug
+  { const h = L.houses[4], [ax, az] = h.toW(3.2, 1.5), [bx, bz] = h.toW(-3.2, 2.2);
+    S('AxeBronze', ax, az, 1, 1.2); S('CrateWooden', ax + 0.8, az + 1.1, 0.5, 1, 0, 0.5); S('Barrel', bx, bz, 0, 1, 0, 0.4); S('AnvilLog', bx - 0.6, bz + 1.6, 2, 1, 0, 0.5); S('BearTrapClosed', ax + 2.2, az - 1.5, 1, 1.2); }
+  // Start: zwei Säulen am Weg
+  { const st = frame({ x: L.start.x, z: L.start.z, rot: face(L.start.x, L.start.z, L.cross.x, L.cross.z) }); SL(st, 'ColumnRoundShort', -2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'ColumnRoundShort', 2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'FlagWall2', -2.6, 5, 0, 1.2, 1.9); SL(st, 'Candles_1', 2.2, 4.2, 0, 1.4); }
 
-  // --- Laternen entlang der Wege
+  // ---- Mehrere Stockwerke in den Wachtürmen
+  // groundAt gilt für den eigenen Spieler (merkt sich, ob er gerade die Leiter hoch- oder hinuntersteigt), floorNear für Mitspieler-Figuren
+  const inTower = (T, x, z) => { const [lx, lz] = T.toL(x, z); return Math.abs(lx) < 1.82 && Math.abs(lz) < 1.82 ? [lx, lz] : null; };
+  L.groundAt = (x, z, y) => {
+    L.upper = false;
+    for (const T of L.towers) {
+      const p = inTower(T, x, z); if (!p) { T.in = false; continue; }
+      const hatch = Math.abs(p[0] + 1.28) < 0.56 && Math.abs(p[1] + 1.28) < 0.56, rel = y - T.y;
+      if (hatch) { if (!T.in) { T.in = true; T.dir = rel < 1.5 ? 1 : -1; } L.upper = rel > 1.3; return T.y + (T.dir > 0 ? FLOOR2 : 0.02); }
+      T.in = false; L.upper = rel > 1.6; return T.y + (L.upper ? FLOOR2 : 0.02);
+    }
+    return L.heightAt(x, z);
+  };
+  L.colFor = () => L.upper ? L.colUp : L.col;
+  L.floorNear = (x, z, headY) => { for (const T of L.towers) if (inTower(T, x, z)) return T.y + (headY - T.y > 3.7 ? FLOOR2 : 0.02); return L.heightAt(x, z); };
+
+  // ---- Laternen entlang der Wege
   L.lanterns = [];
   for (const p of L.paths) {
-    let acc = 8, side = 1;
+    let acc = 8, sd = 1;
     for (let i = 0; i < p.length - 1; i++) {
       const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
       let t = acc;
       while (t < len) {
-        const x = ax + ux * t - uz * 2.4 * side, z = az + uz * t + ux * 2.4 * side;
-        if (Math.hypot(x - L.hamlet.x, z - L.hamlet.z) > 4 && Math.hypot(x - L.camp.x, z - L.camp.z) > L.camp.r + 3 && Math.hypot(x - L.gate.x, z - L.gate.z) > 12) { L.lanterns.push({ x, z, rot: Math.atan2(-uz * side, ux * side) + Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); }
-        side = -side; t += 24;
+        const x = ax + ux * t - uz * 2.4 * sd, z = az + uz * t + ux * 2.4 * sd;
+        if (Math.hypot(x, z) < R1 - 6 && dist({ x, z }, L.hamlet) > 4 && dist({ x, z }, L.camp) > L.camp.r + 3 && dist({ x, z }, L.gate) > 12 && L.towers.every(T => dist({ x, z }, T) > 5) && L.pathDist(x, z) > 2) { L.lanterns.push({ x, z, rot: Math.atan2(-uz * sd, ux * sd) + Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); }
+        sd = -sd; t += 22;
       }
       acc = t - len;
     }
   }
 
-  // --- Bewuchs
+  // ---- Bewuchs
   const free = (x, z, margin) => {
     for (const p of pads) if (Math.hypot(x - p.x, z - p.z) < p.r + margin) return false;
     if (Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + margin) return false;
-    const f = L.field; if (x > f.x0 - 1 && x < f.x1 + 1 && z > f.z0 - 1 && z < f.z1 + 1) return false;
+    const f = L.field; if (x > f.x0 - 1.5 && x < f.x1 + 1.5 && z > f.z0 - 1.5 && z < f.z1 + 1.5) return false;
     return true;
   };
-  const forest = (x, z) => {
-    const d = Math.hypot(x, z);
-    let f = smooth(-44, -62, x) * smooth(60, 30, Math.abs(z + 5));           // Westwald
-    f = Math.max(f, smooth(22, 8, Math.hypot(x - 78, z + 8)) * 0.9);          // Wäldchen im Osten
-    f = Math.max(f, smooth(20, 6, Math.hypot(x - 20, z - 74)) * 0.7);         // Wäldchen im Süden
-    f = Math.max(f, smooth(18, 6, Math.hypot(x + 55, z + 62)) * 0.8);         // Nordwesten
-    f = Math.max(f, smooth(100, 112, d));                                      // Rand
-    return f;
-  };
-  L.forest = forest;
+  // Wälder: gewürfelte Flecken, der Wald um die Hütte und der dichte Rand
+  const woods = [{ x: L.hut.x, z: L.hut.z, w: 30, k: 1 }];
+  for (let i = 0; i < 9 && woods.length < 7; i++) { const p = pol(r() * 6.283, rnd(28, 94)); if ([L.hamlet, L.farm, L.camp, L.gate, L.start, L.cross].some(q => dist(q, p) < 26)) continue; woods.push({ ...p, w: rnd(15, 27), k: rnd(0.7, 1) }); }
+  const forest = (x, z) => { let f = smooth(100, 112, Math.hypot(x, z)); for (const w of woods) { const d = Math.hypot(x - w.x, z - w.z); if (d < w.w) f = Math.max(f, w.k * smooth(w.w, w.w * 0.4, d)); } return f; };
+  L.forest = forest; L.woods = woods;
   L.trees = [];
   const tg = new Map(), tkey = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
   const tryTree = (n, x, z, s, minD = 3.4) => {
@@ -241,86 +329,95 @@ export function makeLayout1(seed = 1337) {
     const t = { n, x, z, rot: r() * 6.283, s };
     L.trees.push(t);
     const k = tkey(x, z); if (!tg.has(k)) tg.set(k, []); tg.get(k).push(t);
-    if (Math.hypot(x, z) < R1 + 4) L.col.addCircle(x, z, (n.startsWith('Pine') ? 0.34 : 0.42) * s, 'tree');
+    if (Math.hypot(x, z) < R1 + 4) L.col.addCircle(x, z, (/Pine|Tall/.test(n) ? 0.36 : 0.44) * s, 'tree');
     return true;
   };
-  // Besondere Bäume
-  tryTree('CherryBlossom_1', L.grove.x + 9.5, L.grove.z + 4.5, 0.75); tryTree('CherryBlossom_1', L.grove.x - 4, L.grove.z - 10.5, 0.65);
-  tryTree('TwistedTree_1', L.gate.x + 15, L.gate.z + 12, 0.6); tryTree('TwistedTree_1', L.camp.x - 17, L.camp.z + 9, 0.55);
-  for (let i = 0; i < 16; i++) { const a = r() * 6.28, d = L.camp.r + 2.5 + r() * 9; const x = L.camp.x + Math.cos(a) * d, z = L.camp.z + Math.sin(a) * d; if (L.pathDist(x, z) > 3.5) tryTree(r() < 0.5 ? 'DeadTree_1' : 'DeadTree_3', x, z, 0.6 + r() * 0.3, 4); }
-  const MEADOW = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_5', 'Birch_1', 'Birch_4', 'CommonTree_3', 'CommonTree_5'];
-  const WOOD = ['Pine_1', 'Pine_3', 'Pine_5', 'Pine_5', 'CommonTree_3', 'CommonTree_1', 'Pine_1', 'CommonTree_5'];
-  for (let i = 0; i < 5200; i++) {
-    const a = r() * 6.283, d = Math.sqrt(r()) * 150, x = Math.cos(a) * d, z = Math.sin(a) * d;
+  // Besondere Bäume: Kirschblüten am Steinkreis und Schrein, knorrige Bäume am Tor, tote Bäume ums Lager, Riesen im Wald
+  tryTree('CherryBlossom_1', L.grove.x + 9.5, L.grove.z + 4.5, 0.75); tryTree('CherryBlossom_2', L.grove.x - 4, L.grove.z - 10.5, 0.7); { const [x, z] = L.shrine.toW(-6.5, -5); tryTree('CherryBlossom_2', x, z, 0.8); } { const [x, z] = L.shrine.toW(6.8, -4); tryTree('CherryBlossom_1', x, z, 0.7); }
+  { const [x, z] = G.toW(15 * side, 12); tryTree('TwistedTree_1', x, z, 0.6); } { const [x, z] = G.toW(-11 * side, 15); tryTree('TwistedTree_2', x, z, 0.55); } tryTree('TwistedTree_1', L.camp.x + Math.cos(open) * 19 - Math.sin(open) * 8, L.camp.z + Math.sin(open) * 19 + Math.cos(open) * 8, 0.55);
+  for (let i = 0; i < 18; i++) { const a = r() * 6.28, d = L.camp.r + 2.5 + r() * 9; const x = L.camp.x + Math.cos(a) * d, z = L.camp.z + Math.sin(a) * d; if (L.pathDist(x, z) > 3.5) tryTree(pick(['DeadTree_1', 'DeadTree_3', 'DeadTree_2']), x, z, 0.6 + r() * 0.3, 4); }
+  for (const w of woods) if (w.k > 0.8 && Math.hypot(w.x, w.z) < 96 && free(w.x + 3, w.z + 3, 3) && L.pathDist(w.x + 3, w.z + 3) > 5) tryTree(r() < 0.5 ? 'GiantPine_1' : 'GiantPine_3', w.x + 3, w.z + 3, 0.6 + r() * 0.15, 6);
+  const MEADOW = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_5', 'Birch_1', 'Birch_4', 'CommonTree_4', 'Birch_2', 'TallThick_1', 'CommonTree_3'];
+  const WOOD = ['Pine_1', 'Pine_3', 'Pine_5', 'Pine_2', 'CommonTree_3', 'Pine_4', 'Pine_1', 'CommonTree_5', 'TallThick_3', 'Pine_5'];
+  const RAND = { CommonTree_1: 1, CommonTree_3: 1, CommonTree_5: 1, Pine_1: 1, Pine_3: 1, Pine_5: 1, Birch_1: 1 };
+  for (let i = 0; i < 5600; i++) {
+    const a = r() * 6.283, d = Math.sqrt(r()) * 152, x = Math.cos(a) * d, z = Math.sin(a) * d;
     const f = forest(x, z);
-    if (r() > 0.03 + f * 0.9) continue;
-    if (d > R1 + 8 && r() < 0.55) continue;
+    if (r() > 0.035 + f * 0.9) continue;
+    if (d > R1 + 8 && r() < 0.62) continue;
     if (L.pathDist(x, z) < 3.6 || !free(x, z, 2.5) || Math.hypot(x - L.camp.x, z - L.camp.z) < L.camp.r + 12) continue;
-    if (Math.abs(x - L.gate.x) < 7 && z > L.gate.z && z < L.gate.z + 26) continue;
-    // Höchstens zwei Arten je 40-m-Gebiet (spart Zeichenaufrufe)
-    const hsh = ((Math.floor(x / 40) * 73856093) ^ (Math.floor(z / 40) * 19349663)) >>> 0;
+    { const [lx, lz] = G.toL(x, z); if (Math.abs(lx) < 7 && lz > 0 && lz < 26) continue; }
+    // Höchstens drei Arten je 56-m-Gebiet (spart Zeichenaufrufe)
+    const hsh = ((Math.floor(x / 56) * 73856093) ^ (Math.floor(z / 56) * 19349663) ^ seed) >>> 0;
     const list = f > 0.35 ? WOOD : MEADOW;
-    const n = list[(hsh + (r() < 0.6 ? 0 : 3)) % list.length];
-    tryTree(n, x, z, (d > R1 + 8 ? 1.1 : 0.75) + r() * 0.5, f > 0.35 ? 4.4 : 6);
+    let n = list[(hsh + [0, 3, 7][Math.floor(r() * r() * 3)]) % list.length];
+    // weit außerhalb der begehbaren Karte: vereinfachte Fassung (man kommt nie nah heran)
+    if (d > R1 + 16) { if (!RAND[n]) n = f > 0.35 ? 'Pine_1' : 'CommonTree_3'; n += '_rand'; }
+    tryTree(n, x, z, (d > R1 + 8 ? 1.1 : 0.75) + r() * 0.5, f > 0.35 ? 4.2 : 6);
   }
-  // Gras, Blumen, Büsche, Felsen, Pilze
+  // Gras, Blumen, Büsche, Felsen, Farne, Pilze, Kiesel
   L.grass = []; L.flowers = []; L.bushes = []; L.rocks = []; L.small = [];
-  const GR = ['Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Tall'];
-  for (let i = 0; i < 2700; i++) {
+  const GR = ['Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Wide_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wide_Tall', 'Grass_Wispy_Tall'];
+  for (let i = 0; i < 7600; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (L.pathDist(x, z) < 1.7 || !free(x, z, -0.6)) continue;
-    if (forest(x, z) > 0.5 && r() < 0.6) continue;
-    L.grass.push({ n: GR[Math.floor(r() * GR.length)], x, z, rot: r() * 6.283, s: 0.5 + r() * 0.5 });
+    if (forest(x, z) > 0.5 && r() < 0.55) continue;
+    L.grass.push({ n: GR[Math.floor(r() * r() * GR.length)], x, z, rot: r() * 6.283, s: 0.5 + r() * 0.55 });
   }
-  const FL = [['Flower_3_Single', 'Flower_3_Group'], ['Flower_1_Single', 'Flower_1_Group'], ['Flower_3_Single', 'Flower_7_Group'], ['Flower_1_Single', 'Flower_2_Group'], ['Flower_3_Single', 'Flower_4_Group']];
-  for (let i = 0; i < 70; i++) {
+  const FL = [['Flower_3_Single', 'Flower_3_Group'], ['Flower_1_Single', 'Flower_1_Group'], ['Flower_7_Single', 'Flower_7_Group'], ['Flower_2_Single', 'Flower_2_Group'], ['Flower_4_Single', 'Flower_4_Group'], ['Flower_6', 'Flower_6_2']];
+  for (let i = 0; i < 130; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * R1, cx = Math.cos(a) * d, cz = Math.sin(a) * d;
     if (forest(cx, cz) > 0.4) continue;
-    const kind = FL[Math.floor(r() * FL.length)], n = 4 + Math.floor(r() * 6);
-    for (let k = 0; k < n; k++) { const x = cx + (r() - 0.5) * 6, z = cz + (r() - 0.5) * 6; if (L.pathDist(x, z) < 1.4 || !free(x, z, 0)) continue; L.flowers.push({ n: k === 0 ? kind[1] : kind[0], x, z, rot: r() * 6.283, s: 0.4 + r() * 0.3 }); }
+    const kind = pick(FL), n = 5 + Math.floor(r() * 8);
+    for (let k = 0; k < n; k++) { const x = cx + (r() - 0.5) * 7, z = cz + (r() - 0.5) * 7; if (L.pathDist(x, z) < 1.4 || !free(x, z, 0)) continue; L.flowers.push({ n: k === 0 ? kind[1] : kind[0], x, z, rot: r() * 6.283, s: 0.4 + r() * 0.3 }); }
   }
-  for (let i = 0; i < 200; i++) {
-    if (i < 110 && i % 3 === 0) continue;
+  for (let i = 0; i < 420; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 8), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (L.pathDist(x, z) < 2.6 || !free(x, z, 1.2)) continue;
-    const f = forest(x, z);
-    if (i < 110) { const n = ['Bush_Common', 'Bush_Common_Flowers', 'Bush_Large', 'Bush_Long_1'][Math.floor(r() * 4)], s = 0.7 + r() * 0.5; L.bushes.push({ n, x, z, rot: r() * 6.283, s }); if (n === 'Bush_Large') L.col.addCircle(x, z, 0.9 * s, 'bush'); }
-    else if (i < 165) { const big = r() < 0.16; const n = big ? (r() < 0.5 ? 'Rock_Big_1' : 'Rock_Big_2') : ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'][Math.floor(r() * 3)], s = big ? 0.6 + r() * 0.4 : 0.5 + r() * 0.6; L.rocks.push({ n, x, z, rot: r() * 6.283, s }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * s, 'rock'); }
-    else if (f > 0.3) L.small.push({ n: r() < 0.5 ? 'Mushroom_Common' : 'Mushroom_RedCap', x, z, rot: r() * 6.283, s: 0.7 + r() * 0.8 });
+    const f = forest(x, z), k = i % 7;
+    if (k < 3) { const n = pick(['Bush_Common', 'Bush_Common_Flowers', 'Bush_Large', 'Bush_Long_1', 'Bush_Large_Flowers', 'Bush_Long_2', 'Bush_Common']), s = 0.7 + r() * 0.5; L.bushes.push({ n, x, z, rot: r() * 6.283, s }); if (n.startsWith('Bush_Large')) L.col.addCircle(x, z, 0.9 * s, 'bush'); }
+    else if (k < 5) { const big = r() < 0.14; const n = big ? (r() < 0.5 ? 'Rock_Big_1' : 'Rock_Big_2') : pick(['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Rock_Medium_4']), s = big ? 0.6 + r() * 0.4 : 0.5 + r() * 0.6; L.rocks.push({ n, x, z, rot: r() * 6.283, s }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * s, 'rock'); }
+    else if (f > 0.3) L.small.push({ n: pick(['Mushroom_Common', 'Mushroom_RedCap', 'Mushroom_Laetiporus', 'Mushroom_Oyster']), x, z, rot: r() * 6.283, s: 0.7 + r() * 0.8 });
+    else L.small.push({ n: pick(['Pebble_Round_2', 'Pebble_Square_1']), x, z, rot: r() * 6.283, s: 1 + r() * 1.5 });
   }
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 620; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (L.pathDist(x, z) < 1.8 || !free(x, z, 0)) continue;
     const f = forest(x, z);
-    L.small.push({ n: f > 0.3 ? (r() < 0.7 ? 'Fern_1' : 'Plant_1_Big') : ['Clover_1', 'Plant_1', 'Plant_7_Big', 'Plant_1'][Math.floor(r() * 4)], x, z, rot: r() * 6.283, s: 0.6 + r() * 0.6 });
+    L.small.push({ n: f > 0.3 ? pick(['Fern_1', 'Fern_2', 'Fern_1', 'Plant_1_Big', 'Plant_5']) : pick(['Clover_1', 'Clover_2', 'Plant_1', 'Plant_7_Big', 'Plant_2', 'Plant_3', 'Plant_6', 'Plant_1']), x, z, rot: r() * 6.283, s: 0.6 + r() * 0.6 });
   }
   // Wegsteine
   L.stones = [];
-  for (const [ax, az, bx, bz] of segs) { const len = Math.hypot(bx - ax, bz - az); for (let t = 3; t < len; t += 4 + r() * 5) { const x = ax + (bx - ax) * t / len + (r() - 0.5) * 2, z = az + (bz - az) * t / len + (r() - 0.5) * 2; L.stones.push({ n: ['RockPath_Round_Small_1', 'RockPath_Round_Small_2', 'RockPath_Square_Small_1', 'RockPath_Square_Small_2'][Math.floor(r() * 4)], x, z, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); } }
+  for (const [ax, az, bx, bz] of segs) { const len = Math.hypot(bx - ax, bz - az); for (let t = 3; t < len; t += 3 + r() * 4) { const x = ax + (bx - ax) * t / len + (r() - 0.5) * 2, z = az + (bz - az) * t / len + (r() - 0.5) * 2; L.stones.push({ n: pick(['RockPath_Round_Small_1', 'RockPath_Round_Small_2', 'RockPath_Square_Small_1', 'RockPath_Square_Small_2', 'RockPath_Round_Wide', 'RockPath_Square_Wide']), x, z, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); } }
   // Weizenfeld
   L.wheat = [];
-  for (let x = L.field.x0 + 1.5; x < L.field.x1 - 1; x += 2.0) for (let z = L.field.z0 + 1.5; z < L.field.z1 - 1; z += 2.0) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 0.5, z: z + (r() - 0.5) * 0.5, rot: r() * 6.283, s: 1.3 + r() * 0.3 });
+  for (let x = L.field.x0 + 1; x < L.field.x1; x += 1.7) for (let z = L.field.z0 + 1; z < L.field.z1; z += 1.7) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 0.5, z: z + (r() - 0.5) * 0.5, rot: r() * 6.283, s: 1.3 + r() * 0.3 });
   // Schilf am Teich
-  for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = L.pond.r - 0.6 + r() * 2.2; L.grass.push({ n: 'Grass_Common_Tall', x: L.pond.x + Math.cos(a) * d, z: L.pond.z + Math.sin(a) * d, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); }
+  for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = L.pond.r - 0.6 + r() * 2.2; L.grass.push({ n: r() < 0.5 ? 'Grass_Common_Tall' : 'Grass_Wide_Tall', x: L.pond.x + Math.cos(a) * d, z: L.pond.z + Math.sin(a) * d, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); }
   L.col.addCircle(L.pond.x, L.pond.z, L.pond.r - 2.2, 'water');
 
-  // --- Gegnergruppen (erwachen, wenn ein Spieler nahe kommt) und friedliches Wild
-  L.camps = [
-    { id: 'wolfHof', x: 66, z: 22, mobs: ['wolf', 'wolf', 'wolf'] },
-    { id: 'spinnenWald', x: -64, z: -2, mobs: ['spider', 'spider', 'spider'] },
-    { id: 'wespenHain', x: L.grove.x, z: L.grove.z, mobs: ['wasp', 'wasp', 'wasp', 'wasp'], fly: true },
-    { id: 'teich', x: 28, z: -9, mobs: ['snake', 'snake', 'spider'] },
-    { id: 'rattenWeiler', x: L.houses[1].x, z: L.houses[1].z, mobs: ['rat', 'rat', 'rat', 'rat'], r: 9, tight: 2 },
-    { id: 'rattenHuette', x: L.hut.x + 1.5, z: L.hut.z + 2, mobs: ['rat', 'rat', 'rat'], r: 9, tight: 1.5 },
-    { id: 'torweg', x: -17, z: -50, mobs: ['wolf', 'wolf', 'spider', 'spider'] },
-    { id: 'rudel', x: 28, z: -36, mobs: ['wolf', 'wolf', 'wolf', 'wolf'] },
-    { id: 'torwache', x: L.gate.x + 2, z: L.gate.z + 13, mobs: ['spider', 'spider', 'snake', 'snake'] },
-    { id: 'suedwald', x: 20, z: 72, mobs: ['spider', 'wasp', 'wasp'] },
-    { id: 'huette', x: L.hut.x + 8, z: L.hut.z + 10, mobs: ['wolf', 'spider', 'spider'] },
-  ];
+  // ---- Gegnergruppen (erwachen, wenn ein Spieler nahe kommt), Hinterhalte und friedliches Wild
+  L.camps = [];
+  const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
+  camp('hof', L.farm.x + 9, L.farm.z - 6, ['wolf', 'wolf', 'wolf']);
+  camp('hain', L.grove.x, L.grove.z, ['wasp', 'wasp', 'wasp', 'wasp'], { fly: true });
+  camp('teich', L.pond.x + L.pond.r + 4, L.pond.z - 3, ['snake', 'snake', 'spider']);
+  camp('weiler', L.houses[1].x, L.houses[1].z, ['rat', 'rat', 'rat', 'rat'], { tight: 2 });
+  camp('huette', L.hut.x + 6, L.hut.z + 6, ['rat', 'rat', 'wolf'], { tight: 2 });
+  camp('torwache', gateFront.x, gateFront.z + 0.1, ['spider', 'spider', 'snake', 'snake']);
+  L.towers.forEach((T, i) => { const [x, z] = T.toW(-1, 7); camp('turm' + i, x, z, i ? ['snake', 'snake', 'wolf'] : ['snake', 'rat', 'rat']); });
+  L.ruins.forEach((R, i) => camp('ruine' + i, R.x, R.z + 1, i ? ['spider', 'spider', 'spider'] : ['wolf', 'wolf', 'snake'], { tight: 2.5 }));
+  { const wild = [['wolf', 'wolf', 'wolf', 'wolf'], ['spider', 'spider', 'wasp'], ['wolf', 'spider', 'spider'], ['wasp', 'wasp', 'wasp'], ['snake', 'rat', 'rat', 'rat'], ['wolf', 'wolf', 'snake']]; const spots = [];
+    for (let i = 0, n = 0; i < 200 && n < 5; i++) { const p = pol(r() * 6.283, rnd(20, 92)); if (dist(p, L.start) < 40 || dist(p, L.camp) < 30 || sites.some(q => dist(q, p) < 20) || spots.some(q => dist(q, p) < 28) || !free(p.x, p.z, 3)) continue; spots.push(p); camp('wild' + n, p.x, p.z, wild[(n + Math.floor(r() * 3)) % wild.length]); n++; } }
+  // Hinterhalte: Späher und Wölfe brechen aus den Büschen am Weg hervor
+  L.ambush = [];
+  { const cand = []; L.paths.slice(2).forEach((p) => { for (let i = 1; i < p.length - 1; i++) cand.push({ x: p[i][0], z: p[i][1] }); });
+    for (let i = 0; i < 60 && L.ambush.length < 3; i++) { const c = pick(cand); if (!c || dist(c, L.start) < 45 || sites.some(q => dist(q, c) < 16) || L.ambush.some(q => dist(q, c) < 40)) continue; const n = L.ambush.length; L.ambush.push({ id: 'amb' + n, x: c.x, z: c.z, r: 7.5, mobs: n % 2 ? ['wolf', 'wolf', 'snake'] : ['snake', 'snake', 'rat', 'rat'] });
+      for (const s of [-1, 1]) { const bx = c.x + s * (3.6 + r()), bz = c.z + (r() - 0.5) * 3; if (L.pathDist(bx, bz) > 2.4) L.bushes.push({ n: 'Bush_Large', x: bx, z: bz, rot: r() * 6.283, s: 1.2 }); } } }
   L.boss = { key: 'orc', x: L.camp.x + 2, z: L.camp.z - 2, guards: ['wolf', 'wolf'] };
-  L.critters = [
-    { k: 'stag', x: -14, z: 60 }, { k: 'deer', x: -18, z: 63 }, { k: 'deer', x: 22, z: 16 }, { k: 'fox', x: 12, z: 84 }, { k: 'deer', x: -30, z: -4 }, { k: 'stag', x: 40, z: -18 }, { k: 'fox', x: -58, z: 44 }, { k: 'deer', x: 70, z: 62 }, { k: 'frog', x: L.pond.x - 7.4, z: L.pond.z + 2 }, { k: 'frog', x: L.pond.x + 4, z: L.pond.z + 7 },
-  ];
+  L.critters = [];
+  for (let i = 0, n = 0; i < 120 && n < 9; i++) { const p = pol(r() * 6.283, rnd(10, 96)); if (!free(p.x, p.z, 4) || forest(p.x, p.z) > 0.6 || dist(p, L.camp) < 30) continue; L.critters.push({ k: ['deer', 'stag', 'deer', 'fox', 'deer', 'stag', 'fox', 'deer', 'deer'][n], x: p.x, z: p.z }); n++; }
+  L.critters.push({ k: 'frog', x: L.pond.x - L.pond.r + 1.2, z: L.pond.z + 2 }, { k: 'frog', x: L.pond.x + 4, z: L.pond.z + L.pond.r - 1.5 });
+  L.sites = sites;
   return L;
 }

@@ -1,70 +1,108 @@
-// Ebene 2 – Die verlassene Kohlemine: fester Irrgarten auf einem Raster, Kollision, Platzierung von Ausbau, Gleisen, Lampen, Beute und Gegnern.
-// Aufbau: 7 × 6 Streckenkreuze im Abstand von 9,6 m. Ein Irrgarten-Algorithmus mit festem Startwert legt die Strecken,
-// dazu kommen zwei Ringschlüsse, drei eingestürzte Stummel, ein alter Teil im Osten, die Eingangshalle im Süden und die Wächterhalle im Norden.
+// Ebene 2 – Die verlassene Kohlemine: Irrgarten aus dem Seed, Kollision, Gefahren, Platzierung von Ausbau, Gleisen, Lampen, Beute und Gegnern.
+// Aufbau: 7 × 6 Streckenkreuze im Abstand von 9,6 m. Aus dem Seed entstehen Lage von Eingang und Wächterhalle, der Verlauf der Strecken,
+// Ringschlüsse, eingestürzte Stummel, der alte Teil, eine abgerissene Gleisbrücke mit Umweg, Schluchten, Fallen und alle Requisiten.
+// Gleicher Seed = gleiche Mine auf jedem Gerät: hier wird ausschließlich makeRng(seed) benutzt.
 import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
 
 export const GS = 0.8;                         // Rasterweite (m)
 const SP = 12, NX = 7, NZ = 6;                 // Knotenabstand in Rasterzellen, Zahl der Kreuze
 const X0 = -44, Z0 = -72, CW = 110, CH = 150;  // Rasterursprung und -größe
-const SEED = 49;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const PIT_FALL = 6.5;                   // so tief fällt der Spieler in eine Schlucht
+const PIT_SIM = 2.6;                           // Tiefe, mit der die Simulation rechnet (Geschosse fliegen darüber hinweg)
+export const PIT_EDGE = 0.25;                  // so weit darf man über die Kante treten, bevor man fällt
+
+function bfs(adj, from, M) { const prev = new Int16Array(M).fill(-1), d = new Int16Array(M).fill(-1), q = [from]; d[from] = 0; for (let h = 0; h < q.length; h++) for (const n of adj[q[h]]) if (d[n] < 0) { d[n] = d[q[h]] + 1; prev[n] = q[h]; q.push(n); } return { prev, d }; }
+const ekey = (a, b) => a < b ? a + ':' + b : b + ':' + a;
 
 // ---------------------------------------------------------------- Irrgarten als Graph
-export function makeMaze(seed = SEED) {
-  const r = makeRng(seed), N = NX * NZ, id = (i, j) => i + j * NX;
+// adj = begehbare Verbindungen. cut = Strecke mit abgerissener Brücke (gebaut, aber nicht begehbar), bypass = ihr Umweg.
+function tryMaze(r) {
+  const N = NX * NZ, id = (i, j) => i + j * NX;
   const adj = Array.from({ length: N }, () => new Set());
-  const S = id(3, NZ - 1), G = id(3, 0);
+  const S = id(1 + Math.floor(r() * 5), NZ - 1), G = id(1 + Math.floor(r() * 5), 0);
+  const grow = 0.5 + r() * 0.3, oldEast = r() < 0.5;
   const seen = new Uint8Array(N), stack = [S]; seen[S] = 1;
   // „Wachsender Baum“: meist vom jüngsten Kreuz weiter (lange Strecken), manchmal von einem beliebigen (Abzweige, Sackgassen)
   while (stack.length) {
-    const k = r() < 0.62 ? stack.length - 1 : Math.floor(r() * stack.length);
+    const k = r() < grow ? stack.length - 1 : Math.floor(r() * stack.length);
     const c = stack[k], ci = c % NX, cj = Math.floor(c / NX);
     const opts = DIRS.map(([dx, dz]) => [ci + dx, cj + dz]).filter(([i, j]) => i >= 0 && j >= 0 && i < NX && j < NZ && !seen[id(i, j)]);
     if (!opts.length) { stack.splice(k, 1); continue; }
     const [ni, nj] = opts[Math.floor(r() * opts.length)], n = id(ni, nj);
     adj[c].add(n); adj[n].add(c); seen[n] = 1; stack.push(n);
   }
-  const bfs = (from) => { const d = new Int16Array(N).fill(-1), prev = new Int16Array(N).fill(-1), q = [from]; d[from] = 0; for (let h = 0; h < q.length; h++) for (const n of adj[q[h]]) if (d[n] < 0) { d[n] = d[q[h]] + 1; prev[n] = q[h]; q.push(n); } return { d, prev }; };
-  const sol = () => { const { prev } = bfs(S), p = []; for (let n = G; n >= 0; n = prev[n]) p.unshift(n); return p; };
-  const path0 = sol(), onPath = new Set(path0);
+  const sol = () => { const { prev, d } = bfs(adj, S, N), p = []; if (d[G] < 0) return p; for (let n = G; n >= 0; n = prev[n]) p.unshift(n); return p; };
+  const path0 = sol();
+  if (path0.length < 11 || path0.length > 21) return null;
+  const link = (a, b) => { adj[a].add(b); adj[b].add(a); };
+  // Abgerissene Gleisbrücke: eine Strecke des richtigen Wegs ist unterbrochen, der Umweg führt über zwei Nachbarkreuze
+  let cut = null, bypass = [];
+  const cands = []; for (let k = 3; k + 4 < path0.length; k++) cands.push(k);
+  r.shuffle(cands);
+  for (const k of cands) {
+    const u = path0[k], v = path0[k + 1], ui = u % NX, uj = Math.floor(u / NX), vi = v % NX, vj = Math.floor(v / NX), horiz = uj === vj;
+    const sides = r() < 0.5 ? [1, -1] : [-1, 1];
+    for (const s of sides) {
+      const u2i = ui + (horiz ? 0 : s), u2j = uj + (horiz ? s : 0), v2i = vi + (horiz ? 0 : s), v2j = vj + (horiz ? s : 0);
+      if (u2i < 0 || u2j < 0 || u2i >= NX || u2j >= NZ || v2i < 0 || v2j < 0 || v2i >= NX || v2j >= NZ) continue;
+      const u2 = id(u2i, u2j), v2 = id(v2i, v2j);
+      if ([u2, v2].some(n => n === S || n === G || path0.includes(n))) continue;
+      cut = [u, v]; bypass = [[u, u2], [u2, v2], [v2, v]];
+      adj[u].delete(v); adj[v].delete(u); for (const [a, b] of bypass) link(a, b);
+      break;
+    }
+    if (cut) break;
+  }
+  const path = sol(), onPath = new Set(path);
+  if (path.length < 12 || path.length > 24) return null;
   // Wände zwischen Nachbarn ohne Strecke
   const walls = [];
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) for (const [dx, dz] of [[1, 0], [0, 1]]) { const ni = i + dx, nj = j + dz; if (ni < NX && nj < NZ && !adj[id(i, j)].has(id(ni, nj))) walls.push([id(i, j), id(ni, nj)]); }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) for (const [dx, dz] of [[1, 0], [0, 1]]) { const ni = i + dx, nj = j + dz; if (ni < NX && nj < NZ && !adj[id(i, j)].has(id(ni, nj)) && !(cut && ekey(id(i, j), id(ni, nj)) === ekey(cut[0], cut[1]))) walls.push([id(i, j), id(ni, nj)]); }
   r.shuffle(walls);
-  // Zwei Ringschlüsse abseits des richtigen Wegs (beide Enden sind keine Sackgassen, der Umweg ist lang)
-  const loops = [];
-  for (const [a, b] of walls) { if (loops.length >= 2) break; if ((onPath.has(a) && onPath.has(b)) || a === S || b === S || a === G || b === G) continue; const dd = bfs(a).d[b]; if (dd < 5 || dd > 11) continue; loops.push([a, b]); adj[a].add(b); adj[b].add(a); }
-  // Drei eingestürzte Stummel: sehen aus wie Abzweige, enden nach wenigen Metern im Geröll
-  const stubs = [];
-  for (const [a, b] of walls) { if (stubs.length >= 3) break; if (adj[a].has(b)) continue; const [p, q] = onPath.has(a) ? [a, b] : onPath.has(b) ? [b, a] : [null, null]; if (p == null || p === S || p === G || stubs.some(s => s[0] === p || s[0] === q || s[1] === p)) continue; stubs.push([p, q]); }
-  const path = sol();
-  const dead = []; for (let n = 0; n < N; n++) if (adj[n].size === 1 && n !== S && n !== G) dead.push(n);
+  // Ringschlüsse abseits des richtigen Wegs (der Umweg über den Ring ist lang)
+  const loops = [], nLoops = 2 + Math.floor(r() * 2);
+  for (const [a, b] of walls) { if (loops.length >= nLoops) break; if ((onPath.has(a) && onPath.has(b)) || a === S || b === S || a === G || b === G) continue; const dd = bfs(adj, a, N).d[b]; if (dd < 5 || dd > 11) continue; loops.push([a, b]); link(a, b); }
+  // Eingestürzte Stummel: sehen aus wie Abzweige, enden nach wenigen Metern im Geröll
+  const stubs = [], nStubs = 2 + Math.floor(r() * 2);
+  for (const [a, b] of walls) { if (stubs.length >= nStubs) break; if (adj[a].has(b)) continue; const [p, q] = onPath.has(a) ? [a, b] : onPath.has(b) ? [b, a] : [null, null]; if (p == null || p === S || p === G || (cut && (p === cut[0] || p === cut[1])) || stubs.some(s => s[0] === p || s[0] === q || s[1] === p)) continue; stubs.push([p, q]); }
+  // Gebaute Verbindungen je Kreuz (mit der abgerissenen Strecke) und echte Sackgassen
+  const deg = (n) => adj[n].size + (cut && (n === cut[0] || n === cut[1]) ? 1 : 0);
+  const dead = []; for (let n = 0; n < N; n++) if (deg(n) === 1 && n !== S && n !== G) dead.push(n);
+  if (dead.length < 5 || dead.length > 10) return null;
+  const final = sol(); if (final.join() !== path.join()) return null; // Ringe dürfen den richtigen Weg nicht abkürzen
   // Nächster Schritt von a nach b (für die Wegführung der Gegner). Zusatzknoten: N = Eingangshalle, N+1 = Wächterhalle
-  const M = N + 2; adj.push(new Set([S]), new Set([G])); adj[S].add(N); adj[G].add(N + 1);
+  const M = N + 2, nav = adj.map(s => new Set(s)); nav.push(new Set([S]), new Set([G])); nav[S].add(N); nav[G].add(N + 1);
   const hop = Array.from({ length: M }, () => new Int16Array(M).fill(-1));
-  for (let b = 0; b < M; b++) { const { prev } = bfs2(adj, b, M); for (let a = 0; a < M; a++) hop[a][b] = a === b ? a : prev[a]; }
-  adj[S].delete(N); adj[G].delete(N + 1); adj.length = N;
-  return { NX, NZ, N, S, G, adj, path, dead, loops, stubs, hop, id };
+  for (let b = 0; b < M; b++) { const { prev } = bfs(nav, b, M); for (let a = 0; a < M; a++) hop[a][b] = a === b ? a : prev[a]; }
+  return { NX, NZ, N, S, G, adj, path, dead, loops, stubs, hop, id, cut, bypass, oldEast, deg };
 }
-function bfs2(adj, from, M) { const prev = new Int16Array(M).fill(-1), d = new Int16Array(M).fill(-1), q = [from]; d[from] = 0; for (let h = 0; h < q.length; h++) for (const n of adj[q[h]]) if (d[n] < 0) { d[n] = d[q[h]] + 1; prev[n] = q[h]; q.push(n); } return { prev, d }; }
+export function makeMaze(seed = 49) {
+  for (let k = 0; k < 400; k++) { const m = tryMaze(makeRng(((seed >>> 0) * 2654435761 + k * 40503 + 17) >>> 0)); if (m) { m.attempt = k; return m; } }
+  throw new Error('Kein gültiger Irrgarten für Seed ' + seed);
+}
 
 // ---------------------------------------------------------------- Layout
-export function makeLayout2() {
-  const r = makeRng(SEED * 7919 + 5);
-  const maze = makeMaze();
-  const { N, S, G, adj, path, dead } = maze;
+export function makeLayout2(seed = 49) {
+  seed = (seed >>> 0) || 49;
+  const r = makeRng((seed * 7919 + 5) >>> 0);
+  const maze = makeMaze(seed);
+  const { N, S, G, adj, path, dead, cut, bypass } = maze;
   const nodeX = (n) => (n % NX - (NX - 1) / 2) * SP * GS, nodeZ = (n) => (Math.floor(n / NX) - (NZ - 1) / 2) * SP * GS;
-  const nodes = []; for (let n = 0; n < N; n++) nodes.push({ id: n, x: nodeX(n), z: nodeZ(n), old: n % NX >= 5, deg: adj[n].size });
+  const isOld = (n) => maze.oldEast ? n % NX >= 5 : n % NX <= 1;
+  const nodes = []; for (let n = 0; n < N; n++) nodes.push({ id: n, x: nodeX(n), z: nodeZ(n), old: isOld(n), deg: maze.deg(n) });
   const entry = { id: N, x: nodeX(S), z: nodeZ(S) + SP * GS + 0.4 }, arena = { id: N + 1, x: nodeX(G), z: nodeZ(G) - SP * GS - 9.2, r: 11.6 };
   nodes.push(entry, arena);
-  const onPath = new Set(path), pathEdge = new Set(); for (let i = 0; i + 1 < path.length; i++) pathEdge.add(path[i] + ':' + path[i + 1]).add(path[i + 1] + ':' + path[i]);
+  const onPath = new Set(path), pathEdge = new Set(); for (let i = 0; i + 1 < path.length; i++) pathEdge.add(ekey(path[i], path[i + 1]));
+  const byKey = new Set(bypass.map(([a, b]) => ekey(a, b))), cutKey = cut ? ekey(cut[0], cut[1]) : '';
 
-  // ---- Raster: 1 = begehbar
+  // ---- Raster: 1 = Sohle, 3 = Schlucht (offen, aber ohne Boden)
   const grid = new Uint8Array(CW * CH);
   const cx = (x) => Math.floor((x - X0) / GS + 1e-6), cz = (z) => Math.floor((z - Z0) / GS + 1e-6);
   const set = (i, j, v = 1) => { if (i > 0 && j > 0 && i < CW - 1 && j < CH - 1) grid[i + j * CW] = v; };
-  const walk = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && grid[i + j * CW] === 1;
+  const walk = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && grid[i + j * CW] !== 0;
+  const pitCell = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && grid[i + j * CW] === 3;
   const walkAt = (x, z) => walk(cx(x), cz(z));
   const rect = (i0, j0, i1, j1, v = 1) => { for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) set(i, j, v); };
   // Strecke der Breite w (Zellen) von A nach B, entlang einer Achse
@@ -73,13 +111,27 @@ export function makeLayout2() {
     if (Math.abs(ax - bx) > Math.abs(az - bz)) rect(Math.min(cx(ax), cx(bx)) - h, cz(az) - h, Math.max(cx(ax), cx(bx)) - h + w, cz(az) - h + w);
     else rect(cx(ax) - h, Math.min(cz(az), cz(bz)) - h, cx(ax) - h + w, Math.max(cz(az), cz(bz)) - h + w);
   };
+  // Strecken: rail = mit Gleis (der ursprüngliche Hauptweg samt abgerissener Brücke), main = Teil des richtigen Wegs
   const edges = [];
-  for (let a = 0; a < N; a++) for (const b of adj[a]) if (a < b) { const main = pathEdge.has(a + ':' + b), old = nodes[a].old && nodes[b].old; const w = main ? 5 : 4; edges.push({ a, b, main, old, w, loop: maze.loops.some(l => (l[0] === a && l[1] === b) || (l[0] === b && l[1] === a)) }); drift(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z, w); }
+  const addEdge = (a, b, broken) => {
+    const k = ekey(a, b), main = pathEdge.has(k), rail = broken || (main && !byKey.has(k)), old = nodes[a].old && nodes[b].old, w = rail ? 5 : 4;
+    const A = nodes[a], B = nodes[b], horiz = Math.abs(A.x - B.x) > 1, ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), h = Math.floor(w / 2);
+    // Querschnitt in Zellen und Mittellinie in Metern (ungerade Breiten liegen eine halbe Zelle versetzt)
+    const l0 = (horiz ? cz(A.z) : cx(A.x)) - h, lat = (horiz ? Z0 : X0) + (l0 + w / 2) * GS;
+    const e = { a, b, key: k, main, rail, old, w, broken: !!broken, loop: maze.loops.some(l => ekey(l[0], l[1]) === k), A, B, horiz, ux, uz, l0, lat, wM: w * GS, len: SP * GS, use: null,
+      // Punkt auf der Strecke: t Meter hinter A, q Meter seitlich der Mittellinie
+      at(t, q = 0) { return horiz ? { x: A.x + ux * t, z: lat + q } : { x: lat + q, z: A.z + uz * t }; } };
+    edges.push(e); drift(A.x, A.z, B.x, B.z, w); return e;
+  };
+  for (let a = 0; a < N; a++) for (const b of adj[a]) if (a < b) addEdge(a, b, false);
+  const cutEdge = cut ? addEdge(cut[0], cut[1], true) : null;
+  const edgeOf = (a, b) => edges.find(e => e.key === ekey(a, b));
   // Kammern: Verladestation in der Mitte des Wegs, dazu die zwei tiefsten Sackgassen
   const depth = (n) => { let d = 0, c = n, p = -1; while (!onPath.has(c)) { const nx = [...adj[c]].find(q => q !== p); if (nx == null) break; p = c; c = nx; d++; if (d > 40) break; } return d; };
-  const station = path[Math.floor(path.length * 0.5)];
-  const deep = [...dead].sort((a, b) => depth(b) - depth(a)).slice(0, 2);
-  const chambers = [{ n: station, kind: 'station', h: 5 }, { n: deep[0], kind: 'floez', h: 4 }, { n: deep[1], kind: 'lager', h: 4 }];
+  const special = new Set([S, G, ...(cut || []), ...bypass.flat()]);
+  let station = path[Math.floor(path.length * 0.5)]; for (let o = 0; o < 6 && special.has(station); o++) station = path[Math.floor(path.length * 0.5) + (o % 2 ? -1 : 1) * (1 + (o >> 1))] ?? station;
+  const deep = [...dead].filter(n => !special.has(n)).sort((a, b) => depth(b) - depth(a) || a - b).slice(0, 2);
+  const chambers = [{ n: station, kind: 'station', h: 5 }, ...(deep[0] != null ? [{ n: deep[0], kind: 'floez', h: 4 }] : []), ...(deep[1] != null ? [{ n: deep[1], kind: 'lager', h: 4 }] : [])].filter(c => !special.has(c.n) || c.kind !== 'station');
   for (const c of chambers) { const nd = nodes[c.n], i = cx(nd.x), j = cz(nd.z); rect(i - c.h, j - c.h, i + c.h, j + c.h); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) set(i + (sx < 0 ? -c.h : c.h - 1), j + (sz < 0 ? -c.h : c.h - 1), 0); nd.chamber = c.kind; nd.h = c.h; }
   // Eingestürzte Stummel
   const stubs = maze.stubs.map(([a, b]) => { const A = nodes[a], B = nodes[b], dx = Math.sign(B.x - A.x), dz = Math.sign(B.z - A.z), len = 5.6; drift(A.x, A.z, A.x + dx * len, A.z + dz * len, 4); return { x: A.x + dx * (len - 0.9), z: A.z + dz * (len - 0.9), dx, dz, a, b }; });
@@ -90,18 +142,92 @@ export function makeLayout2() {
   const pillars = [];
   for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, x = arena.x + Math.cos(a) * 6.6, z = arena.z + Math.sin(a) * 6.6; rect(cx(x) - 1, cz(z) - 1, cx(x) + 1, cz(z) + 1, 0); pillars.push({ x: X0 + cx(x) * GS, z: Z0 + cz(z) * GS }); }
   // Nischen: kleine Ausbrüche in den Stößen, damit die Strecken nicht wie mit dem Lineal gezogen wirken
-  for (let j = 2; j < CH - 2; j++) for (let i = 2; i < CW - 2; i++) { if (grid[i + j * CW] || r() > 0.05) continue; const nb = walk(i + 1, j) + walk(i - 1, j) + walk(i, j + 1) + walk(i, j - 1); if (nb === 1 && !(walk(i + 1, j + 1) && walk(i - 1, j - 1)) && !(walk(i - 1, j + 1) && walk(i + 1, j - 1))) grid[i + j * CW] = 2; }
+  for (let j = 2; j < CH - 2; j++) for (let i = 2; i < CW - 2; i++) { if (grid[i + j * CW] || r() > 0.06) continue; const nb = walk(i + 1, j) + walk(i - 1, j) + walk(i, j + 1) + walk(i, j - 1); if (nb === 1 && !(walk(i + 1, j + 1) && walk(i - 1, j - 1)) && !(walk(i - 1, j + 1) && walk(i + 1, j - 1))) grid[i + j * CW] = 2; }
   for (let k = 0; k < grid.length; k++) if (grid[k] === 2) grid[k] = 1;
-  // Teilverbruch auf dem richtigen Weg: der halbe Querschnitt liegt voll Geröll, man zwängt sich vorbei
-  const squeezes = [];
-  { const e = edges.filter(q => q.main && !nodes[q.a].chamber && !nodes[q.b].chamber)[Math.floor(path.length * 0.3)] || edges.find(q => q.main); const A = nodes[e.a], B = nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, horiz = Math.abs(A.x - B.x) > 1;
-    const i = cx(mx), j = cz(mz); if (horiz) rect(i - 2, j - 2, i + 2, j, 0); else rect(i - 2, j - 2, i, j + 2, 0);
-    squeezes.push({ x: mx + (horiz ? 0 : -1.2), z: mz + (horiz ? -1.2 : 0), rot: horiz ? 0 : Math.PI / 2 }); }
 
-  // ---- Kollision: Kanten zwischen begehbar und Fels, in Läufen zusammengefasst
-  const col = new Colliders(4, 150);
-  for (let j = 1; j < CH; j++) { let run = -1; for (let i = 0; i <= CW; i++) { const b = i < CW && walk(i, j) !== walk(i, j - 1); if (b && run < 0) run = i; if (!b && run >= 0) { col.addSeg(X0 + run * GS, Z0 + j * GS, X0 + i * GS, Z0 + j * GS, 0.12, 'fels'); run = -1; } } }
-  for (let i = 1; i < CW; i++) { let run = -1; for (let j = 0; j <= CH; j++) { const b = j < CH && walk(i, j) !== walk(i - 1, j); if (b && run < 0) run = j; if (!b && run >= 0) { col.addSeg(X0 + i * GS, Z0 + run * GS, X0 + i * GS, Z0 + j * GS, 0.12, 'fels'); run = -1; } } }
+  // ---- Gefahren verteilen: je Strecke höchstens eine, nichts in Kammern, an Eingang oder Halle
+  const plain = (e) => !e.use && !nodes[e.a].chamber && !nodes[e.b].chamber && !e.loop;
+  const idx = (e) => Math.min(path.indexOf(e.a) < 0 ? 99 : path.indexOf(e.a), path.indexOf(e.b) < 0 ? 99 : path.indexOf(e.b));
+  const mainEdges = edges.filter(e => e.main).sort((p, q) => idx(p) - idx(q));
+  const railEdges = mainEdges.filter(e => e.rail), sideEdges = edges.filter(e => !e.main && !e.broken);
+  // Strecke, die von A (näher am Eingang) nach B läuft: für Dinge, die eine Richtung brauchen
+  const fwd = (e) => { const ia = path.indexOf(e.a), ib = path.indexOf(e.b); return ia >= 0 && ib >= 0 && ib < ia ? { A: e.B, B: e.A, s: -1 } : { A: e.A, B: e.B, s: 1 }; };
+  const pits = [], plates = [], vents = [], carts = [], squeezes = [];
+  // Schlucht quer durch eine Strecke: n Zellen lang, mittig auf der Strecke
+  function addPit(e, kind, n, o = {}) {
+    e.use = kind;
+    const c = e.horiz ? cx(e.A.x + e.ux * e.len / 2) : cz(e.A.z + e.uz * e.len / 2), a0 = c - Math.floor(n / 2), a1 = a0 + n;
+    let l0 = e.l0, l1 = e.l0 + e.w;
+    const ledge = o.ledge ? (r() < 0.5 ? -1 : 1) : 0; if (ledge < 0) l0 += 1; else if (ledge > 0) l1 -= 1;      // schmaler Sims an einem Stoß bleibt stehen
+    if (e.horiz) rect(a0, l0, a1, l1, 3); else rect(l0, a0, l1, a1, 3);
+    const A0 = (e.horiz ? X0 : Z0) + a0 * GS, A1 = (e.horiz ? X0 : Z0) + a1 * GS, Q0 = (e.horiz ? Z0 : X0) + l0 * GS, Q1 = (e.horiz ? Z0 : X0) + l1 * GS;
+    const p = { id: kind + pits.length, kind, horiz: e.horiz, x0: e.horiz ? A0 : Q0, x1: e.horiz ? A1 : Q1, z0: e.horiz ? Q0 : A0, z1: e.horiz ? Q1 : A1, a0: A0, a1: A1, q0: Q0, q1: Q1, lat: e.lat, w: e.wM, open: kind !== 'boden', safe: null, ledge, edge: e, rail: e.rail, bars: [],
+      cx: e.horiz ? (A0 + A1) / 2 : (Q0 + Q1) / 2, cz: e.horiz ? (Q0 + Q1) / 2 : (A0 + A1) / 2 };
+    if (kind === 'bruecke') { const hw = 0.9; p.bridge = hw; p.safe = e.horiz ? { x0: A0 - 0.4, x1: A1 + 0.4, z0: e.lat - hw, z1: e.lat + hw } : { x0: e.lat - hw, x1: e.lat + hw, z0: A0 - 0.4, z1: A1 + 0.4 }; }
+    pits.push(p); return p;
+  }
+  if (cutEdge) addPit(cutEdge, 'bruch', 7);
+  { // Bohlenbrücke über eine Schlucht: auf dem richtigen Weg, im letzten Drittel
+    const c = railEdges.filter(plain).filter(e => idx(e) >= path.length * 0.55 && idx(e) < path.length - 2); const e = c.length ? c[Math.floor(r() * c.length)] : railEdges.filter(plain)[0];
+    if (e) addPit(e, 'bruecke', 5); }
+  { // Einbrechender Boden: morsche Bohlen über einem alten Schacht, bevorzugt im alten Teil und auf dem Weg zu einer Sackgasse
+    const c = sideEdges.filter(plain).sort((p, q) => (q.old - p.old) || ((dead.includes(q.a) || dead.includes(q.b)) - (dead.includes(p.a) || dead.includes(p.b))) || (p.a - q.a) || (p.b - q.b));
+    if (c[0]) addPit(c[0], 'boden', 4, { ledge: true }); }
+  { // Rollende Lore: längste gerade Gleisstrecke; die Lore kommt dem Spieler entgegen und zerschellt am Streckenende
+    let best = null;
+    for (let k = 1; k + 1 < path.length; k++) {
+      const e1 = edgeOf(path[k], path[k + 1]); if (!e1 || !e1.rail || !plain(e1)) continue;
+      const e2 = k + 2 < path.length ? edgeOf(path[k + 1], path[k + 2]) : null, n1 = nodes[path[k + 1]];
+      const straight = e2 && e2.rail && plain(e2) && e2.horiz === e1.horiz && !n1.chamber;
+      const score = (straight ? 2 : 1) + r() * 0.5; if (!best || score > best.score) best = { k, e1, e2: straight ? e2 : null, score };
+    }
+    if (best) {
+      const A = nodes[path[best.k]], B = nodes[path[best.k + (best.e2 ? 2 : 1)]], e = best.e1, len = best.e2 ? 2 * e.len : e.len, ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z);
+      e.use = 'lore'; if (best.e2) best.e2.use = 'lore';
+      const P = (t) => e.horiz ? { x: A.x + ux * t, z: e.lat } : { x: e.lat, z: A.z + uz * t };
+      const from = P(len - 1.6), to = P(2.6), trig = P(4.2);
+      carts.push({ id: 'lore0', x0: from.x, z0: from.z, x1: to.x, z1: to.z, len: len - 4.2, ux: -ux, uz: -uz, horiz: e.horiz, tx: trig.x, tz: trig.z, lat: e.lat, speed: best.e2 ? 6.6 : 5.2, warn: 1.15 });
+    }
+  }
+  { // Dampfaustritt im Takt: zwei auf dem Gleisweg, einer in einer Nebenstrecke
+    const pick = (list, n) => { const c = list.filter(plain); r.shuffle(c); return c.slice(0, n); };
+    for (const e of [...pick(railEdges.filter(e => idx(e) >= 1), 2), ...pick(sideEdges, 1)]) {
+      e.use = 'dampf'; const t = e.len * (0.4 + r() * 0.2), side = r() < 0.5 ? -1 : 1, p = e.at(t, 0);
+      vents.push({ id: 'dampf' + vents.length, x: p.x, z: p.z, horiz: e.horiz, side, w: e.wM, lat: e.lat, per: 3.8 + r() * 1.2, ph: r() * 4, warn: 0.75, on: 1.5,
+        x0: e.horiz ? p.x - 0.75 : e.lat - e.wM / 2, x1: e.horiz ? p.x + 0.75 : e.lat + e.wM / 2, z0: e.horiz ? e.lat - e.wM / 2 : p.z - 0.75, z1: e.horiz ? e.lat + e.wM / 2 : p.z + 0.75 });
+    }
+    // Steinschlag-Fallen mit Druckplatte: auf dem Umweg (ohne Gleis) und in Nebenstrecken
+    const by = edges.filter(e => byKey.has(e.key) && plain(e)); r.shuffle(by);
+    for (const e of [...by.slice(0, 1), ...pick(sideEdges, 2)]) {
+      e.use = 'platte'; const t = e.len * (0.42 + r() * 0.16), q = (r() - 0.5) * 0.8, p = e.at(t, q);
+      plates.push({ id: 'platte' + plates.length, x: p.x, z: p.z, r: 2.3, horiz: e.horiz });
+    }
+    // Teilverbruch auf dem richtigen Weg: der halbe Querschnitt liegt voll Geröll, man zwängt sich vorbei
+    const e = pick(mainEdges.filter(e => idx(e) >= 1), 1)[0];
+    if (e) { e.use = 'enge'; const A = e.A, B = e.B, mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, horiz = e.horiz, i = cx(mx), j = cz(mz); if (horiz) rect(i - 2, j - 2, i + 2, j, 0); else rect(i - 2, j - 2, i, j + 2, 0); squeezes.push({ x: mx + (horiz ? 0 : -1.2), z: mz + (horiz ? -1.2 : 0), rot: horiz ? 0 : Math.PI / 2 }); }
+  }
+
+  // ---- Kollision: Felskanten in Läufen zusammengefasst. col = Gegner und Geschosse (mit Sperren an den Schluchten), colP = Spieler (kann hineinfallen)
+  const col = new Colliders(4, 150), colP = new Colliders(4, 150);
+  const seg = (ax, az, bx, bz, rr, tag) => { col.addSeg(ax, az, bx, bz, rr, tag); colP.addSeg(ax, az, bx, bz, rr, tag); };
+  const circle = (x, z, rr, tag) => { const c = col.addCircle(x, z, rr, tag), d = colP.addCircle(x, z, rr, tag); return [c, d]; };
+  for (let j = 1; j < CH; j++) { let run = -1; for (let i = 0; i <= CW; i++) { const b = i < CW && walk(i, j) !== walk(i, j - 1); if (b && run < 0) run = i; if (!b && run >= 0) { seg(X0 + run * GS, Z0 + j * GS, X0 + i * GS, Z0 + j * GS, 0.12, 'fels'); run = -1; } } }
+  for (let i = 1; i < CW; i++) { let run = -1; for (let j = 0; j <= CH; j++) { const b = j < CH && walk(i, j) !== walk(i - 1, j); if (b && run < 0) run = j; if (!b && run >= 0) { seg(X0 + i * GS, Z0 + run * GS, X0 + i * GS, Z0 + j * GS, 0.12, 'fels'); run = -1; } } }
+  // Sperren für Gegner: 0,3 m innerhalb der Schlucht, an Brücken bleibt eine Gasse frei
+  for (const p of pits) {
+    const d = 0.3, bar = (a0, q0, a1, q1) => { const c = p.horiz ? col.addSeg(a0, q0, a1, q1, 0.12, 'schlucht') : col.addSeg(q0, a0, q1, a1, 0.12, 'schlucht'); c.off = !p.open; p.bars.push(c); };
+    const ch = p.bridge ? p.bridge + 0.34 : 0;
+    for (const a of [p.a0 + d, p.a1 - d]) { if (ch) { bar(a, p.q0, a, p.lat - ch); bar(a, p.lat + ch, a, p.q1); } else bar(a, p.q0, a, p.q1); }
+    if (ch) for (const s of [-1, 1]) bar(p.a0 + d, p.lat + s * ch, p.a1 - d, p.lat + s * ch);
+    if (p.ledge) { const q = p.ledge < 0 ? p.q0 + d : p.q1 - d; bar(p.a0 + d, q, p.a1 - d, q); }
+  }
+  // Höhe: die Simulation rechnet mit flachen Gruben (Geschosse fliegen darüber), der Spieler fällt tief
+  const pitAt = (x, z, m = 0) => { for (const p of pits) if (p.open && x > p.x0 + m && x < p.x1 - m && z > p.z0 + m && z < p.z1 - m && !(p.safe && x > p.safe.x0 && x < p.safe.x1 && z > p.safe.z0 && z < p.safe.z1)) return p; return null; };
+  const heightAt = (x, z) => pitAt(x, z) ? -PIT_SIM : 0;
+  const groundAt = (x, z) => pitAt(x, z, PIT_EDGE) ? -PIT_FALL : 0;
+  const setPit = (id, open) => { const p = pits.find(q => q.id === id); if (!p) return null; p.open = open; for (const c of p.bars) c.off = !open; return p; };
+  // Ausgangszustand der Fallen (neuer Run auf derselben Karte)
+  const resetHazards = () => { for (const p of pits) setPit(p.id, p.kind !== 'boden'); for (const c of carts) for (const k of c.stop) k.off = true; };
 
   // ---- Firsthöhe: Strecken 3,2 m, Kammern höher, die Wächterhalle wölbt sich bis 9 m
   const ceilAt = (x, z) => {
@@ -109,81 +235,128 @@ export function makeLayout2() {
     for (const c of chambers) { const nd = nodes[c.n], d = Math.max(Math.abs(x - nd.x), Math.abs(z - nd.z)); if (d < c.h * GS + 0.5) h = Math.max(h, 3.15 + 1.5 * Math.min(1, (c.h * GS + 0.5 - d) / 2)); }
     const da = Math.hypot(x - arena.x, z - arena.z); if (da < arena.r + 1) h = Math.max(h, 3.15 + 6.2 * Math.max(0, Math.cos(Math.min(1, da / (arena.r + 1)) * Math.PI / 2)));
     const de = Math.max(Math.abs(x - entry.x), Math.abs(z - entry.z - 0.8)); if (de < 4.2) h = Math.max(h, 3.15 + 1.2 * Math.min(1, (4.2 - de) / 1.5));
+    for (const p of pits) { const d = Math.max(Math.abs(x - p.cx) - (p.x1 - p.x0) / 2, Math.abs(z - p.cz) - (p.z1 - p.z0) / 2); if (d < 1.6) h = Math.max(h, 3.15 + 1.1 * Math.min(1, (1.6 - d) / 1.6)); }
     return h;
   };
 
   // ---- Ausstattung
-  const frames = [], rails = [], props = [], lamps = [], webs = [], signs = [], planks = [], seams = [];
-  const prop = (n, x, z, rot = 0, s = 1, y = 0, solid = 0) => { props.push({ n, x, y, z, rot, s }); if (solid) col.addCircle(x, z, solid, 'ding'); };
+  const frames = [], rails = [], props = [], lamps = [], webs = [], signs = [], planks = [], seams = [], decals = [];
+  const prop = (n, x, z, rot = 0, s = 1, y = 0, solid = 0) => { props.push({ n, x, y, z, rot, s }); if (solid) circle(x, z, solid, 'ding'); };
   const lamp = (x, z, y, green, k = 1) => lamps.push({ x, y, z, c: green ? [0.35, 1.0, 0.62] : [0.5, 0.86, 1.0], k, green });
+  const glowAt = (x, y, z, c, k, R = 5) => lamps.push({ x, y, z, c, k, R, soft: 2.2, hidden: true });
+  // Abschnitte einer Strecke, die frei bleiben müssen (Schlucht, Falle, Dampf): [von, bis] in Metern hinter A
+  const keepOut = (e) => { const out = []; const T = (x, z) => e.horiz ? (x - e.A.x) * e.ux : (z - e.A.z) * e.uz;
+    for (const p of pits) if (p.edge === e) { const a = T(p.horiz ? p.a0 : p.cx, p.horiz ? p.cz : p.a0), b = T(p.horiz ? p.a1 : p.cx, p.horiz ? p.cz : p.a1); out.push([Math.min(a, b) - 0.9, Math.max(a, b) + 0.9, p]); }
+    for (const v of vents) { const t = T(v.x, v.z); if (Math.abs((e.horiz ? v.z : v.x) - e.lat) < 0.5 && t > 0 && t < e.len) out.push([t - 1.0, t + 1.0]); }
+    for (const q of plates) { const t = T(q.x, q.z); if (Math.abs((e.horiz ? q.z : q.x) - e.lat) < 1.2 && t > 0 && t < e.len) out.push([t - 1.2, t + 1.2]); }
+    return out; };
   for (const e of edges) {
-    const A = nodes[e.a], B = nodes[e.b], horiz = Math.abs(A.x - B.x) > 1, len = SP * GS, ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z);
-    const off = (e.w % 2 ? GS / 2 : 0), ox = horiz ? 0 : off, oz = horiz ? off : 0;      // Mitte der Strecke (ungerade Breiten liegen eine halbe Zelle versetzt)
-    const wM = e.w * GS, rot = horiz ? Math.PI / 2 : 0;
+    const { A, B, horiz, ux, uz, len, wM } = e, rot = horiz ? Math.PI / 2 : 0, ko = keepOut(e), free = (t, m = 0) => !ko.some(([a, b]) => t > a - m && t < b + m);
+    const pit = ko.find(k => k[2])?.[2];
+    const wallRot = (s) => horiz ? (s > 0 ? 0 : Math.PI) : (s > 0 ? Math.PI / 2 : -Math.PI / 2); // Rücken des Bausteins an den Stoß auf Seite s
     // Türstöcke alle 2,4 m, im alten Teil morsch, schief oder gebrochen
     for (let t = 2.4; t < len - 1.2; t += 2.4) {
-      const x = A.x + ux * t + ox, z = A.z + uz * t + oz;
-      if (!walkAt(x, z)) continue;
+      const { x, z } = e.at(t);
+      if (!walkAt(x, z) || !free(t)) continue;
       const kind = e.old ? (r() < 0.22 ? 'bruch' : 'alt') : r() < 0.06 ? 'alt' : 'neu';
       frames.push({ x, z, rot, w: wM, kind, tilt: e.old ? (r() - 0.5) * 0.14 : (r() - 0.5) * 0.03 });
-      if (kind !== 'bruch' && r() < (e.old ? 0.35 : 0.75)) planks.push({ x: x + ux * 1.2, z: z + uz * 1.2, rot, w: wM, old: e.old });
+      if (kind !== 'bruch' && free(t + 1.2, 0.3) && r() < (e.old ? 0.35 : 0.75)) planks.push({ x: x + ux * 1.2, z: z + uz * 1.2, rot, w: wM, old: e.old });
       if (e.old && r() < 0.55) webs.push({ x, z, rot, w: wM, side: r() < 0.5 ? -1 : 1 });
     }
     // Lampen: am richtigen Weg bläulich-weiß und dichter, in Nebenstrecken spärlich, im alten Teil grün
-    const spots = e.main ? [0.3, 0.7] : e.old ? (r() < 0.6 ? [0.5] : []) : r() < 0.75 ? [0.5] : [];
-    for (const t of spots) { const x = A.x + ux * len * t + ox, z = A.z + uz * len * t + oz; lamp(x, z, 2.55, e.old || (!e.main && r() < 0.5), e.main ? 1 : 0.8); }
-    // Gleis auf dem richtigen Weg
-    if (e.main) for (let t = 1.2; t < len; t += 2.4) { const x = A.x + ux * t + ox, z = A.z + uz * t + oz; if (Math.hypot(x - A.x, z - A.z) > 1.5 && Math.hypot(x - B.x, z - B.z) > 1.5) rails.push({ x, z, rot }); }
+    const spots = e.main || e.rail ? [0.3, 0.7] : e.old ? (r() < 0.6 ? [0.5] : []) : r() < 0.75 ? [0.5] : [];
+    for (const f of spots) { let t = len * f; if (!free(t)) t = t < len / 2 ? Math.max(1.2, (ko[0]?.[0] ?? t) - 0.6) : Math.min(len - 1.2, (ko[0]?.[1] ?? t) + 0.6); const { x, z } = e.at(t); lamp(x, z, 2.55, e.old || (!e.main && !e.rail && r() < 0.5), e.main ? 1 : 0.8); }
+    // Gleis: endet an abgerissenen Brücken, läuft über Bohlenbrücken weiter
+    if (e.rail) for (let t = 1.2; t < len; t += 2.4) { const { x, z } = e.at(t); if (pit && pit.kind === 'bruch' && t > ko[0][0] - 0.5 && t < ko[0][1] + 0.5) continue; if (Math.hypot(x - A.x, z - A.z) > 1.5 && Math.hypot(x - B.x, z - B.z) > 1.5) rails.push({ x, z, rot }); }
     // Kohleflöz an einem Stoß
-    if (!e.old && r() < 0.45) seams.push({ x: A.x + ux * len * 0.5 + ox, z: A.z + uz * len * 0.5 + oz, horiz, w: wM, side: r() < 0.5 ? -1 : 1, len: 4 + r() * 3 });
-    // Kleinkram
-    if (r() < 0.5) { const t = 2 + r() * (len - 4), s = r() < 0.5 ? -1 : 1, x = A.x + ux * t + ox + (horiz ? 0 : s * (wM / 2 - 0.55)), z = A.z + uz * t + oz + (horiz ? s * (wM / 2 - 0.55) : 0); const what = r.pick(e.old ? ['Fels_1', 'Fels_3', 'Skull', 'Fels_1'] : ['Kohlehaufen', 'CrateWooden', 'Barrel', 'Fels_1', 'BucketWooden_1', 'PickaxeBronze']); prop(what, x, z, r() * 6.28, what === 'Kohlehaufen' ? 0.55 : 1, 0, what === 'CrateWooden' || what === 'Barrel' ? 0.45 : 0); }
+    if (!e.old && r() < 0.5 && !ko.length) seams.push({ x: e.at(len / 2).x, z: e.at(len / 2).z, horiz, w: wM, side: r() < 0.5 ? -1 : 1, len: 4 + r() * 3 });
+    // Kleinkram an den Stößen: zwei bis vier Dinge je Strecke
+    const things = e.old ? ['Fels_1', 'Fels_3', 'Knochen', 'Skull', 'Stalagmit', 'Leuchtpilz', 'Leuchtpilz', 'Balkenschutt', 'Fels_1'] : ['Kohlehaufen', 'CrateWooden', 'Barrel', 'Fels_1', 'BucketWooden_1', 'Werkzeug', 'Schubkarre', 'Seilrolle', 'Holzstapel', 'Leiter', 'Stalagmit', 'Fels_3', 'Leuchtpilz'];
+    const nThings = 2 + Math.floor(r() * 3);
+    for (let k = 0; k < nThings; k++) {
+      const t = 1.6 + r() * (len - 3.2), s = r() < 0.5 ? -1 : 1, what = r.pick(things); if (!free(t, 0.4)) continue;
+      const big = what === 'Holzstapel' || what === 'Balkenschutt', inset = what === 'Leiter' ? 0.16 : big ? 0.75 : 0.55, p = e.at(t, s * (wM / 2 - inset));
+      if (!walkAt(p.x, p.z) || props.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 1.3)) continue;
+      const along = horiz ? 0 : Math.PI / 2;
+      if (what === 'Leiter') { const f = e.at(t, s * (wM / 2 - 0.66)); props.push({ n: what, x: f.x, y: 0, z: f.z, rot: wallRot(s), s: 1, lean: 0.21 }); continue; }
+      if (what === 'Werkzeug') { const f = e.at(t, s * (wM / 2 - 0.12)); props.push({ n: what, x: f.x, y: 0, z: f.z, rot: wallRot(s), s: 1, flat: true }); continue; }
+      if (what === 'Leuchtpilz') { const pp = e.at(t, s * (wM / 2 - 0.3)); props.push({ n: what, x: pp.x, y: 0, z: pp.z, rot: r() * 6.28, s: 0.9 + r() * 0.6 }); glowAt(pp.x, 0.35, pp.z, [0.16, 0.85, 0.7], 0.7, 4.2); continue; }
+      prop(what, p.x, p.z, big ? along + (r() - 0.5) * 0.2 : r() * 6.28, what === 'Kohlehaufen' ? 0.55 : what === 'Stalagmit' ? 0.7 + r() * 0.5 : 1, 0, what === 'CrateWooden' || what === 'Barrel' ? 0.45 : big ? 0.6 : 0);
+    }
+    // Tropfsteine und Ketten an der Firste, Erzadern am Stoß, Pfützen auf der Sohle
+    if (r() < (e.old ? 0.9 : 0.35)) { const t = 1.5 + r() * (len - 3); if (free(t)) { const p = e.at(t, (r() - 0.5) * (wM - 1.4)); props.push({ n: 'Stalaktit', x: p.x, y: 3.12, z: p.z, rot: r() * 6.28, s: 0.7 + r() * 0.7, top: true }); } }
+    if (!e.old && r() < 0.3) { const t = 2 + r() * (len - 4); if (free(t)) { const p = e.at(t, (r() < 0.5 ? -1 : 1) * (wM / 2 - 0.5)); props.push({ n: 'Kette', x: p.x, y: 3.0, z: p.z, rot: r() * 6.28, s: 1, top: true }); } }
+    if (r() < 0.4) { const t = 2 + r() * (len - 4), s = r() < 0.5 ? -1 : 1, p = e.at(t, s * (wM / 2 + 0.02)); props.push({ n: 'Erzader', x: p.x, y: 1.0 + r() * 0.8, z: p.z, rot: wallRot(s), s: 0.8 + r() * 0.5, wall: true }); const g = e.at(t, s * (wM / 2 - 0.5)); glowAt(g.x, 1.3, g.z, [0.85, 0.55, 0.16], 0.45, 3.4); }
+    for (let k = 0; k < 2; k++) if (r() < 0.55) { const t = 1 + r() * (len - 2); if (free(t, -0.2)) { const p = e.at(t, (r() - 0.5) * (wM - 1.2)); decals.push({ k: 'pfuetze', x: p.x, z: p.z, s: 0.5 + r() * 0.7, rot: r() * 6.28 }); } }
   }
-  // Kreuze: Drehplatte auf dem Gleis, Wegweiser an echten Abzweigen des richtigen Wegs, Lampe an jedem zweiten Kreuz
+  // Kreuze: Drehplatte auf dem Gleis, Wegweiser an echten Abzweigen des richtigen Wegs, Lampe an Nebenkreuzen
+  const railNode = new Set(); for (const e of edges) if (e.rail) { railNode.add(e.a); railNode.add(e.b); }
+  for (const n of railNode) { const nd = nodes[n]; prop('Drehplatte', nd.x + GS / 2, nd.z + GS / 2, 0, 1, 0); }
   for (let k = 0; k < path.length; k++) {
-    const nd = nodes[path[k]]; prop('Drehplatte', nd.x + GS / 2, nd.z + GS / 2, 0, 1, 0);
-    if (nd.deg >= 3 && k + 1 < path.length && k % 2 === 0) { const nx = nodes[path[k + 1]]; const pv = nodes[path[k - 1] ?? S], sx = (nx.x - nd.x) || -(pv.x - nd.x) || 1, sz = (nx.z - nd.z) || -(pv.z - nd.z) || 1; signs.push({ x: nd.x + GS / 2 + Math.sign(sx) * 1.45, z: nd.z + GS / 2 + Math.sign(sz) * 1.45, dir: Math.atan2(nx.x - nd.x, nx.z - nd.z) }); }
+    const nd = nodes[path[k]];
+    const fork = nd.deg >= 3 || (cut && (path[k] === cut[0] || path[k] === cut[1]));
+    if (fork && k + 1 < path.length && (k % 2 === 0 || path[k] === cut?.[0] || path[k] === cut?.[1])) { const nx = nodes[path[k + 1]], pv = nodes[path[k - 1] ?? S], sx = (nx.x - nd.x) || -(pv.x - nd.x) || 1, sz = (nx.z - nd.z) || -(pv.z - nd.z) || 1; signs.push({ x: nd.x + GS / 2 + Math.sign(sx) * 1.45, z: nd.z + GS / 2 + Math.sign(sz) * 1.45, dir: Math.atan2(nx.x - nd.x, nx.z - nd.z) }); }
   }
   for (const nd of nodes.slice(0, N)) if (nd.deg >= 3 && !onPath.has(nd.id) && r() < 0.6) lamp(nd.x, nd.z, 2.6, nd.old || r() < 0.5, 0.8);
   // Abstellgleis: ein Stück Gleis mit Prellbock und Lore in einer Nebenstrecke direkt am Weg (führt in die Irre)
-  { const e = edges.find(q => !q.main && !q.old && (onPath.has(q.a) || onPath.has(q.b)) && nodes[q.a].deg + nodes[q.b].deg > 3);
+  { const e = edges.find(q => !q.main && !q.old && !q.use && !q.broken && (onPath.has(q.a) || onPath.has(q.b)) && nodes[q.a].deg + nodes[q.b].deg > 3);
     if (e) { const A = nodes[onPath.has(e.a) ? e.a : e.b], B = nodes[onPath.has(e.a) ? e.b : e.a], ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), rot = ux ? Math.PI / 2 : 0; for (let t = 2.6; t < 7.5; t += 2.4) rails.push({ x: A.x + ux * t, z: A.z + uz * t, rot }); prop('Lore', A.x + ux * 5.6, A.z + uz * 5.6, rot, 1, 0.1, 0.6); props.push({ n: 'Prellbock', x: A.x + ux * 8.3, y: 0, z: A.z + uz * 8.3, rot, s: 1 }); } }
   // Stummel: Geröll bis unter die Firste, davor ein gebrochener Türstock
-  for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); col.addSeg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1 }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); }
+  for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); seg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1 }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); props.push({ n: 'Balkenschutt', x: s.x - s.dx * 2.0 + s.dz * 0.6, y: 0, z: s.z - s.dz * 2.0 + s.dx * 0.6, rot: rot + 0.6, s: 0.8 }); }
   for (const q of squeezes) { props.push({ n: 'Geroell', x: q.x, y: 0, z: q.z, rot: q.rot + Math.PI / 2, s: 0.5, k: 2 }); prop('Fels_2', q.x + 0.9, q.z + 0.6, 1, 0.8, 0); frames.push({ x: q.x, z: q.z, rot: q.rot ? 0 : Math.PI / 2, w: 2.4, kind: 'bruch', tilt: 0.2 }); }
+  // Schluchten: Warnlampen an beiden Kanten, abgerissene Gleise, Geröll am Rand
+  for (const p of pits) {
+    for (const [a, s] of [[p.a0, -1], [p.a1, 1]]) {
+      const P = (da, q) => p.horiz ? { x: a + s * da, z: p.lat + q } : { x: p.lat + q, z: a + s * da };
+      if (p.kind !== 'boden') { const l = P(0.9, (p.w / 2 - 0.5) * (a === p.a0 ? 1 : -1)); lamps.push({ x: l.x, y: 2.5, z: l.z, c: [1.0, 0.62, 0.3], k: 0.9, warn: true }); const st = P(0.45, -(p.w / 2 - 0.45) * (a === p.a0 ? 1 : -1)); props.push({ n: 'Fels_3', x: st.x, y: 0, z: st.z, rot: a, s: 1.1 }); }
+      if (p.kind === 'bruch') { const g = P(0.05, 0); props.push({ n: 'Gleis_Bruch', x: g.x, y: 0, z: g.z, rot: p.horiz ? (s < 0 ? -Math.PI / 2 : Math.PI / 2) : (s < 0 ? Math.PI : 0), s: 1 }); const w = P(1.6, (p.w / 2 - 0.7) * (a === p.a0 ? -1 : 1)); props.push({ n: 'Warnschild', x: w.x, y: 0, z: w.z, rot: p.horiz ? (s < 0 ? -Math.PI / 2 : Math.PI / 2) : (s < 0 ? Math.PI : 0), s: 1 }); }
+    }
+    // schwaches Leuchten aus der Tiefe, damit man den Abgrund erkennt
+    lamps.push({ x: p.cx, y: -3.2, z: p.cz, c: [0.1, 0.5, 0.62], k: 1.0, R: 8, soft: 9, hidden: true, deep: true });
+    if (p.kind === 'boden') lamps.push({ x: p.cx + (p.horiz ? 0 : 0.6), y: 2.5, z: p.cz + (p.horiz ? 0.6 : 0), c: [0.35, 1.0, 0.62], k: 0.7, green: true });
+  }
+  // Fallen und Dampf: sichtbare Bauteile
+  for (const q of plates) { props.push({ n: 'Druckplatte', x: q.x, y: 0, z: q.z, rot: 0, s: 1 }); props.push({ n: 'Stalaktit', x: q.x + 0.3, y: 3.1, z: q.z - 0.2, rot: q.x, s: 1.3, top: true }); props.push({ n: 'Fels_3', x: q.x + 1.3, y: 0, z: q.z + 0.9, rot: 1, s: 0.8 }); glowAt(q.x, 0.4, q.z, [0.9, 0.3, 0.14], 0.55, 3.2); }
+  for (const v of vents) { const wx = v.horiz ? v.x : v.lat + v.side * (v.w / 2 - 0.02), wz = v.horiz ? v.lat + v.side * (v.w / 2 - 0.02) : v.z; v.px = wx; v.pz = wz; v.rot = v.horiz ? (v.side > 0 ? 0 : Math.PI) : (v.side > 0 ? Math.PI / 2 : -Math.PI / 2); props.push({ n: 'Dampfrohr', x: wx, y: 0, z: wz, rot: v.rot, s: 1, flat: true }); decals.push({ k: 'russ', x: v.horiz ? v.x : v.lat - v.side * (v.w / 2 - 0.3), z: v.horiz ? v.lat - v.side * (v.w / 2 - 0.3) : v.z, s: 1.3, rot: 0 }); }
+  for (const c of carts) { c.stop = circle(c.x1 + (c.horiz ? 0 : 1.1), c.z1 + (c.horiz ? 1.1 : 0), 0.7, 'lore'); for (const k of c.stop) k.off = true; }
   // Kammern
   for (const c of chambers) {
     const nd = nodes[c.n], R = c.h * GS - 0.9;
     lamp(nd.x - 1.6, nd.z - 1.4, 3.3, c.kind !== 'station', 1.2); lamp(nd.x + 1.7, nd.z + 1.5, 3.3, c.kind === 'floez', 1.0);
-    if (c.kind === 'station') { prop('Lore', nd.x + 2.4, nd.z - 2.3, 0.3, 1, 0.1, 0.6); props.push({ n: 'Lore_Ladung', x: nd.x + 2.4, y: 0.1, z: nd.z - 2.3, rot: 0.3, s: 1 }); prop('Lore', nd.x - 2.5, nd.z + 2.2, 1.9, 1, 0.1, 0.6); prop('Kohlehaufen', nd.x - 2.6, nd.z - 2.5, 1, 1.2, 0, 0.7); prop('CrateWooden', nd.x + 2.8, nd.z + 2.6, 0.4, 1, 0, 0.5); prop('Barrel', nd.x + 2.0, nd.z + 3.0, 0, 1, 0, 0.4); }
-    else if (c.kind === 'floez') { for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.6; prop('Kohlehaufen', nd.x + Math.cos(a) * R * 0.9, nd.z + Math.sin(a) * R * 0.9, a, 0.9 + (k % 2) * 0.4, 0, 0.6); } prop('PickaxeBronze', nd.x + 0.8, nd.z - 1.2, 1.2, 1, 0.05); seams.push({ x: nd.x, z: nd.z - c.h * GS, horiz: true, w: 0, side: 1, len: 5, wall: true }, { x: nd.x - c.h * GS, z: nd.z, horiz: false, w: 0, side: 1, len: 5, wall: true }); }
-    else { prop('CrateWooden', nd.x - R, nd.z - R + 0.3, 0.2, 1, 0, 0.5); prop('CrateWooden', nd.x - R + 1.0, nd.z - R, 1.1, 1, 0, 0.5); prop('Barrel', nd.x + R, nd.z - R + 0.2, 0, 1, 0, 0.4); prop('Barrel', nd.x + R - 0.8, nd.z - R, 0, 1, 0, 0.4); prop('Fels_2', nd.x + R - 0.3, nd.z + R - 0.4, 2, 1, 0, 0.7); }
+    if (c.kind === 'station') { prop('Lore', nd.x + 2.4, nd.z - 2.3, 0.3, 1, 0.1, 0.6); props.push({ n: 'Lore_Ladung', x: nd.x + 2.4, y: 0.1, z: nd.z - 2.3, rot: 0.3, s: 1 }); prop('Lore', nd.x - 2.5, nd.z + 2.2, 1.9, 1, 0.1, 0.6); prop('Kohlehaufen', nd.x - 2.6, nd.z - 2.5, 1, 1.2, 0, 0.7); prop('CrateWooden', nd.x + 2.8, nd.z + 2.6, 0.4, 1, 0, 0.5); prop('Barrel', nd.x + 2.0, nd.z + 3.0, 0, 1, 0, 0.4); prop('Holzstapel', nd.x - 2.9, nd.z - 0.2, Math.PI / 2, 1, 0, 0.6); props.push({ n: 'Werkzeug', x: nd.x + c.h * GS - 0.12, y: 0, z: nd.z - 0.4, rot: Math.PI / 2, s: 1, flat: true }); prop('Seilrolle', nd.x - 1.2, nd.z + 3.2, 1, 1, 0); props.push({ n: 'Kette', x: nd.x + 0.4, y: 4.5, z: nd.z + 0.4, rot: 0, s: 1.6, top: true }); }
+    else if (c.kind === 'floez') { for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.6; prop('Kohlehaufen', nd.x + Math.cos(a) * R * 0.9, nd.z + Math.sin(a) * R * 0.9, a, 0.9 + (k % 2) * 0.4, 0, 0.6); } props.push({ n: 'Werkzeug', x: nd.x + 0.8, y: 0, z: nd.z - c.h * GS + 0.12, rot: Math.PI, s: 1, flat: true }); prop('Schubkarre', nd.x - 1.0, nd.z + 0.9, 2.2, 1, 0, 0.5); seams.push({ x: nd.x, z: nd.z - c.h * GS, horiz: true, w: 0, side: 1, len: 5, wall: true }, { x: nd.x - c.h * GS, z: nd.z, horiz: false, w: 0, side: 1, len: 5, wall: true }); }
+    else { prop('CrateWooden', nd.x - R, nd.z - R + 0.3, 0.2, 1, 0, 0.5); prop('CrateWooden', nd.x - R + 1.0, nd.z - R, 1.1, 1, 0, 0.5); prop('Barrel', nd.x + R, nd.z - R + 0.2, 0, 1, 0, 0.4); prop('Barrel', nd.x + R - 0.8, nd.z - R, 0, 1, 0, 0.4); prop('Fels_2', nd.x + R - 0.3, nd.z + R - 0.4, 2, 1, 0, 0.7); prop('Holzstapel', nd.x, nd.z + R + 0.1, 0, 1, 0, 0.6); prop('Knochen', nd.x - R + 0.4, nd.z + R - 0.6, 0.8, 1, 0); }
   }
-  // Eingangshalle: das Tor von Ebene 1 liegt im Rücken, zwei Lampen, Kisten
+  // Eingangshalle: das Tor von Ebene 1 liegt im Rücken, zwei Lampen, Kisten, Werkzeug
   lamp(entry.x - 2.2, entry.z + 0.5, 3.4, false, 1.3); lamp(entry.x + 2.2, entry.z + 1.6, 3.4, false, 1.1);
-  prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Lore', entry.x + 2.6, entry.z + 2.4, 1.3, 1, 0.1, 0.6); prop('PickaxeBronze', entry.x + 3.3, entry.z + 0.2, 2, 1, 0.05);
+  prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Lore', entry.x + 2.6, entry.z + 2.4, 1.3, 1, 0.1, 0.6); props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);
   for (let t = 1.2; t < SP * GS; t += 2.4) rails.push({ x: nodes[S].x + GS / 2, z: nodes[S].z + t, rot: 0 });
   // Wächterhalle: Kristalle an den Felssäulen, Portal an der Nordwand
   const portal = { x: arena.x, z: arena.z - arena.r + 1.7 };
   for (const p of pillars) { props.push({ n: 'Felssaeule', x: p.x, y: 0, z: p.z, rot: p.x * 3, s: 1.15 }); props.push({ n: 'Kristall', x: p.x + Math.sign(arena.x - p.x) * 1.25, y: 0, z: p.z + Math.sign(arena.z - p.z) * 0.9, rot: p.z, s: 1.1 }); lamps.push({ x: p.x + Math.sign(arena.x - p.x) * 1.3, y: 1.0, z: p.z + Math.sign(arena.z - p.z) * 0.9, c: [0.22, 0.95, 0.82], k: 1.5, crystal: true }); }
   for (const [dx, dz, s] of [[-8.6, -5.6, 1.4], [8.4, -5.9, 1.3], [-9.8, 2.6, 1.0], [9.9, 2.2, 1.2], [-4.8, 8.6, 0.9], [5.2, 8.4, 1.0]]) { props.push({ n: 'Kristall', x: arena.x + dx, y: 0, z: arena.z + dz, rot: dx + dz, s }); lamps.push({ x: arena.x + dx * 0.93, y: 1.1, z: arena.z + dz * 0.93, c: [0.22, 0.95, 0.82], k: 1.3 * s, crystal: true }); }
+  for (let k = 0; k < 9; k++) { const a = k * 0.7 + 0.3, d = 4 + (k % 3) * 2.6; props.push({ n: 'Stalaktit', x: arena.x + Math.cos(a) * d, y: ceilAt(arena.x + Math.cos(a) * d, arena.z + Math.sin(a) * d) - 0.1, z: arena.z + Math.sin(a) * d, rot: a, s: 1.6 + (k % 3) * 0.6, top: true }); }
   lamps.push({ x: portal.x, y: 2.2, z: portal.z + 1.4, c: [0.3, 0.9, 0.85], k: 1.6, crystal: true });
   // weiches Grundlicht der Halle (kein Leuchtpunkt), damit der Kampf lesbar bleibt
   lamps.push({ x: arena.x, y: 5.5, z: arena.z, c: [0.3, 0.75, 0.8], k: 2.6, R: 17, soft: 60, hidden: true, crystal: true });
   for (let t = 1.2; t < SP * GS + 3; t += 2.4) rails.push({ x: nodes[G].x + GS / 2, z: nodes[G].z - t, rot: 0 });
   lamp(nodes[G].x + GS / 2, nodes[G].z - 5, 2.55, false, 1);
 
-  // ---- Beute: Truhe in jeder Sackgasse (an der Rückwand), Bosstruhe in der Halle
-  const chests = dead.map((n, k) => { const nd = nodes[n], nb = nodes[[...adj[n]][0]], dx = Math.sign(nd.x - nb.x), dz = Math.sign(nd.z - nb.z), back = (nd.chamber ? nd.h * GS : 1.6) - 0.75; return { id: 'm' + k, x: nd.x + dx * back, z: nd.z + dz * back, rot: Math.atan2(-dx, -dz), node: n }; });
+  // ---- Beute: Truhe in jeder Sackgasse (an der Rückwand, frei anzuzielen), Bosstruhe in der Halle
+  const chests = dead.map((n, k) => { const nd = nodes[n], nb = nodes[[...adj[n]][0] ?? (cut[0] === n ? cut[1] : cut[0])], dx = Math.sign(nd.x - nb.x), dz = Math.sign(nd.z - nb.z), back = (nd.chamber ? nd.h * GS : 1.6) - 0.75; return { id: 'm' + k, x: nd.x + dx * back, z: nd.z + dz * back, rot: Math.atan2(-dx, -dz), node: n }; });
+  for (const c of chests) for (let i = props.length - 1; i >= 0; i--) if (Math.hypot(props[i].x - c.x, props[i].z - c.z) < 1.5 && !props[i].top && !props[i].wall) props.splice(i, 1);
   const bossChest = { id: 'mboss', x: arena.x + 4.4, z: portal.z + 1.2, rot: 0.5 };
 
-  // ---- Gegner: Gruppen an Kreuzen. Sackgassen sind bewacht, im alten Teil hausen Spinnen
+  // ---- Gegner: Gruppen an Kreuzen. Sackgassen sind bewacht, im alten Teil hausen Skorpione
   const camps = [], ambush = [];
   const groupsMain = [['kumpel', 'kumpel'], ['fledermaus', 'fledermaus', 'fledermaus'], ['kumpel', 'geist'], ['kumpel', 'kumpel', 'geist'], ['geist', 'geist']];
-  let gi = 0;
+  let gi = Math.floor(r() * 5);
   for (let k = 2; k < path.length - 1; k += 2) { const nd = nodes[path[k]]; if (k % 4 === 0 && !nd.chamber) ambush.push({ id: 'a' + k, x: nd.x, z: nd.z, mobs: ['kumpel', 'kumpel'], r: 6.5 }); else camps.push({ id: 'p' + k, x: nd.x + 0.4, z: nd.z + 0.4, mobs: groupsMain[gi++ % groupsMain.length], tight: 1.3, wake: 26 }); }
-  dead.forEach((n, k) => { const nd = nodes[n]; if (k % 4 === 3) { camps.push({ id: 'mim' + k, x: nd.x * 0.4 + chests[k].x * 0.6, z: nd.z * 0.4 + chests[k].z * 0.6, mobs: ['mimic'], tight: 0, wake: 18 }); return; } camps.push({ id: 'd' + k, x: (nd.x + chests[k].x) / 2, z: (nd.z + chests[k].z) / 2, mobs: nd.old ? ['skorpion', 'skorpion'] : k % 3 === 0 ? ['kumpel', 'geist'] : k % 3 === 1 ? ['fledermaus', 'fledermaus', 'fledermaus'] : ['kumpel', 'kumpel'], tight: 1.0, wake: 24 }); });
+  const mimicAt = new Set([Math.floor(r() * dead.length), (Math.floor(r() * dead.length) + 3) % dead.length]);
+  dead.forEach((n, k) => { const nd = nodes[n]; if (mimicAt.has(k)) { camps.push({ id: 'mim' + k, x: nd.x * 0.4 + chests[k].x * 0.6, z: nd.z * 0.4 + chests[k].z * 0.6, mobs: ['mimic'], tight: 0, wake: 18 }); return; } camps.push({ id: 'd' + k, x: (nd.x + chests[k].x) / 2, z: (nd.z + chests[k].z) / 2, mobs: nd.old ? ['skorpion', 'skorpion'] : k % 3 === 0 ? ['kumpel', 'geist'] : k % 3 === 1 ? ['fledermaus', 'fledermaus', 'fledermaus'] : ['kumpel', 'kumpel'], tight: 1.0, wake: 24 }); });
   for (const nd of nodes.slice(0, N)) if (nd.old && nd.deg >= 2 && !onPath.has(nd.id) && r() < 0.45) camps.push({ id: 'o' + nd.id, x: nd.x, z: nd.z, mobs: ['skorpion', 'skorpion', 'fledermaus'], tight: 1.2, wake: 24 });
+  // Hinterhalt aus einem Nebenstollen: an der abgerissenen Brücke warten Fledermäuse über der Schlucht
+  if (cutEdge) { const p = pits.find(q => q.kind === 'bruch'), u = nodes[cut[0]]; if (p) ambush.push({ id: 'abruch', x: u.x, z: u.z, mobs: ['fledermaus', 'fledermaus', 'kumpel'], r: 5.5 }); }
 
   // Wegführung für Gegner: nächstes Kreuz mit freier Sicht
   const blockedLoS = (ax, az, bx, bz) => col.blocked(ax, az, bx, bz, 0.2);
@@ -196,13 +369,13 @@ export function makeLayout2() {
   };
 
   return {
-    name: 'Die verlassene Kohlemine', level: 2, seed: SEED, R: 150, col, heightAt: () => 0, ceil: 4.4, reward: 200,
+    name: 'Die verlassene Kohlemine', level: 2, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },
-    grid, X0, Z0, CW, CH, GS, walk, walkAt, ceilAt, cx, cz,
+    grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
-    frames, rails, props, lamps, webs, signs, planks, seams,
+    frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
     chests, bossChest, camps, ambush, critters: [],
-    dead: dead.map((n, k) => ({ n, x: nodes[n].x, z: nodes[n].z })),
+    dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },
     boss: { key: 'waechter', x: arena.x, z: arena.z - 2.5 },
   };

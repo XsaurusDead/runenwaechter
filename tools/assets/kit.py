@@ -6,6 +6,7 @@ import bpy, sys, os, json, re
 man = json.load(open(sys.argv[-1]))
 OUT, MAXTEX = man['out'], man.get('maxtex', 1024)
 KEEP_NORMALS = man.get('normals', False)
+NORMALS_FOR = [k.lower() for k in man.get('normals_for', [])]   # Normal-Maps nur für Materialien mit diesen Namensteilen behalten
 ANIMS = man.get('anims')  # None = alle behalten, Liste = nur diese (Teilstring)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -63,6 +64,10 @@ for item in man['items']:
             leafy = any(k in mname for k in ('Leaves', 'Leaf', 'Flowers', 'Grass'))
             ratio = dec if (leafy or len(pieces) == 1) else item.get('trunk', 0.3)
             bpy.context.view_layer.objects.active = pc
+            if item.get('weld') and not leafy:
+                # Die Pakete liefern Stämme mit getrennten Eckpunkten je Fläche; erst verschmolzen lässt sich sauber vereinfachen
+                import bmesh
+                bm = bmesh.new(); bm.from_mesh(pc.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005); bm.to_mesh(pc.data); bm.free(); pc.data.update()
             mod = pc.modifiers.new('dec', 'DECIMATE'); mod.ratio = ratio; mod.use_collapse_triangulate = True
             bpy.ops.object.modifier_apply(modifier='dec')
         bpy.ops.object.select_all(action='DESELECT')
@@ -94,7 +99,7 @@ for m in list(bpy.data.materials):
 for m in bpy.data.materials:
     if not m.use_nodes: continue
     nt = m.node_tree
-    if not KEEP_NORMALS:
+    if not KEEP_NORMALS and not any(k in m.name.lower() for k in NORMALS_FOR):
         for n in list(nt.nodes):
             if n.type == 'NORMAL_MAP': nt.nodes.remove(n)
     bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)

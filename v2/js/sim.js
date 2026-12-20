@@ -95,6 +95,7 @@ export class Sim {
 
   hurtPlayer(p, amount, src, o = {}) {
     if (!p || !p.alive) return false;
+    if (o.melee && p.head.y - this.H(p.head.x, p.head.z) > 3.7) return false; // steht ein Stockwerk höher: außer Reichweite
     const b = this.buffs[p.id] || {};
     amount *= this.diff.dmg;
     if (o.melee && b.schild > this.time) amount *= 0.5;

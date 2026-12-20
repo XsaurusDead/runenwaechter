@@ -1,4 +1,4 @@
-// Ebene 1 – Offenes Grasland: Ablauf (Schlüssel-Boss im Lager, Tor bei der Turmruine) und Anbindung an das Spiel.
+// Ebene 1 – Offenes Grasland: Ablauf (Schlüssel-Boss im Lager, Tor bei der Turmruine, Schrein-Prüfung, Hinterhalte) und Anbindung an das Spiel.
 import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
 import { disposeGroup } from './assets.js';
@@ -12,7 +12,7 @@ export const script1 = {
     const first = sim.rollScroll(1);
     if (first) sim.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
     else sim.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * sim.diff.coins), still: true });
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn im Lager im Nordosten (Rauchsäule)', c: '#d8cce8' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn in seinem Lager – folge der Rauchsäule', c: '#d8cce8' }], d: 7 });
   },
 
   update(sim, dt, players) {
@@ -23,14 +23,34 @@ export const script1 = {
       sim.scaleMobs(L.boss.guards).forEach((k, i) => sim.spawn(k, L.camp.x - 5 + i * 9, L.camp.z + 5, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } }));
     }
     this.roam(sim, dt, players);
-    // Tor: öffnet sich mit dem Schlüssel, wer hindurchgeht, schließt die Ebene ab
+    // Hinterhalte: Gegner brechen aus den Büschen am Weg hervor, sobald jemand vorbeikommt
+    for (const a of L.ambush || []) {
+      if (sim.camps[a.id]) continue;
+      const pl = players.find(p => Math.hypot(p.head.x - a.x, p.head.z - a.z) < a.r); if (!pl) continue;
+      sim.camps[a.id] = 1;
+      sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 5.5, a.z + Math.sin(ang) * 5.5, { camp: a.id, home: { x: a.x, z: a.z } }); e.st = 1; e.target = pl; e.tgtT = 4; });
+      sim.io.emit({ t: 'fx', k: 'howl', x: r2(a.x), z: r2(a.z) }); sim.io.emit({ t: 'ann', l: ['Hinterhalt!'], d: 2 });
+    }
+    // Schrein der Waldgeister: zwei Wellen bestehen, dann öffnet sich die Schreintruhe
+    const Z = L.shrine;
+    if (Z) {
+      const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, i) => { const ang = i / mobs.length * 6.28 + sim.rng(), e = sim.spawn(k, Z.x + Math.cos(ang) * 6.5, Z.z + Math.sin(ang) * 6.5, { camp: 'schrein', home: { x: Z.x, z: Z.z } }); e.st = 1; e.target = sim.nearest(Z.x, Z.z); e.tgtT = 4; });
+      if (!sim.trial && players.some(p => Math.hypot(p.head.x - Z.x, p.head.z - Z.z) < 4.2)) {
+        sim.trial = 1; wave(['wasp', 'wasp', 'wasp']);
+        sim.io.emit({ t: 'obj', k: 'schrein', st: 1 }); sim.io.emit({ t: 'ann', l: ['Prüfung der Waldgeister', { t: 'Besteht zwei Wellen – dann öffnet sich die Truhe', c: '#ffe2a0' }], d: 4 });
+      } else if ((sim.trial === 1 || sim.trial === 2) && !sim.enemies.some(e => e.camp === 'schrein' && e.st !== 5)) {
+        if (sim.trial === 1) { sim.trial = 2; sim.later(1.2, () => { wave(['snake', 'snake', 'wolf', 'wolf']); sim.io.emit({ t: 'ann', l: ['Zweite Welle!'], d: 2 }); sim.trial = 2.5; }); }
+        else if (sim.trial === 2.5) { sim.trial = 3; sim.io.emit({ t: 'obj', k: 'schrein', st: 2 }); sim.io.emit({ t: 'obj', k: 'unlock', id: L.shrineChest.id }); sim.io.emit({ t: 'ann', l: ['Die Waldgeister sind zufrieden', { t: 'Die Schreintruhe ist entsiegelt', c: '#9aff9a' }], d: 4 }); }
+      } else if (sim.trial === 2.5 && !sim.enemies.some(e => e.camp === 'schrein' && e.st !== 5)) { sim.trial = 3; sim.io.emit({ t: 'obj', k: 'schrein', st: 2 }); sim.io.emit({ t: 'obj', k: 'unlock', id: L.shrineChest.id }); sim.io.emit({ t: 'ann', l: ['Die Waldgeister sind zufrieden', { t: 'Die Schreintruhe ist entsiegelt', c: '#9aff9a' }], d: 4 }); }
+    }
+    // Tor: öffnet sich mit dem Schlüssel, wer hindurchgeht, schließt die Ebene ab (lokal: Vorderseite des Tors ist +z)
     for (const pl of players) {
-      const dg = Math.hypot(pl.head.x - L.gate.x, pl.head.z - L.gate.z);
-      if (!sim.gateOpen && dg < 5.5) {
+      const [lx, lz] = L.gate.toL(pl.head.x, pl.head.z);
+      if (!sim.gateOpen && Math.hypot(lx, lz) < 5.5 && lz > -1) {
         if (sim.hasKey) { sim.gateOpen = true; L.gateDoorCol.off = true; sim.io.emit({ t: 'obj', k: 'gate' }); sim.io.emit({ t: 'ann', l: ['Das Tor öffnet sich …', { t: 'Tretet ein', c: '#d8c0ff' }], d: 4 }); }
-        else if ((sim.offer[pl.id + 'gate'] || 0) < sim.time) { sim.offer[pl.id + 'gate'] = sim.time + 8; sim.io.sendTo(pl.id, { t: 'hint', m: 'Das Tor ist verschlossen. Den Schlüssel trägt der Waldriese im Lager.' }); }
+        else if ((sim.offer[pl.id + 'gate'] || 0) < sim.time) { sim.offer[pl.id + 'gate'] = sim.time + 8; sim.io.sendTo(pl.id, { t: 'hint', m: 'Das Tor ist verschlossen. Den Schlüssel trägt der Waldriese in seinem Lager.' }); }
       }
-      if (sim.gateOpen && Math.abs(pl.head.x - L.gate.x) < 1.9 && pl.head.z < L.gate.z - 0.9) sim.finish(true);
+      if (sim.gateOpen && Math.abs(lx) < 1.9 && lz < -0.9 && lz > -6) sim.finish(true);
     }
   },
 
@@ -54,11 +74,15 @@ export const script1 = {
   onBossDead(sim, e, y) {
     sim.spawnPickup('schluessel', e.x, y, e.z, {});
     sim.spawnPickup('trank', e.x, y, e.z, {}); sim.spawnPickup('trank', e.x, y, e.z, {});
-    sim.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Nimm den Schlüssel und öffne das Dungeon-Tor im Norden', c: '#ffe2a0' }], d: 6 });
+    sim.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Nimm den Schlüssel und öffne das Dungeon-Tor bei der hohen Turmruine', c: '#ffe2a0' }], d: 6 });
     sim.io.emit({ t: 'obj', k: 'unlock', id: sim.L.bossChest.id });
   },
 
-  chestLocked(sim, c) { return c.id === sim.L.bossChest.id && sim.bossState !== 'dead' ? 'Die Truhe ist versiegelt. Besiege zuerst den Waldriesen.' : null; },
+  chestLocked(sim, c) {
+    if (c.id === sim.L.bossChest.id && sim.bossState !== 'dead') return 'Die Truhe ist versiegelt. Besiege zuerst den Waldriesen.';
+    if (c.id === sim.L.shrineChest?.id && sim.trial !== 3) return 'Die Truhe ist versiegelt. Bestehe die Prüfung der Waldgeister (tritt in den Schrein).';
+    return null;
+  },
 };
 
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
@@ -68,13 +92,14 @@ export async function load() { /* Kit und Kreaturen der Ebene 1 lädt main.js sc
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
   layout.level = 1; layout.script = script1; layout.reward = 120;
-  layout.keyHint = 'Das Dungeon-Tor liegt im Norden bei der Turmruine';
+  layout.keyHint = 'Das Dungeon-Tor liegt bei der hohen Turmruine';
   layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 205, r1: 20 };
   // Zieltext für die Zauberliste. s = { key, boss } (Schlüssel vorhanden, Zustand des Bosses)
-  layout.goal = (s) => s.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor im Norden (Turmruine)' : 'Ziel: Hol den Schlüssel vom Waldriesen im Lager im Nordosten (Rauchsäule)';
+  layout.goal = (s) => s.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor bei der hohen Turmruine' : 'Ziel: Hol den Schlüssel vom Waldriesen in seinem Lager (Rauchsäule)';
   const world = buildWorld1(layout, scene, Q); world.fog = scene.fog; world.background = scene.background;
   // Zurücksetzen für einen neuen Run
   world.dispose = () => disposeGroup(world.group);
-  world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; world.setGateOpen(false); };
+  const reset0 = world.reset;
+  world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; reset0?.(); world.setGateOpen(false); };
   return { layout, world };
 }
