@@ -373,6 +373,54 @@ export function makeLayout2(seed = 49) {
     props.push({ n: 'Geode', x, y: 0, z, rot: Math.atan2(-ux, -uz), s: 1 }); circle(x, z, 1.0, 'ding');
     lamps.push({ x: x - ux * 0.8, y: 1.2, z: z - uz * 0.8, c: [0.6, 0.32, 1.0], k: 1.5, crystal: true });
   }
+  // ---- Reviere und Gruppen: die Mine ist in Abschnitte geteilt (Kristallgang, Pilzgrund, Tropfsteinstrecke, Kohlerevier, Vorratsstrecke,
+  // im alten Teil Gebeine). Je Strecke stehen ein bis zwei feste Zusammenstellungen von Bausteinen am Stoß; Gleis, Fallen und Kammern bleiben frei.
+  // Eigener Würfel: die übrige Karte bleibt je Seed unverändert.
+  { const q = makeRng((seed * 2654435761 + 977) >>> 0), qr = (a, b) => a + q() * (b - a);
+    const KINDS = ['kristall', 'pilz', 'tropf', 'kohle', 'vorrat', 'schrein'];
+    const zones = []; for (let i = 0; i < 6; i++) { const nd = nodes[Math.floor(q() * N)]; zones.push({ x: nd.x + qr(-3, 3), z: nd.z + qr(-3, 3), k: KINDS[i] }); }
+    const zoneAt = (x, z) => zones.reduce((b, c) => Math.hypot(c.x - x, c.z - z) < Math.hypot(b.x - x, b.z - z) ? c : b).k;
+    // Teil: [Name, Versatz längs, Abstand vom Stoß, Größe, Art]  Art: 'w' = hängt flach am Stoß, 't' = an der Firste, 's' = massiv, 'g' = glüht
+    const GROUPS = {
+      kristall: [['Kristall', 0, 0.5, 0.5], ['Kristall', 0.75, 0.36, 0.3], ['Kristall', -0.65, 0.32, 0.24], ['Leuchtpilz', 1.35, 0.3, 0.8], ['Fels_1', -1.3, 0.42, 0.7], ['Erzader', 0.2, -0.02, 1.0, 'w']],
+      pilz: [['Leuchtpilz', 0, 0.35, 1.5], ['Leuchtpilz', 0.5, 0.6, 0.9], ['Leuchtpilz', -0.55, 0.3, 1.1], ['Leuchtpilz', 1.0, 0.28, 0.7], ['Leuchtpilz', -1.1, 0.55, 0.8], ['Knochen', 0.2, 0.85, 1], ['Fels_3', 1.5, 0.4, 0.6]],
+      tropf: [['Stalagmit', 0, 0.45, 1.1], ['Stalagmit', 0.6, 0.3, 0.7], ['Stalagmit', -0.7, 0.6, 0.85], ['Stalagmit', 1.3, 0.5, 0.5], ['Stalaktit', 0.1, 0.5, 1.2, 't'], ['Stalaktit', -0.8, 0.8, 0.8, 't'], ['Fels_1', -1.5, 0.35, 0.6]],
+      kohle: [['Kohlehaufen', 0, 0.6, 0.6], ['Schubkarre', 1.25, 0.62, 1], ['Werkzeug', -0.9, 0.12, 1, 'w'], ['Helm', -1.3, 0.4, 1], ['Kohlehaufen', -0.3, 0.3, 0.35], ['BucketWooden_1', 0.5, 0.3, 1]],
+      vorrat: [['Barrel', 0, 0.5, 1, 's'], ['CrateWooden', 0.95, 0.52, 1, 's'], ['Barrel', -0.85, 0.45, 0.9, 's'], ['BucketWooden_1', 1.75, 0.35, 1], ['Seilrolle', -1.7, 0.45, 1], ['Kerzen', 0.45, 1.0, 1, 'g']],
+      schrein: [['Kerzen', 0, 0.3, 1.2, 'g'], ['Kerzen', 0.55, 0.42, 0.9], ['Marken', -0.5, 0.36, 1.2], ['Helm', 0.95, 0.3, 1], ['Proben', -0.95, 0.32, 1.1], ['Kristall', 0.2, 0.18, 0.18], ['Werkzeug', 0, 0.12, 1, 'w']],
+      gebeine: [['Knochen', 0, 0.5, 1.2], ['Skull', 0.5, 0.35, 1.2], ['Knochen', -0.8, 0.32, 0.9], ['Kerzen', 0.9, 0.3, 0.9, 'g'], ['Balkenschutt', -1.6, 0.7, 0.6], ['Leuchtpilz', 1.5, 0.28, 0.7]],
+      einsturz: [['Fels_2', 0, 0.6, 0.6], ['Fels_1', 0.9, 0.4, 0.8], ['Fels_3', -0.8, 0.45, 0.7], ['Balkenschutt', 0.3, 0.9, 0.6], ['Fels_1', -1.5, 0.3, 0.5]],
+      rast: [['Feuerkorb', 0, 0.62, 1, 'f'], ['Holzstapel', 1.5, 0.7, 0.8, 's'], ['Vesper', -0.85, 0.4, 1.2], ['Helm', -1.3, 0.55, 1], ['BucketWooden_1', 0.85, 0.3, 1]],
+    };
+    const GLOW = { kristall: [[0.22, 0.95, 0.82], 0.85, 4.6], pilz: [[0.16, 0.85, 0.7], 0.9, 4.6], vorrat: [[1.0, 0.62, 0.25], 0.5, 3.2], schrein: [[1.0, 0.62, 0.25], 0.7, 3.6], gebeine: [[1.0, 0.6, 0.25], 0.45, 3.0] };
+    let rests = 0;
+    for (const e of edges) {
+      if (e.broken) continue;
+      const { horiz, len, wM } = e, ko = keepOut(e), free = (t, m = 0) => !ko.some(([a, b]) => t > a - m && t < b + m);
+      const wallRot = (sd) => horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const t0 = e.A.chamber ? e.A.h * GS + 1.6 : 2.4, t1 = len - (e.B.chamber ? e.B.h * GS + 1.6 : 2.4); if (t1 - t0 < 1) continue;
+      const mid = e.at(len / 2), zone = zoneAt(mid.x, mid.z);
+      for (let k = 0, n = 1 + (q() < 0.55 ? 1 : 0); k < n; k++) {
+        let kind = e.old ? (q() < 0.5 ? 'gebeine' : q() < 0.5 ? 'pilz' : 'einsturz') : q() < 0.72 ? zone : KINDS[Math.floor(q() * KINDS.length)];
+        if (!e.old && !e.rail && !e.main && rests < 3 && q() < 0.12) { kind = 'rast'; rests++; }
+        for (let tries = 0; tries < 6; tries++) {
+          const t = qr(t0, t1), sd = q() < 0.5 ? -1 : 1, c = e.at(t, sd * (wM / 2 - 0.5));
+          if (!free(t, 1.9) || !walkAt(c.x, c.z) || props.some(p => !p.top && Math.hypot(p.x - c.x, p.z - c.z) < 2.3) || signs.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 2) || lamps.some(l => !l.hidden && !l.crystal && Math.hypot(l.x - c.x, l.z - c.z) < 0.9)) continue;
+          const dir = q() < 0.5 ? -1 : 1;
+          for (const [n2, du, inset, sc, art] of GROUPS[kind]) {
+            const p = e.at(t + du * dir, sd * (wM / 2 - inset)); if (art !== 'w' && !walkAt(p.x, p.z)) continue;
+            if (art === 'w') props.push({ n: n2, x: p.x, y: n2 === 'Erzader' ? qr(1.0, 1.7) : 0, z: p.z, rot: wallRot(sd), s: sc, ...(n2 === 'Erzader' ? { wall: true } : { flat: true }) });
+            else if (art === 't') props.push({ n: n2, x: p.x, y: 3.12, z: p.z, rot: qr(0, 6.28), s: sc, top: true });
+            else if (art === 'f') fire(p.x, p.z);
+            else { props.push({ n: n2, x: p.x, y: 0, z: p.z, rot: n2 === 'Schubkarre' || n2 === 'Holzstapel' ? (horiz ? 0 : Math.PI / 2) + qr(-0.2, 0.2) : qr(0, 6.28), s: sc * qr(0.92, 1.08) }); if (art === 's') circle(p.x, p.z, n2 === 'Holzstapel' ? 0.55 : 0.42, 'ding'); }
+          }
+          const gl = GLOW[kind]; if (gl) glowAt(c.x, kind === 'kristall' || kind === 'pilz' ? 0.5 : 0.35, c.z, gl[0], gl[1], gl[2]);
+          if (kind === 'tropf') decals.push({ k: 'pfuetze', x: c.x, z: c.z, s: qr(0.6, 1.1), rot: qr(0, 6.28) });
+          break;
+        }
+      }
+    }
+  }
   // ---- Beute: Truhe in jeder Sackgasse (an der Rückwand, frei anzuzielen), Bosstruhe in der Halle
   const chests = dead.map((n, k) => { const nd = nodes[n], nb = nodes[[...adj[n]][0] ?? (cut[0] === n ? cut[1] : cut[0])], dx = Math.sign(nd.x - nb.x), dz = Math.sign(nd.z - nb.z), back = (nd.chamber ? nd.h * GS : 1.6) - 0.75; return { id: 'm' + k, x: nd.x + dx * back, z: nd.z + dz * back, rot: Math.atan2(-dx, -dz), node: n }; });
   for (const c of chests) for (let i = props.length - 1; i >= 0; i--) if (Math.hypot(props[i].x - c.x, props[i].z - c.z) < 1.5 && !props[i].top && !props[i].wall) props.splice(i, 1);

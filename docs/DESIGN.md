@@ -534,3 +534,18 @@ Feuerkorb stehen als eigene Objekte mit ihrem Idle-Clip in der Welt (`v2/assets/
 
 Die Gerüste der Kartengeneratoren (Orte, Wege, Irrgarten, Gegner, Fallen, Beute) sind dieselben wie zuvor.
 Einzelheiten der Pakete: `docs/WINDHAIN.md`, `docs/ERZLICHT.md`.
+
+## 10k. Mehr Füllung: Bauten, Gruppen und Landstriche
+
+Beide Generatoren verteilen jetzt feste Zusammenstellungen von Bausteinen („Gruppen“) aus dem Seed. Jede Gruppe ist eine
+kleine Szene aus vorhandenen Modellen; massive Teile bekommen Kollision, Wege und Gefahren bleiben frei.
+
+**Ebene 1** (`layout1.js`, Tabelle `SETS`): 13 bis 18 Gruppen je Karte aus elf Arten – Rastplatz, Wanderhändler,
+Brunnenrast und Wegschrein (am Weg, zum Weg gedreht), Holzfällerlager und Hexenring (im Wald), Jägerlager, Säulenruine,
+Koppel mit wildem Weizen, Kirschgarten und Steingarten (offenes Land). Dazu 16 **Landstriche** je Karte mit eigenem
+Bewuchs: Mohnwiese, Flachsfeld, Sternwiese, Heide, Kleegrund, Hochgras, im Wald Farn- und Pilzgrund.
+
+**Ebene 2** (`layout2.js`, Tabelle `GROUPS`): Die Mine ist in sechs **Reviere** geteilt (Kristallgang, Pilzgrund,
+Tropfsteinstrecke, Kohlerevier, Vorratsstrecke, Kumpelschrein); im alten Teil liegen Gebeine und Einstürze. Je Strecke
+stehen ein bis zwei Gruppen am Stoß, meist passend zum Revier, dazu bis zu drei Rastplätze mit Schmelzfeuer.
+Gleise, Fallen, Schluchten und Kammern bleiben frei.

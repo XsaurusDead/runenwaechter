@@ -424,6 +424,7 @@ export function makeLayout1(seed = 1337) {
   { const q = makeRng((seed ^ 0x57a9e1) >>> 0), qr = (a, b) => a + q() * (b - a);
     const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
     L.landmarks = [];
+    const nearPath = (x, z) => { let best = 1e9, bx = 0, bz = 0; for (const [ax, az, cx, cz] of segs) { const dx = cx - ax, dz = cz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; bx = px; bz = pz; } } return [bx, bz]; };
     { const h = L.hamlet, x = h.x + 0.6, z = h.z - 1.3; S('RW_Well', x, z, qr(0, 6.283), 1, -0.03, 1.3); L.landmarks.push({ k: 'brunnen', x, z }); }
     // Sonnenmale: eines hinter dem Steinkreis, dazu zwei bis drei frei in der Landschaft, je mit einem Kranz aus Blumen und Kieseln
     const menhir = (x, z, s) => { S('RW_Menhir', x, z, qr(0, 6.283), s, -0.12, 1.05 * s); L.landmarks.push({ k: 'sonnenmal', x, z });
@@ -436,6 +437,71 @@ export function makeLayout1(seed = 1337) {
     // Wurzelstöcke: im Wald verstreut, dazu ein kleiner Holzschlag bei der Jagdhütte
     for (let i = 0, n = 0; i < 500 && n < 22; i++) { const p = pol(qr(0, 6.283), qr(16, 98)); if (forest(p.x, p.z) < 0.45 || !free(p.x, p.z, 2) || L.pathDist(p.x, p.z) < 2.2 || !clear(p.x, p.z, 1.3)) continue; const s = qr(0.75, 1.25); S('RW_Stump', p.x, p.z, qr(0, 6.283), s, -0.04, 0.72 * s); n++; }
     for (let i = 0, n = 0; i < 80 && n < 4; i++) { const a = qr(0, 6.283), d = qr(7, 12), x = L.hut.x + Math.cos(a) * d, z = L.hut.z + Math.sin(a) * d; if (!free(x, z, 1.5) || L.pathDist(x, z) < 2 || !clear(x, z, 1.3)) continue; const s = qr(0.8, 1.1); S('RW_Stump', x, z, qr(0, 6.283), s, -0.04, 0.72 * s); n++; }
+
+    // ---- Bauten und Gruppen: jede ist eine feste Zusammenstellung von Bausteinen, die der Seed über die Karte verteilt.
+    // o = Ort mit eigenem Koordinatensystem; P stellt ein Teil lokal auf (mit Kollision nur, wenn der Platz frei ist).
+    const P = (o, n, lx, lz, rot = 0, sc = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); if (col && !clear(x, z, col * 0.8)) return false; S(n, x, z, o.rot + rot, sc, dy, col); return true; };
+    const lantern = (o, lx, lz) => { const [x, z] = o.toW(lx, lz); if (!clear(x, z, 0.3)) return; L.lanterns.push({ x, z, rot: o.rot }); L.col.addCircle(x, z, 0.22, 'lantern'); };
+    const bloom = (o, lx, lz, rad, n, kinds) => { for (let i = 0; i < n; i++) { const a = qr(0, 6.283), d = Math.sqrt(q()) * rad, [x, z] = o.toW(lx + Math.cos(a) * d, lz + Math.sin(a) * d); if (L.pathDist(x, z) > 1.3) L.flowers.push({ n: kinds[Math.floor(q() * kinds.length)], x, z, rot: qr(0, 6.283), s: qr(0.4, 0.7) }); } };
+    const rock = (o, n, lx, lz, sc) => { const [x, z] = o.toW(lx, lz), big = n.startsWith('Rock_Big'); if (!clear(x, z, (big ? 2.0 : 0.9) * sc)) return; L.rocks.push({ n, x, z, rot: qr(0, 6.283), s: sc }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * sc, 'rock'); };
+    const small = (o, n, lx, lz, sc) => { const [x, z] = o.toW(lx, lz); L.small.push({ n, x, z, rot: qr(0, 6.283), s: sc }); };
+    const ring = (n, rad, fn, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283; fn(Math.cos(a) * rad, Math.sin(a) * rad, a, i); } };
+    const SETS = {
+      // Rastplatz am Weg: zwei Bänke, Laterne, Fass und Kiste
+      rast: { road: 1, r: 3.5, make: (o) => { P(o, 'Bench', -1.5, 0.2, 0.25, 1, 0, 0.6); P(o, 'Bench', 1.5, 0.4, -0.3 + Math.PI, 1, 0, 0.6); lantern(o, 0, -1.6); P(o, 'Barrel', 0.9, -1.5, 0, 1, 0, 0.4); P(o, 'CrateWooden', -0.9, -1.7, 0.5, 1, 0, 0.5); P(o, 'Mug', 0.9, -1.5, 0, 1.3, 0.92); bloom(o, 0, 0, 3.4, 8, ['Flower_1_Single', 'Flower_2_Single', 'Flower_2_Group']); } },
+      // Wanderhändler: Marktstand, Handkarren, Obst- und Gemüsekisten
+      markt: { road: 1, r: 4.5, make: (o) => { P(o, 'StallEmpty', 0, -0.6, 0, 1, 0, 1.0); P(o, 'StallCartEmpty', 3.0, 0.3, 0.5, 1, 0, 1.0); P(o, 'BarrelApples', -1.9, -0.2, 0, 1, 0, 0.4); P(o, 'FarmCrateCarrot', -1.6, 0.9, 0.3, 1.3, 0, 0.4); P(o, 'FarmCrateApple', 1.5, 1.0, -0.4, 1.3, 0, 0.4); P(o, 'FarmCrateEmpty', 1.7, 1.0, 0.8, 1.3, 0.42); P(o, 'Barrel', -2.8, -0.8, 0, 1, 0, 0.4); lantern(o, -3.2, 0.8); P(o, 'BucketWooden_1', 0.6, 1.3, 0, 1.2); } },
+      // Brunnenrast: zweiter Ziehbrunnen mit Bank und Eimern
+      quell: { road: 1, r: 4, make: (o) => { P(o, 'RW_Well', 0, 0, qr(0, 3), 0.9, -0.03, 1.2); P(o, 'Bench', 2.6, 0.6, -1.2, 1, 0, 0.6); P(o, 'BucketMetal', -1.6, 0.9, 0, 1.2); P(o, 'BucketWooden_1', -1.9, 0.3, 1, 1.2); lantern(o, 1.9, -1.9); bloom(o, 0, 0, 4, 12, ['Flower_7_Single', 'Flower_7_Group', 'Flower_1_Single']); } },
+      // Wegschrein: Sockel mit Kerzen, Krügen und Blumenteppich
+      schrein: { road: 1, r: 3, make: (o) => { P(o, 'FloorSquareLarge', 0, 0, 0.78, 0.7, 0.04); P(o, 'ColumnRoundShort', 0, 0, 0, 0.8, -0.35, 0.4); P(o, 'Candles_1', 0.6, 0.4, 0, 1.3, 0.06); P(o, 'Candles_2', -0.6, 0.3, 1, 1.3, 0.06); P(o, 'Pot2', 0.7, -0.6, 0, 1); P(o, 'Pot3Broken', -0.8, -0.5, 2, 1); ring(4, 1.9, (x, z) => small(o, 'Pebble_Round_2', x, z, 2)); bloom(o, 0, 0, 3, 16, ['Flower_3_Single', 'Flower_3_Group', 'Flower_4_Single']); } },
+      // Holzfällerlager: Wurzelstöcke, Stammstück, Wagen, Kisten
+      holz: { wood: 1, r: 5, make: (o) => { for (const [x, z, k] of [[-2.4, 1.2, 1.1], [2.1, 2.0, 0.9], [0.3, -2.6, 1.0], [3.2, -1.4, 0.8]]) P(o, 'RW_Stump', x, z, qr(0, 6), k, -0.04, 0.72 * k); P(o, 'PropWagon', -0.6, 0.4, qr(0, 6), 1, 0, 1.2); P(o, 'AnvilLog', 1.9, -0.3, 1, 1, 0, 0.5); P(o, 'CrateWooden', -2.6, -1.4, 0.3, 1, 0, 0.5); P(o, 'FarmCrateEmpty', -2.5, -1.3, 1, 1.3, 0.78); P(o, 'Whetstone', 2.9, 0.6, 0.4, 1, 0, 0.5); P(o, 'BucketWooden_1', 1.0, 1.6, 0, 1.2); } },
+      // Hexenring: Fliegenpilze im Kreis, Farn und ein Schädel in der Mitte
+      hexen: { wood: 1, r: 3.5, make: (o) => { ring(11, 2.5, (x, z, a, i) => small(o, i % 4 === 3 ? 'Mushroom_Common' : 'Mushroom_RedCap', x + qr(-0.2, 0.2), z + qr(-0.2, 0.2), qr(1.1, 1.9))); small(o, 'Fern_1', 0.3, 0.2, 1.2); small(o, 'Fern_2', -0.6, -0.4, 1.0); P(o, 'Skull', 0, 0, qr(0, 6), 1.2, 0.02); P(o, 'Candles_1', 0.5, -0.5, 0, 1.2, 0.02); } },
+      // Lagerplatz der Jäger: Kessel, Hocker, Fackel, Käfig und Falle
+      lager: { wood: 0.5, r: 4, make: (o) => { P(o, 'Cauldron', 0, 0, 0, 1.1, 0, 0.5); ring(3, 1.7, (x, z) => P(o, 'Stool', x, z, qr(0, 6), 1.1, 0, 0.3), 0.5); P(o, 'TorchMetal', -2.2, -1.2, 0, 1.2, 0, 0.2); P(o, 'CageSmall', 2.6, -1.0, 0.6, 1.2, 0, 0.5); P(o, 'BearTrapClosed', 2.9, 1.3, 1, 1); P(o, 'Barrel', -2.5, 1.0, 0, 1, 0, 0.4); P(o, 'CrateWooden', -1.7, 2.1, 0.7, 1, 0, 0.5); P(o, 'Rope_2', -1.7, 2.1, 0.2, 1, 0.8); } },
+      // Säulenruine: umgestürzte Halle mit Bodenplatten, Scherben und Fuchsstatue
+      saeulen: { open: 1, r: 6, make: (o) => { P(o, 'FloorSquares', 0, 0, 0, 1.6, 0.04); ring(6, 4.2, (x, z, a, i) => P(o, i % 3 === 2 ? 'ColumnRoundShort' : 'ColumnRound', x, z, qr(0, 6), 1, i % 3 === 2 ? -0.1 : -0.3, 0.45), 0.3); P(o, 'StatueFox', 0, -0.4, Math.PI, 1, 0.04, 0.6); P(o, 'Bricks', 2.2, 1.4, 1, 1); P(o, 'Bricks', -2.6, -1.0, 2.2, 1); P(o, 'Pot1Broken', -1.4, 1.9, 0, 1); P(o, 'Pot2Broken', 1.8, -2.0, 1, 1); P(o, 'Brick', 0.9, 2.6, 0.4, 1.4); small(o, 'Fern_1', -3.0, 2.2, 1.1); small(o, 'Plant_7_Big', 3.1, -2.4, 1.0); } },
+      // Koppel: eingezäunte Weide mit wildem Weizen, Tränke und Übungspuppe
+      koppel: { open: 1, r: 7, make: (o) => { const c = [[-5, -4], [5, -4], [5, 4], [-5, 4]].map(([x, z]) => o.toW(x, z)); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; if (i === 2) { const m = o.toW(1.4, 4); fence(a[0], a[1], m[0], m[1]); } else fence(a[0], a[1], b[0], b[1]); } for (let x = -4; x <= 4; x += 1.6) for (let z = -3; z <= 3; z += 1.6) if (q() < 0.7) { const [wx, wz] = o.toW(x + qr(-0.4, 0.4), z + qr(-0.4, 0.4)); L.wheat.push({ n: 'Grass_Wheat', x: wx, z: wz, rot: qr(0, 6.283), s: qr(1.1, 1.5) }); } P(o, 'Dummy', 2.6, -1.6, qr(0, 6), 1.1, 0, 0.3); P(o, 'Barrel', -4.0, 3.0, 0, 1, 0, 0.4); P(o, 'BucketWooden_1', -3.2, 3.2, 0, 1.2); P(o, 'FarmCrateEmpty', -4.1, -3.0, 0.5, 1.4, 0, 0.4); } },
+      // Kirschgarten: Blütenkirschen im Kreis um eine Bank, darunter ein Blütenteppich
+      kirsch: { open: 1, r: 7, make: (o) => { ring(5, 5.2, (x, z) => { const [wx, wz] = o.toW(x + qr(-0.6, 0.6), z + qr(-0.6, 0.6)); if (clear(wx, wz, 1.2)) tryTree(q() < 0.5 ? 'CherryBlossom_1' : 'CherryBlossom_2', wx, wz, qr(0.8, 1.05), 3); }, qr(0, 1)); P(o, 'Bench', 0, 0.6, 0, 1, 0, 0.6); P(o, 'StatueStag', 0, -1.8, Math.PI, 0.8, -0.1, 0.8); bloom(o, 0, 0, 5.5, 26, ['Flower_4_Single', 'Flower_4_Group', 'Flower_1_Single']); } },
+      // Steingarten: Felsgruppe mit Kieseln, Farn und Baumpilzen
+      stein: { r: 5, make: (o) => { rock(o, q() < 0.5 ? 'Rock_Big_1' : 'Rock_Big_2', 0, 0, qr(0.5, 0.75)); for (const [x, z] of [[3.0, 0.8], [-2.6, 1.9], [-1.2, -3.0], [2.2, -2.4]]) rock(o, ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Rock_Medium_4'][Math.floor(q() * 4)], x, z, qr(0.5, 0.9)); for (let i = 0; i < 9; i++) small(o, q() < 0.5 ? 'Pebble_Round_2' : 'Pebble_Square_1', qr(-4, 4), qr(-4, 4), qr(1.2, 2.6)); small(o, 'Fern_1', 1.6, 1.9, 1.1); small(o, 'Mushroom_Oyster', -1.9, -1.2, 1.3); small(o, 'Fern_2', -3.3, 0.2, 1.0); } },
+    };
+    L.sets = [];
+    const order = ['rast', 'markt', 'quell', 'schrein', 'holz', 'hexen', 'lager', 'saeulen', 'koppel', 'kirsch', 'stein', 'rast', 'schrein', 'hexen', 'stein', 'holz', 'lager', 'kirsch'];
+    for (const key of order) {
+      const T = SETS[key];
+      for (let i = 0; i < 160; i++) {
+        const p = pol(qr(0, 6.283), qr(18, 94)), pd = L.pathDist(p.x, p.z), f = forest(p.x, p.z);
+        if (!free(p.x, p.z, T.r) || pd < T.r * 0.75 + 1 || (T.road && pd > T.r + 5) || (T.wood === 1 && f < 0.45) || (T.open && f > 0.2) || (T.wood !== 1 && !clear(p.x, p.z, Math.min(3, T.r * 0.6)))) continue;
+        if (sites.some(s => dist(s, p) < 15 + T.r) || L.landmarks.some(s => dist(s, p) < 10 + T.r) || L.sets.some(s => dist(s, p) < 19 + T.r) || L.towers.some(s => dist(s, p) < 12) || L.ruins.some(s => dist(s, p) < 14) || dist(p, L.camp) < L.camp.r + 10) continue;
+        const o = frame({ x: p.x, z: p.z, rot: T.road ? face(p.x, p.z, ...nearPath(p.x, p.z)) : qr(0, 6.283) });
+        T.make(o); L.sets.push({ k: key, x: p.x, z: p.z, r: T.r }); break;
+      }
+    }
+    // ---- Landstriche: jeder Abschnitt der Karte bekommt seinen eigenen Bewuchs (Mohnwiese, Flachsfeld, Sternwiese, Heide, Kleegrund, Farnwald, Pilzgrund, Hochgras)
+    const BIOME = {
+      mohn: (x, z) => L.flowers.push({ n: q() < 0.25 ? 'Flower_3_Group' : 'Flower_3_Single', x, z, rot: qr(0, 6.283), s: qr(0.4, 0.75) }),
+      flachs: (x, z) => L.flowers.push({ n: q() < 0.25 ? 'Flower_7_Group' : 'Flower_7_Single', x, z, rot: qr(0, 6.283), s: qr(0.4, 0.75) }),
+      stern: (x, z) => L.flowers.push({ n: q() < 0.25 ? 'Flower_1_Group' : 'Flower_1_Single', x, z, rot: qr(0, 6.283), s: qr(0.4, 0.75) }),
+      heide: (x, z) => { const k = q(); if (k < 0.45) L.grass.push({ n: 'Grass_Wispy_Tall', x, z, rot: qr(0, 6.283), s: qr(0.6, 1.0) }); else if (k < 0.75) L.small.push({ n: q() < 0.5 ? 'Pebble_Round_2' : 'Pebble_Square_1', x, z, rot: qr(0, 6.283), s: qr(1.2, 2.8) }); else L.flowers.push({ n: q() < 0.3 ? 'Flower_4_Group' : 'Flower_4_Single', x, z, rot: qr(0, 6.283), s: qr(0.4, 0.7) }); },
+      klee: (x, z) => { if (q() < 0.7) L.small.push({ n: q() < 0.5 ? 'Clover_1' : 'Clover_2', x, z, rot: qr(0, 6.283), s: qr(0.7, 1.3) }); else L.flowers.push({ n: q() < 0.3 ? 'Flower_2_Group' : 'Flower_2_Single', x, z, rot: qr(0, 6.283), s: qr(0.4, 0.7) }); },
+      farn: (x, z) => L.small.push({ n: ['Fern_1', 'Fern_2', 'Fern_1', 'Plant_1_Big', 'Plant_5'][Math.floor(q() * 5)], x, z, rot: qr(0, 6.283), s: qr(0.8, 1.5) }),
+      pilz: (x, z) => L.small.push({ n: ['Mushroom_RedCap', 'Mushroom_Common', 'Mushroom_Laetiporus', 'Mushroom_Oyster', 'Fern_2'][Math.floor(q() * 5)], x, z, rot: qr(0, 6.283), s: qr(0.8, 1.7) }),
+      hochgras: (x, z) => L.grass.push({ n: q() < 0.5 ? 'Grass_Wide_Tall' : 'Grass_Common_Tall', x, z, rot: qr(0, 6.283), s: qr(0.7, 1.1) }),
+    };
+    L.biomes = [];
+    const openB = ['mohn', 'flachs', 'stern', 'heide', 'klee', 'hochgras'], woodB = ['farn', 'pilz'];
+    for (let i = 0; i < 400 && L.biomes.length < 16; i++) {
+      const p = pol(qr(0, 6.283), Math.sqrt(q()) * 96), f = forest(p.x, p.z), rad = qr(9, 15);
+      if (L.biomes.some(b => dist(b, p) < b.r + rad - 3) || dist(p, L.camp) < L.camp.r + 4) continue;
+      const k = f > 0.4 ? woodB[L.biomes.length % 2] : openB[(L.biomes.length + Math.floor(q() * 2)) % openB.length];
+      L.biomes.push({ k, x: p.x, z: p.z, r: rad });
+      for (let j = 0, n = Math.round(rad * rad * 0.42); j < n; j++) { const a = qr(0, 6.283), d = Math.pow(q(), 0.7) * rad, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.hypot(x, z) > R1 + 2 || L.pathDist(x, z) < 1.5 || !free(x, z, 0) || L.sets.some(s => Math.hypot(s.x - x, s.z - z) < s.r * 0.7)) continue; BIOME[k](x, z); }
+    }
   }
   L.sites = sites;
   return L;
