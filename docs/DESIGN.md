@@ -412,6 +412,16 @@ Partikel; der Runenturm glüht orange, das Arkane Geschütz leuchtet violett. Ex
   Zwei-Knochen-Lösung auf die Figur übertragen; Browser: der Stabarm zeigt zum Ziel). Der Körper dreht erst nach, wenn
   der Kopf weit zur Seite schaut oder man läuft.
 
+## 10g. Stand: Lebendiger Globus und belebter Himmel
+
+- **Globus:** dreht sich; darüber ziehen Wolken, eine bläuliche Lufthülle leuchtet am Rand, rund 90 Lichter funkeln
+  auf der Oberfläche. Drei Luftschiffe mit Laterne und zwei Drachen mit schlagenden Flügeln umkreisen ihn, dazu ein
+  kleiner Mond auf geneigter Bahn.
+- **Himmel über der Kuppel:** zwei Spiralgalaxien, die sich sichtbar drehen, ein Schwarzes Loch mit glühender, kreisender
+  Akkretionsscheibe und Photonenring (verdeckt die Sterne dahinter), ein Gasriese mit Ringen, ein Gesteinsplanet mit
+  Meeren, Wolken und eigenem Mond sowie ein kleiner Eisplanet. Alle drehen sich um sich selbst und ziehen langsam auf
+  Kreisbahnen um den Zenit, sodass sie immer über dem Kuppelrand zu sehen sind.
+
 ## 11. Stand von Phase 3 (Vorschau)
 
 **Ebenen als Module.** Jede Ebene liegt in einem eigenen Modul (`v2/js/level1.js` bis `level3.js`, Form in

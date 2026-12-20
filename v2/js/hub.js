@@ -8,7 +8,7 @@ import { makeRng } from './rng.js';
 import { LEVELS, LOOKS, profile } from './progress.js';
 import { makeWizard } from './wizard.js';
 import { MageFigure } from './mages.js';
-import { makeNightSky, nightWindowMaterial, MOON_DIR } from './hubsky.js';
+import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { canvasTex, normalFrom, plankTexture, mosaicTexture, rugTexture, paintingTexture, signTexture, makeFire } from './hubparts.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -643,6 +643,51 @@ export function buildHub(L, scene) {
   });
   const globeGlow = new THREE.PointLight(0x9ad0ff, 5, 9, 1.2); globeGlow.position.set(0, GYC, 0); group.add(globeGlow);
   let selLevel = 0, spin = 0, spinTarget = null;
+  // ---- Der Globus lebt: ziehende Wolken, leuchtende Lufthülle, funkelnde Lichter der Städte, ein kleiner Mond,
+  // dazu Luftschiffe und Drachen, die ihn umkreisen
+  const globeT = { value: 0 };
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(GRAD * 1.018, 40, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: globeT },
+    vertexShader: 'varying vec3 vO; varying vec3 vN; varying vec3 vV; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float t; varying vec3 vO; varying vec3 vN; varying vec3 vV; ${NOISE}
+      void main(){ vec3 o = normalize(vO); float c = fbm(o * 3.2 + vec3(t * 0.02, 0.0, t * 0.013)) * 0.7 + fbm(o * 8.0 - vec3(0.0, t * 0.01, t * 0.02)) * 0.3; float a = smoothstep(0.5, 0.72, c) * (1.0 - smoothstep(0.75, 1.0, abs(o.y)) * 0.4);
+        float l = 0.75 + 0.25 * max(0.0, dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(1.0, 0.99, 0.96) * l, a * 0.8); }` }));
+  tilt.add(clouds);
+  const air = new THREE.Mesh(new THREE.SphereGeometry(GRAD * 1.1, 40, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, uniforms: { t: globeT },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform float t; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(max(0.0, dot(normalize(vN), -normalize(vV))), 2.4); gl_FragColor = vec4(vec3(0.35, 0.65, 1.0) * f * (1.5 + 0.2 * sin(t * 1.3)), 1.0); }' }));
+  tilt.add(air);
+  { // Lichter auf der Oberfläche: funkeln jedes in eigenem Takt und drehen sich mit dem Globus
+    const N = 90, pos = new Float32Array(N * 3), dat = new Float32Array(N * 2);
+    for (let i = 0; i < N; i++) { const u = r() * 1.7 - 0.85, a = r() * 6.283, c = Math.sqrt(1 - u * u); pos.set([Math.cos(a) * c * (GRAD + 0.012), u * (GRAD + 0.012), Math.sin(a) * c * (GRAD + 0.012)], i * 3); dat.set([r() * 6.283, 0.8 + r() * 2.2], i * 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('dat', new THREE.BufferAttribute(dat, 2));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { t: globeT },
+      vertexShader: 'attribute vec2 dat; uniform float t; varying float vA; void main(){ vA = pow(0.5 + 0.5 * sin(t * dat.y + dat.x), 3.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = (10.0 + 26.0 * vA) / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float vA; void main(){ vec2 p = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(p)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.5) * a * a * (0.25 + vA), 1.0); }' }));
+    m.frustumCulled = false; ball.add(m); }
+  // kleiner Mond auf geneigter Bahn
+  const gMoon = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshLambertMaterial({ color: 0xd8d4c8, emissive: 0x3a3a44, flatShading: true })); tilt.add(gMoon);
+  { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xcfe0ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); s.scale.setScalar(0.5); gMoon.add(s); }
+  // Luftschiffe (Ballon, Gondel, Laterne) und Drachen (schlagende Flügel) auf eigenen Kreisbahnen
+  const flyers = [];
+  { const hull = new THREE.SphereGeometry(1, 10, 8), box = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 6).rotateX(Math.PI / 2);
+    const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0, 0, -0.06, 0.13, 0.01, -0.04], 3)); wing.computeVertexNormals();
+    const cols = [0xc04030, 0x3a70c0, 0xd8a030];
+    const mk = (kind, i) => { const g = new THREE.Group();
+      if (kind === 'schiff') { const b = new THREE.Mesh(hull, new THREE.MeshLambertMaterial({ color: cols[i % 3], emissive: 0x201008 })); b.scale.set(0.035, 0.035, 0.075); b.position.y = 0.035; const k = new THREE.Mesh(box, darkWood); k.scale.set(0.02, 0.014, 0.045); k.position.y = -0.012; const f = new THREE.Mesh(box, gold); f.scale.set(0.004, 0.03, 0.02); f.position.set(0, 0.035, -0.075);
+        const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd080, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); l.scale.setScalar(0.09); l.position.set(0, -0.012, 0.03); g.add(b, k, f, l); }
+      else { const mat = new THREE.MeshLambertMaterial({ color: i % 2 ? 0x3a8a5a : 0xa03a2a, emissive: 0x180c08, side: THREE.DoubleSide }); const body = new THREE.Mesh(cone, mat); body.scale.set(0.014, 0.014, 0.1); const tail = new THREE.Mesh(cone, mat); tail.scale.set(0.007, 0.007, 0.08); tail.position.z = -0.08; tail.rotation.x = Math.PI;
+        const wl = new THREE.Mesh(wing, mat), wr = new THREE.Mesh(wing, mat); wr.scale.x = -1; g.add(body, tail, wl, wr); g.userData.wings = [wl, wr]; }
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 2 - 1, r() * 6.283, r() * 2 - 1));
+      flyers.push({ g, q, rad: GRAD + 0.24 + r() * 0.16, sp: (kind === 'schiff' ? 0.16 : 0.4) * (r() < 0.5 ? 1 : -1) * (0.8 + r() * 0.4), ph: r() * 6.283, bob: r() * 6.283 }); tilt.add(g); };
+    for (let i = 0; i < 3; i++) mk('schiff', i); for (let i = 0; i < 2; i++) mk('drache', i); }
+  const fP = V(), fF = V(), fU = V(), fR = V(), fM = new THREE.Matrix4();
+  const animGlobe = (t) => {
+    globeT.value = t; clouds.rotation.y = spin * 1.25 + t * 0.03; gMoon.position.set(Math.cos(t * 0.35) * 1.95, Math.sin(t * 0.35) * 0.5, Math.sin(t * 0.35) * 1.95); gMoon.rotation.y = t * 0.5;
+    for (const f of flyers) { const a = f.ph + t * f.sp, rr = f.rad + Math.sin(t * 0.7 + f.bob) * 0.03, dir = Math.sign(f.sp);
+      fP.set(Math.cos(a), 0, Math.sin(a)).applyQuaternion(f.q); fF.set(-Math.sin(a) * dir, 0, Math.cos(a) * dir).applyQuaternion(f.q); fU.copy(fP); fR.crossVectors(fU, fF).normalize();
+      f.g.position.copy(fP).multiplyScalar(rr); f.g.quaternion.setFromRotationMatrix(fM.makeBasis(fR, fU, fF));
+      const w = f.g.userData.wings; if (w) { const fl = Math.sin(t * 9 + f.bob) * 0.7; w[0].rotation.z = fl; w[1].rotation.z = -fl; } }
+  };
 
   // ================================================================ Figuren: Abbild im Spiegel, Puppe im Skin-Laden, Händler
   let wandShow = null;
@@ -667,8 +712,8 @@ export function buildHub(L, scene) {
     setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.5; },
     setLevel(i) { selLevel = i; const l = LEVELS[i]; spinTarget = -l.lon - Math.PI / 2 + 0.3; },
     update(dt, t, camPos, fx) {
-      if (spinTarget != null) { let d = spinTarget - spin; d = Math.atan2(Math.sin(d), Math.cos(d)); spin += d * Math.min(1, dt * 2.2); } else spin += dt * 0.08;
-      ball.rotation.y = spin;
+      if (spinTarget != null) { let d = spinTarget - spin; d = Math.atan2(Math.sin(d), Math.cos(d)); spin += d * Math.min(1, dt * 2.2); } else spin += dt * 0.12;
+      ball.rotation.y = spin; animGlobe(t);
       markers.forEach((m, i) => { const on = i === selLevel; m.material.color.set(on ? 0xffe890 : 0x8a7a5a); m.scale.setScalar(on ? 0.42 + Math.sin(t * 4) * 0.07 : 0.22); });
       globeGlow.intensity = 5 + Math.sin(t * 1.3) * 0.8;
       // Feuer flackert (Kamine stärker als die Leuchter)
