@@ -1,6 +1,7 @@
 // Ebene 1 "Offenes Grasland": Zufallskarte als reine Daten (ohne Grafik). Gleicher Seed = gleiche Karte auf jedem Gerät.
 // Simulation und Darstellung bauen beide auf diesem Layout auf.
 import { makeRng } from './rng.js';
+import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 
 export const R1 = 112; // begehbarer Radius
@@ -88,7 +89,7 @@ function towerShell(levels, door = true) {
 
 export function makeLayout1(seed = 1337) {
   const r = makeRng(seed);
-  const L = { key: 'wiese', name: 'Offenes Grasland', R: R1, seed, level: 1 };
+  const V0 = pickVariant(1, seed), L = { key: 'wiese', name: 'Offenes Grasland', R: R1, seed, level: 1, variant: V0.id, variantName: V0.name };   // Stimmung aus dem Seed: Tag, Nacht, Herbst, Gewitter
   const pol = (a, d) => ({ x: Math.cos(a) * d, z: Math.sin(a) * d });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const rnd = (a, b) => a + r() * (b - a);

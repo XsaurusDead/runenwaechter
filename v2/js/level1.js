@@ -12,7 +12,7 @@ export const script1 = {
     const first = sim.rollScroll(1);
     if (first) sim.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
     else sim.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * sim.diff.coins), still: true });
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn in seinem Lager – folge der Rauchsäule', c: '#d8cce8' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn in seinem Lager – folge der Rauchsäule', c: '#d8cce8' }], d: 7 });
   },
 
   update(sim, dt, players) {

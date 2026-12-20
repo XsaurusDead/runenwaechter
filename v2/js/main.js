@@ -22,6 +22,7 @@ import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { makeHoloMap } from './holomap.js';
+import { FOLIAGE } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
@@ -615,6 +616,7 @@ function update(dt) {
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
     rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
+    FOLIAGE.value = 0;   // Herbstlaub nur in der Herbst-Wiese
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);

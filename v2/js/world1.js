@@ -1,7 +1,8 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
-import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND } from './assets.js';
+import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE } from './assets.js';
 import { meadowView } from './windhain.js';
+import { prepareMood1, buildMood1 } from './mood1.js';
 import { FLOOR2 } from './layout1.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -69,28 +70,32 @@ export function buildWorld1(source, scene, Q = 1) {
   const r = makeRng(L.seed ^ 0x77aa);
   const group = new THREE.Group(); scene.add(group);
   const H = L.heightAt, I = new THREE.Matrix4();
+  // Stimmung (Tag, Nacht, Herbst, Gewitter): zusätzliche Kerzen und Lichter kommen vor dem Aufbau dazu
+  L.statics = [...L.statics]; L.small = [...L.small];
+  const prep = prepareMood1(L, H, makeRng(L.seed ^ 0x5157)), MD = prep.M, PAL = MD.pal;
+  FOLIAGE.value = MD.fol;
   // Weite Sicht: Dunst beginnt erst in der Ferne
-  scene.fog = new THREE.Fog(0xbfd9ee, 40 + 50 * Q, 150 + 130 * Q);
-  scene.background = new THREE.Color(0xbfd9ee);
+  scene.fog = new THREE.Fog(MD.fog, (40 + 50 * Q) * MD.near, (150 + 130 * Q) * MD.far);
+  scene.background = new THREE.Color(MD.fog);
   const sky = skyDome(); sky.renderOrder = -10; group.add(sky);
 
   // ---- Wolken (ein Mesh)
   { const parts = []; const base = new THREE.IcosahedronGeometry(1, 1);
     for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 150 + r() * 240, cx = Math.cos(a) * d, cy = 70 + r() * 50, cz = Math.sin(a) * d, sc = 6 + r() * 8, n = 4 + Math.floor(r() * 5);
       for (let k = 0; k < n; k++) { const g = base.clone().scale((1.6 + r() * 1.6) * sc, (0.8 + r() * 0.6) * sc, (1.3 + r()) * sc).translate(cx + ((k - n / 2) * 1.5 + r()) * sc, cy + r() * 0.8 * sc, cz + (r() * 2 - 1) * sc); parts.push(colored(g, 0xffffff, 0.22)); } }
-    const m = new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(m); }
+    var clouds = new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(clouds); }
 
   // ---- Licht
-  group.add(new THREE.HemisphereLight(0xd8e8ff, 0x6f7f4a, 1.55));
+  const hemi = new THREE.HemisphereLight(0xd8e8ff, 0x6f7f4a, 1.55); group.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d2, 2.6); sun.position.set(L.sun.x, L.sun.y, L.sun.z).multiplyScalar(100); group.add(sun);
 
   // ---- Bodentextur: Wiese, Wege, Erde, gemalte Schatten
   const TEX = 2048, SIZE = 300, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
   const cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
-  g.fillStyle = '#4f8a34'; g.fillRect(0, 0, TEX, TEX);
-  for (let i = 0; i < 24000; i++) { const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 22; g.fillStyle = ['rgba(70,128,44,0.35)', 'rgba(120,170,64,0.3)', 'rgba(52,104,40,0.35)', 'rgba(160,178,78,0.2)'][i % 4]; g.beginPath(); g.ellipse(x, y, rad, rad * (0.5 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
+  g.fillStyle = PAL.base; g.fillRect(0, 0, TEX, TEX);
+  for (let i = 0; i < 24000; i++) { const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 22; g.fillStyle = PAL.blot[i % 4]; g.beginPath(); g.ellipse(x, y, rad, rad * (0.5 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
   // Waldboden dunkler
-  for (let i = 0; i < 6000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE; const f = L.forest(x, z); if (f < 0.3) continue; g.fillStyle = `rgba(40,70,34,${0.25 * f})`; g.beginPath(); g.arc(px(x), px(z), (3 + r() * 5) * pm, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 6000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE; const f = L.forest(x, z); if (f < 0.3) continue; g.fillStyle = `rgba(${PAL.forest[0]},${PAL.forest[1]},${PAL.forest[2]},${0.25 * f})`; g.beginPath(); g.arc(px(x), px(z), (3 + r() * 5) * pm, 0, 6.3); g.fill(); }
   // Erde um Häuser, Lager, Tor, Türme, Ruinen
   const dirt = (x, z, rad, col = 'rgba(150,128,88,0.55)') => { const gr = g.createRadialGradient(px(x), px(z), rad * pm * 0.3, px(x), px(z), rad * pm); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(150,128,88,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(x), px(z), rad * pm, 0, 6.3); g.fill(); };
   for (const h of L.houses) dirt(h.x, h.z, 8);
@@ -120,8 +125,8 @@ export function buildWorld1(source, scene, Q = 1) {
     groundMat.onBeforeCompile = (sh) => { sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
   const ground = new THREE.Mesh(geo, groundMat); ground.matrixAutoUpdate = false; group.add(ground);
-  const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(0x4f8a34)); far.position.y = 6; group.add(far);
-  { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(0x4f8f3a).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
+  const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
+  { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
 
   // ---- Teich mit leichtem Wellenspiel
   const waterMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } },
@@ -232,18 +237,20 @@ export function buildWorld1(source, scene, Q = 1) {
   const birdMesh = new THREE.InstancedMesh(wing, birdMat, birds.length * 2); birdMesh.frustumCulled = false; birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(birdMesh);
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 
+  const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
   const gateY = gate.position.y;
   const tmp = new THREE.Vector3();
   return {
-    group, chunks, ground,
+    group, chunks, ground, foliage: MD.fol,
     setGateOpen(v) { gateTarget = v ? 1 : 0; },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
     onObj(ev) { if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
     reset() { gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
       updateChunks(chunks, camPos);
-      WIND.value = t; waterMat.uniforms.t.value = t;
+      WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; waterMat.uniforms.t.value = t;
+      mood.update(dt, t, camPos, fx);
       sky.position.copy(camPos).setY(0);
       for (let i = 0; i < birds.length; i++) { const o = birds[i], a = t * o.sp + o.ph, fl = Math.sin(t * 7 + o.ph * 9) * 0.7;
         bB.makeRotationY(-a).multiply(bS).setPosition(o.cx + Math.cos(a) * o.rad, o.hgt + Math.sin(a * 3) * 1.5, o.cz + Math.sin(a) * o.rad);

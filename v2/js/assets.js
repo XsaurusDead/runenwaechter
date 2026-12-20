@@ -170,6 +170,12 @@ export function instantiate(name) {
 // mode 'near': sichtbar bis dist (schrumpft davor weich ein). mode 'far': sichtbar ab dist.
 // Wind: Gras, Blumen und Laub wiegen sich leicht. WIND.value ist die laufende Zeit (setzt die Welt jedes Bild).
 export const WIND = { value: 0 };
+// Laubfarbe: 0 = Sommer, 1 = Herbst (Kronen werden orange, rot, gelb; Gras strohig). Gilt für alle Pflanzen mit Wind-Shader.
+export const FOLIAGE = { value: 0 };
+const FOL_FRAG = (tree) => `#include <color_fragment>
+  if (uFol > 0.001) { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.55, 0.15)); float gr = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0);
+    vec3 au = vFolH < 0.33 ? vec3(0.92, 0.36, 0.08) : vFolH < 0.66 ? vec3(0.98, 0.66, 0.16) : vec3(0.72, 0.16, 0.08);
+    ${tree ? 'diffuseColor.rgb = mix(c, au * (0.55 + l * 1.4), gr * uFol);' : 'diffuseColor.rgb = mix(c, vec3(0.78, 0.66, 0.3) * (0.5 + l * 1.3), gr * uFol * 0.55);'} }`;
 const SWAY = /Grass|Flowers|Leaves|Leaf|Wheat/i;
 const windCache = new Map();
 export function windMaterial(mat) {
@@ -177,11 +183,13 @@ export function windMaterial(mat) {
   if (windCache.has(mat.uuid)) return windCache.get(mat.uuid);
   const m = mat.clone();
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uWind = WIND;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+    sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFol; varying float vFolH;').replace('#include <color_fragment>', FOL_FRAG(/Leaves_|Leaf/.test(mat.name)));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; varying float vFolH;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vFolH = 0.5;
         #ifdef USE_INSTANCING
-          vec3 wC = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float wH = max(0.0, transformed.y - 0.8), wP = wC.x * 0.35 + wC.z * 0.27;
+          vec3 wC = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float wH = max(0.0, transformed.y - 0.8), wP = wC.x * 0.35 + wC.z * 0.27; vFolH = fract(sin(dot(wC.xz, vec2(12.9898, 78.233))) * 43758.5453);
           transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;
         #endif`);
   };
@@ -196,14 +204,15 @@ export function lodMaterial(mat, mode, dist, instanced) {
   if (lodCache.has(key)) return lodCache.get(key);
   const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band', tree = /Leaves_|Leaf/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND;
+    sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;
+    if (sway) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFol; varying float vFolH;').replace('#include <color_fragment>', FOL_FRAG(tree));
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uLod; uniform float uLod0; uniform float uWind;\n${instanced ? '' : 'attribute vec3 center;'}`)
+      .replace('#include <common>', `#include <common>\nuniform float uLod; uniform float uLod0; uniform float uWind;${sway ? ' varying float vFolH;' : ''}\n${instanced ? '' : 'attribute vec3 center;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${instanced
           ? 'vec3 lodC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;'
           : 'vec3 lodC = (modelMatrix * vec4(center, 1.0)).xyz;'}
-        float lodD = distance(lodC.xz, cameraPosition.xz);
+        float lodD = distance(lodC.xz, cameraPosition.xz);${sway ? ' vFolH = fract(sin(dot(lodC.xz, vec2(12.9898, 78.233))) * 43758.5453);' : ''}
         float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : mode === 'cut' ? 'step(lodD, uLod)' : band ? 'smoothstep(uLod0 - 6.0, uLod0, lodD) * (1.0 - smoothstep(uLod - 8.0, uLod, lodD))' : 'step(uLod, lodD)'};
         ${instanced && sway ? 'float wH = max(0.0, transformed.y - 0.8), wP = lodC.x * 0.35 + lodC.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;' : ''}
         ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}

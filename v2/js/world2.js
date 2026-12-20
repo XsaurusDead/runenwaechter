@@ -4,6 +4,7 @@
 // Fallen (Bohlen über dem Schacht, Druckplatten, Dampf, Lore) zeigt die Welt nur an: ausgelöst werden sie vom Spielleiter über Ereignisse.
 // Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
+import { FOLIAGE as FOL0 } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -193,6 +194,7 @@ function shared() {
 }
 
 export function buildWorld2(L, scene, Q = 1) {
+  FOL0.value = 0;
   const S = shared();
   // Only this world receives the replacements. The hub and other stages keep their own kits.
   const lib = Object.create(allKits);

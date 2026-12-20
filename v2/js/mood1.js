@@ -1,0 +1,162 @@
+// Stimmungen der Ebene 1: Sommertag, Mondnacht, Herbstabend, Gewitter. Liefert Farben für Boden und Licht, den Himmel,
+// zusätzliche Lichtquellen (Nacht) und das Wetter (Regen, Blitze, fallendes Laub, Glühwürmchen). Nur Darstellung – das Spiel
+// selbst (Karte, Kollision, Gegner) ist in allen Stimmungen gleich.
+import * as THREE from 'three';
+import { NOISE, makeNightSky } from './hubsky.js';
+import { GLOW } from './fx.js';
+import { sfx } from './audio.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+export const MOOD1 = {
+  tag: { fog: 0xbfd9ee, near: 1, far: 1, hemi: [0xd8e8ff, 0x6f7f4a, 1.55], sun: [0xfff0d2, 2.6], clouds: 0xffffff, birds: true, fol: 0,
+    pal: { base: '#4f8a34', blot: ['rgba(70,128,44,0.35)', 'rgba(120,170,64,0.3)', 'rgba(52,104,40,0.35)', 'rgba(160,178,78,0.2)'], forest: [40, 70, 34], far: 0x4f8a34, hills: 0x4f8f3a } },
+  nacht: { fog: 0x0b1230, near: 0.55, far: 0.8, hemi: [0x5a70b8, 0x1c2418, 0.62], sun: [0x9fb6ff, 0.75], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46],
+    pal: { base: '#3f7a3a', blot: ['rgba(60,110,60,0.35)', 'rgba(90,140,80,0.3)', 'rgba(40,90,50,0.35)', 'rgba(120,150,110,0.2)'], forest: [30, 56, 40], far: 0x2c4a36, hills: 0x2a4634 } },
+  herbst: { fog: 0xd49b74, near: 0.8, far: 0.9, hemi: [0xffc8a0, 0x6a4a2a, 1.3], sun: [0xffa060, 2.5], clouds: 0xffb08a, birds: true, fol: 1, dir: [-0.62, 0.2, -0.76],
+    pal: { base: '#7d8a36', blot: ['rgba(150,130,50,0.35)', 'rgba(176,112,40,0.3)', 'rgba(110,120,44,0.35)', 'rgba(196,150,70,0.28)'], forest: [92, 62, 30], far: 0x7c7a36, hills: 0x86783a } },
+  gewitter: { fog: 0x56606c, near: 0.4, far: 0.6, hemi: [0x8a98aa, 0x3a4234, 0.95], sun: [0xb4c2d4, 0.75], clouds: 0x4a5058, birds: false, fol: 0,
+    pal: { base: '#3c6c30', blot: ['rgba(50,96,40,0.35)', 'rgba(80,120,60,0.3)', 'rgba(40,80,36,0.4)', 'rgba(110,130,90,0.2)'], forest: [30, 52, 30], far: 0x395f30, hills: 0x3a5c34 } },
+};
+export const moodOf = (L) => MOOD1[L.variant] || MOOD1.tag;
+
+// ---------------------------------------------------------------- Himmel je Stimmung
+function sunsetSky() {
+  const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float t; varying vec3 vP; ${NOISE}
+      void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0.0, 1.0); vec3 sun = normalize(vec3(-0.62, 0.12, -0.78)); float s = max(dot(d, sun), 0.0);
+        vec3 col = mix(vec3(1.0, 0.62, 0.32), vec3(0.86, 0.45, 0.5), smoothstep(0.0, 0.18, h)); col = mix(col, vec3(0.22, 0.2, 0.46), smoothstep(0.15, 0.75, h));
+        col += vec3(1.0, 0.55, 0.2) * pow(s, 6.0) * 0.45 * (1.0 - h);
+        float c = fbm(vec3(d.x * 3.0 + t * 0.006, d.y * 9.0, d.z * 3.0)); float band = smoothstep(0.55, 0.75, c) * smoothstep(0.02, 0.12, h) * smoothstep(0.45, 0.2, h);
+        col = mix(col, mix(vec3(0.55, 0.28, 0.35), vec3(1.0, 0.62, 0.38), pow(s, 2.0)), band * 0.75);
+        col += vec3(1.0, 0.86, 0.55) * (smoothstep(0.9965, 0.9985, s) * 2.5 + pow(s, 140.0) * 0.8);
+        gl_FragColor = vec4(col, 1.0); }` });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), mat); m.renderOrder = -10;
+  return { mesh: m, update(t) { mat.uniforms.t.value = t; } };
+}
+function stormSky() {
+  const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, flash: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float t; uniform float flash; varying vec3 vP; ${NOISE}
+      void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0.0, 1.0);
+        vec3 col = mix(vec3(0.33, 0.37, 0.42), vec3(0.15, 0.17, 0.21), pow(h, 0.6));
+        vec2 q = d.xz / max(d.y + 0.12, 0.05);
+        float c = fbm(vec3(q * 0.9 + vec2(t * 0.05, t * 0.032), t * 0.02)); float c2 = fbm(vec3(q * 2.2 - vec2(t * 0.08, 0.0), 3.0));
+        float dark = smoothstep(0.35, 0.8, c * 0.7 + c2 * 0.3);
+        col = mix(col, vec3(0.08, 0.09, 0.11), dark * 0.75 * smoothstep(0.0, 0.25, h));
+        col += vec3(0.75, 0.8, 0.95) * flash * (0.35 + 0.65 * (1.0 - dark)) * (0.4 + h);
+        gl_FragColor = vec4(col, 1.0); }` });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), mat); m.renderOrder = -10;
+  return { mesh: m, update(t, flash) { mat.uniforms.t.value = t; mat.uniforms.flash.value = flash; } };
+}
+
+// ---------------------------------------------------------------- Regen: Striche in einem Kasten um den Spieler, im Shader bewegt
+function rainMesh(n = 2200) {
+  const pos = new Float32Array(n * 2 * 3), end = new Float32Array(n * 2), sd = new Float32Array(n * 2 * 3);
+  for (let i = 0; i < n; i++) { const a = Math.random(), b = Math.random(), c = Math.random(); for (let k = 0; k < 2; k++) { const j = i * 2 + k; end[j] = k; sd[j * 3] = a; sd[j * 3 + 1] = b; sd[j * 3 + 2] = c; } }   // beide Enden eines Tropfens teilen ihre Zufallswerte
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('e', new THREE.BufferAttribute(end, 1)); g.setAttribute('sd', new THREE.BufferAttribute(sd, 3));
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, cam: { value: V() }, flash: { value: 0 } },
+    vertexShader: `uniform float t; uniform vec3 cam; attribute float e; attribute vec3 sd; varying float vA;
+      void main(){ float B = 34.0; vec3 p; p.x = cam.x + (fract(sd.x - cam.x / B) - 0.5) * B; p.z = cam.z + (fract(sd.y - cam.z / B) - 0.5) * B;
+        float y = fract(sd.z - t * (0.75 + sd.x * 0.25)) * 26.0; p.y = cam.y - 8.0 + y; vec3 dir = normalize(vec3(0.18, -1.0, 0.08));
+        p -= dir * e * (0.6 + sd.y * 0.5); vA = (0.22 + sd.z * 0.18) * smoothstep(0.0, 2.0, y) * smoothstep(26.0, 22.0, y);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: 'uniform float flash; varying float vA; void main(){ gl_FragColor = vec4(vec3(0.72, 0.78, 0.88) + flash * 0.4, vA); }' });
+  const m = new THREE.LineSegments(g, mat); m.frustumCulled = false; m.renderOrder = 5;
+  return { mesh: m, mat };
+}
+
+// ---------------------------------------------------------------- Vorbereiten (vor dem Aufbau der festen Teile): zusätzliche Kerzen und Lichtquellen bei Nacht
+// Gibt die Lichtquellen zurück: [{ x, y, z, c, k }]  (y = Höhe über dem Boden)
+export function prepareMood1(L, H, r) {
+  const M = moodOf(L), src = [];
+  if (L.variant !== 'nacht') return { M, src };
+  const doorOf = (h) => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 0.9);
+  for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 });
+  for (const t of L.torches || []) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 });
+  // Kerzen an jeder Haustür, an den Türmen und am Steinkreis
+  const candle = (x, z, rot, big) => { L.statics.push({ n: big ? 'Candles_2' : 'Candles_1', x, z, rot, s: big ? 1.2 : 1.0, dy: 0.02 }); src.push({ x, z, y: 0.7, c: 0xffa848, k: 0.7 }); };
+  for (const h of L.houses) { const [dx, dz] = doorOf(h); const c = Math.cos(h.rot), s = Math.sin(h.rot); for (const sd of [-1, 1]) candle(dx + sd * 1.25 * c, dz - sd * 1.25 * s, r() * 6, sd > 0); }
+  for (const T of L.towers) { const [x, z] = T.toW(2.4, 3.4); candle(x, z, r() * 6, true); }
+  if (L.grove) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5; candle(L.grove.x + Math.cos(a) * 4.6, L.grove.z + Math.sin(a) * 4.6, r() * 6, i % 2 === 0); }
+  // Kerzengruppen und kleine Lichter am Wegrand, ungefähr alle 20 m
+  for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az);
+    for (let t = 8 + r() * 10; t < len; t += 16 + r() * 12) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd = r() < 0.5 ? -1 : 1, d = 2.0 + r() * 0.6, x = ax + ux * t - uz * d * sd, z = az + uz * t + ux * d * sd;
+      if (L.pathDist(x, z) < 1.6 || Math.hypot(x, z) > L.R - 4 || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.5)) continue; candle(x, z, r() * 6, r() < 0.4); } }
+  // Leuchtpilze im Wald (blaugrün)
+  for (let i = 0, n = 0; i < 900 && n < 70; i++) { const a = r() * 6.283, d = 12 + Math.sqrt(r()) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.45 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: 'Mushroom_Common', x, z, rot: r() * 6, s: 1.2 + r() * 0.6 }); src.push({ x, z, y: 0.35, c: 0x48f0d0, k: 0.35, cold: true }); n++; }
+  return { M, src };
+}
+
+// ---------------------------------------------------------------- Aufbauen (nach dem Boden)
+// ctx: { group, scene, Q, H, sky (Standardhimmel), clouds, birds, hemi, sun, ground, groundMat, lanternGlow }
+export function buildMood1(L, prep, ctx) {
+  const { M, src } = prep, { group, Q, H } = ctx, v = L.variant;
+  let sky = null, rain = null, flash = 0, nextBolt = 4 + Math.random() * 6, bolt = null, boltT = 0, leafAcc = 0, flyAcc = 0, thunder = [];
+  const lights = [], tmp = V();
+  ctx.hemi.color.set(M.hemi[0]); ctx.hemi.groundColor.set(M.hemi[1]); ctx.hemi.intensity = M.hemi[2];
+  ctx.sun.color.set(M.sun[0]); ctx.sun.intensity = M.sun[1]; if (M.dir) ctx.sun.position.set(...M.dir).multiplyScalar(100);
+  if (M.clouds == null) ctx.clouds.visible = false; else ctx.clouds.material.color.set(M.clouds);
+  if (!M.birds) ctx.birds.visible = false;
+  const baseHemi = M.hemi[2], baseSun = M.sun[1];
+
+  if (v === 'herbst') { sky = sunsetSky(); ctx.sky.visible = false; group.add(sky.mesh); }
+  if (v === 'gewitter') { sky = stormSky(); ctx.sky.visible = false; group.add(sky.mesh); rain = rainMesh(Math.round(1400 + 1200 * Q)); group.add(rain.mesh);
+    if (ctx.clouds.visible) { ctx.clouds.scale.set(1, 0.7, 1); }
+    bolt = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0, fog: false })); bolt.frustumCulled = false; group.add(bolt); }
+  if (v === 'nacht') {
+    ctx.sky.visible = false; sky = makeNightSky(V(0, 0, 0), 430); group.add(sky.group);
+    // Lichtpfützen auf dem Boden (selbstleuchtend, wirken also unabhängig vom schwachen Mondlicht)
+    const TEX = 1024, SIZE = 300, px = (q) => (q / SIZE + 0.5) * TEX, pm = TEX / SIZE, cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, TEX, TEX); g.globalCompositeOperation = 'lighter';
+    for (const s of src) { const col = new THREE.Color(s.c), rad = (s.cold ? 2.2 : s.k > 0.9 ? 7 : 4.2) * pm, a = s.cold ? 0.22 : 0.42 * s.k; const gr = g.createRadialGradient(px(s.x), px(s.z), 0, px(s.x), px(s.z), rad);
+      gr.addColorStop(0, `rgba(${col.r * 255 | 0},${col.g * 255 | 0},${col.b * 255 | 0},${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(s.x), px(s.z), rad, 0, 6.3); g.fill(); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    ctx.groundMat.emissive = new THREE.Color(0xffffff); ctx.groundMat.emissiveMap = tex; ctx.groundMat.needsUpdate = true;
+    // Leuchtpunkte an allen Kerzen und Pilzen
+    const pos = [], col = []; for (const s of src) { pos.push(s.x, H(s.x, s.z) + s.y, s.z); const c = new THREE.Color(s.c); col.push(c.r, c.g, c.b); }
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const pts = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); ctx.nightGlow = pts;
+    // Echte Lichter: ein kleiner Vorrat wandert zu den Lichtquellen in der Nähe des Spielers (feste Anzahl, damit nichts neu übersetzt werden muss)
+    for (let i = 0; i < (Q >= 1 ? 5 : 3); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
+    const hand = new THREE.PointLight(0xaec4ff, 2.2, 9, 1.4); group.add(hand); lights.hand = hand;
+  }
+  let assignT = 0;
+  return {
+    foliage: M.fol,
+    windSpeed: v === 'gewitter' ? 1.9 : v === 'herbst' ? 1.2 : 1,
+    update(dt, t, camPos, fx) {
+      if (v === 'nacht') sky.update(dt, t, 1);
+      if (sky?.group) sky.group.position.set(camPos.x, 0, camPos.z); else if (sky?.mesh) { sky.mesh.position.set(camPos.x, 0, camPos.z); }
+      if (v === 'herbst') sky.update(t);
+      if (v === 'gewitter') {
+        sky.update(t, flash); rain.mat.uniforms.t.value = t; rain.mat.uniforms.cam.value.copy(camPos); rain.mat.uniforms.flash.value = flash;
+        nextBolt -= dt;
+        if (nextBolt <= 0) { nextBolt = 6 + Math.random() * 10; flash = 1; boltT = 0.32;
+          const a = Math.random() * 6.283, d = 45 + Math.random() * 110, gx = camPos.x + Math.cos(a) * d, gz = camPos.z + Math.sin(a) * d, pts = []; let x = gx + (Math.random() - 0.5) * 30, z = gz + (Math.random() - 0.5) * 30;
+          for (let y = 150; y > H(gx, gz); y -= 8 + Math.random() * 10) { pts.push(V(x, y, z)); x += (Math.random() - 0.5) * 9; z += (Math.random() - 0.5) * 9; } pts.push(V(gx, H(gx, gz), gz));
+          bolt.geometry.dispose(); bolt.geometry = new THREE.BufferGeometry().setFromPoints(pts); bolt.material.opacity = 1;
+          thunder.push({ k: d / 120 + 0.25 }); }
+        if (boltT > 0) { boltT -= dt; if (boltT < 0.2 && boltT > 0.12) flash = Math.max(flash, 0.7); bolt.material.opacity = Math.max(0, boltT / 0.32) * (0.6 + Math.random() * 0.4); }
+        flash = Math.max(0, flash - dt * 4.5);
+        ctx.hemi.intensity = baseHemi + flash * 3.2; ctx.sun.intensity = baseSun + flash * 2.5;
+        for (const th of thunder) { th.k -= dt; if (th.k <= 0) sfx('lightning'); } thunder = thunder.filter(th => th.k > 0);
+        if (fx && Math.random() < dt * 9) { const a = Math.random() * 6.283, d = 1 + Math.random() * 9; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.05; fx.emit(tmp, 2, 0xc8d4e4, { speed: 0.9, life: 0.25, gravity: 6, spread: 1, dir: V(0, 1, 0) }); }   // Spritzer auf dem Boden
+      }
+      if (v === 'herbst' && fx) {   // fallendes Laub
+        leafAcc += dt * 7; while (leafAcc > 1) { leafAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 13; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); if (L.forest(tmp.x, tmp.z) < 0.2 && Math.random() < 0.6) continue; tmp.y = H(tmp.x, tmp.z) + 4 + Math.random() * 4;
+          fx.emit(tmp, 1, [0xe0601a, 0xf0a028, 0xb8301a, 0xd88a2a][Math.floor(Math.random() * 4)], { speed: 0.5, life: 3.2, gravity: 0.9, drag: 0.6, spread: 1, jitter: 0.4 }); }
+      }
+      if (v === 'nacht') {
+        if (fx) { flyAcc += dt * 3; while (flyAcc > 1) { flyAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 12; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.6; fx.emit(tmp, 1, Math.random() < 0.7 ? 0xd8ff6a : 0x8affd0, { speed: 0.12, life: 2.6, gravity: -0.05, spread: 1 }); } }
+        assignT -= dt;
+        if (assignT <= 0) { assignT = 0.35; const near = src.filter(s => !s.cold).map(s => [s, (s.x - camPos.x) ** 2 + (s.z - camPos.z) ** 2]).sort((a, b) => a[1] - b[1]);
+          lights.forEach((pl, i) => { const s = near[i]?.[0]; if (!s || near[i][1] > 30 * 30) { pl.intensity = 0; pl.userData.s = null; return; } pl.userData.s = s; pl.color.set(s.c); pl.position.set(s.x, H(s.x, s.z) + s.y + 0.15, s.z); }); }
+        for (const pl of lights) { const s = pl.userData.s; if (s) pl.intensity = (s.k > 0.9 ? 9 : 5) * (0.9 + Math.sin(t * 13 + s.x) * 0.06 + Math.sin(t * 7.3 + s.z) * 0.05); }
+        lights.hand.position.set(camPos.x, camPos.y + 0.4, camPos.z);
+        if (ctx.nightGlow) ctx.nightGlow.material.size = 0.9 + Math.sin(t * 8) * 0.05;
+      }
+    },
+  };
+}
