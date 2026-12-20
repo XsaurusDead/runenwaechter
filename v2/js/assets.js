@@ -32,6 +32,62 @@ export function toLambert(m, geo) {
   return out;
 }
 
+// ---------------------------------------------------------------- Farbe für Requisiten
+// Die Requisiten-Pakete färben Glas, Papier, Bucheinbände und Metall erst im Material ihrer Ursprungs-Engine ein; im GLB kommen
+// Tränke, Fläschchen, Schriftrollen, Bücher, Münzen, Kelche und Kerzenhalter deshalb fast weiß oder grau an. Hier bekommen sie
+// Farbe: in die Eckfarben gerechnet, damit dafür kaum zusätzliche Materialien (und Zeichenaufrufe) nötig sind.
+const col = (h) => new THREE.Color(h);
+const LEATHER = [0xe0583c, 0x4a8ed0, 0x5cb86a, 0xb060c4, 0xf0b440, 0xa8683e, 0x40a4ac, 0xe86a84].map(col);
+const GLASS = [0xe03a4c, 0x3a7ce8, 0x36c06a, 0xa05ae8, 0xe8a630, 0x2ebcd0].map(col);
+const CORK = col(0xa87a4c);
+// [Name, Teile (Materialname) oder null, Art]: flat = eine Farbe · split = [Anteil der Höhe, unten, oben] · inseln = jede
+// zusammenhängende Form eine Farbe der Palette · flaschen = wie inseln, der Hals bleibt korkfarben
+const TINTS = [
+  [/^Potion_1$/, null, { split: [0.62, GLASS[0], CORK] }], [/^Potion_2$/, null, { split: [0.7, GLASS[1], CORK] }], [/^Potion_4$/, null, { split: [0.66, GLASS[2], CORK] }],
+  [/^(SmallBottle|SmallBottles_\d|ShelfSmallBottles)$/, /Props/, { flaschen: [0.72, GLASS] }], [/^Bottle_1$/, null, { split: [0.8, col(0x4aa862), CORK] }],
+  [/^Scroll_\d$/, /Page/, { flat: col(0xecd69a) }], [/^Scroll_\d$/, /Props/, { flat: col(0xb83232) }],
+  [/^(BookGroup\w+|BookStack_\d|Book_\d)$/, null, { inseln: LEATHER }],
+  [/^(Coin|CoinPile|CoinPile_\d|KeyGold)$/, null, { flat: col(0xffc83a) }], [/^Chalice$/, null, { flat: col(0xf4c648) }],
+  [/^CandleStick/, /Metal/, { flat: col(0xdcaa4a) }], [/^CandleStick/, /Props/, { flat: col(0xf8ebc8) }], [/^Candle_\d$/, null, { flat: col(0xf6e6c0) }],
+  [/^Chandelier/, /Metal/, { flat: col(0xcaa456) }], [/^Chandelier/, /Props/, { flat: col(0xf8ebc8) }],
+  [/^Mug$/, /Metal/, { flat: col(0xd49060) }], [/^Vase_2$/, null, { flat: col(0x4f8cba) }], [/^(Vase_4|VaseRubble\w*)$/, null, { flat: col(0xc8703c) }],
+];
+const vcCache = new Map();
+function vcMat(mat) { if (mat.vertexColors) return mat; let m = vcCache.get(mat.uuid); if (!m) { m = mat.clone(); m.vertexColors = true; m.name = mat.name + '_vc'; m.userData.shared = true; vcCache.set(mat.uuid, m); } return m; }
+// zusammenhängende Formen eines Netzes (Ecken an gleicher Stelle zählen als verbunden): Nummer der Form je Ecke
+function islands(geo) {
+  const P = geo.attributes.position, n = P.count, par = new Int32Array(n).map((_, i) => i), find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const seen = new Map(); for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 2000)},${Math.round(P.getY(i) * 2000)},${Math.round(P.getZ(i) * 2000)}`; const j = seen.get(k); if (j == null) seen.set(k, i); else par[find(i)] = find(j); }
+  const I = geo.index, m = I ? I.count : n; for (let t = 0; t < m; t += 3) { const a = find(I ? I.getX(t) : t), b = find(I ? I.getX(t + 1) : t + 1), c = find(I ? I.getX(t + 2) : t + 2); par[b] = a; par[find(c)] = a; }
+  const ids = new Map(), out = new Int32Array(n); for (let i = 0; i < n; i++) { const r = find(i); if (!ids.has(r)) ids.set(r, ids.size); out[i] = ids.get(r); } return out;
+}
+function tintModel(name, e) {
+  let salt = 0; for (const ch of name) salt = (salt * 31 + ch.charCodeAt(0)) >>> 0;
+  for (const [re, mre, how] of TINTS) {
+    if (!re.test(name)) continue;
+    for (const p of e.parts) {
+      if (mre && !mre.test(p.mat.name)) continue;
+      // Teile ohne Textur tragen ihre Farbe im Material: dort wird das Material selbst gefärbt
+      if (!p.mat.map) { if (how.flat && mre) { p.mat = p.mat.clone(); p.mat.color.multiply(how.flat); p.mat.userData.shared = true; } continue; }
+      const g = p.geo, P = g.attributes.position, n = P.count;
+      if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+      p.mat = vcMat(p.mat);
+      const A = g.attributes.color, isl = how.inseln || how.flaschen ? islands(g) : null, y0 = e.box.min.y, h = Math.max(1e-4, e.box.max.y - e.box.min.y);
+      // Flaschen: Höhe je Form messen (jede Flasche hat ihren eigenen Hals)
+      let top = null, bot = null; if (how.flaschen) { top = new Map(); bot = new Map(); for (let i = 0; i < n; i++) { const k = isl[i], y = P.getY(i); top.set(k, Math.max(top.get(k) ?? -1e9, y)); bot.set(k, Math.min(bot.get(k) ?? 1e9, y)); } }
+      for (let i = 0; i < n; i++) {
+        let c;
+        if (how.flat) c = how.flat;
+        else if (how.split) c = (P.getY(i) - y0) / h < how.split[0] ? how.split[1] : how.split[2];
+        else if (how.inseln) c = how.inseln[(isl[i] * 5 + salt) % how.inseln.length];
+        else { const k = isl[i], f = (P.getY(i) - bot.get(k)) / Math.max(1e-4, top.get(k) - bot.get(k)); c = f < how.flaschen[0] ? how.flaschen[1][(k * 3 + salt) % how.flaschen[1].length] : CORK; }
+        A.setXYZ(i, A.getX(i) * c.r, A.getY(i) * c.g, A.getZ(i) * c.b);
+      }
+      A.needsUpdate = true;
+    }
+  }
+}
+
 export async function loadKit(url) {
   const gltf = await loader.loadAsync(url);
   gltf.scene.updateMatrixWorld(true);
@@ -47,6 +103,7 @@ export async function loadKit(url) {
     const box = new THREE.Box3();
     for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
     lib[top.name] = { parts, box };
+    tintModel(top.name, lib[top.name]);
   }
 }
 

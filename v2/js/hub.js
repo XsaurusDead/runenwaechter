@@ -150,6 +150,23 @@ function flatRect(mb, x0, z0, x1, z1, y, tile, up = 1, alongZ = false) {
   mb.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, up, 0], uv);
 }
 
+// Innere Bogenlinie eines Torbogen-Bausteins: je Höhe die halbe lichte Weite (aus den Dreiecken des Modells gemessen)
+function archProfile(name, sx, sy, n) {
+  const e = lib[name], out = []; if (!e) return out;
+  const H = e.box.max.y * sy, ys = []; for (let i = 0; i <= n; i++) ys.push(H * i / n * 0.999 + 0.0005);
+  const inner = ys.map(() => 1e9), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const p of e.parts) { const P = p.geo.attributes.position, I = p.geo.index, m = I ? I.count : P.count;
+    for (let t = 0; t < m; t += 3) {
+      a.fromBufferAttribute(P, I ? I.getX(t) : t); b.fromBufferAttribute(P, I ? I.getX(t + 1) : t + 1); c.fromBufferAttribute(P, I ? I.getX(t + 2) : t + 2);
+      const y0 = Math.min(a.y, b.y, c.y) * sy, y1 = Math.max(a.y, b.y, c.y) * sy;
+      ys.forEach((y, k) => { if (y < y0 || y > y1) return; let lo = 1e9, hi = -1e9;
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) { const uy = u.y * sy, vy = v.y * sy; if ((uy - y) * (vy - y) > 0 || uy === vy) continue; const x = (u.x + (v.x - u.x) * (y - uy) / (vy - uy)) * sx; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+        if (lo > hi) return; inner[k] = lo <= 0 && hi >= 0 ? 0 : Math.min(inner[k], Math.abs(lo), Math.abs(hi)); });
+    } }
+  ys.forEach((y, k) => out.push([y, inner[k] > 1e8 ? 0 : inner[k]]));
+  return out;
+}
+
 // Weltkarte für den Globus: Kontinente aus Rauschen
 function globeMap(seed) {
   const r = makeRng(seed);
@@ -217,7 +234,8 @@ export function buildHub(L, scene) {
   const extra = [];       // Dinge mit eigener Textur (Bilder, Schilder, Teppiche, Fenster)
   const windows = [];     // Fenstermaterialien (Zeit für das Funkeln)
   const flames = [];      // Kerzenlichter als Leuchtpunkte
-  const candle = (x, y, z) => flames.push(x, y, z);
+  const waxSpots = [];    // Kerzen, die im Modell fehlen (einfache Halter, Laternen): hier kommt ein Wachsstumpf dazu
+  const candle = (x, y, z, wax = false) => { flames.push(x, y, z); if (wax) waxSpots.push(x, y, z); };
 
   // ================================================================ Halle: Boden, Wände, Empore, Kuppel
   { // Mosaik in der Mitte, außen Steinplatten
@@ -328,9 +346,42 @@ export function buildHub(L, scene) {
   }
 
   // ================================================================ Bilder, Schilder, Teppiche, Fenster
+  // Lebendige Gemälde: das gemalte Bild bleibt, der Shader bewegt es. Landschaften: Gras wogt, Wolkenschleier ziehen;
+  // Porträts: die Figur wiegt sich und atmet, ab und zu blinzelt ein Lichtschein über das Bild; Sternenbild: Sterne funkeln,
+  // eine Sternschnuppe zieht; Lavabild: Glut pulsiert und die Hitze flimmert. Dazu steigen überall feine Zauberfunken auf.
+  const livingT = { value: 0 };
+  const livingPainting = (tex, kind) => new THREE.ShaderMaterial({ fog: false,
+    uniforms: { map: { value: tex }, uT: livingT, uKind: { value: kind === 'portrait' ? 1 : kind === 'sterne' ? 2 : kind === 'lava' || kind === 'mine' ? 3 : 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform float uT, uKind; varying vec2 vUv;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main() {
+        vec2 uv = vUv; float t = uT; vec3 add = vec3(0.0); float mul = 1.0;
+        if (uKind < 0.5) {
+          float low = smoothstep(0.5, 0.15, uv.y); uv.x += sin(uv.y * 40.0 + t * 1.7) * 0.0045 * low;
+          float cl = vn(vec2(uv.x * 3.0 - t * 0.035, uv.y * 6.0)) * vn(vec2(uv.x * 7.0 - t * 0.06, uv.y * 11.0 + 3.0)); add += vec3(1.0, 0.98, 0.94) * smoothstep(0.3, 0.62, cl) * 0.3 * smoothstep(0.5, 0.78, uv.y);
+          mul = 1.0 + 0.05 * sin(t * 0.6);
+        } else if (uKind < 1.5) {
+          vec2 p = uv - vec2(0.5, 0.46); float m = smoothstep(0.5, 0.12, length(p * vec2(1.0, 0.8)));
+          float gaze = sin(t * 0.37) * 0.6 + sin(t * 0.83 + 1.3) * 0.4; uv.x += gaze * 0.016 * m; uv.y += sin(t * 1.15) * 0.006 * m + abs(gaze) * 0.004 * m;
+          float sweep = fract(t * 0.07) * 3.0 - 1.0; add += vec3(1.0, 0.9, 0.7) * smoothstep(0.08, 0.0, abs(uv.x + uv.y * 0.4 - sweep)) * 0.12;
+        } else if (uKind < 2.5) {
+          vec2 g = floor(uv * 46.0); float s = h21(g); float tw = step(0.93, s) * (0.5 + 0.5 * sin(t * (1.5 + s * 4.0) + s * 40.0)); vec2 f = fract(uv * 46.0) - 0.5; add += vec3(0.9, 0.95, 1.0) * tw * smoothstep(0.32, 0.0, length(f)) * 0.9;
+          float k = fract(t * 0.11), on = step(k, 0.18); vec2 a = vec2(0.15 + k * 3.6, 0.9 - k * 1.6); float d = length((uv - a) * vec2(1.0, 2.2)); add += vec3(1.0) * on * smoothstep(0.05, 0.0, d);
+        } else {
+          uv.x += sin(uv.y * 32.0 + t * 3.1) * 0.004; uv.y += sin(uv.x * 26.0 + t * 2.3) * 0.003;
+        }
+        vec3 c = texture2D(map, uv).rgb;
+        if (uKind > 2.5) { float hot = smoothstep(0.25, 0.7, c.r - c.b); mul = 1.0 + hot * (0.28 * sin(t * 2.1 + uv.x * 7.0) + 0.14 * sin(t * 5.3 + uv.y * 9.0)); }
+        vec2 sp = vec2(uv.x * 30.0, uv.y * 30.0 - t * 0.9); float sk = h21(floor(sp)); add += vec3(1.0, 0.85, 0.5) * step(0.985, sk) * smoothstep(0.3, 0.0, length(fract(sp) - 0.5)) * (0.5 + 0.5 * sin(t * 3.0 + sk * 30.0)) * 0.6;
+        gl_FragColor = vec4(c * mul * 0.86 + add, 1.0);
+        #include <colorspace_fragment>
+      }` });
   // Gemälde im Goldrahmen; (x, y, z) = Mitte, ry = Blickrichtung der Bildseite
   const picture = (kind, seed, w, h, x, y, z, ry, chunk = 'h') => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: paintingTexture(kind, seed) })); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
+    const tex = paintingTexture(kind, seed), live = kind !== 'wiese';   // die meisten Bilder leben, wie es sich für ein Zaubererschloss gehört
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), live ? livingPainting(tex, kind) : new THREE.MeshLambertMaterial({ map: tex })); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
     const m = mtx(x, y, z, ry), fr = (lx, ly, sx, sy) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, 0.07), gold, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, -0.012)), chunk);
     fr(0, h / 2 + 0.04, w + 0.16, 0.08); fr(0, -h / 2 - 0.04, w + 0.16, 0.08); fr(-w / 2 - 0.04, 0, 0.08, h); fr(w / 2 + 0.04, 0, 0.08, h);
   };
@@ -454,6 +505,11 @@ export function buildHub(L, scene) {
       fixed.addGeo(new THREE.BoxGeometry(l, 0.2, 0.16), darkWood, mtx((ax + bx) / 2, R.h - 0.1, (az + bz) / 2, ang), ch);
     }
     flatWall(wp, xi, -DOOR, xi, DOOR, DOORH - 0.3, R.h, 3, [s, 0, 0]);
+    // Zwickel über dem Spitzbogen: Der Durchgang ist rechteckig, der Bogen läuft spitz zu – zwischen Bogenrücken und Sturz
+    // klaffte Luft. Eine Mauerscheibe in der Tiefe des Bogens füllt genau diese Flächen (Bogenlinie aus dem Modell gemessen).
+    { const prof = archProfile('ArchGothic', 1.1, 1.05, 48), xs = s * (RL + 0.07);
+      for (let i = 0; i < prof.length - 1; i++) { const y0 = prof[i][0], y1 = Math.min(DOORH, prof[i + 1][0]); if (y1 <= y0) continue; const half = Math.max(prof[i][1], prof[i + 1][1]) + 0.09; if (half >= DOOR - 0.02) continue;
+        for (const [za, zb] of [[-DOOR, -half], [half, DOOR]]) for (const [dx, n] of [[-0.012, -s], [0.012, s]]) flatWall(wb, xs + dx * s, za, xs + dx * s, zb, y0, y1, 2.4, [n, 0, 0]); } }
     for (const z of [-DOOR, DOOR]) flatWall(wb, xr, z, xi, z, 0, DOORH, 2.4, [0, 0, -z]);   // Laibung des Durchgangs
     flatRect(wb, Math.min(xr, xi), -DOOR, Math.max(xr, xi), DOOR, DOORH, 2.4, -1);
     add(fl, planks, ch); add(ce, planksDark, ch); add(wp, plaster, ch); add(wb, brick, ch);
@@ -465,7 +521,7 @@ export function buildHub(L, scene) {
     // Theke mit Auslage, dahinter der Händler
     put('Workbench', CX, 0, -1.02, Math.PI / 2, 1, ch); put('Workbench', CX, 0, 1.02, Math.PI / 2, 1, ch);
     put('ShelfSmallBottles', CX - 0.05, 0.9, -1.5, -Math.PI / 2, 1, ch); put('Scroll_1', CX - 0.1, 0.9, -0.2, 0.5, 1, ch); put('Scroll_2', CX + 0.1, 0.9, 0.2, 2, 1, ch); put('Potion_1', CX - 0.2, 0.9, 0.75, 0, 1, ch); put('Potion_2', CX + 0.05, 0.9, 1.05, 0, 1, ch); put('Potion_4', CX - 0.15, 0.9, 1.45, 0, 1, ch);
-    put('CoinPile', CX + 0.1, 0.9, -0.65, 0, 1, ch); put('Chalice', CX - 0.1, 0.9, 1.8, 0, 1, ch); put('BookStack_1', CX + 0.1, 0.9, -1.0, 1, 1, ch); put('CandleStick', CX - 0.15, 0.9, -0.55, 0, 1, ch); candle(CX - 0.2, 1.13, -0.55);
+    put('CoinPile', CX + 0.1, 0.9, -0.65, 0, 1, ch); put('Chalice', CX - 0.1, 0.9, 1.8, 0, 1, ch); put('BookStack_1', CX + 0.1, 0.9, -1.0, 1, 1, ch); put('CandleStick', CX - 0.15, 0.9, -0.55, 0, 1, ch); candle(CX - 0.2, 1.13, -0.55, true);
     // Ostwand: zwei Regale, links und rechts Fenster mit Nachtblick und Vorhängen
     shelf(sx - 0.3, 0, -0.75, -Math.PI / 2, true, ch); shelf(sx - 0.3, 0, 0.75, -Math.PI / 2, true, ch);
     for (const z of [-3.1, 3.1]) nightWindow(sx - 0.07, 2.4, z, -Math.PI / 2, 1.7, 2.3, z > 0 ? 11 : 12, { moon: z < 0, curtain: 1.8, tint: 0x2c3c6c, chunk: ch });
@@ -493,7 +549,7 @@ export function buildHub(L, scene) {
     put('D_Pedestal2', FIG[0], -0.52, FIG[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', rx + 0.35, 0, -2.9, Math.PI / 2, V(1.25, 1.9, 1.25), ch); plant(8, rx + 0.5, -4.2, 1.3, ch); plant(6, rx + 0.6, 4.2, 1.0, ch);
     // Nordwand: Stabständer-Tafel mit ausgestelltem Stab, Schreibtisch unter dem Fenster
     put('Stool', -18.7, 0, -4.1, 0, 1, ch);
-    put('TableLarge', -14.5, 0, -4.25, 0, V(0.62, 1, 0.85), ch); put('Chair_1', -14.5, 0, -3.5, Math.PI, 1, ch); put('MD_BookOpen', -14.7, 0.81, -4.2, 0.3, 0.3, ch); put('CandleStick', -13.85, 0.81, -4.3, 0, 1, ch); candle(-13.9, 1.04, -4.3); put('Scroll_1', -14.2, 0.81, -4.05, 1, 1, ch); put('Bottle_1', -15.1, 0.81, -4.35, 0, 0.8, ch);
+    put('TableLarge', -14.5, 0, -4.25, 0, V(0.62, 1, 0.85), ch); put('Chair_1', -14.5, 0, -3.5, Math.PI, 1, ch); put('MD_BookOpen', -14.7, 0.81, -4.2, 0.3, 0.3, ch); put('CandleStick', -13.85, 0.81, -4.3, 0, 1, ch); candle(-13.9, 1.04, -4.3, true); put('Scroll_1', -14.2, 0.81, -4.05, 1, 1, ch); put('Bottle_1', -15.1, 0.81, -4.35, 0, 0.8, ch);
     nightWindow(-14.5, 2.5, ROOM.z0 + 0.07, 0, 1.7, 2.1, 21, { moon: true, curtain: 2.0, chunk: ch });
     put('Banner_2', -20.3, 3.5, ROOM.z0 + 0.12, 0, 1, ch, { MI_Banner: 0x3558b0 });
     // Ostwand (nördlich der Tür): Kamin mit Sessel
@@ -501,7 +557,7 @@ export function buildHub(L, scene) {
     sessel(-13.6, -2.2, 2.05, 0x7a2430, ch); plant(4, ex - 0.35, -1.95, 1.0, ch);
     put('CandleStickTriple_hub', ex - 0.75, 2.0, HEARTH[1] + 0.7, Math.PI / 2, 1, ch); for (const k of [-1, 0, 1]) candle(ex - 0.75, 2.52, HEARTH[1] + 0.7 + k * 0.15); put('BookGroupSmall_2', ex - 0.75, 2.0, HEARTH[1] - 0.6, Math.PI / 2, 1, ch);
     // Südwand: Lesepult-Tafel mit Pult, Bett mit Nachttisch
-    put('BookStand', -15.0, 0, 4.0, Math.PI, 1, ch); put('BedTwin1', BED[0], 0, BED[1], 0, 1, ch); put('NightstandShelf', BED[0] - 1.35, 0, 4.4, Math.PI, 1, ch); put('CandleStick', BED[0] - 1.35, 1.21, 4.4, 0, 1, ch); candle(BED[0] - 1.4, 1.44, 4.4); put('BookGroupMedium_2', BED[0] - 1.35, 0.62, 4.4, Math.PI, 1, ch);
+    put('BookStand', -15.0, 0, 4.0, Math.PI, 1, ch); put('BedTwin1', BED[0], 0, BED[1], 0, 1, ch); put('NightstandShelf', BED[0] - 1.35, 0, 4.4, Math.PI, 1, ch); put('CandleStick', BED[0] - 1.35, 1.21, 4.4, 0, 1, ch); candle(BED[0] - 1.4, 1.44, 4.4, true); put('BookGroupMedium_2', BED[0] - 1.35, 0.62, 4.4, Math.PI, 1, ch);
     picture('wiese', 6, 1.3, 0.95, BED[0], 2.5, ROOM.z1 - 0.13, Math.PI, ch); put('Banner_1', -19.8, 3.4, ROOM.z1 - 0.12, Math.PI, 1, ch, { MI_Banner: 0xb03040 });
     put('BookStack_2', BED[0] - 1.3, 0, 3.3, 1, 1.5, ch);
     put('Chandelier_hub', -16.4, ROOM.h + 0.1, 0.4, 0, 1.1, ch); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(-16.4 + Math.cos(a) * 0.6, ROOM.h - 1.02, 0.4 + Math.sin(a) * 0.6); }
@@ -530,8 +586,13 @@ export function buildHub(L, scene) {
       fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float a = (0.05 + 0.02 * sin(vU.x * 50.0 + t * 0.2)) * smoothstep(1.0, 0.55, vU.y) * smoothstep(0.0, 0.12, vU.y); gl_FragColor = vec4(vec3(0.55, 0.68, 1.0) * a, 1.0); }' }));
     shaft.position.copy(mid); shaft.quaternion.setFromUnitVectors(UP, MOON_DIR); shaft.renderOrder = 6; group.add(shaft); mirror.userData.shaft = shaft;
     const spot = new THREE.Mesh(new THREE.CircleGeometry(3.0, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: GLOW, color: 0x7a9cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); spot.position.set(pool.x, 0.02, pool.z); spot.renderOrder = 4; group.add(spot); mirror.userData.spot = spot; }
-  // Kerzen, Laternen unter der Empore
-  for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02); candle(x, GY - 0.95, z); }
+  // Laternen unter der Empore: hängen an Ketten, mit Kerze darin (vorher schwebten hier nur Lichtpunkte)
+  const late = new StaticBatch();   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
+  { const iron = new THREE.MeshLambertMaterial({ color: 0xb48a3c, emissive: 0x5a3e12 }), parts = [], K = 1.7;   // Messing, das im Kerzenschein glänzt
+    const P = (g, x, y, z) => { g.translate(x, y, z); g.scale(K, K, K); parts.push(g); };
+    P(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0, 0.29, 0); P(new THREE.ConeGeometry(0.15, 0.11, 4).rotateY(Math.PI / 4), 0, 0.15, 0); P(new THREE.BoxGeometry(0.21, 0.025, 0.21), 0, -0.175, 0); P(new THREE.BoxGeometry(0.2, 0.018, 0.2), 0, 0.09, 0);
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) P(new THREE.BoxGeometry(0.016, 0.27, 0.016), a * 0.092, -0.04, b * 0.092);
+    for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 0.95 - 0.07, z, true); } }
   // ---- Schwebender Lichterkranz über dem Globus und wandernde Irrlichter
   const crown = new THREE.Group(); crown.position.y = 7.3; group.add(crown);
   { crown.add(new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.07, 6, 64).rotateX(Math.PI / 2), gold)); crown.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.045, 6, 48).rotateX(Math.PI / 2), bronze));
@@ -546,9 +607,25 @@ export function buildHub(L, scene) {
   // schwebende Bücher
   const floaters = [];
   for (let i = 0; i < 5; i++) { const b = instantiate('MD_BookOpen'); b.scale.setScalar(0.3); const f = { o: b, r: 3.6 + r() * 2.4, y: 4.4 + r() * 2.2, a: i / 5 * 6.28 + r(), sp: 0.05 + r() * 0.05, ph: r() * 6 }; group.add(b); floaters.push(f); }
-  // Kerzenflammen als Leuchtpunkte
-  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
-  const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffc070, size: 0.55, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
+  // Kerzen: Wachsstumpf (wo das Modell keinen hat), eine kleine flackernde Flamme und ein zarter Lichthof.
+  // Vorher verdeckte ein großer Leuchtpunkt die Kerze ganz – man sah nur schwebende Kugeln.
+  { const wax = new THREE.MeshLambertMaterial({ color: 0xf2e2ba, emissive: 0x3a2c14 }), wg = new THREE.CylinderGeometry(0.02, 0.023, 0.13, 7).translate(0, -0.09, 0);
+    for (let i = 0; i < waxSpots.length; i += 3) late.addGeo(wg, wax, mtx(waxSpots[i], waxSpots[i + 1] + (waxSpots[i + 1] > GY - 1.2 && waxSpots[i + 1] < GY ? -0.07 : 0), waxSpots[i + 2]), 'h');
+    late.build(group); }
+  const flameMat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, fog: false,
+    vertexShader: `uniform float uT; varying float vH;
+      void main() { vec3 p = position; vec4 c = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float ph = c.x * 7.3 + c.z * 5.1 + c.y * 3.7, k = clamp((p.y + 0.02) / 0.07, 0.0, 1.0); vH = k;
+        p.y *= 1.0 + 0.24 * sin(uT * 9.0 + ph) * k; p.x += 0.007 * sin(uT * 6.3 + ph * 1.7) * k * k; p.z += 0.006 * cos(uT * 5.1 + ph) * k * k;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `varying float vH; void main() { vec3 col = mix(vec3(1.0, 0.93, 0.62), vec3(1.0, 0.5, 0.1), smoothstep(0.25, 1.0, vH)); gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+      }` });
+  { const fgeo = new THREE.LatheGeometry([[0.0001, -0.02], [0.012, -0.012], [0.016, 0.002], [0.011, 0.022], [0.0001, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
+    const n = flames.length / 3, im = new THREE.InstancedMesh(fgeo, flameMat, n), m4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) im.setMatrixAt(i, m4.makeTranslation(flames[i * 3], flames[i * 3 + 1] + 0.005, flames[i * 3 + 2]));
+    im.frustumCulled = false; group.add(im); extra.push(im); }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames.map((v, i) => i % 3 === 1 ? v + 0.02 : v), 3));
+  const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb860, size: 0.34, opacity: 0.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
 
   // ================================================================ Globus
   const globe = new THREE.Group(); group.add(globe);
@@ -598,7 +675,7 @@ export function buildHub(L, scene) {
       const fl = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 5.3) * 0.05;
       lights[0].intensity = lights[0].userData.base * (1 + Math.sin(t * 7) * 0.012); lights[1].intensity = lights[1].userData.base * fl; lights[2].intensity = lights[2].userData.base * (1 + Math.sin(t * 9) * 0.02); lights[3].intensity = lights[3].userData.base * (0.9 + (fl - 1) * 0.6 + 0.1);
       fires.forEach((f, i) => { f.update(t + i * 3.3); f.glow.material.opacity = 0.42 + (fl - 1) * 0.9; });
-      flameGlow.material.size = 0.55 + Math.sin(t * 11) * 0.035;
+      flameMat.uniforms.uT.value = t; livingT.value = t; flameGlow.material.size = 0.34 * (0.94 + 0.06 * fl);
       sky.update(dt, t, Math.min(2, window.devicePixelRatio || 1) * 1.2); for (const w of windows) w.uniforms.t.value = t;
       mirror.userData.glass.material.uniforms.t.value = t; mirror.userData.shaft.material.uniforms.t.value = t; mirror.userData.spot.material.opacity = 0.27 + Math.sin(t * 0.23) * 0.05;
       crown.rotation.y = t * 0.05; crown.position.y = 7.3 + Math.sin(t * 0.5) * 0.08;

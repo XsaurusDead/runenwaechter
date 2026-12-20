@@ -341,6 +341,22 @@ nacheinander. Ebene 3, Pause und Endbildschirm nutzen weiter die eigenen Stücke
 **Schilder.** Die Namensschilder im Bestiarium sitzen bündig an der Deckplatte ihrer Sockel, die Sockel sind zur
 Hallenmitte ausgerichtet, das Schild „Bestiarium“ hängt über den Bannern.
 
+## 10d. Stand: Feinschliff an Texturen und Deko
+
+- **Mine:** Die Erzadern sind neu gebaut (viele kleine, flache Goldeinsprengsel statt blasser Klötze) und sitzen bündig im
+  Stoß. Was an der Wand hängt, wird an den echten Fels gesetzt; ist dort keine Wand, entfällt es. Die Kohleflöze stehen
+  weniger weit vor, sind dunkler und setzen an Kammern und Kreuzungen aus.
+- **Torbögen im Schloss:** Die Zwickel zwischen Spitzbogen und rechteckigem Durchgang sind ausgemauert (Bogenlinie aus
+  dem Modell gemessen), dort ist keine Lücke mehr.
+- **Lebendige Gemälde:** Fünf der sechs Bilder bewegen sich. Landschaft: Gras wogt, Wolkenschleier ziehen. Porträts: die
+  Figur wiegt sich und blickt hin und her. Sternenbild: Sterne funkeln, eine Sternschnuppe zieht. Lavabild: Glut pulsiert,
+  Hitze flimmert. Über allen steigen feine Zauberfunken auf.
+- **Farbe für die Deko:** Tränke und Fläschchen haben farbiges Glas mit Korken, Bücher verschiedenfarbige Einbände,
+  Schriftrollen Pergament mit rotem Band, Münzen und Kelche Gold, Kerzenhalter Messing, Vasen Glasur. Die Farben sind in
+  die Eckfarben der Modelle gerechnet und gelten in allen Ebenen.
+- **Kerzen:** Jede Kerze hat einen sichtbaren Wachsstumpf, eine kleine flackernde Flamme und einen zarten Lichthof (vorher
+  verdeckte ein großer Leuchtpunkt alles). Unter der Empore hängen jetzt Messinglaternen an Ketten.
+
 ## 11. Stand von Phase 3 (Vorschau)
 
 **Ebenen als Module.** Jede Ebene liegt in einem eigenen Modul (`v2/js/level1.js` bis `level3.js`, Form in

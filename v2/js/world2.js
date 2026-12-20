@@ -360,8 +360,9 @@ export function buildWorld2(L, scene, Q = 1) {
     let prev = null;
     for (let i = 0; i <= n; i++) {
       const t = -s.len / 2 + i * s.len / n, end = i === 0 || i === n ? 0.5 : 1;
-      const row = [pt(t, 0.95 + (0.6 + r() * 0.4) * end, 0.0), pt(t + (r() - 0.5) * 0.16, 1.28 + r() * 0.12, (0.12 + r() * 0.14) * end), pt(t + (r() - 0.5) * 0.2, 0.92 + r() * 0.14, (0.2 + r() * 0.18) * end), pt(t + (r() - 0.5) * 0.16, 0.6 + r() * 0.1, (0.1 + r() * 0.14) * end), pt(t, 0.95 - (0.5 + r() * 0.25) * end, 0.01)];
-      if (prev) for (let q = 0; q < 4; q++) for (const [a, b, c] of [[prev[q], prev[q + 1], row[q]], [row[q], prev[q + 1], row[q + 1]]]) { pos.push(...a, ...b, ...c); shine.push(r() < 0.22 ? 2.6 + r() * 2.4 : 0.7 + r() * 0.9); }
+      { const q = pt(t, 0, -0.2); if (L.walkAt(q[0], q[2])) { prev = null; continue; } }   // hier ist keine Wand (Kammer, Kreuzung): Band aussetzen
+      const row = [pt(t, 0.95 + (0.6 + r() * 0.4) * end, 0.0), pt(t + (r() - 0.5) * 0.16, 1.28 + r() * 0.12, (0.07 + r() * 0.08) * end), pt(t + (r() - 0.5) * 0.2, 0.92 + r() * 0.14, (0.11 + r() * 0.1) * end), pt(t + (r() - 0.5) * 0.16, 0.6 + r() * 0.1, (0.06 + r() * 0.08) * end), pt(t, 0.95 - (0.5 + r() * 0.25) * end, 0.01)];
+      if (prev) for (let q = 0; q < 4; q++) for (const [a, b, c] of [[prev[q], prev[q + 1], row[q]], [row[q], prev[q + 1], row[q + 1]]]) { pos.push(...a, ...b, ...c); shine.push(r() < 0.14 ? 1.5 + r() * 1.1 : 0.45 + r() * 0.45); }
       prev = row;
     }
     const mk = (flip) => { const p = pos.slice(); if (flip) for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };
@@ -383,7 +384,17 @@ export function buildWorld2(L, scene, Q = 1) {
     }
     // Messpunkt des Lichts: an der Firste darunter, am Stoß ein Stück im Gang
     const o = p.top ? { ly: p.y - 0.9 } : (p.wall || p.flat) ? { lx: p.x - Math.sin(p.rot) * 0.55, lz: p.z - Math.cos(p.rot) * 0.55, ly: p.y + (p.wall ? 0 : 1) } : p.lean ? { lean: p.lean, lx: p.x - Math.sin(p.rot) * 0.4, lz: p.z - Math.cos(p.rot) * 0.4 } : {};
-    model(p.n, p.x, p.y, p.z, p.rot, p.s, p.k || 1, o);
+    // Was am Stoß hängt, wird an den echten Fels gesetzt: In Kammern und an Kreuzungen liegt die Wand weiter außen als die
+    // gedachte Streckenwand, dort schwebte die Erzader sonst frei im Gang. Ist kein Fels in Reichweite, entfällt das Teil.
+    let px = p.x, pz = p.z;
+    if ((p.wall || p.flat) && p.n !== 'Dampfrohr') {
+      const ox = Math.sin(p.rot), oz = Math.cos(p.rot); let d = -0.7, hit = false;
+      for (; d <= 3.2; d += 0.05) if (!L.walkAt(p.x + ox * d, p.z + oz * d)) { hit = true; break; }
+      if (!hit) continue;
+      const want = p.wall ? d + 0.03 : d - 0.03;                       // Erzadern stecken leicht im Fels, Werkzeug und Leitern lehnen davor
+      if (Math.abs(want - (p.wall ? 0.02 : -0.02)) > 0.08) { px = p.x + ox * want; pz = p.z + oz * want; if (o.lx != null) { o.lx = px - ox * 0.55; o.lz = pz - oz * 0.55; } }
+    }
+    model(p.n, px, p.y, pz, p.rot, p.s, p.k || 1, o);
     if (p.n === 'Stalaktit') drips.push([p.x, p.y - 1.0 * p.s, p.z]);
   }
   // Kleine Brocken am Fuß der Stöße (aus dem Raster gestreut, überall gleich für denselben Seed)

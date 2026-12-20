@@ -354,13 +354,16 @@ def kette():
     cyl(bm, (0, 0, -1.02), (0, 0, -1.12), 0.012, 0.012, 0, 4); cyl(bm, (0, 0, -1.12), (0.07, 0, -1.2), 0.012, 0.012, 0, 4); cyl(bm, (0.07, 0, -1.2), (0.1, 0, -1.12), 0.012, 0.004, 0, 4)
     finish('Kette', bm, [EISEN()])
 kette()
+GOLDERZ = lambda: mat('Mine_Golderz', 0xb47618, emission=0x3a2004, strength=0.7, rough=0.35, metal=0.8)
 def erzader():
+    # Goldader im Fels: viele kleine, flache Einsprengsel dicht an der Wand, dazwischen dunkle Gesteinsplatten.
+    # Tiefe (Y) bewusst gering: die Ader soll aus dem Stoß herauswachsen und nicht wie aufgeklebt davorstehen.
     bm = bmesh.new()
-    for i in range(9):
-        c = Vector(((R.random() - 0.5) * 1.3, R.random() * 0.06, (R.random() - 0.5) * 0.7)); s = 0.05 + R.random() * 0.07
-        rock(bm, c, (s, s * 0.6, s), 0, 1, 0.35)
-    for i in range(4): rock(bm, ((R.random() - 0.5) * 1.2, 0.0, (R.random() - 0.5) * 0.6), (0.2, 0.07, 0.16), 1, 1, 0.3)
-    finish('Erzader', bm, [ERZ(), FELS2()])
+    for i in range(16):
+        t = R.random(); c = Vector(((t - 0.5) * 1.3 + (R.random() - 0.5) * 0.1, R.random() * 0.02 - 0.01, math.sin(t * 5.0) * 0.16 + (R.random() - 0.5) * 0.22)); s = 0.028 + R.random() * 0.045
+        rock(bm, c, (s, s * 0.45, s * (0.7 + R.random() * 0.6)), 0, 1, 0.35)
+    for i in range(5): rock(bm, ((R.random() - 0.5) * 1.1, -0.01, (R.random() - 0.5) * 0.5), (0.15 + R.random() * 0.06, 0.035, 0.1 + R.random() * 0.05), 1, 1, 0.3)
+    finish('Erzader', bm, [GOLDERZ(), FELS2()])
 erzader()
 def balkenschutt():
     bm = bmesh.new()
