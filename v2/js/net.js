@@ -3,10 +3,10 @@
 // danach laufen die Daten direkt zwischen den Geräten.
 export const MAX_PLAYERS = 4;
 export const PROTOCOL = 2;
-const PREFIX = 'runenwaechter3-';
+export const PREFIX = 'runenwaechter3-';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function peerOptions() {
+export function peerOptions() {
   const opts = { debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] } };
   // Zum Testen mit eigenem Server: ?peer=localhost:9000
   const custom = new URLSearchParams(location.search).get('peer');

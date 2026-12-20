@@ -21,6 +21,7 @@ import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { makeHoloMap } from './holomap.js';
+import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
 
@@ -439,24 +440,36 @@ const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 
 function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(V()).y)))), ...(rig.mode === 'vr' ? [r2n(rig.leftPos.x), r2n(rig.leftPos.y), r2n(rig.leftPos.z), 1] : [0, 0, 0, 0])]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
-const lobbyMsg = (m, bad) => { const el = $('mpmsg'); el.textContent = m; el.style.color = bad ? '#ff9a7a' : ''; };
-function lobbyStatus() { if (MP.role === 'host') lobbyMsg(`Lobby-Code: ${net.code}   ·   Spieler: ${1 + MP.remotes.size} von ${MAX_PLAYERS}. Gib den Code weiter und starte dann mit VR oder Browser.`); }
+const lobbyDir = new LobbyDir();
+// Fenster „Mehrspieler“: Knöpfe und Kurzstatus auf der Startseite passend zum Zustand
+function mpUi() { const on = online(); $('mphostpub').disabled = $('mphost').disabled = $('mpjoin').disabled = on; $('mpleave').hidden = !on; $('mpgo').hidden = !on;
+  $('mpstate').textContent = MP.role === 'host' ? `${MP.pub ? 'Öffentliche' : 'Private'} Lobby ${net.code} · ${1 + MP.remotes.size} von ${MAX_PLAYERS}` : MP.role === 'client' ? `Verbunden mit Lobby ${net.code}` : 'Öffentliche Lobbys · privater Code'; }
+const lobbyMsg = (m, bad) => { const el = $('mpmsg'); el.textContent = m; el.style.color = bad ? '#ff9a7a' : ''; mpUi(); };
+async function refreshLobbies() {
+  const box = $('mplist'); box.textContent = 'Suche öffentliche Lobbys …';
+  const list = (await fetchLobbies()).filter(l => !(MP.role === 'host' && l.code === net.code));
+  box.textContent = ''; if (!list.length) { box.textContent = 'Gerade ist keine öffentliche Lobby offen. Erstelle unten selbst eine.'; return; }
+  for (const l of list) { const row = document.createElement('div'); row.className = 'lob'; const b = document.createElement('b'); b.textContent = l.name; const sp = document.createElement('span'); sp.className = 'sp'; sp.textContent = `${l.n} von ${l.max} Spielern${l.wo ? ' · ' + l.wo : ''}`;
+    const j = document.createElement('button'); j.className = 'quiet'; j.textContent = l.n >= l.max ? 'voll' : 'Beitreten'; j.disabled = l.n >= l.max || online(); j.addEventListener('click', () => joinLobby(l.code)); row.append(b, sp, j); box.append(row); }
+}
+function lobbyStatus() { if (MP.role === 'host') lobbyMsg(`${MP.pub ? 'Öffentliche Lobby' : 'Private Lobby'} · Code: ${net.code} · Spieler: ${1 + MP.remotes.size} von ${MAX_PLAYERS}. ${MP.pub ? 'Andere finden sie in der Liste.' : 'Gib den Code weiter.'} Starte dann mit VR oder Browser.`); }
 function otherPlayers() { const list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot); return list.map(p => ({ id: 'p' + p[0], head: { x: p[1], y: p[2], z: p[3] } })); }
 
-async function hostLobby() {
-  if (online()) return; lobbyMsg('Erstelle Lobby …');
+async function hostLobby(pub) {
+  pub = pub === true; if (online()) return; lobbyMsg('Erstelle Lobby …');
   try { await net.host(); } catch (e) { lobbyMsg('Lobby konnte nicht erstellt werden: ' + (e?.message || e), true); return; }
-  MP.role = 'host'; MP.remotes.clear(); MP.roster = { 0: myLook() }; me.slot = 0; me.id = 'p0'; lobbyStatus(); voiceStart(net.peer); sendVoicePeers(); $('mphost').disabled = $('mpjoin').disabled = true;
+  MP.role = 'host'; MP.pub = pub; MP.remotes.clear(); MP.roster = { 0: myLook() }; me.slot = 0; me.id = 'p0'; lobbyStatus();
+  if (pub) lobbyDir.publish(net.peer, () => ({ code: net.code, name: 'Lobby von ' + (myLook().name || 'Magier'), n: 1 + MP.remotes.size, wo: G.state === 'play' || G.state === 'end' ? (G.level?.name || 'unterwegs') : G.state === 'hub' ? 'im Schloss' : 'wartet auf Mitspieler' })); voiceStart(net.peer); sendVoicePeers(); $('mphost').disabled = $('mpjoin').disabled = true;
 }
-async function joinLobby() {
-  if (online()) return; const code = $('mpcode').value.trim().toUpperCase(); if (code.length < 5) { lobbyMsg('Bitte den 5-stelligen Code eingeben.', true); return; }
+async function joinLobby(given) {
+  if (online()) return; const code = (typeof given === 'string' ? given : $('mpcode').value).trim().toUpperCase(); if (code.length < 5) { lobbyMsg('Bitte den 5-stelligen Code eingeben.', true); return; }
   lobbyMsg('Verbinde …');
   try { await net.join(code); } catch (e) { net.close(); lobbyMsg(String(e?.message || e), true); return; }
   MP.role = 'client'; MP.poses = []; MP.h = null; MP.lastRx = performance.now(); voiceStart(net.peer); lobbyMsg(`Verbunden mit Lobby ${code}. Starte jetzt mit VR oder Browser – du landest dort, wo der Host gerade ist.`); $('mphost').disabled = $('mpjoin').disabled = true;
   sendLook();
 }
 function leaveLobby(msg) {
-  voiceStop();
+  voiceStop(); lobbyDir.stop(); MP.pub = false;
   const was = MP.role; net.close(); MP.role = 'offline'; MP.remotes.clear(); MP.poses = []; MP.h = null; MP.roster = {}; MP.myRun = null; me.slot = 0; me.id = 'p0';
   $('mphost').disabled = $('mpjoin').disabled = false; lobbyMsg(msg || '');
   if (was === 'client' && (G.state === 'play' || G.state === 'end')) transition(() => enterHub());
@@ -595,8 +608,8 @@ function update(dt) {
   ptrBeam.visible = ptrDot.visible = false;
   if (G.state === 'menu') {
     // Kamerafahrt über die Wiese als Hintergrund
-    const a = time * 0.04; rig.dolly.rotation.set(0, a + Math.PI, 0);
-    const x = Math.sin(a) * 30, z = 45 + Math.cos(a) * 26; rig.dolly.position.set(x, WORLDS[1].layout.heightAt(x, z) + 2.5, z);
+    const a = time * 0.05, ML = WORLDS[1].layout, hc = ML.hamlet || { x: 0, z: 45 }, rr = 31 + Math.sin(time * 0.11) * 4; rig.dolly.rotation.set(0, a, 0);
+    const x = hc.x + Math.sin(a) * rr, z = hc.z + Math.cos(a) * rr; rig.dolly.position.set(x, Math.max(ML.heightAt(x, z), ML.heightAt(hc.x, hc.z)) + 7.5, z); camera.rotation.x = -0.2;
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
     rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
@@ -767,6 +780,13 @@ for (const b of document.querySelectorAll('#quality button')) {
 setMusic('menu');
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { initAudio(); unlockMusic(); }, { once: true });
 $('mphost').addEventListener('click', hostLobby);
+$('mphostpub').addEventListener('click', () => hostLobby(true));
+$('mpopen').addEventListener('click', () => { $('mpwin').hidden = false; mpUi(); refreshLobbies(); });
+for (const id of ['mpclose', 'mpgo']) $(id).addEventListener('click', () => { $('mpwin').hidden = true; });
+$('mpwin').addEventListener('click', (e) => { if (e.target === $('mpwin')) $('mpwin').hidden = true; });
+$('mprefresh').addEventListener('click', refreshLobbies);
+$('mpleave').addEventListener('click', () => leaveLobby('Du hast die Lobby verlassen.'));
+for (const id of ['vr', 'desk']) $(id).addEventListener('click', () => { $('mpwin').hidden = true; });
 $('mpjoin').addEventListener('click', joinLobby);
 $('vr').addEventListener('click', enterVR);
 $('desk').addEventListener('click', () => enterHub('desk'));

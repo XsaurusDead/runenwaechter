@@ -587,3 +587,16 @@ Schild-Dreieck sind als Basisrunen entfallen. Weil ein Magier nur seine eigenen 
 verschiedene Magier dieselbe Rune teilen; gegenüber den 30 findbaren Zaubern bleibt jede Rune eindeutig.
 Kurzes Antippen des Abzugs löst keinen Zauber mehr aus – gezaubert wird nur mit gezeichneter Rune
 (Browser: rechte Maustaste und 1–6 wirken weiterhin direkt).
+
+## 10p. Hauptmenü und Mehrspieler-Fenster
+
+Das Hauptmenü hat drei Kacheln (In VR spielen, Im Browser spielen, Mehrspieler), die Steuerung steckt in einem
+aufklappbaren Kasten. Im Hintergrund kreist die Kamera über dem Weiler der Windhain-Wiese (neue Häuser, Brunnen, Wegweiser).
+
+**Mehrspieler-Fenster** (`#mpwin`): Liste der öffentlichen Lobbys mit „Beitreten“, privater Beitritt per Code, eigene Lobby
+öffentlich oder privat erstellen, Lobby verlassen. Die Kachel auf der Startseite zeigt den aktuellen Stand.
+
+**Verzeichnis ohne Server** (`v2/js/lobbydir.js`): Eine feste PeerJS-Kennung ist der Treffpunkt. Der erste Host einer
+öffentlichen Lobby übernimmt sie und führt die Liste; weitere Hosts melden sich dort alle 15 Sekunden (Name „Lobby von
+<Magier>“, Code, Spielerzahl, Ort). Geht der Listenführer, übernimmt der nächste Host. Einträge verfallen nach 45 Sekunden.
+Wer das Fenster öffnet, fragt die Liste einmal ab. Private Lobbys erscheinen nie in der Liste.
