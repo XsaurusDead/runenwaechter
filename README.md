@@ -39,6 +39,7 @@ Alle Kreaturen stammen aus Sagen und Folklore und werden direkt im Spiel aus geo
 | Erster Basiszauber | Abzug kurz tippen | Klicken oder rechte Maustaste; 1–6 wirkt den Zauber im Platz sofort |
 | Laufen | Linker Stick | WASD (Umschalt: sprinten), Leertaste springen |
 | Drehen | Rechter Stick (30°-Schritte) | Maus oder Q/E |
+| Sprachchat | automatisch in der Lobby · Y → Stimmen: Lautstärke je Mitspieler | O → Stimmen |
 | Zauberbuch & Relikte | Nach unten schauen | Taste B |
 
 | Geste | Zauber | ab Stufe |

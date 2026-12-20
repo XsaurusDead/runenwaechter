@@ -558,3 +558,13 @@ Gleise, Fallen, Schluchten und Kammern bleiben frei.
   (Schaden pro Sekunde, solange man darin steht); nach 16 Sekunden ist der Ring wieder scharf.
 
 Ausgelöst wird beides vom Spielleiter in `level1.js` (im Koop beim Host), die Lage kommt aus dem Seed (`layout1.js`).
+
+## 10m. Sprachchat in der Nähe
+
+`v2/js/voice.js`. Beim Erstellen oder Betreten einer Lobby fragt der Browser nach dem Mikrofon (ohne Freigabe hört man nur zu).
+Der Host verteilt die Kennungen aller Teilnehmer (`vp`), danach ruft jeder jeden direkt an (WebRTC über dieselbe
+PeerJS-Verbindung, der höhere Spielerplatz ruft den niedrigeren). Lautstärke je Stimme: bis 3 m voll, dann fällt sie bis
+32 m auf null; die Richtung kommt als Links-Rechts-Verteilung dazu. Wer in einer anderen Welt steht (Schloss / Ebene), ist
+nicht zu hören; im Hauptmenü hört man alle normal laut.
+**Einstellungen → Stimmen:** Sprachchat „sprechen / nur hören / aus“, Regler für alle Stimmen und ein eigener Regler je
+Mitspieler (wird im Browser gespeichert, je Spielerplatz).

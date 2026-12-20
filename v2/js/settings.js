@@ -6,6 +6,7 @@ import { sfxVolume, ambientVolume, sfx } from './audio.js';
 
 const KEY = 'runenwaechter2.einstellungen';
 // rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
+import { VOX, saveVoice } from './voice.js';
 export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
@@ -31,9 +32,15 @@ export function makeSettings(ctx) {
   board.set((ui) => {
     const { W, H } = ui;
     ui.frame('Einstellungen', ctx.vr() ? 'Y schließt · mit dem Stab zeigen, Abzug drücken' : 'O oder Esc schließt');
-    ui.tabs(['Ton', 'Grafik', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
+    ui.tabs(['Ton', 'Stimmen', 'Grafik', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
     const y0 = 196;
-    if (S.tab === 0) {
+    if (S.tab === 1) {   // Sprachchat: an/aus, alle Stimmen, jede Stimme einzeln
+      const vo = ctx.voices ? ctx.voices() : { mic: false, list: [] }, vset = (fn) => (v) => { fn(v); saveVoice(); sfx('click'); board.invalidate(); };
+      choice(ui, y0, 'Sprachchat', vo.mic || !ctx.online() ? `wer näher steht, ist lauter · bis ${VOX.weit} m` : 'kein Mikrofon freigegeben – du hörst nur zu', [[2, 'sprechen'], [1, 'nur hören'], [0, 'aus']], VOX.modus, vset((v) => { VOX.modus = v; }), { w: 150 });
+      slider(ui, y0 + 96, 'Alle Stimmen', 'Lautstärke aller Mitspieler', VOX.laut, (v) => { VOX.laut = v; saveVoice(); }, '#7ad0ff');
+      if (!vo.list.length) ui.text(ctx.online() ? 'Noch kein Mitspieler in der Lobby.' : 'Der Sprachchat läuft, sobald du in einer Lobby bist (Hauptmenü → Mit Freunden spielen).', 52, y0 + 226, { size: 24, color: '#a89cb8', maxW: 920 });
+      vo.list.slice(0, 3).forEach((p, i) => slider(ui, y0 + 192 + i * 88, p.name, p.on ? `Spieler ${p.slot + 1} · verbunden` : `Spieler ${p.slot + 1} · verbindet …`, VOX.per[p.slot] ?? 1, (v) => { VOX.per[p.slot] = v; saveVoice(); }, '#9aff9a'));
+    } else if (S.tab === 0) {
       slider(ui, y0, 'Musik', 'Menü, Schloss, Ebenen, Bosse', musicVolume(), (v) => musicVolume(v), '#b48cff');
       slider(ui, y0 + 96, 'Effekte', 'Zauber, Treffer, Fallen', sfxVolume(), (v) => sfxVolume(v), '#ffc83a');
       slider(ui, y0 + 192, 'Umgebung', 'Klangteppich der Gebiete', ambientVolume(), (v) => ambientVolume(v), '#5ad0a0');
@@ -43,7 +50,7 @@ export function makeSettings(ctx) {
       ui.button(724, y0 + 304, 260, 64, 'Nächstes Stück ›', () => { if (skipTrack()) sfx('click'); S.t = 0.6; }, { off: !tr || tr.n < 2, size: 25 });
       ui.button(52, y0 + 392, 300, 56, 'Alles stumm', () => { musicVolume(0); sfxVolume(0); ambientVolume(0); }, { size: 24 });
       ui.button(366, y0 + 392, 300, 56, 'Standard', () => { musicVolume(0.55); sfxVolume(1); ambientVolume(1); sfx('click'); }, { size: 24 });
-    } else if (S.tab === 1) {
+    } else if (S.tab === 2) {
       choice(ui, y0, 'Qualität', 'Gras und Details · ab der nächsten Ebene', [['hoch', 'hoch'], ['mittel', 'mittel'], ['niedrig', 'niedrig']], ctx.quality(), (q) => { ctx.setQuality(q); sfx('click'); });
       choice(ui, y0 + 96, 'Schärfe am Bildrand', '„schnell“ = flüssiger (nur in VR)', [[0, 'voll'], [0.5, 'mittel'], [1, 'schnell']], SET.rand, (v) => set('rand', v));
       choice(ui, y0 + 192, 'Auflösung in VR', 'gilt beim nächsten Start in VR', [[0.8, '80 %'], [1, '100 %'], [1.2, '120 %']], SET.aufl, (v) => set('aufl', v));
@@ -73,7 +80,7 @@ export function makeSettings(ctx) {
     close() { if (!S.open) return; S.open = false; board.mesh.visible = false; board.unpoint(); sfx('draw'); ctx.onClose?.(); },
     point(o, d) { return board.point(o, d, 5); },
     click() { return board.click(); },
-    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = 0.5; if (SET.fps || S.tab === 0) board.invalidate(); } board.update(); },
+    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = 0.5; if (SET.fps || S.tab === 0 || S.tab === 1) board.invalidate(); } board.update(); },
   };
   return api;
 }

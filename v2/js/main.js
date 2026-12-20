@@ -20,6 +20,7 @@ import { profile, saveProfile, resetProfile, DIFFS, LEVELS, LOOKS, addStat, maxS
 import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
+import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -343,6 +344,7 @@ const settings = makeSettings({
   quality: () => quality,
   setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
   apply: applySettings, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
+  voices: () => { const v = voiceInfo(); return { mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
   onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } },
 });
 settings.mesh.material.depthTest = false; scene.add(settings.mesh); applySettings();
@@ -432,16 +434,17 @@ function otherPlayers() { const list = MP.role === 'host' ? [...MP.remotes.value
 async function hostLobby() {
   if (online()) return; lobbyMsg('Erstelle Lobby …');
   try { await net.host(); } catch (e) { lobbyMsg('Lobby konnte nicht erstellt werden: ' + (e?.message || e), true); return; }
-  MP.role = 'host'; MP.remotes.clear(); MP.roster = { 0: myLook() }; me.slot = 0; me.id = 'p0'; lobbyStatus(); $('mphost').disabled = $('mpjoin').disabled = true;
+  MP.role = 'host'; MP.remotes.clear(); MP.roster = { 0: myLook() }; me.slot = 0; me.id = 'p0'; lobbyStatus(); voiceStart(net.peer); sendVoicePeers(); $('mphost').disabled = $('mpjoin').disabled = true;
 }
 async function joinLobby() {
   if (online()) return; const code = $('mpcode').value.trim().toUpperCase(); if (code.length < 5) { lobbyMsg('Bitte den 5-stelligen Code eingeben.', true); return; }
   lobbyMsg('Verbinde …');
   try { await net.join(code); } catch (e) { net.close(); lobbyMsg(String(e?.message || e), true); return; }
-  MP.role = 'client'; MP.poses = []; MP.h = null; MP.lastRx = performance.now(); lobbyMsg(`Verbunden mit Lobby ${code}. Starte jetzt mit VR oder Browser – du landest dort, wo der Host gerade ist.`); $('mphost').disabled = $('mpjoin').disabled = true;
+  MP.role = 'client'; MP.poses = []; MP.h = null; MP.lastRx = performance.now(); voiceStart(net.peer); lobbyMsg(`Verbunden mit Lobby ${code}. Starte jetzt mit VR oder Browser – du landest dort, wo der Host gerade ist.`); $('mphost').disabled = $('mpjoin').disabled = true;
   sendLook();
 }
 function leaveLobby(msg) {
+  voiceStop();
   const was = MP.role; net.close(); MP.role = 'offline'; MP.remotes.clear(); MP.poses = []; MP.h = null; MP.roster = {}; MP.myRun = null; me.slot = 0; me.id = 'p0';
   $('mphost').disabled = $('mpjoin').disabled = false; lobbyMsg(msg || '');
   if (was === 'client' && (G.state === 'play' || G.state === 'end')) transition(() => enterHub());
@@ -454,7 +457,9 @@ net.on('connect', (peer) => {
   net.sendTo(peer, { t: 'welcome', slot }); net.sendTo(peer, { t: 'roster', r: MP.roster }); lobbyStatus();
   if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler ist beigetreten', c: '#9aff9a' }], 2.5);
 });
-function dropRemote(peer) { const r = MP.remotes.get(peer); if (!r) return; MP.remotes.delete(peer); delete MP.roster[r.slot]; net.broadcast({ t: 'roster', r: MP.roster }); lobbyStatus(); if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler hat die Lobby verlassen', c: '#ffe2a0' }], 2.5); }
+// Sprachchat: der Host verteilt, wer unter welcher Kennung erreichbar ist; danach rufen sich alle gegenseitig an
+function sendVoicePeers() { if (MP.role !== 'host' || !net.peer) return; const p = { 0: net.peer.id }; for (const r of MP.remotes.values()) p[r.slot] = r.peer; net.broadcast({ t: 'vp', p }); voiceSync(p, 0); }
+function dropRemote(peer) { const r = MP.remotes.get(peer); if (!r) return; MP.remotes.delete(peer); delete MP.roster[r.slot]; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); lobbyStatus(); if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler hat die Lobby verlassen', c: '#ffe2a0' }], 2.5); }
 net.on('disconnect', dropRemote);
 net.on('hostlost', () => { if (MP.role === 'client') leaveLobby('Die Verbindung zum Host ist abgerissen.'); });
 net.on('message', (peer, msg) => {
@@ -469,10 +474,11 @@ net.on('message', (peer, msg) => {
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
     else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
-    else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); }
+    else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); }
   } else if (MP.role === 'client') {
     MP.lastRx = performance.now();
     if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); }
+    else if (msg.t === 'vp' && msg.p && typeof msg.p === 'object') voiceSync(msg.p, me.slot);
     else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
     else if (msg.t === 'roster') MP.roster = msg.r || {};
     else if (msg.t === 'snap') { MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
@@ -564,6 +570,8 @@ renderer.setAnimationLoop(() => {
   const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt;
   STATS.n++; STATS.t += raw; if (STATS.t >= 0.5) { STATS.fps = Math.round(STATS.n / STATS.t); STATS.n = 0; STATS.t = 0; STATS.calls = renderer.info.render.calls; STATS.tris = renderer.info.render.triangles; }
   update(dt);
+  if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
+    voiceUpdate(h ? { x: h.x, z: h.z, yaw: rig.headYaw() } : null, list.filter(p => p[9] !== -1).map(p => ({ slot: p[0], x: p[1], z: p[3], near: p[9] === ph && (ph !== 1 || p[10] === (G.level?.id || 0)) }))); }
   { const cl = rig.mode === 'desk' && !rig.noLock && rig.canLock(); if (cl !== lockHint) { lockHint = cl; document.body.classList.toggle('canlock', cl); } }
   if (!TEST.skip || TEST.n++ % TEST.skip === 0) renderer.render(scene, camera);
 });
