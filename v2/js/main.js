@@ -304,7 +304,7 @@ rig.on.menu = () => {
   if (G.state !== 'play' && G.state !== 'hub') return;
   if (menu.open && G.paused) { menu.hide(); G.paused = false; resumeMusic(); return; }
   if (menu.open || fadeDir !== 0) return;
-  G.paused = true; if (!online()) setMusic('pause');
+  G.paused = true; setMusic('pause');   // auch im Koop: dort läuft das Spiel weiter, aber im Menü klingt die Pausenmusik
   const leave = { key: '9', label: 'Lobby verlassen', fn: () => { G.paused = false; leaveLobby('Du hast die Lobby verlassen.'); } };
   if (G.state === 'play') openMenu({ title: online() ? 'Menü' : 'Pause', lines: [{ t: online() ? 'Im Mehrspieler läuft das Spiel weiter.' : 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }],
     options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
