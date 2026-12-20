@@ -38,6 +38,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+renderer.info.autoReset = false;   // gezählt wird je Bild (mit Bildeffekten sind es mehrere Zeichendurchgänge)
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 700);
@@ -603,7 +604,7 @@ renderer.setAnimationLoop(() => {
   if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
     voiceUpdate(h ? { x: h.x, z: h.z, yaw: rig.headYaw() } : null, list.filter(p => p[9] !== -1).map(p => ({ slot: p[0], x: p[1], z: p[3], near: p[9] === ph && (ph !== 1 || p[10] === (G.level?.id || 0)) }))); }
   { const cl = rig.mode === 'desk' && !rig.noLock && rig.canLock(); if (cl !== lockHint) { lockHint = cl; document.body.classList.toggle('canlock', cl); } }
-  if (!TEST.skip || TEST.n++ % TEST.skip === 0) { if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : G.state === 'menu' ? WORLDS[1]?.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
+  if (!TEST.skip || TEST.n++ % TEST.skip === 0) { renderer.info.reset(); if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
 });
 
 function update(dt) {
@@ -612,9 +613,9 @@ function update(dt) {
   if (rig.mode === 'vr') rig.bracer.scale.setScalar(0.35 + 0.65 * bracerK);
   ptrBeam.visible = ptrDot.visible = false;
   if (G.state === 'menu') {
-    // Kamerafahrt über die Wiese als Hintergrund
-    const a = time * 0.05, ML = WORLDS[1].layout, hc = ML.hamlet || { x: 0, z: 45 }, rr = 31 + Math.sin(time * 0.11) * 4; rig.dolly.rotation.set(0, a, 0);
-    const x = hc.x + Math.sin(a) * rr, z = hc.z + Math.cos(a) * rr; rig.dolly.position.set(x, Math.max(ML.heightAt(x, z), ML.heightAt(hc.x, hc.z)) + 7.5, z); camera.rotation.x = -0.2;
+    // Hintergrund des Hauptmenüs: langsame Kamerafahrt durch das Schloss rund um den Weltenkompass
+    const a = time * 0.04, rr = 6.7 + Math.sin(time * 0.13) * 0.4; rig.dolly.rotation.set(0, a + 0.4, 0);   // etwas nach links gedreht: der Kompass steht rechts neben den Knöpfen
+    rig.dolly.position.set(Math.sin(a) * rr, 1.0 + Math.sin(time * 0.09) * 0.25, Math.cos(a) * rr); camera.rotation.x = 0.02 + Math.sin(time * 0.07) * 0.04;
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
     rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
@@ -761,7 +762,7 @@ function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ 
 
 function backToMenu() {
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
-  clearRun(); G.state = 'menu'; setWorld(1); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
+  clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu();
 }
@@ -811,7 +812,7 @@ $('erase').addEventListener('click', () => {
   $('vrmsg').textContent = ok ? 'VR-Brille erkannt.' : 'Keine VR-Brille erkannt. Öffne die Seite im Browser deiner Meta Quest – oder teste hier mit Maus und Tastatur.';
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
-applyEquip(); refreshMenu();
+applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
