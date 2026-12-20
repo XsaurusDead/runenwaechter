@@ -47,8 +47,7 @@ export class Casting {
     const m = this.evaluate(true);
     if (m) { this.reset(); this.g.onRune?.(m.res.score); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
     const big = this.rig.mode === 'vr' ? this.len > 0.12 : this.len > 40;
-    // Kurz antippen, ohne zu zeichnen: der erste Basiszauber geht sofort los (schnellster Weg im Kampf)
-    if (!big && this.t < 0.35) { const e = this.g.equipped()[0]; if (e && !this.g.blocked(e)) { this.reset(); this.g.cast(e, this.rig.tip.clone(), this.rig.aimDir.clone()); return; } }
+    // Kurzes Antippen des Abzugs löst nichts aus: gezaubert wird nur mit einer gezeichneten Rune (Basiszauber: ein Strich oder ein Winkel)
     if (big) { sfx('fizzle'); this.g.fx.emit(this.rig.tip, 14, 0x777777, { speed: 1, life: 0.5 }); this.g.floatText('?', '#bbbbbb'); }
     this.reset();
   }

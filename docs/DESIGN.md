@@ -577,3 +577,13 @@ leuchtendes Gitter (Hügel überhöht, in der Mine die Stollen, in der Lavahalle
 Türme, das Ziel als violetten Punkt, dich als weißen Pfeil, Mitspieler als blaue Punkte und **jede noch ungeöffnete Truhe
 als goldenen Punkt**; geöffnete Truhen verschwinden. Am linken Controller ist keine Taste mehr frei (Abzug: Handanzeige,
 Griff: Trank, X: Pause, Y: Einstellungen, Stick: Sprint), deshalb liegt die Karte auf dem rechten Stick.
+
+## 10o. Basiszauber: nur noch Strich oder Winkel
+
+Alle 20 Basiszauber haben jetzt eine Rune aus einem oder zwei Strichen. Der Angriffszauber jedes Magiers ist ein gerader
+Strich (senkrecht, waagerecht, schräg hoch oder schräg runter; beim Schattenmagier ein Keil), der zweite Basiszauber ein
+Winkel (Dach, Winkel, Keil, Gamma oder Sieben). T, Sigma, Stufe, M, Pfeil, Fisch, Blitz, Fünf, Ypsilon, Drei und das
+Schild-Dreieck sind als Basisrunen entfallen. Weil ein Magier nur seine eigenen zwei Basiszauber trägt, dürfen sich
+verschiedene Magier dieselbe Rune teilen; gegenüber den 30 findbaren Zaubern bleibt jede Rune eindeutig.
+Kurzes Antippen des Abzugs löst keinen Zauber mehr aus – gezaubert wird nur mit gezeichneter Rune
+(Browser: rechte Maustaste und 1–6 wirken weiterhin direkt).

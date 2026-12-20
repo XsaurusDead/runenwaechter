@@ -36,7 +36,7 @@ Alle Kreaturen stammen aus Sagen und Folklore und werden direkt im Spiel aus geo
 |---|---|---|
 | Umsehen & Zielen | Kopf und Stab | Maus (einmal ins Bild klicken fängt den Zeiger, Esc gibt ihn frei), Fadenkreuz in der Mitte |
 | Zaubern | Abzug halten, Form zeichnen, loslassen | Linke Maustaste halten, Form zeichnen (Kamera steht still), dann mit der Maus zielen und loslassen |
-| Erster Basiszauber | Abzug kurz tippen | Klicken oder rechte Maustaste; 1–6 wirkt den Zauber im Platz sofort |
+| Basiszauber | einen Strich oder Winkel zeichnen (kurzes Antippen löst nichts aus) | Strich oder Winkel zeichnen; rechte Maustaste wirkt den ersten Basiszauber, 1–6 den Zauber im Platz |
 | Laufen | Linker Stick | WASD (Umschalt: sprinten), Leertaste springen |
 | Drehen | Rechter Stick (30°-Schritte) | Maus oder Q/E |
 | Sprachchat | automatisch in der Lobby · Y → Stimmen: Lautstärke je Mitspieler | O → Stimmen |
