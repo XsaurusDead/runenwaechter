@@ -1,3 +1,6 @@
+import { dress } from '../sternensiegel/combat.js';
+import * as art from '../sternensiegel/atelier.js';
+import * as ss from '../sternensiegel/control.js';
 // Darstellung: baut aus Schnappschüssen und Ereignissen des Hosts die sichtbare Welt.
 import * as THREE from 'three';
 import { GLOW, makeTextSprite } from './fx.js';
@@ -232,7 +235,7 @@ export class View {
       const geo = new THREE.PlaneGeometry(1, 0.09).translate(0.5, 0, 0);
       const bg = new THREE.Mesh(geo, basic(0x1a0808, { transparent: true, opacity: 0.75, depthWrite: false })); bg.scale.x = w; bg.position.x = -w / 2;
       const fill = new THREE.Mesh(geo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
-      bar.add(bg, fill); bar.visible = false;
+      dress(bg,fill); bar.add(bg, fill); bar.visible = false;
       root.add(bar);
       v.bar = bar; v.fill = fill; v.barW = w;
       v.barY = (model.hitY || 0.5) + (def.radius || 0.5) + 0.45;
@@ -484,10 +487,9 @@ export class View {
     const g = a.tagCanvas.getContext('2d');
     g.clearRect(0, 0, 512, 128);
     g.font = '700 46px "Cinzel", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 8; g.strokeStyle = '#000'; g.strokeText(p.name, 256, 42);
-    g.fillStyle = '#' + new THREE.Color(a.col).getHexString(); g.fillText(p.name, 256, 42);
-    g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(106, 88, 300, 22);
-    g.fillStyle = p.alive ? '#e0384a' : '#777'; g.fillRect(108, 90, 296 * Math.max(0, p.hp) / 100, 18);
+    art.plate(g,5,4,502,119,20,'#08172dda','#edc779',3);
+    art.label(g,p.name,256,43,43,'#'+new THREE.Color(a.col).getHexString(),'center',455);
+    if(p.alive)ss.bar(g,92,84,328,24,p.hp/100,'#f1516a');
     if (!p.alive) { g.font = '700 30px sans-serif'; g.fillStyle = '#ffb0a0'; g.fillText('Hilf mir! (daneben stellen)', 256, 100); }
     a.tagTex.needsUpdate = true;
   }

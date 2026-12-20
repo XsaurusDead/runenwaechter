@@ -114,3 +114,8 @@ Shader; ein eigenes Kit gibt es nicht.
 ## Glutkrone
 
 `v2/assets/glutkrone.glb` (Modellpaket für Ebene 3 samt Einbau-Patch): vom Projektinhaber bereitgestellt.
+
+## Sternensiegel
+
+`sternensiegel/` (Oberflächen-Paket mit Titelmotiv `Nacht.png`, Zeichen und Zeichencode samt Einbau-Patch für V1 und V2):
+vom Projektinhaber bereitgestellt.

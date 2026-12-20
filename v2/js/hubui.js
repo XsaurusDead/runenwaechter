@@ -1,3 +1,5 @@
+import * as art from '../../sternensiegel/atelier.js';
+import * as ss from '../../sternensiegel/control.js';
 // Stationen im Schloss: Globus (Ebene, Schwierigkeit), Zauberladen, Spiegel (Magier, Kostüm),
 // Stabständer (Stab, Anhänger, Leuchtspur), Lesepult (Startzauber), Trophäenwand (Erfolge).
 import { Board, hex } from './board.js';
@@ -24,7 +26,7 @@ export function makeStations(hub, ctx) {
   const ok = () => ctx.sfx('rune'), no = () => ctx.sfx('locked'), tick = () => ctx.sfx('draw');
   const all = () => { for (const b of list) b.invalidate(); };
   const equip = () => { saveProfile(); ctx.onEquip(); all(); };
-  const note = (ui, k, y) => { const m = S.msg[k]; if (m) ui.wrap(m.m, ui.W / 2, y, ui.W - 100, { size: 23, color: m.c, align: 'center', maxLines: 2 }); };
+  const note = (ui, k, y) => { const m = S.msg[k]; if (m) ui.wrap(m.m, ui.W / 2, y, ui.W - 100, { size: 23, color: m.c, align: 'center', maxLines: k==='laden'?1:2 }); };
 
   // ---------------------------------------------------------------- Globus
   boards.globus.set((ui) => {
@@ -53,18 +55,18 @@ export function makeStations(hub, ctx) {
     const rowH = Math.min(92, 500 / Math.max(1, ids.length));
     ids.forEach((id, i) => {
       const sp = SPELLS[id], y = 172 + i * rowH, lvl = shopLevel(id), price = shopPrice(id);
-      ui.g.fillStyle = 'rgba(255,255,255,0.05)'; ui.g.fillRect(36, y + 3, W - 72, rowH - 6);
-      ui.rune(sp.rune, 46, y + 8, rowH - 16, lvl >= 0 ? hex(sp.color) : '#7a7088');
-      ui.text(sp.name, 46 + rowH, y + rowH * 0.3, { size: 28, bold: true, title: true, color: lvl >= 0 ? hex(RARITY[lvl].color) : '#d8cce8' });
-      ui.text(`${sp.desc} · ${sp.mana} Mana · Rune: ${runeName(sp.rune)}`, 46 + rowH, y + rowH * 0.62, { size: 19, color: '#b8acc8', maxW: 520 });
-      ui.text(`Legendär: ${sp.legend || '–'}`, 46 + rowH, y + rowH * 0.86, { size: 17, color: '#a8905a', maxW: 520 });
+      ss.row(ui.g,36,y+3,W-72,rowH-6,hex(sp.color));
+      ui.rune(sp.rune, 46, y + 8, rowH - 16, hex(sp.color));
+      ui.text(sp.name, 46 + rowH, y + rowH * 0.23, { size: 28, bold: true, title: true, color: lvl >= 0 ? hex(RARITY[lvl].color) : '#d8cce8' });
+      ui.text(`${sp.desc} · ${sp.mana} Mana · Rune: ${runeName(sp.rune)}`, 46 + rowH, y + rowH * 0.55, { size: 19, color: '#b8acc8', maxW: 520 });
+      ui.text(`Legendär: ${sp.legend || '–'}`, 46 + rowH, y + rowH * 0.81, { size: 18, color: '#a8905a', maxW: 520 });
       ui.pips(700, y + rowH / 2, 4, lvl + 1, RARITY.map(r => hex(r.color)), 8, 22);
       if (price == null) ui.text('vollständig', W - 46, y + rowH / 2, { size: 22, align: 'right', color: '#7dff9a', bold: true });
-      else { const R = RARITY[lvl + 1], can = profile.coins >= price; ui.button(W - 236, y + 10, 196, rowH - 20, `${price}`, () => { if (buySpell(id)) { ok(); say('laden', `${sp.name} ist jetzt bis ${RARITY[shopLevel(id)].name} in Truhen zu finden.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${price - profile.coins} Münzen.`); } }, { color: can ? hex(R.color) : '#8a809a', sub: lvl < 0 ? 'freischalten' : R.name, size: 26 }); }
+      else { const R = RARITY[lvl + 1], can = profile.coins >= price; ui.button(W - 236, y + 10, 196, rowH - 20, `${price}`, () => { if (buySpell(id)) { ok(); say('laden', `${sp.name} ist jetzt bis ${RARITY[shopLevel(id)].name} in Truhen zu finden.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${price - profile.coins} Münzen.`); } }, { color: can ? hex(R.color) : '#8a809a', price: true, sub: lvl < 0 ? 'freischalten' : R.name, size: 26 }); }
     });
     const y0 = 172 + ids.length * rowH + 14;
-    note(ui, 'laden', y0 + 10);
-    ui.wrap(`Freigeschaltete Zauber findest du als Schriftrollen in Truhen – höchstens in der gekauften Seltenheit.${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 728, W - 100, { size: 19, color: '#8a809a', align: 'center' });
+    note(ui, 'laden', y0 + 7);
+    ui.wrap(`Freigeschaltete Zauber findest du als Schriftrollen in Truhen – höchstens in der gekauften Seltenheit.${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 727, W - 100, { maxLines: 1, size: 19, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Spiegel: Magier und Skin
@@ -72,16 +74,16 @@ export function makeStations(hub, ctx) {
     const bw = (ui.W - 72 - 4 * 8) / 5;
     CHARACTERS.forEach((c, i) => { const open = charUnlocked(c.id); ui.button(36 + (i % 5) * (bw + 8), y + Math.floor(i / 5) * (h + 8), bw, h, c.name, () => pick(c, i, open), { sel: sel === c.id, sub: c.title, lock: !open, color: open ? hex(ELEMENT[c.el].color) : '#9a90a8', size: 23, align: open ? 'center' : 'left' }); });
   };
-  const swatch = (ui, k, x, y) => { ui.g.fillStyle = k.color; ui.g.fillRect(x, y, 30, 42); ui.g.fillStyle = k.accent; ui.g.fillRect(x + 32, y, 16, 42); };
+  const swatch = (ui,k,x,y) => ss.robe(ui.g,k,x,y);
   boards.spiegel.set((ui) => {
     ui.frame('Spiegel', 'Magier und Skin');
     charButtons(ui, 108, profile.char, (c, i, open) => { if (!open) { no(); say('spiegel', 'Gesperrt. ' + needText(CHAR_NEED[c.id])); return; } profile.char = c.id; S.msg.spiegel = null; ok(); equip(); });
     const c = CHARACTERS.find(x => x.id === profile.char) || CHARACTERS[0];
-    c.base.forEach((id, i) => { const sp = SPELLS[id], x = 36 + i * 480; ui.g.fillStyle = 'rgba(255,255,255,0.05)'; ui.g.fillRect(x, 256, 472, 76); ui.rune(sp.rune, x + 8, 262, 64, hex(sp.color)); ui.text(sp.name, x + 84, 280, { size: 26, bold: true, title: true }); ui.text(`${sp.desc} · Rune: ${runeName(sp.rune)}`, x + 84, 312, { size: 19, color: '#b8acc8', maxW: 376 }); });
+    c.base.forEach((id, i) => { const sp = SPELLS[id], x = 36 + i * 480; ss.row(ui.g,x,256,472,76,hex(sp.color)); ui.rune(sp.rune, x + 8, 262, 64, hex(sp.color)); ui.text(sp.name, x + 84, 280, { size: 26, bold: true, title: true }); ui.text(`${sp.desc} · Rune: ${runeName(sp.rune)}`, x + 84, 312, { size: 19, color: '#b8acc8', maxW: 376 }); });
     const cur = currentCostume(c.id);
     costumesFor(c.id).forEach((k, i) => {
       const own = skinOwned(k), x = 36 + (i % 2) * 480, y = 348 + Math.floor(i / 2) * 84;
-      ui.button(x, y, 472, 74, k.name, () => { if (!own) { no(); say('spiegel', `Den Skin „${k.name}“ kaufst du im Skin-Laden (im Zauberladen, ${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, lock: !own, align: 'left', sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `Skin-Laden · ${k.price} Münzen`, color: own ? '#ffffff' : '#9a90a8', size: 26 });
+      ui.button(x, y, 472, 74, k.name, () => { if (!own) { no(); say('spiegel', `Den Skin „${k.name}“ kaufst du im Skin-Laden (im Zauberladen, ${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, lock: !own, align: 'left', reserve: 64, sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `Skin-Laden · ${k.price} Münzen`, color: own ? '#ffffff' : '#9a90a8', size: 26 });
       swatch(ui, k, x + 410, y + 16);
     });
     note(ui, 'spiegel', 636);
@@ -96,7 +98,7 @@ export function makeStations(hub, ctx) {
     const c = CHARACTERS[S.skinChar], open = charUnlocked(c.id), list = costumesFor(c.id);
     list.forEach((k, i) => {
       const own = skinOwned(k), x = 36 + (i % 2) * 480, y = 262 + Math.floor(i / 2) * 88;
-      ui.button(x, y, 472, 78, k.name, () => { S.skinSel = k.id; S.msg.skins = null; tick(); showDoll(); }, { sel: S.skinSel === k.id, align: 'left', sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `${k.price} Münzen`, color: own ? '#ffffff' : '#ffe2a0', size: 27 });
+      ui.button(x, y, 472, 78, k.name, () => { S.skinSel = k.id; S.msg.skins = null; tick(); showDoll(); }, { sel: S.skinSel === k.id, align: 'left', reserve: 64, sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `${k.price} Münzen`, color: own ? '#ffffff' : '#ffe2a0', size: 27 });
       swatch(ui, k, x + 410, y + 18);
     });
     const k = list.find(x => x.id === S.skinSel);
@@ -117,8 +119,8 @@ export function makeStations(hub, ctx) {
     const per = 8, pages = Math.ceil(items.length / per); S.gearPage = Math.min(S.gearPage, pages - 1);
     items.slice(S.gearPage * per, S.gearPage * per + per).forEach((it, i) => {
       const open = hasTier(it.need), x = 36 + (i % 2) * 480, y = 178 + Math.floor(i / 2) * 96;
-      ui.button(x, y, 472, 84, it.name, () => { if (!open) { no(); say('stab', 'Gesperrt. ' + needText(it.need)); return; } profile[kind] = it.id; S.msg.stab = null; ok(); equip(); }, { sel: curId === it.id, lock: !open, align: 'left', sub: open ? (it.need ? 'freigeschaltet' : 'von Anfang an') : 'gesperrt', color: open ? '#ffffff' : '#9a90a8', size: 26 });
-      const col = it.glow ?? it.color; if (col != null) { ui.g.fillStyle = hex(col); ui.g.beginPath(); ui.g.arc(x + 436, y + 42, 13, 0, 7); ui.g.fill(); }
+      ui.button(x, y, 472, 84, it.name, () => { if (!open) { no(); say('stab', 'Gesperrt. ' + needText(it.need)); return; } profile[kind] = it.id; S.msg.stab = null; ok(); equip(); }, { sel: curId === it.id, lock: !open, align: 'left', reserve: 64, sub: open ? (it.need ? 'freigeschaltet' : 'von Anfang an') : 'gesperrt', color: open ? '#ffffff' : '#9a90a8', size: 26 });
+      const col = it.glow ?? it.color; if (it.id) { art.seal(ui.g,x+433,y+42,26,['Stabständer','Anhänger','Leuchtspur'][S.gearTab],hex(col??0xffffff)); }
     });
     note(ui, 'stab', 592);
     ui.pager(S.gearPage, pages, (p) => { S.gearPage = p; tick(); });
@@ -129,7 +131,7 @@ export function makeStations(hub, ctx) {
     const { W } = ui; ui.frame('Lesepult', 'Startzauber');
     profile.start.forEach((id, i) => {
       const x = 36 + i * 480, sp = id && SPELLS[id] && shopLevel(id) >= 0 ? SPELLS[id] : null;
-      ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', sub: sp ? `${RARITY[startRarity(id)].name} · ${sp.desc}` : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? hex(RARITY[startRarity(id)].color) : '#9a90a8', size: 28 });
+      ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? `${RARITY[startRarity(id)].name} · ${sp.desc}` : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? hex(RARITY[startRarity(id)].color) : '#9a90a8', size: 28 });
       if (sp) ui.rune(sp.rune, x + 386, 122, 78, hex(sp.color));
     });
     ui.tabs(EL.map(e => ELEMENT[e].name), S.pultEl, 228, (i) => { S.pultEl = i; tick(); }, { colors: elColors, h: 48 });
@@ -140,7 +142,7 @@ export function makeStations(hub, ctx) {
         if (!own) { no(); say('pult', `${sp.name} musst du erst im Zauberladen freischalten.`); return; }
         if (inSlot === S.slot) profile.start[S.slot] = null; else { if (inSlot >= 0) profile.start[inSlot] = profile.start[S.slot]; profile.start[S.slot] = id; }
         S.msg.pult = null; ok(); equip();
-      }, { sel: inSlot >= 0, lock: !own, align: 'left', sub: own ? `${RARITY[startRarity(id)].name} · ${sp.mana} Mana · ${spellStats(id, startRarity(id)).cd.toFixed(1)} s` : 'im Laden freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
+      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${RARITY[startRarity(id)].name} · ${sp.mana} Mana · ${spellStats(id, startRarity(id)).cd.toFixed(1)} s` : 'im Laden freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
       if (own) ui.rune(sp.rune, x + 404, y + 8, 58, hex(sp.color));
     });
     note(ui, 'pult', 560);
@@ -155,7 +157,7 @@ export function makeStations(hub, ctx) {
     const per = 6, pages = Math.ceil(ACHIEVEMENTS.length / per), rowH = 96;
     ACHIEVEMENTS.slice(S.achPage * per, S.achPage * per + per).forEach((a, i) => {
       const y = 106 + i * rowH, t = tierOf(a), n = a.tiers.length, done = t >= n, v = stat(a.stat);
-      ui.g.fillStyle = done ? 'rgba(255,210,122,0.12)' : 'rgba(255,255,255,0.05)'; ui.g.fillRect(36, y + 3, W - 72, rowH - 6);
+      ss.row(ui.g,36,y+3,W-72,rowH-6,done?'#ffcd70':'#6596a6');
       ui.text(a.name, 50, y + 24, { size: 27, bold: true, title: true, color: done ? '#ffe2a0' : t ? '#ffffff' : '#d8cce8' });
       ui.pips(W - 60 - (n - 1) * 24, y + 24, n, t, '#ffc83a', 8, 24);
       const goal = done ? '' : a.labels ? `Stufe ${t + 1}: ${tierLabel(a, t + 1)}` : `${Math.min(v, a.tiers[t]).toLocaleString('de-DE')} / ${tierLabel(a, t + 1)}`;

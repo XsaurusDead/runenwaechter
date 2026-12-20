@@ -1,3 +1,4 @@
+import * as ss from '../../sternensiegel/control.js';
 // Bauteile für das Schloss: gemalte Texturen (Dielen, Bodenmosaik, Teppiche, Gemälde, Schilder), Relief aus Bildern, Kaminfeuer.
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
@@ -80,7 +81,7 @@ export function mosaicTexture() {
     disc(R * 0.075, '#c9a240'); disc(R * 0.055, '#1e2a44');
     // Runenkranz: die Runen der Zauber im breiten Ring
     const ids = Object.keys(RUNES);
-    for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2, rr = R * 0.70, s = R * 0.105; g.save(); g.translate(c + Math.cos(a) * rr, c + Math.sin(a) * rr); g.rotate(a + Math.PI / 2); drawRune(g, ids[(i * 5 + 7) % ids.length], -s / 2, -s / 2, s, 'rgba(60,40,24,0.85)', 0.085); g.restore(); }
+    for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2, rr = R * 0.70, s = R * 0.105; g.save(); g.translate(c + Math.cos(a) * rr, c + Math.sin(a) * rr); g.rotate(a + Math.PI / 2); drawRune(g, ids[(i * 5 + 7) % ids.length], -s / 2, -s / 2, s, 'rgba(60,40,24,0.85)', 0.085,true); g.restore(); }
     // kleine Rauten im dunklen Ring
     for (let i = 0; i < 36; i++) { const a = (i + 0.5) / 36 * Math.PI * 2, rr = R * 0.85, s = R * 0.022; g.save(); g.translate(c + Math.cos(a) * rr, c + Math.sin(a) * rr); g.rotate(a); g.fillStyle = '#c9a240'; g.beginPath(); g.moveTo(-s * 1.5, 0); g.lineTo(0, s); g.lineTo(s * 1.5, 0); g.lineTo(0, -s); g.closePath(); g.fill(); g.restore(); }
     // Körnung und feine Adern im Stein
@@ -171,11 +172,7 @@ export function paintingTexture(kind, seed = 1) {
 }
 
 export function signTexture(text, { sub = '' } = {}) {
-  return canvasTex(768, 192, (g, W, H) => {
-    g.fillStyle = '#2a1c12'; g.fillRect(0, 0, W, H); g.strokeStyle = '#c9a227'; g.lineWidth = 10; g.strokeRect(10, 10, W - 20, H - 20); g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
-    g.font = `700 ${sub ? 70 : 84}px "Cinzel", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe2a0'; g.fillText(text, W / 2, sub ? H * 0.4 : H / 2 + 5);
-    if (sub) { g.font = '500 38px "Alegreya Sans", "Segoe UI", sans-serif'; g.fillStyle = '#d8c8a0'; g.fillText(sub, W / 2, H * 0.74); }
-  });
+  return canvasTex(1536,384,g=>{g.scale(2,2);ss.plaque(g,768,192,text,sub)});
 }
 
 // ---------------------------------------------------------------- Kaminfeuer: drei gekreuzte Flächen mit bewegten Flammen

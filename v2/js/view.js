@@ -1,3 +1,4 @@
+import { dress, texture } from '../../sternensiegel/combat.js';
 // Darstellung der Simulation: animierte Kreaturen, Geschosse, Beute, Truhen, Zonen, Effekte.
 import * as THREE from 'three';
 import { RuneBridge } from './rune-bridge.js';
@@ -151,7 +152,7 @@ export class View {
       const w = 0.8, bar = new THREE.Group();
       const bg = new THREE.Mesh(this.barGeo, basic(0x1a0808, { transparent: true, opacity: 0.75, depthWrite: false })); bg.scale.x = w; bg.position.x = -w / 2;
       const fill = new THREE.Mesh(this.barGeo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
-      bar.add(bg, fill); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
+      dress(bg,fill); bar.add(bg, fill); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
       v.bar = bar; v.fill = fill; v.barW = w;
     }
     if (def.boss) {
@@ -160,7 +161,7 @@ export class View {
       const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, 3.6, 1); bg.position.x = -w / 2 - 0.04;
       const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
       const label = makeTextSprite([def.name], { width: Math.max(512, def.name.length * 36 + 80), font: 54, color: '#ffe2a0' }, 0.42); label.position.y = 0.5;
-      bar.add(bg, fill, label); bar.position.y = h; bar.visible = false; root.add(bar);
+      dress(bg,fill,true); bar.add(bg, fill, label); bar.position.y = h; bar.visible = false; root.add(bar);
       v.bossBar = bar; v.bossFill = fill; v.bossW = w; bg.renderOrder = 950; fill.renderOrder = 951;
     }
     if (def.boss) this.bossId = id;
@@ -419,7 +420,7 @@ export class View {
       if (v.key === 'wasp' && Math.random() < dt * 4) sfx('buzz');
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
       const sign = v.dead || this.runeFX.live.has(v.runeMark) ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
-      if (sign !== (v.sign || 0)) { v.sign = sign; if (sign && !v.marker) { v.marker = glow(0xffffff, 0.55, 0.95); v.marker.position.y = (v.look.bar || v.def.hc * 2) + 0.75; v.marker.material.depthTest = false; v.root.add(v.marker); } if (v.marker) { v.marker.visible = !!sign; v.marker.material.color.set(sign === 1 ? 0xb04aff : 0xffe04a); } }
+      if (sign !== (v.sign || 0)) { v.sign = sign; if (sign && !v.marker) { v.marker = glow(0xffffff, 0.55, 0.95); v.marker.material.map=texture('mark'); v.marker.position.y = (v.look.bar || v.def.hc * 2) + 0.75; v.marker.material.depthTest = false; v.root.add(v.marker); } if (v.marker) { v.marker.visible = !!sign; v.marker.material.color.set(sign === 1 ? 0xb04aff : 0xffe04a); } }
       if (v.marker?.visible) v.marker.scale.setScalar(0.5 + Math.sin(this.time * 6 + id) * 0.08);
       if (!v.dead && (v.burn || v.poison || v.rooted) && Math.random() < dt * 14) { const p = v.root.position.clone(); p.y += v.burn || v.poison ? v.def.hc : 0.2; fx.emit(p, 1, v.burn ? (Math.random() < 0.5 ? 0xff7a20 : 0xffc040) : v.poison ? 0x9aff3a : 0x5fc04a, { speed: 0.6, life: 0.6, gravity: v.burn ? -2.5 : -1, jitter: v.def.radius }); }
     }

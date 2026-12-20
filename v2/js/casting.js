@@ -1,3 +1,4 @@
+import * as art from '../../sternensiegel/atelier.js';
 // Zaubern mit Einrasten: Abzug halten und Rune zeichnen -> erkannt = eingerastet -> zielen -> loslassen wirkt.
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
@@ -138,6 +139,7 @@ export class Casting {
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight);
     if (!pts || pts.length < 2) return;
     c.lineCap = c.lineJoin = 'round';
-    for (const [w, col] of [[14, 'rgba(160,100,255,0.3)'], [5, color], [2, '#ffffff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, -p.y) : c.moveTo(p.x, -p.y)); c.stroke(); }
+    art.jewel(c,pts[0].x,-pts[0].y,7,'#ffde94'); art.icon(c,'Stern',pts.at(-1).x,-pts.at(-1).y,21,'#b4fff8');
+    for (const [w, col] of [[16, 'rgba(72,235,255,0.3)'], [5, color], [2, '#ffffff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, -p.y) : c.moveTo(p.x, -p.y)); c.stroke(); }
   }
 }

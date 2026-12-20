@@ -1,3 +1,4 @@
+import * as ss from '../../sternensiegel/control.js';
 // Runen: die Zeichen der Zauber und ihre Erkennung.
 // Verglichen wird immer nur mit den Runen der ausgerüsteten Zauber (höchstens 6).
 // Koordinaten: Einheitsquadrat, y nach oben.
@@ -174,7 +175,8 @@ export function matchRunes(points, ids) {
 }
 
 // Zeichnet eine Rune auf ein Canvas (für Zauberliste und Beute-Anzeige)
-export function drawRune(g, id, x, y, size, color, lw = 0.07) {
+export function drawRune(g, id, x, y, size, color, lw = 0.07,engraving=false) {
+  if(!engraving)return ss.rune(g,RUNES[id],x,y,size,color,lw);
   const r = RUNES[id]; if (!r) return;
   const m = size * 0.16, s = size - m * 2;
   const pts = r.closed ? [...r.pts, r.pts[0]] : r.pts;

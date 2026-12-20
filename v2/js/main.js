@@ -1,3 +1,4 @@
+import { texture as uiTexture } from '../../sternensiegel/combat.js';
 // Runenwächter 2 – Hauptmodul: Start, Spielzustand, Werte, Tränke, Anzeigen, Ereignisse.
 import * as THREE from 'three';
 import { Particles, FloatingTexts, Beams } from './fx.js';
@@ -238,8 +239,8 @@ const overlayMat = new THREE.ShaderMaterial({
   uniforms: { hurt: { value: 0 }, fade: { value: 0 }, ghost: { value: 0 } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform float hurt; uniform float fade; uniform float ghost; varying vec3 vP;
-    void main(){ float c = dot(normalize(vP), vec3(0.,0.,-1.)); float v = smoothstep(0.95, 0.3, c) * hurt; vec3 col = fade > v ? vec3(0.02,0.0,0.04) : vec3(0.75,0.0,0.06); float a = max(v, fade);
-      if (ghost > 0.0) { col = mix(col, vec3(0.2,0.2,0.3), ghost); a = max(a, ghost * 0.5); } gl_FragColor = vec4(col, a); }`,
+    void main(){ float c = dot(normalize(vP), vec3(0.,0.,-1.)); float v = (1.0-smoothstep(0.31,0.93,c))*hurt; vec3 col = fade > v ? vec3(0.012,0.031,0.063) : mix(vec3(0.46,0.016,0.10),vec3(0.92,0.16,0.09),v); float a = max(v, fade);
+      if (ghost > 0.0) { col = mix(col, vec3(0.08,0.27,0.36), ghost); a = max(a, ghost * 0.5); } gl_FragColor = vec4(col, a); }`,
 });
 const overlay = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), overlayMat); overlay.renderOrder = 2000; overlay.frustumCulled = false; camera.add(overlay);
 
@@ -420,8 +421,8 @@ function applyEquip() {
 }
 const stations = makeStations(hub, { sfx, startRun: (li, di) => startRun(li, di), onEquip: () => { applyEquip(); statsDirty = true; } });
 // Zeiger auf die Tafeln
-const ptrBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ptrBeam.visible = false; scene.add(ptrBeam);
-const ptrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe2a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); ptrDot.scale.setScalar(0.09); ptrDot.visible = false; ptrDot.renderOrder = 2300; scene.add(ptrDot);
+const ptrBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0x7afff1, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ptrBeam.visible = false; scene.add(ptrBeam);
+const ptrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: uiTexture('pointer'), color: 0x7afff1, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); ptrDot.scale.setScalar(0.047); ptrDot.visible = false; ptrDot.renderOrder = 2300; scene.add(ptrDot);
 // Schwarzblende beim Wechsel zwischen Schloss und Ebene
 let fadeDir = 0, fadeV = 0, fadeFn = null;
 function transition(fn) { if (fadeDir > 0) return; casting.cancel(); fadeDir = 1; fadeFn = fn; }
@@ -664,6 +665,7 @@ function update(dt) {
   // Erfolge prüfen und ansagen
   achT -= dt;
   if (achT <= 0 && (G.state === 'hub' || G.state === 'play')) { achT = 1.5; if (statsDirty) checkAchievements(); }
+  if (menu.open && menu.aimPoint) { ptrDot.visible=true;ptrDot.position.copy(menu.aimPoint); }
   if (achQueue.length && annT <= 0 && !menu.open && (G.state === 'hub' || G.state === 'play')) { const n = achQueue.shift(); sfx('levelUp'); announce([{ t: 'Erfolg', c: '#ffc83a' }, achLine(n), { t: n.reward, c: '#9aff9a' }], 3.6); }
   if (annT > 0) { annT -= dt; let dy = rig.headYaw() - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); annYaw += dy * Math.min(1, dt * 2.5); placeFront(announcer.mesh, 2.4, 0.25, Math.min(1, dt * 2.5), annYaw); announcer.mesh.material.opacity = Math.min(1, annT / 0.5, (annMax - annT) / 0.25 + 0.2); if (annT <= 0) announcer.mesh.visible = false; }
   // Schwarzblende
@@ -793,7 +795,12 @@ $('mpjoin').addEventListener('click', joinLobby);
 $('vr').addEventListener('click', enterVR);
 $('desk').addEventListener('click', () => enterHub('desk'));
 $('pausebtn').addEventListener('click', () => rig.on.menu());
-$('reset').addEventListener('click', () => { if (confirm('Wirklich den ganzen Spielstand löschen? Münzen, Zauber und Erfolge gehen verloren.')) { resetProfile(); applyEquip(); stations.refresh(); refreshMenu(); } });
+$('reset').addEventListener('click', () => $('forget').showModal());
+$('keep').addEventListener('click', () => $('forget').close());
+$('erase').addEventListener('click', () => {
+  if (!$('forget').open) return;
+  $('forget').close(); resetProfile(); applyEquip(); stations.refresh(); refreshMenu();
+});
 (async () => {
   let ok = false; try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch (e) { ok = false; }
   $('vr').disabled = !ok;

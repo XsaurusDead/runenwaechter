@@ -1,3 +1,4 @@
+import * as art from '../../sternensiegel/atelier.js';
 import * as THREE from 'three';
 
 // ---------- Partikelsystem (ein einziges Points-Objekt für alles) ----------
@@ -83,18 +84,22 @@ export function textCanvas(lines, { width = 512, font = 48, color = '#fff', bg =
   const c = document.createElement('canvas');
   c.width = width; c.height = Math.ceil(arr.length * lh + pad * 2);
   const g = c.getContext('2d');
-  if (bg) { g.fillStyle = bg; roundRect(g, 0, 0, c.width, c.height, 24); g.fill(); }
-  g.font = `700 ${font}px "Cinzel", Georgia, serif`;
+  if(bg || font===52 || font===54){
+    const h=c.height;c.width*=2;c.height*=2;g.scale(2,2);
+    art.plate(g,2,2,width-4,h-4,17,'#0c1c30f5','#d8af73',3);
+    art.plate(g,7,7,width-14,h-14,13,'','#588194',1);
+  }
+  g.font = `700 ${font}px Georgia, serif`;
   g.textAlign = align; g.textBaseline = 'middle';
   arr.forEach((ln, i) => {
     const txt = typeof ln === 'string' ? ln : ln.t;
     const col = typeof ln === 'string' ? color : (ln.c || color);
-    if (typeof ln !== 'string' && ln.f) g.font = `700 ${ln.f}px "Cinzel", Georgia, serif`;
+    if (typeof ln !== 'string' && ln.f) g.font = `700 ${ln.f}px Georgia, serif`;
     const x = align === 'center' ? width / 2 : pad;
     const y = pad + lh * (i + 0.5);
-    if (stroke) { g.lineWidth = font / 7; g.strokeStyle = stroke; g.strokeText(txt, x, y); }
-    g.fillStyle = col; g.fillText(txt, x, y);
-    g.font = `700 ${font}px "Cinzel", Georgia, serif`;
+    if (stroke) { g.lineWidth = font / 7; g.strokeStyle = stroke==="#000"?"#061527":stroke;g.lineJoin="round"; g.strokeText(txt, x, y,width-2*pad); }
+    g.fillStyle=art.ink(col);g.fillText(txt,x,y,width-2*pad);
+    g.font = `700 ${font}px Georgia, serif`;
   });
   return c;
 }

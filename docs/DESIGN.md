@@ -649,3 +649,15 @@ Norden bleibt Norden) und hat eine eigene Tiefe, sodass die Welt sie nie verdeck
   ungeöffnete Truhen = Gold mit Ring und Säule, Ziel = weißer Kristall.
 - **Animation:** Die Karte baut sich beim Öffnen von der Mitte her auf und die Bauten wachsen hoch, beim Schließen fällt sie
   zusammen; Abtastring am Rahmen mit Nordpfeil, pulsierende Truhen, drehender Zielkristall.
+
+## 10u. Sternensiegel – neue Oberflächen
+
+Gemeinsamer Ordner `sternensiegel/` im Stamm (für V1 und V2): `atelier.js` (Rahmen, Farben, Schrift, Siegel und 33 Zeichen
+für die Canvas-Tafeln), `control.js` (Knöpfe, Runenmedaillons, Roben, Balken, Hinweise), `combat.js` (Gegnerleisten,
+Zeiger), `skin.css` (HTML-Ansichten), `Nacht.png` (Titelmotiv), `zeichen/*.svg`.
+Neu gestaltet: Startseite mit Titelbild, Ladeanzeige, Mehrspieler-Fenster, Löschdialog, Pause, Fadenkreuz; Einstellungen
+(Ton, Stimmen, Grafik, Steuerung); alle Stationen im Schloss (Zauberladen, Skin-Laden und Spiegel, Weltenglobus,
+Stabständer, Lesepult, Trophäenwand); im Abenteuer Armschiene, Zauberliste, Schriftrollen, Menüs, Ansagen, Gegner- und
+Bossleisten, Trefferzahlen, Wegweiser. Die großen Tafeln rechnen weiter mit 1024 × 768 Einheiten und zeichnen mit
+1536 × 1152 Pixeln (`window.RUNEN_UI_SCALE` ändert das). Einzelheiten: `docs/STERNENSIEGEL.md`.
+Die 380 PNG-Exporte und die Vorschau-Galerie des Pakets lädt das Spiel nicht; sie liegen nicht im Repository.

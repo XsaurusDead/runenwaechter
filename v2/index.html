@@ -66,9 +66,10 @@ body.canlock:not(.mlock) #clickhint{display:block}
 .fine{font-size:14px;color:var(--dim);margin:10px 0 0}
 @media(max-width:760px){#chars,.cols,.tiles{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
 </style>
+<link rel="stylesheet" href="../sternensiegel/skin.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body>
+<body class="rw2">
 <div id="stage"></div>
 <canvas id="draw"></canvas>
 <div id="loading"><span id="loadtext">Lade …</span></div>
@@ -140,6 +141,11 @@ body.canlock:not(.mlock) #clickhint{display:block}
   </div>
 </div>
 
+<dialog id="forget" class="win" aria-labelledby="forgetTitle">
+  <h2 id="forgetTitle">Spielstand löschen?</h2>
+  <p>Alle Münzen, Zauber und Erfolge gehen dauerhaft verloren.</p>
+  <div class="row"><button id="keep" autofocus>Abbrechen</button><button id="erase">Endgültig löschen</button></div>
+</dialog>
 <div id="deskhud" hidden>
   <div class="hint" id="deskhint">Maus: Rune zeichnen, zielen, loslassen · WASD · Leertaste springen · Tab Zauberliste · H Trank · O Einstellungen</div>
   <button id="pausebtn" class="quiet">Pause (Esc)</button>

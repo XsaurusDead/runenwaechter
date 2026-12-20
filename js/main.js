@@ -1,3 +1,4 @@
+import * as art from '../sternensiegel/atelier.js';
 import * as THREE from 'three';
 import { Particles, FloatingTexts, Beams, GLOW } from './fx.js';
 import { generateLayout, resolveCollision, WORLD_R, BIOMES } from './stages.js';
@@ -403,7 +404,8 @@ function drawMouseStroke(pts = mouseDraw, color = '#d8b0ff', alpha = 1) {
   dctx.clearRect(0, 0, innerWidth, innerHeight);
   if (!pts || pts.length < 2) return;
   dctx.globalAlpha = alpha; dctx.lineCap = dctx.lineJoin = 'round';
-  for (const [w, c] of [[14, 'rgba(160,100,255,0.35)'], [5, color], [2, '#ffffff']]) {
+  art.jewel(dctx,pts[0].x,pts[0].y,7,'#ffde94'); art.icon(dctx,'Stern',pts.at(-1).x,pts.at(-1).y,21,'#b4fff8');
+  for (const [w, c] of [[16, 'rgba(72,235,255,0.3)'], [5, color], [2, '#ffffff']]) {
     dctx.strokeStyle = c; dctx.lineWidth = w; dctx.beginPath();
     pts.forEach((p, i) => i ? dctx.lineTo(p.x, p.y) : dctx.moveTo(p.x, p.y)); dctx.stroke();
   }
@@ -432,11 +434,11 @@ function placeAnnouncer(k) {
   announcer.mesh.position.lerp(h.clone().add(V().set(Math.sin(annYaw) * 2.4, 0.2, Math.cos(annYaw) * 2.4)), k);
   announcer.mesh.lookAt(h);
 }
-const bookCanvas = $('book');
+const bookCanvas = $('book');bookCanvas.width=2048;bookCanvas.height=1800;
 function redrawBook() {
   book.draw((g, W, H) => drawSpellbook(g, W, H, SPELLS, S.team.level, LP.items));
   const bg = bookCanvas.getContext('2d'); bg.clearRect(0, 0, bookCanvas.width, bookCanvas.height);
-  drawSpellbook(bg, bookCanvas.width, bookCanvas.height, SPELLS, S.team.level, LP.items);
+  bg.save();bg.scale(2,2);drawSpellbook(bg,1024,900,SPELLS,S.team.level,LP.items);bg.restore();
 }
 let bookYaw = 0;
 function placeBook(dt) {
@@ -470,10 +472,10 @@ const overlayMat = new THREE.ShaderMaterial({
   uniforms: { hurt: { value: 0 }, fade: { value: 0 }, ghost: { value: 0 } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform float hurt; uniform float fade; uniform float ghost; varying vec3 vP;
-    void main(){ float c = dot(normalize(vP), vec3(0.,0.,-1.)); float v = smoothstep(0.95, 0.3, c) * hurt;
-      vec3 col = fade > v ? vec3(0.02,0.0,0.04) : vec3(0.75,0.0,0.06);
+    void main(){ float c = dot(normalize(vP), vec3(0.,0.,-1.)); float v = (1.0-smoothstep(0.31,0.93,c))*hurt;
+      vec3 col = fade > v ? vec3(0.012,0.031,0.063) : mix(vec3(0.46,0.016,0.10),vec3(0.92,0.16,0.09),v);
       float a = max(v, fade);
-      if (ghost > 0.0) { col = mix(col, vec3(0.25,0.25,0.35), ghost); a = max(a, ghost * 0.45); }
+      if (ghost > 0.0) { col = mix(col, vec3(0.08,0.27,0.36), ghost); a = max(a, ghost * 0.45); }
       gl_FragColor = vec4(col, a); }`,
 });
 const overlay = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), overlayMat);

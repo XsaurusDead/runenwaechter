@@ -1,3 +1,4 @@
+import * as ss from '../../sternensiegel/control.js';
 // Einstellungsmenü im Spiel: eine schwebende Tafel, auf die man mit dem Stab (oder der Maus) zeigt.
 // Öffnen: Y am linken Controller, im Browser Taste O. Reiter: Ton, Grafik, Steuerung. Alles wird im Browser gespeichert.
 import { Board } from './board.js';
@@ -18,7 +19,7 @@ export function makeSettings(ctx) {
   const set = (k, v) => { SET[k] = v; save(); ctx.apply(); sfx('click'); board.invalidate(); };
   const pct = (v) => `${Math.round(v * 100)} %`;
   function slider(ui, y, label, sub, v, fn, color) {
-    ui.text(label, 52, y + 18, { size: 30, bold: true, color: '#ffe2a0' }); ui.text(sub, 52, y + 50, { size: 20, color: '#a89cb8', maxW: 255 });
+    ss.row(ui.g,36,y-4,952,76); ui.text(label, 52, y + 18, { maxW: 254, size: 28, bold: true, color: '#ffe2a0' }); ui.text(sub, 52, y + 50, { size: 20, color: '#a89cb8', maxW: 255 });
     const step = (d) => () => { fn(Math.round(Math.max(0, Math.min(1, v + d)) * 10) / 10); sfx('click'); board.invalidate(); };
     ui.button(318, y + 4, 62, 60, '–', step(-0.1), { size: 38, off: v <= 0.001 });
     for (let i = 1; i <= 10; i++) ui.button(390 + (i - 1) * 43, y + 12, 39, 44, '', () => { fn(i / 10); sfx('click'); board.invalidate(); }, { fill: i / 10 <= v + 0.001 ? color : 'rgba(255,255,255,0.08)' });
@@ -26,7 +27,7 @@ export function makeSettings(ctx) {
     ui.text(v <= 0.001 ? 'aus' : pct(v), 984, y + 34, { size: 28, bold: true, align: 'right', color: v <= 0.001 ? '#ff9a7a' : '#ffffff' });
   }
   function choice(ui, y, label, sub, options, cur, fn, { w = 150 } = {}) {
-    ui.text(label, 52, y + 18, { size: 30, bold: true, color: '#ffe2a0' }); ui.text(sub, 52, y + 50, { size: 20, color: '#a89cb8', maxW: 930 - options.length * (w + 10) });
+    ss.row(ui.g,36,y-4,952,76); ui.text(label, 52, y + 18, { maxW: 930 - options.length*(w+10), size: 28, bold: true, color: '#ffe2a0' }); ui.text(sub, 52, y + 50, { size: 20, color: '#a89cb8', maxW: 930 - options.length * (w + 10) });
     options.forEach(([val, name], i) => ui.button(984 - (options.length - i) * (w + 10) + 10, y + 4, w, 60, name, () => fn(val), { sel: val === cur, size: 25 }));
   }
   board.set((ui) => {
@@ -43,7 +44,7 @@ export function makeSettings(ctx) {
       ui.text(!ctx.online() ? 'wählbar, sobald du in einer Lobby bist' : !vo.mic ? 'im Browser freigeben, dann Lobby neu betreten' : 'Pegel: sprich zum Testen', 52, y0 + 130, { size: 20, color: '#a89cb8', maxW: 255 });
       ui.button(318, y0 + 84, 62, 60, '‹', pick(-1), { size: 36, off: mics.length < 2 });
       ui.text(mics.length ? mics[cur].name : (vo.mic ? 'Standard-Mikrofon' : '–'), 604, y0 + 104, { size: 23, bold: true, align: 'center', maxW: 420 });
-      ui.g.fillStyle = 'rgba(255,255,255,0.1)'; ui.g.fillRect(394, y0 + 124, 420, 12); ui.g.fillStyle = (vo.pegel || 0) > 0.05 ? '#9aff9a' : '#6a6078'; ui.g.fillRect(394, y0 + 124, 420 * Math.min(1, vo.pegel || 0), 12);
+      ui.bar(394, y0 + 124, 420, 12, vo.pegel || 0, '#9aff9a');
       ui.button(826, y0 + 84, 62, 60, '›', pick(1), { size: 36, off: mics.length < 2 });
       ui.text(`${mics.length || (vo.mic ? 1 : 0)} Gerät${mics.length === 1 ? '' : 'e'}`, 984, y0 + 114, { size: 22, align: 'right', color: '#cbbfd8' });
       slider(ui, y0 + 164, 'Alle Stimmen', 'Lautstärke aller Mitspieler', VOX.laut, (v) => { VOX.laut = v; saveVoice(); }, '#7ad0ff');
@@ -78,7 +79,7 @@ export function makeSettings(ctx) {
       const rows = ctx.vr()
         ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Zauberliste'], ['X', 'Pause'], ['Y', 'Einstellungen'], ['Linker Abzug', 'Anzeige an der Hand'], ['Linker Griff', 'Trank greifen'], ['R-Stick drücken', 'Holo-Karte']]
         : [['W A S D', 'laufen · Umschalt: sprinten'], ['Maus', 'umsehen und zielen'], ['Linke Taste', 'halten: Rune zeichnen'], ['Rechte Taste', 'erster Basiszauber'], ['1 – 6', 'Zauber sofort wirken'], ['Leertaste', 'springen'], ['Tab', 'Zauberliste'], ['Esc', 'Pause · Maus frei'], ['O', 'Einstellungen'], ['H / M', 'Heil- / Manatrank'], ['K', 'Holo-Karte']];
-      rows.forEach(([k, v], i) => { const cx = 52 + (i % 2) * 478, cy = y0 + 248 + Math.floor(i / 2) * 40; ui.text(k, cx, cy, { size: 23, bold: true, color: '#ffffff' }); ui.text(v, cx + 170, cy, { size: 23, color: '#cbbfd8', maxW: 290 }); });
+      rows.forEach(([k, v], i) => { const cx = 52 + (i % 2) * 478, cy = y0 + 248 + Math.floor(i / 2) * 40; ui.text(k, cx, cy, { size: 22, maxW:156, bold: true, color: '#ffffff' }); ui.text(v, cx + 170, cy, { size: 21, color: '#cbbfd8', maxW: 290 }); });
     }
     ui.text(ctx.where() === 'play' ? (ctx.online() ? 'Im Koop läuft das Spiel weiter, während das Menü offen ist.' : 'Das Spiel ist angehalten, solange das Menü offen ist.') : '', 52, H - 56, { size: 21, color: '#8a809a', maxW: 640 });
     ui.button(W - 276, H - 88, 236, 60, 'Schließen', () => api.close(), { size: 26, color: '#9aff9a' });
@@ -86,7 +87,11 @@ export function makeSettings(ctx) {
   const api = {
     board, mesh: board.mesh, get open() { return S.open; },
     show(tab) { listMics(); if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); sfx('draw'); },
-    close() { if (!S.open) return; S.open = false; board.mesh.visible = false; board.unpoint(); sfx('draw'); ctx.onClose?.(); },
+    close() { if (!S.open) return; S.open = false;
+      if(board.pressed===board.hits.length-1 && board.pressTime!=null){
+        board.update();setTimeout(()=>{if(!S.open)board.mesh.visible=false},88);
+      }else board.mesh.visible=false;
+      board.unpoint(); sfx('draw'); ctx.onClose?.(); },
     point(o, d) { return board.point(o, d, 5); },
     click() { return board.click(); },
     update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = S.tab === 1 ? 0.15 : 0.5; if (SET.fps || S.tab === 0 || S.tab === 1) board.invalidate(); } board.update(); },
