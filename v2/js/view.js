@@ -1,6 +1,7 @@
 // Darstellung der Simulation: animierte Kreaturen, Geschosse, Beute, Truhen, Zonen, Effekte.
 import * as THREE from 'three';
 import { GLOW, makeTextSprite } from './fx.js';
+import { PROJ_STYLE, spellFx, boomFx } from './spellfx.js';
 import { spawnCreature, instantiate, lib } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
@@ -123,7 +124,7 @@ export class View {
       if (!v) { if (cid && slot === mySlot && this.predicted.has(cid)) { v = this.predicted.get(cid); this.predicted.delete(cid); } else v = this.createProj(PROJ_KEYS[ki], x, y, z); this.projs.set(id, v); }
       v.sx = x; v.sy = y; v.sz = z; v.vx = vx; v.vy = vy; v.vz = vz;
     }
-    for (const [id, v] of this.projs) if (!pseen.has(id)) { this.scene.remove(v.mesh); this.projs.delete(id); }
+    for (const [id, v] of this.projs) if (!pseen.has(id)) { if (v.st) v.st.hit(v.mesh.position.clone(), v, this.ctx.fx, this.ctx.beams, this.L.heightAt); this.scene.remove(v.mesh); this.projs.delete(id); }
     const kseen = new Set();
     for (const a of s.k) {
       const [id, ki, x, y, z, q, sp] = a; kseen.add(id);
@@ -224,6 +225,9 @@ export class View {
 
   createProj(kind, x, y, z) {
     const [col, size, trail] = PROJ_LOOK[kind] || [0xffffff, 0.5, 1];
+    // Zauber der Spieler: eigenes Modell, eigener Schweif und Einschlag je Geschoss (spellfx.js)
+    const st = PROJ_STYLE[kind];
+    if (st) { const mesh = st.make(); mesh.userData.orient = st.orient; mesh.position.set(x, y, z); this.scene.add(mesh); return { mesh, kind, col, trail: 0, st, t: Math.random() * 3, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }
     const mesh = new THREE.Group();
     if (kind === 'fels') mesh.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: 0x7a6a60, flatShading: true })));
     else if (kind === 'lanze' || kind === 'speer' || kind === 'dorn') { const k = kind === 'speer' ? 1.9 : kind === 'dorn' ? 0.55 : 1; const m = new THREE.Mesh(new THREE.ConeGeometry(0.06 * k, 0.7 * k, 5).rotateX(Math.PI / 2), basic(kind === 'dorn' ? 0x9adf6a : 0xd8f6ff)); mesh.add(m); mesh.userData.orient = true; mesh.add(glow(col, size)); }
@@ -271,10 +275,13 @@ export class View {
   fxEvent(ev) {
     const { fx, beams } = this.ctx;
     if (FX_EXT[ev.k]) { FX_EXT[ev.k](this, ev); return; }
+    // Jeder Zauber hat seinen eigenen Effekt (spellfx.js); wo er den Standard ganz ersetzt, bleibt hier nur der Klang
+    const tools = { fx, beams, H: this.L.heightAt, flash: this.ctx.flash, pos: (pid) => { const p = this.players?.find(q => q.id === pid); return p ? V(p.head.x, p.head.y, p.head.z) : null; } };
+    if (ev.s && spellFx(ev, tools)) { const snd = { bolt: ev.pid !== this.ctx.myId() ? 'lightning' : null, nova: 'frost', curse: 'fizzle', donner: 'meteorCall' }[ev.k]; if (snd) sfx(snd); return; }
     const P = (a) => V(a[0], a[1], a[2]);
     const H = this.L.heightAt;
     switch (ev.k) {
-      case 'boom': { const pos = V(ev.x, ev.y, ev.z), r = ev.r, col = ELEMENT[ev.el]?.color ?? 0xff7a20; fx.emit(pos, Math.round(40 * r), col, { speed: 3.5 * r, life: 0.7, gravity: -0.5, drag: 3 }); fx.emit(pos, Math.round(14 * r), 0xfff0c0, { speed: 2 * r, life: 0.4, drag: 3 }); fx.emit(pos, Math.round(8 * r), 0x554433, { speed: r, life: 1.2, gravity: -0.8, drag: 1 }); this.ctx.flash(pos, col, 0.25); sfx('explode'); if (r > 3 && this.near(pos, 16)) this.ctx.shake(0.4); break; }
+      case 'boom': { const pos = V(ev.x, ev.y, ev.z), r = ev.r, col = ELEMENT[ev.el]?.color ?? 0xff7a20; if (!boomFx(ev, tools)) { fx.emit(pos, Math.round(40 * r), col, { speed: 3.5 * r, life: 0.7, gravity: -0.5, drag: 3 }); fx.emit(pos, Math.round(14 * r), 0xfff0c0, { speed: 2 * r, life: 0.4, drag: 3 }); fx.emit(pos, Math.round(8 * r), 0x554433, { speed: r, life: 1.2, gravity: -0.8, drag: 1 }); } this.ctx.flash(pos, col, 0.25); sfx('explode'); if (r > 3 && this.near(pos, 16)) this.ctx.shake(0.4); break; }
       case 'bolt': for (let i = 0; i < ev.pts.length - 1; i++) { const a = P(ev.pts[i]), b = P(ev.pts[i + 1]); beams.bolt(a, b, 0x7ab8ff, 0.03, 0.28, 9, 0.35); fx.emit(b, 22, 0x9ad0ff, { speed: 3, life: 0.4 }); } this.ctx.flash(P(ev.pts[0]), 0x9ad8ff, 0.12); if (ev.pid !== this.ctx.myId()) sfx('lightning'); break;
       case 'cone': { const o = P(ev.o), d = P(ev.d), col = ELEMENT[ev.el].color; if (ev.tick) { for (let i = 0; i < 2; i++) fx.emit(o.clone().addScaledVector(d, 0.3 + i * 0.4), 14, i % 2 ? 0xffd070 : col, { speed: ev.range * 1.3, dir: d, spread: 0.3, life: 0.6, drag: 2.2 }); break; } for (let i = 0; i < 6; i++) fx.emit(o.clone().addScaledVector(d, 0.3 + i * 0.3), 22, i % 2 ? 0xffffff : col, { speed: ev.range * 1.25, dir: d, spread: 0.4, life: 0.7, drag: 2.2 }); if (ev.pid !== this.ctx.myId()) sfx(ev.el === 'feuer' ? 'fireball' : 'frost'); break; }
       case 'nova': { const col = ELEMENT[ev.el].color, y = H(ev.x, ev.z) + 0.3; const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2), basic(col, { transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); ring.position.set(ev.x, y, ev.z); beams.mesh(ring, 0.45, (o, k) => { o.scale.setScalar(0.3 + k * ev.r); o.material.opacity = 0.9 * (1 - k); }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28; fx.emit(V(ev.x, y + 0.2, ev.z), 4, i % 2 ? 0xffffff : col, { speed: ev.r * 1.8, dir: V(Math.cos(a), 0.1, Math.sin(a)), spread: 0.12, life: 0.6, drag: 2.5 }); } sfx('frost'); break; }
@@ -314,7 +321,7 @@ export class View {
   near(p, r) { return this.ctx.camera.getWorldPosition(V()).distanceTo(p) < r; }
 
   addZone(ev) {
-    const k = ev.k, [col, op, rate] = ZONE_LOOK[k] || ZONE_LOOK.gift, y = this.L.heightAt(ev.x, ev.z) + 0.07;
+    const k = ev.k, [col0, op, rate] = ZONE_LOOK[k] || ZONE_LOOK.gift, y = this.L.heightAt(ev.x, ev.z) + 0.07, col = k === 'turm' && ev.e === 'feuer' ? 0xff7a20 : col0;   // Runenturm glüht, das Arkane Geschütz leuchtet violett
     const g = new THREE.Group(); g.position.set(ev.x, y, ev.z);
     const Z = { id: ev.id, k, g, t: ev.d, max: ev.d, x: ev.x, y, z: ev.z, r: ev.r, a: ev.a || 0, hl: ev.hl || 0, vx: ev.vx || 0, vz: ev.vz || 0, col, op, rate, fade: [] };
     const add = (geo, mat, baseOp) => { const m = new THREE.Mesh(geo, mat); g.add(m); if (baseOp) Z.fade.push([mat, baseOp]); return m; };
@@ -322,7 +329,7 @@ export class View {
     if (k === 'ranken') { const m = add(thornGeo(), new THREE.MeshLambertMaterial({ color: 0x4a6a2a })); m.scale.set(ev.r / 1.2, 1, ev.r / 1.2); Z.grow = m; m.scale.y = 0.01; }
     else if (k === 'zeit') { add(new THREE.SphereGeometry(ev.r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), basic(col, { transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0.1); add(new THREE.RingGeometry(ev.r - 0.18, ev.r, 48).rotateX(-Math.PI / 2), basic(col, { transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0.8); }
     else if (k === 'falle') { Z.pulse = add(trapGeo(), basic(col, { transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0.85); }
-    else if (k === 'turm') { const c = add(new THREE.OctahedronGeometry(0.26, 0), basic(0xead8ff)); c.scale.y = 1.9; c.position.y = 1.65; Z.spin = c; const gl = glow(col, 1.3, 0.8); gl.position.y = 1.65; g.add(gl); add(new THREE.CylinderGeometry(0.1, 0.28, 1.1, 6).translate(0, 0.55, 0), new THREE.MeshLambertMaterial({ color: 0x5a4a78, flatShading: true })); }
+    else if (k === 'turm') { const c = add(new THREE.OctahedronGeometry(0.26, 0), basic(ev.e === 'feuer' ? 0xffd8a0 : 0xead8ff)); c.scale.y = 1.9; c.position.y = 1.65; Z.spin = c; const gl = glow(col, 1.3, 0.8); gl.position.y = 1.65; g.add(gl); add(new THREE.CylinderGeometry(0.1, 0.28, 1.1, 6).translate(0, 0.55, 0), new THREE.MeshLambertMaterial({ color: 0x5a4a78, flatShading: true })); }
     else if (k === 'fwall') {
       const geo = new THREE.PlaneGeometry(ev.hl * 2, 2.4, 12, 1).translate(0, 1.2, 0), pos = geo.attributes.position, cols = [];
       for (let i = 0; i < pos.count; i++) { const top = pos.getY(i) > 1; cols.push(top ? 0.45 : 1, top ? 0.03 : 0.42, top ? 0 : 0.06); if (top) pos.setY(i, 1.7 + (i % 3) * 0.45); }
@@ -350,11 +357,15 @@ export class View {
       if (z.spin) { z.spin.rotation.y += dt * 2.5; z.spin.position.y = 1.65 + Math.sin(this.time * 3) * 0.06; }
       let n = z.rate * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
       for (let i = 0; i < n; i++) {
-        if (z.k === 'fwall') { const u = (Math.random() * 2 - 1) * z.hl; fx.emit(V(z.x + Math.cos(z.a) * u, z.y + 0.15, z.z + Math.sin(z.a) * u), 1, Math.random() < 0.6 ? 0xd0501a : 0xe89030, { speed: 0.6, life: 0.7, gravity: -3 }); continue; }
+        if (z.k === 'fwall') { const u = (Math.random() * 2 - 1) * z.hl; const q = V(z.x + Math.cos(z.a) * u, z.y + 0.15, z.z + Math.sin(z.a) * u); fx.emit(q, 1, Math.random() < 0.6 ? 0xffb040 : 0xe89030, { speed: 0.6, life: 0.7, gravity: -3 }); if (Math.random() < 0.4) fx.big.emit(q.setY(z.y + 0.6), 1, Math.random() < 0.5 ? 0xff5a10 : 0xb02808, { speed: 0.4, life: 0.6, gravity: -2.5 }); continue; }
         const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r, p = V(z.x + Math.cos(a) * r, z.y + 0.1, z.z + Math.sin(a) * r);
-        if (z.k === 'blizzard') { p.y += 3.5 + Math.random() * 1.5; fx.emit(p, 1, Math.random() < 0.5 ? 0xffffff : z.col, { speed: 1.5, dir: V(0.6, -1, 0.2), spread: 0.3, life: 1.1, gravity: 3, drag: 0.3 }); }
+        if (z.k === 'blizzard') { p.y += 3.5 + Math.random() * 1.5; fx.fine.emit(p, 2, Math.random() < 0.6 ? 0xffffff : z.col, { speed: 1.5, dir: V(0.6, -1, 0.2), spread: 0.3, life: 1.1, gravity: 3, drag: 0.3 }); if (Math.random() < 0.2) fx.big.emit(p.setY(z.y + 0.6 + Math.random() * 1.5), 1, 0x9ab8d0, { speed: 3, dir: V(0.9, 0, 0.3), spread: 0.2, life: 0.7, drag: 1 }); }
+        else if (z.k === 'heil') { fx.fine.emit(p, 2, Math.random() < 0.6 ? 0x9affb0 : 0xfff0a0, { speed: 0.3, life: 1.3, gravity: -1.5 }); if (Math.random() < 0.15) fx.big.emit(p, 1, 0x2a8a4a, { speed: 0.2, life: 0.9, gravity: -0.6 }); }
+        else if (z.k === 'wolke') { fx.big.emit(p.setY(z.y + 0.3 + Math.random() * 1.2), 1, Math.random() < 0.5 ? 0x3f8a34 : 0x6a9a20, { speed: 0.5, life: 1.6, drag: 0.6 }); if (Math.random() < 0.5) fx.fine.emit(p, 1, 0xd8ff60, { speed: 0.3, life: 1.0, gravity: -1.2 }); }
+        else if (z.k === 'brand') { fx.big.emit(p, 1, Math.random() < 0.5 ? 0xff5a10 : 0xc02808, { speed: 0.4, life: 0.7, gravity: -2.2 }); fx.emit(p, 1, 0xffc040, { speed: 0.8, life: 0.7, gravity: -2.5 }); }
+        else if (z.k === 'ranken') { fx.emit(p.setY(z.y + 0.3 + Math.random() * 0.8), 1, Math.random() < 0.6 ? 0x5fc04a : 0xc8e060, { speed: 0.6, life: 0.9, gravity: 1.2 }); }
         else if (z.k === 'turm') { p.set(z.x, z.y + 1.65, z.z); fx.emit(p, 1, z.col, { speed: 0.5, life: 0.6 }); }
-        else if (z.k === 'zeit') { p.y += Math.random() * 2.5; fx.emit(p, 1, z.col, { speed: 0.1, life: 1.4 }); }
+        else if (z.k === 'zeit') { p.y += Math.random() * 2.5; fx.fine.emit(p, 2, Math.random() < 0.5 ? z.col : 0xffffff, { speed: 0.9, dir: V(-Math.sin(a), 0, Math.cos(a)), spread: 0.05, life: 1.6, drag: 0 }); }
         else fx.emit(p, 1, z.k === 'brand' && Math.random() < 0.5 ? 0xffc040 : z.col, { speed: 0.4, life: z.k === 'wolke' ? 1.5 : 0.9, gravity: z.k === 'brand' ? -2.5 : -1.3 });
       }
       if (z.t <= 0) { this.dropZone(z); if (z.k === 'eiswall') { for (let i = -2; i <= 2; i++) fx.emit(V(z.x + Math.cos(z.a) * z.hl * i / 2.2, z.y + 1.2, z.z + Math.sin(z.a) * z.hl * i / 2.2), 14, 0xbfeaff, { speed: 2.5, life: 0.7, gravity: 6 }); sfx('frost'); } }
@@ -364,6 +375,7 @@ export class View {
 
   // ------------------------------------------------------------ Pro Frame
   update(dt, players, camQuat) {
+    this.players = players;
     this.updateFog(dt);
     this.time += dt;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
@@ -406,7 +418,8 @@ export class View {
       v.mesh.position.set(v.x, v.y, v.z);
       if (v.mesh.userData.orient) v.mesh.lookAt(v.x + v.vx, v.y + v.vy, v.z + v.vz);
       if (v.kind === 'fels') v.mesh.rotation.x += dt * 6;
-      if (v.trail) fx.emit(v.mesh.position, v.trail, v.kind === 'feuerball' || v.kind === 'glut' ? (Math.random() < 0.5 ? v.col : 0xffc040) : v.col, { speed: 0.4, life: 0.35, spread: 0.5, gravity: v.kind === 'feuerball' ? -1 : 0 });
+      if (v.st) { v.t += dt; if (Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.vz) > 0.01) v.st.tick(v, dt, fx, this.ctx.beams, v.t); }
+      else if (v.trail) fx.emit(v.mesh.position, v.trail, v.kind === 'feuerball' || v.kind === 'glut' ? (Math.random() < 0.5 ? v.col : 0xffc040) : v.col, { speed: 0.4, life: 0.35, spread: 0.5, gravity: v.kind === 'feuerball' ? -1 : 0 });
     }
     for (const [cid, v] of this.predicted) { v.predT -= dt; if (v.predT <= 0) { this.scene.remove(v.mesh); this.predicted.delete(cid); } }
     for (const [id, p] of this.picks) { const m = p.mesh; m.position.x += (p.tx - m.position.x) * k; m.position.z += (p.tz - m.position.z) * k; m.position.y += (p.ty + Math.sin(this.time * 2.5 + id) * 0.06 - m.position.y) * k; m.children[0].rotation.y += dt * 1.8; }

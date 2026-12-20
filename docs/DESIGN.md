@@ -357,6 +357,46 @@ Hallenmitte ausgerichtet, das Schild „Bestiarium“ hängt über den Bannern.
 - **Kerzen:** Jede Kerze hat einen sichtbaren Wachsstumpf, eine kleine flackernde Flamme und einen zarten Lichthof (vorher
   verdeckte ein großer Leuchtpunkt alles). Unter der Empore hängen jetzt Messinglaternen an Ketten.
 
+## 10e. Stand: Jeder Zauber sieht anders aus
+
+Das Aussehen aller Zauber liegt in `v2/js/spellfx.js` (reine Darstellung, die Wirkung rechnet weiter der Spielleiter).
+Drei Partikelgrößen stehen bereit: normale Funken, weiche Schwaden (Feuer, Nebel, Staub) und feine Funken (Schnee, Tropfen).
+
+**Geschosse** – je eigenes Modell, eigener Schweif, eigener Einschlag:
+
+| Zauber | Aussehen |
+|---|---|
+| Glutpfeil | glühende Pfeilspitze, Funkenschweif, kleine Stichflamme |
+| Eissplitter | wirbelnde Kristalle, rieselnder Schnee, Splitterregen |
+| Dornenwurf | kreiselnder Dorn, Blätter im Fahrtwind |
+| Sternschnuppe | wirbelnder Stern mit schnurgeradem Kometenschweif, zerplatzt fünfzackig |
+| Hammerwurf | sich überschlagender, glühender Schmiedehammer, Druckring am Boden |
+| Wasserstrahl | gestreckter Tropfen, der Tröpfchen verliert, Fontäne beim Aufprall |
+| Mondsichel | pendelnde Sichel aus Mondlicht, lila Staub, aufblitzender Schnitt |
+| Feuerball | brodelnde Kugel mit rotierender Flammenhülle, Feuer- und Rauchschweif |
+| Eislanze | lange Lanze mit Frostspirale |
+| Schattenpfeil | schwarzer Kern mit wabernden Schlieren, fällt in sich zusammen |
+| Arkane Salve | Runenkristalle mit kreisendem Ring, zerplatzen im Lichtring |
+| Glutregen | taumelnde Glutbrocken mit Funken und Rauch |
+| Phönixfunke | kleiner Feuervogel mit schlagenden Flügeln, steigt beim Treffer als Flamme auf |
+| Gletscherspeer | gezackter Kristallspeer mit Frostnebel, zerbirst mit Frostring |
+| Kugelblitz | pulsierende Kugel in zwei Ringen, aus der ständig Blitze zucken |
+| Windklinge | breite, fast durchsichtige Schneide mit Windstreifen |
+| Schwarmruf | drei summende Käfer, die umeinander kreisen |
+
+**Kegel:** Flammenwoge (rollende Flammen, aufsteigende Glut), Windstoß (weiße Streifen, Staub, Blätter), Schattenklinge
+(aufschwingender Sichelbogen), Sturmfront (graublaue Böe mit Blitzen), Drachenatem (heller Feuerstrahl).
+**Ketten:** Funkenschlag (dünne gelbe Zickzack-Funken), Sonnenstrahl (gerader goldener Lichtbalken mit Gleißen),
+Kettenblitz (dicker blauer Blitz mit Verästelungen).
+**Wellen:** Flutring (Wasserring mit hochspritzenden Tropfen), Lichtblitz (gleißender Blitz mit Strahlenkranz), Frostnova
+(Eisstacheln schießen aus dem Boden).
+**Vom Himmel:** Sternenregen (fallende Sterne), Meteor (Feuerbrocken mit Rauchpilz), Donnerschlag (Blitz mit Bodenentladung),
+Seelenernte (kreisende Sense, aufsteigende Seelen).
+**Schutz und Flüche:** Frostschild (Eiskristalle), Nachtschleier (einströmender Rauch), Steinhaut (Staubring), Mondfluch
+(Mondsichel über dem Ziel), Fluch (sich zuziehende Bannringe), Heilende Blüte (Blütenspirale).
+**Flächen:** Heilquell, Giftwolke, Blizzard, Dornenranken, Zeitblase, Flammenwand und Brandflächen haben je eigene
+Partikel; der Runenturm glüht orange, das Arkane Geschütz leuchtet violett. Explosionen sehen je Element anders aus.
+
 ## 11. Stand von Phase 3 (Vorschau)
 
 **Ebenen als Module.** Jede Ebene liegt in einem eigenen Modul (`v2/js/level1.js` bis `level3.js`, Form in

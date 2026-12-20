@@ -18,6 +18,8 @@ export const ENEMY_KEYS = Object.keys(ENEMIES);
 export const PROJ = {
   glut: { r: 0.12 }, eis: { r: 0.1 }, feuerball: { r: 0.22 }, funke: { r: 0.14, g: 9.8 }, lanze: { r: 0.14 }, schatten: { r: 0.13 }, arkan: { r: 0.1 }, gift: { r: 0.2, g: 9.8, enemy: true }, fels: { r: 0.45, g: 9.8, enemy: true },
   dorn: { r: 0.1 }, phoenix: { r: 0.16 }, speer: { r: 0.2 }, kugel: { r: 0.3 }, klinge: { r: 0.9 }, kaefer: { r: 0.1 },
+  // eigene Geschosse für Zauber, die sich vorher eines teilten (gleiche Flugbahn, anderes Aussehen)
+  stern: { r: 0.1 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
 };
 export const PROJ_KEYS = Object.keys(PROJ);
 export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele'];
@@ -155,7 +157,7 @@ export class Sim {
       for (const o2 of this.enemies) if (o2 !== e && o2.st !== 5 && o2.camp === 'boss') this.damage(o2, 9999, null);
     } else if (e.def.ai !== 'critter' && this.rng() < 0.07) this.spawnPickup('trank', e.x, y, e.z, {});
   }
-  curse(e, k, dur, jump, by) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z) }); }
+  curse(e, k, dur, jump, by, sid) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; e.curseS = sid || e.curseS; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z), s: e.curseS }); }
 
   // ------------------------------------------------------------ Geschosse
   shoot(kind, x, y, z, vx, vy, vz, o = {}) {
@@ -297,7 +299,7 @@ export class Sim {
   addZone(kind, x, z, r, dur, o = {}) {
     const zn = { id: this.nid++, kind, x, z, r, t: dur, tick: 0, age: 0, ...o };
     this.zones.push(zn);
-    this.io.emit({ t: 'zn', id: zn.id, k: kind, x: r2(x), z: r2(z), r, d: dur, a: zn.a != null ? r2(zn.a) : undefined, hl: zn.hl, vx: zn.vx || undefined, vz: zn.vz || undefined });
+    this.io.emit({ t: 'zn', id: zn.id, k: kind, x: r2(x), z: r2(z), r, d: dur, a: zn.a != null ? r2(zn.a) : undefined, hl: zn.hl, vx: zn.vx || undefined, vz: zn.vz || undefined, e: zn.el || undefined });
     return zn;
   }
   inZone(zn, x, z, pad = 0) {
@@ -670,7 +672,7 @@ export class Sim {
             if (second) { end2 = [r2(second.x), r2(second.y + second.def.hc), r2(second.z)]; this.damage(second, S.dmg, pid, c, o); }
             this.damage(first, S.dmg, pid, c, o);
           }
-          this.io.emit({ t: 'fx', k: 'ray', a: msg.o, b: end, b2: end2, pid, n: ch.n });
+          this.io.emit({ t: 'fx', k: 'ray', a: msg.o, b: end, b2: end2, pid, n: ch.n, s: S.id });
         }
         break;
       }
@@ -683,25 +685,25 @@ export class Sim {
           while (hit.length < S.jumps) { let best = null, bd = 8; for (const e of this.enemies) { if (e.st === 5 || e.def.ai === 'critter' || hit.includes(e)) continue; const d = Math.hypot(e.x - cur.x, e.z - cur.z); if (d < bd) { bd = d; best = e; } } if (!best) break; hit.push(best); cur = best; }
           let dmg = S.dmg; for (const e of hit) { pts.push([r2(e.x), r2(e.y + e.def.hc), r2(e.z)]); this.damage(e, dmg, pid, c, o); dmg *= 0.8; }
         }
-        this.io.emit({ t: 'fx', k: 'bolt', pts, pid });
+        this.io.emit({ t: 'fx', k: 'bolt', pts, pid, s: S.id });
         break;
       }
       case 'nova': {
         for (const e of this.enemies) { if (e.st === 5) continue; const d = Math.hypot(e.x - ox, e.z - oz); if (d < S.radius + e.def.radius) this.damage(e, S.dmg * (S.shatter ? 1.5 : 1), pid, c, o); }
         for (const p of this.projectiles) if (!p.owner && Math.hypot(p.x - ox, p.z - oz) < S.radius) p.dead = true;
-        this.io.emit({ t: 'fx', k: 'nova', x: r2(ox), z: r2(oz), r: S.radius, el, pid });
+        this.io.emit({ t: 'fx', k: 'nova', x: r2(ox), z: r2(oz), r: S.radius, el, pid, s: S.id });
         break;
       }
       case 'pulse': {
         for (const p of this.alive()) if (Math.hypot(p.head.x - ox, p.head.z - oz) < S.radius) this.io.sendTo(p.id, { t: 'heal', a: Math.round(S.heal) });
-        this.io.emit({ t: 'fx', k: 'bloom', x: r2(ox), z: r2(oz), r: S.radius, pid });
+        this.io.emit({ t: 'fx', k: 'bloom', x: r2(ox), z: r2(oz), r: S.radius, pid, s: S.id });
         break;
       }
       case 'strike': {
         const [tx, tz] = this.aimPoint(ox, oy, oz, dx, dy, dz, 34, 0.3);
         const hits = [[tx, tz, S.radius, S.dmg, S.delay]];
         for (let i = 0; i < (S.extra || 0); i++) { const a = this.rng() * 6.28, rr = 2.5 + this.rng() * 3; hits.push([tx + Math.cos(a) * rr, tz + Math.sin(a) * rr, S.radius * 0.55, S.dmg * 0.4, S.delay + 0.3 + i * 0.25]); }
-        for (const [x, z, r, dmg, delay] of hits) { this.io.emit({ t: 'fx', k: S.fx, x: r2(x), z: r2(z), r, d: delay }); this.later(delay, () => this.explode(x, this.H(x, z) + 0.5, z, r, dmg, pid, c, { ...o, reap: S.reap, soul: S.soul }, null, 0)); }
+        for (const [x, z, r, dmg, delay] of hits) { this.io.emit({ t: 'fx', k: S.fx, x: r2(x), z: r2(z), r, d: delay, s: S.id }); this.later(delay, () => this.explode(x, this.H(x, z) + 0.5, z, r, dmg, pid, c, { ...o, reap: S.reap, soul: S.soul }, null, 0)); }
         break;
       }
       case 'zone': this.addZone(S.zone, ox, oz, S.radius, S.dur, { heal: S.heal, revive: S.revive, by: pid }); break;
@@ -735,7 +737,7 @@ export class Sim {
       }
       case 'turret': {
         const n = S.count || 1;
-        for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 3.2, pos = { x: ox + fx * 3.6 - fz * k, z: oz + fz * 3.6 + fx * k }; this.col.resolve(pos, 0.3); this.addZone('turm', pos.x, pos.z, 0.5, S.dur, { by: pid, cid, dmg: S.dmg, iv: S.iv, fire: 0.4 + i * 0.25, range: S.range }); }
+        for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 3.2, pos = { x: ox + fx * 3.6 - fz * k, z: oz + fz * 3.6 + fx * k }; this.col.resolve(pos, 0.3); this.addZone('turm', pos.x, pos.z, 0.5, S.dur, { by: pid, cid, dmg: S.dmg, iv: S.iv, fire: 0.4 + i * 0.25, range: S.range, el: S.el }); }
         break;
       }
       case 'teleport': {
@@ -747,8 +749,8 @@ export class Sim {
       }
       case 'curse': {
         const e = this.findTarget(ox, oy, oz, dx, dy, dz, 0.35, S.range);
-        if (!e) { this.io.emit({ t: 'fx', k: 'curse', x: r2(ox + dx * 4), y: r2(oy + dy * 4), z: r2(oz + dz * 4) }); break; }
-        this.curse(e, S.amp, S.dur, !!S.jump, pid);
+        if (!e) { this.io.emit({ t: 'fx', k: 'curse', x: r2(ox + dx * 4), y: r2(oy + dy * 4), z: r2(oz + dz * 4), s: S.id }); break; }
+        this.curse(e, S.amp, S.dur, !!S.jump, pid, S.id);
         this.damage(e, S.dmg, pid, c, o);
         break;
       }
@@ -757,7 +759,7 @@ export class Sim {
         if (S.thorns) b.thorns = S.thorns; else if (S.buff === 'stein') b.thorns = 0;
         // Nachtschleier: wer diesen Spieler jagt, verliert ihn
         if (S.buff === 'schleier') for (const e of this.enemies) if (e.target && e.target.id === pid) { e.target = null; e.tgtT = 0; }
-        this.io.emit({ t: 'fx', k: 'buff', pid, b: S.buff, d: S.dur });
+        this.io.emit({ t: 'fx', k: 'buff', pid, b: S.buff, d: S.dur, s: S.id });
         break;
       }
     }
@@ -784,7 +786,7 @@ export class Sim {
       for (const e of live) { e.kx = (mx - e.x) * 3.4; e.kz = (mz - e.z) * 3.4; e.stunT = Math.max(e.stunT, 0.6); }
       this.io.emit({ t: 'fx', k: 'pull', x: r2(mx), y: r2(this.H(mx, mz) + 1), z: r2(mz) });
     });
-    this.io.emit({ t: 'fx', k: 'cone', o: msg.o, d: msg.d, el: S.el, range: S.range, pid, tick: tick ? 1 : 0 });
+    this.io.emit({ t: 'fx', k: 'cone', o: msg.o, d: msg.d, el: S.el, range: S.range, pid, tick: tick ? 1 : 0, s: S.id });
   }
 
   snapshot() {

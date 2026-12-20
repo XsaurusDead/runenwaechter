@@ -79,6 +79,8 @@ const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
 const hub = buildHub(hubLayout, scene); hub.group.visible = false;
 const fx = new Particles(scene, 2200), texts = new FloatingTexts(scene), beams = new Beams(scene);
+// zwei weitere Partikelgrößen für die Zauber: weiche Schwaden (Feuer, Nebel, Staub) und feine Funken (Schnee, Tropfen)
+fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; fx.fine = new Particles(scene, 1600, 0.065);
 const flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.2); scene.add(flashLight);
 let flashT = 0, shakeT = 0;
 const rig = new Rig(renderer, scene, camera);
@@ -576,7 +578,7 @@ function update(dt) {
   G.world.update(dt, time, rig.headPos(), fx);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
-  fx.update(dt); texts.update(dt); beams.update(dt);
+  fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
   // Erfolge prüfen und ansagen
   achT -= dt;
   if (achT <= 0 && (G.state === 'hub' || G.state === 'play')) { achT = 1.5; if (statsDirty) checkAchievements(); }
