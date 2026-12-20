@@ -203,7 +203,7 @@ export function buildWorld3(L, scene, Q = 1) {
   {
     const SEG = 88, ROWS = 18, pos = [], idx = [];
     for (let j = 0; j <= ROWS; j++) { const ph = j / ROWS * Math.PI / 2, y = Y0 + DOME * Math.sin(ph); for (let i = 0; i <= SEG; i++) { const a = i / SEG * Math.PI * 2, ai = (i % SEG) / SEG * Math.PI * 2; const bump = (Math.sin(ai * 11 + j * 1.7) * 1.6 + Math.sin(ai * 23 - j * 2.3) * 0.9 + (makeRng(i % SEG * 131 + j * 7919)() - 0.5) * 2.6) * (j === ROWS ? 0 : 1); const p = polar(a, Math.max(0.01, wallAt(ai, y) + bump), y); pos.push(p.x, p.y, p.z); } }
-    for (let j = 0; j < ROWS; j++) for (let i = 0; i < SEG; i++) { const k = j * (SEG + 1) + i; idx.push(k, k + 1, k + SEG + 1, k + 1, k + SEG + 2, k + SEG + 1); }
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < SEG; i++) { if (L.gang && (j === 1 || j === 2) && (i === SEG - 1 || i === 0)) continue; const k = j * (SEG + 1) + i; idx.push(k, k + 1, k + SEG + 1, k + 1, k + SEG + 2, k + SEG + 1); }   // Durchbruch für den Gang aus dem Spawnraum
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     rock.add(g, new THREE.Color(0x2a2422), { jitter: 0.22, addFn: fallGlow, rng: r, glow: 1.6 });
   }
@@ -222,7 +222,8 @@ export function buildWorld3(L, scene, Q = 1) {
     boulder(p.x, p.y + (big ? 2.4 : 1.4), p.z, f.w * 0.75, big ? 1.9 : 1.1, big ? 3.6 : 2, 1.6);
     const b = polar(f.a, f.rad + 3.5, LAVA_Y); boulder(b.x, b.y + 0.2, b.z, f.w * 0.9, 1.6, 3, 2.4);
   }
-  boulder(0, 1.5, 76, 13, 9, 8, 1.2); boulder(-9, 0, 72, 6, 5, 6, 1.4); boulder(9.5, -0.5, 73, 6.5, 4.5, 6, 1.4); boulder(0, 9, 74, 8, 4, 5, 1.0);
+  // Felsnase um die Mündung des Gangs: links, rechts und oben, dazwischen bleibt die Öffnung frei
+  boulder(-5.2, 3, 76.5, 3, 7, 6.5, 1.2); boulder(5.2, 3, 76.5, 3, 7, 6.5, 1.2); boulder(0, 9.6, 76.5, 7, 2.6, 6, 1.0); boulder(-9.5, 0, 73, 5, 4.5, 6, 1.4); boulder(9.5, -0.5, 73, 5.5, 4.5, 6, 1.4);
 
   // ---- Basaltsäulen
   const column = (target,x,z,rad,y0,y1) => {
@@ -252,6 +253,21 @@ export function buildWorld3(L, scene, Q = 1) {
   near.add(new THREE.CylinderGeometry(PLAT_R - 0.2, PLAT_R - 0.6, -LAVA_Y + 0.4, 40, 1, true).translate(0, LAVA_Y / 2 - 0.25, 0), BASALT[2], { rng: r });
   for (const c of [L.island, L.ledge]) near.add(new THREE.CylinderGeometry(c.r - 0.2, c.r - 0.5, c.y - LAVA_Y + 0.4, 24, 1, true).translate(c.x, (c.y + LAVA_Y) / 2 - 0.25, c.z), BASALT[2], { rng: r });
   for (const d of L.dams) { const len = d.z1 - d.z0 + 1.2, ym = (d.y0 + d.y1) / 2; near.add(new THREE.BoxGeometry(L.HW * 2 - 0.3, ym - LAVA_Y + 1.2, len).translate(0, (ym + LAVA_Y) / 2 - 0.7, (d.z0 + d.z1) / 2), BASALT[2], { rng: r }); }
+  // ---- Spawnraum und Gänge: Wände aus Felsblöcken am Rand der begehbaren Zellen, darüber eine Decke; Fackelschein ist eingebacken
+  const gangLights = [];
+  if (L.gang) {
+    const C = 0.75, y0 = L.ledge.y, inside = (x, z) => L.walk(x, z, 0.05) && z > 69.6;
+    for (const sg of L.gang.slice(0, -1).map((p, i) => [p, L.gang[i + 1]])) { const [[ax, az], [bx, bz]] = sg, len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+      for (let t = 3, k = 0; t < len - 1; t += 7, k++) { const sd = k % 2 ? 1 : -1, x = ax + ux * t - uz * (L.CHW + 0.05) * sd, z = az + uz * t + ux * (L.CHW + 0.05) * sd; if (z < 72) continue; gangLights.push([x, z, Math.atan2(uz * sd, -ux * sd)]); } }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5; gangLights.push([L.room.x + Math.cos(a) * (L.room.r - 0.2), L.room.z + Math.sin(a) * (L.room.r - 0.2), Math.atan2(-Math.cos(a), -Math.sin(a))]); }
+    const glowAt = (x, y, z) => { let k = 0; for (const [lx, lz] of gangLights) { const d2 = (x - lx) ** 2 + (y - y0 - 2.2) ** 2 + (z - lz) ** 2; if (d2 < 90) k += 0.42 / (1 + d2 / 3.5); } return Math.min(0.65, k); };
+    const gr = makeRng(L.seed ^ 0x6a17);
+    for (let z = 66; z < 140; z += C) for (let x = -15; x < 18; x += C) { const cx = x + C / 2, cz = z + C / 2;
+      if (inside(cx, cz)) { if (cz > 70.5) { const g = new THREE.BoxGeometry(C * 1.25, 0.6, C * 1.25).translate(cx, y0 + 5.1 + gr() * 0.3 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r ? 1.6 : 0), cz); rock.add(g, BASALT[2], { rng: gr, jitter: 0.25, addFn: glowAt, glow: 0.6 }); } continue; }
+      let edge = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (inside(cx + dx * C, cz + dz * C)) { edge = true; break; }
+      if (!edge || cz < 70.2) continue; const h = 5.4 + gr() * 0.9 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r + 1.5 ? 1.6 : 0);
+      rock.add(new THREE.BoxGeometry(C * 1.15, h, C * 1.15).translate(cx + (gr() - 0.5) * 0.12, y0 - 0.4 + h / 2, cz + (gr() - 0.5) * 0.12), BASALT[Math.floor(gr() * BASALT.length)], { rng: gr, jitter: 0.3, addFn: glowAt, glow: 0.6 }); }
+  }
   group.add(rock.mesh(rockMat), near.mesh(rockMat));
 
   // ---- Begehbarer Boden: gemalte Basaltplatten, zum Rand und zu den Lavabecken hin von der Glut gefärbt
@@ -265,6 +281,8 @@ export function buildWorld3(L, scene, Q = 1) {
       for (let i = 0; i < seg; i++) idx.push(base, base + 1 + (i + 1) % seg, base + 1 + i);
       for (let j = 1; j < rings; j++) for (let i = 0; i < seg; i++) { const a = base + 1 + (j - 1) * seg + i, b = base + 1 + (j - 1) * seg + (i + 1) % seg, c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); } };
     disc(0, 0, PLAT_R + 0.15, 0, 14, 72); disc(L.island.x, L.island.z, L.island.r + 0.15, L.island.y + 0.005, 4, 28); disc(L.ledge.x, L.ledge.z, L.ledge.r + 0.15, L.ledge.y + 0.005, 5, 32);
+    if (L.gang) { const C = 0.75; for (let z = 69.5; z < 138; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
+      disc(L.room.x, L.room.z, L.room.r + 0.2, L.ledge.y + 0.008, 6, 40); }
     for (const d of L.dams) { const S = 8; const base = n; for (let j = 0; j <= S; j++) { const z = d.z0 - 0.5 + (d.z1 - d.z0 + 1) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) + 0.012; for (const x of [-L.HW - 0.1, 0, L.HW + 0.1]) vert(x, y, z, x ? 1 : 0); } for (let j = 0; j < S; j++) for (let i = 0; i < 2; i++) { const a = base + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new THREE.Mesh(g, floorMat); m.matrixAutoUpdate = false; group.add(m);
@@ -374,6 +392,10 @@ export function buildWorld3(L, scene, Q = 1) {
     const y=L.heightAt(x*.8,z);
     model('Fackel',x,y,z,Math.atan2(-x,2));flames.push(x,y+2.2,z);
   }
+  for (const [x, z, yaw] of gangLights) { model('Fackel', x, L.ledge.y, z, yaw, 0.9); flames.push(x, L.ledge.y + 2.0, z); }
+  if (L.room) { for (const k of [-1, 1]) { model('Becken', L.room.x + k * 4.2, L.ledge.y, L.room.z - 2.5, 0, 1.1); model('Banner', L.room.x + k * 3.2, L.ledge.y, L.room.z + 7.2, Math.PI, 1, 0.9); flames.push(L.room.x + k * 4.2, L.ledge.y + 1.4, L.room.z - 2.5); }
+    for (const [n, dx, dz, rot, sc] of [['Schaedel', -5.8, 2.5, 0.6, 1.2], ['Urne', 6.2, 1.8, 0.3, 1.1], ['Truemmer', -6.6, -1.4, 1.2, 0.9], ['Helm', 5.4, -3.6, 2, 1.1], ['Klinge', -4.6, -4.4, 0.8, 1]]) model(n, L.room.x + dx, L.ledge.y, L.room.z + dz, rot, sc);
+    for (const [x, z, n, rot] of [[11, 103, 'Rippen', 0.4], [-8.4, 91, 'Schaedel', 1.8], [12.6, 109, 'Truemmer', 0.2], [-9.6, 85, 'Urne', 0.9]]) model(n, x, L.ledge.y, z, rot, 1); }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb050, size: 1.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
   // Knochen und Trümmer als Zeichen früherer Besucher

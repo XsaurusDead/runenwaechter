@@ -678,3 +678,10 @@ Die 380 PNG-Exporte und die Vorschau-Galerie des Pakets lädt das Spiel nicht; s
 mit Schießscharte schießt drei Pfeile auf den Auslöser, nach 7 s wieder scharf); **Wespennester** (fallen herunter, der Schwarm
 greift an); **Sumpflöcher** am Teich (bremsen, ziehen etwas Leben). Ebene 2: **Pendelbeile** quer durch Strecken (Takt nach der
 Uhr, damit alle Geräte dasselbe sehen); **lose Tropfsteine** (knacken, rieseln, stürzen herab). Gegner trifft es genauso.
+
+## 10w. Ebene 3: Spawnraum und Gänge
+
+Man startet jetzt in einem **Spawnraum** südlich der Halle (Ankunftsportal an der Südwand, zwei Feuerbecken, Banner, Funde)
+und läuft durch **verwinkelte Gänge** (drei Knicke, Fackeln an den Wänden, zwei kleine Gegnergruppen) bis auf den Vorsprung in
+der Lavahalle. Die Gänge sind Teil der begehbaren Fläche (`layout3.js`: `room`, `gang`, `CHW`), Wände und Decke entstehen aus
+Felsblöcken am Rand der begehbaren Zellen; die Hallenwand hat an der Mündung einen Durchbruch, Felsnasen rahmen ihn.
