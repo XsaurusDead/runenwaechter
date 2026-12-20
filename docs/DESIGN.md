@@ -625,3 +625,13 @@ Einzelheiten: `docs/STERNHOF.md`.
 
 **Prüfung der anderen Pakete:** Über je 12 Seeds gezählt werden in Ebene 1 alle 36 Windhain-Modelle und in Ebene 2 alle
 48 Erzlicht-Modelle tatsächlich platziert; es gibt kein ungenutztes Modell.
+
+## 10s. Glutkrone – neue Modelle im Höllenschlund (Ebene 3)
+
+`v2/assets/glutkrone.glb` (36 Modelle, 7 vereinfachte Varianten). Ersetzt: Ankunftsbogen (Tor der Verbannung), Ausgang
+(Jadepforte), alle zehn Fackeln, Schädel, Quader und Urne, die sieben Deckungsgruppen, Randsteine und Deckenzapfen.
+Neu: Drachenbogen über dem südlichen Damm mit zwei Bannern, Drachenköpfe an den zwölf großen Lavafällen, Azgoroths Thron
+und zwei Lavabastionen hinter der Arena, Sonnenfesseln an Ketten, Seelenlaternen, Schollen und Glutfontänen im See, Funde
+der verlorenen Expedition und die Drachenschmiede als Kulisse auf einem Felssims. Bewegliche Teile laufen über einen
+gemeinsamen Shader und reagieren auf die Hitze der Bossphasen. Layout, Kollision, Gegner und Bosskampf sind unverändert.
+Alle 36 Modelle werden im Weltmodul verwendet. Einzelheiten: `docs/GLUTKRONE.md`.

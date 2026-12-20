@@ -1,7 +1,7 @@
 // Ebene 3 – Der Höllenschlund: sichtbare Welt. Eine große Vulkanhalle über einem Lavasee, rundum Lavafälle,
 // Plattform und Dämme aus Basaltsäulen. Fels ist mit eingebranntem Licht gefärbt (kein Echtzeitlicht nötig).
 import * as THREE from 'three';
-import { lib, instantiate } from './assets.js';
+import { lib } from './assets.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { LAVA_Y, PLAT_R, WALL_R } from './layout3.js';
@@ -95,6 +95,94 @@ export function buildWorld3(L, scene, Q = 1) {
   const rock = new Rock(), near = new Rock();
   const pick = () => BASALT[Math.floor(r() * BASALT.length)];
 
+  // Glutkrone: einmal pro Bereich zusammenfassen. Die rotierenden Teile teilen
+  // sich dasselbe Material und dieselbe Uhr mit den glühenden Steinen.
+  const GK = {"GK_Ankunft":{"Kranz":[[0,4.51,0.466],[0,0,1],-1,1]},
+    "GK_Heimkehr":{"Kranz":[[0,4.51,0.466],[0,0,1],-1,1]},
+    "GK_Turm":{"Lohe0":[[0,11.96,0],[0,0,1],0.154,5],"Lohe1":[[-0.31958,11.96,0.55404],[1,0,0],0.189,6],"Lohe2":[[-0.32024,11.96,-0.55366],[0,0,1],0.224,7],"Lohe3":[[0.6396,11.96,-0.00076],[1,0,0],0.259,8]},
+    "GK_Turm_fern":{"Lohe0":[[0,11.96,0],[0,0,1],0.154,5],"Lohe1":[[-0.31958,11.96,0.55404],[1,0,0],0.189,6]},
+    "GK_Fackel":{"Lohe0":[[0,1.978,0],[0,0,1],0.154,5],"Lohe1":[[-0.0799,1.978,0.13851],[1,0,0],0.189,6],"Lohe2":[[-0.08006,1.978,-0.13841],[0,0,1],0.224,7],"Lohe3":[[0.1599,1.978,-0.00019],[1,0,0],0.259,8]},
+    "GK_Fackel_fern":{"Lohe0":[[0,1.978,0],[0,0,1],0.154,5],"Lohe1":[[-0.0799,1.978,0.13851],[1,0,0],0.189,6]},
+    "GK_Becken":{"Lohe0":[[0,1.184,0],[0,0,1],0.154,5],"Lohe1":[[-0.18335,1.184,0.31786],[1,0,0],0.189,6],"Lohe2":[[-0.18373,1.184,-0.31764],[0,0,1],0.224,7],"Lohe3":[[0.36695,1.184,-0.00043],[1,0,0],0.259,8]},
+    "GK_Banner":{"Tuch":[[0,3.95,0.087],[1,0,0],0.131,3]},
+    "GK_Siegel":{"Rune":[[0,2.38,0],[0,1,0],-1,1]},
+    "GK_Kette":{"Lot":[[0,0,0],[0,0,1],0.063,2]},
+    "GK_Kette_fern":{"Lot":[[0,0,0],[0,0,1],0.063,2]},
+    "GK_Kaefig":{"Pendel":[[0,0,0],[0,0,1],0.107,2]},
+    "GK_Zapfen":{"Tropfen":[[0,-0.943,0],[0,0,1],0.194,3]},
+    "GK_Geysir":{"Strahl0":[[0,0,0],[0,1,0],1,-4],"Strahl1":[[0,0,0],[0,1,0],1,-5],"Strahl2":[[0,0,0],[0,1,0],1,-6]},
+    "GK_Schlot":{"Lohe0":[[0,2.24,0],[0,0,1],0.154,5],"Lohe1":[[-0.05777,2.24,0.10015],[1,0,0],0.189,6],"Lohe2":[[-0.05789,2.24,-0.10008],[0,0,1],0.224,7],"Lohe3":[[0.11562,2.24,-0.00014],[1,0,0],0.259,8]},
+    "GK_Druse":{"Splitter":[[0,1.29,0],[0,1,0],-1,1]},
+    "GK_Lilie":{"Kelch":[[0,0.052,0],[0,0,1],0.106,3]},
+    "GK_Ei":{"Brut":[[0,0.136,0],[0,0,1],0.065,2]},
+    "GK_Kelch":{"Funken":[[0,0.514,0],[0,1,0],-1,2]},
+    "GK_Rad":{"Rad":[[0,0,0],[0,0,1],-1,1]}};
+  const batches = new Map(), rich = Q >= .7, deco = makeRng(L.seed ^ 0xab74);
+  const surface = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  surface.customProgramCacheKey = () => 'glutkrone1';
+  surface.onBeforeCompile = sh => {
+    sh.uniforms.ashMap = { value: rockDet };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 weather; uniform sampler2D ashMap;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float d = texture2D(ashMap,weather.xy).r;
+        diffuseColor.rgb *= mix(.22+1.48*d,1.,weather.z);`);
+    sh.uniforms.gTime = U.t; sh.uniforms.gHeat = U.heat;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      varying vec3 weather; uniform float gTime, gHeat;
+      attribute vec4 joint, axle;
+      attribute vec2 phaseGlow;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        weather = vec3((position.xy+position.z*vec2(.81,-.51))*.58, phaseGlow.y);
+        float m = phaseGlow.x + gTime * 0.78539816;
+        if(axle.w > 0.0) {
+          float a = joint.w < 0.0 ? m * axle.w : joint.w * sin(m * axle.w);
+          vec3 q = position - joint.xyz;
+          transformed = joint.xyz + q*cos(a) + cross(axle.xyz,q)*sin(a) + axle.xyz*dot(axle.xyz,q)*(1.-cos(a));
+        } else if(axle.w < 0.0) {
+          float t = fract(-m * axle.w * 0.15915494);
+          transformed.y = joint.y + (position.y-joint.y)*(.018 + 3.928*t*(1.-t));
+        }
+        vColor.rgb *= 1.0 + phaseGlow.y * (.12*sin(2.0*m + .6*position.y) + .17*(gHeat-1.0));`);
+  };
+  const litGK = { Magma:[1,.089,.002], Glut:[.65,.023,.004], Kern:[1,.53,.04], Aqua:[.03,.87,.61], Geist:[.41,.084,.88] };
+  function model(key,x,y,z,yaw=0,s=1,sy=s,parent=group) {
+    const id = 'GK_'+key+(!rich && lib['GK_'+key+'_fern'] ? '_fern':'');
+    const sector = parent === group ? (z > 20 ? 'Damm' : Math.hypot(x,z)<29 ? 'Arena' : 'See'+Math.min(3,Math.floor((Math.atan2(x,z)+Math.PI)*2/Math.PI))) : parent.name === "GK_exit" ? 'Heimkehr':'Ankunft';
+    if (!batches.has(sector)) batches.set(sector,{parent,pos:[],col:[],joint:[],axle:[],phase:[],indices:[]});
+    const b = batches.get(sector), phase = deco()*6.283, offset = V(x,y,z);
+    const rot = new THREE.Quaternion().setFromAxisAngle(V(0,1,0),yaw), size = V(s,sy,s);
+    const tf = v => v.multiply(size).applyQuaternion(rot).add(offset);
+    const v=V(), n=V();
+    for(const {geo,mat} of lib[id].parts) {
+      const [,color,label] = mat.name.split('_'), gl = litGK[color], motion = GK[id]?.[label];
+      const [p,d,angle,speed] = motion || [[0,0,0],[0,1,0],0,0];
+      const pivot = tf(V(...p)), axis = V(...d).applyQuaternion(rot);
+      const base = b.pos.length/3, {position,normal,color:C} = geo.attributes;
+      for(let i=0;i<position.count;i++) {
+        tf(v.fromBufferAttribute(position,i));
+        n.fromBufferAttribute(normal,i).divide(size).normalize().applyQuaternion(rot);
+        const ao = .51+.49*THREE.MathUtils.smoothstep(v.y-y,0,Math.min(.62,sy*.38));
+        const k=ao*(.42+.71*Math.max(0,n.y*.74+n.z*.49-n.x*.48));
+        const h=(.074+.15*Math.max(0,-n.y))*Math.exp(-Math.max(0,v.y-LAVA_Y)/2.75)*ao;
+        b.pos.push(v.x,v.y,v.z);
+        b.col.push(C.getX(i)*k+h+(gl?.[0]||0),C.getY(i)*k+h*.25+(gl?.[1]||0),C.getZ(i)*k*.88+.002+(gl?.[2]||0));
+        b.joint.push(pivot.x,pivot.y,pivot.z,angle);
+        b.axle.push(axis.x,axis.y,axis.z,speed);
+        b.phase.push(phase,gl?1:0);
+      }
+      for(const i of geo.index.array)b.indices.push(base+i);
+    }
+  }
+  function finishKit() {
+    for(const [name,b] of batches) {
+      const g = new THREE.BufferGeometry();
+      for(const [key,a,n] of [['position',b.pos,3],['color',b.col,3],['joint',b.joint,4],['axle',b.axle,4],['phaseGlow',b.phase,2]]) g.setAttribute(key,new THREE.Float32BufferAttribute(a,n));
+      g.setIndex(b.indices); g.computeBoundingSphere(); g.boundingSphere.radius += 3;
+      const mesh = new THREE.Mesh(g,surface); mesh.name = 'Glutkrone_'+name; b.parent.add(mesh);
+    }
+    batches.clear();
+  }
   // Wandradius der Halle: am Lavaspiegel groß, nach oben als Kuppel geschlossen
   const wr = (a) => WALL_R + 5 * Math.sin(a * 3 + 1) + 3 * Math.sin(a * 7 + 2.2);
   const Y0 = LAVA_Y - 2, DOME = 58;
@@ -121,7 +209,8 @@ export function buildWorld3(L, scene, Q = 1) {
   for (let i = 0; i < Math.round(70 * (0.6 + 0.4 * Q)); i++) {
     const a = r() * 6.283, rad = 8 + Math.sqrt(r()) * 50, s = Math.min(0.995, rad / wr(a)), yc = Y0 + DOME * Math.sqrt(Math.max(0, 1 - Math.pow(s, 2 / 0.55))) - 0.6, len = 3 + r() * r() * 11;
     if (yc - len < 16) continue;
-    rock.add(new THREE.ConeGeometry(0.5 + len * 0.13, len, 5, 1, true).rotateX(Math.PI).rotateY(r() * 6).translate(Math.sin(a) * rad, yc - len / 2, Math.cos(a) * rad), pick(), { rng: r, glow: 1, addFn: () => 0.012 });
+    const width=.5+len*.13;
+    model('Zapfen',Math.sin(a)*rad,yc+1.12,Math.cos(a)*rad,r()*6,width*1.7,len+1.12);
   }
   // Felsbrocken: Auslässe über den Fällen, Sockel an ihrem Fuß, Felsnase hinter dem Ankunftsportal
   const boulder = (x, y, z, sx, sy, sz, glow = 1) => { const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position, s = makeRng(Math.floor((x * 13 + z * 7 + y) * 100)); const seen = new Map(); for (let i = 0; i < P.count; i++) { const key = `${P.getX(i).toFixed(3)},${P.getY(i).toFixed(3)},${P.getZ(i).toFixed(3)}`; if (!seen.has(key)) seen.set(key, 0.78 + s() * 0.44); const k = seen.get(key); P.setXYZ(i, P.getX(i) * k * sx + x, P.getY(i) * k * sy + y, P.getZ(i) * k * sz + z); } rock.add(g, pick(), { rng: r, glow: 1, addFn: glow > 1.5 ? fallGlow : null }); };
@@ -134,7 +223,10 @@ export function buildWorld3(L, scene, Q = 1) {
   boulder(0, 1.5, 76, 13, 9, 8, 1.2); boulder(-9, 0, 72, 6, 5, 6, 1.4); boulder(9.5, -0.5, 73, 6.5, 4.5, 6, 1.4); boulder(0, 9, 74, 8, 4, 5, 1.0);
 
   // ---- Basaltsäulen
-  const column = (target, x, z, rad, y0, y1) => target.add(new THREE.CylinderGeometry(rad, rad * 1.04, y1 - y0, 6, 1).rotateY(r() * 1.05).translate(x, (y0 + y1) / 2, z), pick(), { jitter: 0.12, rng: r });
+  const column = (target,x,z,rad,y0,y1) => {
+    if(target===near) model('Saum',x,y0,z,r()*1.05,rad,y1-y0);
+    else target.add(new THREE.CylinderGeometry(rad,rad*1.04,y1-y0,6,1).rotateY(r()*1.05).translate(x,(y0+y1)/2,z),pick(),{jitter:.12,rng:r});
+  };
   // Rand aller Flächen: Kranz aus Säulen, nach außen zur Lava abgestuft
   let acc = 0;
   for (let i = 0; i < L.rim.length; i++) {
@@ -146,9 +238,7 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   // Deckung auf der Plattform: Gruppen unterschiedlich hoher Säulen
   for (const c of L.cover) {
-    const s = makeRng(c.seed), n = c.r > 1.3 ? 9 : 6;
-    column(near, c.x, c.z, 0.62, -0.2, c.h, 1.2);
-    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + s() * 0.5, d = (i % 2 ? 0.72 : 1.02) * c.r * (0.8 + s() * 0.25); column(near, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, 0.46 + s() * 0.14, -0.2, Math.max(0.5, c.h * (0.3 + s() * 0.62)), 1.2); }
+    model(c.r>1.3?'Deckung':'Kern',c.x,0,c.z,c.seed*.01,c.r,c.h);
   }
   // Säulenbündel im Lavasee (Kulisse)
   for (let i = 0; i < 9; i++) {
@@ -268,21 +358,109 @@ export function buildWorld3(L, scene, Q = 1) {
   const lam = (c, x = {}) => new THREE.MeshLambertMaterial({ color: c, ...x });
   // Ankunft: gotischer Bogen im Fels, das Portal dahinter ist erloschen
   const arrive = new THREE.Group(); arrive.position.set(L.arrival.x, L.ledge.y, L.arrival.z); group.add(arrive);
-  if (lib.ArchGothic) { const a = instantiate('ArchGothic'); a.scale.setScalar(1.28); arrive.add(a); }
-  const arriveDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.3), portalMat(0x3a1c6a, 0x9a70ff)); arriveDisc.position.set(0, 2.25, -0.25); arriveDisc.rotation.y = Math.PI; arriveDisc.material.uniforms.on.value = 0.55; arrive.add(arriveDisc);
+  model('Ankunft',0,0,0,Math.PI,1,1,arrive);
+  const arriveDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.3), portalMat(0x3a1c6a, 0x9a70ff)); arriveDisc.position.set(0, 2.25, -0.25); arriveDisc.rotation.y = Math.PI; arriveDisc.material.uniforms.on.value = 0.55; arriveDisc.renderOrder = 5; arrive.add(arriveDisc);
   // Heimweg: zwei Basaltpfeiler mit Portal (erscheint nach dem Sieg)
-  const exit = new THREE.Group(); exit.position.set(L.exit.x, 0, L.exit.z); exit.rotation.y = Math.atan2(-L.exit.x, -L.exit.z); group.add(exit);
-  { const k = new Rock(); for (const s of [-1, 1]) { k.add(new THREE.CylinderGeometry(0.42, 0.5, 4.4, 6).translate(s * 1.75, 2.2, 0), BASALT[3], { glow: 0.6 }); k.add(new THREE.CylinderGeometry(0.34, 0.4, 3.2, 6).translate(s * 2.4, 1.6, 0.2), BASALT[1], { glow: 0.6 }); } k.add(new THREE.BoxGeometry(4.6, 0.5, 0.9).translate(0, 4.5, 0), BASALT[0], { glow: 0.6 }); exit.add(k.mesh(rockMat)); }
-  const exitDisc = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32), portalMat(0x1c6a5a, 0x9affd8)); exitDisc.scale.y = 1.2; exitDisc.position.y = 2.15; exit.add(exitDisc);
+  const exit = new THREE.Group(); exit.name = "GK_exit"; exit.position.set(L.exit.x, 0, L.exit.z); exit.rotation.y = Math.atan2(-L.exit.x, -L.exit.z); group.add(exit);
+  model('Heimkehr',0,0,0,0,1,1,exit);
+  const exitDisc = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32), portalMat(0x1c6a5a, 0x9affd8)); exitDisc.scale.y = 1.2; exitDisc.position.y = 2.15; exitDisc.renderOrder = 5; exit.add(exitDisc);
   const exitGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7affd0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })); exitGlow.scale.setScalar(7); exitGlow.position.y = 2.2; exit.add(exitGlow);
   // Fackeln an Vorsprung, Insel und Dämmen
   const torches = [[-3.6, 66], [3.6, 66], [-L.HW - 0.5, 54.6], [L.HW + 0.5, 54.6], [-L.HW - 0.5, 45], [L.HW + 0.5, 45], [-L.HW - 0.5, 34], [L.HW + 0.5, 34], [-L.HW - 0.6, 23.6], [L.HW + 0.6, 23.6]];
   const flames = [];
-  { const k = new Rock(); for (const [x, z] of torches) { const y = L.heightAt(x * 0.8, z); k.add(new THREE.CylinderGeometry(0.2, 0.26, 1.7, 6).translate(x, y + 0.85, z), BASALT[3], { glow: 0.8 }); k.add(new THREE.CylinderGeometry(0.34, 0.2, 0.3, 6).translate(x, y + 1.85, z), new THREE.Color(0x4a3a2a), { glow: 0.8 }); flames.push(x, y + 2.2, z); } group.add(k.mesh(rockMat)); }
+  for(const [x,z] of torches){
+    const y=L.heightAt(x*.8,z);
+    model('Fackel',x,y,z,Math.atan2(-x,2));flames.push(x,y+2.2,z);
+  }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb050, size: 1.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
   // Knochen und Trümmer als Zeichen früherer Besucher
-  for (const [n, x, z, rot, s] of [['Skull', -5.2, 62, 0.6, 1.3], ['Skull', 2.6, 41.8, 2, 1.2], ['Bricks', 5.5, 60, 0.4, 1], ['Skull', -3, 20.5, 1, 1.4], ['Pot1Broken', -5.6, 64.8, 0, 1], ['Bricks', -4.6, 36.6, 2, 1], ['Skull', 9, -6, 4, 1], ['Skull', -11, 4, 2, 1]]) { if (!lib[n]) continue; const o = instantiate(n); o.position.set(x, L.heightAt(x, z), z); o.rotation.y = rot; o.scale.setScalar(s); group.add(o); }
+  for (const [n, x, z, rot, s] of [['Skull', -5.2, 62, 0.6, 1.3], ['Skull', 2.6, 41.8, 2, 1.2], ['Bricks', 5.5, 60, 0.4, 1], ['Skull', -3, 20.5, 1, 1.4], ['Pot1Broken', -5.6, 64.8, 0, 1], ['Bricks', -4.6, 36.6, 2, 1], ['Skull', 9, -6, 4, 1], ['Skull', -11, 4, 2, 1]]) { model(({Skull:'Schaedel',Bricks:'Truemmer',Pot1Broken:'Urne'})[n],x,L.heightAt(x,z),z,rot,s); }
+  // Fest eingebaute Anker, außerhalb der begehbaren Fläche bis zum Lavasee abgestützt.
+  function socket(key,x,y,z,yaw,s,r) {
+    model('Saum',x,LAVA_Y-.5,z,yaw,r,y-LAVA_Y+.51);
+    model(key,x,y,z,yaw,s);
+  }
+  const bz = (L.dams[1].z0+L.dams[1].z1)/2, by = L.pathY(bz);
+  model('DammTor',0,by-.11,bz);
+  for(const k of [-1,1]) {
+    model('Saum',k*3.48,LAVA_Y-.5,bz,0,1.08,by-LAVA_Y+.41);
+    model('Kaefig',k*2.08,by+5.786,bz,0,.836);
+    socket('Banner',k*4.76,L.ledge.y+.21,55.01,-k*.42,1.12,.76);
+    socket('Banner',k*4.12,L.island.y+.25,33.16,-k*.33,.92,.72);
+    socket('Becken',k*5.61,.66,24.76,0,1.32,1.57);
+    socket('Siegel',k*11.06,.58,-23.76,-k*.48,1.28,1.47);
+    model('Turm',k*18,LAVA_Y-.28,-30,-k*.46,1.54);
+    model('Turm',k*17,LAVA_Y-.28,34,-k*.42,1.23);
+    model('Rippen',k*11.13,LAVA_Y-.17,44,-k*.67,2.63);
+    model('Schlot',k*10.45,LAVA_Y-.24,26,k,1.91);
+    model('Druse',k*6.58,L.ledge.y-.12,61.54,k,1.31);
+    model('Lilie',k*5.9,L.ledge.y,60.9,k,.72);
+    if(rich) {
+      socket('Stalagmit',k*8.15,.42,38.85,k,1.49,1.63);
+      model('Druse',k*7.58,.46,39.58,k,.88);
+      model('Lilie',k*5.44,L.island.y,39.13,k,.84);
+      model('Rad',k*26,20.15,-29,-k*.72,1.48);
+      model('Kette',k*26,53,-29,-k*.72,2.23,8.29);
+    }
+  }
+  socket('Thron',0,.32,-34,0,2.48,10);
+  model('Rad',0,27.8,-34,0,2.08);
+  model('Kette',0,54.1,-34,0,3.32,5.81);
+  for(const f of falls) if(f.w>4) {
+    const p=polar(f.a,f.rad-f.w*.28,f.top+.53);
+    model('FallMaul',p.x,p.y-.56,p.z,f.a+Math.PI,f.w*.458);
+  }
+  for(let i=0;i<(rich?36:14);i++){
+    const a=deco()*6.283, d=29+deco()*24, x=d*Math.sin(a),z=d*Math.cos(a);
+    if((z>19&&Math.abs(x)<12)||(z < -21&&Math.abs(x)<12))continue;
+    model(i%4===0?'Geysir':'Scholle',x,LAVA_Y,z,a,.76+deco()*1.14);
+  }
+  // Kleine Funde am Ankunftsfelsen und an der Insel.
+  for(const [key,x,z,rot,s] of [
+    ['Helm',-4.48,61.71,.66,.97],['Splitter',-4.9,62.12,.36,.83],
+    ['Klinge',-5.24,61.1,.47,.86],['Lilie',-5.74,63.74,.29,.69],
+    ['Splitter',4.98,60.58,.23,.7],['Schaedel',4.93,60.27,.62,.94],
+    ['Lilie',-4.9,37.24,2.11,.74],['Splitter',2.92,42.07,.6,.75],
+  ]) model(key,x,L.heightAt(x,z),z,rot,s);
+  // Drachenschmiede auf einem eigenen Felssims rechts der Ankunft.
+  if(rich) {
+    const y=2.8;
+    socket('Altar',9.38,y,58.74,-1.23,1.42,3.22);
+    model('Ei',9.38,y+1.649,58.74,-1.23,1.39);
+    model('Kelch',9.16,y+1.649,59.42,-.8,.73);
+    model('Amboss',8.111,y,57.22,-.8,1.16);
+    model('Hammer',8.06,y+.99,57.23,-.81,.69);
+    model('Schild',8.23,y,60.06,-1.28,.97);
+    model('Splitter',7.23,y,59.21,.21,.811);
+    model('Becken',10.47,y,57.32,0,.92);
+  }
+  // Weiche Kontaktschatten auf waagerechten Böden, ohne Schattenkarte.
+  if(rich) {
+    const pos=[], idx=[], alpha=[];
+    function shade(x,y,z,rx,rz=rx) {
+      const o=alpha.length/4;
+      pos.push(x,y+.013,z); alpha.push(0,0,0,.68);
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6;
+        pos.push(x+rx*Math.sin(a),y+.013,z+rz*Math.cos(a)); alpha.push(0,0,0,0);
+        idx.push(o,o+j+1,o+1+(j+1)%12);
+      }
+    }
+    for(const c of L.cover) shade(c.x,0,c.z,c.r*1.52);
+    for(const [x,z,r] of [[-5.22,62,1.56],[-5.58,64.78,.74],[5.49,60,1.5],[-4.53,36.69,1.43],[2.65,41.8,1.08],[-3,20.5,.72],[9,-6,.62],[-11,4,.65]])shade(x,L.heightAt(x,z),z,r);
+    for(const k of [-1,1]){
+      shade(k*3.6,L.ledge.y,66,.64);
+      shade(k*2,L.ledge.y,L.arrival.z,1.23,.86);
+      shade(k*6.59,L.ledge.y,61.54,1.248);
+    }
+    shade(9.38,2.81,58.74,1.87,2.21); shade(8.11,2.81,57.22,1.04);shade(8.23,2.81,60.06,.87);
+    const geo=new THREE.BufferGeometry(); geo.setIndex(idx);
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(alpha,4));
+    group.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide})));
+  }
+  finishKit();
 
   // ---- Licht für Kreaturen und Requisiten (der Fels selbst ist eingebrannt)
   const hemi = new THREE.HemisphereLight(0x6a3020, 0xff7a34, 1.7); group.add(hemi);

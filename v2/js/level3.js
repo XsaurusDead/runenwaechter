@@ -239,8 +239,8 @@ function recolor(key, filter) {
 }
 
 const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher', azgor: 'LavaDragon' };
-export async function load({ loadCreature }) {
-  await Promise.all(Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`)));
+export async function load({ loadCreature, loadKit }) {
+  await Promise.all([loadKit("assets/glutkrone.glb"), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q) {

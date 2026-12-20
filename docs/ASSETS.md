@@ -110,3 +110,7 @@ Shader; ein eigenes Kit gibt es nicht.
 ## Sternhof
 
 `v2/assets/sternhof.glb` (Modellpaket für das Magierschloss samt Einbau-Patch): vom Projektinhaber bereitgestellt.
+
+## Glutkrone
+
+`v2/assets/glutkrone.glb` (Modellpaket für Ebene 3 samt Einbau-Patch): vom Projektinhaber bereitgestellt.
