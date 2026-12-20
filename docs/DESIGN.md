@@ -635,3 +635,17 @@ und zwei Lavabastionen hinter der Arena, Sonnenfesseln an Ketten, Seelenlaternen
 der verlorenen Expedition und die Drachenschmiede als Kulisse auf einem Felssims. Bewegliche Teile laufen über einen
 gemeinsamen Shader und reagieren auf die Hitze der Bossphasen. Layout, Kollision, Gegner und Bosskampf sind unverändert.
 Alle 36 Modelle werden im Weltmodul verwendet. Einzelheiten: `docs/GLUTKRONE.md`.
+
+## 10t. Holo-Karte, zweite Fassung
+
+`v2/js/holomap.js` neu geschrieben. Die Karte **bleibt vor dem Spieler** (weich nachgeführt, auf Bauchhöhe, nicht mitgedreht:
+Norden bleibt Norden) und hat eine eigene Tiefe, sodass die Welt sie nie verdeckt.
+- **Gelände:** Relief mit eigenem Shader (Höhe färbt von Tiefblau nach Türkis), Gitter, Höhenlinien, Radarpuls vom Spieler aus.
+- **Ebene 1:** Häuser mit Satteldach, Wachtürme mit Kegeldach, Turmruine, Ruinen, Dungeon-Tor, Lager des Riesen (roter Ring),
+  Steinkreis, Schrein, Brunnen, Sonnenmale, die gewürfelten Bauten, Teich, Feld, Wege als helle Bänder, jeder Baum als Kegel.
+- **Ebene 2:** Stollen als leuchtender Boden, Schluchten rot, Gleise, Kammern mit Eckpfosten, Wächterhalle mit Säulen, Eingangstor.
+- **Ebene 3:** Dämme und Plattform über dem Lavasee, Deckungsfelsen, Glutbecken, Bossplatz.
+- **Marker (deckend, immer obenauf):** du = Magenta-Pfeil mit Lichtsäule und Pulsring, Mitspieler = Hellgrün,
+  ungeöffnete Truhen = Gold mit Ring und Säule, Ziel = weißer Kristall.
+- **Animation:** Die Karte baut sich beim Öffnen von der Mitte her auf und die Bauten wachsen hoch, beim Schließen fällt sie
+  zusammen; Abtastring am Rahmen mit Nordpfeil, pulsierende Truhen, drehender Zielkristall.
