@@ -31,7 +31,7 @@ const LOOK = {
 };
 const DMG_COLORS = ['#ffe9c0', '#ffb060', '#9fd0ff', '#c8f6ff', '#9aff7a', '#d09aff'];
 const PROJ_LOOK = { glut: [0xff7a20, 0.5, 2], eis: [0xa8ecff, 0.4, 1], feuerball: [0xff7a20, 1.0, 4], funke: [0xffa040, 0.5, 2], lanze: [0x8fe4ff, 0.6, 2], schatten: [0xa060e0, 0.6, 2], arkan: [0xd09aff, 0.45, 1], gift: [0x9aff3a, 0.9, 2], fels: [0x8a7a6a, 0, 0],
-  dorn: [0x7ae06a, 0.35, 1], phoenix: [0xffa030, 0.85, 3], speer: [0xbff0ff, 0.9, 2], kugel: [0x9ad0ff, 1.7, 2], klinge: [0xcfe8ff, 0.9, 1], kaefer: [0xc8ff5a, 0.4, 1] };
+  dorn: [0x7ae06a, 0.35, 1], phoenix: [0xffa030, 0.85, 3], speer: [0xbff0ff, 0.9, 2], kugel: [0x9ad0ff, 1.7, 2], klinge: [0xcfe8ff, 0.9, 1], kaefer: [0xc8ff5a, 0.4, 1], pfeil: [0xe8d8b0, 0.18, 1] };
 // Zonen am Boden: Farbe, Deckkraft der Scheibe, Partikel pro Sekunde
 const ZONE_LOOK = { heil: [0x6aff8a, 0.3, 14], gift: [0x9aff3a, 0.42, 14], brand: [0xd0501a, 0.4, 14], blizzard: [0x8fc8e0, 0.22, 34], wolke: [0x3f8a34, 0.28, 11], ranken: [0x3f9a3a, 0.4, 8], zeit: [0xd09aff, 0.1, 10], falle: [0xd09aff, 0, 0], turm: [0xd09aff, 0, 4], fwall: [0xff7a20, 0, 26], eiswall: [0xbfeaff, 0, 0] };
 let THORNS = null, TRAP = null;

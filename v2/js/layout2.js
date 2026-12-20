@@ -448,6 +448,19 @@ export function makeLayout2(seed = 49) {
     return best;
   };
 
+  // ---- Neue Fallen: Pendelbeile, die quer durch eine Strecke schwingen, und lose Tropfsteine, die herabstürzen, wenn jemand darunter tritt
+  const pendels = [], drops = [];
+  { const q = makeRng((seed * 69069 + 1013) >>> 0), cand = edges.filter(e => !e.use && !e.broken && !e.rail && e.len > 7 && !chambers.some(c => c.n === e.a || c.n === e.b));
+    for (let i = 0; i < 40 && pendels.length < 4; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e || pendels.some(p => p.edge === e)) continue;
+      const t = e.len * (0.4 + q() * 0.2), c = e.at(t), along = e.horiz ? c.x : c.z; if (Math.hypot(c.x - entry.x, c.z - entry.z) < 12) continue;
+      for (let k = props.length - 1; k >= 0; k--) { const p = props[k]; if (!p.top && !p.wall && Math.abs((e.horiz ? p.x : p.z) - along) < 1.3 && Math.abs((e.horiz ? p.z : p.x) - e.lat) < e.wM / 2 + 0.3) props.splice(k, 1); }
+      for (let k = frames.length - 1; k >= 0; k--) if (Math.abs((e.horiz ? frames[k].x : frames[k].z) - along) < 0.9 && Math.abs((e.horiz ? frames[k].z : frames[k].x) - e.lat) < 1) frames.splice(k, 1);
+      pendels.push({ id: 'pendel' + pendels.length, edge: e, x: c.x, z: c.z, horiz: e.horiz, lat: e.lat, along, w: e.wM, per: 2.2 + q() * 0.8, ph: q() * 6.283, len: 2.5 });
+      lamp(c.x + (e.horiz ? 1.6 : 0), c.z + (e.horiz ? 0 : 1.6), 2.6, false, 0.7); }
+    for (let i = 0; i < 80 && drops.length < 6; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e) continue; const t = 2 + q() * (e.len - 4), c = e.at(t, (q() - 0.5) * 0.8);
+      if (pendels.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 5) || drops.some(d => Math.hypot(d.x - c.x, d.z - c.z) < 10) || Math.hypot(c.x - entry.x, c.z - entry.z) < 10 || !walkAt(c.x, c.z)) continue;
+      drops.push({ id: 'tropf' + drops.length, x: c.x, z: c.z, y: ceilAt(c.x, c.z) - 0.05, s: 0.9 + q() * 0.5 }); }
+  }
   // ---- Stimmung: Lampenfarben und -anzahl, zusätzliche Glut, Schutt und Gerippe (eigener Würfel, die Karte bleibt gleich)
   { const q = makeRng((seed * 48271 + 4049) >>> 0);
     if (VAR.id === 'lava') {
@@ -466,7 +479,7 @@ export function makeLayout2(seed = 49) {
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
     frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
-    chests, bossChest, camps, ambush, fires, critters: [],
+    chests, bossChest, camps, ambush, fires, pendels, drops, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },
     boss: { key: 'waechter', x: arena.x, z: arena.z - 2.5 },

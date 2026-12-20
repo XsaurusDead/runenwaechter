@@ -677,12 +677,14 @@ export function buildWorld2(L, scene, Q = 1) {
     else if (ev.k === 'm2knarren') { const c = covers.get(ev.id); if (!c || c.st) return; c.st = 1; c.t = 0; mineSfx('knarren', vol(c.p.cx, c.p.cz, 16)); }
   }
   function onObj(ev) {
+    if (ev.k === 'tropf') { dropObj(ev); return; }
     if (ev.k === 'portal') portalTarget = 1;
     else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
     else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
     else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
   }
   function reset() {
+    resetDrops();
     portalOpen = portalTarget = 0; for (const q of rocks) group.remove(q.m); rocks.length = 0;
     L.resetHazards();
     for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
@@ -690,6 +692,23 @@ export function buildWorld2(L, scene, Q = 1) {
     for (const f of ventFx) { f.t = -1; f.mesh.visible = false; }
     cartFx.forEach(cartPark); cartLight.intensity = 0;
   }
+
+  // ---- Pendelbeile und lose Tropfsteine (bewegliche Teile; die Uhrzeit bestimmt den Takt, damit alle Geräte dasselbe sehen)
+  const steel = new THREE.MeshLambertMaterial({ color: 0x9aa4ae, emissive: 0x1a1e24 }), edgeMat = new THREE.MeshBasicMaterial({ color: 0xd8e4ee }), beamMat = new THREE.MeshLambertMaterial({ color: 0x4a3420 });
+  const bladeGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.62, 0.05); sh.quadraticCurveTo(0, -0.62, 0.62, 0.05); sh.quadraticCurveTo(0, -0.28, -0.62, 0.05); return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025); })();
+  const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(3.05, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? Math.PI / 2 : 0; group.add(pivot);
+    const swing = new THREE.Group(); pivot.add(swing);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, q.len - 0.35, 6), steel); rod.position.y = -(q.len - 0.35) / 2; swing.add(rod);
+    const blade = new THREE.Mesh(bladeGeo, steel); blade.position.y = -q.len + 0.32; swing.add(blade);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 3, 24, Math.PI * 0.8).rotateZ(Math.PI * 1.1), edgeMat); edge.position.y = -q.len + 0.62; swing.add(edge);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.6, 0.22, 0.24), beamMat); beam.rotation.y = Math.PI / 2; pivot.add(beam);
+    return { q, swing, last: 0 }; });
+  const dropGeo = new THREE.ConeGeometry(0.3, 1.7, 7).rotateX(Math.PI).translate(0, -0.85, 0);
+  const drops = (L.drops || []).map((d) => { const m = new THREE.Mesh(dropGeo, S.rockDyn); m.scale.setScalar(d.s); m.position.set(d.x, d.y, d.z); group.add(m);
+    const crack = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 7).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a221a, transparent: true, opacity: 0.8, depthWrite: false })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
+    return { d, m, st: 0, t: 0, v: 0 }; });
+  const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } };
+  const dropObj = (ev) => { const r = drops[ev.i]; if (!r) return; if (ev.st === 1 && r.st === 0) { r.st = 1; r.t = 0; mineSfx('knarren', vol(r.d.x, r.d.z, 18)); } else if (ev.st === 2) { if (r.st < 2) { r.st = 2; r.v = 0; } } };
 
   let dustAcc = 0, dripT = 0, mistAcc = 0, falling = false;
   return {
@@ -702,6 +721,10 @@ export function buildWorld2(L, scene, Q = 1) {
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
       if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
+      { const nowS = Date.now() / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * 1.0; p.swing.rotation.z = th;
+          if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
+      for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
+        else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.d.s <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
       if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
       if (L.variant === 'zerfall' && fx && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
       glows.material.size = 1.5 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;

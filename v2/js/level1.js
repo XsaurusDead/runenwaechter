@@ -2,6 +2,7 @@
 import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
 import { disposeGroup } from './assets.js';
+import { registerFx } from './view.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -44,7 +45,19 @@ export const script1 = {
       } else if (sim.trial === 2.5 && !sim.enemies.some(e => e.camp === 'schrein' && e.st !== 5)) { sim.trial = 3; sim.io.emit({ t: 'obj', k: 'schrein', st: 2 }); sim.io.emit({ t: 'obj', k: 'unlock', id: L.shrineChest.id }); sim.io.emit({ t: 'ann', l: ['Die Waldgeister sind zufrieden', { t: 'Die Schreintruhe ist entsiegelt', c: '#9aff9a' }], d: 4 }); }
     }
     // Fangeisen: schnappt einmal zu, verletzt und bremst
-    if (L.traps) for (const t of L.traps) { if (t.off) continue; for (const p of sim.alive()) if (Math.hypot(p.head.x - t.x, p.head.z - t.z) < 0.75) { t.off = true; sim.hurtPlayer(p, 14, 'Fangeisen', { slow: 3 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(t.x), z: r2(t.z), r: 0.5 }); sim.io.sendTo(p.id, { t: 'hint', m: 'Ein Fangeisen! Im Wald liegt Eisen im Gras – schau auf den Boden.' }); break; } }
+    if (L.traps) for (const [ti, t] of L.traps.entries()) { if (t.off) continue; for (const p of sim.alive()) if (Math.hypot(p.head.x - t.x, p.head.z - t.z) < 0.75) { t.off = true; sim.hurtPlayer(p, 14, 'Fangeisen', { slow: 3 }); sim.io.emit({ t: 'obj', k: 'fangeisen', i: ti }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(t.x), z: r2(t.z), r: 0.5 }); sim.io.sendTo(p.id, { t: 'hint', m: 'Ein Fangeisen! Im Wald liegt Eisen im Gras – schau auf den Boden.' }); break; } }
+    // Pfeilfalle: Trittplatte im Weg, die Säule daneben schießt kurz danach drei Pfeile quer über den Weg (nach 7 s wieder scharf)
+    for (const [ai, a] of (L.arrows || []).entries()) { if ((a.cd || 0) > sim.time) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - a.x, q.head.z - a.z) < 0.95); if (!p) continue;
+      a.cd = sim.time + 7; sim.io.emit({ t: 'fx', k: 'pfeilplatte', i: ai });
+      const sy = L.heightAt(a.sx, a.sz) + 1.15;   // gezielt wird auf den, der ausgelöst hat (wer schnell weitergeht, weicht aus)
+      for (let k = 0; k < 3; k++) sim.later(0.3 + k * 0.16, () => { const tx = p.head.x + (Math.random() - 0.5) * 0.5, tz = p.head.z + (Math.random() - 0.5) * 0.5, ty = p.head.y - 0.3 + (Math.random() - 0.5) * 0.3, dx = tx - a.sx, dy = ty - sy, dz = tz - a.sz, l = Math.hypot(dx, dy, dz) || 1;
+        sim.shoot('pfeil', a.sx + dx / l * 0.75, sy + dy / l * 0.75, a.sz + dz / l * 0.75, dx / l * 22, dy / l * 22, dz / l * 22, { dmg: 9, life: 1.2, src: 'Pfeilfalle' }); }); }   // vor der Säule starten, sonst stößt der Pfeil an ihr ab
+    // Wespennest: wer zu nahe kommt, scheucht den Schwarm auf
+    for (const [ni, n] of (L.nests || []).entries()) { if (n.off) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - n.x, q.head.z - n.z) < 7); if (!p) continue;
+      n.off = true; sim.io.emit({ t: 'obj', k: 'nest', i: ni }); sim.io.emit({ t: 'ann', l: ['Wespen!'], d: 1.5 });
+      for (const k of sim.scaleMobs(['wasp', 'wasp', 'wasp'])) { const e = sim.spawn(k, n.x + (Math.random() - 0.5) * 1.5, n.z + (Math.random() - 0.5) * 1.5, {}); e.st = 1; e.target = p; e.tgtT = 6; } }
+    // Sumpfloch: zäher Schlamm bremst und zieht etwas Leben
+    if (L.bogs) { L.bogT = (L.bogT || 0) - dt; if (L.bogT <= 0) { L.bogT = 0.7; for (const b of L.bogs) for (const p of sim.alive()) if (Math.hypot(p.head.x - b.x, p.head.z - b.z) < b.r) sim.hurtPlayer(p, 2, 'Sumpf', { slow: 1.2 }); } }
     // Hexenring: wer hineintritt, wirbelt Giftsporen auf (Wolke für 4 Sekunden, danach erholt sich der Ring)
     if (L.spores) for (const s of L.spores) { if ((s.cd || 0) > sim.time) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - s.x, q.head.z - s.z) < s.r); if (!p) continue;
       s.cd = sim.time + 16; s.n = (s.n || 0) + 1; sim.io.emit({ t: 'zn', id: -1000 - Math.round(s.x * 7 + s.z * 13) - s.n * 100000, k: 'wolke', x: r2(s.x), z: r2(s.z), r: 3.2, d: 4 }); sim.io.sendTo(p.id, { t: 'hint', m: 'Giftsporen! Raus aus dem Hexenring.' });
@@ -93,7 +106,7 @@ export const script1 = {
 
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
 export const meta = { id: 1, ambient: 'wiese' };
-export function register() { /* Gegner und Aussehen der Ebene 1 stehen noch direkt in sim.js und view.js */ }
+export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); }   // Gegner und Aussehen der Ebene 1 stehen direkt in sim.js und view.js
 export async function load() { /* Kit und Kreaturen der Ebene 1 lädt main.js schon beim Start (das Schloss nutzt dieselben Möbel) */ }
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
@@ -106,6 +119,6 @@ export function build(scene, Q, seed) {
   // Zurücksetzen für einen neuen Run
   world.dispose = () => disposeGroup(world.group);
   const reset0 = world.reset;
-  world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; for (const t of layout.traps || []) t.off = false; for (const sp of layout.spores || []) sp.cd = 0; reset0?.(); world.setGateOpen(false); };
+  world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; for (const t of layout.traps || []) t.off = false; for (const n of layout.nests || []) n.off = false; for (const a of layout.arrows || []) a.cd = 0; for (const sp of layout.spores || []) sp.cd = 0; reset0?.(); world.setGateOpen(false); };
   return { layout, world };
 }

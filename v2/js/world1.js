@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
+import { sfx } from './audio.js';
 import { FLOOR2 } from './layout1.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -237,6 +238,25 @@ export function buildWorld1(source, scene, Q = 1) {
   const birdMesh = new THREE.InstancedMesh(wing, birdMat, birds.length * 2); birdMesh.frustumCulled = false; birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(birdMesh);
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 
+  // ---- Fallen: Fangeisen (offen, schnappen zu), Trittplatten der Pfeilfallen, Wespennester, Sumpflöcher
+  const trapObjs = (L.traps || []).map((t) => { const y = H(t.x, t.z) + 0.02, o = instantiate('BearTrapOpen'), c = instantiate('BearTrapClosed'); for (const m of [o, c]) { m.position.set(t.x, y, t.z); m.rotation.y = t.rot || 0; m.scale.setScalar(1.35); group.add(m); } c.visible = false; return { o, c }; });
+  const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab);
+    const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); rune.position.y = 0.105; g.add(rune); group.add(g);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.27, sy, a.sz + dz / l * 0.27); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
+    return { g, slab, t: -1 }; });
+  const nestMat = new THREE.MeshLambertMaterial({ vertexColors: true }), nests = (L.nests || []).map((n) => { const geo = new THREE.SphereGeometry(0.34, 10, 10).scale(1, 1.45, 1), P = geo.attributes.position, col = [];
+      for (let i = 0; i < P.count; i++) { const k = 0.5 + 0.5 * Math.sin(P.getY(i) * 26); col.push(0.42 + 0.28 * k, 0.3 + 0.2 * k, 0.12 + 0.06 * k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const g = new THREE.Group(), y0 = H(n.x, n.z) + n.y; g.position.set(n.x, y0, n.z); const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), lam(0x3a2a18)); rope.position.y = 0.75; g.add(rope); group.add(g); return { g, y0, n, st: 0, v: 0 }; });
+  const bogMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -2,
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float t; varying vec2 vU; void main(){ float d = length(vU) * 2.0; float w = sin(vU.x * 31.0 + t * 0.7) * sin(vU.y * 27.0 - t * 0.5);
+      vec3 c = mix(vec3(0.16, 0.12, 0.07), vec3(0.26, 0.22, 0.12), 0.5 + 0.5 * w); float bub = 0.0; for (int i = 0; i < 4; i++) { float fi = float(i); vec2 b = vec2(sin(fi * 2.3 + floor(t * 0.5 + fi * 0.37) * 1.7), cos(fi * 1.7 + floor(t * 0.5 + fi * 0.37) * 2.1)) * 0.3; float ph = fract(t * 0.5 + fi * 0.37); bub += smoothstep(0.05, 0.0, abs(length(vU - b) - ph * 0.08)) * (1.0 - ph); }
+      c += vec3(0.4, 0.35, 0.2) * bub; gl_FragColor = vec4(c, smoothstep(1.0, 0.8, d) * 0.92); }` });
+  for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
+  const resetTraps = () => { for (const t of trapObjs) { t.o.visible = true; t.c.visible = false; } for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
   const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
   const gateY = gate.position.y;
@@ -245,12 +265,16 @@ export function buildWorld1(source, scene, Q = 1) {
     group, chunks, ground, foliage: MD.fol,
     setGateOpen(v) { gateTarget = v ? 1 : 0; },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
-    onObj(ev) { if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
-    reset() { gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
+    trapFx(ev) { const p = plates[ev.i]; if (p) { p.t = 0; sfx('locked'); } },
+    onObj(ev) { if (ev.k === 'fangeisen') { const t = trapObjs[ev.i]; if (t) { t.o.visible = false; t.c.visible = true; } return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
+    reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
       updateChunks(chunks, camPos);
       WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; waterMat.uniforms.t.value = t;
       mood.update(dt, t, camPos, fx);
+      bogMat.uniforms.t.value = t;
+      for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
+      for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.n.x, n.n.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.n.x, gy, n.n.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
       sky.position.copy(camPos).setY(0);
       for (let i = 0; i < birds.length; i++) { const o = birds[i], a = t * o.sp + o.ph, fl = Math.sin(t * 7 + o.ph * 9) * 0.7;
         bB.makeRotationY(-a).multiply(bS).setPosition(o.cx + Math.cos(a) * o.rad, o.hgt + Math.sin(a * 3) * 1.5, o.cz + Math.sin(a) * o.rad);

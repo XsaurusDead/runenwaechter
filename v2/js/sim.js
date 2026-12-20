@@ -20,6 +20,7 @@ export const PROJ = {
   dorn: { r: 0.1 }, phoenix: { r: 0.16 }, speer: { r: 0.2 }, kugel: { r: 0.3 }, klinge: { r: 0.9 }, kaefer: { r: 0.1 },
   // eigene Geschosse für Zauber, die sich vorher eines teilten (gleiche Flugbahn, anderes Aussehen)
   stern: { r: 0.1 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
+  pfeil: { r: 0.07, enemy: true },   // Pfeilfallen (Ebene 1)
 };
 export const PROJ_KEYS = Object.keys(PROJ);
 export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana'];

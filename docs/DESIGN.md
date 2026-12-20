@@ -661,3 +661,20 @@ Stabständer, Lesepult, Trophäenwand); im Abenteuer Armschiene, Zauberliste, Sc
 Bossleisten, Trefferzahlen, Wegweiser. Die großen Tafeln rechnen weiter mit 1024 × 768 Einheiten und zeichnen mit
 1536 × 1152 Pixeln (`window.RUNEN_UI_SCALE` ändert das). Einzelheiten: `docs/STERNENSIEGEL.md`.
 Die 380 PNG-Exporte und die Vorschau-Galerie des Pakets lädt das Spiel nicht; sie liegen nicht im Repository.
+
+## 10v. Stimmungen (Kartenvarianten) und neue Fallen
+
+**Varianten** (`v2/js/variant.js`): Der Seed wählt je Run eine Stimmung, für alle Spieler gleich; Testschalter `?var=`.
+- Ebene 1 (`mood1.js`): **Sommertag**, **Mondnacht** (Sternenhimmel wie im Schloss, Kerzen an Türen, Wegen, Türmen und
+  Steinkreis, Leuchtpilze, selbstleuchtende Lichtpfützen auf dem Boden, ein Vorrat von Punktlichtern wandert zu den Lichtquellen
+  nahe beim Spieler, Glühwürmchen), **Herbstabend** (Sonnenuntergangshimmel, Herbstlaub über den gemeinsamen Laub-Shader
+  `FOLIAGE` in `assets.js`, fallende Blätter), **Gewitter** (ziehende Wolken, Regen als Striche im Shader, Blitze mit Donner,
+  stärkerer Wind).
+- Ebene 2 (`layout2.js`/`world2.js`): **Alte Förderstrecke** (bisher), **Glutschacht** (glühende Lampen, Lava in den
+  Schluchten, Glutadern, Funkenflug), **Verfallene Stollen** (Ausbau überall wie im alten Teil, ausgefallene und flackernde
+  Lampen, Staub), **Nebelgrube** (dichter heller Nebel, weniger Lampen, Schwaden über der Sohle).
+
+**Neue Fallen** – Ebene 1: Fangeisen liegen jetzt offen und schnappen sichtbar zu; **Pfeilfallen** (Trittplatte im Weg, Säule
+mit Schießscharte schießt drei Pfeile auf den Auslöser, nach 7 s wieder scharf); **Wespennester** (fallen herunter, der Schwarm
+greift an); **Sumpflöcher** am Teich (bremsen, ziehen etwas Leben). Ebene 2: **Pendelbeile** quer durch Strecken (Takt nach der
+Uhr, damit alle Geräte dasselbe sehen); **lose Tropfsteine** (knacken, rieseln, stürzen herab). Gegner trifft es genauso.

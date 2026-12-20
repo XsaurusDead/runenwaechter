@@ -512,10 +512,22 @@ export function makeLayout1(seed = 1337) {
     // ---- Fallen: Fangeisen im Wald, an den Lagern der Jäger und Holzfäller und neben den Hinterhalten (verletzen und bremsen, einmalig),
     // dazu Giftsporen in den Hexenringen (wer hineintritt, wirbelt eine Wolke auf). Ausgelöst vom Spielleiter in level1.js.
     L.traps = []; L.spores = L.sets.filter(s => s.k === 'hexen').map(s => ({ x: s.x, z: s.z, r: 2.4 }));
-    const trap = (x, z) => { if (L.pathDist(x, z) < 1.6 || !free(x, z, 1) || !clear(x, z, 0.5) || L.traps.some(t => Math.hypot(t.x - x, t.z - z) < 6) || dist({ x, z }, L.start) < 30) return false; S('BearTrapClosed', x, z, qr(0, 6.283), 1.35, 0.02); L.traps.push({ x, z }); return true; };
+    const trap = (x, z) => { if (L.pathDist(x, z) < 1.6 || !free(x, z, 1) || !clear(x, z, 0.5) || L.traps.some(t => Math.hypot(t.x - x, t.z - z) < 6) || dist({ x, z }, L.start) < 30) return false; L.traps.push({ x, z, rot: qr(0, 6.283) }); return true; };   // Modell (offen/zu) stellt world1 dynamisch auf
     for (const st of L.sets) if (st.k === 'lager' || st.k === 'holz') for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = st.r + qr(1.5, 4); if (trap(st.x + Math.cos(a) * d, st.z + Math.sin(a) * d)) break; }
     for (const am of L.ambush) for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = qr(2.4, 5); if (trap(am.x + Math.cos(a) * d, am.z + Math.sin(a) * d)) break; }
     for (let i = 0, n = 0; i < 400 && n < 7; i++) { const p = pol(qr(0, 6.283), qr(22, 96)); if (forest(p.x, p.z) > 0.45 && trap(p.x, p.z)) n++; }
+    // Pfeilfallen: eine Trittplatte mitten im Weg, daneben eine Säule mit Schießscharte; wer auf die Platte tritt, bekommt drei Pfeile
+    L.arrows = [];
+    { const cand = []; L.paths.forEach(p => { for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 4; t < len - 4; t += 7) cand.push({ x: ax + (bx - ax) * t / len, z: az + (bz - az) * t / len, ux: (bx - ax) / len, uz: (bz - az) / len }); } });
+      for (let i = 0; i < 300 && L.arrows.length < 5; i++) { const c = cand[Math.floor(q() * cand.length)]; if (!c || dist(c, L.start) < 35 || sites.some(s => dist(s, c) < 14) || L.arrows.some(a => dist(a, c) < 30) || (L.ambush || []).some(a => dist(a, c) < 12)) continue;
+        const sd = q() < 0.5 ? -1 : 1, px = c.x - c.uz * 3.6 * sd, pz = c.z + c.ux * 3.6 * sd; if (!clear(px, pz, 0.6)) continue;
+        S('ColumnRoundShort', px, pz, qr(0, 6), 1, -0.1, 0.42); L.arrows.push({ id: 'pf' + L.arrows.length, x: c.x, z: c.z, rot: Math.atan2(c.ux, c.uz), sx: px, sz: pz }); } }
+    // Wespennester: hängen am Waldrand über dem Weg; wer nahe kommt, scheucht den Schwarm auf (einmalig)
+    L.nests = [];
+    for (let i = 0; i < 400 && L.nests.length < 4; i++) { const t = L.trees[Math.floor(q() * L.trees.length)]; if (!t || Math.hypot(t.x, t.z) > R1 - 8 || L.pathDist(t.x, t.z) > 9 || L.pathDist(t.x, t.z) < 2.5 || dist(t, L.start) < 40 || L.nests.some(n => dist(n, t) < 35) || /Pine|Dead/.test(t.n)) continue;
+      L.nests.push({ id: 'nest' + L.nests.length, x: t.x + 0.9, z: t.z + 0.4, y: 3.2 + q() * 0.8, tree: t }); }
+    // Sumpflöcher am Teich: zäher Schlamm bremst und zieht ein wenig Leben
+    L.bogs = []; if (L.pond) for (let i = 0; i < 40 && L.bogs.length < 3; i++) { const a = qr(0, 6.283), d = L.pond.r + qr(1.8, 3.4), x = L.pond.x + Math.cos(a) * d, z = L.pond.z + Math.sin(a) * d; if (L.pathDist(x, z) < 2 || L.bogs.some(b => dist(b, { x, z }) < 5)) continue; L.bogs.push({ x, z, r: 1.6 + q() * 0.6 }); }
   }
   // ---- Eingänge frei halten: vor jeder Haustür und jeder Turmtür bleibt eine Gasse (3,2 m breit, 5 m tief) ohne Dinge und ohne Kollision
   { const gates = [...L.houses.map(h => ({ o: h, dx: h.type === 'C' ? 1 : 0, z0: h.l / 2 - 0.3, z1: h.l / 2 + 5 })), ...L.towers.map(T => ({ o: T, dx: 1, z0: 1.7, z1: 6.5 }))];
