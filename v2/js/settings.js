@@ -8,7 +8,7 @@ import { sfxVolume, ambientVolume, sfx } from './audio.js';
 const KEY = 'runenwaechter2.einstellungen';
 // rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
 import { VOX, saveVoice, setMic, listMics } from './voice.js';
-export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false };
+export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false, post: 'voll', ton: 'film', hell: 1, sonne: true, blitz: true };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
 
@@ -33,7 +33,7 @@ export function makeSettings(ctx) {
   board.set((ui) => {
     const { W, H } = ui;
     ui.frame('Einstellungen', ctx.vr() ? 'Y schließt · mit dem Stab zeigen, Abzug drücken' : 'O oder Esc schließt');
-    ui.tabs(['Ton', 'Stimmen', 'Grafik', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
+    ui.tabs(['Ton', 'Stimmen', 'Grafik', 'Effekte', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
     const y0 = 196;
     if (S.tab === 1) {   // Sprachchat: an/aus, Mikrofon wählen (mit Pegel), alle Stimmen, jede Stimme einzeln
       const vo = ctx.voices ? ctx.voices() : { mic: false, list: [], mics: [] }, vset = (fn) => (v) => { fn(v); saveVoice(); sfx('click'); board.invalidate(); };
@@ -67,6 +67,13 @@ export function makeSettings(ctx) {
       choice(ui, y0 + 288, 'Bildrate anzeigen', 'zeigt hier, wie flüssig das Spiel läuft', [[true, 'an'], [false, 'aus']], SET.fps, (v) => set('fps', v), { w: 120 });
       if (SET.fps) { const st = ctx.stats(); ui.text(`${st.fps} Bilder/s   ·   ${st.calls} Zeichenaufrufe   ·   ${Math.round(st.tris / 1000)} Tsd. Dreiecke`, W / 2, y0 + 404, { size: 27, bold: true, align: 'center', color: st.fps >= 70 ? '#9aff9a' : st.fps >= 55 ? '#ffe2a0' : '#ff9a7a' });
         ui.text('Ruckelt es? Erst „Schärfe am Bildrand: schnell“, dann Qualität „mittel“.', W / 2, y0 + 442, { size: 21, align: 'center', color: '#a89cb8' }); }
+    } else if (S.tab === 3) {   // Bildeffekte: im Browser echte Nachbearbeitung, in VR leichte Varianten (siehe post.js)
+      const vr = ctx.vr();
+      choice(ui, y0, 'Nachbearbeitung', vr ? 'nur im Browser – in VR zu teuer, dort wirken Farbstil und MSAA' : 'Leuchten, Linsenreflexe, Farbgebung, Kantenglättung', [['aus', 'aus'], ['leicht', 'leicht'], ['voll', 'voll']], SET.post, (v) => set('post', v), { w: 130 });
+      choice(ui, y0 + 96, 'Farbstil', 'Tonwertkurve (wirkt auch in VR)', [['film', 'Film'], ['weich', 'Weich'], ['natur', 'Natürlich']], SET.ton, (v) => set('ton', v), { w: 150 });
+      choice(ui, y0 + 192, 'Helligkeit', 'Belichtung des Bildes', [[0.85, 'dunkler'], [1, 'normal'], [1.18, 'heller']], SET.hell, (v) => set('hell', v), { w: 140 });
+      choice(ui, y0 + 288, 'Sonnenblendung', 'Linsenreflexe am Tag (Browser) bzw. Lichthof (VR)', [[true, 'an'], [false, 'aus']], SET.sonne, (v) => set('sonne', v), { w: 120 });
+      choice(ui, y0 + 384, 'Blitze', 'helle Blitze beim Gewitter (aus bei Lichtempfindlichkeit)', [[true, 'an'], [false, 'gedämpft']], SET.blitz, (v) => set('blitz', v), { w: 140 });
     } else {
       if (ctx.vr()) {
       choice(ui, y0, 'Drehen', 'rechter Stick: in Schritten oder weich', [[30, '30°'], [45, '45°'], [90, '90°'], [0, 'weich']], SET.drehen, (v) => set('drehen', v), { w: 118 });

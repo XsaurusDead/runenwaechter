@@ -685,3 +685,12 @@ Man startet jetzt in einem **Spawnraum** südlich der Halle (Ankunftsportal an d
 und läuft durch **verwinkelte Gänge** (drei Knicke, Fackeln an den Wänden, zwei kleine Gegnergruppen) bis auf den Vorsprung in
 der Lavahalle. Die Gänge sind Teil der begehbaren Fläche (`layout3.js`: `room`, `gang`, `CHW`), Wände und Decke entstehen aus
 Felsblöcken am Rand der begehbaren Zellen; die Hallenwand hat an der Mündung einen Durchbruch, Felsnasen rahmen ihn.
+
+## 10x. Bildeffekte (Einstellungen → Effekte)
+
+`v2/js/post.js`. **Browser:** Das Bild wird wie gewohnt gezeichnet (mit dem MSAA des Browsers), dann als Textur durch eine
+Effektkette geschickt: **Leuchten** (Bloom), **Linsenreflexe** der Sonne (Halo, Strahlen, Geisterbilder, Ring – nur wenn die
+Sonne im Bild ist), **Farbgebung** (Kontrast, Sättigung, Vignette, feines Filmkorn) und zusätzliche **Kantenglättung**
+(„voll“: SMAA, „leicht“: FXAA). **VR (Quest 3):** keine Vollbild-Durchgänge (kosten in Stereo doppelt und heben das MSAA der
+Brille auf); dort wirken **Farbstil** (Tonwertkurve Film/ACES, Weich/AgX, Natürlich/Neutral), **Helligkeit**, das 4× MSAA
+der Brille und Foveated Rendering. Dazu: Sonnenblendung an/aus und gedämpfte Blitze beim Gewitter (Lichtempfindlichkeit).

@@ -22,6 +22,7 @@ import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { makeHoloMap } from './holomap.js';
+import { makePost, TONE } from './post.js';
 import { FOLIAGE } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
@@ -62,7 +63,8 @@ try { quality = localStorage.getItem('runenwaechter2.grafik') || (/OculusBrowser
 if (!(quality in QUALITY)) quality = 'hoch';
 let Q = QUALITY[quality];
 // Schärfe am Bildrand wirkt sofort, die Auflösung beim nächsten Start in VR (beides im Einstellungsmenü)
-const applyGraphics = () => { renderer.xr.setFoveation(SET.rand); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
+const post = makePost(renderer, scene, camera);
+const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SET.ton] ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * SET.hell; globalThis.RW_FLASH = SET.blitz ? 1 : 0.35; renderer.xr.setFoveation(SET.rand); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
 applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Gebaut wird beim ersten Betreten; Ebene 1 sofort (Hintergrund des Startmenüs).
 const WORLDS = {}, levelLoads = {};
@@ -601,7 +603,7 @@ renderer.setAnimationLoop(() => {
   if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
     voiceUpdate(h ? { x: h.x, z: h.z, yaw: rig.headYaw() } : null, list.filter(p => p[9] !== -1).map(p => ({ slot: p[0], x: p[1], z: p[3], near: p[9] === ph && (ph !== 1 || p[10] === (G.level?.id || 0)) }))); }
   { const cl = rig.mode === 'desk' && !rig.noLock && rig.canLock(); if (cl !== lockHint) { lockHint = cl; document.body.classList.toggle('canlock', cl); } }
-  if (!TEST.skip || TEST.n++ % TEST.skip === 0) renderer.render(scene, camera);
+  if (!TEST.skip || TEST.n++ % TEST.skip === 0) { if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : G.state === 'menu' ? WORLDS[1]?.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
 });
 
 function update(dt) {
@@ -813,4 +815,4 @@ applyEquip(); refreshMenu();
 $('loading').hidden = true; $('menu').hidden = false;
 
 // Für automatische Tests
-window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, settings, STATS, toggleSettings, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

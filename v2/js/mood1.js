@@ -131,7 +131,7 @@ export function buildMood1(L, prep, ctx) {
       if (sky?.group) sky.group.position.set(camPos.x, 0, camPos.z); else if (sky?.mesh) { sky.mesh.position.set(camPos.x, 0, camPos.z); }
       if (v === 'herbst') sky.update(t);
       if (v === 'gewitter') {
-        sky.update(t, flash); rain.mat.uniforms.t.value = t; rain.mat.uniforms.cam.value.copy(camPos); rain.mat.uniforms.flash.value = flash;
+        sky.update(t, flash * (globalThis.RW_FLASH ?? 1)); rain.mat.uniforms.t.value = t; rain.mat.uniforms.cam.value.copy(camPos); rain.mat.uniforms.flash.value = flash;
         nextBolt -= dt;
         if (nextBolt <= 0) { nextBolt = 6 + Math.random() * 10; flash = 1; boltT = 0.32;
           const a = Math.random() * 6.283, d = 45 + Math.random() * 110, gx = camPos.x + Math.cos(a) * d, gz = camPos.z + Math.sin(a) * d, pts = []; let x = gx + (Math.random() - 0.5) * 30, z = gz + (Math.random() - 0.5) * 30;
@@ -139,8 +139,8 @@ export function buildMood1(L, prep, ctx) {
           bolt.geometry.dispose(); bolt.geometry = new THREE.BufferGeometry().setFromPoints(pts); bolt.material.opacity = 1;
           thunder.push({ k: d / 120 + 0.25 }); }
         if (boltT > 0) { boltT -= dt; if (boltT < 0.2 && boltT > 0.12) flash = Math.max(flash, 0.7); bolt.material.opacity = Math.max(0, boltT / 0.32) * (0.6 + Math.random() * 0.4); }
-        flash = Math.max(0, flash - dt * 4.5);
-        ctx.hemi.intensity = baseHemi + flash * 3.2; ctx.sun.intensity = baseSun + flash * 2.5;
+        flash = Math.max(0, flash - dt * 4.5); const fl = flash * (globalThis.RW_FLASH ?? 1);
+        ctx.hemi.intensity = baseHemi + fl * 3.2; ctx.sun.intensity = baseSun + fl * 2.5;
         for (const th of thunder) { th.k -= dt; if (th.k <= 0) sfx('lightning'); } thunder = thunder.filter(th => th.k > 0);
         if (fx && Math.random() < dt * 9) { const a = Math.random() * 6.283, d = 1 + Math.random() * 9; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.05; fx.emit(tmp, 2, 0xc8d4e4, { speed: 0.9, life: 0.25, gravity: 6, spread: 1, dir: V(0, 1, 0) }); }   // Spritzer auf dem Boden
       }

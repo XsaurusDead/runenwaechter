@@ -263,6 +263,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const tmp = new THREE.Vector3();
   return {
     group, chunks, ground, foliage: MD.fol,
+    sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
     setGateOpen(v) { gateTarget = v ? 1 : 0; },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
     trapFx(ev) { const p = plates[ev.i]; if (p) { p.t = 0; sfx('locked'); } },
