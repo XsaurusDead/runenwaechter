@@ -397,6 +397,21 @@ Seelenernte (kreisende Sense, aufsteigende Seelen).
 **Flächen:** Heilquell, Giftwolke, Blizzard, Dornenranken, Zeitblase, Flammenwand und Brandflächen haben je eigene
 Partikel; der Runenturm glüht orange, das Arkane Geschütz leuchtet violett. Explosionen sehen je Element anders aus.
 
+## 10f. Stand: Tränke teilen, Manatränke, Regeneration, leichtere Basiszauber, bewegte Figuren
+
+- **Tränke weitergeben:** In VR einen Trank vom Gürtel greifen und mit ausgestrecktem Arm loslassen (Browser: G für
+  Heiltrank, B für Manatrank). Er fällt zu Boden; wer ihn ablegt, hebt ihn 4 s lang nicht selbst wieder auf.
+- **Manatränke** (blau, bis zu 3): geben 60 Mana über 2 s. Gegner lassen mit je 7 % einen Heil- oder Manatrank fallen,
+  Truhen enthalten zu 35 % einen Manatrank. Am Gürtel hängen Heiltränke auf der einen, Manatränke auf der anderen Seite.
+- **Grundregeneration:** 1,2 Leben pro Sekunde, sobald man 5 s lang nicht getroffen wurde.
+- **Zauber-Angebot:** Nimmt ein Spieler die Rolle, schließt sich das Fenster bei allen anderen mit einem Hinweis.
+- **Basiszauber leichter:** Für die zwei eigenen Zauber des Magiers genügt eine ungenauere Rune (Schwelle 0,66 statt
+  0,80) und ein kürzeres Innehalten (0,07 s). Kurzes Antippen des Abzugs ohne Zeichnen wirkt sofort den ersten
+  Basiszauber. Gefundene Zauber verlangen weiter eine saubere Rune.
+- **Bewegte Figuren:** Mitspieler sehen Kopfdrehung und -neigung sowie beide Arme (VR: echte Handpositionen, per
+  Zwei-Knochen-Lösung auf die Figur übertragen; Browser: der Stabarm zeigt zum Ziel). Der Körper dreht erst nach, wenn
+  der Kopf weit zur Seite schaut oder man läuft.
+
 ## 11. Stand von Phase 3 (Vorschau)
 
 **Ebenen als Module.** Jede Ebene liegt in einem eigenen Modul (`v2/js/level1.js` bis `level3.js`, Form in

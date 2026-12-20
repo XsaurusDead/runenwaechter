@@ -243,7 +243,8 @@ export class View {
   createPick(kind, q, spell) {
     const mesh = new THREE.Group();
     let col = 0xffffff;
-    if (kind === 'trank') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0xff4a5a; mesh.add(glow(col, 0.7, 0.8)); }
+    if (kind === 'mana') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.traverse(o => { if (o.isMesh && /Inhalt/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(0x3a7cff); o.material.emissive?.set(0x10224a); } }); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0x4a8cff; mesh.add(glow(col, 0.7, 0.8)); }
+    else if (kind === 'trank') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0xff4a5a; mesh.add(glow(col, 0.7, 0.8)); }
     else if (kind === 'rolle') { const r = instantiate('Zauberrolle'); r.scale.setScalar(1.3); mesh.add(r); col = RARITY[q].color; const g = glow(col, 1.3, 0.9); mesh.add(g); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 3.2, 6, 1, true).translate(0, 1.6, 0), basic(col, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mesh.add(beam); }
     else if (kind === 'schluessel') { const k = instantiate('KeyGold'); k.scale.setScalar(7); k.rotation.x = Math.PI / 2; mesh.add(k); col = 0xffd040; mesh.add(glow(col, 1.8)); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.3, 14, 6, 1, true).translate(0, 7, 0), basic(col, { transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); mesh.add(beam); }
     else if (kind === 'seele') { col = 0xb8ffd8; mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 1), basic(0xffffff))); mesh.add(glow(col, 0.9, 0.9)); }

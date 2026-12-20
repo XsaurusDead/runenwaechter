@@ -44,7 +44,7 @@ export function drawSpellList(g, W, H, s) {
   g.textBaseline = 'middle'; g.textAlign = 'left';
   g.font = `700 40px ${FONT}`; g.fillStyle = '#ffe2a0'; g.fillText('Zauber', 34, 48);
   g.font = `600 24px ${BODY}`; g.fillStyle = '#d8cce8'; g.textAlign = 'right';
-  g.fillText(`Tränke ${s.potions}/3   ·   Münzen ${s.coins}   ·   ${s.key ? 'Schlüssel: ja' : 'Schlüssel: nein'}`, W - 34, 50);
+  g.fillText(`Heil ${s.potions}/3   ·   Mana ${s.mana ?? 0}/3   ·   Münzen ${s.coins}   ·   ${s.key ? 'Schlüssel: ja' : 'Schlüssel: nein'}`, W - 34, 50);
   g.textAlign = 'left';
   const rowH = (H - 150) / 6;
   s.entries.forEach((e, i) => {

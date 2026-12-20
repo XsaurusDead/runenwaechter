@@ -22,7 +22,7 @@ export const PROJ = {
   stern: { r: 0.1 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
 };
 export const PROJ_KEYS = Object.keys(PROJ);
-export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele'];
+export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana'];
 // Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
 // deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
 export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs)) { if (!ENEMIES[k]) ENEMY_KEYS.push(k); ENEMIES[k] = d; } }
@@ -155,7 +155,7 @@ export class Sim {
       if (this.fogR > 0) for (const p of this.players()) this.io.sendTo(p.id, { t: 'st', k: 'nebel' });
       this.S.onBossDead?.(this, e, y);
       for (const o2 of this.enemies) if (o2 !== e && o2.st !== 5 && o2.camp === 'boss') this.damage(o2, 9999, null);
-    } else if (e.def.ai !== 'critter' && this.rng() < 0.07) this.spawnPickup('trank', e.x, y, e.z, {});
+    } else if (e.def.ai !== 'critter') { const q = this.rng(); if (q < 0.07) this.spawnPickup('trank', e.x, y, e.z, {}); else if (q < 0.14) this.spawnPickup('mana', e.x, y, e.z, {}); }   // Gegner lassen Heil- und Manatränke fallen
   }
   curse(e, k, dur, jump, by, sid) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; e.curseS = sid || e.curseS; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z), s: e.curseS }); }
 
@@ -363,6 +363,7 @@ export class Sim {
     this.spawnPickup('muenzen', c.x, y, c.z, { v: Math.round((base + bonus) * this.diff.coins), dir });
     if (scroll) this.spawnPickup('rolle', c.x, y, c.z, { ...scroll, dir });
     if (boss || this.rng() < 0.5) this.spawnPickup('trank', c.x, y, c.z, { dir });
+    if (boss || this.rng() < 0.35) this.spawnPickup('mana', c.x, y, c.z, { dir });
   }
 
   updatePickups(dt) {
@@ -377,13 +378,15 @@ export class Sim {
       }
       if (p.age < 0.7) continue;
       for (const pl of players) {
+        if (p.no === pl.id && p.age < 4) continue;                      // wer einen Trank ablegt, hebt ihn nicht gleich wieder auf
         const d = Math.hypot(pl.head.x - p.x, pl.head.z - p.z);
         // Münzen, Schlüssel und Tränke (wenn Platz ist) fliegen von selbst heran
-        if (d < (p.kind === 'seele' ? 5 : 3.2) && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || p.kind === 'seele' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
+        if (d < (p.kind === 'seele' ? 5 : 3.2) && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || p.kind === 'seele' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS) || (p.kind === 'mana' && (pl.manaPotions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
         if (p.kind === 'seele' && d < 1.5) { p.dead = true; this.io.sendTo(pl.id, { t: 'heal', a: p.v }); this.io.emit({ t: 'pk', k: 'seele', by: pl.id }); }
         else if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }
         else if (p.kind === 'schluessel' && d < 1.5) { p.dead = true; this.hasKey = true; this.io.emit({ t: 'pk', k: 'schluessel', by: pl.id }); this.io.emit({ t: 'ann', l: ['Schlüssel erhalten!', { t: this.L.keyHint || '', c: '#ffe2a0' }], d: 5 }); }
         else if (p.kind === 'trank' && d < 1.2 && (pl.potions || 0) < MAX_POTIONS) { p.dead = true; pl.potions = (pl.potions || 0) + 1; this.io.emit({ t: 'pk', k: 'trank', by: pl.id }); }
+        else if (p.kind === 'mana' && d < 1.2 && (pl.manaPotions || 0) < MAX_POTIONS) { p.dead = true; pl.manaPotions = (pl.manaPotions || 0) + 1; this.io.emit({ t: 'pk', k: 'mana', by: pl.id }); }
         else if (p.kind === 'rolle' && d < 1.25 && !this.offer[pl.id] && (this.offer[pl.id + p.id] || 0) < this.time) { this.offer[pl.id] = p.id; this.io.sendTo(pl.id, { t: 'offer', id: p.id, s: p.s, q: p.q }); }
         if (p.dead) break;
       }
@@ -391,12 +394,20 @@ export class Sim {
     this.pickups = this.pickups.filter(p => !p.dead && !(p.kind === 'seele' && p.age > 20));
   }
 
+  // Ein Spieler legt einen Trank ab, damit ein Mitspieler ihn nehmen kann
+  onDrop(pid, msg) {
+    if (msg.k !== 'trank' && msg.k !== 'mana') return;
+    const x = +msg.x || 0, z = +msg.z || 0; if (!isFinite(x) || !isFinite(z)) return;
+    this.spawnPickup(msg.k, x, (+msg.y || 1) , z, { dir: +msg.a || 0 }); const p = this.pickups[this.pickups.length - 1]; p.no = pid; p.vx *= 0.8; p.vz *= 0.8; p.vy = 2.2;
+  }
+
   // Antwort eines Spielers auf ein Zauber-Angebot
   onOffer(pid, msg) {
     const id = this.offer[pid]; this.offer[pid] = null;
     const p = this.pickups.find(q => q.id === msg.id);
     if (!p || id !== msg.id) return;
-    if (msg.take) { p.dead = true; this.pickups = this.pickups.filter(q => !q.dead); this.io.emit({ t: 'pk', k: 'rolle', by: pid, s: p.s, q: p.q, slot: msg.slot }); }
+    if (msg.take) { p.dead = true; this.pickups = this.pickups.filter(q => !q.dead); for (const k of Object.keys(this.offer)) if (this.offer[k] === p.id) this.offer[k] = null;   // das Angebot der anderen erlischt
+      this.io.emit({ t: 'pk', k: 'rolle', by: pid, s: p.s, q: p.q, slot: msg.slot, id: p.id }); }
     else this.offer[pid + p.id] = this.time + 5;
   }
 

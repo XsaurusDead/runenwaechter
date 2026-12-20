@@ -13,6 +13,8 @@ export function loadMage(file) {
   return cache.get(file);
 }
 
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), Q5 = new THREE.Quaternion(), Q6 = new THREE.Quaternion(), E1 = new THREE.Euler();
+const P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), P3 = new THREE.Vector3(), P4 = new THREE.Vector3();
 // Eine Figur, die ihren Skin wechseln kann. Bis das Modell geladen ist, bleibt die Gruppe leer (oder zeigt den alten Skin).
 export class MageFigure {
   constructor(scale = 0.88) { this.root = new THREE.Group(); this.scale = scale; this.file = null; this.model = null; this.mixer = null; this.actions = {}; this.cur = null; this.attackT = 0; }
@@ -34,6 +36,33 @@ export class MageFigure {
     a.play(); this.cur = a;
   }
   attack() { this.attackT = 0.85; this.play('Attack', true); }
+  // Kopf und Arme folgen den echten Bewegungen des Spielers (nach update() aufrufen, überschreibt dort die Animation).
+  // yawRel/pitch: Kopfdrehung gegenüber dem Körper und Neigung (Radiant, hoch = positiv) · head: Kopf des Spielers (Welt)
+  // right/left: Hände des Spielers (Welt) oder null · bodyYaw: Blickrichtung des Körpers
+  limbs({ yawRel = 0, pitch = 0, head, right = null, left = null, bodyYaw = 0 }) {
+    if (!this.model) return;
+    if (this.bonesOf !== this.model) { this.bonesOf = this.model; this.bones = {}; this.model.traverse(o => { if (o.isBone) this.bones[o.name] = o; }); }
+    const B = this.bones; this.root.updateMatrixWorld(true);
+    const rootQ = this.root.getWorldQuaternion(Q1);
+    const turn = (bone, wq) => { const cur = bone.getWorldQuaternion(Q2), par = bone.parent.getWorldQuaternion(Q3).invert(); bone.quaternion.copy(par.multiply(Q4.copy(wq).multiply(cur))); bone.updateMatrixWorld(true); };
+    const aim = (bone, child, dir) => { const a = bone.getWorldPosition(P1), c = child.getWorldPosition(P2).sub(a); if (c.lengthSq() < 1e-8 || dir.lengthSq() < 1e-8) return; turn(bone, Q5.setFromUnitVectors(c.normalize(), P3.copy(dir).normalize())); };
+    // Arme: Schulter -> Ellbogen -> Hand per Zwei-Knochen-Lösung; die echte Armhaltung wird auf die kurzen Arme der Figur übertragen
+    const arm = (A, E, tip, hand, side) => {
+      if (!A || !E || !hand || !head) return;
+      const S = A.getWorldPosition(new THREE.Vector3()), l1 = E.getWorldPosition(P2).distanceTo(S), l2 = tip ? Math.max(l1 * 0.6, tip.getWorldPosition(P3).distanceTo(E.getWorldPosition(P2))) : l1;
+      const sh = P4.set(head.x - Math.cos(bodyYaw) * 0.17 * side, head.y - 0.22, head.z + Math.sin(bodyYaw) * 0.17 * side);   // geschätzte echte Schulter
+      const dir = new THREE.Vector3(hand.x - sh.x, hand.y - sh.y, hand.z - sh.z), reach = Math.max(0.3, Math.min(1, dir.length() / 0.6));
+      if (dir.lengthSq() < 1e-6) return; dir.normalize();
+      const d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, (l1 + l2) * reach)), a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      const pole = new THREE.Vector3(Math.cos(bodyYaw) * -0.35 * side, -1, Math.sin(bodyYaw) * 0.35 * side); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, -1); pole.normalize();
+      const T = S.clone().addScaledVector(dir, d), El = S.clone().addScaledVector(dir, a).addScaledVector(pole, h);
+      aim(A, E, El.clone().sub(S)); if (tip) aim(E, tip, T.sub(E.getWorldPosition(P2)));
+    };
+    if (!(this.attackT > 0 && !left)) arm(B['Arm-1'], B['Elbow-1'], B.Staff, right, 1);   // Stabhand (rechts); Browser-Spieler behalten ihre Zauber-Animation
+    arm(B.Arm1, B.Elbow1, B.Spell, left, -1);
+    // Kopf zuletzt (unabhängig von den Armen): Drehung im Bezug zum Körper
+    if (B.Head) { const dq = Q5.setFromEuler(E1.set(-pitch, yawRel, 0, 'YXZ')); turn(B.Head, Q6.copy(rootQ).multiply(dq).multiply(Q2.copy(rootQ).invert())); }
+  }
   // Sprung-Pose (die Figuren bringen keine eigene Sprung-Animation mit): h = Höhe über dem Boden.
   // Beim Absprung streckt sich die Figur, in der Luft zieht sie sich leicht zusammen und neigt sich vor, bei der Landung federt sie ein.
   air(h, dt) {

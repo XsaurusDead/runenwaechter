@@ -86,7 +86,7 @@ let flashT = 0, shakeT = 0;
 const rig = new Rig(renderer, scene, camera);
 
 // ================================================================ Profil und Spielzustand
-const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
+const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
 const me = { id: 'p0', slot: 0, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1 };
 const G = {
   scene, rig, fx, texts, beams, layout: WORLDS[1].layout, world: WORLDS[1].world, camera,
@@ -107,6 +107,7 @@ class RemoteSim {
   push(s, fogStart) { this.next = s; this.time = s.time; this.kills = s.kills; this.coins = s.coins; this.bossState = ['sleep', 'fight', 'dead'][s.bs || 0]; this.fogStart = fogStart; }
   onCast(pid, slot, msg) { net.send({ t: 'cast', m: msg }); }
   onOffer(pid, msg) { net.send({ t: 'offer', m: msg }); }
+  onDrop(pid, msg) { net.send({ t: 'drop', m: msg }); }
   start() {} update(dt) { this.time += dt; }
   snapshot() { const s = this.next; this.next = null; return s; }
 }
@@ -139,6 +140,7 @@ function handleEvent(ev) {
   switch (ev.t) {
     case 'hurt':
       if (!LP.alive || LP.invuln > 0) return;
+      LP.hpPause = 5;   // nach einem Treffer setzt die Regeneration kurz aus
       LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
       sfx('hurt'); rig.pulse('right', 1, 150); rig.pulse('left', 1, 150);
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
@@ -159,8 +161,10 @@ function handleEvent(ev) {
     case 'pk':
       if (ev.k === 'muenzen') { G.coins = ev.total; sfx('coin'); texts.add('+' + ev.v + ' Münzen', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ffc83a', 0.13, 0.9); }
       else if (ev.k === 'trank') { if (ev.by && ev.by !== me.id) break; LP.potions = Math.min(3, LP.potions + 1); sfx('potion'); texts.add('Heiltrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ff8a9a', 0.13, 0.9); }
+      else if (ev.k === 'mana') { if (ev.by && ev.by !== me.id) break; LP.manaPotions = Math.min(3, LP.manaPotions + 1); sfx('potion'); texts.add('Manatrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#7ab0ff', 0.13, 0.9); }
       else if (ev.k === 'schluessel') { G.key = true; sfx('rune'); }
-      else if (ev.k === 'rolle') { if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
+      else if (ev.k === 'rolle') { if (menu.open && menu.spec.offerId === ev.id && ev.by !== me.id) { menu.hide(); G.sim?.onOffer(me.id, { id: ev.id, take: false }); announce([{ t: 'Ein Mitspieler hat den Zauber genommen', c: '#d8cce8' }], 2.2); }
+        if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
     case 'tp': rig.teleport(ev.x, ev.z, ev.yaw ?? rig.dolly.rotation.y, G.layout, ev.y); break; // die Ebene setzt den Spieler um (z. B. nach einem Sturz)
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
@@ -181,7 +185,7 @@ function offerSpell(ev) {
   if (free >= 0) options.push({ key: '1', label: 'Aufnehmen', c: '#9aff9a', fn: () => answer(true, free) });
   else G.slots.forEach((s, i) => options.push({ key: String(i + 1), label: `Ersetzt: ${SPELLS[s.id].name}`, c: hex(RARITY[s.rarity].color), fn: () => answer(true, i) }));
   options.push({ key: '0', label: 'Liegen lassen', fn: () => answer(false) });
-  openMenu({ title: sp.name, color: R.color, rune: sp.rune, runeColor: sp.color, lines, options });
+  openMenu({ title: sp.name, color: R.color, rune: sp.rune, runeColor: sp.color, lines, options, offerId: ev.id });
   sfx('chest');
 }
 
@@ -221,7 +225,7 @@ function updateHud(dt) {
   else { bracerK = 1; bracerPanel.mesh.material.opacity = 1; }
   if (G.listOpen) {
     listT -= dt;
-    if (listT <= 0) { listT = 0.2; const entries = G.equipped().map(e => e ? { ...e, cd: G.cds[e.key] || 0 } : null); listPanel.draw((g, W, H) => drawSpellList(g, W, H, { entries, potions: LP.potions, coins: G.state === 'hub' ? profile.coins : G.coins, key: G.key, goal: G.state === 'hub' ? 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit' : goalText() })); }
+    if (listT <= 0) { listT = 0.2; const entries = G.equipped().map(e => e ? { ...e, cd: G.cds[e.key] || 0 } : null); listPanel.draw((g, W, H) => drawSpellList(g, W, H, { entries, potions: LP.potions, mana: LP.manaPotions, coins: G.state === 'hub' ? profile.coins : G.coins, key: G.key, goal: G.state === 'hub' ? 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit' : goalText() })); }
     if (rig.mode !== 'vr') placeFront(listPanel.mesh, 1.0, -0.02, 1);
   }
 }
@@ -238,20 +242,38 @@ const overlay = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), overlayMat
 
 // ================================================================ Heiltränke: am Gürtel, greifen, entkorken, trinken
 const belt = [];
-for (let i = 0; i < 3; i++) { const g = new THREE.Group(); const flask = instantiate('Trank'), cork = instantiate('Trank_Korken'); g.add(flask, cork); g.visible = false; scene.add(g); belt.push({ g, cork, i }); }
+for (const type of ['trank', 'mana']) for (let i = 0; i < 3; i++) { const g = new THREE.Group(); const flask = instantiate('Trank'), cork = instantiate('Trank_Korken');
+  if (type === 'mana') flask.traverse(o => { if (o.isMesh && /Inhalt/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(0x3a7cff); o.material.emissive?.set(0x10224a); } });
+  g.add(flask, cork); g.visible = false; scene.add(g); belt.push({ g, cork, i, type }); }
 let held = null; // { p, opened, corkHeld, drink }
 let beltYaw = 0;
-function drink() { LP.potions--; RUN.potions++; held = null; healOver(40, 2); sfx('potion'); announce([{ t: 'Heiltrank getrunken', c: '#9aff9a' }], 1.6); }
+function drink(type = 'trank') {
+  held = null; sfx('potion');
+  if (type === 'mana') { LP.manaPotions--; manaLeft += 60; announce([{ t: 'Manatrank getrunken', c: '#7ab0ff' }], 1.6); }
+  else { LP.potions--; RUN.potions++; healOver(40, 2); announce([{ t: 'Heiltrank getrunken', c: '#9aff9a' }], 1.6); }
+}
+let manaLeft = 0;
+// Trank ablegen, damit ihn ein Mitspieler aufheben kann (VR: mit ausgestrecktem Arm loslassen; Browser: G Heiltrank, B Manatrank)
+function dropPotion(type, from) {
+  if (type === 'mana' ? LP.manaPotions <= 0 : LP.potions <= 0) return;
+  if (type === 'mana') LP.manaPotions--; else LP.potions--;
+  const p = from || rig.headForward(0.7), yaw = rig.headYaw();
+  G.sim?.onDrop?.(me.id, { k: type, x: r2n(p.x), y: r2n(p.y ?? 1), z: r2n(p.z), a: r2n(Math.atan2(Math.cos(yaw), Math.sin(yaw))) });
+  sfx('draw'); texts.add(type === 'mana' ? 'Manatrank abgelegt' : 'Heiltrank abgelegt', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#d8cce8', 0.12, 1.0);
+}
 let healLeft = 0, healRate = 0;
 function healOver(amount, time) { healLeft += amount; healRate = healLeft / time; }
 function updatePotions(dt) {
+  if (manaLeft > 0) { const a = Math.min(manaLeft, 30 * dt); manaLeft -= a; LP.mana = Math.min(LP.maxMana, LP.mana + a); }
+  // Grundregeneration: 1,2 Leben pro Sekunde, sobald man 5 s lang nicht getroffen wurde
+  LP.hpPause -= dt; if (LP.hpPause <= 0 && LP.alive && LP.hp < LP.maxHp) LP.hp = Math.min(LP.maxHp, LP.hp + 1.2 * dt);
   if (healLeft > 0) { const a = Math.min(healLeft, healRate * dt); healLeft -= a; LP.hp = Math.min(LP.maxHp, LP.hp + a); if (Math.random() < dt * 20) fx.emit(rig.headForward(0.4).setY(rig.headPos().y - 0.5 + Math.random() * 0.5), 1, 0x7dff9a, { speed: 0.5, life: 0.8, gravity: -1 }); }
   const vr = rig.mode === 'vr', h = rig.headPos();
   let dy = rig.headYaw() - beltYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.6) beltYaw += dy * Math.min(1, dt * 4);
   belt.forEach((b, i) => {
-    b.g.visible = vr && G.state === 'play' && i < LP.potions;
+    b.g.visible = vr && G.state === 'play' && b.i < (b.type === 'mana' ? LP.manaPotions : LP.potions);
     if (!b.g.visible || held?.p === b) return;
-    const side = (i - 1) * 0.13, fwd = 0.2;
+    const side = b.type === 'mana' ? -0.09 - b.i * 0.12 : 0.09 + b.i * 0.12, fwd = 0.2;   // Heiltränke rechts am Gürtel, Manatränke links (side zeigt nach links)
     b.g.position.set(h.x + Math.sin(beltYaw) * fwd + Math.cos(beltYaw) * side, h.y - 0.62, h.z + Math.cos(beltYaw) * fwd - Math.sin(beltYaw) * side);
     b.g.quaternion.identity(); b.cork.position.set(0, 0, 0); b.cork.visible = true;
   });
@@ -267,7 +289,7 @@ function updatePotions(dt) {
   if (held.opened) {
     const mouth = V(h.x, h.y - 0.09, h.z).addScaledVector(camera.getWorldDirection(V()), 0.06);
     const upDot = V(0, 1, 0).applyQuaternion(b.g.quaternion).y;
-    if (neck.distanceTo(mouth) < 0.24 && upDot < 0.45) { held.drink = (held.drink || 0) + dt; rig.pulse('left', 0.25, 30); if (Math.random() < dt * 10) sfx('gulp'); if (held.drink > 0.9) drink(); }
+    if (neck.distanceTo(mouth) < 0.24 && upDot < 0.45) { held.drink = (held.drink || 0) + dt; rig.pulse('left', 0.25, 30); if (Math.random() < dt * 10) sfx('gulp'); if (held.drink > 0.9) drink(b.type); }
     else held.drink = 0;
   }
 }
@@ -277,7 +299,12 @@ rig.on.gripL = (down) => {
     let best = null, bd = 0.2;
     belt.forEach(b => { if (!b.g.visible) return; const d = b.g.position.distanceTo(rig.leftPos); if (d < bd) { bd = d; best = b; } });
     if (best) { held = { p: best, opened: false, corkHeld: false, drink: 0 }; casting.cancel(); rig.pulse('left', 0.5, 40); sfx('draw'); }
-  } else if (!down && held) held = null;
+  } else if (!down && held) {
+    // mit ausgestrecktem Arm losgelassen: Trank fällt zu Boden und gehört dem, der ihn aufhebt
+    const h = rig.headPos(), l = rig.leftPos;
+    if (!held.opened && Math.hypot(l.x - h.x, l.z - h.z) > 0.42) dropPotion(held.p.type, l.clone());
+    held = null;
+  }
 };
 rig.on.gripR = (down) => {
   if (down && casting.state === 'locked') { casting.cancel(); return; }
@@ -344,6 +371,9 @@ rig.on.key = (code, key) => {
   if (menu.open) { const o = menu.spec.options.findIndex(o => o.key === key); if (o >= 0) menu.choose(o); return; }
   if (G.state !== 'play' || rig.mode !== 'desk') return;
   if (code === 'KeyH' && LP.potions > 0 && LP.alive && LP.hp < LP.maxHp) drink();
+  if (code === 'KeyM' && LP.manaPotions > 0 && LP.alive && LP.mana < LP.maxMana) drink('mana');
+  if (code === 'KeyG' && LP.alive) dropPotion('trank');
+  if (code === 'KeyB' && LP.alive) dropPotion('mana');
   const n = parseInt(key, 10);
   if (n >= 1 && n <= 6 && G.canCast()) { const e = G.equipped()[n - 1]; if (e) G.cast(e, rig.tip.clone(), rig.aimDir.clone()); }
 };
@@ -387,7 +417,7 @@ const achLine = (n) => `${n.a.name}${n.a.tiers.length > 1 ? ' ' + 'I II III IV V
 const r2n = (v) => Math.round(v * 100) / 100;
 const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 'hub' ? 0 : -1;
 // Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run]
-function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY)]; }
+function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(V()).y)))), ...(rig.mode === 'vr' ? [r2n(rig.leftPos.x), r2n(rig.leftPos.y), r2n(rig.leftPos.z), 1] : [0, 0, 0, 0])]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyMsg = (m, bad) => { const el = $('mpmsg'); el.textContent = m; el.style.color = bad ? '#ff9a7a' : ''; };
@@ -427,10 +457,11 @@ net.on('message', (peer, msg) => {
   if (MP.role === 'host') {
     const r = MP.remotes.get(peer); if (!r) return; r.lastRx = performance.now();
     if (msg.t === 'pose' && Array.isArray(msg.p)) {
-      const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0;
+      const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0; r.manaPotions = p[15] || 0;
       const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
       if (inGame && !r.inGame) for (const ev of MP.log) net.sendTo(peer, { t: 'ev', e: ev }); // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
       r.inGame = inGame;
+    } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
     else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
     else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); }
@@ -461,7 +492,7 @@ function updateAvatars(dt) {
   const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
   const seen = new Set(), ph = myPhase();
   for (const p of list) {
-    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts, , , jy] = p; seen.add(slot);
+    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts, , , jy, , pitch, lx, ly, lz, vr] = p; seen.add(slot);
     let a = avatars.get(slot);
     if (!a) {
       a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), x, z, yaw, rx, ry, rz, casts, label: null, name: '' };
@@ -473,11 +504,15 @@ function updateAvatars(dt) {
     const show = ph >= 0 && phase === ph && (ph === 0 || lv === G.level.id);
     a.fig.root.visible = a.orb.visible = show; if (!show) { a.x = x; a.z = z; continue; }
     const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
-    a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += dy * k;
+    a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.75 || moved > 0.02) a.turning = true; else if (Math.abs(dy) < 0.12) a.turning = false; if (a.turning) a.yaw += dy * Math.min(1, dt * 6);   // der Körper dreht erst nach, wenn der Kopf weit zur Seite schaut oder man läuft
     a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
     a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
     if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
     a.fig.update(dt, moved > 0.04); a.fig.air(alive ? jy || 0 : 0, dt);
+    // Kopf und Arme zeigen die echte Haltung des Mitspielers (weich nachgeführt)
+    if (alive) { let hy = yaw - a.yaw; hy = Math.atan2(Math.sin(hy), Math.cos(hy)); a.hy = (a.hy || 0) + (Math.max(-1.3, Math.min(1.3, hy)) - (a.hy || 0)) * k; a.hp = (a.hp || 0) + ((pitch || 0) - (a.hp || 0)) * k;
+      if (vr) { a.l ||= V(lx, ly, lz); a.l.lerp(V(lx, ly, lz), k); } else a.l = null;
+      a.fig.limbs({ yawRel: a.hy, pitch: a.hp, head: V(a.x, y, a.z), right: V(a.rx, a.ry, a.rz), left: a.l, bodyYaw: a.yaw }); }
   }
   for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); avatars.delete(slot); }
 }
@@ -558,7 +593,7 @@ function update(dt) {
       LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + 4 * dt);
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
-      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.inGame = G.state === 'play';
+      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.inGame = G.state === 'play';
       if (G.state === 'play') { casting.update(dt); updatePotions(dt); }
       G.sim.update(dt);
       if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }
@@ -593,7 +628,7 @@ function update(dt) {
 }
 
 // ================================================================ Schloss betreten, Run starten und beenden
-function resetPlayer() { Object.assign(LP, { hp: 100, mana: 100, stamina: 100, potions: 1, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
+function resetPlayer() { Object.assign(LP, { hp: 100, mana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
 const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
 function clearRun() { G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = false; caster.reset(); }
 

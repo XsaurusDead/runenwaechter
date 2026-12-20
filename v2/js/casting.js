@@ -6,7 +6,7 @@ import { SPELLS } from './spells.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const LOCK_SCORE = 0.8, LOCK_MARGIN = 0.03;
+const LOCK_SCORE = 0.8, LOCK_MARGIN = 0.03, BASE_SCORE = 0.66;
 
 export class Casting {
   constructor(game) {
@@ -47,6 +47,8 @@ export class Casting {
     const m = this.evaluate(true);
     if (m) { this.reset(); this.g.onRune?.(m.res.score); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
     const big = this.rig.mode === 'vr' ? this.len > 0.12 : this.len > 40;
+    // Kurz antippen, ohne zu zeichnen: der erste Basiszauber geht sofort los (schnellster Weg im Kampf)
+    if (!big && this.t < 0.35) { const e = this.g.equipped()[0]; if (e && !this.g.blocked(e)) { this.reset(); this.g.cast(e, this.rig.tip.clone(), this.rig.aimDir.clone()); return; } }
     if (big) { sfx('fizzle'); this.g.fx.emit(this.rig.tip, 14, 0x777777, { speed: 1, life: 0.5 }); this.g.floatText('?', '#bbbbbb'); }
     this.reset();
   }
@@ -60,9 +62,13 @@ export class Casting {
     const ids = [...new Set(eq.map(e => SPELLS[e.id].rune))];
     const res = matchRunes(this.pts2, ids);
     this.guess = res;
-    if (!res.id || res.score < LOCK_SCORE || res.margin < LOCK_MARGIN) return null;
+    if (!res.id) return null;
+    // Basiszauber (die beiden eigenen des Magiers) sind bewusst nachsichtig: sie müssen im Getümmel sicher gelingen.
+    // Gefundene Zauber verlangen weiterhin eine sauber gezeichnete Rune.
+    const isBase = eq.some(e => e.key[0] === 'b' && SPELLS[e.id].rune === res.id);
+    if (res.score < (isBase ? BASE_SCORE : LOCK_SCORE) || res.margin < (isBase ? 0.015 : LOCK_MARGIN)) return null;
     const rune = RUNES[res.id];
-    const ready = final || (rune.closed && res.closed && res.score > 0.84) || this.still > (rune.line != null ? 0.11 : 0.14);
+    const ready = final || (rune.closed && res.closed && res.score > 0.84) || this.still > (isBase ? 0.07 : rune.line != null ? 0.11 : 0.14);
     if (!ready) return null;
     const entry = eq.find(e => SPELLS[e.id].rune === res.id);
     return { entry, res };
