@@ -8,6 +8,7 @@ import { FOLIAGE as FOL0 } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout2.js';
 import { mineSfx } from './mine_sfx.js';
@@ -603,6 +604,36 @@ export function buildWorld2(L, scene, Q = 1) {
           gl_FragColor = vec4(mix(hot, vec3(0.16, 0.04, 0.02), crust * 0.85), 1.0); }` });
     for (const p of L.pits) { const m = new THREE.Mesh(new THREE.PlaneGeometry(p.x1 - p.x0 + 0.6, p.z1 - p.z0 + 0.6).rotateX(-Math.PI / 2), lavaMat); m.position.set((p.x0 + p.x1) / 2, -DEPTH + 0.55, (p.z0 + p.z1) / 2); group.add(m); }   // kein eigenes Punktlicht je Schlucht (teuer auf der Quest): die Glut steckt im gebackenen Licht
   }
+  // Glutschacht: fließende Lavarinnen am Stoß (eine Fläche, Fließrichtung je Rinne) und glühende Risse im Boden
+  let flowMat = null, crackMat = null;
+  if (L.variant === 'lava' && L.lavaStrips?.length) {
+    const pos = [], uvs = [], dirs = [], idx = []; let n = 0;
+    for (const b of L.lavaStrips) { const y = 0.035, dx = b.horiz ? b.dir : 0, dz = b.horiz ? 0 : b.dir; for (const [x, z, u] of [[b.x0, b.z0, 0], [b.x1, b.z0, b.horiz ? 0 : 1], [b.x0, b.z1, b.horiz ? 1 : 0], [b.x1, b.z1, 1]]) { pos.push(x, y, z); uvs.push(u, 0); dirs.push(dx, dz); } idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('fdir', new THREE.Float32BufferAttribute(dirs, 2)); g.setIndex(idx);
+    flowMat = new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } },
+      vertexShader: 'attribute vec2 fdir; varying vec3 vW; varying vec2 vD; varying float vU; void main(){ vD = fdir; vU = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec3 vW; varying vec2 vD; varying float vU; ${NOISE}
+        void main(){ vec2 side = vec2(-vD.y, vD.x); float along = dot(vW.xz, vD), across = dot(vW.xz, side); vec2 p = vec2(along * 0.9 - t * 0.55, across * 2.2);
+          float a = fbm(vec3(p, t * 0.05)); float b = fbm(vec3(p * 2.6 + a, 3.0)); float crust = smoothstep(0.5, 0.72, b);
+          vec3 hot = mix(vec3(1.0, 0.3, 0.03), vec3(1.0, 0.86, 0.36), smoothstep(0.35, 0.75, a));
+          float edge = smoothstep(0.0, 0.18, min(vU, 1.0 - vU)); vec3 col = mix(vec3(0.12, 0.03, 0.02), mix(hot, vec3(0.2, 0.05, 0.02), crust * 0.75), edge);
+          gl_FragColor = vec4(col, 1.0); }` });
+    group.add(new THREE.Mesh(g, flowMat));
+  }
+  if (L.variant === 'lava' && L.cracks?.length) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'), rr = makeRng(5150);
+    q.lineCap = q.lineJoin = 'round';
+    const crack = (x, y, a, len, w, d) => { if (d > 4 || len < 8) return; const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; for (const [lw, col] of [[w * 5, 'rgba(255,90,10,0.25)'], [w * 2.2, 'rgba(255,140,30,0.8)'], [w, 'rgba(255,236,150,1)']]) { q.strokeStyle = col; q.lineWidth = lw; q.beginPath(); q.moveTo(x, y); q.lineTo(x2, y2); q.stroke(); }
+      crack(x2, y2, a + (rr() - 0.5) * 0.9, len * 0.75, w * 0.8, d + 1); if (rr() < 0.55) crack(x2, y2, a + (rr() < 0.5 ? 1 : -1) * (0.6 + rr() * 0.6), len * 0.55, w * 0.65, d + 1); };
+    for (let i = 0; i < 5; i++) crack(128, 128, i * 1.26 + rr() * 0.5, 34 + rr() * 16, 3.2, 0);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    crackMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const parts = L.cracks.map(k => new THREE.PlaneGeometry(k.s * 2, k.s * 2).rotateX(-Math.PI / 2).rotateY(k.rot).translate(k.x, 0.04, k.z));
+    const m = new THREE.Mesh(mergeGeometries(parts), crackMat); m.renderOrder = 4; group.add(m);
+  }
+  // Nebelgrube: Irrlichter, die langsam durch die Strecken schweben
+  let wispPts = null;
+  if (L.variant === 'nebel' && L.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(L.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 0.9, color: 0x7affd8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
   // Nebelgrube: weiche Schwaden ziehen dicht über der Sohle (ein Punktnetz rund um den Spieler, im Shader bewegt)
   let mist = null;
   if (L.variant === 'nebel') {
@@ -720,6 +751,8 @@ export function buildWorld2(L, scene, Q = 1) {
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
+      if (flowMat) flowMat.uniforms.t.value = t; if (crackMat) crackMat.opacity = 0.8 + Math.sin(t * 1.7) * 0.15;
+      if (wispPts) { const P = wispPts.geometry.attributes.position; L.wisps.forEach((w, i) => { const s = Math.sin(t * 0.22 + w.ph) * w.len / 2; P.setXYZ(i, w.x + (w.horiz ? s : Math.sin(t * 0.7 + w.ph) * 0.5), 1.1 + Math.sin(t * 0.9 + w.ph * 2) * 0.35, w.z + (w.horiz ? Math.sin(t * 0.7 + w.ph) * 0.5 : s)); }); P.needsUpdate = true; wispPts.material.size = 0.8 + Math.sin(t * 3) * 0.12; }
       if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
       { const nowS = Date.now() / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * 1.0; p.swing.rotation.z = th;
           if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }

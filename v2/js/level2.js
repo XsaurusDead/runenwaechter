@@ -171,6 +171,8 @@ function hazards(sim, dt, players) {
       sim.io.emit({ t: 'fx', k: 'thud', x: r2(q.x), z: r2(q.z), r: q.r });
     });
   }
+  // Lavarinnen (Glutschacht): wer hineintritt, verbrennt sich
+  if (L.lavaStrips?.length) { hz.lavaT = (hz.lavaT || 0) - dt; if (hz.lavaT <= 0) { hz.lavaT = 0.5; for (const b of L.lavaStrips) { for (const p of alive) if (inBox(p.head.x, p.head.z, b, -0.15)) sim.hurtPlayer(p, 6, 'Lava'); for (const e of foes()) if (inBox(e.x, e.z, b, -0.15)) sim.damage(e, 10, null, 0xff6a20); } } }
   // Pendelbeil: schwingt quer durch die Strecke (Takt nach der Uhr, so sehen alle Geräte dasselbe); wer im falschen Moment durchgeht, wird getroffen
   const now = Date.now() / 1000;
   for (const q of L.pendels || []) {

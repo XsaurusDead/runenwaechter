@@ -449,7 +449,7 @@ export function makeLayout2(seed = 49) {
   };
 
   // ---- Neue Fallen: Pendelbeile, die quer durch eine Strecke schwingen, und lose Tropfsteine, die herabstürzen, wenn jemand darunter tritt
-  const pendels = [], drops = [];
+  const pendels = [], drops = [], lavaStrips = [], cracks = [], wisps = [];
   { const q = makeRng((seed * 69069 + 1013) >>> 0), cand = edges.filter(e => !e.use && !e.broken && !e.rail && e.len > 7 && !chambers.some(c => c.n === e.a || c.n === e.b));
     for (let i = 0; i < 40 && pendels.length < 4; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e || pendels.some(p => p.edge === e)) continue;
       const t = e.len * (0.4 + q() * 0.2), c = e.at(t), along = e.horiz ? c.x : c.z; if (Math.hypot(c.x - entry.x, c.z - entry.z) < 12) continue;
@@ -465,12 +465,34 @@ export function makeLayout2(seed = 49) {
   { const q = makeRng((seed * 48271 + 4049) >>> 0);
     if (VAR.id === 'lava') {
       for (const l of lamps) l.c = l.crystal ? [1.0, 0.36, 0.1] : l.green ? [1.0, 0.3, 0.06] : [1.0, 0.56, 0.22];
+      // Lavarinnen: entlang eines Stoßes fließt ein schmaler Glutstrom (verbrennt, wer hineintritt), in Kammern und an Kreuzen bricht der Boden auf
+      for (const e of edges) { if (e.broken || q() < 0.45) continue; const ko = keepOut(e), sd = q() < 0.5 ? -1 : 1, lat = e.lat + sd * (e.wM / 2 - 0.38);
+        let t0 = 1.4; const ends = [...ko.map(k => [k[0], k[1]]).sort((a, b) => a[0] - b[0]), [e.len - 1.4, e.len]];
+        for (const [a0, a1] of ends) { const t1 = Math.min(a0, e.len - 1.4); if (t1 - t0 > 2.5) { const A = e.at(t0, sd * (e.wM / 2 - 0.38)), B = e.at(t1, sd * (e.wM / 2 - 0.38)); lavaStrips.push({ x0: Math.min(A.x, B.x) - (e.horiz ? 0 : 0.3), x1: Math.max(A.x, B.x) + (e.horiz ? 0 : 0.3), z0: Math.min(A.z, B.z) - (e.horiz ? 0.3 : 0), z1: Math.max(A.z, B.z) + (e.horiz ? 0.3 : 0), horiz: e.horiz, dir: q() < 0.5 ? 1 : -1 });
+            for (let tt = t0 + 1.5; tt < t1; tt += 3.2) { const g = e.at(tt, sd * (e.wM / 2 - 0.5)); lamps.push({ x: g.x, y: 0.3, z: g.z, c: [1.0, 0.38, 0.06], k: 0.9, R: 4, soft: 2.4, hidden: true }); } }
+          t0 = Math.max(t0, a1); }
+        for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (p.top || p.wall) continue; if (lavaStrips.some(b => p.x > b.x0 - 0.25 && p.x < b.x1 + 0.25 && p.z > b.z0 - 0.25 && p.z < b.z1 + 0.25)) props.splice(i, 1); } }
+      for (const c of chambers) { const nd = nodes[c.n]; for (let k = 0; k < 3; k++) cracks.push({ x: nd.x + (q() - 0.5) * c.h * GS, z: nd.z + (q() - 0.5) * c.h * GS, s: 1.6 + q() * 1.4, rot: q() * 6.28 }); }
+      for (const nd of nodes.slice(0, N)) if (q() < 0.55) cracks.push({ x: nd.x + (q() - 0.5) * 1.2, z: nd.z + (q() - 0.5) * 1.2, s: 1.2 + q() * 1.2, rot: q() * 6.28 });
+      for (const c of cracks) lamps.push({ x: c.x, y: 0.2, z: c.z, c: [1.0, 0.42, 0.08], k: 0.7 * c.s, R: 3 + c.s, soft: 2, hidden: true });
       for (const p of pits) lamps.push({ x: p.cx, y: -2.0, z: p.cz, c: [1.0, 0.36, 0.06], k: 2.4, R: 9, soft: 6, hidden: true, lava: true });   // Glut aus der Tiefe
       for (const e of edges) if (q() < 0.35) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 + 0.02)); props.push({ n: 'Erzader', x: p.x, y: 0.9 + q() * 0.9, z: p.z, rot: e.horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2), s: 0.9 + q() * 0.5, wall: true }); const g = e.at(t, sd * (e.wM / 2 - 0.5)); lamps.push({ x: g.x, y: 1.2, z: g.z, c: [1.0, 0.4, 0.1], k: 0.6, R: 3.6, soft: 2.2, hidden: true }); }
     } else if (VAR.id === 'zerfall') {
       for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden || l.crystal) continue; if (q() < 0.35) lamps.splice(i, 1); else { l.c = [0.62, 0.82, 0.5]; l.k *= 0.85; l.flicker = true; } }
+      // Einstürze: Geröllhalden und quer liegende Balken (lassen eine Gasse frei), umgekippte Loren, Gerippe, überall Spinnweben
+      for (const e of edges) { if (e.broken) continue; const ko = keepOut(e), free = (t) => !ko.some(([a, b]) => t > a - 1.2 && t < b + 1.2), wallRot = (sd) => e.horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2);
+        if (q() < 0.55) { const t = 2 + q() * (e.len - 4); if (free(t)) { const sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.75)); props.push({ n: 'Geroell', x: p.x, y: 0, z: p.z, rot: wallRot(sd) + Math.PI / 2, s: 0.55 + q() * 0.25, k: 1.6 }); circle(p.x, p.z, 0.75, 'ding');
+          const b = e.at(t + 0.9, sd * (e.wM / 2 - 0.9)); props.push({ n: 'Balkenschutt', x: b.x, y: 0, z: b.z, rot: (e.horiz ? 0 : Math.PI / 2) + (q() - 0.5) * 0.6, s: 0.9 }); } }
+        if (q() < 0.3) { const t = 2 + q() * (e.len - 4); if (free(t)) { const p = e.at(t, (q() < 0.5 ? -1 : 1) * (e.wM / 2 - 0.5)); props.push({ n: q() < 0.5 ? 'Knochen' : 'Skull', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1 + q() * 0.3 }); } }
+        for (let t = 2.4; t < e.len - 1.2; t += 2.4) if (q() < 0.4) { const c = e.at(t); webs.push({ x: c.x, z: c.z, rot: e.horiz ? Math.PI / 2 : 0, w: e.wM, side: q() < 0.5 ? -1 : 1 }); } }
+      for (const c of chambers) { const nd = nodes[c.n]; props.push({ n: 'Lore', x: nd.x - 1.4, y: 0.25, z: nd.z + 1.6, rot: 0.6, s: 1, lean: 1.3 }); circle(nd.x - 1.4, nd.z + 1.6, 0.7, 'ding'); }
     } else if (VAR.id === 'nebel') {
       for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden) continue; if (!l.crystal && q() < 0.25) { lamps.splice(i, 1); continue; } l.c = l.crystal ? [0.4, 0.95, 0.8] : [0.62, 0.92, 0.82]; l.k *= 0.9; }
+      // Irrlichter schweben durch die Strecken, überall Wasser auf der Sohle, Leuchtpilze und Kerzen an kleinen Grabstellen
+      for (const e of edges) { if (q() < 0.5) wisps.push({ x: e.at(e.len / 2).x, z: e.at(e.len / 2).z, horiz: e.horiz, len: e.len * 0.7, ph: q() * 6.28 });
+        for (let k = 0; k < 3; k++) if (q() < 0.6) { const t = 1 + q() * (e.len - 2), p = e.at(t, (q() - 0.5) * (e.wM - 1)); decals.push({ k: 'pfuetze', x: p.x, z: p.z, s: 0.8 + q() * 0.9, rot: q() * 6.28 }); }
+        if (q() < 0.35) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.35)); for (let k = 0; k < 4; k++) props.push({ n: 'Leuchtpilz', x: p.x + (q() - 0.5) * 0.8, y: 0, z: p.z + (q() - 0.5) * 0.8, rot: q() * 6.28, s: 0.7 + q() * 0.8 }); lamps.push({ x: p.x, y: 0.35, z: p.z, c: [0.2, 0.9, 0.72], k: 0.8, R: 4.2, soft: 2.2, hidden: true }); }
+        if (q() < 0.18) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.45)); props.push({ n: 'Kerzen', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1.3 }); props.push({ n: 'Skull', x: p.x + 0.35, y: 0, z: p.z - 0.2, rot: q() * 6.28, s: 1 }); lamps.push({ x: p.x, y: 0.5, z: p.z, c: [1.0, 0.7, 0.35], k: 0.6, R: 3.4, soft: 2, hidden: true }); } }
     }
   }
   return {
@@ -479,7 +501,7 @@ export function makeLayout2(seed = 49) {
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
     frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
-    chests, bossChest, camps, ambush, fires, pendels, drops, critters: [],
+    chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },
     boss: { key: 'waechter', x: arena.x, z: arena.z - 2.5 },
