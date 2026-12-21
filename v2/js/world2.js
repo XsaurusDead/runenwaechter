@@ -2,15 +2,17 @@
 // zugefrorener See und Gletscherspalte; alles Gebaute und Gewachsene stammt aus dem Frost-Paket „Raureif“: Schloss (Ringmauer,
 // Mauer- und Spitztürme, Torbau, Bergfried, Prunktreppe, Kandelaber), Frostwald, Kristalle, Eisnadeln, Siegel, Lager, Quellen,
 // Geysire, Riesengerippe, Steinkreis, Brücken und Laternen. Bewegte Teile (Fahnen, Flammen, Ringe, Dampf, Wind) bewegt der
-// Shader aus rfmove.js. Stimmung (Himmel, Licht, Schnee) aus mood3.js.
+// Shader aus rfmove.js. Stimmung (Himmel, Licht, Schnee) aus mood2.js. Seit dem Paket „Nordlicht“ kommen Kit, Figuren und Effekte
+// von dort, dazu seine Zusatzmodelle: Eishöhlen-Tunnel, Ruinenmauern, See, Gletscherspalte, Gipfel, Schlosshof, Eissperre und
+// Minentor (mit Clips), Nordlicht-Vorhänge und die Frost-Minenteile am Mineneingang.
 import * as THREE from 'three';
-import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial } from './assets.js';
+import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
 import { makeRng } from './rng.js';
 import { buildMood2 } from './mood2.js';
-import { iceMaterial, castleMats, Merger, caveTunnel, stoneBox, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
+import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -37,7 +39,9 @@ export function buildWorld2(L, scene, Q = 1) {
   FOLIAGE.value = 0; FROST.value = 1;
   const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
   const group = new THREE.Group(); group.name = 'frost'; scene.add(group);
-  const mood = buildMood2(L, { group, scene, Q, r }), MD = mood.M;
+  const mood = buildMood2(L, { group, scene, Q, r, noAurora: !!lib.NZ_See }), MD = mood.M;   // das Polarlicht kommt aus Nordlicht-Modellen
+  const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen, Nordlicht)
+  const anim = (key) => { const a = spawnAnimated(key); if (a) mixers.push(a.mixer); return a; };
   const chunks = [], tag = (list, type) => { for (const c of list) c.type = type; return list; };
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => Math.hypot(x - C.x, z - C.z) < C.P + 10 ? 'schloss' : `f${cell(x, 130)},${cell(z, 130)}`;
   const sunD = V(...MD.sun[2]).normalize();
@@ -103,13 +107,13 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Zugefrorener See (eigener Shader: Tiefe, Risse, Schneeverwehungen, dünnes Eis)
   const lake = L.lake, thinU = []; for (let i = 0; i < 6; i++) { const t = L.thin[i]; thinU.push(t ? new THREE.Vector4(t.x, t.z, t.r, 0) : new THREE.Vector4(0, 0, 0, -1)); }
-  const iceMat = new THREE.ShaderMaterial({ fog: true, transparent: true, uniforms: { ...THREE.UniformsLib.fog, t: { value: 0 }, thin: { value: thinU }, c: { value: new THREE.Vector3(lake.x, lake.z, lake.r) }, night: { value: MD.night || MD.eclipse ? 1 : 0 } },
+  const iceMat = new THREE.ShaderMaterial({ fog: true, transparent: true, uniforms: { ...THREE.UniformsLib.fog, t: { value: 0 }, thin: { value: thinU }, c: { value: new THREE.Vector3(lake.x, lake.z, lake.r) }, night: { value: MD.night || MD.eclipse ? 1 : 0 }, only: { value: lib.NZ_See ? 1 : 0 } },
     vertexShader: `varying vec3 vW;
       #include <fog_pars_vertex>
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float t; uniform vec4 thin[6]; uniform vec3 c; uniform float night; varying vec3 vW; ${NOISE}
+    fragmentShader: `uniform float t; uniform vec4 thin[6]; uniform vec3 c; uniform float night; uniform float only; varying vec3 vW; ${NOISE}
       #include <fog_pars_fragment>
       float cracks(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); vec2 o = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5453); float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return d2 - d1; }
       void main(){ vec2 p = vW.xz; float d = length(p - c.xy) / c.z;
@@ -117,14 +121,17 @@ export function buildWorld2(L, scene, Q = 1) {
         float n = fbm(vec3(p * 0.15, 1.0)); vec3 col = mix(deep, sh, smoothstep(0.2, 1.0, d) * 0.8 + n * 0.25);
         float cr = smoothstep(0.06, 0.0, cracks(p * 0.35)) * 0.55 + smoothstep(0.04, 0.0, cracks(p * 1.1 + 3.0)) * 0.35; col = mix(col, vec3(0.9, 0.97, 1.0), cr * (1.0 - night * 0.4));
         float snow = smoothstep(0.55, 0.8, fbm(vec3(p * 0.22, 4.0)) + d * 0.35); col = mix(col, vec3(0.8, 0.85, 0.92) * (1.0 - night * 0.6), snow * 0.85);
-        for (int i = 0; i < 6; i++) { if (thin[i].w < -0.5) continue; float td = length(p - thin[i].xy) / thin[i].z;
+        float mask = 0.0;
+        for (int i = 0; i < 6; i++) { if (thin[i].w < -0.5) continue; float td = length(p - thin[i].xy) / thin[i].z; mask = max(mask, smoothstep(1.05, 0.85, td) * (thin[i].w > 0.5 ? 1.0 : 0.55));
           if (thin[i].w > 0.5) { col = mix(col, vec3(0.01, 0.04, 0.09) + 0.04 * sin(t * 2.0 + td * 9.0), smoothstep(1.0, 0.85, td)); col = mix(col, vec3(0.95), smoothstep(0.08, 0.0, abs(td - 1.0)) * 0.8); }
           else { col = mix(col, vec3(0.2, 0.44, 0.62), smoothstep(1.0, 0.6, td) * 0.6); } }
         col += vec3(0.6, 0.8, 1.0) * pow(1.0 - abs(normalize(cameraPosition - vW).y), 3.0) * 0.1 * (1.0 - night * 0.6);
-        gl_FragColor = vec4(col, smoothstep(1.08, 0.94, d));
+        gl_FragColor = vec4(col, only > 0.5 ? mask : smoothstep(1.08, 0.94, d));
         #include <fog_fragment>
       }` });
   const lakeMesh = new THREE.Mesh(new THREE.CircleGeometry(lake.r + 1.2, 56).rotateX(-Math.PI / 2), iceMat); lakeMesh.position.set(lake.x, lake.y + 0.06, lake.z); group.add(lakeMesh);
+  // Der zugefrorene See selbst: Nordlicht-Modell (10 m Grundradius, Schneewülste am Ufer) auf die Größe des Sees gebracht
+  const lakeNZ = lib.NZ_See ? instantiate('NZ_See') : null; if (lakeNZ) { lakeNZ.position.set(lake.x, lake.y + 0.02, lake.z); lakeNZ.scale.setScalar((lake.r + 0.6) / 10.2); group.add(lakeNZ); }
   // Dünneis: rissige Raureif-Platten über den Stellen, die brechen
   const thinPlates = L.thin.map(t => { const m = instantiate('RF_Duenneis'); m.position.set(t.x, lake.y + 0.1, t.z); m.rotation.y = t.rot || 0; m.scale.set(t.r * 2 / 3.8, 1, t.r * 2 / 3.8); group.add(m); return m; });
 
@@ -164,9 +171,17 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const [x, y, z] of addGlowLater) addGlow(x, y, z, MD.window, 0.55);
 
   // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
+  // Gipfel krönen die Bergkette rundum
+  for (const q of L.peaks || []) if (lib.NZ_Gipfel) fixed.add('NZ_Gipfel', mtx(q.x, H(q.x, q.z) - 5, q.z, q.rot, q.s), 'gipfel');
+  // Polarlicht: Nordlicht-Vorhänge hoch über den Bergen (wehen mit ihrem Clip, ohne Nebel)
+  if (MD.aurora) for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + r() * 0.4, d = 150 + r() * 25, au = anim('NZ_Nordlicht'); if (!au) break;
+    au.root.position.set(Math.cos(a) * d, 58 + r() * 22, Math.sin(a) * d); au.root.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + (r() - 0.5) * 0.4; au.root.scale.setScalar(4.2 + r() * 1.6);
+    au.root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.fog = false; } }); group.add(au.root); au.actions.Idle?.play(); au.mixer.update(r() * 8); }
   for (const o of L.pois) {
-    if (o.k === 'hoehle') caveTunnel(merge, ice, o, H);
-    else if (o.k === 'ruine') { const { stone } = castleMats(); for (const [ax, az, bx, bz] of o.walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz), len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 1.2); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, h = 1.2 + Math.abs(Math.sin(i * 1.7 + ax)) * 2.6 * (1 - Math.abs(u - 0.5)), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; merge.add(stoneBox(len / n + 0.05, h, 0.9), stone, mtx(x, H(x, z) + h / 2 - 0.2, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2)); } } }
+    // Tunnel der Eishöhle (Nordlicht, längs z, auf die Länge der Höhle gestaucht) und Mauerreste der Ruine (je Mauer gestreckt)
+    if (o.k === 'hoehle') fixed.add('NZ_Tunnel', mtxS(o.x, H(o.x, o.z) - 0.05, o.z, o.rot, 1, 1, o.len / 17.2), ck(o.x, o.z));
+    else if (o.k === 'ruine') for (const [ax, az, bx, bz] of o.walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz), len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      fixed.add('NZ_Ruine', mtxS(mx, Math.min(H(x0, z0), H(x1, z1), H(mx, mz)) - 0.05, mz, Math.atan2(-(z1 - z0), x1 - x0), (len + 0.8) / 6.35, 1, 1), ck(mx, mz)); }
   }
   const fires = L.fires.map(f => ({ ...f, y: H(f.x, f.z) }));
   // Eisgeysire: Krater fest, die Fontäne hebt sich im Takt des Spiels (Ereignisse vom Host)
@@ -181,7 +196,12 @@ export function buildWorld2(L, scene, Q = 1) {
       const y0 = H(p0[0] + nx * sd * 0.8, p0[1] + nz * sd * 0.8), y1 = H(p1[0] + nx * sd * 0.8, p1[1] + nz * sd * 0.8), j = (Math.sin(t * 3.1 + sd) * 0.25);
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([p0[0], y0 + 0.1, p0[1], p1[0], y1 + 0.1, p1[1], p0[0] - nx * sd * (0.6 + j), -10, p0[1] - nz * sd * (0.6 + j), p1[0] - nx * sd * (0.6 - j), -10, p1[1] - nz * sd * (0.6 - j)], 3)); q.setIndex(sd > 0 ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 1, 3, 2]); q.computeVertexNormals(); wallGeo.push(q.toNonIndexed());
     }
-    for (const q of wallGeo) merge.add(q, iceDeep);
+    // Wände der Spalte: Nordlicht-Stücke (12,4 m lang, Spalt 2,75 m, 10 m tief) aneinandergereiht; ohne sie die gebauten Eiswände
+    if (lib.NZ_Spalte) { const n = Math.ceil(cr.len / 12), sl = cr.len / n, sz = sl / 12.1, sx = cr.w / 2.75, rot = Math.atan2(ux, uz), ox = Math.cos(rot) * -0.9 * sx, oz = -Math.sin(rot) * -0.9 * sx;
+      for (let i = 0; i < n; i++) { const t = i * sl, x = cr.ax + ux * t + ox + ux * 0.87 * sz, z = cr.az + uz * t + oz + uz * 0.87 * sz, mx = x + ux * sl / 2, mz = z + uz * sl / 2;
+        const y = Math.min(H(mx + nx * (cr.w / 2 + 1), mz + nz * (cr.w / 2 + 1)), H(mx - nx * (cr.w / 2 + 1), mz - nz * (cr.w / 2 + 1))) - 0.3;
+        fixed.add('NZ_Spalte', mtxS(x, y, z, rot, sx, 1, sz), ck(mx, mz)); } }
+    else for (const q of wallGeo) merge.add(q, iceDeep);
     const depth = new THREE.Mesh(new THREE.PlaneGeometry(cr.len, cr.w + 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3ac0ff, fog: true }));
     depth.position.set((cr.ax + cr.bx) / 2, -9.6, (cr.az + cr.bz) / 2); depth.rotation.y = -Math.atan2(uz, ux); group.add(depth);
     // Brücke quer über die Spalte (lokale x-Achse = Normale der Spalte); der Scheitel liegt auf der Höhe, die das Layout für den Steg rechnet
@@ -206,6 +226,9 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Schloss: Eissperre im Torbau, schwebender Torschlüssel, Herz des Schlosses, Portal
   const barrier = gateBarrier(C); group.add(barrier.group);
+  // Eissperre aus Nordlicht (Clip „Open“ zieht die Eisspieße ein); die drei Runen davor zeigen die gebrochenen Siegel
+  const sperre = anim('NZ_Eissperre'); if (sperre) { sperre.root.position.set(C.x, C.h - 0.05, C.gate.z + 0.25); group.add(sperre.root); barrier.gate.visible = false; for (const rn of barrier.runes) rn.position.z += 0.22; }
+  const openSperre = (on) => { if (!sperre) return; const a = sperre.actions.Open; if (!a) return; if (on) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } else { a.stop(); sperre.mixer.update(0); } };
   const key = instantiate('RF_Schluessel'); key.position.set(C.x, C.h + 1.0, C.gate.z + 2.4); key.scale.setScalar(1.5); group.add(key);
   const heart = instantiate('RF_Herzkristall'); heart.position.set(C.heart.x, C.h, C.heart.z); group.add(heart);
   // Ankunft: das Raureif-Portal hinter dem Startpunkt (aus dem Grasland kommt man hier heraus)
@@ -214,13 +237,16 @@ export function buildWorld2(L, scene, Q = 1) {
   const mine = (() => { const M = L.mine; if (!M) return null; const g = new THREE.Group(), y = H(M.x, M.z); g.position.set(M.x, y, M.z); g.rotation.y = M.rot; group.add(g);
     const dark = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 3.2).translate(0, 1.7, -1.75), new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.BackSide })); g.add(dark);
     const wood = new THREE.MeshLambertMaterial({ color: 0x6a4a2c }); wood.userData.frost = [0.2, 0.9]; const woodF = frostMaterial(wood);
-    const planks = []; for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.32, 0.08), woodF); b.position.set((Math.random() - 0.5) * 0.2, 0.5 + i * 0.68, 0.32); b.rotation.z = (i % 2 ? 1 : -1) * (0.08 + Math.random() * 0.12); g.add(b); planks.push({ m: b, p0: b.position.clone(), r0: b.rotation.z, v: new THREE.Vector3() }); }
-    const crust = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 3.6).translate(0, 1.8, 0.38), iceMaterial(0x9fd8f4, { opacity: 0.55, side: THREE.DoubleSide, emissive: 0x16445e })); g.add(crust);
+    const tor = anim('NZ_Minentor'); if (tor) { tor.root.position.z = 0.3; g.add(tor.root); }
+    const planks = []; if (!tor) for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.32, 0.08), woodF); b.position.set((Math.random() - 0.5) * 0.2, 0.5 + i * 0.68, 0.32); b.rotation.z = (i % 2 ? 1 : -1) * (0.08 + Math.random() * 0.12); g.add(b); planks.push({ m: b, p0: b.position.clone(), r0: b.rotation.z, v: new THREE.Vector3() }); }
+    const crust = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 3.6).translate(0, 1.8, 0.38), iceMaterial(0x9fd8f4, { opacity: 0.55, side: THREE.DoubleSide, emissive: 0x16445e })); if (!tor) g.add(crust); else crust.visible = false;
+    for (const q of M.lamps || []) { const l = anim('NZ_Grubenlampe'); if (!l) break; l.root.position.set(q.x, H(q.x, q.z) + 3.62, q.z); group.add(l.root); l.actions.Idle?.play(); }
     const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff9a40, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 })); glowS.position.set(0, 1.6, -1.2); glowS.scale.setScalar(3.2); g.add(glowS);
     const light = new THREE.PointLight(0xff9a50, 0, 12, 1.4); light.position.set(0, 1.8, -0.6); g.add(light);
-    return { g, planks, crust, glowS, light, open: 0, t: 0 }; })();
-  // Hofboden: helle Platten im Kreis (in der Mitte liegen die Mosaikplatten aus Raureif)
-  { const cvs = document.createElement('canvas'); cvs.width = cvs.height = 1024; const q = cvs.getContext('2d'), c0 = 512, sc = 512 / (C.r + 1.3);
+    return { g, planks, crust, glowS, light, tor, open: 0, t: 0 }; })();
+  // Hofboden: Nordlicht-Hof (34 m, Schneeflocken-Ring) – ohne ihn helle Platten im Kreis (in der Mitte liegen die Mosaikplatten)
+  if (lib.NZ_Hof) fixed.add('NZ_Hof', mtx(C.x, C.h + 0.02, C.z, 0, (C.r + 0.2) / 17), 'schloss');
+  else { const cvs = document.createElement('canvas'); cvs.width = cvs.height = 1024; const q = cvs.getContext('2d'), c0 = 512, sc = 512 / (C.r + 1.3);
     q.fillStyle = '#cfd8e4'; q.fillRect(0, 0, 1024, 1024);
     for (let ring2 = 1; ring2 < 14; ring2++) { const rr = ring2 * 1.3 * sc, n = Math.max(6, Math.round(ring2 * 7)); for (let k = 0; k < n; k++) { const a0 = k / n * 6.283, a1 = (k + 1) / n * 6.283; q.fillStyle = `rgb(${200 + (k * 13 + ring2 * 7) % 30},${210 + (k * 7) % 24},${222 + (k * 5 + ring2) % 22})`; q.beginPath(); q.arc(c0, c0, rr, a0 + 0.01, a1 - 0.01); q.arc(c0, c0, rr - 1.3 * sc + 3, a1 - 0.01, a0 + 0.01, true); q.closePath(); q.fill(); } }
     const tx = new THREE.CanvasTexture(cvs); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
@@ -250,9 +276,9 @@ export function buildWorld2(L, scene, Q = 1) {
   const tmp = V();
   const resetAll = () => {
     for (const s of seals) { s.st = 0; s.model.visible = true; s.broken.visible = false; s.ringMat.uniforms.p.value = 0; s.ringMat.uniforms.on.value = 0; s.beam.material.opacity = 0; }
-    barrierK = 1; barrier.gate.visible = true; barrier.gate.scale.set(1, 1, 1); barrier.barrierMat.opacity = 0.72; for (const rn of barrier.runes) rn.material.color.set(0x8aa0b8);
+    barrierK = 1; openSperre(false); barrier.gate.visible = !sperre; barrier.gate.scale.set(1, 1, 1); barrier.barrierMat.opacity = 0.72; for (const rn of barrier.runes) rn.material.color.set(0x8aa0b8);
     key.visible = true; key.scale.setScalar(1.5); key.position.y = C.h + 1.0; keyGone = 0; heart.visible = true; heart.scale.setScalar(1); heartGone = 0; if (L.heartCol) L.heartCol.off = false;
-    if (mine) { mine.open = 0; mine.t = 0; mine.crust.visible = true; mine.crust.material.opacity = 0.55; mine.glowS.material.opacity = 0; mine.light.intensity = 0; for (const q of mine.planks) { q.m.visible = true; q.m.position.copy(q.p0); q.m.rotation.set(0, 0, q.r0); q.v.set(0, 0, 0); } }
+    if (mine) { mine.open = 0; mine.t = 0; if (mine.tor) { mine.tor.actions.Break?.stop(); mine.tor.mixer.update(0); } mine.crust.visible = !mine.tor; mine.crust.material.opacity = 0.55; mine.glowS.material.opacity = 0; mine.light.intensity = 0; for (const q of mine.planks) { q.m.visible = true; q.m.position.copy(q.p0); q.m.rotation.set(0, 0, q.r0); q.v.set(0, 0, 0); } }
     for (const d of drops) { d.st = 0; d.v = 0; d.m.position.y = d.y0; d.m.rotation.set(0, 0, 0); d.m.visible = true; }
     for (const u of iceMat.uniforms.thin.value) if (u.w > 0.5) u.w = 0; for (const p of thinPlates) p.visible = true; for (const gy of geysers) { gy.st = 0; gy.t = 0; if (gy.f) gy.f.scale.setScalar(0.02); }
   };
@@ -264,14 +290,15 @@ export function buildWorld2(L, scene, Q = 1) {
     onObj(ev) {
       if (ev.k === 'siegel') { const s = seals[ev.i]; if (!s) return; if (ev.st === 1) { s.st = 1; s.ringMat.uniforms.on.value = 1; s.ringMat.uniforms.p.value = ev.p ?? 0; }
         else if (ev.st === 2 && s.st !== 2) { s.st = 2; s.model.visible = false; s.broken.visible = true; s.ringMat.uniforms.p.value = 1; s.burst = 1; const rn = barrier.runes[ev.n - 1]; if (rn) rn.material.color.set(MD.rune); sfx('explode'); } return; }
-      if (ev.k === 'frosttor') { barrierK = 0.999; keyGone = 0.001; for (const rn of barrier.runes) rn.material.color.set(MD.rune); sfx('explode'); return; }
+      if (ev.k === 'frosttor') { openSperre(true); barrierK = 0.999; keyGone = 0.001; for (const rn of barrier.runes) rn.material.color.set(MD.rune); sfx('explode'); return; }
       if (ev.k === 'eisbruch') { const u = iceMat.uniforms.thin.value[ev.i]; if (u) u.w = 1; if (thinPlates[ev.i]) thinPlates[ev.i].visible = false; sfx('fizzle'); return; }
       if (ev.k === 'geysir') { const gy = geysers[ev.i]; if (gy) { gy.st = ev.st; gy.t = 0; } return; }
       if (ev.k === 'zapfen') { const d = drops[ev.i]; if (!d) return; if (ev.st === 1 && d.st === 0) d.st = 1; else if (ev.st === 2 && d.st < 2) { d.st = 2; d.v = 0; } return; }
       if (ev.k === 'f3portal') { heartGone = 0.001; if (L.heartCol) L.heartCol.off = true; return; }
-      if (ev.k === 'f3mine' && mine && !mine.open) { mine.open = 1; mine.t = 0; for (const q of mine.planks) q.v.set((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, 3 + Math.random() * 3); sfx('explode'); return; }
+      if (ev.k === 'f3mine' && mine && !mine.open) { mine.open = 1; mine.t = 0; if (mine.tor?.actions.Break) { const a = mine.tor.actions.Break; a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } for (const q of mine.planks) q.v.set((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, 3 + Math.random() * 3); sfx('explode'); return; }
     },
     update(dt, t, camPos, fx) {
+      for (const m of mixers) m.update(dt);
       FROST.value = 1; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
       updateChunks(chunks, camPos); mood.update(dt, t, camPos);
       iceMat.uniforms.t.value = t;

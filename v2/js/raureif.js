@@ -1,5 +1,5 @@
-// Raureif · Frost-Paket für Ebene 3 (Das Frostschloss). Nur Daten, keine Spiellogik.
-// Zuordnung der Gegner-Schlüssel aus layout3.js zu den Kreaturen-Dateien, passende Looks für registerLooks()
+// Raureif/Nordlicht · Frost-Paket für Ebene 2 (Das Frostschloss). Nur Daten, keine Spiellogik. Seit „Nordlicht“ kommen Kit,
+// Kreaturen und Effekte aus dem neuen Paket (gleiche Namen). Zuordnung der Gegner-Schlüssel aus layout2.js zu den Kreaturen-Dateien, passende Looks für registerLooks()
 // und die Angriffseffekte (RuneFX-IDs unter v2/assets/spells/<id>/) je Gegner und Angriff.
 
 // Gegner-Schlüssel -> Datei in v2/assets/creatures/<Name>.glb
@@ -49,11 +49,11 @@ export const FROST_FX = {
 export const FROST_FX_IDS = ['wolfsbiss', 'frostgeheul', 'eisklinge', 'geisterhauch', 'frostfunke', 'eisstachel', 'riesenstampf', 'eisbrocken',
   'kolosshieb', 'eisdornen', 'kristallsalve', 'frostatem', 'eissturm', 'zapfenregen', 'bannkreis', 'phasensturm', 'sprungschlag'];
 
-// Lädt die Kreaturen, das Kit und die Effekte. Aufruf im load() von level2.js:
+// Lädt die Kreaturen, das Kit (volle oder leichte Fassung) und die Effekte. Aufruf im load() von level2.js:
 //   await loadFrost({ loadCreature, loadKit }, preloadRunes);
-export async function loadFrost({ loadCreature, loadKit }, preloadRunes) {
+export async function loadFrost({ loadCreature, loadKit, light = false }, preloadRunes) {
   await Promise.all([
-    loadKit('assets/raureif.glb'),
+    loadKit(light ? 'assets/raureif_mobil.glb' : 'assets/raureif.glb'),   // Mobil-Fassung: dieselben 100 Namen, vereinfachte Geometrie
     ...Object.entries(FROST_FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`)),
     preloadRunes ? preloadRunes(FROST_FX_IDS) : null,
   ]);

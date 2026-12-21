@@ -81,7 +81,9 @@ function buildLevel(id, seed) {
   if (cur) { const vis = cur.world.group.visible; cur.world.dispose?.(); scene.remove(cur.world.group); WORLDS[id] = null; if (vis) { /* wird gleich ersetzt */ } }
   const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.q = Q; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
-const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature }));
+// light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
+const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
+const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature, light: lightKits() }));
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 buildLevel(1, newSeed()).world.group.visible = true;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen

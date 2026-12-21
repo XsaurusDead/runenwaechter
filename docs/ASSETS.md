@@ -69,7 +69,17 @@ Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, 
 sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nutzen die Stein-, Putz- und
 Holztexturen der Quaternius-Pakete.
 
-**Frostschloss (Ebene 2) – Frost-Paket „Raureif“, vom Projektinhaber bereitgestellt** (eigene Modelle, prozedural erzeugt;
+**Frostschloss (Ebene 2) – Frost-Paket „Nordlicht“, vom Projektinhaber bereitgestellt** (ersetzt „Raureif“ mit denselben
+Namen; eigene Modelle, prozedural erzeugt): `v2/assets/raureif.glb` (volle Fassung, 100 Bausteine) und
+`v2/assets/raureif_mobil.glb` (vereinfachte Geometrie, gleiche Namen; lädt auf der Quest und bei Qualität „mittel“ oder
+„niedrig“), die acht Kreaturen in `v2/assets/creatures/` und die 17 Angriffseffekte in `v2/assets/spells/` (gleiche Dateinamen
+wie unten). Dazu 15 Zusatzmodelle in `v2/assets/nordlicht/` (NZ_Tunnel, NZ_Ruine, NZ_See, NZ_Spalte, NZ_Gipfel, NZ_Hof,
+NZ_Eissperre mit Clip „Open“, NZ_Minentor mit Clip „Break“, NZ_Nordlicht, sowie Frostfassungen von Portalbogen, Gleis, Lore,
+Holzstapel, Geröll und Grubenlampe für den Mineneingang). Sie ersetzen im Weltaufbau (`v2/js/world2.js`) die bisher gebauten
+Eishöhlen-Tunnel, Ruinenmauern, Seefläche, Spaltwände, den Hofboden, die Eissperre im Torbau, die Bretter am Mineneingang
+und das Polarlicht der Polarnacht; die Gipfel stehen neu rund um die Bergkette.
+
+Vorgänger (gleiche Dateien, inzwischen ersetzt): **Frost-Paket „Raureif“, vom Projektinhaber bereitgestellt** (eigene Modelle, prozedural erzeugt;
 Generatoren im Paket unter `raureif/Quelle`): `v2/assets/raureif.glb` (100 Bausteine in fünf Gruppen: Frostschloss –
 Ringmauer, Mauer- und Spitztürme, Torbau, Bergfried, Prunktreppe, Geländer, Pfeiler, Kandelaber, Thron, Säulen, Banner,
 Rosette, Wappen, Statue, Brunnen, Bodenmosaik, Siegel, Portal, Eisbrücke; Eis und Gletscher; Frostwald; Lager und Spuren;

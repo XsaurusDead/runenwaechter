@@ -12,17 +12,17 @@
     "area": {
       "duration": 1.2,
       "loop": true,
-      "triangles": 336
+      "triangles": 928
     },
     "flight": {
       "duration": 0.4,
       "loop": true,
-      "triangles": 36
+      "triangles": 274
     },
     "impact": {
       "duration": 0.7,
       "loop": false,
-      "triangles": 448
+      "triangles": 444
     }
   },
   "blend": {

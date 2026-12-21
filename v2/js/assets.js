@@ -162,6 +162,22 @@ export function spawnCreature(key) {
   return { root, mixer, actions, mats, box: src.box };
 }
 
+// Animierte Einzelmodelle ohne Skelett (z. B. Eissperre mit Clip „Open“, Minentor mit „Break“): Knoten-Animationen bleiben
+// erhalten, die Stoffe werden wie bei den Kits umgewandelt (Eckfarben, Leuchten). Jede Instanz bekommt ihren eigenen Mixer.
+export const animated = {};
+export async function loadAnimated(key, url) {
+  const gltf = await loader.loadAsync(url);
+  gltf.scene.traverse(o => { if (o.isMesh) { o.material = toLambert(o.material, o.geometry); o.frustumCulled = false; } });
+  const clips = {}; for (const c of gltf.animations) clips[c.name] = c;
+  animated[key] = { scene: gltf.scene, clips };
+}
+export function spawnAnimated(key) {
+  const src = animated[key]; if (!src) return null;
+  const root = src.scene.clone(true), mixer = new THREE.AnimationMixer(root), actions = {};
+  for (const [n, c] of Object.entries(src.clips)) actions[n] = mixer.clipAction(c);
+  return { root, mixer, actions };
+}
+
 // Einzelnes bewegliches Objekt aus einem Kit-Baustein
 // opts.still: bewegte Teile stehen still (die Welt bewegt sie selbst, z. B. Geysirfontäne im Takt des Spiels); sie tragen dann userData.mov
 export function instantiate(name, opts = {}) {

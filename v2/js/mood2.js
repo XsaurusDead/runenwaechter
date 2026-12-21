@@ -113,7 +113,7 @@ export function buildMood2(L, ctx) {
   if (M.night) { night = makeNightSky(V(0, 0, 0), 430); group.add(night.group); }
   else if (M.eclipse) { sky = eclipseSky(M); group.add(sky.mesh); }
   else { sky = daySky(M); group.add(sky.mesh); }
-  if (M.aurora) { aur = aurora(); group.add(aur.group); }
+  if (M.aurora && !ctx.noAurora) { aur = aurora(); group.add(aur.group); }   // noAurora: die Welt setzt eigene Polarlicht-Modelle
   if (M.clouds != null) { clouds = cloudMesh(r, M.clouds); group.add(clouds); }
   const snow = snowfall(Math.round(M.snow[0] * (0.45 + 0.55 * Q)), M.snow[1], M.snow[2], M.snow[3], M.snow[4], M.sparkle); group.add(snow.mesh);
   let gustT = 0, gust = 0, gustV = 0;

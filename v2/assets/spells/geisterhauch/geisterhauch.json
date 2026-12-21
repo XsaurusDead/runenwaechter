@@ -12,17 +12,17 @@
     "cast": {
       "duration": 0.5,
       "loop": false,
-      "triangles": 256
+      "triangles": 484
     },
     "area": {
-      "duration": 1.0,
+      "duration": 1,
       "loop": true,
-      "triangles": 310
+      "triangles": 400
     },
     "impact": {
       "duration": 0.45,
       "loop": false,
-      "triangles": 276
+      "triangles": 320
     }
   },
   "blend": {

@@ -114,7 +114,7 @@ export function makeLayout2(seed = 4711) {
   const chest = (id, x, z, rot) => { L.chests.push({ id, x, z, rot }); col.addCircle(x, z, 0.5, 'chest'); };
   const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
   const frame = (o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); o.toW = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; o.toL = (x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * c - dz * s, dx * s + dz * c]; }; return o; };
-  const POOL = r.shuffle(['hoehle', 'kristalle', 'ruine', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis']);
+  const POOL = ['hoehle', 'ruine', ...r.shuffle(['kristalle', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis'])];   // Eishöhle und Ruine immer (Nordlicht-Tunnel und -Ruine)
   const RAD = { hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
   for (const k of POOL) {
     if (L.pois.length >= 6) break;
@@ -262,11 +262,12 @@ export function makeLayout2(seed = 4711) {
     for (const sd of [-1, 1]) { col.addCircle(...W(sd * 2.55, 0), 0.45, 'wall'); col.addCircle(...W(sd * 4.5, -0.9), 1.7, 'wall'); }
     col.addSeg(...W(-2.6, -1.5), ...W(2.6, -1.5), 0.4, 'wall');   // dahinter der Berg
     L.mineCol = col.addSeg(...W(-2.1, 0.15), ...W(2.1, 0.15), 0.3, 'mine');
-    S('Portalbogen', x, z, M.rot, 0.95, -0.05);
-    for (const lz of [1.3, 3.7, 6.1]) S('Gleis', ...W(0, lz), M.rot, 1, -0.02);
-    for (const sd of [-1, 1]) { const [lx, lz] = W(sd * 1.95, 0.25); S('Grubenlampe', lx, lz, 0, 1.2, 3.45); light(lx, 3.0, lz, 'lamp', 0.8); }
-    S('Lore', ...W(3.3, 2.8), M.rot + 0.35, 1, -0.02, 0.6); S('Holzstapel', ...W(-3.7, 2.3), M.rot + 0.2, 1, -0.02, 0.8);
-    for (const sd of [-1, 1]) S('Geroell', ...W(sd * 4.6, -1.0), M.rot + sd * 0.4, 0.75, -0.1);
+    // Frost-Minenteile aus „Nordlicht“ (die Grubenlampen schwingen, das Minentor davor setzt die Welt)
+    S('NZ_Portalbogen', x, z, M.rot, 0.92, -0.05);
+    for (const lz of [1.3, 3.7, 6.1]) S('NZ_Gleis', ...W(0, lz), M.rot, 1, -0.02);
+    M.lamps = []; for (const sd of [-1, 1]) { const [lx, lz] = W(sd * 2.25, 0.95); M.lamps.push({ x: lx, z: lz }); light(lx, 3.0, lz, 'lamp', 0.8); }
+    S('NZ_Lore', ...W(3.3, 2.8), M.rot + 0.35, 1, -0.02, 0.6); S('NZ_Holzstapel', ...W(-3.7, 2.3), M.rot + 0.2, 1, -0.02, 0.8);
+    for (const sd of [-1, 1]) S('NZ_Geroell', ...W(sd * 4.6, -1.0), M.rot + sd * 0.4, 0.8, -0.1);
   }
   // Brüstung am Plateaurand und Klippenfuß: ganz herum, nur an der Treppe offen
   const ring = (rad, rr, gapHalf) => { const M = 40; for (let i = 0; i < M; i++) { const a0 = i / M * 6.283, a1 = (i + 1) / M * 6.283, m = (a0 + a1) / 2, gx3 = Math.abs(Math.cos(m) * rad); if (Math.sin(m) > 0 && gx3 < gapHalf) continue; col.addSeg(cx + Math.cos(a0) * rad, cz + Math.sin(a0) * rad, cx + Math.cos(a1) * rad, cz + Math.sin(a1) * rad, rr, 'wall'); } };
@@ -343,5 +344,7 @@ export function makeLayout2(seed = 4711) {
   L.bossSpot = { x: cx, z: cz };   // Ziel auf der Holo-Karte
   L.walkAt = undefined;
   L.chestKit = 'RF_Truhe';   // Truhen aus dem Raureif-Paket (Deckel klappt auf)
+  // Gipfel (Nordlicht) krönen die Bergkette rundum, zur Talmitte gewandt
+  L.peaks = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r() * 0.35, d = R3 + 18 + r() * 6, x = Math.cos(a) * d, z = Math.sin(a) * d; L.peaks.push({ x, z, rot: Math.atan2(-x, -z) + (r() - 0.5) * 0.5, s: 1.0 + r() * 0.45 }); }
   return L;
 }

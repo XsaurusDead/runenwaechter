@@ -861,3 +861,10 @@ gezeichnet (Quest).
 eine Ebene, dreht sich der Globus um seine Achse und neigt sich zusätzlich, bis die Region zum Spieler zeigt; der Marker
 springt kurz auf, pulsiert und sendet Lichtringe über die Karte. Im Bestiarium auf der Empore steht für jede der fünf
 Ebenen ein Sockel mit Banner in der Farbe der Region.
+
+**Frostschloss mit „Nordlicht“.** Kit, Figuren und Effekte der Ebene 2 kommen aus dem Paket „Nordlicht“ (gleiche Namen wie
+Raureif, auf der Quest die leichtere Mobil-Fassung des Kits). Seine Zusatzmodelle prägen die Karte: Eishöhle und Wachtruine
+gibt es jetzt in jeder Karte (Tunnel und Mauern aus Nordlicht), der See, die Gletscherspalte und der Schlosshof sind
+Nordlicht-Modelle, die Eissperre im Torbau zieht beim Öffnen ihre Eisspieße ein, das Minentor am Schlossberg zerbricht nach dem
+Sieg über Hrimgar, Grubenlampen schwingen am Stollen, Gipfel krönen die Bergkette und in der Polarnacht wehen Nordlicht-Vorhänge
+über den Bergen.

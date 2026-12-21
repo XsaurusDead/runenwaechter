@@ -11,12 +11,12 @@
     "flight": {
       "duration": 0.5,
       "loop": true,
-      "triangles": 32
+      "triangles": 274
     },
     "impact": {
       "duration": 0.45,
       "loop": false,
-      "triangles": 160
+      "triangles": 220
     }
   },
   "blend": {
