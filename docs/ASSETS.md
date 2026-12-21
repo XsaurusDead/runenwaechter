@@ -82,6 +82,10 @@ Dampf, Wind …) stammen aus den Idle-Clips der Einzelmodelle des Pakets und lau
 Im Code ergänzt (`v2/js/ice3.js`, `world3.js`): Tunnel der Eishöhle, Mauerreste der Ruine (Stein-Textur des Dorf-Pakets),
 die Eissperre im Torbau, gefrorener See, Gletscherspalte, Polarlicht, Sonnenfinsternis-Himmel und Schneefall.
 
+**Zauberstäbe der Stabwerkstatt – vom Projektinhaber bereitgestellt** (eigene Modelle): `v2/assets/staebe/Stab_*.glb`
+mit zehn Stäben (Eisbruch, Feuerschwinge, Donnerkeil, Jadekobra, Nachtwache, Mondweber, Kirschklang, Rosenhain, Flutkrone,
+Sonnenwerk), je drei Materialien (Grund, Metall, Licht) mit Farben je Ecke; Spitze und Anhängerpunkt im Spielformat.
+
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,
 Dampfrohr, Tropfsteine, Leuchtpilze, Schubkarre, Werkzeug, Leiter, Seilrolle, Knochen, Holzstapel, Kette, Erzader

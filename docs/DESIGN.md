@@ -794,3 +794,10 @@ Flug, Fläche, Einschlag); Warnkreise sind der Bannkreis. Effekte direkt vor den
 
 **Stimmungen:** bei Nacht, Sturm und Finsternis leuchten die Schlossfenster warm (Finsternis: violett) mit Lichtschein,
 die Laternen am Weg in Lampenfarbe; am Frosttag bleibt das Schloss eisblau.
+
+## 11b. Zehn neue Zauberstäbe
+
+Die Stabwerkstatt des Projektinhabers bringt zehn Stäbe, alle am Stabständer wählbar und je über einen passenden Erfolg
+freigeschaltet: Eisbruch (Frostbrecher 1), Feuerschwinge (Höllenbezwinger 1), Donnerkeil (Meister: Sturm 1), Jadekobra
+(Meister: Natur 1), Nachtwache (Meister: Schatten 1), Mondweber (Nebelläufer), Kirschklang (Wiesenwanderer 2), Rosenhain
+(Schatzsucher 1), Flutkrone (Wettlauf 1), Sonnenwerk (Goldrausch 2). Jeder Stab leuchtet in seiner eigenen Farbe.

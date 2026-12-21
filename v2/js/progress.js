@@ -100,6 +100,11 @@ export const WANDS = [
   I('urholz', 'Urholz', ['purist', 3], { model: 'Stab_Urholz', glow: 0x9aff5a }),
   I('sternenholz', 'Sternenholz', ['vollesbuch', 1], { model: 'Stab_Sternenholz', glow: 0xd8e8ff }),
   I('falkenfeder', 'Falkenfeder', ['scharfschuetze', 2], { model: 'Stab_Falkenfeder', glow: 0xffc04a }),
+  // Stabwerkstatt des Projektinhabers (je ein GLB unter assets/staebe/, beim Start geladen)
+  ...[['eisbruch', 'Eisbruch', ['frost', 1], 0x9cefff], ['feuerschwinge', 'Feuerschwinge', ['hoelle', 1], 0xff4b11], ['donnerkeil', 'Donnerkeil', ['el_sturm', 1], 0xffeb38],
+    ['jadekobra', 'Jadekobra', ['el_natur', 1], 0x95ff36], ['nachtwache', 'Nachtwache', ['el_schatten', 1], 0xc454ff], ['mondweber', 'Mondweber', ['nebel', 1], 0x57ceff],
+    ['kirschklang', 'Kirschklang', ['wiese', 2], 0xff8da9], ['rosenhain', 'Rosenhain', ['schatzsucher', 1], 0xff487b], ['flutkrone', 'Flutkrone', ['wettlauf', 1], 0x36fce6],
+    ['sonnenwerk', 'Sonnenwerk', ['goldrausch', 2], 0xff9e14]].map(([id, name, need, glow]) => I(id, name, need, { model: 'Stab_' + name, glow, kit: `assets/staebe/Stab_${name}.glb` })),
 ];
 // Stabanhänger: shape bestimmt die kleine Figur am Griff
 export const CHARMS = [
