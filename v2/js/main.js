@@ -27,6 +27,7 @@ import { FOLIAGE, FROST } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
+import { loadFauna } from './fauna.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -54,7 +55,7 @@ const CREATURE_FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'Gr
 const CREATURES = Object.keys(CREATURE_FILES);
 const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
 let loaded = 0; const total = 6 + CREATURES.length + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/windhain.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${CREATURE_FILES[k]}.glb`).then(tick)), ...WAND_KITS.map(u => loadKit(u).then(tick))]);
+await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/windhain.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${CREATURE_FILES[k]}.glb`).then(tick)), ...WAND_KITS.map(u => loadKit(u).then(tick)), loadFauna(1)]);   // Kulissentiere der Ebene 1 (Ebene 1 wird gleich gebaut)
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -145,6 +146,7 @@ let RUN = { damaged: false, potions: 0, usedSlot: false, cid: {} }, statsDirty =
 
 // ================================================================ Ereignisse aus der Simulation
 function handleEvent(ev) {
+  if (ev.t === 'fx' && (ev.k === 'boom' || ev.k === 'thud') && G.world?.fauna && ev.x != null) G.world.fauna.hit(ev.x, ev.z, (ev.r || 1.5) + 0.8);   // Kulissentiere in der Nähe fallen um
   if (caster.handle(ev)) return;
   switch (ev.t) {
     case 'hurt':

@@ -7,6 +7,7 @@ import { GLOW } from './fx.js';
 import { sfx } from './audio.js';
 import { makeLayout4, PLAT_R } from './layout4.js';
 import { buildWorld4 } from './world4.js';
+import { loadFauna, addFauna } from './fauna.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -240,7 +241,7 @@ function recolor(key, filter) {
 
 const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher', azgor: 'LavaDragon' };
 export async function load({ loadCreature, loadKit }) {
-  await Promise.all([loadKit("assets/glutkrone.glb"), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  await Promise.all([loadKit("assets/glutkrone.glb"), loadFauna(4), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q) {
@@ -249,5 +250,6 @@ export function build(scene, Q) {
   // Zieltext für die Zauberliste. s = { key, boss }
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe und tritt durch das Portal im Norden der Plattform' : 'Ziel: Besiege Azgoroth auf der großen Plattform';
   const world = buildWorld4(layout, scene, Q);
+  addFauna(4, layout, world);   // Feuerfalter, Glutmolche, Basaltkrabben, Aschensegler
   return { layout, world };
 }

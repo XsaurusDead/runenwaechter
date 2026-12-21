@@ -801,3 +801,15 @@ Die Stabwerkstatt des Projektinhabers bringt zehn Stäbe, alle am Stabständer w
 freigeschaltet: Eisbruch (Frostbrecher 1), Feuerschwinge (Höllenbezwinger 1), Donnerkeil (Meister: Sturm 1), Jadekobra
 (Meister: Natur 1), Nachtwache (Meister: Schatten 1), Mondweber (Nebelläufer), Kirschklang (Wiesenwanderer 2), Rosenhain
 (Schatzsucher 1), Flutkrone (Wettlauf 1), Sonnenwerk (Goldrausch 2). Jeder Stab leuchtet in seiner eigenen Farbe.
+
+## 11c. Waldpfoten – lebendige Kulissentiere
+
+Reh, Hirsch, Fuchs und Frosch der Ebene 1 haben neue Modelle (Aufmerken, Ohrenspiel, Galopp, Grasen; der Frosch kriecht
+langsam und springt auf der Flucht). Dazu zwölf friedliche Tiere, die nur zur Kulisse gehören (jeder Spieler sieht sie bei
+sich, die Simulation kennt sie nicht, `fauna.js`): im Grasland laufen Marienkäfer an den Blumen, Bläulinge flattern von Blüte
+zu Blüte und rasten zwischendurch, Schwalben kreisen über Weiler und Hof (bei Gewitter tiefer), nachts und am Herbstabend
+schweben leuchtende Glühwürmchen am Teich. In der Mine huschen Grubenmäuse um Kisten und Fässer, Kupferratten schnuppern am
+Stollenrand, Geodenschnecken kriechen an den Erzadern, Laternenasseln laufen in Reihen an den Türstöcken. Im Höllenschlund
+kreisen Feuerfalter über den Lavabecken, Glutmolche rasten an ihrem Rand, Basaltkrabben laufen seitwärts über Inseln und
+um die Basaltsäulen, Aschensegler kreisen hoch über der Plattform. Wer zu nahe kommt, vor dem fliehen die Läufer; explodiert
+etwas neben ihnen, spielen sie ihren Besiegt-Clip (Flieger stürzen) und kommen später wieder. Plätze würfelt der Seed.

@@ -3,6 +3,7 @@ import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout2, PIT_EDGE } from './layout2.js';
 import { buildWorld2, loadErzLive } from './world2.js';
+import { loadFauna, addFauna } from './fauna.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const sees = (sim, ax, az, bx, bz) => !sim.col.blocked(ax, az, bx, bz, 0.2);
@@ -281,7 +282,7 @@ export function register() {
 
 const FILES = { kumpel: 'CryptKnight', geist: 'LanternWraith', skorpion: 'AmethystScorpion', fledermaus: 'CaveBat', mimic: 'VaultMimic', waechter: 'SkeletonCoalMiner' };
 export async function load({ loadKit, loadCreature }) {
-  await Promise.all([loadKit('assets/stage2.glb'), loadKit('assets/erzlicht.glb'), loadErzLive(), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  await Promise.all([loadKit('assets/stage2.glb'), loadKit('assets/erzlicht.glb'), loadErzLive(), loadFauna(2), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q, seed) {
@@ -289,5 +290,6 @@ export function build(scene, Q, seed) {
   layout.script = script2;
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Tritt durch das Portal in der Wächterhalle' : 'Ziel: Folge den Gleisen durch den Irrgarten zum Grubenwächter';
   const world = buildWorld2(layout, scene, Q);
+  addFauna(2, layout, world);   // Grubenmäuse, Kupferratten, Geodenschnecken, Laternenasseln
   return { layout, world };
 }

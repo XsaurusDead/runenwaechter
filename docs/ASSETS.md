@@ -86,6 +86,12 @@ die Eissperre im Torbau, gefrorener See, Gletscherspalte, Polarlicht, Sonnenfins
 mit zehn Stäben (Eisbruch, Feuerschwinge, Donnerkeil, Jadekobra, Nachtwache, Mondweber, Kirschklang, Rosenhain, Flutkrone,
 Sonnenwerk), je drei Materialien (Grund, Metall, Licht) mit Farben je Ecke; Spitze und Anhängerpunkt im Spielformat.
 
+**Waldpfoten – vom Projektinhaber bereitgestellt** (eigene Modelle, prozedural erzeugt; 16 Tiere, 54 Skelettanimationen):
+neue Modelle für Reh, Hirsch, Fuchs und Frosch (`v2/assets/creatures/deer|stag|fox|frog.glb`, ersetzen die alten) und zwölf
+Kulissentiere – Grasland: Marienkäfer, Wiesenbläuling, Hofschwalbe, Glühwürmchen; Mine: Grubenmaus, Kupferratte,
+Geodenschnecke, Laternenassel; Höllenschlund: Feuerfalter, Glutmolch, Basaltkrabbe, Aschensegler (`v2/assets/creatures/`).
+Verhalten im Spiel: `v2/js/fauna.js`.
+
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,
 Dampfrohr, Tropfsteine, Leuchtpilze, Schubkarre, Werkzeug, Leiter, Seilrolle, Knochen, Holzstapel, Kette, Erzader

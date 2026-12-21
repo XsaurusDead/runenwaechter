@@ -3,6 +3,7 @@ import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
 import { disposeGroup } from './assets.js';
 import { registerFx } from './view.js';
+import { loadFauna, addFauna } from './fauna.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -107,7 +108,7 @@ export const script1 = {
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
 export const meta = { id: 1, ambient: 'wiese' };
 export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); }   // Gegner und Aussehen der Ebene 1 stehen direkt in sim.js und view.js
-export async function load() { /* Kit und Kreaturen der Ebene 1 lädt main.js schon beim Start (das Schloss nutzt dieselben Möbel) */ }
+export async function load() { await loadFauna(1); }   // Kit und Kreaturen der Ebene 1 lädt main.js schon beim Start; hier nur die Kulissentiere (Waldpfoten)
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
   layout.level = 1; layout.script = script1; layout.reward = 120;
@@ -120,5 +121,6 @@ export function build(scene, Q, seed) {
   world.dispose = () => disposeGroup(world.group);
   const reset0 = world.reset;
   world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; for (const t of layout.traps || []) t.off = false; for (const n of layout.nests || []) n.off = false; for (const a of layout.arrows || []) a.cd = 0; for (const sp of layout.spores || []) sp.cd = 0; reset0?.(); world.setGateOpen(false); };
+  addFauna(1, layout, world);   // Marienkäfer, Bläulinge, Schwalben, Glühwürmchen
   return { layout, world };
 }
