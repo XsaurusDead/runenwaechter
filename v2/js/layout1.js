@@ -280,8 +280,9 @@ export function makeLayout1(seed = 1337) {
     const [cx, cz] = Z.toW(0, -1.7); L.shrineChest = { id: 'c_schrein', x: cx, z: cz, rot: Z.rot }; L.chests.push(L.shrineChest); L.col.addCircle(cx, cz, 0.45, 'chest');
     L.shrineLights = [[-3, 3], [3, 3], [-3, -3], [3, -3]].map(([lx, lz]) => { const [x, z] = Z.toW(lx, lz); return { x, z, y: 2.3 }; }); }
   // Jägerhütte: Holz und Werkzeug
-  { const h = L.houses[4], [ax, az] = h.toW(3.2, 1.5), [bx, bz] = h.toW(-3.2, 2.2);
-    S('AxeBronze', ax, az, 1, 1.2); S('CrateWooden', ax + 0.8, az + 1.1, 0.5, 1, 0, 0.5); S('Barrel', bx, bz, 0, 1, 0, 0.4); S('AnvilLog', bx - 0.6, bz + 1.6, 2, 1, 0, 0.5); S('BearTrapClosed', ax + 2.2, az - 1.5, 1, 1.2); }
+  // (alles relativ zur Hütte und mit mindestens 1 m Abstand zu Wand und Ecken: keine Kerben, in denen man hängen bleibt)
+  { const h = L.houses[4], [ax, az] = h.toW(3.2, 1.5), [bx, bz] = h.toW(-3.65, 2.2), [cx, cz] = h.toW(4.1, 2.4), [kx, kz] = h.toW(-3.5, 4.4);
+    S('AxeBronze', ax, az, 1, 1.2); S('CrateWooden', cx, cz, 0.5, 1, 0, 0.5); S('Barrel', bx, bz, 0, 1, 0, 0.4); S('AnvilLog', kx, kz, 2, 1, 0, 0.5); S('BearTrapClosed', ax + 2.2, az - 1.5, 1, 1.2); }
   // Start: zwei Säulen am Weg
   { const st = frame({ x: L.start.x, z: L.start.z, rot: face(L.start.x, L.start.z, L.cross.x, L.cross.z) }); SL(st, 'ColumnRoundShort', -2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'ColumnRoundShort', 2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'FlagWall2', -2.6, 5, 0, 1.2, 1.9); SL(st, 'Candles_1', 2.2, 4.2, 0, 1.4); }
 

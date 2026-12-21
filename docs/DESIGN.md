@@ -701,3 +701,22 @@ Nebelgrube mit schwebenden Irrlichtern, Wasser auf der Sohle, Leuchtpilz-Nestern
 Herbstabend mit Laub auf dem Boden, Apfelkisten und Fässern an den Häusern, Vogelscheuchen mit Garben und mehr Pilzen;
 Gewitter mit Pfützen auf den Wegen und zwei vom Blitz getroffenen, brennenden Bäumen; Mondnacht mit Irrlichtern im Wald,
 leuchtenden Sonnenmalen und Mondschein über dem Teich.
+
+## 10y. Gemütlicher: warmes Licht in allen Varianten
+
+**Ebene 1** (`v2/js/cozy1.js`, Werte je Stimmung in `COZY`): Die Fensterscheiben der Häuser sind im Modell warmgelb –
+abends, nachts und im Gewitter **leuchten sie selbst** (nur nach außen, von drinnen nicht), mit Lichthof davor (wichtig in
+VR ohne Bloom) und einem warmen Lichtfleck auf dem Boden. Im Haus, vor dem man steht, brennt ein warmes Licht. **Rauch** steigt
+aus den Schornsteinen, unter einem Fenster neben der Tür steht eine **Bank** (mit Blumen daneben), unter dem anderen ein
+Blumenbeet, an manchen Häusern hängt eine **Wäscheleine** mit Tüchern, die im Wind schaukeln. Am Tag flattern
+**Schmetterlinge** über den Blumen, im Herbst liegen **Kürbisse** an den Türen, auf dem Feld und am Weg. Laternen und Fackeln
+werfen am Abend und im Gewitter **Lichtpfützen** auf die Wege (wie nachts). Der **Teich** hat je Stimmung eigene Farben
+(nachts dunkel, im Herbst Sonnenuntergang, im Gewitter mit Regenringen). Sommertag: wärmeres Sonnenlicht, cremiger Horizont,
+ein Hauch Spätsommer im Laub. Herbsthimmel goldener statt pink, Glühwürmchen nachts wärmer und am Herbstabend auch.
+Bank und Hausecke bilden einen geschlossenen Block (Kollision bündig mit der Wand), damit man nirgends in einer Kerbe hängen
+bleibt; die Sachen an der Jägerhütte stehen jetzt mit genug Abstand zur Wand.
+
+**Ebene 2:** Alle Grubenlampen brennen mit **warmem Öllicht** (grün nur an alten Strecken), die Lichtinseln sind größer, der
+Fels ist wärmer getönt, Nebel und Grundlicht sind dunkles Braun statt kaltes Blau, Staub in der Luft leuchtet warm. In den
+**Verfallenen Stollen** fällt Tageslicht durch Risse in der Firste (weiche Lichtkegel mit Staub, warmer Fleck darunter); in der
+**Nebelgrube** leuchten warme Lampen mit großem Lichthof durch den Dunst.

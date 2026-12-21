@@ -187,7 +187,7 @@ function shared() {
     flat,
     glow: keep(new THREE.PointsMaterial({ map: GLOW, size: 1.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })),
     web: keep(new THREE.MeshBasicMaterial({ map: tex(paintWeb(), true, false), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0x9ab0b4 })),
-    rockDyn: keep(new THREE.MeshLambertMaterial({ color: 0x6a6e78, emissive: 0x0c1418, flatShading: true })),
+    rockDyn: keep(new THREE.MeshLambertMaterial({ color: 0x6e6860, emissive: 0x15100c, flatShading: true })),
     rune: keep(new THREE.MeshBasicMaterial({ color: 0xff5a28, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
     spark: keep(new THREE.SpriteMaterial({ map: GLOW, color: 0xffa050, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
     steam: paintSteam(r), tri,
@@ -212,11 +212,13 @@ export function buildWorld2(L, scene, Q = 1) {
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
   const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
   // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler
-  const VARC = { standard: { fog: 0x070b10, bg: 0x05080c, amb: [0.02, 0.03, 0.042], near: 2.5, far: 1, lamp: 0xc4e2ff, hemi: [0x5a7890, 0x161a20, 0.3] },
-    lava: { fog: 0x1e0a05, bg: 0x140503, amb: [0.07, 0.022, 0.01], near: 3, far: 1, lamp: 0xffc49a, hemi: [0xb0583a, 0x200806, 0.42] },
-    zerfall: { fog: 0x0b0c0a, bg: 0x070807, amb: [0.022, 0.026, 0.02], near: 2, far: 0.9, lamp: 0xffe2b8, hemi: [0x6a705a, 0x16160f, 0.26] },
-    nebel: { fog: 0x22302e, bg: 0x111a19, amb: [0.035, 0.05, 0.05], near: 0.6, far: 0.62, lamp: 0xd4f2ea, hemi: [0x6a8a84, 0x18201e, 0.38] } };
+  // Alle Stimmungen mit warmem Öllicht: dunkle, warme Schatten statt kaltem Blau; jede hat dazu ihren eigenen Ton
+  const VARC = { standard: { fog: 0x0e0a08, bg: 0x090706, amb: [0.046, 0.036, 0.027], near: 2.5, far: 1, lamp: 0xffd0a0, hemi: [0x8a7058, 0x1a1410, 0.32], dust: 0xd8b888, glow: 1.6, lk: 1.45, soft: 6.5, tint: 0xf4dcc4, tintF: 0xf0dcc8 },
+    lava: { fog: 0x220b05, bg: 0x160603, amb: [0.075, 0.026, 0.012], near: 3, far: 1, lamp: 0xffc49a, hemi: [0xb85c3a, 0x220a06, 0.44], dust: 0xffa060, glow: 1.5, lk: 1.1, soft: 5, tint: 0xffdcc8, tintF: 0xf8d8c4 },
+    zerfall: { fog: 0x100d0a, bg: 0x0a0807, amb: [0.04, 0.033, 0.025], near: 2, far: 0.9, lamp: 0xffd8a8, hemi: [0x7a6a52, 0x18140e, 0.3], dust: 0xe0cca8, glow: 1.5, lk: 1.4, soft: 6, tint: 0xecdcc8, tintF: 0xe8dac8 },
+    nebel: { fog: 0x252c2a, bg: 0x131817, amb: [0.04, 0.046, 0.044], near: 0.6, far: 0.62, lamp: 0xffe0bc, hemi: [0x7a8a80, 0x1a1e1c, 0.38], dust: 0xc8c8b4, glow: 2.4, lk: 1.35, soft: 6, tint: 0xe6e2d8, tintF: 0xe4e0d6 } };
   const VC = VARC[L.variant] || VARC.standard;
+  S.rock.color.set(VC.tint); S.floor.color.set(VC.tintF); S.decal.color.set(VC.tintF);
   const fog = new THREE.Fog(VC.fog, VC.near, (range - 1.5) * VC.far), background = new THREE.Color(VC.bg);
   const PP = (p, a, y, q) => p.horiz ? V(a, y, q) : V(q, y, a); // Punkt an einer Schlucht: a längs der Strecke, q quer
 
@@ -231,7 +233,7 @@ export function buildWorld2(L, scene, Q = 1) {
       const dx = x - l.x, dy = y - l.y, dz = z - l.z, dh = Math.hypot(dx, dz), d = Math.hypot(dh, dy);
       const lr = l.R || LR; if (d > lr) continue;
       if (los && dh > 1.2) { const n = Math.ceil(dh / 0.45); let hit = false; for (let i = 1; i < n - 1; i++) { if (!L.walkAt(l.x + dx * i / n, l.z + dz * i / n)) { hit = true; break; } } if (hit) continue; }
-      const k = l.k * 1.15 / (1 + d * d / (l.soft || 4.5)) * (1 - d / lr) * (1 - d / lr);
+      const k = l.k * 1.15 * (l.hidden ? 1 : VC.lk) / (1 + d * d / (l.soft || VC.soft)) * (1 - d / lr) * (1 - d / lr);
       R += l.c[0] * k; G += l.c[1] * k; B += l.c[2] * k;
     }
     out[0] = R; out[1] = G; out[2] = B; return out;
@@ -489,7 +491,7 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const l of L.lamps) {
     if (l.hidden) continue;
     if (!l.crystal) suspend(l.x,l.y+.34,l.z);
-    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : L.variant && L.variant !== 'standard' ? { emis: new THREE.Color(l.c[0] * 0.8, l.c[1] * 0.8, l.c[2] * 0.8) } : {});
+    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : { emis: new THREE.Color(l.c[0] * 0.85, l.c[1] * 0.85, l.c[2] * 0.85) });
     glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; glowCol.push(l.c[0] * k, l.c[1] * k, l.c[2] * k);
   }
   cable.dispose();
@@ -643,8 +645,24 @@ export function buildWorld2(L, scene, Q = 1) {
       vertexShader: `uniform float t; uniform vec3 cam; varying float vA; void main(){ float B = 22.0; vec3 p;
         p.x = cam.x + (fract(position.x - cam.x / B + t * 0.006 * (position.z - 0.5)) - 0.5) * B; p.z = cam.z + (fract(position.y - cam.z / B + t * 0.004) - 0.5) * B; p.y = 0.25 + position.z * 1.6 + sin(t * 0.3 + position.x * 20.0) * 0.15;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = length(p.xz - cam.xz); vA = 0.12 * smoothstep(11.0, 6.0, d) * smoothstep(0.6, 2.5, -mv.z); gl_PointSize = (260.0 + position.z * 220.0) / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: 'uniform sampler2D map; varying float vA; void main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.62, 0.74, 0.7), c.a * vA); }' });
+      fragmentShader: 'uniform sampler2D map; varying float vA; void main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.7, 0.74, 0.68), c.a * vA); }' });
     mist = new THREE.Points(g, mat); mist.frustumCulled = false; mist.renderOrder = 6; group.add(mist);
+  }
+  // Verfallene Stollen: Lichtschächte aus Rissen in der Firste (weicher, nach unten breiter werdender Kegel, Staub darin)
+  let shaftMat = null; const shaftDust = [];
+  if (L.shafts?.length) {
+    shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { t: { value: 0 } },
+      vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec2 vU; varying vec3 vN; varying vec3 vV; ${NOISE}
+        void main(){ float rim = abs(dot(normalize(vN), normalize(vV))); float n = fbm(vec3(vU.x * 6.0, vU.y * 2.0 - t * 0.05, t * 0.03));
+          float a = pow(rim, 1.6) * smoothstep(0.0, 0.25, vU.y) * smoothstep(1.0, 0.75, vU.y) * (0.55 + 0.45 * n) * 0.2;
+          gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, 1.0); }` });
+    for (const s of L.shafts) {
+      const h = s.y + 0.4, g = new THREE.CylinderGeometry(s.r * 0.45, s.r * 1.6, h, 16, 1, true).translate(0, h / 2, 0), m = new THREE.Mesh(g, shaftMat);
+      m.position.set(s.x, -0.05, s.z); m.rotation.z = s.tilt; m.renderOrder = 7; group.add(m);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(s.r * 0.55, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false })); hole.position.set(s.x + Math.sin(-s.tilt) * h * 0.98, s.y - 0.02, s.z); group.add(hole);
+      shaftDust.push(s);
+    }
   }
   const portalLight = new THREE.PointLight(0x4ae8d0, 2, 26, 1.0); portalLight.position.set(L.portal.x, 2.4, L.portal.z + 2.5); group.add(portalLight);
   const cartLight = new THREE.PointLight(0xff9a50, 0, 11, 1.3); group.add(cartLight);
@@ -759,8 +777,9 @@ export function buildWorld2(L, scene, Q = 1) {
       for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
         else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.d.s <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
       if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
+      if (shaftMat) { shaftMat.uniforms.t.value = t; if (fx) for (const s of shaftDust) if (Math.hypot(s.x - camPos.x, s.z - camPos.z) < 16 && Math.random() < dt * 6) fx.emit(tmp.set(s.x + (Math.random() - 0.5) * s.r * 1.6, 0.3 + Math.random() * (s.y - 0.6), s.z + (Math.random() - 0.5) * s.r * 1.6), 1, 0xfff0c8, { speed: 0.04, life: 3.2, gravity: 0.03, drag: 0.6 }); }
       if (L.variant === 'zerfall' && fx && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
-      glows.material.size = 1.5 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
+      glows.material.size = VC.glow + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
       portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
       portalMat.uniforms.t.value = t; portalMat.uniforms.open.value = portalOpen; portalLight.intensity = 2 + portalOpen * 5 + Math.sin(t * 2.1) * 0.3;
       for (let i = rocks.length - 1; i >= 0; i--) { const q = rocks[i]; q.t += dt; const fall = 0.45, k = (q.t - (q.delay - fall)) / fall; if (k > 0) { q.m.visible = true; q.m.position.y = Math.max(0.3, q.y0 * (1 - Math.min(1, k) ** 2)); q.m.rotation.x += dt * 5; } if (q.t > q.delay + 1.6) { group.remove(q.m); rocks.splice(i, 1); } else if (q.t > q.delay + 0.9) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); }
@@ -809,7 +828,7 @@ export function buildWorld2(L, scene, Q = 1) {
       cartLight.intensity += (cl - cartLight.intensity) * Math.min(1, dt * 12);
       if (!fx) return;
       // Staub im Lampenlicht
-      dustAcc += dt * 5; while (dustAcc > 1) { dustAcc--; fx.emit(tmp.set(camPos.x + (Math.random() - 0.5) * 7, 0.4 + Math.random() * 2.2, camPos.z + (Math.random() - 0.5) * 7), 1, 0x6a8a98, { speed: 0.06, life: 2.6, gravity: -0.03, drag: 0.5 }); }
+      dustAcc += dt * 5; while (dustAcc > 1) { dustAcc--; fx.emit(tmp.set(camPos.x + (Math.random() - 0.5) * 7, 0.4 + Math.random() * 2.2, camPos.z + (Math.random() - 0.5) * 7), 1, VC.dust, { speed: 0.06, life: 2.6, gravity: -0.03, drag: 0.5 }); }
       // Tropfen von den Tropfsteinen in der Nähe
       dripT -= dt; if (dripT <= 0) { dripT = 0.12 + Math.random() * 0.2; const d = drips[Math.floor(Math.random() * drips.length)]; if (d && Math.hypot(d[0] - camPos.x, d[2] - camPos.z) < 14) fx.emit(tmp.set(d[0], d[1], d[2]), 1, 0x9ad4e6, { speed: 0.02, life: 0.85, gravity: 9, drag: 0 }); }
       // Dunst steigt aus den Schluchten: so erkennt man den Abgrund schon von weitem

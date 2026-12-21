@@ -9,13 +9,14 @@ import { sfx } from './audio.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export const MOOD1 = {
-  tag: { fog: 0xbfd9ee, near: 1, far: 1, hemi: [0xd8e8ff, 0x6f7f4a, 1.55], sun: [0xfff0d2, 2.6], clouds: 0xffffff, birds: true, fol: 0,
-    pal: { base: '#4f8a34', blot: ['rgba(70,128,44,0.35)', 'rgba(120,170,64,0.3)', 'rgba(52,104,40,0.35)', 'rgba(160,178,78,0.2)'], forest: [40, 70, 34], far: 0x4f8a34, hills: 0x4f8f3a } },
-  nacht: { fog: 0x0b1230, near: 0.55, far: 0.8, hemi: [0x6a80c8, 0x222c1e, 0.85], sun: [0xa8bcff, 0.85], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46],
-    pal: { base: '#3f7a3a', blot: ['rgba(60,110,60,0.35)', 'rgba(90,140,80,0.3)', 'rgba(40,90,50,0.35)', 'rgba(120,150,110,0.2)'], forest: [30, 56, 40], far: 0x2c4a36, hills: 0x2a4634 } },
-  herbst: { fog: 0xd49b74, near: 0.8, far: 0.9, hemi: [0xffc8a0, 0x6a4a2a, 1.3], sun: [0xffa060, 2.5], clouds: 0xffb08a, birds: true, fol: 1, dir: [-0.62, 0.2, -0.76],
+  tag: { fog: 0xdfe3d6, near: 1, far: 1, hemi: [0xd2e2f2, 0x8a8456, 1.5], sun: [0xffe4ba, 2.55], clouds: 0xfffaf0, birds: true, fol: 0.06, pool: 0,
+    sky: [[0.89, 0.90, 0.84], [0.27, 0.53, 0.87]],
+    pal: { base: '#5a8c39', blot: ['rgba(80,134,48,0.35)', 'rgba(134,174,70,0.3)', 'rgba(60,110,42,0.35)', 'rgba(184,182,88,0.22)'], forest: [44, 72, 34], far: 0x5a8c3c, hills: 0x5a903e } },
+  nacht: { fog: 0x10163a, near: 0.55, far: 0.8, hemi: [0x7486c8, 0x2c2a20, 0.85], sun: [0xb4c2ff, 0.8], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46], pool: 1,
+    pal: { base: '#45703a', blot: ['rgba(60,110,60,0.35)', 'rgba(90,140,80,0.3)', 'rgba(40,90,50,0.35)', 'rgba(120,150,110,0.2)'], forest: [30, 56, 40], far: 0x2c4a36, hills: 0x2a4634 } },
+  herbst: { fog: 0xd8a078, near: 0.8, far: 0.9, hemi: [0xffcaa0, 0x6e4c2a, 1.3], sun: [0xffa462, 2.5], clouds: 0xffb890, birds: true, fol: 1, dir: [-0.62, 0.2, -0.76], pool: 0.6,
     pal: { base: '#7d8a36', blot: ['rgba(150,130,50,0.35)', 'rgba(176,112,40,0.3)', 'rgba(110,120,44,0.35)', 'rgba(196,150,70,0.28)'], forest: [92, 62, 30], far: 0x7c7a36, hills: 0x86783a } },
-  gewitter: { fog: 0x56606c, near: 0.4, far: 0.6, hemi: [0x8a98aa, 0x3a4234, 0.95], sun: [0xb4c2d4, 0.75], clouds: 0x4a5058, birds: false, fol: 0,
+  gewitter: { fog: 0x5a6270, near: 0.4, far: 0.6, hemi: [0x8e9aac, 0x46422e, 1.05], sun: [0xb8c4d4, 0.8], clouds: 0x4a5058, birds: false, fol: 0, pool: 0.85,
     pal: { base: '#3c6c30', blot: ['rgba(50,96,40,0.35)', 'rgba(80,120,60,0.3)', 'rgba(40,80,36,0.4)', 'rgba(110,130,90,0.2)'], forest: [30, 52, 30], far: 0x395f30, hills: 0x3a5c34 } },
 };
 export const moodOf = (L) => MOOD1[L.variant] || MOOD1.tag;
@@ -26,7 +27,7 @@ function sunsetSky() {
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform float t; varying vec3 vP; ${NOISE}
       void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0.0, 1.0); vec3 sun = normalize(vec3(-0.62, 0.12, -0.78)); float s = max(dot(d, sun), 0.0);
-        vec3 col = mix(vec3(1.0, 0.62, 0.32), vec3(0.86, 0.45, 0.5), smoothstep(0.0, 0.18, h)); col = mix(col, vec3(0.22, 0.2, 0.46), smoothstep(0.15, 0.75, h));
+        vec3 col = mix(vec3(1.0, 0.66, 0.34), vec3(0.94, 0.52, 0.46), smoothstep(0.0, 0.2, h)); col = mix(col, vec3(0.28, 0.23, 0.47), smoothstep(0.18, 0.8, h));
         col += vec3(1.0, 0.55, 0.2) * pow(s, 6.0) * 0.45 * (1.0 - h);
         float c = fbm(vec3(d.x * 3.0 + t * 0.006, d.y * 9.0, d.z * 3.0)); float band = smoothstep(0.55, 0.75, c) * smoothstep(0.02, 0.12, h) * smoothstep(0.45, 0.2, h);
         col = mix(col, mix(vec3(0.55, 0.28, 0.35), vec3(1.0, 0.62, 0.38), pow(s, 2.0)), band * 0.75);
@@ -71,6 +72,8 @@ function rainMesh(n = 2200) {
 // Gibt die Lichtquellen zurück: [{ x, y, z, c, k }]  (y = Höhe über dem Boden)
 export function prepareMood1(L, H, r) {
   const M = moodOf(L), src = [];
+  // Laternen und Fackeln: Lichtpfützen am Abend, in der Nacht und im Gewitter
+  if (M.pool) { for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 }); for (const t of L.torches || []) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 }); }
   if (L.variant === 'herbst') {
     // Erntezeit: Apfelkisten, Fässer und Garbenhaufen an den Häusern, Vogelscheuchen auf der Wiese, mehr Pilze im Wald
     for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); L.statics.push({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); } }
@@ -92,12 +95,10 @@ export function prepareMood1(L, H, r) {
       for (const b of burn) { const gr = g.createRadialGradient(px(b.x), px(b.z), 0, px(b.x), px(b.z), 5 * pm); gr.addColorStop(0, 'rgba(20,16,14,0.85)'); gr.addColorStop(1, 'rgba(20,16,14,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(b.x), px(b.z), 5 * pm, 0, 6.3); g.fill(); } } };
   }
   if (L.variant !== 'nacht') return { M, src };
-  const doorOf = (h) => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 0.9);
-  for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 });
-  for (const t of L.torches || []) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 });
+  const doorOf = (h) => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 1.35);   // vor der Tür, vor der Bank unter dem Fenster
   // Kerzen an jeder Haustür, an den Türmen und am Steinkreis
   const candle = (x, z, rot, big) => { L.statics.push({ n: big ? 'Candles_2' : 'Candles_1', x, z, rot, s: big ? 1.2 : 1.0, dy: 0.02 }); src.push({ x, z, y: 0.7, c: 0xffa848, k: 0.7 }); };
-  for (const h of L.houses) { const [dx, dz] = doorOf(h); const c = Math.cos(h.rot), s = Math.sin(h.rot); for (const sd of [-1, 1]) candle(dx + sd * 1.25 * c, dz - sd * 1.25 * s, r() * 6, sd > 0); }
+  for (const h of L.houses) { const [dx, dz] = doorOf(h); const c = Math.cos(h.rot), s = Math.sin(h.rot); for (const sd of [-1, 1]) candle(dx + sd * 0.95 * c, dz - sd * 0.95 * s, r() * 6, sd > 0); }
   for (const T of L.towers) { const [x, z] = T.toW(2.4, 3.4); candle(x, z, r() * 6, true); }
   if (L.grove) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5; candle(L.grove.x + Math.cos(a) * 4.6, L.grove.z + Math.sin(a) * 4.6, r() * 6, i % 2 === 0); }
   // Kerzengruppen und kleine Lichter am Wegrand, ungefähr alle 20 m
@@ -128,22 +129,22 @@ export function buildMood1(L, prep, ctx) {
   if (v === 'gewitter') { sky = stormSky(); ctx.sky.visible = false; group.add(sky.mesh); rain = rainMesh(Math.round(1400 + 1200 * Q)); group.add(rain.mesh);
     if (ctx.clouds.visible) { ctx.clouds.scale.set(1, 0.7, 1); }
     bolt = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0, fog: false })); bolt.frustumCulled = false; group.add(bolt); }
-  if (v === 'nacht') {
-    ctx.sky.visible = false; sky = makeNightSky(V(0, 0, 0), 430); group.add(sky.group);
+  if (v === 'nacht') { ctx.sky.visible = false; sky = makeNightSky(V(0, 0, 0), 430); group.add(sky.group); }
+  if (M.pool && src.length) {
     // Lichtpfützen auf dem Boden (selbstleuchtend, wirken also unabhängig vom schwachen Mondlicht)
     const TEX = 1024, SIZE = 300, px = (q) => (q / SIZE + 0.5) * TEX, pm = TEX / SIZE, cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
     g.fillStyle = '#000'; g.fillRect(0, 0, TEX, TEX); g.globalCompositeOperation = 'lighter';
-    for (const s of src) { const col = new THREE.Color(s.c), rad = (s.cold ? 2.2 : s.k > 0.9 ? 7 : 4.2) * pm, a = s.cold ? 0.22 : 0.42 * s.k; const gr = g.createRadialGradient(px(s.x), px(s.z), 0, px(s.x), px(s.z), rad);
+    for (const s of src) { const col = new THREE.Color(s.c), rad = (s.cold ? 2.2 : s.win ? 3.2 : s.k > 0.9 ? 7 : 4.2) * pm, a = (s.cold ? 0.22 : 0.42 * s.k) * M.pool; const gr = g.createRadialGradient(px(s.x), px(s.z), 0, px(s.x), px(s.z), rad);
       gr.addColorStop(0, `rgba(${col.r * 255 | 0},${col.g * 255 | 0},${col.b * 255 | 0},${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(s.x), px(s.z), rad, 0, 6.3); g.fill(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     ctx.groundMat.emissive = new THREE.Color(0xffffff); ctx.groundMat.emissiveMap = tex; ctx.groundMat.needsUpdate = true;
     // Leuchtpunkte an allen Kerzen und Pilzen
-    const pos = [], col = []; for (const s of src) { pos.push(s.x, H(s.x, s.z) + s.y, s.z); const c = new THREE.Color(s.c); col.push(c.r, c.g, c.b); }
+    const pos = [], col = []; for (const s of src) { if (s.win) continue; pos.push(s.x, H(s.x, s.z) + s.y, s.z); const c = new THREE.Color(s.c); col.push(c.r, c.g, c.b); }
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const pts = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); ctx.nightGlow = pts;
     // Echte Lichter: ein kleiner Vorrat wandert zu den Lichtquellen in der Nähe des Spielers (feste Anzahl, damit nichts neu übersetzt werden muss)
-    for (let i = 0; i < (Q >= 1 ? 4 : 2); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
-    const hand = new THREE.PointLight(0xaec4ff, 3.4, 12, 1.3); group.add(hand); lights.hand = hand;   // Lichtschein um den Spieler: Gegner im Wald bleiben erkennbar
+    for (let i = 0; i < (v === 'nacht' ? (Q >= 1 ? 4 : 2) : (Q >= 1 ? 3 : 2)); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
+    if (v === 'nacht') { const hand = new THREE.PointLight(0xb8c4ff, 3.4, 12, 1.3); group.add(hand); lights.hand = hand; }   // Lichtschein um den Spieler: Gegner im Wald bleiben erkennbar
   }
   // Nacht: Irrlichter im Wald (blau schimmernde Punkte, die langsam kreisen)
   let wispPts = null; if (v === 'nacht' && prep.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(prep.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 1.1, color: 0x8ad0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
@@ -179,13 +180,15 @@ export function buildMood1(L, prep, ctx) {
       if (burnLight) { let best = null, bd = 1e9; for (const b of prep.burn) { const d = Math.hypot(b.x - camPos.x, b.z - camPos.z); if (d < bd) { bd = d; best = b; } }
         burnLight.position.set(best.x, H(best.x, best.z) + 3, best.z); burnLight.intensity = bd < 50 ? 14 + Math.sin(t * 13) * 3 + Math.sin(t * 29) * 2 : 0;
         if (fx && bd < 60 && Math.random() < dt * 30) { const y = H(best.x, best.z); fx.emit(tmp.set(best.x + (Math.random() - 0.5) * 2, y + 1.5 + Math.random() * 3.5, best.z + (Math.random() - 0.5) * 2), 1, Math.random() < 0.5 ? 0xff6a14 : 0xffb030, { speed: 0.8, life: 0.9, gravity: -2.5, spread: 1 }); if (Math.random() < 0.3) fx.emit(tmp.set(best.x, y + 5, best.z), 1, 0x3a3836, { speed: 0.6, life: 2.5, gravity: -1.2, spread: 1 }); } }
-      if (v === 'nacht') {
-        if (fx) { flyAcc += dt * 3; while (flyAcc > 1) { flyAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 12; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.6; fx.emit(tmp, 1, Math.random() < 0.7 ? 0xd8ff6a : 0x8affd0, { speed: 0.12, life: 2.6, gravity: -0.05, spread: 1 }); } }
+      if (v === 'nacht' || v === 'herbst') {   // Glühwürmchen (abends weniger)
+        if (fx) { flyAcc += dt * (v === 'nacht' ? 4.5 : 1.6); while (flyAcc > 1) { flyAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 12; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.6; fx.emit(tmp, 1, Math.random() < 0.65 ? 0xffe070 : 0xd8ff7a, { speed: 0.12, life: 3.2, gravity: -0.05, spread: 1 }); } }
+      }
+      if (lights.length) {
         assignT -= dt;
         if (assignT <= 0) { assignT = 0.35; const near = src.filter(s => !s.cold).map(s => [s, (s.x - camPos.x) ** 2 + (s.z - camPos.z) ** 2]).sort((a, b) => a[1] - b[1]);
           lights.forEach((pl, i) => { const s = near[i]?.[0]; if (!s || near[i][1] > 30 * 30) { pl.intensity = 0; pl.userData.s = null; return; } pl.userData.s = s; pl.color.set(s.c); pl.position.set(s.x, H(s.x, s.z) + s.y + 0.15, s.z); }); }
-        for (const pl of lights) { const s = pl.userData.s; if (s) pl.intensity = (s.k > 0.9 ? 9 : 5) * (0.9 + Math.sin(t * 13 + s.x) * 0.06 + Math.sin(t * 7.3 + s.z) * 0.05); }
-        lights.hand.position.set(camPos.x, camPos.y + 0.4, camPos.z);
+        for (const pl of lights) { const s = pl.userData.s; if (s) pl.intensity = (s.k > 0.9 ? 9 : 5) * (0.55 + 0.45 * M.pool) * (0.9 + Math.sin(t * 13 + s.x) * 0.06 + Math.sin(t * 7.3 + s.z) * 0.05); }
+        if (lights.hand) lights.hand.position.set(camPos.x, camPos.y + 0.4, camPos.z);
         if (ctx.nightGlow) ctx.nightGlow.material.size = 0.9 + Math.sin(t * 8) * 0.05;
       }
     },

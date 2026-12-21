@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
+import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
 import { sfx } from './audio.js';
 import { FLOOR2 } from './layout1.js';
 import { GLOW } from './fx.js';
@@ -34,13 +35,14 @@ function mergeGeos(list) {
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); out.computeBoundingBox(); return out;
 }
-function skyDome() {
+function skyDome(cols = [[0.78, 0.89, 0.97], [0.20, 0.47, 0.86]]) {
   return new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { cH: { value: new THREE.Vector3(...cols[0]) }, cZ: { value: new THREE.Vector3(...cols[1]) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vP; void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0.0, 1.0);
-      vec3 col = mix(vec3(0.78,0.89,0.97), vec3(0.20,0.47,0.86), pow(h, 0.55));
+    fragmentShader: `uniform vec3 cH; uniform vec3 cZ; varying vec3 vP; void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0.0, 1.0);
+      vec3 col = mix(cH, cZ, pow(h, 0.55));
       vec3 sun = normalize(vec3(-0.45, 0.62, -0.64)); float s = max(dot(d, sun), 0.0);
-      col += vec3(1.0,0.9,0.7) * (pow(s, 600.0) * 3.0 + pow(s, 12.0) * 0.18);
+      col += vec3(1.0,0.88,0.66) * (pow(s, 600.0) * 3.0 + pow(s, 12.0) * 0.22 + pow(s, 3.0) * 0.06);
       gl_FragColor = vec4(col, 1.0); }` }));
 }
 
@@ -74,11 +76,14 @@ export function buildWorld1(source, scene, Q = 1) {
   // Stimmung (Tag, Nacht, Herbst, Gewitter): zusätzliche Kerzen und Lichter kommen vor dem Aufbau dazu
   L.statics = [...L.statics]; L.small = [...L.small];
   const prep = prepareMood1(L, H, makeRng(L.seed ^ 0x5157)), MD = prep.M, PAL = MD.pal;
+  // Gemütliches: Bänke und Blumen an den Häusern, Wäscheleinen, Fenster als Lichtquellen
+  const cozyPrep = prepareCozy1(L, H, makeRng(L.seed ^ 0xc02e));
+  if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   FOLIAGE.value = MD.fol;
   // Weite Sicht: Dunst beginnt erst in der Ferne
   scene.fog = new THREE.Fog(MD.fog, (40 + 50 * Q) * MD.near, (150 + 130 * Q) * MD.far);
   scene.background = new THREE.Color(MD.fog);
-  const sky = skyDome(); sky.renderOrder = -10; group.add(sky);
+  const sky = skyDome(MD.sky); sky.renderOrder = -10; group.add(sky);
 
   // ---- Wolken (ein Mesh)
   { const parts = []; const base = new THREE.IcosahedronGeometry(1, 1);
@@ -131,12 +136,15 @@ export function buildWorld1(source, scene, Q = 1) {
   { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
 
   // ---- Teich mit leichtem Wellenspiel
-  const waterMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } },
+  const WC = cozyPrep.C.water;
+  const waterMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, cD: { value: new THREE.Vector3(...WC[0]) }, cS: { value: new THREE.Vector3(...WC[1]) }, cG: { value: new THREE.Vector3(...WC[2]) }, rain: { value: cozyPrep.C.rain || 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float t; varying vec2 vU; void main(){ float d = length(vU - 0.5) * 2.0;
+    fragmentShader: `uniform float t; uniform vec3 cD; uniform vec3 cS; uniform vec3 cG; uniform float rain; varying vec2 vU; void main(){ float d = length(vU - 0.5) * 2.0;
       float w = sin(vU.x * 46.0 + t * 1.3) * sin(vU.y * 40.0 - t * 1.1) * 0.5 + sin((vU.x + vU.y) * 24.0 + t * 0.8) * 0.5;
-      vec3 c = mix(vec3(0.13, 0.36, 0.47), vec3(0.36, 0.66, 0.78), 0.5 + 0.3 * w) + pow(max(w, 0.0), 8.0) * 0.35;
-      gl_FragColor = vec4(c, smoothstep(1.0, 0.9, d) * 0.86); }` });
+      vec3 c = mix(cD, cS, clamp(0.35 + 0.3 * w + 0.35 * d * d, 0.0, 1.0)) + cG * pow(max(w, 0.0), 8.0) * 0.4;
+      if (rain > 0.0) { vec2 g = vU * 22.0, id = floor(g), f = fract(g) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), ph = fract(t * 0.8 + h);
+        c += cG * smoothstep(0.05, 0.0, abs(length(f - (vec2(h, fract(h * 7.3)) - 0.5) * 0.4) - ph * 0.42)) * (1.0 - ph) * 0.3 * rain; }
+      gl_FragColor = vec4(c, smoothstep(1.0, 0.9, d) * 0.9); }` });
   const water = new THREE.Mesh(new THREE.CircleGeometry(L.pond.r + 1.5, 40).rotateX(-Math.PI / 2), waterMat);
   water.position.set(L.pond.x, H(L.pond.x, L.pond.z) + 1.05, L.pond.z); group.add(water);
 
@@ -148,7 +156,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
     const grp = Math.hypot(h.x - L.hamlet.x, h.z - L.hamlet.z) < 30 ? 'weiler' : h.id; // die drei Häuser des Weilers als ein Gebiet
-    for (const p of h.pieces) houses.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), grp);
+    for (const p of h.pieces) { const m = new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)); if (/^RW_House/.test(p.n)) { for (const q of houseParts(p.n)) houses.addGeo(q.geo, q.mat, m, grp); } else houses.add(p.n, m, grp); }
     for (const p of h.furniture) inside.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), h.id);
     houses.addGeo(new THREE.BoxGeometry(h.w + 0.5, 1.6, h.l + 0.5), foundMat, new THREE.Matrix4().multiplyMatrices(base, mtx(0, -0.82, 0)), grp);
   }
@@ -178,7 +186,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
     { const [gx, gz] = T.toW(1.7, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
   }
-  for (const l of L.lanterns) fixed.add('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
+  for (const l of L.lanterns) for (const q of lib.RW_Lantern?.parts || []) fixed.addGeo(q.geo, winMat(q.mat), mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
   const tag = (list, type) => { for (const c of list) c.type = type; return list; };
   chunks.push(...tag(houses.build(group), 'haus'), ...tag(inside.build(group), 'innen'), ...tag(fixed.build(group), 'fest'), ...tag(marks.build(group), 'marke'));
@@ -259,6 +267,8 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
   const resetTraps = () => { for (const t of trapObjs) { t.o.visible = true; t.c.visible = false; } for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
   const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: birdMesh, hemi, sun, ground, groundMat, lanternGlow });
+  const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
+  const lampK = cozyPrep.C.lamp; lanternGlow.material.opacity = 0.35 + 0.65 * lampK;
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
   const gateY = gate.position.y;
   const tmp = new THREE.Vector3();
@@ -273,7 +283,7 @@ export function buildWorld1(source, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       updateChunks(chunks, camPos);
       WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; waterMat.uniforms.t.value = t;
-      mood.update(dt, t, camPos, fx);
+      mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t;
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
       for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.n.x, n.n.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.n.x, gy, n.n.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
@@ -292,7 +302,7 @@ export function buildWorld1(source, scene, Q = 1) {
       if (fx && fd < 70) { emitAcc += dt * 34; const n = Math.floor(emitAcc); emitAcc -= n; if (n) fx.emit(tmp.set(L.fire.x, fireLight.position.y - 1.2, L.fire.z), n, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, { speed: 0.6, life: 0.9, gravity: -2.4, spread: 0.7, drag: 1, jitter: 0.5 }); }
       for (let i = 0; i < SMOKE; i++) { const k = (t * 0.045 + i / SMOKE) % 1; smokePos[i * 3] = L.fire.x + Math.sin(k * 5 + i) * k * 5 + k * 6; smokePos[i * 3 + 1] = fireY + 2 + k * 46; smokePos[i * 3 + 2] = L.fire.z + Math.cos(k * 4 + i * 2) * k * 4; }
       smokeGeo.attributes.position.needsUpdate = true;
-      lanternGlow.material.size = 1.5 + Math.sin(t * 9) * 0.06; shrineGlow.material.size = 1.3 + Math.sin(t * (shrineState === 1 ? 14 : 5)) * 0.15;
+      lanternGlow.material.size = (1.1 + 0.8 * lampK) + Math.sin(t * 9) * 0.06; shrineGlow.material.size = 1.3 + Math.sin(t * (shrineState === 1 ? 14 : 5)) * 0.15;
       // Schwebende Pollen und Lichtpunkte nahe beim Spieler
       if (fx && Math.random() < dt * 5) { const a = Math.random() * 6.283, d = 3 + Math.random() * 11; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.8; fx.emit(tmp, 1, 0xfff4c0, { speed: 0.18, life: 3.2, gravity: -0.04 }); }
     },

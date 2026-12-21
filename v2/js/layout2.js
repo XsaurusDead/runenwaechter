@@ -243,7 +243,7 @@ export function makeLayout2(seed = 49) {
   // ---- Ausstattung
   const frames = [], rails = [], props = [], lamps = [], webs = [], signs = [], planks = [], seams = [], decals = [];
   const prop = (n, x, z, rot = 0, s = 1, y = 0, solid = 0) => { props.push({ n, x, y, z, rot, s }); if (solid) circle(x, z, solid, 'ding'); };
-  const lamp = (x, z, y, green, k = 1) => lamps.push({ x, y, z, c: green ? [0.35, 1.0, 0.62] : [0.5, 0.86, 1.0], k, green });
+  const lamp = (x, z, y, green, k = 1) => lamps.push({ x, y, z, c: green ? [0.55, 1.0, 0.5] : [1.0, 0.72, 0.42], k, green });   // warmes Öllicht, grün an alten Strecken
   const glowAt = (x, y, z, c, k, R = 5) => lamps.push({ x, y, z, c, k, R, soft: 2.2, hidden: true });
   // Abschnitte einer Strecke, die frei bleiben müssen (Schlucht, Falle, Dampf): [von, bis] in Metern hinter A
   const keepOut = (e) => { const out = []; const T = (x, z) => e.horiz ? (x - e.A.x) * e.ux : (z - e.A.z) * e.uz;
@@ -449,7 +449,7 @@ export function makeLayout2(seed = 49) {
   };
 
   // ---- Neue Fallen: Pendelbeile, die quer durch eine Strecke schwingen, und lose Tropfsteine, die herabstürzen, wenn jemand darunter tritt
-  const pendels = [], drops = [], lavaStrips = [], cracks = [], wisps = [];
+  const pendels = [], drops = [], lavaStrips = [], cracks = [], wisps = [], shafts = [];
   { const q = makeRng((seed * 69069 + 1013) >>> 0), cand = edges.filter(e => !e.use && !e.broken && !e.rail && e.len > 7 && !chambers.some(c => c.n === e.a || c.n === e.b));
     for (let i = 0; i < 40 && pendels.length < 4; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e || pendels.some(p => p.edge === e)) continue;
       const t = e.len * (0.4 + q() * 0.2), c = e.at(t), along = e.horiz ? c.x : c.z; if (Math.hypot(c.x - entry.x, c.z - entry.z) < 12) continue;
@@ -478,7 +478,7 @@ export function makeLayout2(seed = 49) {
       for (const p of pits) lamps.push({ x: p.cx, y: -2.0, z: p.cz, c: [1.0, 0.36, 0.06], k: 2.4, R: 9, soft: 6, hidden: true, lava: true });   // Glut aus der Tiefe
       for (const e of edges) if (q() < 0.35) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 + 0.02)); props.push({ n: 'Erzader', x: p.x, y: 0.9 + q() * 0.9, z: p.z, rot: e.horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2), s: 0.9 + q() * 0.5, wall: true }); const g = e.at(t, sd * (e.wM / 2 - 0.5)); lamps.push({ x: g.x, y: 1.2, z: g.z, c: [1.0, 0.4, 0.1], k: 0.6, R: 3.6, soft: 2.2, hidden: true }); }
     } else if (VAR.id === 'zerfall') {
-      for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden || l.crystal) continue; if (q() < 0.35) lamps.splice(i, 1); else { l.c = [0.62, 0.82, 0.5]; l.k *= 0.85; l.flicker = true; } }
+      for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden || l.crystal) continue; if (q() < 0.35) lamps.splice(i, 1); else { l.c = [1.0, 0.6, 0.3]; l.k *= 0.8; l.flicker = true; } }
       // Einstürze: Geröllhalden und quer liegende Balken (lassen eine Gasse frei), umgekippte Loren, Gerippe, überall Spinnweben
       for (const e of edges) { if (e.broken) continue; const ko = keepOut(e), free = (t) => !ko.some(([a, b]) => t > a - 1.2 && t < b + 1.2), wallRot = (sd) => e.horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2);
         if (q() < 0.55) { const t = 2 + q() * (e.len - 4); if (free(t)) { const sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.8)); props.push({ n: 'Geroell', x: p.x, y: 0, z: p.z, rot: wallRot(sd) + Math.PI / 2, s: 0.3 + q() * 0.1, k: 1.6 }); circle(p.x, p.z, 0.85, 'ding');   // kleine Halde am Stoß: sichtbare Größe passt zur Kollision
@@ -486,8 +486,13 @@ export function makeLayout2(seed = 49) {
         if (q() < 0.3) { const t = 2 + q() * (e.len - 4); if (free(t)) { const p = e.at(t, (q() < 0.5 ? -1 : 1) * (e.wM / 2 - 0.5)); props.push({ n: q() < 0.5 ? 'Knochen' : 'Skull', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1 + q() * 0.3 }); } }
         for (let t = 2.4; t < e.len - 1.2; t += 2.4) if (q() < 0.4) { const c = e.at(t); webs.push({ x: c.x, z: c.z, rot: e.horiz ? Math.PI / 2 : 0, w: e.wM, side: q() < 0.5 ? -1 : 1 }); } }
       for (const c of chambers) { const nd = nodes[c.n]; props.push({ n: 'Lore', x: nd.x - 1.4, y: 0.25, z: nd.z + 1.6, rot: 0.6, s: 1, lean: 1.3 }); circle(nd.x - 1.4, nd.z + 1.6, 0.7, 'ding'); }
+      // Tageslicht fällt durch Risse in der Firste: helle Schächte mit Staub, darunter ein warmer Lichtfleck
+      for (let i = 0; i < 160 && shafts.length < 9; i++) { const e = edges[Math.floor(q() * edges.length)]; if (!e || e.broken || e.len < 6) continue; const c = e.at(2 + q() * (e.len - 4), (q() - 0.5) * 0.6);
+        if (!walkAt(c.x, c.z) || shafts.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 14) || Math.hypot(c.x - entry.x, c.z - entry.z) < 8 || pendels.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 4)) continue;
+        const y = ceilAt(c.x, c.z); shafts.push({ x: c.x, z: c.z, y, r: 0.55 + q() * 0.35, tilt: (q() - 0.5) * 0.25 });
+        lamps.push({ x: c.x, y: 0.6, z: c.z, c: [1.0, 0.9, 0.68], k: 1.3, R: 5.5, soft: 3, hidden: true }); }
     } else if (VAR.id === 'nebel') {
-      for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden) continue; if (!l.crystal && q() < 0.25) { lamps.splice(i, 1); continue; } l.c = l.crystal ? [0.4, 0.95, 0.8] : [0.62, 0.92, 0.82]; l.k *= 0.9; }
+      for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden) continue; if (!l.crystal && q() < 0.25) { lamps.splice(i, 1); continue; } l.c = l.crystal ? [0.4, 0.95, 0.8] : [1.0, 0.7, 0.42]; l.k *= 0.9; }
       // Irrlichter schweben durch die Strecken, überall Wasser auf der Sohle, Leuchtpilze und Kerzen an kleinen Grabstellen
       for (const e of edges) { if (q() < 0.5) wisps.push({ x: e.at(e.len / 2).x, z: e.at(e.len / 2).z, horiz: e.horiz, len: e.len * 0.7, ph: q() * 6.28 });
         for (let k = 0; k < 3; k++) if (q() < 0.6) { const t = 1 + q() * (e.len - 2), p = e.at(t, (q() - 0.5) * (e.wM - 1)); decals.push({ k: 'pfuetze', x: p.x, z: p.z, s: 0.8 + q() * 0.9, rot: q() * 6.28 }); }
@@ -501,7 +506,7 @@ export function makeLayout2(seed = 49) {
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
     frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
-    chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, critters: [],
+    chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, shafts, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },
     boss: { key: 'waechter', x: arena.x, z: arena.z - 2.5 },
