@@ -1,0 +1,26 @@
+{
+  "id": "eingraben",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.4,
+      "loop": false,
+      "triangles": 744
+    },
+    "impact": {
+      "duration": 1.0,
+      "loop": false,
+      "triangles": 1000
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

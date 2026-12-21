@@ -834,15 +834,27 @@ einem Altar – wer ihn berührt, weckt die Wächter; bleibt man dabei, lädt er
 Spitze. Andere Pyramiden halten Schätze oder eine Grabkammer mit Zwischenwand. Dazu fünf von sieben Orten: Karawanen-Rast
 (Feuer heilt), Obeliskenkreis, Säulenhalle eines Tempels, Gerippe im Sand, Kristallgrotte, Treibsandfeld, Sphinx. Die Oase
 heilt. Gefahren: Treibsand (bremst, zieht hinab), Pfeilfallen im Gang der großen Pyramide, Hinterhalte aus dem Sand,
-Schakalrudel. Gegner (vorerst umgefärbte Modelle): Mumie, Sandskorpion, Wüstenkobra (Giftspucke im Bogen), Schakal,
-Grabgeist, Grabwächter, Sandgolem (Elite am dritten Sonnenstein), Skarabäen; Fenneks als Tiere.
+Schakalrudel, Speerfallen in der Gruft. Gegner (Paket „Sonnengrab“): Mumie (steigt aus dem Sarg auf), Sandskorpion (bricht
+aus dem Sand, sticht oder kneift), Wüstenkobra (Giftspucke im Bogen, beißt aus der Nähe), Schakal (heult im Rudel),
+Grabgeist (Fluch, kratzt aus der Nähe), Grabwächter (Chepesch-Hieb, Rundhieb, blockt mit dem Schild), Sandgolem (Elite am
+dritten Sonnenstein: Faust, Sandstampfen, Brüllen bei halbem Leben), Skarabäen; Fenneks als Tiere.
 **Boss Kheret, der Skarabäuskönig:** Scherenhieb, gräbt sich ein und bricht unter einem Spieler hervor, Giftsalve,
-Sandwirbel um die Spieler, Skarabäenschwarm; ab zwei Dritteln stürzt Sand von der Decke, ab einem Drittel steigen Mumien
-aus den Sarkophagen. **Vier Stimmungen:** Sonnengrotte (ein Sonnenkristall in der Decke taucht alles in warmes Licht),
+Sandwirbel um die Spieler, Skarabäenschwarm (die Käferwolke fliegt zum Ziel); ab zwei Dritteln stürzt Sand von der Decke
+(Sandregen), ab einem Drittel ruft er die Toten (Totenruf) und Mumien steigen auf. Jeder Angriff hat seinen Effekt aus
+dem Paket; die Sonnensteine laden mit einem Lichtkreis und schicken erweckt eine Lichtsäule bis an die Höhlendecke. **Vier Stimmungen:** Sonnengrotte (ein Sonnenkristall in der Decke taucht alles in warmes Licht),
 Sternenhöhle (Glühwürmchen an der Decke wie ein Sternenhimmel, Fackeln), Sandsturm (Sandböen, kaum Sicht), Glutsand
 (glühende Lavaadern in der Decke, aufsteigende Glut). Musik: Sandmeer, Grabkammer, Der Skarabäuskönig.
-**Platzhalter:** Die Bauten entstehen im Code; ein eigenes Wüsten-Paket ersetzt sie später. Die Karte lässt dafür bewusst
-viel Platz (große Abstände, hohe Decke, große Pyramiden).
+**Bauten (Paket „Sonnengrab“):** Die große Pyramide (60 m) hat Portal mit Goldpharaonen, Prozessionsweg, Gang mit
+Pfeilwänden und eine Halle mit Säulenring, Kolossen, Thron, Anubis- und Horusstatuen, Reliefs, Bannern, Sternenuhr,
+Sonnenbarke, Gong und Seelenwaage; vor dem Tor liegt der Siegelstein, der mit dem Tor versinkt. Nach dem Sieg fallen die
+zwölf Kacheln des Einsturzbodens, unten glüht das rote Portal, und an der Wand steigt das Sonnenportal auf. Die kleinen
+Pyramiden (S/24 skaliert, mindestens 22,5 m, damit der Gang hoch genug ist) haben je eigene Einrichtung: Sonnenstein mit
+Lotussäulen und Särgen; Schatzkammer mit Gold, Totenmaske, Ankh, Skarabäus, Horusauge und Schlüssel; Gruft mit Grabtor,
+Schrein, Totenbuch, Schriftrollen und Speerfallen. Im Sand liegen alle neun Orte: Karawane, Obeliskenkreis, Tempel mit
+Pylon und Säulengängen, Gerippe des Sandwurms, Bernsteingrotte, Treibsandfeld, Sphinx mit Widderallee, Baustelle mit
+Stufenpyramide und ein Grabtunnel in der Höhlenwand; dazu Felssäulen bis zur Decke, Sandfälle, Lichtschächte,
+Tropfsteine, Felsbögen und eine Allee aus Widdersphingen vor der großen Pyramide. Innenräume werden nur in der Nähe
+gezeichnet (Quest).
 
 **Globus und Bestiarium.** Die Weltkarte zeigt alle fünf Regionen: Grasland (Blüte), Frost-Kontinent im Norden
 (Schneeflocke), Mine (Spitzhacke), Wüsten-Kontinent im Südosten (Pyramide mit Sonne) und Höllenschlund (Flamme). Wählt man

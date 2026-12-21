@@ -1,7 +1,7 @@
 # Runenwächter 2
 
 Ein Zauber-Abenteuer in VR für die **Meta Quest** (WebXR), allein oder online mit bis zu 4 Spielern; im Browser geht es auch mit Maus und Tastatur.
-Ihr zeichnet Runen in die Luft, wirkt damit Zauber und kämpft euch vom Magierschloss aus durch fünf Ebenen: das Windhain-Grasland, das Frostschloss im Gletschertal, die Erzlicht-Kohlemine, die versunkene Wüste tief unter der Erde und den Höllenschlund mit dem Endboss.
+Ihr zeichnet Runen in die Luft, wirkt damit Zauber und kämpft euch vom Magierschloss aus durch fünf Ebenen: das Windhain-Grasland, das Frostschloss im Gletschertal, die Erzlicht-Kohlemine, die versunkene Sonnengrab-Wüste tief unter der Erde und den Höllenschlund mit dem Endboss.
 
 **Spielen:** https://xsaurusdead.github.io/runenwaechter/ (leitet auf `/v2/` weiter)
 

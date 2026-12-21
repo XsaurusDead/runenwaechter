@@ -1,0 +1,26 @@
+{
+  "id": "pfeilfalle",
+  "parts": [
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "flight": {
+      "duration": 0.4,
+      "loop": true,
+      "triangles": 56
+    },
+    "impact": {
+      "duration": 0.4,
+      "loop": false,
+      "triangles": 176
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

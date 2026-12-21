@@ -13,9 +13,10 @@ const MOV = {"RF_Brunnen_Teil0":[0,0,1,0,0,0,0.12,0.25,0.88,1.12,1.0,0.0625,0],"
 const KIND = { starr: 1, flackern: 2, wind: 3, fahne: 4, dampf: 5, funken: 5, fontaene: 6, tropfen: 7, schimmern: 8, blaettern: 9 };
 const kindOf = (b) => KIND[b] ?? KIND.starr;
 
-// Bewegungsdaten eines Teils: name = Knotenname (z. B. RF_Siegel_Teil1), bew = Art, piv = Drehpunkt, box = Umriss des Teils
-export function moveInfo(name, bew, piv, box) {
-  const m = MOV[name], k = kindOf(bew), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+// Bewegungsdaten eines Teils: name = Knotenname (z. B. RF_Siegel_Teil1), bew = Art, piv = Drehpunkt, box = Umriss des Teils,
+// mov = Werte aus dem Kit selbst (extras.mov, z. B. Sonnengrab; gleiches Format wie die Tabelle oben), sonst aus der Tabelle
+export function moveInfo(name, bew, piv, box, mov = null) {
+  const m = (Array.isArray(mov) && mov.length >= 13 ? mov : null) || MOV[name], k = kindOf(bew), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   const idx = +(name.match(/(\d+)$/)?.[1] ?? 0);
   const info = { name, bew, k, piv: piv ? new THREE.Vector3(...piv) : new THREE.Vector3(c.x, 0, c.z),
     ax: new THREE.Vector3(0, 1, 0), spin: 0, osc: 0, of: 0, bob: 0, bf: 0, sa: 0, sf: 0, sy: 1, ph: idx * 0.37, rise: 0, smax: 1, slide: 0 };

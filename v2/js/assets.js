@@ -95,7 +95,7 @@ export async function loadKit(url) {
   for (const top of gltf.scene.children) {
     const parts = [];
     const inv = new THREE.Matrix4().copy(top.matrixWorld).invert();
-    // Bewegte Teile (Raureif): Knoten mit extras.bewegung; ihr Umriss gilt für alle Netze darunter
+    // Bewegte Teile (Raureif, Sonnengrab): Knoten mit extras.bewegung; ihr Umriss gilt für alle Netze darunter
     const movers = new Map(), moverOf = (o) => { for (let q = o; q && q !== top; q = q.parent) if (q.userData?.bewegung) return q; return null; };
     top.traverse(o => { if (!o.isMesh) return; const mv = moverOf(o); if (!mv) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); g.computeBoundingBox(); const b = movers.get(mv) || new THREE.Box3(); b.union(g.boundingBox); movers.set(mv, b); g.dispose(); });
     top.traverse(o => {
@@ -103,7 +103,7 @@ export async function loadKit(url) {
       const geo = o.geometry.clone();
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true;
       const still = toLambert(o.material, geo), mv = moverOf(o);
-      if (mv) { const info = moveInfo(mv.name, mv.userData.bewegung, mv.userData.drehpunkt, movers.get(mv)); moveGeo(geo, info); parts.push({ geo, mat: moveMaterial(still), still, mov: info, node: mv.name }); }
+      if (mv) { const info = moveInfo(mv.name, mv.userData.bewegung, mv.userData.drehpunkt, movers.get(mv), mv.userData.mov); moveGeo(geo, info); parts.push({ geo, mat: moveMaterial(still), still, mov: info, node: mv.name }); }
       else parts.push({ geo, mat: still });
     });
     const box = new THREE.Box3();

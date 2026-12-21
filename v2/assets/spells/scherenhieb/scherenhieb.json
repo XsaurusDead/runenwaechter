@@ -1,0 +1,26 @@
+{
+  "id": "scherenhieb",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 368
+    },
+    "impact": {
+      "duration": 0.55,
+      "loop": false,
+      "triangles": 240
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

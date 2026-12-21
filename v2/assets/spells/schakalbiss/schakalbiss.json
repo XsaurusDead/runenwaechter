@@ -1,0 +1,20 @@
+{
+  "id": "schakalbiss",
+  "parts": [
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "impact": {
+      "duration": 0.45,
+      "loop": false,
+      "triangles": 240
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

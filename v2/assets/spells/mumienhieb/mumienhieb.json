@@ -1,0 +1,20 @@
+{
+  "id": "mumienhieb",
+  "parts": [
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "impact": {
+      "duration": 0.6,
+      "loop": false,
+      "triangles": 592
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

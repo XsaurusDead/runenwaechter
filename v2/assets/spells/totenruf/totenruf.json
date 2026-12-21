@@ -1,0 +1,20 @@
+{
+  "id": "totenruf",
+  "parts": [
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.8,
+      "loop": false,
+      "triangles": 840
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

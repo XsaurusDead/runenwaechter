@@ -1,0 +1,20 @@
+{
+  "id": "sandwirbel",
+  "parts": [
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.6,
+      "loop": true,
+      "triangles": 492
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

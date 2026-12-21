@@ -1,0 +1,26 @@
+{
+  "id": "golemstampf",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.2,
+      "loop": false,
+      "triangles": 388
+    },
+    "impact": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 640
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

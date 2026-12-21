@@ -102,7 +102,7 @@ export class View {
       if (this.L.chestKit && lib[this.L.chestKit]) {
         // Truhe einer Ebene (z. B. Raureif): Teile mit Bewegung „deckel“ bilden den Deckel, gedreht um ihren Drehpunkt
         body = instantiate(this.L.chestKit, { still: true }); lid = new THREE.Group(); const parts = [];
-        body.traverse(o => { if (o.isMesh && o.userData.mov?.bew === 'deckel') parts.push(o); });
+        body.traverse(o => { if (o.isMesh && (o.userData.mov?.bew === 'deckel' || (this.L.chestLid && o.name === this.L.chestLid))) parts.push(o); });   // chestLid: Deckel als benannter Teil (z. B. SG_Truhe_Teil0)
         if (parts.length) { lid.position.copy(parts[0].userData.mov.piv); for (const m of parts) { lid.add(m); m.position.sub(lid.position); } }
       } else { body = instantiate('Truhe_Korpus'); lid = instantiate('Truhe_Deckel'); lid.position.set(0, 0.4, -0.28); }
       g.add(body, lid); g.scale.setScalar(1.08);
@@ -154,6 +154,8 @@ export class View {
     const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, sh, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
     for (const m of c.mats) m.userData.base = m.emissive.clone();
     c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry); });
+    // look.spawn: wer erst während der Ebene erscheint (nicht beim Laden), spielt einmal seinen Auftritt (Mumie steigt aus dem Sarg …)
+    if (look.spawn && this.time > 3 && c.actions[look.spawn]) { v.spawnClip = look.spawn; v.holdT = c.actions[look.spawn].getClip().duration; }
     const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;
     if (look.bar) {
       const w = 0.8, bar = new THREE.Group();
@@ -172,7 +174,7 @@ export class View {
       v.bossBar = bar; v.bossFill = fill; v.bossW = w; bg.renderOrder = 950; fill.renderOrder = 951;
     }
     if (def.boss) this.bossId = id;
-    this.play(v, look.idle, 0);
+    if (v.spawnClip) this.play(v, v.spawnClip, 0, true); else this.play(v, look.idle, 0);
     this.scene.add(root);
     this.enemies.set(id, v);
     return v;

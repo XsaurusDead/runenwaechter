@@ -79,7 +79,7 @@ FrostLantern, IceScorpion, FrostGiant, FrostColossus = Boss Hrimgar, PolarFox) u
 kolosshieb, eisdornen, kristallsalve, frostatem, eissturm, zapfenregen, bannkreis, phasensturm, sprungschlag); dazu
 `v2/js/raureif.js` (Zuordnung Gegner → Datei, Looks, Effekte). Die Bewegungen der Bausteine (Fahnen, Flammen, Ringe,
 Dampf, Wind …) stammen aus den Idle-Clips der Einzelmodelle des Pakets und laufen als Shader (`v2/js/rfmove.js`).
-Im Code ergänzt (`v2/js/ice3.js`, `world3.js`): Tunnel der Eishöhle, Mauerreste der Ruine (Stein-Textur des Dorf-Pakets),
+Im Code ergänzt (`v2/js/ice2.js`, `world2.js`): Tunnel der Eishöhle, Mauerreste der Ruine (Stein-Textur des Dorf-Pakets),
 die Eissperre im Torbau, gefrorener See, Gletscherspalte, Polarlicht, Sonnenfinsternis-Himmel und Schneefall.
 
 **Zauberstäbe der Stabwerkstatt – vom Projektinhaber bereitgestellt** (eigene Modelle): `v2/assets/staebe/Stab_*.glb`
@@ -92,20 +92,29 @@ Kulissentiere – Grasland: Marienkäfer, Wiesenbläuling, Hofschwalbe, Glühwü
 Geodenschnecke, Laternenassel; Höllenschlund: Feuerfalter, Glutmolch, Basaltkrabbe, Aschensegler (`v2/assets/creatures/`).
 Verhalten im Spiel: `v2/js/fauna.js`.
 
-**Versunkene Wüste (Ebene 4) – vorerst Platzhalter:** Pyramiden (mit Eingang, Gang und Halle), Statuen, Sarkophage,
-Obelisken, Säulen, Sphinx, Palmen, Zelte, Höhlendecke mit Tropfsteinen und Felssäulen entstehen im Code
-(`v2/js/world4.js`, Sandstein aus der Mauertextur des Dorf-Pakets); Feuerschalen, Fackeln, Altäre, Thron, Knochen und
-Kristalle kommen aus Glutkrone und Erzlicht, Gegner und Boss sind umgefärbte Modelle anderer Ebenen. Ein eigenes
-Wüsten-Paket des Projektinhabers soll sie ersetzen. Musik: `wueste_1` „Sandmeer“, `wueste_2` „Grabkammer“,
+**Versunkene Wüste (Ebene 4) – Wüsten-Paket „Sonnengrab“, vom Projektinhaber bereitgestellt** (eigene Modelle,
+prozedural erzeugt; Generatoren im Paket unter `sonnengrab/Quelle`): `v2/assets/sonnengrab.glb` (100 Bausteine `SG_…` in
+fünf Gruppen: Pyramide und Tempel – große begehbare Pyramide mit Portal, Gang, Halle und Schacht, kleine begehbare
+Pyramide, Stufenpyramide, Pylon, Obelisk, Sphinx, Kolosse, Säulen, Thron, Sonnenstein, Reliefs, Statuen, Einsturzboden,
+rotes Portal, glühender Durchgang, Pfeilwand; Grabkammer; Höhle und Wüste; Oase und Lager; Schatz und Magie), zehn
+Kreaturen mit eigenen Animationen in `v2/assets/creatures/` (MummyGuard, SandScorpion, SandCobra, DesertJackal,
+TombWraith, TombGuardian, SwarmScarab, SandGolem, ScarabKing = Boss Kheret, Fennec) und 20 Angriffseffekte im
+RuneFX-Format in `v2/assets/spells/` (mumienhieb, skorpionstich, kobragift, schakalbiss, grabfluch, chepesch,
+golemfaust, golemstampf, kaeferbiss, scherenhieb, eingraben, giftsalve, sandwirbel, kaeferschwarm, sandregen, totenruf,
+sandbann, pfeilfalle, reliktstrahl, einsturz); dazu `v2/js/sonnengrab.js` (Zuordnung Gegner → Datei, Looks, Effekte,
+Bewegungsdaten). Jeder der 100 Bausteine steht in jeder Zufallskarte mindestens einmal (`v2/js/layout4.js` prüft das).
+Die Bewegungen der Bausteine bringt das Kit selbst mit (`extras.mov`) und sie laufen wie bei Raureif als Shader.
+Im Code ergänzt (`v2/js/world4.js`): Sandboden, Höhlendecke mit Tropfsteinen, Leuchten je Stimmung, leuchtendes
+Oasenwasser, Tor-Block und Zwischenwand der Gruft. Musik: `wueste_1` „Sandmeer“, `wueste_2` „Grabkammer“,
 `wuestenboss` „Der Skarabäuskönig“ (selbst erzeugt, `tools/music/compose.py`).
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,
 Dampfrohr, Tropfsteine, Leuchtpilze, Schubkarre, Werkzeug, Leiter, Seilrolle, Knochen, Holzstapel, Kette, Erzader
 und Balkenschutt. Türstöcke, Verzug, Wegweiser und Spinnweben
-der Mine entstehen im Spiel (`v2/js/world2.js`) mit den Holztexturen des Dorf-Pakets.
+der Mine entstehen im Spiel (`v2/js/world3.js`) mit den Holztexturen des Dorf-Pakets.
 
-Lavahalle (`v2/js/world3.js`): Fels, Lavasee, Lavafälle, Tropfsteine und Basaltsäulen entstehen im Code und im
+Lavahalle (`v2/js/world5.js`): Fels, Lavasee, Lavafälle, Tropfsteine und Basaltsäulen entstehen im Code und im
 Shader; ein eigenes Kit gibt es nicht.
 
 ## Werkzeuge

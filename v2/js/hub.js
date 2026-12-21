@@ -510,7 +510,7 @@ export function buildHub(L, scene) {
   // ---- Osten: Bestiarium – besiegte Bosse stehen als kleine Abbilder auf Sockeln
   signAt('Bestiarium', 2.0, RL - 0.2, GY + 4.35, 0, -Math.PI / 2, 'Besiegte Wächter');   // über den Bannern, damit keines das Schild verdeckt
   const BEASTS = [{ lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { lvl: 2, file: 'assets/creatures/FrostColossus.glb', name: 'Hrimgar, der Frostkoloss', s: 0.22 },
-    { lvl: 3, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { lvl: 4, file: 'assets/creatures/AmethystScorpion.glb', name: 'Kheret, der Skarabäuskönig', s: 0.72 },
+    { lvl: 3, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { lvl: 4, file: 'assets/creatures/ScarabKing.glb', name: 'Kheret, der Skarabäuskönig', s: 0.26 },
     { lvl: 5, file: 'assets/creatures/LavaDragon.glb', name: 'Azgoroth, der Lavadrache', s: 0.24 }];
   BEASTS.forEach((b, i) => { b.a = BEAST_A[i]; });
   for (const b of BEASTS) {

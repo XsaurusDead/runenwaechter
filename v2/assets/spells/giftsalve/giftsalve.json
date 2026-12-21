@@ -1,0 +1,32 @@
+{
+  "id": "giftsalve",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 240
+    },
+    "flight": {
+      "duration": 0.5,
+      "loop": true,
+      "triangles": 104
+    },
+    "impact": {
+      "duration": 1.0,
+      "loop": false,
+      "triangles": 240
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}
