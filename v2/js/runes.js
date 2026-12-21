@@ -6,7 +6,7 @@ import * as ss from '../../sternensiegel/control.js';
 function circle(n = 40) { const p = []; for (let i = 0; i <= n; i++) { const a = Math.PI / 2 - i / n * Math.PI * 2; p.push([0.5 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]); } return p; }
 function heart() { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI * 2 + Math.PI; const x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t); p.push([0.5 + x / 34, 0.55 + y / 34]); } return p; }
 function star() { const p = []; for (let i = 0; i <= 5; i++) { const a = Math.PI / 2 + i * (Math.PI * 4 / 5); p.push([0.5 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]); } return p; }
-function spiral() { const p = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 4, r = 0.08 + 0.42 * i / 48; p.push([0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r]); } return p; }
+function spiral(turns = 2) { const p = [], n = Math.round(24 * turns); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2 * turns, r = 0.08 + 0.42 * i / n; p.push([0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r]); } return p; }
 function wave() { const p = []; for (let i = 0; i <= 32; i++) { const t = i / 32; p.push([t, 0.5 + Math.sin(t * Math.PI * 3) * 0.3]); } return p; }
 function scurve() { const p = []; for (let i = 0; i <= 32; i++) { const t = i / 32; p.push([0.5 + Math.sin(t * Math.PI * 2) * 0.35, 1 - t]); } return p; }
 function eight() { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI * 2; p.push([0.5 + Math.sin(t) * 0.5, 0.5 + Math.sin(t * 2) * 0.3]); } return p; }
@@ -43,7 +43,7 @@ export const RUNES = {
   ecke: { name: 'Ecke', pts: [[0, 1], [0, 0], [1, 0]] },
   torbogen: { name: 'Torbogen', pts: [[0, 0], [0, 0.6], [0.15, 0.9], [0.5, 1], [0.85, 0.9], [1, 0.6], [1, 0]] },
   kelch: { name: 'Kelch', pts: [[0, 1], [0, 0.4], [0.15, 0.1], [0.5, 0], [0.85, 0.1], [1, 0.4], [1, 1]] },
-  spirale: { name: 'Spirale', pts: spiral() },
+  spirale: { name: 'Spirale', pts: spiral(), alt: [spiral(1.5), spiral(2.5)], mirror: true, spin: 10 },   // beide Drehrichtungen, 1,5 bis 2,5 Windungen, Anfang in jeder Richtung
   welle: { name: 'Welle', pts: wave() },
   skurve: { name: 'S-Kurve', pts: scurve() },
   acht: { name: 'Acht', closed: true, pts: eight() },
@@ -97,6 +97,13 @@ function bestAngle(pts, tpl, a, b, th) {
   while (Math.abs(b - a) > th) { if (f1 < f2) { b = x2; x2 = x1; f2 = f1; x1 = PHI * a + (1 - PHI) * b; f1 = pathDistance(rotateBy(pts, x1), tpl); } else { a = x1; x1 = x2; f1 = f2; x2 = (1 - PHI) * a + PHI * b; f2 = pathDistance(rotateBy(pts, x2), tpl); } }
   return Math.min(f1, f2);
 }
+// Beste Übereinstimmung mit einer Vorlagenliste: grob ohne Drehung über alle, fein (±18°) nur für die drei besten
+function bestOf(pts, list) {
+  if (list.length <= 3) { let b = Infinity; for (const t of list) b = Math.min(b, bestAngle(pts, t, -Math.PI / 10, Math.PI / 10, Math.PI / 90)); return b; }
+  const coarse = list.map(t => [pathDistance(pts, t), t]).sort((a, b) => a[0] - b[0]); let b = coarse[0][0];
+  for (let i = 0; i < 3; i++) b = Math.min(b, bestAngle(pts, coarse[i][1], -Math.PI / 10, Math.PI / 10, Math.PI / 90));
+  return b;
+}
 function dense(pts, closed) {
   const v = closed ? [...pts, pts[0]] : pts, out = [];
   for (let i = 0; i < v.length - 1; i++) for (let s = 0; s < 12; s++) { const t = s / 12; out.push({ x: v[i][0] + (v[i + 1][0] - v[i][0]) * t, y: v[i][1] + (v[i + 1][1] - v[i][1]) * t }); }
@@ -127,9 +134,29 @@ for (const [id, r] of Object.entries(RUNES)) {
   if (r.closed) {
     const n = r.pts.length, step = n > 16 ? Math.floor(n / 16) : 1;
     for (let s = 0; s < n; s += step) for (const dir of [1, -1]) { const v = []; for (let k = 0; k < n; k++) v.push(r.pts[((s + dir * k) % n + n) % n]); variants.push(dense(v, true)); }
-  } else { variants.push(dense(r.pts, false)); variants.push(dense([...r.pts].reverse(), false)); }
+  } else {
+    // offene Formen in beide Richtungen; dazu Varianten (alt) und, wo die Drehrichtung frei ist (mirror), gespiegelt
+    const forms = [r.pts, ...(r.alt || [])]; if (r.mirror) for (const f of [...forms]) forms.push(f.map(([x, y]) => [1 - x, y]));
+    // spin: die Form darf beliebig gedreht beginnen (Spirale) – Vorlagen in n Drehlagen um die Mitte
+    if (r.spin) for (const f of forms.splice(0)) for (let k = 0; k < r.spin; k++) { const a = k / r.spin * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); forms.push(f.map(([x, y]) => [0.5 + (x - 0.5) * c - (y - 0.5) * sn, 0.5 + (x - 0.5) * sn + (y - 0.5) * c])); }
+    for (const f of forms) { variants.push(dense(f, false)); variants.push(dense([...f].reverse(), false)); }
+  }
   r.tpl = variants.map(normalize);
   r.feat = features(variants[0]);
+  // Anfangsstücke (35–85 % der Länge): damit ein halb gezeichnetes Zeichen nicht als kürzere Rune einrastet
+  r.pre = [];
+  const starts = r.closed ? variants.filter((_, i) => i % Math.max(1, Math.floor(variants.length / 8)) === 0) : r.spin ? variants.filter((_, i) => i % 4 < 2 && (i >> 2) % 2 === 0) : variants;
+  for (const v of starts) for (const f of [0.35, 0.5, 0.65, 0.8]) { const cut = cutPath(v, f); if (cut.length >= 4) r.pre.push(normalize(cut)); }
+}
+function cutPath(pts, f) {
+  const L = pathLength(pts) * f, out = [pts[0]]; let d = 0;
+  for (let i = 1; i < pts.length; i++) { const s = dist(pts[i], pts[i - 1]); if (d + s >= L) { const t = (L - d) / (s || 1); out.push({ x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }); return out; } d += s; out.push(pts[i]); }
+  return out;
+}
+// Wie gut passt der Strich zum Anfang der Rune id? (0..1; Strich-Runen haben keinen Anfang, der sich verwechseln ließe)
+export function prefixScore(points, id) {
+  const r = RUNES[id]; if (!r?.pre?.length || points.length < 4) return 0;
+  return 1 - bestOf(normalize(points), r.pre) / HALF_DIAG;
 }
 
 /**
@@ -159,8 +186,7 @@ export function matchRunes(points, ids) {
     const pts = normalize(points), f = features(points);
     for (const id of ids) {
       const r = RUNES[id]; if (r.line != null) continue;
-      let best = Infinity;
-      for (const t of r.tpl) { const d = bestAngle(pts, t, -Math.PI / 10, Math.PI / 10, Math.PI / 90); if (d < best) best = d; }
+      const best = bestOf(pts, r.tpl);
       let score = 1 - best / HALF_DIAG;
       if (r.closed && !res.closed) score -= 0.12;      // geschlossene Form muss geschlossen sein
       if (!r.closed && res.closed) score -= 0.06;

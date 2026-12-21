@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { loadKit, loadCreature, instantiate } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
+import { mountHerzblatt, remoteBook } from './herzblatt.js';
 import { Rig } from './rig.js';
 import { Casting } from './casting.js';
 import { Caster } from './cast.js';
@@ -96,6 +97,7 @@ fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; 
 const flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.2); scene.add(flashLight);
 let flashT = 0, shakeT = 0;
 const rig = new Rig(renderer, scene, camera);
+const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES);
 
 // ================================================================ Profil und Spielzustand
 const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
@@ -232,7 +234,7 @@ function holoFog() {
 }
 function updateHud(dt) {
   hudT -= dt;
-  if (hudT <= 0) {
+  if (hudT <= 0 && !(rig.mode === 'vr' && herzblatt.loaded)) {
     hudT = 0.08;
     const s = { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive };
     const sig = `${Math.round(s.hp)}|${Math.round(s.mana)}|${Math.round(s.stamina)}|${s.low}`;
@@ -341,8 +343,10 @@ rig.on.trigger = (down) => {
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
 };
-let leftHeld = false, bracerK = 0; // linker Abzug gehalten: zeigt die Armschiene mit den Balken (bracerK = Einblendung 0..1)
-rig.on.triggerL = (down) => { leftHeld = down; if (menu.open && down) menu.choose(); };
+// Linker Abzug: einmal drücken klappt das Statusbuch (Herzblatt) auf, noch einmal zu. leftHeld = Buch soll offen sein
+// (ohne Buchmodell blendet es die Armschiene mit den Balken ein; bracerK = Einblendung 0..1). Im Menü wählt der Abzug aus.
+let leftHeld = false, bracerK = 0;
+rig.on.triggerL = (down) => { if (!down) return; if (menu.open) { menu.choose(); return; } if (settings.open) return; leftHeld = !leftHeld; sfx('draw'); };
 rig.on.list = toggleList;      // B rechts (Browser: Tab)
 // Springen: A rechts (Browser: Leertaste). Kostet etwas Ausdauer; in der Luft lässt sich weiter zielen und zaubern
 rig.on.jump = () => {
@@ -453,7 +457,12 @@ const achLine = (n) => `${n.a.name}${n.a.tiers.length > 1 ? ' ' + 'I II III IV V
 const r2n = (v) => Math.round(v * 100) / 100;
 const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 'hub' ? 0 : -1;
 // Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run]
-function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(V()).y)))), ...(rig.mode === 'vr' ? [r2n(rig.leftPos.x), r2n(rig.leftPos.y), r2n(rig.leftPos.z), 1] : [0, 0, 0, 0])]; }
+function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(V()).y)))), ...(rig.mode === 'vr' ? [r2n(rig.leftPos.x), r2n(rig.leftPos.y), r2n(rig.leftPos.z), 1] : [0, 0, 0, 0]),
+  ...poseExtra()]; }
+// Ab Stelle 21: Bits (1 = Statusbuch offen, 2 = Holokarte offen), Leben, max. Leben, Mana, max. Mana, Ausdauer und bei offenem
+// Buch die Zauberplätze (Kennungen mit Komma), damit die Mitspieler das Buch mit echten Werten sehen
+function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0);
+  return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyDir = new LobbyDir();
@@ -544,7 +553,7 @@ function updateAvatars(dt) {
   const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
   const seen = new Set(), ph = myPhase();
   for (const p of list) {
-    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts, , , jy, , pitch, lx, ly, lz, vr] = p; seen.add(slot);
+    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts, , , jy, , pitch, lx, ly, lz, vr, bits = 0, php, pmhp, pmana, pmmana, pstam, pspells] = p; seen.add(slot);
     let a = avatars.get(slot);
     if (!a) {
       a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), x, z, yaw, rx, ry, rz, casts, label: null, name: '' };
@@ -554,7 +563,10 @@ function updateAvatars(dt) {
     if (look?.file) a.fig.set(look.file);
     if (look?.name && look.name !== a.name) { a.name = look.name; if (a.label) a.fig.root.remove(a.label); a.label = makeTextSprite([look.name], { width: 360, font: 52, color: '#ffe2a0' }, 0.22); a.label.position.y = 2.45; a.fig.root.add(a.label); }
     const show = ph >= 0 && phase === ph && (ph === 0 || lv === G.level.id);
-    a.fig.root.visible = a.orb.visible = show; if (!show) { a.x = x; a.z = z; continue; }
+    a.fig.root.visible = a.orb.visible = show;
+    mateBook(a, dt, show && !!alive && !!vr && (bits & 1), { hp: php ?? 100, maxHp: pmhp || 100, mana: pmana ?? 100, maxMana: pmmana || 100, stamina: pstam ?? 100 }, pspells, yaw);
+    mateMap(a, dt, show && G.state === 'play' && (bits & 2), slot, y, yaw, list);
+    if (!show) { a.x = x; a.z = z; continue; }
     const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
     a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.75 || moved > 0.02) a.turning = true; else if (Math.abs(dy) < 0.12) a.turning = false; if (a.turning) a.yaw += dy * Math.min(1, dt * 6);   // der Körper dreht erst nach, wenn der Kopf weit zur Seite schaut oder man läuft
     a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
@@ -566,8 +578,29 @@ function updateAvatars(dt) {
       if (vr) { a.l ||= V(lx, ly, lz); a.l.lerp(V(lx, ly, lz), k); } else a.l = null;
       a.fig.limbs({ yawRel: a.hy, pitch: a.hp, head: V(a.x, y, a.z), right: V(a.rx, a.ry, a.rz), left: a.l, bodyYaw: a.yaw }); }
   }
-  for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); avatars.delete(slot); }
+  for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); if (a.book) scene.remove(a.book.root); if (a.map) scene.remove(a.map.group); avatars.delete(slot); }
 }
+// Statusbuch eines Mitspielers: an seiner linken Hand, die Seiten zu ihm gedreht; klappt mit derselben Animation auf und zu
+function mateBook(a, dt, open, stats, spells, yaw) {
+  if (!a.book) { if (!open) return; a.book = remoteBook(); if (!a.book) return; scene.add(a.book.root); }
+  const b = a.book; if (!open && !b.progress) { b.root.visible = false; return; }
+  if (!a.l) { b.root.visible = false; return; }
+  b.root.visible = true; b.update(dt, open, stats);
+  if (open && typeof spells === 'string' && spells !== a.bookSpells) { a.bookSpells = spells; b.setSpells(spells.split(',').map(id => id ? { id } : null), SPELLS, RUNES); }
+  const k = THREE.MathUtils.smoothstep(b.progress, 0.12, 0.91), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  b.root.position.set(a.l.x + fx * 0.03, a.l.y + 0.06 + 0.03 * k, a.l.z + fz * 0.03); b.root.rotation.set(-0.95, yaw + Math.PI, 0, 'YXZ'); b.root.scale.setScalar(0.9 + 0.35 * k);
+}
+// Holokarte eines Mitspielers: schwebt vor ihm wie die eigene (gleiche Karte, da alle dieselbe Ebene spielen)
+function mateMap(a, dt, open, slot, y, yaw, list) {
+  if (!open) { if (a.map?.group.visible) a.map.hide(); if (a.map?.group.visible && G.layout && G.view) a.map.update(dt, time, mapSelf(a, y, yaw), [], [], null); return; }
+  if (!G.layout || !G.view) return;
+  if (!a.map) { a.map = makeHoloMap(); scene.add(a.map.group); }
+  if (a.mapFor !== G.layout) { a.map.forget(); a.mapFor = G.layout; }
+  if (!a.map.open) a.map.show(G.layout, V(a.x, y, a.z), V(Math.sin(yaw), 0, Math.cos(yaw)));
+  const h = rig.headPos(), others = [{ x: h.x, z: h.z }, ...list.filter(p => p[0] !== slot && p[8]).map(p => ({ x: p[1], z: p[3] }))];
+  a.map.update(dt, time, mapSelf(a, y, yaw), others, Object.values(G.view.chests || {}).map(c => ({ x: c.g.position.x, z: c.g.position.z, opened: c.opened })), holoFog());
+}
+const mapSelf = (a, y, yaw) => ({ x: a.x, y, z: a.z, yaw, fx: Math.sin(yaw), fz: Math.cos(yaw) });
 
 function mpUpdate(dt) {
   updateAvatars(dt);
@@ -620,7 +653,10 @@ renderer.setAnimationLoop(() => {
 function update(dt) {
   const camQuat = camera.getWorldQuaternion(new THREE.Quaternion());
   rig.wand.visible = G.state !== 'menu'; rig.bracer.visible = G.state !== 'menu' && !(G.state === 'hub' && rig.mode === 'desk') && (rig.mode !== 'vr' || bracerK > 0.03);
-  if (rig.mode === 'vr') rig.bracer.scale.setScalar(0.35 + 0.65 * bracerK);
+  if (rig.mode !== 'vr' || !rig.left.active || menu.open || settings.open || G.state === 'menu') leftHeld = false;
+  const bookVR = herzblatt.tick(dt, leftHeld, LP, G.state !== 'menu' && !held, menu.open || settings.open);
+  if (bookVR) rig.bracer.visible = false;
+  else if (rig.mode === 'vr') rig.bracer.scale.setScalar(0.35 + 0.65 * bracerK);
   ptrBeam.visible = ptrDot.visible = false;
   if (G.state === 'menu') {
     FOLIAGE.value = 0; FROST.value = 0;
@@ -864,4 +900,4 @@ applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergru
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 
 // Für automatische Tests
-window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return WORLDS[1].layout; }, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

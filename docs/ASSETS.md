@@ -131,6 +131,9 @@ SZ_Schlangenfackel, SZ_Lotuslaterne, SZ_Sonnenuhr, SZ_Schreiberpult und SZ_Wuest
 Tempel, Sphinx, Grabtunnel, Oase, Karawane, Obelisken, Gruft, Bernsteingrotte und verstreut im Sand). Die frühere
 Darstellung im Code springt nur noch ein, wenn ein Zusatzmodell fehlt.
 
+**Statusbuch „Herzblatt“ (vom Projektinhaber bereitgestellt):** `v2/assets/Herzblatt.glb` (Buch mit Clips Closed, Open, Opened,
+Close) und `v2/js/herzblatt.js` (Anbindung; ergänzt um Umschalten und die Bücher der Mitspieler).
+
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,
 Dampfrohr, Tropfsteine, Leuchtpilze, Schubkarre, Werkzeug, Leiter, Seilrolle, Knochen, Holzstapel, Kette, Erzader

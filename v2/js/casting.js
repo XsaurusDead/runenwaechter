@@ -2,12 +2,16 @@ import * as art from '../../sternensiegel/atelier.js';
 // Zaubern mit Einrasten: Abzug halten und Rune zeichnen -> erkannt = eingerastet -> zielen -> loslassen wirkt.
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
-import { matchRunes, RUNES } from './runes.js';
+import { matchRunes, prefixScore, RUNES } from './runes.js';
 import { SPELLS } from './spells.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const LOCK_SCORE = 0.8, LOCK_MARGIN = 0.03, BASE_SCORE = 0.66;
+// Schwellen fürs Einrasten (strenger seit der Spiralen-Rückmeldung): Mindestgüte, Abstand zur zweitbesten Rune und wie lange
+// die Stabspitze am Ende stillstehen muss. Kann die Zeichnung noch der Anfang einer anderen ausgerüsteten Rune sein, rastet
+// sie erst nach längerem Verweilen ein (oder beim Loslassen, dann zählt die fertige Zeichnung).
+const LOCK_SCORE = 0.83, LOCK_MARGIN = 0.045, BASE_SCORE = 0.7, BASE_MARGIN = 0.025;
+const DWELL = { base: 0.14, line: 0.18, rune: 0.24, closed: 0.08, wait: 0.5, waitLine: 0.32 };
 
 export class Casting {
   constructor(game) {
@@ -66,10 +70,18 @@ export class Casting {
     // Basiszauber (die beiden eigenen des Magiers) sind bewusst nachsichtig: sie müssen im Getümmel sicher gelingen.
     // Gefundene Zauber verlangen weiterhin eine sauber gezeichnete Rune.
     const isBase = eq.some(e => e.key[0] === 'b' && SPELLS[e.id].rune === res.id);
-    if (res.score < (isBase ? BASE_SCORE : LOCK_SCORE) || res.margin < (isBase ? 0.015 : LOCK_MARGIN)) return null;
+    // Je eindeutiger (großer Abstand zur zweitbesten Rune), desto weniger Formtreue wird verlangt – höchstens 0,07 weniger
+    const ease = Math.min(0.07, Math.max(0, res.margin - 0.2) * 0.35);
+    if (res.score < (isBase ? BASE_SCORE : LOCK_SCORE) - ease || res.margin < (isBase ? BASE_MARGIN : LOCK_MARGIN)) return null;
     const rune = RUNES[res.id];
-    const ready = final || (rune.closed && res.closed && res.score > 0.84) || this.still > (isBase ? 0.07 : rune.line != null ? 0.11 : 0.14);
-    if (!ready) return null;
+    if (!final) {
+      // Noch am Zeichnen? Passt die Zeichnung fast so gut zum Anfang einer anderen ausgerüsteten Rune (z. B. die erste Windung
+      // einer Spirale zum Kreis), wird weitergezeichnet statt eingerastet
+      const longer = ids.some(id => id !== res.id && prefixScore(this.pts2, id) > res.score - 0.05);
+      const need = longer ? (rune.line != null ? DWELL.waitLine : DWELL.wait)
+        : rune.closed && res.closed && res.score > 0.88 ? DWELL.closed : isBase ? DWELL.base : rune.line != null ? DWELL.line : DWELL.rune;
+      if (this.still < need) return null;
+    }
     const entry = eq.find(e => SPELLS[e.id].rune === res.id);
     return { entry, res };
   }

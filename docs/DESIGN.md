@@ -880,6 +880,14 @@ Glühwürmchen, im Glutsand pulsierende Glutadern. Glutbecken flankieren den Ein
 Schlangenfackeln brennen in den Pyramideneingängen und am Grabtunnel, Sonnenuhren stehen bei Karawane und Obelisken, und
 Wüstenrosen liegen im Sand und in der Bernsteingrotte.
 
+**Statusbuch „Herzblatt“ und genauere Runen.** In VR sitzt am linken Griff ein Zauberbuch (Paket „Herzblatt“): einmal den linken
+Abzug drücken klappt es auf (links die sechs Zauberplätze mit Runen und Manakosten, rechts Leben, Ausdauer und Mana), noch einmal
+drücken klappt es zu. Mitspieler sehen das Buch an der linken Hand auf- und zuklappen, mit den echten Werten, und die geöffnete
+Holokarte eines Mitspielers schwebt sichtbar vor ihm. Die Runen-Erkennung rastet nicht mehr vorzeitig ein: Solange die Zeichnung
+noch der Anfang einer anderen ausgerüsteten Rune sein kann (z. B. die erste Windung einer Spirale gegen den Kreis des Feuerballs),
+wird weitergezeichnet; Schwellen und Verweilzeiten sind strenger, die Spirale wird in beiden Drehrichtungen, mit 1,5 bis 2,5
+Windungen und in jeder Lage erkannt.
+
 **Nebel-Timer in der Holokarte.** Jede Ebene beginnt mit 15 Minuten bis zum Nebel. In der Holokarte läuft ein Ring außen um den
 Rahmen von Norden im Uhrzeigersinn ab (60 Striche, einer je Viertelminute; türkis, ab 5 Minuten bernstein, in der letzten Minute
 rot pulsierend), darüber schwebt die Anzeige „NEBEL IN 12:34“ zum Spieler gewandt. Zieht der Nebel auf, zeigt sie „NEBEL ZIEHT ZUM
