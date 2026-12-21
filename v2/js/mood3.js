@@ -14,7 +14,7 @@ export const MOOD3 = {
     window: 0xffc070, lamp: 0xffb060, rune: 0x7affd8, glow: 1.6, lights: 1.0 },
   schneesturm: { fog: [0xb4c0cc, 6, 72], hemi: [0xc2ccd8, 0x96a0ae, 1.25], sun: [0xdde6f0, 0.75, [0.2, 0.8, 0.5]], snow: [2600, 1.0, 3.2, 0.055, 0.85], sparkle: 0, storm: true,
     sky: { top: [0.55, 0.6, 0.67], hor: [0.72, 0.76, 0.81], sun: [0.8, 0.82, 0.85] }, window: 0xffc070, lamp: 0xffb060, rune: 0x8af0ff, glow: 1.0, lights: 0.9 },
-  finsternis: { fog: [0x1c1634, 45, 230], hemi: [0x6a5aa8, 0x1a1a2e, 0.85], sun: [0xc8b0ff, 0.55, [0.25, 0.5, 0.83]], snow: [500, 0.18, 0.15, 0.06, 0.55], sparkle: 0.6, eclipse: true,
+  finsternis: { fog: [0x1c1634, 45, 230], hemi: [0x6a5aa8, 0x1a1a2e, 0.85], sun: [0xc8b0ff, 0.55, [0.22, 0.82, 0.52]], snow: [500, 0.18, 0.15, 0.06, 0.55], sparkle: 0.6, eclipse: true,
     window: 0xd090ff, lamp: 0xffb070, rune: 0xd08aff, glow: 1.8, lights: 1.0 },
 };
 export const moodOf3 = (L) => MOOD3[L.variant] || MOOD3.frosttag;
@@ -45,7 +45,7 @@ function eclipseSky(M) {
         // Sterne
         vec3 g = floor(d * 260.0); float st = step(0.9965, hash(g)) * (0.6 + 0.4 * sin(t * 2.0 + hash(g + 1.0) * 40.0)); col += vec3(0.9, 0.85, 1.0) * st * smoothstep(0.05, 0.3, h);
         // Korona: Ring und Strahlen um die schwarze Sonne
-        float a = acos(clamp(c, -1.0, 1.0)), R = 0.052;
+        float a = acos(clamp(c, -1.0, 1.0)), R = 0.07;
         float ray = fbm(normalize(cross(d, sd)) * 6.0 + vec3(0.0, 0.0, t * 0.05));
         float cor = smoothstep(R + 0.09 + ray * 0.05, R, a) * step(R * 0.96, a);
         col += vec3(0.95, 0.85, 1.0) * cor * 1.4 + vec3(0.6, 0.4, 1.0) * smoothstep(R + 0.35, R, a) * 0.25;
@@ -118,7 +118,7 @@ export function buildMood3(L, ctx) {
   const snow = snowfall(Math.round(M.snow[0] * (0.45 + 0.55 * Q)), M.snow[1], M.snow[2], M.snow[3], M.snow[4], M.sparkle); group.add(snow.mesh);
   let gustT = 0, gust = 0, gustV = 0;
   return {
-    M, hemi, sun, sunDir: M.night || M.storm ? null : V(...M.sun[2]).normalize(),
+    M, hemi, sun, sunDir: M.night || M.storm || M.eclipse ? null : V(...M.sun[2]).normalize(),   // bei der Finsternis kein Linsenreflex: die Sonne ist ja verdeckt
     update(dt, t, camPos) {
       if (night) { night.update(dt, t, 1); night.group.position.set(camPos.x, 0, camPos.z); }
       if (sky) { sky.update(t); sky.mesh.position.set(camPos.x, 0, camPos.z); }
