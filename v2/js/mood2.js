@@ -1,4 +1,4 @@
-// Ebene 3 – Stimmungen: Frosttag, Polarnacht (Polarlicht), Schneesturm, Sonnenfinsternis. Himmel, Licht, Nebel,
+// Ebene 2 – Stimmungen: Frosttag, Polarnacht (Polarlicht), Schneesturm, Sonnenfinsternis. Himmel, Licht, Nebel,
 // Schneefall und Farben für Fenster, Lampen und Runen. Nur Darstellung – Karte und Ablauf sind in allen Stimmungen gleich.
 import * as THREE from 'three';
 import { NOISE, makeNightSky } from './hubsky.js';
@@ -7,7 +7,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // fog [Farbe, nah, fern] · hemi [Himmel, Boden, Stärke] · sun [Farbe, Stärke, Richtung] · snow [Anzahl je Qualität, Fallgeschwindigkeit, Wind, Größe, Deckkraft]
 // window/lamp/rune: Leuchtfarben · glow: Stärke der Kristalle · ground: Grundton des Schnees
-export const MOOD3 = {
+export const MOOD2 = {
   frosttag: { fog: [0xd4e4f2, 70, 300], hemi: [0xcfe4ff, 0xb4c4d8, 1.45], sun: [0xfff2e0, 2.3, [0.38, 0.62, 0.7]], snow: [700, 0.25, 0.25, 0.06, 0.85], sparkle: 1,
     sky: { top: [0.17, 0.44, 0.86], hor: [0.84, 0.91, 0.98], sun: [1.0, 0.96, 0.85] }, clouds: 0xffffff, window: 0x9fe4ff, lamp: 0xffc878, rune: 0x8af0ff, glow: 0.7, lights: 0.6 },
   polarnacht: { fog: [0x0c1834, 40, 210], hemi: [0x5a78b8, 0x1c2640, 0.95], sun: [0xa8c0ff, 0.75, [-0.3, 0.7, -0.6]], snow: [900, 0.3, 0.2, 0.06, 0.7], sparkle: 0.4, night: true, aurora: true,
@@ -17,7 +17,7 @@ export const MOOD3 = {
   finsternis: { fog: [0x1c1634, 45, 230], hemi: [0x6a5aa8, 0x1a1a2e, 0.85], sun: [0xc8b0ff, 0.55, [0.22, 0.82, 0.52]], snow: [500, 0.18, 0.15, 0.06, 0.55], sparkle: 0.6, eclipse: true,
     window: 0xd090ff, lamp: 0xffb070, rune: 0xd08aff, glow: 1.8, lights: 1.0 },
 };
-export const moodOf3 = (L) => MOOD3[L.variant] || MOOD3.frosttag;
+export const moodOf2 = (L) => MOOD2[L.variant] || MOOD2.frosttag;
 
 // ---------------------------------------------------------------- Himmel (Tag und Sturm: Verlauf, Sonne; Finsternis: schwarze Sonne mit Korona und Sternen)
 function daySky(M) {
@@ -104,8 +104,8 @@ function snowfall(n, speed, wind, size, alpha, sparkle) {
 }
 
 // ---------------------------------------------------------------- Aufbau
-export function buildMood3(L, ctx) {
-  const M = moodOf3(L), { group, scene, Q, r } = ctx;
+export function buildMood2(L, ctx) {
+  const M = moodOf2(L), { group, scene, Q, r } = ctx;
   scene.fog = new THREE.Fog(M.fog[0], M.fog[1] * (0.7 + 0.3 * Q), M.fog[2] * (0.75 + 0.25 * Q)); scene.background = new THREE.Color(M.fog[0]);
   const hemi = new THREE.HemisphereLight(M.hemi[0], M.hemi[1], M.hemi[2]); group.add(hemi);
   const sun = new THREE.DirectionalLight(M.sun[0], M.sun[1]); sun.position.set(...M.sun[2]).multiplyScalar(100); group.add(sun);

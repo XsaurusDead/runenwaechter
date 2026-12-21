@@ -11,10 +11,11 @@ export const DIFFS = [
   { id: 'experte', name: 'Experte', color: 0xff4a5a, hp: 2.2, dmg: 1.9, spawn: 1.6, coins: 3.5, loot: 0.18, lootText: 'beste Chance auf legendär' },
 ];
 export const LEVELS = [
-  { id: 1, name: 'Offenes Grasland', sub: 'Finde den Schlüssel zum Dungeon-Tor', built: true, need: null, lat: 0.5, lon: 0.6 },
-  { id: 2, name: 'Die verlassene Kohlemine', sub: 'Ein Irrgarten unter der Erde', built: false, need: ['wiese', 1], lat: 0.05, lon: 2.3 },
-  { id: 3, name: 'Das Frostschloss', sub: 'Gletschertal mit dem Schloss aus Eis', built: false, need: ['grube', 1], lat: 0.82, lon: 1.15 },
-  { id: 4, name: 'Der Höllenschlund', sub: 'Die Lavahalle des Endbosses', built: false, need: ['frost', 1], lat: -0.45, lon: 4.2 },
+  { id: 1, name: 'Offenes Grasland', sub: 'Finde den Schlüssel zum Portal', built: true, need: null, lat: 0.5, lon: 0.6 },
+  { id: 2, name: 'Das Frostschloss', sub: 'Gletschertal mit dem Schloss aus Eis', built: false, need: ['wiese', 1], lat: 0.82, lon: 1.15 },
+  { id: 3, name: 'Die verlassene Kohlemine', sub: 'Ein Irrgarten unter der Erde', built: false, need: ['frost', 1], lat: 0.05, lon: 2.3 },
+  { id: 4, name: 'Die versunkene Wüste', sub: 'Pyramiden in einer riesigen Höhle', built: false, need: ['grube', 1], lat: -0.12, lon: 3.25 },
+  { id: 5, name: 'Der Höllenschlund', sub: 'Die Lavahalle des Endbosses', built: false, need: ['wueste', 1], lat: -0.45, lon: 4.2 },
 ];
 const ELS = [['feuer', 'Feuer', 0xff7a20], ['eis', 'Eis', 0x8fe4ff], ['sturm', 'Sturm', 0x7ab8ff], ['natur', 'Natur', 0x7ae06a], ['schatten', 'Schatten', 0xa060e0], ['arkan', 'Arkan', 0xd09aff]];
 
@@ -150,15 +151,16 @@ export const ACHIEVEMENTS = [
   A('jaeger', 'Kreaturenjäger', 'Gegner besiegt', 'kills', [100, 500, 1500, 4000, 10000]),
   A('bosstoeter', 'Bosstöter', 'Bosse besiegt', 'bossKills', [1, 10, 30, 75]),
   A('wiese', 'Wiesenwanderer', 'Ebene 1 abgeschlossen', 'lvl1', [1, 2, 3, 4], { labels: DN }),
-  A('grube', 'Grubenlicht', 'Ebene 2 abgeschlossen', 'lvl2', [1, 2, 3, 4], { labels: DN }),
-  A('frost', 'Frostbrecher', 'Ebene 3 abgeschlossen', 'lvl3', [1, 2, 3, 4], { labels: DN }),
-  A('hoelle', 'Höllenbezwinger', 'Ebene 4 abgeschlossen', 'lvl4', [1, 2, 3, 4], { labels: DN }),
-  A('marathon', 'Marathon', 'Alle 4 Ebenen in einem Run', 'marathon', [1, 2, 3, 4], { labels: DN }),
-  A('unberuehrt', 'Unberührt', 'Verschiedene Ebenen ohne Schaden abgeschlossen', 'flawless', [1, 2, 3, 4]),
+  A('frost', 'Frostbrecher', 'Ebene 2 abgeschlossen', 'lvl2', [1, 2, 3, 4], { labels: DN }),
+  A('grube', 'Grubenlicht', 'Ebene 3 abgeschlossen', 'lvl3', [1, 2, 3, 4], { labels: DN }),
+  A('wueste', 'Grabräuber', 'Ebene 4 abgeschlossen', 'lvl4', [1, 2, 3, 4], { labels: DN }),
+  A('hoelle', 'Höllenbezwinger', 'Ebene 5 abgeschlossen', 'lvl5', [1, 2, 3, 4], { labels: DN }),
+  A('marathon', 'Marathon', 'Alle 5 Ebenen in einem Run', 'marathon', [1, 2, 3, 4], { labels: DN }),
+  A('unberuehrt', 'Unberührt', 'Verschiedene Ebenen ohne Schaden abgeschlossen', 'flawless', [1, 2, 3, 4, 5]),
   A('wettlauf', 'Wettlauf', 'Eine Ebene abgeschlossen in unter', 'speed', [1, 2, 3], { labels: ['8 Minuten', '6 Minuten', '4 Minuten'] }),
   A('nebel', 'Nebelläufer', 'Einen Boss im Nebel besiegt', 'nebel', [1]),
   A('purist', 'Purist', 'Eine Ebene nur mit Basiszaubern abgeschlossen', 'purist', [1, 2, 3], { labels: DN.slice(1) }),
-  A('trankveraechter', 'Trankverächter', 'Ebene 4 ohne Heiltrank abgeschlossen', 'noPotion4', [1]),
+  A('trankveraechter', 'Trankverächter', 'Ebene 5 ohne Heiltrank abgeschlossen', 'noPotion5', [1]),
   A('ueberleben', 'Überlebenskünstler', 'Eine Ebene mit höchstens 10 % Leben abgeschlossen', 'survivor', [1]),
   A('sammler', 'Sammler', 'Zauber im Laden freigeschaltet', 'shopSpells', [5, 15, 30], { perks: ['5 % Rabatt im Laden', '10 % Rabatt im Laden', '15 % Rabatt im Laden'] }),
   A('goldrausch', 'Goldrausch', 'Münzen insgesamt verdient', 'coinsEarned', [1000, 5000, 20000, 50000]),
@@ -201,7 +203,7 @@ let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.
 function load(n = slot) {
   let p = {};
   try { p = JSON.parse(read(keyOf(n)) || '{}') || {}; } catch (e) { p = {}; }
-  const out = { v: 4, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
+  const out = { v: 5, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
   // Stand aus der Vorschau von Phase 1 übernehmen
   if (!p.v && Object.keys(p).length) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
   // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
@@ -217,6 +219,18 @@ function load(n = slot) {
     const best = {}; for (const [k, v] of Object.entries(out.best || {})) best[k.startsWith('3:') ? '4' + k.slice(1) : k] = v; out.best = best;
     if (out.level === 3) out.level = 4;
     out.v = 4;
+  }
+  // Stand vor der neuen Reihenfolge (v4): Mine 2 -> 3, Frostschloss 3 -> 2, Höllenschlund 4 -> 5 (Ebene 4 ist jetzt die versunkene
+  // Wüste). Siege, Bestzeiten, Marken ohne Schaden und „ohne Heiltrank“ ziehen mit um.
+  if ((out.v || 0) < 5) {
+    const MOVE = { 2: 3, 3: 2, 4: 5 }, st = out.stats, old = { ...st };
+    for (const [a, b] of Object.entries(MOVE)) { delete st['lvl' + a]; }
+    for (const [a, b] of Object.entries(MOVE)) if (old['lvl' + a] != null) st['lvl' + b] = old['lvl' + a];
+    if (st.noPotion4 != null) { st.noPotion5 = st.noPotion4; delete st.noPotion4; }
+    if (st.flawlessMask) { let m = st.flawlessMask & ~(4 | 8 | 16); for (const [a, b] of Object.entries(MOVE)) if (st.flawlessMask & (1 << a)) m |= 1 << b; st.flawlessMask = m; }
+    const best = {}; for (const [k, v] of Object.entries(out.best || {})) { const [lv, rest] = [k.split(':')[0], k.slice(k.indexOf(':'))]; best[(MOVE[lv] ?? lv) + rest] = v; } out.best = best;
+    if (MOVE[out.level]) out.level = MOVE[out.level];
+    out.v = 5;
   }
   return out;
 }
@@ -301,7 +315,7 @@ export function recordRun(r) {
   if (r.noDamage) { const m = (profile.stats.flawlessMask || 0) | (1 << r.level); profile.stats.flawlessMask = m; profile.stats.flawless = LEVELS.filter(l => m & (1 << l.id)).length; }
   maxStat('speed', r.time <= 240 ? 3 : r.time <= 360 ? 2 : r.time <= 480 ? 1 : 0);
   if (r.onlyBase && r.diff >= 1) maxStat('purist', r.diff);
-  if (r.level === 4 && r.potions === 0) maxStat('noPotion4', 1);
+  if (r.level === LEVELS.at(-1).id && r.potions === 0) maxStat('noPotion' + r.level, 1);
   if (r.hpFrac <= 0.1) maxStat('survivor', 1);
   if (r.legendSlots >= 4) maxStat('fullBook', 1);
   if (r.players >= 4) addStat('coop4');

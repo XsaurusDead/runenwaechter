@@ -14,7 +14,7 @@ export const script1 = {
     const first = sim.rollScroll(1);
     if (first) sim.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
     else sim.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * sim.diff.coins), still: true });
-    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Finde den Schlüssel zum Dungeon-Tor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn in seinem Lager – folge der Rauchsäule', c: '#d8cce8' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Finde den Schlüssel zum Portaltor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn in seinem Lager – folge der Rauchsäule', c: '#d8cce8' }], d: 7 });
   },
 
   update(sim, dt, players) {
@@ -67,7 +67,7 @@ export const script1 = {
     for (const pl of players) {
       const [lx, lz] = L.gate.toL(pl.head.x, pl.head.z);
       if (!sim.gateOpen && Math.hypot(lx, lz) < 5.5 && lz > -1) {
-        if (sim.hasKey) { sim.gateOpen = true; L.gateDoorCol.off = true; sim.io.emit({ t: 'obj', k: 'gate' }); sim.io.emit({ t: 'ann', l: ['Das Tor öffnet sich …', { t: 'Tretet ein', c: '#d8c0ff' }], d: 4 }); }
+        if (sim.hasKey) { sim.gateOpen = true; L.gateDoorCol.off = true; sim.io.emit({ t: 'obj', k: 'gate' }); sim.io.emit({ t: 'ann', l: ['Das Tor öffnet sich …', { t: 'Dahinter schimmert das Portal zum Frostschloss – tretet hindurch', c: '#bfe8ff' }], d: 4 }); }
         else if ((sim.offer[pl.id + 'gate'] || 0) < sim.time) { sim.offer[pl.id + 'gate'] = sim.time + 8; sim.io.sendTo(pl.id, { t: 'hint', m: 'Das Tor ist verschlossen. Den Schlüssel trägt der Waldriese in seinem Lager.' }); }
       }
       if (sim.gateOpen && Math.abs(lx) < 1.9 && lz < -0.9 && lz > -6) sim.finish(true);
@@ -94,7 +94,7 @@ export const script1 = {
   onBossDead(sim, e, y) {
     sim.spawnPickup('schluessel', e.x, y, e.z, {});
     sim.spawnPickup('trank', e.x, y, e.z, {}); sim.spawnPickup('trank', e.x, y, e.z, {});
-    sim.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Nimm den Schlüssel und öffne das Dungeon-Tor bei der hohen Turmruine', c: '#ffe2a0' }], d: 6 });
+    sim.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Nimm den Schlüssel und öffne das Portaltor bei der hohen Turmruine', c: '#ffe2a0' }], d: 6 });
     sim.io.emit({ t: 'obj', k: 'unlock', id: sim.L.bossChest.id });
   },
 
@@ -112,10 +112,10 @@ export async function load() { await loadFauna(1); }   // Kit und Kreaturen der 
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
   layout.level = 1; layout.script = script1; layout.reward = 120;
-  layout.keyHint = 'Das Dungeon-Tor liegt bei der hohen Turmruine';
+  layout.keyHint = 'Das Portaltor liegt bei der hohen Turmruine';
   layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 205, r1: 20 };
   // Zieltext für die Zauberliste. s = { key, boss } (Schlüssel vorhanden, Zustand des Bosses)
-  layout.goal = (s) => s.key ? 'Ziel: Bring den Schlüssel zum Dungeon-Tor bei der hohen Turmruine' : 'Ziel: Hol den Schlüssel vom Waldriesen in seinem Lager (Rauchsäule)';
+  layout.goal = (s) => s.key ? 'Ziel: Öffne das Portaltor bei der hohen Turmruine und tritt durch das Portal zum Frostschloss' : 'Ziel: Hol den Schlüssel vom Waldriesen in seinem Lager (Rauchsäule)';
   const world = buildWorld1(layout, scene, Q); world.fog = scene.fog; world.background = scene.background;
   // Zurücksetzen für einen neuen Run
   world.dispose = () => disposeGroup(world.group);

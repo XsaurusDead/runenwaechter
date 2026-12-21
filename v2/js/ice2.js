@@ -1,4 +1,4 @@
-// Ebene 3 – was die Raureif-Bausteine ergänzt, im Code gebaut: Eis-Material mit Lichtkante, Tunnel der Eishöhle, Mauerreste der
+// Ebene 2 – was die Raureif-Bausteine ergänzt, im Code gebaut: Eis-Material mit Lichtkante, Tunnel der Eishöhle, Mauerreste der
 // Ruine, die Eissperre im Schlosstor und die Anordnung der Prunktreppe (Läufe, Geländer, Pfeiler) und der Plateau-Brüstung.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

@@ -1,296 +1,840 @@
-// Ebene 3 – Das Frostschloss: baut aus dem Layout die sichtbare Welt. Gelände aus Schnee (gemalt, mit Glitzern), Bergkette rundum,
-// zugefrorener See und Gletscherspalte; alles Gebaute und Gewachsene stammt aus dem Frost-Paket „Raureif“: Schloss (Ringmauer,
-// Mauer- und Spitztürme, Torbau, Bergfried, Prunktreppe, Kandelaber), Frostwald, Kristalle, Eisnadeln, Siegel, Lager, Quellen,
-// Geysire, Riesengerippe, Steinkreis, Brücken und Laternen. Bewegte Teile (Fahnen, Flammen, Ringe, Dampf, Wind) bewegt der
-// Shader aus rfmove.js. Stimmung (Himmel, Licht, Schnee) aus mood3.js.
+// Ebene 3 – Die verlassene Kohlemine: baut aus dem Layout die sichtbare Welt.
+// Der Fels entsteht aus dem Raster (Sohle, Stöße, Firste, Schluchtwände mit gemeinsamen Eckpunkten, dadurch überall dicht).
+// Licht: das Meiste ist vorab in die Eckfarben gerechnet (Lampen mit Sichtprüfung), dazu ein Punktlicht am Spieler, eines am Portal, eines an der Lore.
+// Fallen (Bohlen über dem Schacht, Druckplatten, Dampf, Lore) zeigt die Welt nur an: ausgelöst werden sie vom Spielleiter über Ereignisse.
+// Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
-import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial } from './assets.js';
-import { RFT } from './rfmove.js';
+import { FOLIAGE as FOL0, FROST } from './assets.js';
+import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from './rng.js';
-import { buildMood3 } from './mood3.js';
-import { iceMaterial, castleMats, Merger, caveTunnel, stoneBox, stairParts, gateBarrier, mtx, mtxS } from './ice3.js';
-import { sfx } from './audio.js';
+import { PIT_FALL } from './layout3.js';
+import { mineSfx } from './mine_sfx.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
+// Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
+const LIVE = {};
+export async function loadErzLive() {
+  const ld = new GLTFLoader();
+  await Promise.all(['Dampfwinde', 'Bohrer', 'Geode', 'Feuerkorb'].map(async (n) => {
+    if (LIVE[n]) return;
+    try { const g = await ld.loadAsync(`assets/erzlicht/EL_${n}.glb`); g.scene.traverse(o => { if (o.geometry) o.geometry.userData.shared = true; }); LIVE[n] = { scene: g.scene, clip: g.animations[0] }; }
+    catch (e) { console.warn('Erzlicht-Animation fehlt (Baustein steht dann still):', n); }
+  }));
+}
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0), AX = V(1, 0, 0);
+const M4 = () => new THREE.Matrix4();
+const mtx = (x, y, z, rot = 0, s = 1, lean = 0) => { const q = new THREE.Quaternion().setFromAxisAngle(UP, rot); if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(AX, lean)); return M4().compose(V(x, y, z), q, typeof s === 'number' ? V(s, s, s) : s); };
+const CHUNK = 15; // Rasterzellen je Gebiet (12 m)
+const LAMP = 3.4; // Stärke der Lampe am Spieler
+const DEPTH = PIT_FALL + 0.5; // Sohle der Schluchten
+const C4 = [[0, 0], [-1, 0], [0, -1], [-1, -1]];
 
-// Feine, kachelbare Struktur für den Schnee (Körnung, Windrippeln)
-let DETAIL = null;
-function snowDetail(r) {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#bfbfbf'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1800; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(120,130,150,0.16)'; g.beginPath(); g.arc(r() * 256, r() * 256, 0.6 + r() * 2.2, 0, 6.3); g.fill(); }
-  g.strokeStyle = 'rgba(150,160,185,0.18)'; g.lineWidth = 1.2; for (let i = 0; i < 26; i++) { const y = r() * 256; for (const oy of [-256, 0, 256]) { g.beginPath(); for (let x = -10; x <= 266; x += 8) g.lineTo(x, y + oy + Math.sin(x * 0.05 + i) * 4); g.stroke(); } }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+// Material, das die Eckfarbe als vorab berechnetes Licht behandelt (statt als Farbe der Oberfläche):
+// Ergebnis = Oberfläche × (gebackenes Licht + echte Lichter)
+function bakeify(m) {
+  m.vertexColors = true;
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * diffuseColor.rgb;'); };
+  m.customProgramCacheKey = () => 'mine-bake'; m.userData.shared = true; return m;
 }
-// Teile eines Bausteins, die sich bewegen (still instanziiert), in eine Gruppe um ihren Drehpunkt legen: die Welt bewegt sie selbst
-function moverGroup(model, bew) {
-  const parts = []; model.traverse(o => { if (o.isMesh && o.userData.mov?.bew === bew) parts.push(o); });
-  if (!parts.length) return null;
-  const piv = parts[0].userData.mov.piv, g = new THREE.Group(); g.position.copy(piv); model.add(g);
-  for (const m of parts) { g.add(m); m.position.sub(piv); }
-  return g;
+const baked = new Map();
+function bakedMat(src, tint) {
+  const key = src.uuid + (tint ?? '');
+  if (baked.has(key)) return baked.get(key);
+  const m = src.clone(); if (tint != null) m.color.multiply(new THREE.Color(tint));
+  baked.set(key, bakeify(m)); return m;
+}
+function findMat(name, fallback) {
+  for (const e of Object.values(allKits)) for (const p of e.parts) if (p.mat.name === name) return p.mat;
+  return new THREE.MeshLambertMaterial({ color: fallback, name });
+}
+
+// ================================================================ Gemalte Texturen (1024 px, kachelbar) mit Relief aus der Helligkeit
+function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function tex(c, srgb = true, repeat = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+// Relief: dunkel = tief. Aus der (leicht geglätteten) Helligkeit wird die Neigung der Oberfläche
+function reliefFrom(src, strength) {
+  const n = src.width, d = src.getContext('2d').getImageData(0, 0, n, n).data, h = new Float32Array(n * n), b = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) h[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+  for (let y = 0; y < n; y++) { const yu = ((y + n - 1) % n) * n, yd = ((y + 1) % n) * n, y0 = y * n; for (let x = 0; x < n; x++) { const xl = (x + n - 1) % n, xr = (x + 1) % n; b[y0 + x] = (h[y0 + x] * 4 + h[y0 + xl] + h[y0 + xr] + h[yu + x] + h[yd + x]) / 8; } }
+  const out = canvas(n), g = out.getContext('2d'), img = g.createImageData(n, n), o = img.data;
+  for (let y = 0; y < n; y++) { const yu = ((y + n - 1) % n) * n, yd = ((y + 1) % n) * n, y0 = y * n; for (let x = 0; x < n; x++) {
+    const dx = (b[y0 + (x + 1) % n] - b[y0 + (x + n - 1) % n]) * strength, dy = (b[yd + x] - b[yu + x]) * strength, l = 1 / Math.hypot(dx, dy, 1), k = (y0 + x) * 4;
+    o[k] = (-dx * l * 0.5 + 0.5) * 255; o[k + 1] = (dy * l * 0.5 + 0.5) * 255; o[k + 2] = (l * 0.5 + 0.5) * 255; o[k + 3] = 255; } }
+  g.putImageData(img, 0, 0); return tex(out, false);
+}
+function paintRock(r, S = 1024) {
+  const c = canvas(S), g = c.getContext('2d'), k = S / 512;
+  g.fillStyle = '#5a5e6a'; g.fillRect(0, 0, S, S);
+  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+  // große weiche Wolken: der Fels ist nicht überall gleich hell
+  for (let i = 0; i < 16; i++) { const x = r() * S, y = r() * S, s = (60 + r() * 110) * k, dark = r() < 0.55, a = 0.1 + r() * 0.14; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, dark ? `rgba(26,30,40,${a})` : `rgba(176,186,198,${a * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }); }
+  // Schichtung: wellige Bänder mit harter Schichtfuge an der Oberkante
+  for (let i = 0; i < 38; i++) {
+    const y = r() * S, h = (5 + r() * 24) * k, a = r() * 6.283, a2 = r() * 6.283, amp = (3 + r() * 9) * k, m1 = 1 + Math.floor(r() * 3), m2 = 2 + Math.floor(r() * 3), dark = r() < 0.55, al = dark ? 0.1 + r() * 0.2 : 0.05 + r() * 0.12;
+    const top = (x) => y + Math.sin(x / S * 6.283 * m1 + a) * amp, bot = (x) => y + h + Math.sin(x / S * 6.283 * m2 + a2) * amp;
+    wrap(() => { g.fillStyle = dark ? `rgba(34,38,48,${al})` : `rgba(168,178,190,${al})`; g.beginPath(); g.moveTo(-10, top(-10)); for (let x = -10; x <= S + 10; x += 12) g.lineTo(x, top(x)); for (let x = S + 10; x >= -10; x -= 12) g.lineTo(x, bot(x)); g.closePath(); g.fill();
+      g.strokeStyle = `rgba(14,16,24,${0.25 + al})`; g.lineWidth = 1.2 * k; g.beginPath(); for (let x = -10; x <= S + 10; x += 12) x === -10 ? g.moveTo(x, top(x)) : g.lineTo(x, top(x)); g.stroke();
+      g.strokeStyle = 'rgba(205,214,224,0.13)'; g.lineWidth = 1 * k; g.beginPath(); for (let x = -10; x <= S + 10; x += 12) x === -10 ? g.moveTo(x, top(x) + 1.6 * k) : g.lineTo(x, top(x) + 1.6 * k); g.stroke(); });
+  }
+  // Flecken
+  for (let i = 0; i < 240; i++) { const x = r() * S, y = r() * S, s = (6 + r() * 34) * k, q = 0.3 + r() * 0.5, rot = r() * 3, dark = r() < 0.5, a = dark ? 0.07 + r() * 0.13 : 0.04 + r() * 0.07; wrap(() => { g.fillStyle = dark ? `rgba(30,34,44,${a})` : `rgba(190,200,210,${a})`; g.beginPath(); g.ellipse(x, y, s, s * q, rot, 0, 7); g.fill(); }); }
+  // Klüfte und Haarrisse: dunkle Linie, daneben eine helle Kante
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < 64; i++) {
+    let x = r() * S, y = r() * S; const pts = [[x, y]], big = i < 20, n = big ? 6 : 3 + Math.floor(r() * 3);
+    for (let q = 0; q < n; q++) { x += (r() - 0.5) * (big ? 30 : 50) * k; y += (big ? 14 + r() * 34 : (r() - 0.3) * 26) * k; pts.push([x, y]); }
+    const a = 0.25 + r() * 0.35, w = (big ? 1.4 + r() * 1.6 : 0.7 + r() * 0.9) * k;
+    wrap(() => { g.strokeStyle = `rgba(12,14,22,${a})`; g.lineWidth = w; g.beginPath(); pts.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke();
+      g.strokeStyle = 'rgba(205,215,225,0.16)'; g.lineWidth = Math.max(1, w * 0.6); g.beginPath(); pts.forEach(([px, py], q) => q ? g.lineTo(px + w * 0.9, py + w * 0.7) : g.moveTo(px + w * 0.9, py + w * 0.7)); g.stroke(); });
+  }
+  // Abplatzungen: kleine helle Bruchflächen mit Schatten an der Unterkante
+  for (let i = 0; i < 170; i++) { const x = r() * S, y = r() * S, s = (3 + r() * 9) * k, a0 = r() * 6.283, p = [0, 1, 2, 3].map(q => [x + Math.cos(a0 + q * 1.57 + r() * 0.6) * s * (0.6 + r() * 0.5), y + Math.sin(a0 + q * 1.57 + r() * 0.6) * s * (0.4 + r() * 0.4)]), al = 0.07 + r() * 0.1;
+    wrap(() => { g.fillStyle = `rgba(14,16,22,${al * 2})`; g.beginPath(); p.forEach(([px, py], q) => q ? g.lineTo(px + 1.5 * k, py + 2 * k) : g.moveTo(px + 1.5 * k, py + 2 * k)); g.closePath(); g.fill(); g.fillStyle = `rgba(196,206,216,${al})`; g.beginPath(); p.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); }); }
+  // Kohleadern: schwarze Linsen mit Glanzpunkten
+  for (let i = 0; i < 14; i++) { const x = r() * S, y = r() * S, w = (18 + r() * 60) * k, h = (2 + r() * 5) * k, a = (r() - 0.5) * 0.4, gl = [0, 1, 2, 3, 4].map(() => [(r() - 0.5) * 1.6, (r() - 0.5) * 1.2, 0.6 + r()]);
+    wrap(() => { g.fillStyle = 'rgba(10,11,16,0.62)'; g.beginPath(); g.ellipse(x, y, w, h, a, 0, 7); g.fill(); g.fillStyle = 'rgba(150,170,200,0.4)'; for (const [u, v, s] of gl) g.fillRect(x + u * w * 0.5, y + v * h * 0.5, s * 1.5 * k, s * k); }); }
+  // Körnung
+  for (let i = 0; i < 3400; i++) { const q = r(); g.fillStyle = q < 0.45 ? 'rgba(220,230,240,0.10)' : q < 0.93 ? 'rgba(18,20,28,0.17)' : 'rgba(120,190,200,0.16)'; g.fillRect(r() * S, r() * S, (1 + r() * 2.4) * k * 0.8, (1 + r() * 2.4) * k * 0.8); }
+  return c;
+}
+function paintFloor(r, S = 1024) {
+  const c = canvas(S), g = c.getContext('2d'), k = S / 512;
+  g.fillStyle = '#56555a'; g.fillRect(0, 0, S, S);
+  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+  // festgetretener Lehm und Kohlestaub in weichen Feldern
+  for (let i = 0; i < 26; i++) { const x = r() * S, y = r() * S, s = (40 + r() * 110) * k, q = r(), a = 0.12 + r() * 0.16; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, q < 0.5 ? `rgba(18,18,22,${a})` : q < 0.8 ? `rgba(120,108,96,${a * 0.6})` : `rgba(70,92,104,${a * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }); }
+  // nasse Stellen: dunkel mit kleinen Glanzlichtern
+  for (let i = 0; i < 14; i++) { const x = r() * S, y = r() * S, bl = [0, 1, 2, 3, 4].map(() => [(r() - 0.5) * 50 * k, (r() - 0.5) * 50 * k, (14 + r() * 30) * k, 0.5 + r() * 0.5, r() * 3]), sp = [0, 1, 2, 3, 4, 5].map(() => [(r() - 0.5) * 60 * k, (r() - 0.5) * 60 * k]);
+    wrap(() => { g.fillStyle = 'rgba(8,11,16,0.22)'; for (const [u, v, s, q, a] of bl) { g.beginPath(); g.ellipse(x + u, y + v, s, s * q, a, 0, 7); g.fill(); } g.fillStyle = 'rgba(160,200,214,0.28)'; for (const [u, v] of sp) g.fillRect(x + u, y + v, 2.4 * k, 1.1 * k); }); }
+  // Platten und Schotter: jedes Steinchen mit Schatten unten rechts und Licht oben links
+  const stone = (x, y, s, q, rot, tone, al) => wrap(() => { g.fillStyle = `rgba(10,10,14,${al * 0.9})`; g.beginPath(); g.ellipse(x + s * 0.22, y + s * 0.26, s, s * q, rot, 0, 7); g.fill(); g.fillStyle = `rgba(${tone},${tone},${tone + 8},${al})`; g.beginPath(); g.ellipse(x, y, s, s * q, rot, 0, 7); g.fill(); g.fillStyle = `rgba(215,222,230,${al * 0.32})`; g.beginPath(); g.ellipse(x - s * 0.25, y - s * 0.25, s * 0.5, s * q * 0.4, rot, 0, 7); g.fill(); });
+  for (let i = 0; i < 46; i++) stone(r() * S, r() * S, (9 + r() * 16) * k, 0.5 + r() * 0.4, r() * 3, 70 + Math.floor(r() * 50), 0.5 + r() * 0.25);
+  for (let i = 0; i < 1100; i++) stone(r() * S, r() * S, (1.4 + r() * 4.2) * k, 0.55 + r() * 0.4, r() * 3, 50 + Math.floor(r() * 90), 0.45 + r() * 0.4);
+  // Kohlebröckchen
+  for (let i = 0; i < 260; i++) { const x = r() * S, y = r() * S, s = (1.5 + r() * 3.5) * k; wrap(() => { g.fillStyle = 'rgba(8,9,12,0.8)'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x + s * 0.2, y + s); g.lineTo(x - s, y + s * 0.3); g.closePath(); g.fill(); g.fillStyle = 'rgba(150,170,200,0.3)'; g.fillRect(x - s * 0.3, y - s * 0.5, s * 0.6, s * 0.3); }); }
+  // feine Risse im Lehm
+  g.lineCap = 'round';
+  for (let i = 0; i < 40; i++) { let x = r() * S, y = r() * S; const pts = [[x, y]]; for (let q = 0; q < 4; q++) { x += (r() - 0.5) * 60 * k; y += (r() - 0.5) * 60 * k; pts.push([x, y]); } const a = 0.14 + r() * 0.2; wrap(() => { g.strokeStyle = `rgba(10,10,14,${a})`; g.lineWidth = (0.7 + r() * 0.8) * k; g.beginPath(); pts.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); }); }
+  for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.5 ? 'rgba(225,230,236,0.09)' : 'rgba(12,12,16,0.2)'; g.fillRect(r() * S, r() * S, (0.8 + r() * 1.8) * k, (0.8 + r() * 1.8) * k); }
+  return c;
+}
+// Aufleger für die Sohle, vier Felder: Pfütze | Ruß / Kalkspur | Kohlestaub
+function paintDecals(r) {
+  const c = canvas(512), g = c.getContext('2d');
+  const blob = (cx, cy, R, n, fill, sq = 1) => { g.fillStyle = fill; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = r() * R * 0.5, s = R * (0.3 + r() * 0.35); g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * sq, s, s * (0.6 + r() * 0.4) * sq, r() * 3, 0, 7); g.fill(); } };
+  // Pfütze: nasser Rand, dunkles Wasser, darin Spiegelungen
+  blob(128, 128, 104, 9, 'rgba(10,13,18,0.3)'); blob(128, 128, 84, 9, 'rgba(5,8,13,0.86)');
+  g.save(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 9; i++) { const x = 60 + r() * 136, y = 60 + r() * 136, w = 12 + r() * 30; const gr = g.createRadialGradient(x, y, 0, x, y, w); gr.addColorStop(0, `rgba(150,196,214,${0.22 + r() * 0.3})`); gr.addColorStop(1, 'rgba(150,196,214,0)'); g.fillStyle = gr; g.fillRect(x - w, y - w, w * 2, w * 2); }
+  g.strokeStyle = 'rgba(190,225,240,0.5)'; g.lineWidth = 1.4; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(90 + r() * 76, 90 + r() * 76, 8 + r() * 22, 3 + r() * 8, r() * 3, r() * 3, r() * 3 + 2); g.stroke(); } g.restore();
+  // Ruß
+  { const gr = g.createRadialGradient(384, 128, 4, 384, 128, 112); gr.addColorStop(0, 'rgba(4,4,6,0.78)'); gr.addColorStop(0.5, 'rgba(4,4,6,0.4)'); gr.addColorStop(1, 'rgba(4,4,6,0)'); g.fillStyle = gr; g.fillRect(266, 10, 236, 236); }
+  // Kalkspur: heller, streifiger Belag quer über die Sohle (hier schlägt der Dampf auf)
+  for (let i = 0; i < 46; i++) { const y = 296 + r() * 176, x0 = 30 + r() * 40, x1 = 226 - r() * 40, a = 0.05 + r() * 0.12; const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(196,208,206,0)'); gr.addColorStop(0.3, `rgba(196,208,206,${a})`); gr.addColorStop(0.8, `rgba(196,208,206,${a})`); gr.addColorStop(1, 'rgba(196,208,206,0)'); g.fillStyle = gr; g.fillRect(x0, y, x1 - x0, 2 + r() * 9); }
+  // Kohlestaub
+  blob(384, 384, 100, 26, 'rgba(6,6,9,0.2)'); for (let i = 0; i < 160; i++) { const a = r() * 6.283, d = r() * 96; g.fillStyle = 'rgba(5,5,8,0.7)'; g.fillRect(384 + Math.cos(a) * d, 384 + Math.sin(a) * d, 1.5 + r() * 4, 1.5 + r() * 3); }
+  return c;
+}
+function paintWeb() {
+  const c = canvas(128), g = c.getContext('2d');
+  g.strokeStyle = 'rgba(210,225,230,0.85)'; g.lineWidth = 1.3;
+  for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; g.beginPath(); g.moveTo(2, 2); g.lineTo(2 + Math.cos(a) * 124, 2 + Math.sin(a) * 124); g.stroke(); }
+  for (let k = 1; k <= 6; k++) { g.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2, rr = k * 19 * (i % 2 ? 0.93 : 1.0); const x = 2 + Math.cos(a) * rr, y = 2 + Math.sin(a) * rr; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  return c;
+}
+// Dampf: weiche, längs gestreifte Schwaden (in Strahlrichtung kachelbar)
+function paintSteam(r) {
+  const c = canvas(256, 64), g = c.getContext('2d');
+  for (let i = 0; i < 70; i++) { const x = r() * 256, y = 32 + (r() - 0.5) * 36, w = 20 + r() * 60, h = 3 + r() * 9, a = 0.06 + r() * 0.12; for (const ox of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y, 0, x + ox, y, w); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(0, y); g.scale(1, h / w); g.translate(0, -y); g.fillStyle = gr; g.fillRect(x + ox - w, y - w, w * 2, w * 2); g.restore(); } }
+  const t = tex(c, true); t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+
+// Alles, was über die Runs hinweg bestehen bleibt (wird beim Entsorgen einer Welt übersprungen)
+let SH = null;
+const erzTime = { value: 0 };
+function shared() {
+  if (SH) return SH;
+  const r = makeRng(20249), rock = paintRock(r), floor = paintFloor(r);
+  const keep = (o) => { o.userData.shared = true; return o; };
+  const flat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  // Einfarbige Bausteine: Farbe pro Ecke, das gebackene Licht (samt Eigenleuchten) als eigene Größe „bake“
+  flat.onBeforeCompile = (sh) => {
+    sh.uniforms.erzTime = erzTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec3 bake;
+        attribute vec3 erz;
+        varying vec3 vBake;
+        uniform float erzTime;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float phase = erzTime * 2.35619 + erz.y;
+        transformed.x += erz.x * sin(phase);
+        transformed.z += erz.x * 0.39 * cos(phase);
+        vBake = bake * (1.0 + erz.z * sin(phase * 0.667));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vBake;');
+  };
+  flat.customProgramCacheKey = () => 'mine-flat-erzlicht';
+  const tri = keep(new THREE.RingGeometry(0.4, 0.56, 3)); tri.rotateX(-Math.PI / 2);
+  SH = {
+    rock: bakeify(new THREE.MeshLambertMaterial({ map: tex(rock), normalMap: reliefFrom(rock, 5), normalScale: new THREE.Vector2(1, 1), flatShading: true })),
+    floor: bakeify(new THREE.MeshLambertMaterial({ map: tex(floor), normalMap: reliefFrom(floor, 6), normalScale: new THREE.Vector2(1, 1) })),
+    decal: bakeify(new THREE.MeshLambertMaterial({ map: tex(paintDecals(r), true, false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    flat,
+    glow: keep(new THREE.PointsMaterial({ map: GLOW, size: 1.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })),
+    web: keep(new THREE.MeshBasicMaterial({ map: tex(paintWeb(), true, false), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0x9ab0b4 })),
+    rockDyn: keep(new THREE.MeshLambertMaterial({ color: 0x6e6860, emissive: 0x15100c, flatShading: true })),
+    rune: keep(new THREE.MeshBasicMaterial({ color: 0xff5a28, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
+    spark: keep(new THREE.SpriteMaterial({ map: GLOW, color: 0xffa050, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
+    steam: paintSteam(r), tri,
+  };
+  return SH;
 }
 
 export function buildWorld3(L, scene, Q = 1) {
-  FOLIAGE.value = 0; FROST.value = 1;
-  const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
-  const group = new THREE.Group(); group.name = 'frost'; scene.add(group);
-  const mood = buildMood3(L, { group, scene, Q, r }), MD = mood.M;
-  const chunks = [], tag = (list, type) => { for (const c of list) c.type = type; return list; };
-  const cell = (v, s) => Math.floor(v / s), ck = (x, z) => Math.hypot(x - C.x, z - C.z) < C.P + 10 ? 'schloss' : `f${cell(x, 130)},${cell(z, 130)}`;
-  const sunD = V(...MD.sun[2]).normalize();
-  // Leuchtfarben je Art (aus der Stimmung)
-  const LC = { lamp: MD.lamp, torch: MD.torch ?? 0x7ad8ff, rune: MD.rune, crystal: 0x6ad8ff, fire: 0xff8a3a, candle: 0x9fe0ff, gold: 0xffc850, heart: 0x8ae8ff };
-
-  // ================================================================ Gelände: Schneetextur
-  const TEX = 2048, SIZE = 300, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
-  const cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
-  g.fillStyle = '#e8eef6'; g.fillRect(0, 0, TEX, TEX);
-  for (let i = 0; i < 9000; i++) { const x = r() * TEX, y = r() * TEX, rad = 6 + r() * 40; g.fillStyle = i % 3 ? 'rgba(196,212,234,0.18)' : 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(x, y, rad, rad * (0.4 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
-  // Steile Hänge felsig: Rand des Tals, Klippe des Plateaus
-  g.lineCap = 'round';
-  for (let i = 0; i < 30000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, e = 1.2, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl < 0.55) continue;
-    const k = Math.min(1, (sl - 0.55) * 1.4), l = (1.2 + r() * 2.5) * pm, ux = gx / sl, uz = gz / sl, v = 112 + r() * 26 | 0;   // Fels als Striche hangabwärts, dazwischen bleibt Schnee liegen
-    g.strokeStyle = `rgba(${v - 8},${v},${v + 18},${0.35 * k})`; g.lineWidth = (0.25 + r() * 0.5) * pm; g.beginPath(); g.moveTo(px(x), px(z)); g.lineTo(px(x) + ux * l, px(z) + uz * l); g.stroke(); }
-  // Waldboden: bläuliche Schatten
-  for (let i = 0; i < 7000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, f = L.forest(x, z); if (f < 0.35) continue; g.fillStyle = `rgba(150,166,196,${0.2 * f})`; g.beginPath(); g.arc(px(x), px(z), (2 + r() * 4) * pm, 0, 6.3); g.fill(); }
-  // Baumschatten (fallen von der Sonne weg)
-  const sx = -sunD.x / Math.max(0.3, sunD.y), sz = -sunD.z / Math.max(0.3, sunD.y);
-  for (const t of L.trees) { const b = lib[t.n]?.box; if (!b) continue; const w = (b.max.x - b.min.x) * 0.38 * t.s, h = b.max.y * t.s * 0.5, cx = px(t.x + sx * h * 0.5), cz = px(t.z + sz * h * 0.5), rad = w * pm;
-    const gr = g.createRadialGradient(cx, cz, rad * 0.1, cx, cz, rad * 1.4); gr.addColorStop(0, 'rgba(110,130,175,0.38)'); gr.addColorStop(1, 'rgba(110,130,175,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cz, rad * 1.4, rad * (1 + h * 0.08), Math.atan2(sz, sx), 0, 6.3); g.fill(); }
-  // Wege: festgetretener Schnee mit Spuren
-  const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
-  drawPaths(4.4, 'rgba(198,210,228,0.55)'); drawPaths(2.8, '#d3dce8'); drawPaths(1.6, 'rgba(184,196,214,0.55)');
-  for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-    for (let t = 0; t < len; t += 0.7 + r() * 0.4) { const sd = Math.floor(t / 0.7) % 2 ? 1 : -1, x = ax + ux * t - uz * sd * 0.22 + (r() - 0.5) * 0.3, z = az + uz * t + ux * sd * 0.22; g.fillStyle = 'rgba(150,165,190,0.35)'; g.beginPath(); g.ellipse(px(x), px(z), 0.13 * pm, 0.07 * pm, Math.atan2(uz, ux), 0, 6.3); g.fill(); } }
-  // Plateau des Schlosses: festgetretene Terrasse
-  { const gr = g.createRadialGradient(px(C.x), px(C.z), C.r * pm, px(C.x), px(C.z), (C.P + 1) * pm); gr.addColorStop(0, 'rgba(206,216,230,0.9)'); gr.addColorStop(1, 'rgba(206,216,230,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(C.x), px(C.z), (C.P + 1) * pm, 0, 6.3); g.fill(); }
-  // Gletscherspalte: tiefblaue Kante
-  { const cr = L.crevasse; g.strokeStyle = 'rgba(70,120,190,0.55)'; g.lineWidth = (cr.w + 2.4) * pm; g.lineCap = 'butt'; g.beginPath(); g.moveTo(px(cr.ax), px(cr.az)); g.lineTo(px(cr.bx), px(cr.bz)); g.stroke(); g.strokeStyle = 'rgba(20,50,110,0.9)'; g.lineWidth = cr.w * pm; g.stroke(); }
-  // Quellen: dunkler, nasser Fels, Lagerfeuer: Asche
-  for (const q of L.springs) { const gr = g.createRadialGradient(px(q.x), px(q.z), q.r * pm * 0.6, px(q.x), px(q.z), (q.r + 2.2) * pm); gr.addColorStop(0, 'rgba(80,90,100,0.9)'); gr.addColorStop(1, 'rgba(80,90,100,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(q.x), px(q.z), (q.r + 2.2) * pm, 0, 6.3); g.fill(); }
-  for (const f of L.fires) { const gr = g.createRadialGradient(px(f.x), px(f.z), 0, px(f.x), px(f.z), 3.2 * pm); gr.addColorStop(0, 'rgba(70,64,60,0.85)'); gr.addColorStop(1, 'rgba(120,120,130,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(f.x), px(f.z), 3.2 * pm, 0, 6.3); g.fill(); }
-  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
-  const SEG = Q >= 1 ? 230 : 180, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }
-  const groundMat = new THREE.MeshLambertMaterial({ map: gt });
-  const spark = { value: MD.sparkle }, sunU = { value: sunD };
-  { const det = DETAIL || (DETAIL = snowDetail(makeRng(808)));
-    groundMat.onBeforeCompile = (sh) => { sh.uniforms.uDet = { value: det }; sh.uniforms.uSpark = spark; sh.uniforms.uSun = sunU;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW;').replace('#include <project_vertex>', '#include <project_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uSpark; uniform vec3 uSun; varying vec3 vSW;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.82 + 0.36 * texture2D(uDet, vMapUv * 60.0).r;')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { vec3 cell = floor(vSW * 9.0); float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-            vec3 vd = normalize(cameraPosition - vSW); float glint = step(0.993, h) * pow(max(0.0, dot(reflect(-vd, vec3(0.0, 1.0, 0.0)), uSun)), 3.0);
-            float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); };
-    groundMat.customProgramCacheKey = () => 'schnee'; }
-  const ground = new THREE.Mesh(geo, groundMat); ground.matrixAutoUpdate = false; group.add(ground);
-  // Bergkette rundum (Gelände weiter außen, Fels an steilen Hängen) und ferne Gipfel
-  { const ring = new THREE.RingGeometry(140, 330, 120, 14).rotateX(-Math.PI / 2), P = ring.attributes.position, col = [];
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = H(x, z) + Math.max(0, Math.hypot(x, z) - 180) * 0.35; P.setY(i, h); }
-    ring.computeVertexNormals(); const N = ring.attributes.normal;
-    for (let i = 0; i < P.count; i++) { const k = Math.max(0, Math.min(1, (N.getY(i) - 0.55) / 0.25)), rock = [0.5, 0.56, 0.66], snow = [0.93, 0.95, 0.99]; col.push(...rock.map((v, j) => v + (snow[j] - v) * k)); }
-    ring.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    group.add(new THREE.Mesh(ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
-    const peaks = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 300 + r() * 90, h = 70 + r() * 90, w = 40 + r() * 40, cg = new THREE.ConeGeometry(w, h, 6 + Math.floor(r() * 3), 3).translate(Math.cos(a) * d, h / 2 + 10, Math.sin(a) * d).toNonIndexed(), cc = [];
-      const pp = cg.attributes.position; for (let k = 0; k < pp.count; k++) { const s = pp.getY(k) > 10 + h * (0.45 + r() * 0.1) ? 1 : 0; cc.push(s ? 0.95 : 0.48, s ? 0.97 : 0.55, s ? 1.0 : 0.68); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.deleteAttribute('uv'); peaks.push(cg); }
-    let n = 0; for (const p of peaks) n += p.attributes.position.count; const pos = new Float32Array(n * 3), cc = new Float32Array(n * 3); let o = 0; for (const p of peaks) { pos.set(p.attributes.position.array, o * 3); cc.set(p.attributes.color.array, o * 3); o += p.attributes.position.count; }
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(cc, 3)); pg.computeVertexNormals();
-    group.add(new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))); }
-
-  // ================================================================ Zugefrorener See (eigener Shader: Tiefe, Risse, Schneeverwehungen, dünnes Eis)
-  const lake = L.lake, thinU = []; for (let i = 0; i < 6; i++) { const t = L.thin[i]; thinU.push(t ? new THREE.Vector4(t.x, t.z, t.r, 0) : new THREE.Vector4(0, 0, 0, -1)); }
-  const iceMat = new THREE.ShaderMaterial({ fog: true, transparent: true, uniforms: { ...THREE.UniformsLib.fog, t: { value: 0 }, thin: { value: thinU }, c: { value: new THREE.Vector3(lake.x, lake.z, lake.r) }, night: { value: MD.night || MD.eclipse ? 1 : 0 } },
-    vertexShader: `varying vec3 vW;
-      #include <fog_pars_vertex>
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-      #include <fog_vertex>
-      }`,
-    fragmentShader: `uniform float t; uniform vec4 thin[6]; uniform vec3 c; uniform float night; varying vec3 vW; ${NOISE}
-      #include <fog_pars_fragment>
-      float cracks(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); vec2 o = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5453); float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return d2 - d1; }
-      void main(){ vec2 p = vW.xz; float d = length(p - c.xy) / c.z;
-        vec3 deep = mix(vec3(0.16, 0.38, 0.6), vec3(0.04, 0.1, 0.22), night), sh = mix(vec3(0.62, 0.82, 0.94), vec3(0.2, 0.32, 0.5), night);
-        float n = fbm(vec3(p * 0.15, 1.0)); vec3 col = mix(deep, sh, smoothstep(0.2, 1.0, d) * 0.8 + n * 0.25);
-        float cr = smoothstep(0.06, 0.0, cracks(p * 0.35)) * 0.55 + smoothstep(0.04, 0.0, cracks(p * 1.1 + 3.0)) * 0.35; col = mix(col, vec3(0.9, 0.97, 1.0), cr * (1.0 - night * 0.4));
-        float snow = smoothstep(0.55, 0.8, fbm(vec3(p * 0.22, 4.0)) + d * 0.35); col = mix(col, vec3(0.8, 0.85, 0.92) * (1.0 - night * 0.6), snow * 0.85);
-        for (int i = 0; i < 6; i++) { if (thin[i].w < -0.5) continue; float td = length(p - thin[i].xy) / thin[i].z;
-          if (thin[i].w > 0.5) { col = mix(col, vec3(0.01, 0.04, 0.09) + 0.04 * sin(t * 2.0 + td * 9.0), smoothstep(1.0, 0.85, td)); col = mix(col, vec3(0.95), smoothstep(0.08, 0.0, abs(td - 1.0)) * 0.8); }
-          else { col = mix(col, vec3(0.2, 0.44, 0.62), smoothstep(1.0, 0.6, td) * 0.6); } }
-        col += vec3(0.6, 0.8, 1.0) * pow(1.0 - abs(normalize(cameraPosition - vW).y), 3.0) * 0.1 * (1.0 - night * 0.6);
-        gl_FragColor = vec4(col, smoothstep(1.08, 0.94, d));
-        #include <fog_fragment>
-      }` });
-  const lakeMesh = new THREE.Mesh(new THREE.CircleGeometry(lake.r + 1.2, 56).rotateX(-Math.PI / 2), iceMat); lakeMesh.position.set(lake.x, lake.y + 0.06, lake.z); group.add(lakeMesh);
-  // Dünneis: rissige Raureif-Platten über den Stellen, die brechen
-  const thinPlates = L.thin.map(t => { const m = instantiate('RF_Duenneis'); m.position.set(t.x, lake.y + 0.1, t.z); m.rotation.y = t.rot || 0; m.scale.set(t.r * 2 / 3.8, 1, t.r * 2 / 3.8); group.add(m); return m; });
-
-  // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
-  const fixed = new StaticBatch({ frost: true }), deko = new StaticBatch({ frost: true, lod: ['near', 48], range: 48 }), rail = new StaticBatch({ lod: ['near', 90], range: 90 });
-  const ice = frostMaterial(iceMaterial(0xa6dcf6)), iceDeep = iceMaterial(0x5aa8e0, { emissive: 0x0a3050, rimK: 1.1, side: THREE.DoubleSide }), merge = new Merger();
-  const special = new Set(['RF_Siegel']), addGlowLater = [];
-  // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
-  // je nach Stimmung warm (Nacht, Sturm) oder violett (Finsternis); bei Dunkelheit liegt um jedes Fenster ein Lichtschein
-  const WIN = new Set(['RF_Bergfried', 'RF_Mauerturm', 'RF_Turm', 'RF_Tor', 'RF_Tuermchen']), dark = MD.night || MD.storm || MD.eclipse;
-  const spots = new Map(), winSpots = (n) => { if (spots.has(n)) return spots.get(n); const cells = new Map();
-    for (const p of lib[n].parts) { if (p.mat.name !== 'RF_Runen' || p.mov) continue; const P = p.geo.attributes.position, I = p.geo.index, cnt = I ? I.count : P.count;
-      for (let t = 0; t < cnt; t += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k; x += P.getX(i) / 3; y += P.getY(i) / 3; z += P.getZ(i) / 3; } const key = `${Math.round(x / 1.1)},${Math.round(y / 1.1)},${Math.round(z / 1.1)}`, c = cells.get(key) || [0, 0, 0, 0]; c[0] += x; c[1] += y; c[2] += z; c[3]++; cells.set(key, c); } }
-    const out = [...cells.values()].map(c => V(c[0] / c[3], c[1] / c[3], c[2] / c[3])); spots.set(n, out); return out; };
-  for (const s of L.statics) { if (!lib[s.n] || special.has(s.n)) continue; const y = s.y ?? H(s.x, s.z) + (s.dy || 0), k = s.s || 1, m = mtxS(s.x, y, s.z, s.rot || 0, (s.sx || 1) * k, (s.sy || 1) * k, (s.sz || 1) * k);
-    const win = WIN.has(s.n); fixed.add(s.n, m, win ? 'fenster' : s.n === 'RF_Laterne' ? 'laterne' : ck(s.x, s.z));
-    if (win && dark) for (const q of winSpots(s.n)) { const w = q.clone().applyMatrix4(m); addGlowLater.push([w.x, w.y, w.z]); } }
-  // Felsen und Eis setzen am Hang tief genug ein (niedrigster Punkt unter dem Umriss)
-  const sink = (n, x, z, s) => { const b = lib[n]?.box, w = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.4 * s : 1; return Math.min(H(x, z), H(x + w, z), H(x - w, z), H(x, z + w), H(x, z - w)); };
-  for (const k of L.rocks) if (lib[k.n]) fixed.add(k.n, mtx(k.x, sink(k.n, k.x, k.z, k.s) - (k.flat ? 0.02 : 0.12 * k.s), k.z, k.rot, k.s), ck(k.x, k.z));
-  for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, sink(q.n, q.x, q.z, q.s) - 0.25 * q.s, q.z, q.rot, q.s), ck(q.x, q.z));
-  for (const c of L.crystals) fixed.add(c.n, mtx(c.x, H(c.x, c.z) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
-  for (const o of L.small) if (lib[o.n]) deko.add(o.n, mtx(o.x, H(o.x, o.z) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 36)},${cell(o.z, 36)}`);
-  for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
-  // Prunktreppe, Geländer und Brüstung
-  for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, 'schloss');
-  // Leuchtpunkte und Lichtquellen
-  const glowPos = [], glowCol = [], gcol = (c, k = 1) => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
-  const addGlow = (x, y, z, c, k) => { glowPos.push(x, y, z); glowCol.push(...gcol(c, k)); };
-  const srcL = [];
-  for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, crystal = l.c === 'crystal';
-    addGlow(l.x, y, l.z, c, (crystal ? 0.7 * MD.glow : 1) * Math.min(1.4, l.k));
-    if (!l.fire && !l.heart) srcL.push({ x: l.x, y, z: l.z, c, k: (crystal ? 4 * MD.glow : l.c === 'candle' ? 2.5 : 6) * l.k }); }
-  for (const c of L.crystals) addGlow(c.x, H(c.x, c.z) + 1.2 * c.s, c.z, c.c ? 0xd08aff : 0x7ae8ff, 0.7 * MD.glow);
-  for (const c of L.crystals.filter((c, i) => i % 3 === 0)) srcL.push({ x: c.x, y: H(c.x, c.z) + 1.5, z: c.z, c: c.c ? 0xc88aff : 0x6ad8ff, k: 4 * MD.glow });
-  for (const o of L.small) if (o.glow) addGlow(o.x, H(o.x, o.z) + 0.4, o.z, 0x7affe0, 0.3 * MD.glow);
-  for (const [x, y, z] of addGlowLater) addGlow(x, y, z, MD.window, 0.55);
-
-  // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
-  for (const o of L.pois) {
-    if (o.k === 'hoehle') caveTunnel(merge, ice, o, H);
-    else if (o.k === 'ruine') { const { stone } = castleMats(); for (const [ax, az, bx, bz] of o.walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz), len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 1.2); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, h = 1.2 + Math.abs(Math.sin(i * 1.7 + ax)) * 2.6 * (1 - Math.abs(u - 0.5)), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; merge.add(stoneBox(len / n + 0.05, h, 0.9), stone, mtx(x, H(x, z) + h / 2 - 0.2, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2)); } } }
+  FOL0.value = 0;
+  const S = shared();
+  // Only this world receives the replacements. The hub and other stages keep their own kits.
+  const lib = Object.create(allKits);
+  for (const [id, entry] of Object.entries(allKits)) {
+    if (!id.startsWith('EL_') || id.endsWith('_fern')) continue;
+    const name = id.slice(3);
+    const chosen = Q < 0.7 && allKits[id + '_fern'] || entry;
+    lib[name] = chosen;
+    for (const p of chosen.parts) p.geo.userData.erzName = name;
   }
-  const fires = L.fires.map(f => ({ ...f, y: H(f.x, f.z) }));
-  // Eisgeysire: Krater fest, die Fontäne hebt sich im Takt des Spiels (Ereignisse vom Host)
-  const geysers = L.geysers.map(gy => { const y = H(gy.x, gy.z), m = instantiate('RF_Geysir', { still: true }); m.position.set(gy.x, y - 0.05, gy.z); m.rotation.y = gy.rot || 0; group.add(m); const f = moverGroup(m, 'fontaene'); if (f) f.scale.set(0.02, 0.02, 0.02); return { ...gy, y, m, f, st: 0, t: 0 }; });
+  const r = makeRng((L.seed * 31 + 7) >>> 0);
+  const group = new THREE.Group(); group.name = 'mine'; scene.add(group);
+  const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
+  const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
+  // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler
+  // Alle Stimmungen mit warmem Öllicht: dunkle, warme Schatten statt kaltem Blau; jede hat dazu ihren eigenen Ton
+  const VARC = { standard: { fog: 0x0e0a08, bg: 0x090706, amb: [0.046, 0.036, 0.027], near: 2.5, far: 1, lamp: 0xffd0a0, hemi: [0x8a7058, 0x1a1410, 0.32], dust: 0xd8b888, glow: 1.6, lk: 1.45, soft: 6.5, tint: 0xf4dcc4, tintF: 0xf0dcc8 },
+    lava: { fog: 0x220b05, bg: 0x160603, amb: [0.075, 0.026, 0.012], near: 3, far: 1, lamp: 0xffc49a, hemi: [0xb85c3a, 0x220a06, 0.44], dust: 0xffa060, glow: 1.5, lk: 1.1, soft: 5, tint: 0xffdcc8, tintF: 0xf8d8c4 },
+    zerfall: { fog: 0x100d0a, bg: 0x0a0807, amb: [0.04, 0.033, 0.025], near: 2, far: 0.9, lamp: 0xffd8a8, hemi: [0x7a6a52, 0x18140e, 0.3], dust: 0xe0cca8, glow: 1.5, lk: 1.4, soft: 6, tint: 0xecdcc8, tintF: 0xe8dac8 },
+    nebel: { fog: 0x252c2a, bg: 0x131817, amb: [0.04, 0.046, 0.044], near: 0.6, far: 0.62, lamp: 0xffe0bc, hemi: [0x7a8a80, 0x1a1e1c, 0.38], dust: 0xc8c8b4, glow: 2.4, lk: 1.35, soft: 6, tint: 0xe6e2d8, tintF: 0xe4e0d6 } };
+  const VC = VARC[L.variant] || VARC.standard;
+  S.rock.color.set(VC.tint); S.floor.color.set(VC.tintF); S.decal.color.set(VC.tintF);
+  const fog = new THREE.Fog(VC.fog, VC.near, (range - 1.5) * VC.far), background = new THREE.Color(VC.bg);
+  const PP = (p, a, y, q) => p.horiz ? V(a, y, q) : V(q, y, a); // Punkt an einer Schlucht: a längs der Strecke, q quer
 
-  // ================================================================ Gletscherspalte: Eiswände, leuchtende Tiefe, Raureif-Brücken
-  { const cr = L.crevasse, ux = cr.ux, uz = cr.uz, nx = cr.nx, nz = cr.nz, cuts = cr.bridges.map(b => [b * cr.len - 1.9, b * cr.len + 1.9]);
-    const wallGeo = [], step = 1.2;
-    for (const sd of [-1, 1]) for (let t = 0; t < cr.len - 0.01; t += step) {
-      const t1 = Math.min(cr.len, t + step), mid = (t + t1) / 2; if (cuts.some(([a, b]) => mid > a && mid < b)) continue;
-      const p0 = [cr.ax + ux * t + nx * sd * cr.w / 2, cr.az + uz * t + nz * sd * cr.w / 2], p1 = [cr.ax + ux * t1 + nx * sd * cr.w / 2, cr.az + uz * t1 + nz * sd * cr.w / 2];
-      const y0 = H(p0[0] + nx * sd * 0.8, p0[1] + nz * sd * 0.8), y1 = H(p1[0] + nx * sd * 0.8, p1[1] + nz * sd * 0.8), j = (Math.sin(t * 3.1 + sd) * 0.25);
-      const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([p0[0], y0 + 0.1, p0[1], p1[0], y1 + 0.1, p1[1], p0[0] - nx * sd * (0.6 + j), -10, p0[1] - nz * sd * (0.6 + j), p1[0] - nx * sd * (0.6 - j), -10, p1[1] - nz * sd * (0.6 - j)], 3)); q.setIndex(sd > 0 ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 1, 3, 2]); q.computeVertexNormals(); wallGeo.push(q.toNonIndexed());
+  // ================================================================ Gebackenes Licht
+  const LB = 8, buckets = new Map(), LR = 10.5;
+  for (const l of L.lamps) for (let bx = Math.floor((l.x - (l.R || LR)) / LB); bx <= Math.floor((l.x + (l.R || LR)) / LB); bx++) for (let bz = Math.floor((l.z - (l.R || LR)) / LB); bz <= Math.floor((l.z + (l.R || LR)) / LB); bz++) { const k = bx * 1000 + bz; (buckets.get(k) || buckets.set(k, []).get(k)).push(l); }
+  const AMB = VC.amb;
+  function light(x, y, z, out, los = true) {
+    let R = AMB[0], G = AMB[1], B = AMB[2];
+    const list = buckets.get(Math.floor(x / LB) * 1000 + Math.floor(z / LB));
+    if (list) for (const l of list) {
+      const dx = x - l.x, dy = y - l.y, dz = z - l.z, dh = Math.hypot(dx, dz), d = Math.hypot(dh, dy);
+      const lr = l.R || LR; if (d > lr) continue;
+      if (los && dh > 1.2) { const n = Math.ceil(dh / 0.45); let hit = false; for (let i = 1; i < n - 1; i++) { if (!L.walkAt(l.x + dx * i / n, l.z + dz * i / n)) { hit = true; break; } } if (hit) continue; }
+      const k = l.k * 1.15 * (l.hidden ? 1 : VC.lk) / (1 + d * d / (l.soft || VC.soft)) * (1 - d / lr) * (1 - d / lr);
+      R += l.c[0] * k; G += l.c[1] * k; B += l.c[2] * k;
     }
-    for (const q of wallGeo) merge.add(q, iceDeep);
-    const depth = new THREE.Mesh(new THREE.PlaneGeometry(cr.len, cr.w + 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3ac0ff, fog: true }));
-    depth.position.set((cr.ax + cr.bx) / 2, -9.6, (cr.az + cr.bz) / 2); depth.rotation.y = -Math.atan2(uz, ux); group.add(depth);
-    // Brücke quer über die Spalte (lokale x-Achse = Normale der Spalte); der Scheitel liegt auf der Höhe, die das Layout für den Steg rechnet
-    for (const b of cr.bridges) { const bx = cr.ax + ux * b * cr.len, bz = cr.az + uz * b * cr.len; fixed.add('RF_Eisbruecke', mtx(bx, H(bx, bz) - 0.84, bz, Math.atan2(-nz, nx)), ck(bx, bz)); } }
+    out[0] = R; out[1] = G; out[2] = B; return out;
+  }
 
-  // ================================================================ Frostsiegel: Runenobelisk mit kreisenden Ringen auf einem Runenkreis, Fortschrittsring und Lichtsäule
-  const seals = L.seals.map((s) => {
-    const y = H(s.x, s.z), g2 = new THREE.Group(); g2.position.set(s.x, y, s.z); group.add(g2);
-    const model = instantiate('RF_Siegel'); model.rotation.y = s.rot; model.position.y = -0.05; g2.add(model);
-    const broken = instantiate('RF_SiegelBruch'); broken.rotation.y = s.rot; broken.visible = false; g2.add(broken);
-    const circle = instantiate('RF_Runenkreis'); circle.scale.set(2.05, 1, 2.05); circle.position.y = 0.04; g2.add(circle);
-    const ringMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, p: { value: 0 }, on: { value: 0 }, c: { value: new THREE.Color(MD.rune) } },
-      vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float t; uniform float p; uniform float on; uniform vec3 c; varying vec2 vU;
-        void main(){ float d = length(vU) * 2.0, a = atan(vU.y, vU.x) / 6.2832 + 0.5; float ring = smoothstep(0.03, 0.0, abs(d - 0.96)), fill = step(a, p) * ring * 1.8;
-          float pulse = 0.45 + 0.35 * sin(t * 3.0); gl_FragColor = vec4(c * (ring * 0.3 * (0.4 + on * pulse) + fill), 1.0); }` });
-    const ring = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 11.4).rotateX(-Math.PI / 2), ringMat); ring.position.y = 0.1; g2.add(ring);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 60, 12, 1, true).translate(0, 30, 0), new THREE.MeshBasicMaterial({ color: MD.rune, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g2.add(beam);
-    addGlow(s.x, y + 3.6, s.z, MD.rune, 0.9); srcL.push({ x: s.x, y: y + 3.2, z: s.z, c: MD.rune, k: 5 });
-    return { s, g: g2, model, broken, ringMat, beam, st: 0 };
-  });
+  // ================================================================ Fels: Sohle, Stöße, Firste und Schluchtwände aus dem Raster
+  const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const FRAC = [0, 0.2, 0.48, 0.8, 1], LEAN = [0, -0.1, -0.2, 0.05, 0.5], AMP = [0, 0.15, 0.22, 0.2, 0.22], TOP = 4;
+  // Wo etwas am Stoß hängt (Rohr, Erzader, Leiter), bleibt der Fels glatter, sonst schwebt es vor der Wand
+  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz }))];
+  const calm = (x, z) => { for (const c of calmSpots) if (Math.abs(c.x - x) < 1.5 && Math.abs(c.z - z) < 1.5) return 0.2; return 1; };
+  const vcache = new Map(), tmpL = [0, 0, 0];
+  // Eckpunkt (i, j) des Rasters auf Höhe level 0..4: Lage und gebackene Farbe
+  function vert(i, j, level) {
+    const key = (i * 1024 + j) * 8 + level; let v = vcache.get(key); if (v) return v;
+    const x = X0 + i * GS, z = Z0 + j * GS;
+    // Richtung zum begehbaren Raum (Summe über die vier Zellen um die Ecke)
+    let nx = 0, nz = 0, open = 0, pits = 0;
+    for (const [di, dj] of C4) { const w = walk(i + di, j + dj); if (w) open++; if (pitCell(i + di, j + dj)) pits++; const s = w ? 1 : -1; nx += s * (di + 0.5); nz += s * (dj + 0.5); }
+    const nl = Math.hypot(nx, nz), edge = open > 0 && open < 4;
+    if (nl > 1e-6) { nx /= nl; nz /= nl; }
+    const H = L.ceilAt(x, z);
+    let px = x, pz = z, py = FRAC[level] * H;
+    if (edge) {
+      const c = level < TOP ? calm(x, z) : 1, a = hash(i, j, level) * 6.283, m = hash(j, i, level + 7) * AMP[level] * c;
+      const band = level && level < TOP ? Math.sin(x * 0.8 + z * 1.1 + level * 2.3) * 0.08 * c : 0, ln = (LEAN[level] * c + band) * (H / 3.15);
+      px += nx * ln + Math.cos(a) * m; pz += nz * ln + Math.sin(a) * m;
+    } else if (level === 0 && pits > 0 && pits < 4) { px += (hash(i, j, 5) - 0.5) * 0.2; pz += (hash(j, i, 6) - 0.5) * 0.2; } // Abbruchkante der Schlucht: nicht wie mit dem Lineal
+    if (level === TOP) py += (hash(i, j, 11) - 0.5) * 0.4;
+    light(x + nx * 0.35, Math.max(0.2, py - 0.2), z + nz * 0.35, tmpL);
+    const tint = level === 0 ? 0.92 + hash(i, j, 3) * 0.2 : level === TOP ? 0.72 : 0.85 + hash(i, j, level + 20) * 0.25;
+    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint };
+    vcache.set(key, v); return v;
+  }
+  // Eckpunkt einer Schluchtwand in der Tiefe k 1..3 (0 = Kante, gemeinsam mit der Sohle)
+  const PY = [0, -0.8, -3.1, -DEPTH], PLEAN = [0, 0.2, -0.14, 0.22], PAMP = [0, 0.14, 0.3, 0.24], PTINT = [1, 0.8, 0.62, 0.5];
+  function pvert(i, j, k) {
+    if (!k) return vert(i, j, 0);
+    const key = (i * 1024 + j) * 8 + 4 + k; let v = vcache.get(key); if (v) return v;
+    const x = X0 + i * GS, z = Z0 + j * GS;
+    let nx = 0, nz = 0; // zeigt aus der Schlucht hinaus in den Fels
+    for (const [di, dj] of C4) { const s = pitCell(i + di, j + dj) ? -1 : 1; nx += s * (di + 0.5); nz += s * (dj + 0.5); }
+    const nl = Math.hypot(nx, nz); if (nl > 1e-6) { nx /= nl; nz /= nl; }
+    let px = x, pz = z, py = PY[k] + (hash(i, j, 30 + k) - 0.5) * (k === 3 ? 0.5 : 0.3);
+    if (nl > 1e-6) { const a = hash(i, j, 40 + k) * 6.283, m = hash(j, i, 50 + k) * PAMP[k]; px += nx * PLEAN[k] + Math.cos(a) * m; pz += nz * PLEAN[k] + Math.sin(a) * m; }
+    light(x - nx * 0.4, py + 0.3, z - nz * 0.4, tmpL);
+    const tint = PTINT[k] * (0.85 + hash(i, j, 60 + k) * 0.3);
+    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint };
+    vcache.set(key, v); return v;
+  }
+  const shell = new Map(); // Gebiet -> { rock, floor, cx, cz }
+  const part = () => ({ pos: [], col: [], uv: [] });
+  const bucket = (i, j) => { const k = Math.floor(i / CHUNK) + ',' + Math.floor(j / CHUNK); let b = shell.get(k); if (!b) { b = { rock: part(), floor: part(), cx: (Math.floor(i / CHUNK) + 0.5) * CHUNK * GS + X0, cz: (Math.floor(j / CHUNK) + 0.5) * CHUNK * GS + Z0 }; shell.set(k, b); } return b; };
+  const TR = 3.2, TF = 2.4; // Meter je Wiederholung der Fels- und der Sohlentextur
+  const tri = (b, a, c, d, mode) => { for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(v.r, v.g, v.b); if (mode === 1) b.uv.push((v.x + v.z) / TR, v.y / TR); else if (mode === 2) b.uv.push(v.x / TF, v.z / TF); else b.uv.push(v.x / TR, v.z / TR); } };
+  const quad = (b, p0, p1, p2, p3, mode) => { tri(b, p0, p1, p2, mode); tri(b, p0, p2, p3, mode); };
+  for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) {
+    if (!walk(i, j)) continue;
+    const b = bucket(i, j), pit = pitCell(i, j);
+    if (pit) quad(b.rock, pvert(i, j, 3), pvert(i, j + 1, 3), pvert(i + 1, j + 1, 3), pvert(i + 1, j, 3), 0);
+    else quad(b.floor, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), 2);
+    quad(b.rock, vert(i, j, TOP), vert(i + 1, j, TOP), vert(i + 1, j + 1, TOP), vert(i, j + 1, TOP), 0);
+    // Stöße zu den vier Nachbarn (Ecken so geordnet, dass die Fläche in den Gang zeigt), in Schluchten zusätzlich die Wand nach unten
+    const sides = [[i, j, i + 1, j, 0, -1], [i + 1, j, i + 1, j + 1, 1, 0], [i + 1, j + 1, i, j + 1, 0, 1], [i, j + 1, i, j, -1, 0]];
+    for (const [ai, aj, bi, bj, di, dj] of sides) {
+      if (!walk(i + di, j + dj)) for (let k = 0; k < TOP; k++) quad(b.rock, vert(ai, aj, k), vert(bi, bj, k), vert(bi, bj, k + 1), vert(ai, aj, k + 1), 1);
+      if (pit && !pitCell(i + di, j + dj)) for (let k = 0; k < 3; k++) quad(b.rock, pvert(ai, aj, k + 1), pvert(bi, bj, k + 1), pvert(bi, bj, k), pvert(ai, aj, k), 1);
+    }
+  }
+  const chunks = [], chunkOf = new Map();
+  const shellMesh = (p, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; return m; };
+  for (const [k, b] of shell) {
+    const cg = new THREE.Group(); cg.add(shellMesh(b.rock, S.rock)); if (b.floor.pos.length) cg.add(shellMesh(b.floor, S.floor)); group.add(cg);
+    const c = { key: k, x: b.cx, z: b.cz, r: CHUNK * GS * 0.75, group: cg, range }; chunks.push(c); chunkOf.set(k, c);
+  }
+  const ckey = (x, z) => Math.floor((x - X0) / GS / CHUNK) + ',' + Math.floor((z - Z0) / GS / CHUNK);
+  const attach = (o, x, z) => { (chunkOf.get(ckey(x, z))?.group || group).add(o); return o; }; // bewegliche Teile hängen am Gebiet (gleiche Sichtweite)
 
-  // ================================================================ Schloss: Eissperre im Torbau, schwebender Torschlüssel, Herz des Schlosses, Portal
-  const barrier = gateBarrier(C); group.add(barrier.group);
-  const key = instantiate('RF_Schluessel'); key.position.set(C.x, C.h + 1.0, C.gate.z + 2.4); key.scale.setScalar(1.5); group.add(key);
-  const heart = instantiate('RF_Herzkristall'); heart.position.set(C.heart.x, C.h, C.heart.z); group.add(heart);
-  const portal = instantiate('RF_Portal'); portal.position.set(L.exit.x, C.h + 0.05, L.exit.z); portal.visible = false; group.add(portal);
-  // Hofboden: helle Platten im Kreis (in der Mitte liegen die Mosaikplatten aus Raureif)
-  { const cvs = document.createElement('canvas'); cvs.width = cvs.height = 1024; const q = cvs.getContext('2d'), c0 = 512, sc = 512 / (C.r + 1.3);
-    q.fillStyle = '#cfd8e4'; q.fillRect(0, 0, 1024, 1024);
-    for (let ring2 = 1; ring2 < 14; ring2++) { const rr = ring2 * 1.3 * sc, n = Math.max(6, Math.round(ring2 * 7)); for (let k = 0; k < n; k++) { const a0 = k / n * 6.283, a1 = (k + 1) / n * 6.283; q.fillStyle = `rgb(${200 + (k * 13 + ring2 * 7) % 30},${210 + (k * 7) % 24},${222 + (k * 5 + ring2) % 22})`; q.beginPath(); q.arc(c0, c0, rr, a0 + 0.01, a1 - 0.01); q.arc(c0, c0, rr - 1.3 * sc + 3, a1 - 0.01, a0 + 0.01, true); q.closePath(); q.fill(); } }
-    const tx = new THREE.CanvasTexture(cvs); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-    const fm = new THREE.MeshLambertMaterial({ map: tx }); fm.userData.frost = [0.05, 0.25];
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(C.r + 1.3, 64).rotateX(-Math.PI / 2), frostMaterial(fm)); floor.position.set(C.x, C.h + 0.005, C.z); group.add(floor); }
+  // ================================================================ Ausbau und Gerät (zusammengefasst je Gebiet und Material)
+  const batch = new StaticBatch({ range });
+  const tmpC = [0, 0, 0];
+  // Geometrie mit einheitlichem gebackenem Licht am Standort versehen und einreihen
+  function put(geo, mat, m, lx, ly, lz, k = 1, tint) {
+    light(lx, ly, lz, tmpC, L.walkAt(lx, lz));
+    const g = geo.clone(), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = tmpC[0] * k; col[i * 3 + 1] = tmpC[1] * k; col[i * 3 + 2] = tmpC[2] * k; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    batch.addGeo(g, bakedMat(mat, tint), m, ckey(lx, lz));
+  }
+  // Einfarbige Teile (der ganze Minen-Bausatz) landen ohne Rücksicht auf ihr Material in EINEM Mesh je Gebiet
+  const flat = new Map(), nm = new THREE.Matrix3(), tv = V();
+  const glowOf = (mat) => { const e = mat.emissive; return (e && (e.r + e.g + e.b) > 0.01) ? (/Kristall/.test(mat.name) ? 1.0 : /Rune|Pilz/.test(mat.name) ? 1.1 : 1.6) : 0; };
+  // b = Sammelbecken { pos, nor, col, bake }, lr = Licht am Standort, emis = andere Leuchtfarbe (Warnlampen)
+  function flatInto(b, geo, mat, m, lr, k = 1, emis = null, kTri = null) {
+    const {position:P, normal:N, color:C} = geo.attributes;
+    const I = geo.index, n = I ? I.count : P.count, e = emis || mat.emissive;
+    const id = geo.userData.erzName, painted = id && C;
+    const swing = id === 'Kette' || id === 'Grubenlampe' || id === 'Grubenlampe_Gruen';
+    const phase = m.elements[12] * .61 + m.elements[14] * .47;
+    const ei = id ? Math.min(1, glowOf(mat)) : glowOf(mat);
+    const pulse = id && ei && !emis && !/Warn|Licht|Gruen/.test(mat.name) ? .13 : 0;
+    const dim = /Kristall/.test(mat.name) ? .22 : 1;
+    b.erz ||= [];
+    nm.getNormalMatrix(m);
+    for (let q = 0; q < n; q++) {
+      const i = I ? I.getX(q) : q, kk = kTri ? k * kTri(Math.floor(q / 3)) : k;
+      tv.fromBufferAttribute(P, i).applyMatrix4(m);
+      b.pos.push(tv.x, tv.y, tv.z);
+      b.erz.push(swing ? Math.max(0, m.elements[13]-tv.y)*.081 : 0, phase, pulse);
+      tv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+      b.nor.push(tv.x, tv.y, tv.z);
+      const r = (painted ? C.getX(i) : mat.color.r) * dim;
+      const g = (painted ? C.getY(i) : mat.color.g) * dim;
+      const a = (painted ? C.getZ(i) : mat.color.b) * dim;
+      b.col.push(r,g,a);
+      b.bake.push(r*lr[0]*kk+(ei ? e.r*ei : 0), g*lr[1]*kk+(ei ? e.g*ei : 0), a*lr[2]*kk+(ei ? e.b*ei : 0));
+    }
+  }
+  const flatGeo = (b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b.bake, 3)); g.setAttribute('erz', new THREE.Float32BufferAttribute(b.erz, 3)); return g; };
+  function putFlat(geo, mat, m, lx, ly, lz, k = 1, emis, kTri) {
+    light(lx, ly, lz, tmpC, L.walkAt(lx, lz)); // Teile, die im Fels stecken (Säulen, Geröll), ohne Sichtprüfung
+    const ck = ckey(lx, lz); let b = flat.get(ck); if (!b) { b = { pos: [], nor: [], col: [], bake: [] }; flat.set(ck, b); }
+    flatInto(b, geo, mat, m, tmpC, k, emis, kTri);
+  }
+  // Baustein setzen. o: { k Helligkeit, lean Neigung, lx/ly/lz Messpunkt des Lichts, emis Leuchtfarbe }
+  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
 
-  // ================================================================ Frostwald: Bäume je großem Gebiet zusammengefasst (wenige Zeichenaufrufe), wiegen sich im Wind (Raureif-Bewegung)
-  const trees = new StaticBatch({ frost: true });
-  for (const t of L.trees) { if (!lib[t.n]) continue; trees.add(t.n, mtx(t.x, H(t.x, t.z) - 0.15, t.z, t.rot, t.s), `${cell(t.x, 130)},${cell(t.z, 130)}`); }
-  merge.build(group);
-  const fixedChunks = fixed.build(group);
-  chunks.push(...tag(fixedChunks, 'fest'), ...tag(deko.build(group), 'gras'), ...tag(trees.build(group), 'baum'), ...tag(rail.build(group), 'fest'));
-  // Fenster in der Farbe der Stimmung, Laternen mit dem Licht der Lampen (am Tag bleiben beide eisblau)
-  const tint = (key, col, k) => { const c = fixedChunks.find(q => q.key === key); if (!c || !col) return; c.group.traverse(o => { if (!o.isMesh || !/^RF_Runen/.test(o.material.name)) return; const m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.color.set(col); m.emissive.set(col).multiplyScalar(k); m.userData = { ...o.material.userData, shared: false }; o.material = m; }); };
-  if (dark) { tint('fenster', MD.window, 0.9); tint('laterne', MD.lamp, 0.85); }
-
-  // ================================================================ Leuchtpunkte, Lichter, Effekte
-  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
-  const glows = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.4, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(glows);
-  const pool = []; for (let i = 0; i < (Q >= 1 ? 4 : 2); i++) { const pl = new THREE.PointLight(0xffa850, 0, 12, 1.5); group.add(pl); pool.push(pl); }
-  const hand = MD.night || MD.eclipse || MD.storm ? new THREE.PointLight(MD.storm ? 0xe0e8f4 : 0xb8c8ff, MD.storm ? 2.2 : 3, 12, 1.3) : null; if (hand) group.add(hand);
-  const fireLight = new THREE.PointLight(0xff8a3a, 0, 14, 1.4); group.add(fireLight);
-  const heartLight = new THREE.PointLight(LC.heart, 0, 22, 1.3); heartLight.position.set(C.heart.x, C.h + 2.8, C.heart.z); group.add(heartLight);
-  // Fallende Eiszapfen in der Höhle (Raureif-Eiszapfen, Ursprung an der Decke)
-  const drops = (L.drops || []).map((d) => { const m = instantiate('RF_Eiszapfen'); m.scale.setScalar(d.s); const y0 = H(d.x, d.z) + d.y; m.position.set(d.x, y0, d.z); group.add(m); return { d, m, y0, st: 0, v: 0 }; });
-  let barrierK = 1, portalOpen = 0, shimmer = 0, assignT = 0, emitAcc = 0, heartGone = 0, keyGone = 0;
-  const tmp = V();
-  const resetAll = () => {
-    for (const s of seals) { s.st = 0; s.model.visible = true; s.broken.visible = false; s.ringMat.uniforms.p.value = 0; s.ringMat.uniforms.on.value = 0; s.beam.material.opacity = 0; }
-    barrierK = 1; barrier.gate.visible = true; barrier.gate.scale.set(1, 1, 1); barrier.barrierMat.opacity = 0.72; for (const rn of barrier.runes) rn.material.color.set(0x8aa0b8);
-    key.visible = true; key.scale.setScalar(1.5); key.position.y = C.h + 1.0; keyGone = 0; heart.visible = true; heart.scale.setScalar(1); heartGone = 0; if (L.heartCol) L.heartCol.off = false;
-    portal.visible = false; portalOpen = 0; for (const d of drops) { d.st = 0; d.v = 0; d.m.position.y = d.y0; d.m.rotation.set(0, 0, 0); d.m.visible = true; }
-    for (const u of iceMat.uniforms.thin.value) if (u.w > 0.5) u.w = 0; for (const p of thinPlates) p.visible = true; for (const gy of geysers) { gy.st = 0; gy.t = 0; if (gy.f) gy.f.scale.setScalar(0.02); }
+  // ---- Holz: Stämme und Bretter mit der Holztextur des Dorf-Pakets (Maserung längs)
+  const woodSrc = findMat('MI_WoodTrim', 0x6a4a2c);
+  const WOOD_NEW = 0xc8b8a0, WOOD_OLD = 0x7a8a72;
+  function log(a, b, rad, dark = true) {
+    const d = b.clone().sub(a), len = d.length(), g = new THREE.CylinderGeometry(rad * 0.94, rad, len, 7, 1);
+    const uv = g.attributes.uv, u0 = r() * 3, v0 = dark ? 0.37 : 0.04, vh = dark ? 0.18 : 0.22;
+    for (let i = 0; i < uv.count; i++) { const cu = uv.getX(i), cv = uv.getY(i); uv.setXY(i, u0 + cv * len / 2.0, v0 + cu * vh); }
+    g.applyMatrix4(M4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()), V(1, 1, 1)));
+    return g;
+  }
+  function board(cx, cy, cz, sx, sy, sz, rotY = 0, rotZ = 0) {
+    const g = new THREE.BoxGeometry(sx, sy, sz), uv = g.attributes.uv, u0 = r() * 3, long = Math.max(sx, sz);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * long / 2.0, 0.05 + uv.getY(i) * 0.2);
+    g.applyMatrix4(M4().makeRotationY(rotY).multiply(M4().makeRotationZ(rotZ))); g.translate(cx, cy, cz); return g;
+  }
+  const merge = (list) => { // einfache Zusammenfassung (position, normal, uv)
+    let n = 0; for (const g of list) n += (g.index ? g.index.count : g.attributes.position.count);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+    for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return out;
   };
+  // Türstock: zwei Stempel, eine Kappe. w = lichte Breite der Strecke
+  function frameGeo(w, kind) {
+    const h = w / 2, parts = [];
+    if (kind === 'neu' || kind === 'alt') {
+      const sag = kind === 'alt' ? 0.16 + r() * 0.14 : 0;
+      parts.push(log(V(-h + 0.16, 0, 0), V(-h + 0.4, 2.9, 0), 0.115), log(V(h - 0.16, 0, 0), V(h - 0.4 - (kind === 'alt' ? 0.12 : 0), 2.9 - sag * 0.4, 0), 0.115));
+      if (sag) { parts.push(log(V(-h + 0.12, 2.98, 0), V(0.1, 2.98 - sag, 0), 0.125), log(V(-0.05, 2.9 - sag, 0), V(h - 0.2, 2.94 - sag * 0.4, 0), 0.12)); parts.push(log(V(-h + 0.3, 1.5, 0.05), V(-h + 1.25, 2.85, 0.05), 0.07)); }
+      else { parts.push(log(V(-h + 0.1, 2.99, 0), V(h - 0.1, 2.99, 0), 0.125)); parts.push(board(-h + 0.52, 2.86, 0, 0.26, 0.09, 0.2), board(h - 0.52, 2.86, 0, 0.26, 0.09, 0.2));
+        // Kopfbänder und Keile: der neue Ausbau ist sauber gezimmert
+        parts.push(log(V(-h + 0.34, 2.2, 0.04), V(-h + 1.0, 2.9, 0.04), 0.06), log(V(h - 0.34, 2.2, 0.04), V(h - 1.0, 2.9, 0.04), 0.06)); }
+    } else { // gebrochen: ein Stumpf steht, Kappe hängt schräg, zweiter Stempel liegt
+      parts.push(log(V(-h + 0.16, 0, 0), V(-h + 0.34, 2.2, 0.1), 0.115), log(V(-h + 0.3, 2.3, 0), V(h * 0.4, 0.2, 0.5), 0.12), log(V(h - 0.5, 0.12, -0.6), V(h - 0.2, 0.14, 1.5), 0.11), log(V(h - 0.16, 0, 0), V(h - 0.22, 0.9, -0.05), 0.115));
+    }
+    return merge(parts);
+  }
+  const frameCache = new Map();
+  let freshFrame = 0;
+  for (const f of L.frames) {
+    const key = f.w.toFixed(1) + f.kind + (f.kind === 'neu' ? Math.floor(r() * 2) : Math.floor(r() * 3));
+    let g = frameCache.get(key); if (!g) { g = frameGeo(f.w, f.kind); frameCache.set(key, g); }
+    const m = M4().compose(V(f.x, 0, f.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.rot, f.tilt)), V(1, 1, 1));
+    if (f.kind === 'neu' && ++freshFrame % 4 === 1) {
+      m.scale(V(f.w / 4, 1, 1));
+      for (const p of lib.Strecke.parts) putFlat(p.geo, p.mat, m, f.x, 2.2, f.z, 1.24);
+      continue;
+    }
+    put(g, woodSrc, m, f.x, 2.2, f.z, 1, f.kind === 'neu' ? WOOD_NEW : WOOD_OLD);
+  }
+  // Verzug: Bretter unter der Firste zwischen zwei Türstöcken
+  for (const p of L.planks) {
+    const parts = [], n = Math.floor(p.w / 0.5);
+    for (let i = 0; i < n; i++) { if (r() < (p.old ? 0.4 : 0.15)) continue; const x = -p.w / 2 + 0.45 + i * (p.w - 0.9) / Math.max(1, n - 1); const droop = p.old && r() < 0.3 ? 0.35 : 0; parts.push(board(x, 3.1 - droop * 0.5, 0, 0.2, 0.035, 2.5, (r() - 0.5) * 0.06, 0).applyMatrix4(M4().makeRotationX(droop * 0.25))); }
+    if (parts.length) put(merge(parts), woodSrc, mtx(p.x, 0, p.z, p.rot), p.x, 2.6, p.z, 0.9, p.old ? WOOD_OLD : WOOD_NEW);
+  }
+  // Wegweiser: Pfahl mit Pfeilbrett in Richtung des richtigen Wegs
+  for (const s of L.signs) {
+    model('Wegweiser',s.x,0,s.z,s.dir-Math.PI/2,1,1.3);
+  }
+  // Kohleflöz: schwarzes, kantiges Band am Stoß. Jede Bruchfläche fängt das Licht anders (Glanzkohle)
+  const coalMat = findMat('Mine_Kohle', 0x17181e), coalGlint = findMat('Mine_Kohleglanz', 0x2c3442);
+  for (const s of L.seams) {
+    const along = s.horiz ? [1, 0] : [0, 1], out = s.horiz ? [0, s.side] : [s.side, 0];
+    const wx = s.x + out[0] * (s.w / 2), wz = s.z + out[1] * (s.w / 2), n = Math.ceil(s.len / 0.42), pos = [], shine = [];
+    const pt = (t, y, d) => [wx + along[0] * t - out[0] * d, y, wz + along[1] * t - out[1] * d];
+    let prev = null;
+    for (let i = 0; i <= n; i++) {
+      const t = -s.len / 2 + i * s.len / n, end = i === 0 || i === n ? 0.5 : 1;
+      { const q = pt(t, 0, -0.2); if (L.walkAt(q[0], q[2])) { prev = null; continue; } }   // hier ist keine Wand (Kammer, Kreuzung): Band aussetzen
+      const row = [pt(t, 0.95 + (0.6 + r() * 0.4) * end, 0.0), pt(t + (r() - 0.5) * 0.16, 1.28 + r() * 0.12, (0.07 + r() * 0.08) * end), pt(t + (r() - 0.5) * 0.2, 0.92 + r() * 0.14, (0.11 + r() * 0.1) * end), pt(t + (r() - 0.5) * 0.16, 0.6 + r() * 0.1, (0.06 + r() * 0.08) * end), pt(t, 0.95 - (0.5 + r() * 0.25) * end, 0.01)];
+      if (prev) for (let q = 0; q < 4; q++) for (const [a, b, c] of [[prev[q], prev[q + 1], row[q]], [row[q], prev[q + 1], row[q + 1]]]) { pos.push(...a, ...b, ...c); shine.push(r() < 0.14 ? 1.5 + r() * 1.1 : 0.45 + r() * 0.45); }
+      prev = row;
+    }
+    const mk = (flip) => { const p = pos.slice(); if (flip) for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };
+    // beide Seiten sichtbar machen (Reihenfolge der Ecken hängt von der Wandseite ab)
+    const lx = wx - out[0] * 0.6, lz = wz - out[1] * 0.6;
+    putFlat(mk(false), coalGlint, M4(), lx, 1.2, lz, 1.3, null, (t) => shine[t]); putFlat(mk(true), coalGlint, M4(), lx, 1.2, lz, 1.3, null, (t) => shine[t]);
+  }
+  // Gleise, Drehplatten, Loren, Geröll, Kisten …
+  // Anchors on the actual roof, including the taller station chambers.
+  const cable = new THREE.CylinderGeometry(.013,.013,1,5);
+  const chainMetal = new THREE.MeshLambertMaterial({color:0x8997a9});
+  function suspend(x,y,z) {
+    const h = Math.max(.12,L.ceilAt(x,z) - y + .42);
+    putFlat(cable,chainMetal,mtx(x,y+h/2-.022,z,0,V(1,h,1)),x,y-.23,z);
+  }
+  const drips = [], finds = ['Proben','Helm','Vesper','Kerzen','Vermessung','Marken'];
+  let crate = 0;
+  for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot);
+  const live = [];
+  for (const p of L.props) {
+    if (LIVE[p.n]) { live.push(p); continue; }   // bewegte Bausteine: eigene Objekte, siehe unten
+    // Messpunkt des Lichts: an der Firste darunter, am Stoß ein Stück im Gang
+    const o = p.top ? { ly: p.y - 0.9 } : (p.wall || p.flat) ? { lx: p.x - Math.sin(p.rot) * 0.55, lz: p.z - Math.cos(p.rot) * 0.55, ly: p.y + (p.wall ? 0 : 1) } : p.lean ? { lean: p.lean, lx: p.x - Math.sin(p.rot) * 0.4, lz: p.z - Math.cos(p.rot) * 0.4 } : {};
+    // Was am Stoß hängt, wird an den echten Fels gesetzt: In Kammern und an Kreuzungen liegt die Wand weiter außen als die
+    // gedachte Streckenwand, dort schwebte die Erzader sonst frei im Gang. Ist kein Fels in Reichweite, entfällt das Teil.
+    let px = p.x, pz = p.z;
+    if ((p.wall || p.flat) && p.n !== 'Dampfrohr') {
+      const ox = Math.sin(p.rot), oz = Math.cos(p.rot); let d = -0.7, hit = false;
+      for (; d <= 3.2; d += 0.05) if (!L.walkAt(p.x + ox * d, p.z + oz * d)) { hit = true; break; }
+      if (!hit) continue;
+      const want = p.wall ? d + 0.03 : d - 0.03;                       // Erzadern stecken leicht im Fels, Werkzeug und Leitern lehnen davor
+      if (Math.abs(want - (p.wall ? 0.02 : -0.02)) > 0.08) { px = p.x + ox * want; pz = p.z + oz * want; if (o.lx != null) { o.lx = px - ox * 0.55; o.lz = pz - oz * 0.55; } }
+    }
+    if (p.n === 'Kette') suspend(px,p.y,pz);
+    // Keep parked vehicles on the floor when there is no track underneath.
+    let y = p.y;
+    if (p.n === 'Lore' || p.n === 'Lore_Ladung') {
+      y = L.rails.some(q => Math.hypot(q.x-px,q.z-pz)<1.25) ? .15 : .006;
+    }
+    model(p.n, px, y, pz, p.rot, p.s, p.k || 1, o);
+    if (p.n === 'CrateWooden') {
+      const find = finds[crate++ % finds.length];
+      model(find, px, p.y + .8 * p.s, pz, p.rot, p.s, 1.65);
+    }
+    if (p.n === 'Stalaktit') drips.push([p.x, p.y - 1.0 * p.s, p.z]);
+  }
+  // Kleine Brocken am Fuß der Stöße (aus dem Raster gestreut, überall gleich für denselben Seed)
+  for (let j = 2; j < CH - 2; j++) for (let i = 2; i < CW - 2; i++) {
+    if (!walk(i, j) || pitCell(i, j) || hash(i, j, 91) > 0.075) continue;
+    const dx = (walk(i - 1, j) ? 0 : -1) + (walk(i + 1, j) ? 0 : 1), dz = (walk(i, j - 1) ? 0 : -1) + (walk(i, j + 1) ? 0 : 1); if (!dx && !dz) continue;
+    const x = X0 + (i + 0.5 + dx * (0.2 + hash(i, j, 92) * 0.2)) * GS, z = Z0 + (j + 0.5 + dz * (0.2 + hash(j, i, 93) * 0.2)) * GS, big = hash(i, j, 94) < 0.3, name = big ? 'Fels_1' : 'Fels_3', s = big ? 0.5 + hash(i, j, 95) * 0.4 : 0.7 + hash(i, j, 95) * 0.9;
+    if (L.pitAt(x, z, -1.2) || L.props.some(p => Math.abs(p.x - x) < 0.7 && Math.abs(p.z - z) < 0.7)) continue;
+    model(name, x, -(lib[name]?.box.min.y ?? 0) * s - 0.04, z, hash(i, j, 96) * 6.28, s, 1, { ly: 0.6 });
+  }
+  // Lampen: Modell am Haken, Leuchtpunkt als Sprite
+  const glowPos = [], glowCol = [];
+  for (const l of L.lamps) {
+    if (l.hidden) continue;
+    if (!l.crystal) suspend(l.x,l.y+.34,l.z);
+    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : { emis: new THREE.Color(l.c[0] * 0.85, l.c[1] * 0.85, l.c[2] * 0.85) });
+    glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; glowCol.push(l.c[0] * k, l.c[1] * k, l.c[2] * k);
+  }
+  cable.dispose();
+  chainMetal.dispose();
+  // Bewegte Bausteine aufstellen: Farbe je Ecke, das Licht des Standorts als feste Grundhelligkeit, Eigenleuchten aus der Datei
+  const liveFx = live.map((p) => {
+    const src = LIVE[p.n], root = src.scene.clone(true); root.position.set(p.x, p.y, p.z); root.rotation.y = p.rot; root.scale.setScalar(p.s);
+    light(p.x, p.y + 1.0, p.z, tmpC, true); const bake = { value: new THREE.Vector3(tmpC[0], tmpC[1], tmpC[2]) }, mats = new Map();
+    root.traverse((o) => { if (!o.isMesh) return; let m = mats.get(o.material);
+      if (!m) { m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: o.material.emissive ? o.material.emissive.clone() : new THREE.Color(0) });
+        m.onBeforeCompile = (sh) => { sh.uniforms.uBake = bake; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uBake;'); };
+        m.customProgramCacheKey = () => 'erz-live'; mats.set(o.material, m); }
+      o.material = m; });
+    group.add(root);
+    const mixer = src.clip ? new THREE.AnimationMixer(root) : null; if (mixer) { const a = mixer.clipAction(src.clip); a.play(); mixer.setTime((p.x * 1.7 + p.z * 0.9) % 8 + 8); }
+    return { root, mixer, x: p.x, z: p.z };
+  });
+  let fireT = 0;
+  for (const p of L.props) if (p.n === 'Leuchtpilz') { glowPos.push(p.x, 0.3, p.z); glowCol.push(0.04, 0.2, 0.17); }
+  const glowGeo = new THREE.BufferGeometry(); glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
+  const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
+  // Eingang: das Dungeon-Tor von Ebene 1 im Rücken
+  { const e = L.entry, z = e.z + 3.72; model('DoorsGothicArch', e.x, 0, z, Math.PI, 1.0, 1.2); model('ArchGothic', e.x, 0, z + 0.1, Math.PI, V(0.86, 0.9, 1), 1.2); }
+  // Portal der Wächterhalle
+  model('Portalbogen', L.portal.x, 0, L.portal.z, 0, 0.92, 1.6);
 
+  // ================================================================ Schluchten: Schwellen, Brücke, Reste der abgerissenen Brücke, Bohlen über dem alten Schacht
+  const covers = new Map();
+  for (const p of L.pits) {
+    const mid = (p.a0 + p.a1) / 2, span = p.a1 - p.a0, lat = p.lat, cxw = p.cx, czw = p.cz;
+    const deep = [], top = [];
+    // Tropfsteine und Trümmer auf dem Grund
+    for (let k = 0; k < 4; k++) { const a = p.a0 + 0.6 + r() * (span - 1.2), q = p.q0 + 0.5 + r() * (p.q1 - p.q0 - 1.0), c = PP(p, a, 0, q); model('Stalagmit', c.x, -DEPTH + 0.1, c.z, r() * 6.28, 1.2 + r() * 1.3, 1.4); }
+    if (p.kind !== 'boden') for (const a of [p.a0 - 0.14, p.a1 + 0.14]) top.push(log(PP(p, a, -0.1, p.q0 + 0.15), PP(p, a, -0.1, p.q1 - 0.15), 0.13)); // Schwellen an beiden Kanten
+    if (p.kind === 'bruecke') {
+      const hw = p.bridge - 0.15;
+      for (const s of [-1, 1]) { top.push(log(PP(p, p.a0 - 0.6, -0.17, lat + s * 0.5), PP(p, p.a1 + 0.6, -0.17, lat + s * 0.5), 0.1), log(PP(p, p.a0 - 0.3, 0.05, lat + s * (hw - 0.05)), PP(p, p.a1 + 0.3, 0.05, lat + s * (hw - 0.05)), 0.055, false)); }
+      // Bohlenbelag: liegt dicht, ein paar Bohlen sind schief oder gerissen (trägt trotzdem überall)
+      for (let a = p.a0 - 0.28; a < p.a1 + 0.3; a += 0.27) { const w = hw * 2 - (r() < 0.2 ? 0.25 : 0), off = (r() - 0.5) * 0.06, c = PP(p, a, -0.03, lat + off); top.push(p.horiz ? board(c.x, c.y, c.z, 0.23, 0.05, w, (r() - 0.5) * 0.05) : board(c.x, c.y, c.z, w, 0.05, 0.23, (r() - 0.5) * 0.05)); }
+      // zwei Böcke tragen die Brücke aus der Tiefe
+      for (const f of [0.3, 0.7]) { const a = p.a0 + span * f; deep.push(log(PP(p, a, -DEPTH, lat - 1.05), PP(p, a, -0.24, lat - 0.5), 0.1), log(PP(p, a, -DEPTH, lat + 1.05), PP(p, a, -0.24, lat + 0.5), 0.1), log(PP(p, a, -0.3, lat - 0.85), PP(p, a, -0.3, lat + 0.85), 0.09), log(PP(p, a, -1.0, lat - 0.62), PP(p, a, -3.4, lat + 0.86), 0.06), log(PP(p, a, -1.0, lat + 0.62), PP(p, a, -3.4, lat - 0.86), 0.06)); }
+    } else if (p.kind === 'bruch') {
+      // abgerissen: an beiden Kanten ragen Stümpfe der Längsbalken hinaus und hängen durch, in der Mitte steht ein gebrochener Bock
+      for (const [a, s] of [[p.a0, 1], [p.a1, -1]]) for (const q of [-0.5, 0.5]) { const len = 0.35 + r() * 0.5; top.push(log(PP(p, a - s * 0.7, -0.17, lat + q), PP(p, a + s * len, -0.3 - r() * 0.25, lat + q), 0.1)); if (r() < 0.6) { const c = PP(p, a + s * (len - 0.05), -0.62, lat + q * 1.1); top.push(p.horiz ? board(c.x, c.y, c.z, 0.04, 0.7, 0.2, 0, s * 0.25) : board(c.x, c.y, c.z, 0.2, 0.7, 0.04, 0, 0)); } }
+      deep.push(log(PP(p, mid - 0.3, -DEPTH, lat - 1.0), PP(p, mid + 0.1, -1.9, lat - 0.55), 0.1), log(PP(p, mid + 0.4, -DEPTH, lat + 1.0), PP(p, mid - 0.5, -3.6, lat + 0.2), 0.1), log(PP(p, mid - 1.6, -DEPTH + 0.2, lat - 0.9), PP(p, mid + 1.4, -DEPTH + 0.5, lat + 0.7), 0.09), log(PP(p, mid + 1.8, -DEPTH + 0.15, lat - 0.4), PP(p, mid + 0.2, -DEPTH + 0.3, lat + 1.3), 0.09));
+      // die Lore, die mit der Brücke abgestürzt ist
+      { const c = PP(p, mid + 0.7, 0, lat + 0.35); model('Lore', c.x, -DEPTH + 0.62, c.z, 0.7, 1, 1.5, { lean: 1.25 }); const d = PP(p, mid - 0.9, 0, lat - 0.3); model('Balkenschutt', d.x, -DEPTH + 0.15, d.z, 1.1, 1.1, 1.4); const g = PP(p, mid - 0.2, 0, lat + 0.9); model('Kohlehaufen', g.x, -DEPTH + 0.0, g.z, 2, 0.9, 1.5); }
+    } else {
+      // morsche Bohlen über dem Schacht: jede ein eigenes Teil, damit sie beim Einbruch einzeln fallen
+      const cover = { p, planks: [], st: 0, t: 0 }; covers.set(p.id, cover);
+      const lenP = span + 0.5, n = Math.floor((p.q1 - p.q0) / 0.27), woodOld = bakedMat(woodSrc, WOOD_OLD);
+      light(cxw, 0.4, czw, tmpC);
+      for (let i = 0; i < n; i++) {
+        const q = p.q0 + 0.15 + i * ((p.q1 - p.q0 - 0.3) / Math.max(1, n - 1)), short = r() < 0.2 ? 0.55 + r() * 0.3 : 1, sh = (r() < 0.5 ? -1 : 1) * (1 - short) * lenP / 2;
+        const g = p.horiz ? board(0, 0, 0, lenP * short, 0.045, 0.24) : board(0, 0, 0, 0.24, 0.045, lenP * short), col = new Float32Array(g.attributes.position.count * 3), k = 0.75 + r() * 0.4;
+        for (let v = 0; v < col.length; v += 3) { col[v] = tmpC[0] * k; col[v + 1] = tmpC[1] * k; col[v + 2] = tmpC[2] * k; }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const m = new THREE.Mesh(g, woodOld), c = PP(p, mid + sh, 0.03 + r() * 0.025, q); m.position.copy(c); m.rotation.set((r() - 0.5) * 0.05, (r() - 0.5) * 0.07, (r() - 0.5) * 0.05);
+        attach(m, cxw, czw); cover.planks.push({ m, home: c.clone(), rot: m.rotation.clone(), vy: 0, w: V((r() - 0.5) * 5, (r() - 0.5) * 2, (r() - 0.5) * 5), delay: r() * 0.25 });
+      }
+      // zwei Querriegel darunter (bleiben stehen und zeigen nach dem Einbruch, wo der Belag lag)
+      for (const f of [0.22, 0.78]) deep.push(log(PP(p, p.a0 + span * f, -0.09, p.q0 - 0.1), PP(p, p.a0 + span * f, -0.09, p.q1 + 0.1), 0.07));
+    }
+    if (top.length) put(merge(top), woodSrc, M4(), cxw, 0.6, czw, 1.15, p.kind === 'bruch' ? WOOD_OLD : WOOD_NEW);
+    if (deep.length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
+  }
+
+  // ================================================================ Aufleger auf der Sohle: Pfützen, Ruß, Kalkspuren des Dampfs, Kohlestaub
+  {
+    const pos = [], col = [], uv = [], nor = [];
+    const add = (tile, x, z, hx, hz, rot, k, y = 0.012) => {
+      if (L.pitAt(x, z, -Math.max(hx, hz)) || !L.walkAt(x, z)) return;
+      light(x, 0.3, z, tmpC); const tx = tile % 2, ty = tile >> 1, c = Math.cos(rot), s = Math.sin(rot);
+      const P = [[-hx, -hz, 0, 0], [-hx, hz, 0, 1], [hx, hz, 1, 1], [-hx, -hz, 0, 0], [hx, hz, 1, 1], [hx, -hz, 1, 0]];
+      for (const [px, pz, u, v] of P) { pos.push(x + px * c - pz * s, y, z + px * s + pz * c); nor.push(0, 1, 0); col.push(tmpC[0] * k, tmpC[1] * k, tmpC[2] * k); uv.push((tx + 0.02 + u * 0.96) / 2, 1 - (ty + 0.02 + v * 0.96) / 2); }
+    };
+    for (const d of L.decals) { if (d.k === 'pfuetze') add(0, d.x, d.z, d.s * 0.8, d.s * 0.8, d.rot, 1.7); else add(1, d.x, d.z, d.s * 0.9, d.s * 0.9, d.rot, 1); }
+    for (const v of L.vents) add(2, v.x, v.z, v.horiz ? 0.95 : v.w / 2 - 0.1, v.horiz ? v.w / 2 - 0.1 : 0.95, v.horiz ? Math.PI / 2 : 0, 1.5, 0.016);
+    for (const p of L.props) if (p.n === 'Kohlehaufen' && p.y > -1) add(3, p.x, p.z, 1.3 * p.s, 1.3 * p.s, p.x, 1);
+    if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, S.decal); m.frustumCulled = false; m.renderOrder = 1; m.matrixAutoUpdate = false; group.add(m); }
+  }
+
+  for (const [k, b] of flat) {
+    const g = flatGeo(b);
+    const mesh = new THREE.Mesh(g, S.flat); mesh.matrixAutoUpdate = false;
+    let c = chunkOf.get(k); if (!c) { const cg = new THREE.Group(); group.add(cg); g.computeBoundingSphere(); c = { key: k, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, group: cg, range }; chunks.push(c); chunkOf.set(k, c); }
+    c.group.add(mesh);
+  }
+  const batchChunks = batch.build(group);
+  // die Gebiete der Ausstattung an die des Felsens hängen (eine Sichtprüfung für beides)
+  for (const bc of batchChunks) { const c = chunkOf.get(bc.key); if (c) c.group.add(bc.group); else chunks.push(bc); }
+
+  // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
+  if (L.webs.length) {
+    const pos = [], uv = [];
+    for (const w of L.webs) { const m = mtx(w.x, 0, w.z, w.rot), h = w.w / 2 - 0.35, s = 1.15 + r() * 0.5; const a = V(w.side * h, 2.9, 0).applyMatrix4(m), b = V(w.side * (h - s), 2.92, 0).applyMatrix4(m), c = V(w.side * (h - 0.12), 2.9 - s, 0).applyMatrix4(m); pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); uv.push(0, 1, 1, 1, 0, 0); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const webs = new THREE.Mesh(g, S.web); webs.frustumCulled = false; group.add(webs);
+  }
+
+  // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
+  group.add(new THREE.HemisphereLight(VC.hemi[0], VC.hemi[1], VC.hemi[2]));
+  const myLamp = new THREE.PointLight(VC.lamp, LAMP, 13, 1.25); group.add(myLamp);
+  // Glutschacht: in jeder Schlucht brodelt tief unten Lava
+  let lavaMat = null;
+  if (L.variant === 'lava') {
+    lavaMat = new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec3 vW; ${NOISE}
+        void main(){ vec2 p = vW.xz * 0.45; float a = fbm(vec3(p + vec2(t * 0.06, t * 0.04), t * 0.05)); float b = fbm(vec3(p * 2.3 - vec2(t * 0.05, 0.0) + a, 2.0));
+          float crust = smoothstep(0.42, 0.62, b); vec3 hot = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.82, 0.32), smoothstep(0.3, 0.7, a));
+          gl_FragColor = vec4(mix(hot, vec3(0.16, 0.04, 0.02), crust * 0.85), 1.0); }` });
+    for (const p of L.pits) { const m = new THREE.Mesh(new THREE.PlaneGeometry(p.x1 - p.x0 + 0.6, p.z1 - p.z0 + 0.6).rotateX(-Math.PI / 2), lavaMat); m.position.set((p.x0 + p.x1) / 2, -DEPTH + 0.55, (p.z0 + p.z1) / 2); group.add(m); }   // kein eigenes Punktlicht je Schlucht (teuer auf der Quest): die Glut steckt im gebackenen Licht
+  }
+  // Glutschacht: fließende Lavarinnen am Stoß (eine Fläche, Fließrichtung je Rinne) und glühende Risse im Boden
+  let flowMat = null, crackMat = null;
+  if (L.variant === 'lava' && L.lavaStrips?.length) {
+    const pos = [], uvs = [], dirs = [], idx = []; let n = 0;
+    for (const b of L.lavaStrips) { const y = 0.035, dx = b.horiz ? b.dir : 0, dz = b.horiz ? 0 : b.dir; for (const [x, z, u] of [[b.x0, b.z0, 0], [b.x1, b.z0, b.horiz ? 0 : 1], [b.x0, b.z1, b.horiz ? 1 : 0], [b.x1, b.z1, 1]]) { pos.push(x, y, z); uvs.push(u, 0); dirs.push(dx, dz); } idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('fdir', new THREE.Float32BufferAttribute(dirs, 2)); g.setIndex(idx);
+    flowMat = new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } },
+      vertexShader: 'attribute vec2 fdir; varying vec3 vW; varying vec2 vD; varying float vU; void main(){ vD = fdir; vU = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec3 vW; varying vec2 vD; varying float vU; ${NOISE}
+        void main(){ vec2 side = vec2(-vD.y, vD.x); float along = dot(vW.xz, vD), across = dot(vW.xz, side); vec2 p = vec2(along * 0.9 - t * 0.55, across * 2.2);
+          float a = fbm(vec3(p, t * 0.05)); float b = fbm(vec3(p * 2.6 + a, 3.0)); float crust = smoothstep(0.5, 0.72, b);
+          vec3 hot = mix(vec3(1.0, 0.3, 0.03), vec3(1.0, 0.86, 0.36), smoothstep(0.35, 0.75, a));
+          float edge = smoothstep(0.0, 0.18, min(vU, 1.0 - vU)); vec3 col = mix(vec3(0.12, 0.03, 0.02), mix(hot, vec3(0.2, 0.05, 0.02), crust * 0.75), edge);
+          gl_FragColor = vec4(col, 1.0); }` });
+    group.add(new THREE.Mesh(g, flowMat));
+  }
+  if (L.variant === 'lava' && L.cracks?.length) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'), rr = makeRng(5150);
+    q.lineCap = q.lineJoin = 'round';
+    const crack = (x, y, a, len, w, d) => { if (d > 4 || len < 8) return; const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; for (const [lw, col] of [[w * 5, 'rgba(255,90,10,0.25)'], [w * 2.2, 'rgba(255,140,30,0.8)'], [w, 'rgba(255,236,150,1)']]) { q.strokeStyle = col; q.lineWidth = lw; q.beginPath(); q.moveTo(x, y); q.lineTo(x2, y2); q.stroke(); }
+      crack(x2, y2, a + (rr() - 0.5) * 0.9, len * 0.75, w * 0.8, d + 1); if (rr() < 0.55) crack(x2, y2, a + (rr() < 0.5 ? 1 : -1) * (0.6 + rr() * 0.6), len * 0.55, w * 0.65, d + 1); };
+    for (let i = 0; i < 5; i++) crack(128, 128, i * 1.26 + rr() * 0.5, 34 + rr() * 16, 3.2, 0);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    crackMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const parts = L.cracks.map(k => new THREE.PlaneGeometry(k.s * 2, k.s * 2).rotateX(-Math.PI / 2).rotateY(k.rot).translate(k.x, 0.04, k.z));
+    const m = new THREE.Mesh(mergeGeometries(parts), crackMat); m.renderOrder = 4; group.add(m);
+  }
+  // Nebelgrube: Irrlichter, die langsam durch die Strecken schweben
+  let wispPts = null;
+  if (L.variant === 'nebel' && L.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(L.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 0.9, color: 0x7affd8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
+  // Nebelgrube: weiche Schwaden ziehen dicht über der Sohle (ein Punktnetz rund um den Spieler, im Shader bewegt)
+  let mist = null;
+  if (L.variant === 'nebel') {
+    const N = Math.round(90 + 70 * Q), pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { pos[i * 3] = Math.random(); pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = Math.random(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, cam: { value: V() }, map: { value: GLOW } },
+      vertexShader: `uniform float t; uniform vec3 cam; varying float vA; void main(){ float B = 22.0; vec3 p;
+        p.x = cam.x + (fract(position.x - cam.x / B + t * 0.006 * (position.z - 0.5)) - 0.5) * B; p.z = cam.z + (fract(position.y - cam.z / B + t * 0.004) - 0.5) * B; p.y = 0.25 + position.z * 1.6 + sin(t * 0.3 + position.x * 20.0) * 0.15;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = length(p.xz - cam.xz); vA = 0.12 * smoothstep(11.0, 6.0, d) * smoothstep(0.6, 2.5, -mv.z); gl_PointSize = (260.0 + position.z * 220.0) / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: 'uniform sampler2D map; varying float vA; void main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.7, 0.74, 0.68), c.a * vA); }' });
+    mist = new THREE.Points(g, mat); mist.frustumCulled = false; mist.renderOrder = 6; group.add(mist);
+  }
+  // Verfallene Stollen: Lichtschächte aus Rissen in der Firste (weicher, nach unten breiter werdender Kegel, Staub darin)
+  let shaftMat = null; const shaftDust = [];
+  if (L.shafts?.length) {
+    shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { t: { value: 0 } },
+      vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec2 vU; varying vec3 vN; varying vec3 vV; ${NOISE}
+        void main(){ float rim = abs(dot(normalize(vN), normalize(vV))); float n = fbm(vec3(vU.x * 6.0, vU.y * 2.0 - t * 0.05, t * 0.03));
+          float a = pow(rim, 1.6) * smoothstep(0.0, 0.25, vU.y) * smoothstep(1.0, 0.75, vU.y) * (0.55 + 0.45 * n) * 0.2;
+          gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, 1.0); }` });
+    for (const s of L.shafts) {
+      const h = s.y + 0.4, g = new THREE.CylinderGeometry(s.r * 0.45, s.r * 1.6, h, 16, 1, true).translate(0, h / 2, 0), m = new THREE.Mesh(g, shaftMat);
+      m.position.set(s.x, -0.05, s.z); m.rotation.z = s.tilt; m.renderOrder = 7; group.add(m);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(s.r * 0.55, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false })); hole.position.set(s.x + Math.sin(-s.tilt) * h * 0.98, s.y - 0.02, s.z); group.add(hole);
+      shaftDust.push(s);
+    }
+  }
+  // Durchgang zur versunkenen Wüste: glimmt rot, nach dem Sieg lodert er orange
+  const portalLight = new THREE.PointLight(0xff5a20, 2, 26, 1.0); portalLight.position.set(L.portal.x, 2.4, L.portal.z + 2.5); group.add(portalLight);
+  const cartLight = new THREE.PointLight(0xff9a50, 0, 11, 1.3); group.add(cartLight);
+  const portalMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, open: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float t; uniform float open; varying vec2 vU; void main(){ float d = length(vU) * 2.0; float a = atan(vU.y, vU.x);
+      float sw = sin(a * 3.0 + d * 9.0 - t * 2.2) * 0.5 + 0.5; vec3 c = mix(vec3(0.35,0.04,0.02), vec3(1.0,0.42,0.12), sw * (1.0 - d * 0.6));
+      c = mix(c, vec3(1.0,0.78,0.35), smoothstep(0.55, 0.0, d) * open * 0.6);
+      float al = smoothstep(1.0, 0.82, d) * mix(0.18, 0.95, open); gl_FragColor = vec4(c, al); }` });
+  const portal = new THREE.Mesh(new THREE.CircleGeometry(1.78, 28), portalMat); portal.position.set(L.portal.x, 1.12, L.portal.z + 0.05); group.add(portal);
+  let portalOpen = 0, portalTarget = 0;
+
+  // ================================================================ Fallen: bewegliche Teile
+  const cam = V(), tmp = V(), tmp2 = V();
+  let now = 0;
+  const vol = (x, z, reach = 26) => Math.max(0, 1 - Math.hypot(cam.x - x, cam.z - z) / reach);
+  // Steinschlag (Wächter und Druckplatten): Brocken fallen von der Firste
+  const rocks = [];
+  const rockGeo = lib.Fels_2?.parts[0].geo;
+  function rockfall(x, z, delay) { if (!rockGeo) return; const m = new THREE.Mesh(rockGeo, S.rockDyn); const y0 = Math.min(8, L.ceilAt(x, z) - 0.6); m.position.set(x, y0, z); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.scale.setScalar(0.8 + Math.random() * 0.5); m.visible = false; group.add(m); rocks.push({ m, t: 0, delay, y0 }); }
+  // Druckplatten: glimmende Rune über der Platte, nach dem Auslösen bleibt Schutt liegen
+  const plateFx = new Map();
+  L.plates.forEach((q, i) => {
+    const rune = new THREE.Mesh(S.tri, S.rune); rune.position.set(q.x, 0.1, q.z); attach(rune, q.x, q.z);
+    const rubble = new THREE.Group(); rubble.visible = false; attach(rubble, q.x, q.z);
+    for (let k = 0; k < 6; k++) { const name = k < 2 ? 'Fels_2' : k < 4 ? 'Fels_1' : 'Fels_3', e = lib[name]; if (!e) continue; const a = hash(i, k, 71) * 6.283, d = k ? 0.5 + hash(i, k, 72) * 1.3 : 0.1, s = (k < 2 ? 0.55 : 0.8) + hash(i, k, 73) * 0.4; const m = new THREE.Mesh(e.parts[0].geo, S.rockDyn); m.scale.setScalar(s); m.position.set(q.x + Math.cos(a) * d, -e.box.min.y * s - 0.05, q.z + Math.sin(a) * d); m.rotation.y = a * 3; rubble.add(m); }
+    plateFx.set(q.id, { q, rune, rubble, st: 0, t: 0 });
+  });
+  // Dampf: Strahl quer durch die Strecke (zwei gekreuzte Flächen, zur Wand hin breiter und blasser)
+  const ventFx = L.vents.map((v) => {
+    const dir = v.horiz ? V(0, 0, -v.side) : V(-v.side, 0, 0), noz = V(v.px + dir.x * 0.6, 1.15, v.pz + dir.z * 0.6), len = v.w - 0.8;
+    const pos = [], uv = [], col = [], N = 6;
+    for (const plane of [0, 1]) for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, h0 = 0.1 + 0.62 * t0, h1 = 0.1 + 0.62 * t1, a0 = Math.sin(Math.min(1, t0 * 5) * 1.57) * (1 - t0 * 0.8), a1 = Math.sin(Math.min(1, t1 * 5) * 1.57) * (1 - t1 * 0.8);
+      const P = (t, h) => plane ? [t * len, 0, h] : [t * len, h, 0];
+      for (const [t, h, a, vv] of [[t0, -h0, a0, 0], [t1, -h1, a1, 0], [t1, h1, a1, 1], [t0, -h0, a0, 0], [t1, h1, a1, 1], [t0, h0, a0, 1]]) { pos.push(...P(t, h)); uv.push(t * 1.5, vv); col.push(1, 1, 1, a); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    const mat = new THREE.MeshBasicMaterial({ map: S.steam, color: 0xb4ccd4, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(g, mat); mesh.position.copy(noz); mesh.rotation.y = Math.atan2(-dir.z, dir.x); mesh.visible = false; mesh.renderOrder = 2; attach(mesh, v.x, v.z);
+    return { v, dir, noz, len, mesh, mat, t: -1, w: 0, d: 0, acc: 0 };
+  });
+  // Lore: steht am fernen Ende der Strecke, rollt nach dem Auslösen heran und kippt am Ende aus dem Gleis
+  const cartFx = L.carts.map((c) => {
+    const b = { pos: [], nor: [], col: [], bake: [] }, amb = [0.3, 0.27, 0.25];
+    for (const name of ['Lore', 'Lore_Ladung']) for (const p of lib[name]?.parts || []) flatInto(b, p.geo, p.mat, M4(), amb, 1);
+    const g = new THREE.Group(), mesh = new THREE.Mesh(flatGeo(b), S.flat); g.add(mesh);
+    const lampS = new THREE.Sprite(S.spark); lampS.position.set(0, .716, -.87); lampS.scale.setScalar(0.01); g.add(lampS);
+    const yaw = c.horiz ? (c.ux > 0 ? -Math.PI / 2 : Math.PI / 2) : (c.uz > 0 ? Math.PI : 0); // Nase (−z des Bausteins) in Fahrtrichtung
+    group.add(g);
+    const stop = V(c.x1 + (c.horiz ? 0 : 1.1), 0.42, c.z1 + (c.horiz ? 1.1 : 0));
+    const fxc = { c, g, lampS, yaw, stop, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
+    return fxc;
+  });
+  const cartPark = (f) => { f.st = 0; f.t = 0; f.s = 0; f.g.position.set(f.c.x0, .15, f.c.z0); f.g.rotation.set(0, f.yaw, 0); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = true; };
+  const cartWreck = (f) => { f.st = 4; f.g.position.copy(f.stop); f.g.rotation.set(0, f.yaw + 0.5, f.c.horiz ? -1.35 : 1.35, 'YXZ'); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = false; };
+  cartFx.forEach(cartPark);
+
+  // Ereignisse der Fallen vom Spielleiter (level2.js reicht sie durch)
+  function hazard(ev) {
+    if (ev.k === 'm2dampf') { const f = ventFx[ev.i]; if (!f) return; f.t = 0; f.w = ev.w; f.d = ev.d; f.hiss = false; mineSfx('zisch', vol(f.v.x, f.v.z, 18)); }
+    else if (ev.k === 'm2lore') { const f = cartFx[ev.i]; if (!f || f.st) return; f.st = 1; f.t = 0; f.w = ev.w; f.v = ev.v; mineSfx('rollen', vol(f.c.tx, f.c.tz, 40), ev.w + f.c.len / ev.v); }
+    else if (ev.k === 'm2knarren') { const c = covers.get(ev.id); if (!c || c.st) return; c.st = 1; c.t = 0; mineSfx('knarren', vol(c.p.cx, c.p.cz, 16)); }
+  }
+  function onObj(ev) {
+    if (ev.k === 'tropf') { dropObj(ev); return; }
+    if (ev.k === 'portal') portalTarget = 1;
+    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
+    else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
+    else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
+  }
+  function reset() {
+    resetDrops();
+    portalOpen = portalTarget = 0; for (const q of rocks) group.remove(q.m); rocks.length = 0;
+    L.resetHazards();
+    for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
+    for (const f of plateFx.values()) { f.st = 0; f.rune.visible = true; f.rune.scale.setScalar(1); f.rubble.visible = false; }
+    for (const f of ventFx) { f.t = -1; f.mesh.visible = false; }
+    cartFx.forEach(cartPark); cartLight.intensity = 0;
+  }
+
+  // ---- Pendelbeile und lose Tropfsteine (bewegliche Teile; die Uhrzeit bestimmt den Takt, damit alle Geräte dasselbe sehen)
+  const steel = new THREE.MeshLambertMaterial({ color: 0x9aa4ae, emissive: 0x1a1e24 }), edgeMat = new THREE.MeshBasicMaterial({ color: 0xd8e4ee }), beamMat = new THREE.MeshLambertMaterial({ color: 0x4a3420 });
+  const bladeGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.62, 0.05); sh.quadraticCurveTo(0, -0.62, 0.62, 0.05); sh.quadraticCurveTo(0, -0.28, -0.62, 0.05); return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025); })();
+  const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(3.05, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? Math.PI / 2 : 0; group.add(pivot);
+    const swing = new THREE.Group(); pivot.add(swing);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, q.len - 0.35, 6), steel); rod.position.y = -(q.len - 0.35) / 2; swing.add(rod);
+    const blade = new THREE.Mesh(bladeGeo, steel); blade.position.y = -q.len + 0.32; swing.add(blade);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 3, 24, Math.PI * 0.8).rotateZ(Math.PI * 1.1), edgeMat); edge.position.y = -q.len + 0.62; swing.add(edge);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.6, 0.22, 0.24), beamMat); beam.rotation.y = Math.PI / 2; pivot.add(beam);
+    return { q, swing, last: 0 }; });
+  const dropGeo = new THREE.ConeGeometry(0.3, 1.7, 7).rotateX(Math.PI).translate(0, -0.85, 0);
+  const drops = (L.drops || []).map((d) => { const m = new THREE.Mesh(dropGeo, S.rockDyn); m.scale.setScalar(d.s); m.position.set(d.x, d.y, d.z); group.add(m);
+    const crack = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 7).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a221a, transparent: true, opacity: 0.8, depthWrite: false })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
+    return { d, m, st: 0, t: 0, v: 0 }; });
+  const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } };
+  const dropObj = (ev) => { const r = drops[ev.i]; if (!r) return; if (ev.st === 1 && r.st === 0) { r.st = 1; r.t = 0; mineSfx('knarren', vol(r.d.x, r.d.z, 18)); } else if (ev.st === 2) { if (r.st < 2) { r.st = 2; r.v = 0; } } };
+
+  let dustAcc = 0, dripT = 0, mistAcc = 0, falling = false;
   return {
-    group, chunks, fog: scene.fog, background: scene.background, sunDir: mood.sunDir, sunOccluders: [], foliage: 0,
+    group, fog, background, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
-    reset: resetAll,
-    onObj(ev) {
-      if (ev.k === 'siegel') { const s = seals[ev.i]; if (!s) return; if (ev.st === 1) { s.st = 1; s.ringMat.uniforms.on.value = 1; s.ringMat.uniforms.p.value = ev.p ?? 0; }
-        else if (ev.st === 2 && s.st !== 2) { s.st = 2; s.model.visible = false; s.broken.visible = true; s.ringMat.uniforms.p.value = 1; s.burst = 1; const rn = barrier.runes[ev.n - 1]; if (rn) rn.material.color.set(MD.rune); sfx('explode'); } return; }
-      if (ev.k === 'frosttor') { barrierK = 0.999; keyGone = 0.001; for (const rn of barrier.runes) rn.material.color.set(MD.rune); sfx('explode'); return; }
-      if (ev.k === 'eisbruch') { const u = iceMat.uniforms.thin.value[ev.i]; if (u) u.w = 1; if (thinPlates[ev.i]) thinPlates[ev.i].visible = false; sfx('fizzle'); return; }
-      if (ev.k === 'geysir') { const gy = geysers[ev.i]; if (gy) { gy.st = ev.st; gy.t = 0; } return; }
-      if (ev.k === 'zapfen') { const d = drops[ev.i]; if (!d) return; if (ev.st === 1 && d.st === 0) d.st = 1; else if (ev.st === 2 && d.st < 2) { d.st = 2; d.v = 0; } return; }
-      if (ev.k === 'f3portal') { portal.visible = true; heartGone = 0.001; if (L.heartCol) L.heartCol.off = true; return; }
-    },
     update(dt, t, camPos, fx) {
-      FROST.value = 1; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
-      updateChunks(chunks, camPos); mood.update(dt, t, camPos);
-      iceMat.uniforms.t.value = t;
-      glows.material.size = 1.4 + Math.sin(t * 5) * 0.05;
-      // Siegel: Ring füllt sich, gebrochen = Lichtsäule über dem gespaltenen Obelisken
-      for (const s of seals) { s.ringMat.uniforms.t.value = t; if (s.st === 2) { s.beam.material.opacity = Math.min(0.55, s.beam.material.opacity + dt * 0.8) * (0.85 + Math.sin(t * 2.4) * 0.15); if (s.burst && fx) { s.burst = 0; fx.emit(tmp.set(s.s.x, H(s.s.x, s.s.z) + 2.5, s.s.z), 80, MD.rune, { speed: 6, life: 1.2, gravity: 1 }); } }
-        else if (s.st === 1 && fx && Math.random() < dt * 20) { const a = Math.random() * 6.283; fx.emit(tmp.set(s.s.x + Math.cos(a) * 5.2, H(s.s.x, s.s.z) + 0.2, s.s.z + Math.sin(a) * 5.2), 1, MD.rune, { speed: 1, life: 1, gravity: -2 }); } }
-      // Eissperre bricht, der Torschlüssel steigt auf und zerspringt in Funken
-      if (barrierK < 1 && barrierK > 0) { barrierK = Math.max(0, barrierK - dt * 0.8); barrier.gate.scale.set(1, barrierK, 1); barrier.barrierMat.opacity = 0.72 * barrierK; if (fx && Math.random() < dt * 40) fx.emit(tmp.set(C.x + (Math.random() - 0.5) * 3.4, C.h + Math.random() * 5 * barrierK, C.gate.z + 0.4), 2, 0xc8f4ff, { speed: 3, life: 0.9, gravity: 6 }); if (barrierK <= 0) barrier.gate.visible = false; }
-      else if (barrierK === 1) { shimmer += dt; barrier.barrierMat.userData.rimK.value = 1.2 + Math.sin(shimmer * 2.2) * 0.3; }
-      if (keyGone > 0 && key.visible) { keyGone += dt; key.scale.setScalar(1.5 * Math.max(0.01, 1 - keyGone * 1.5)); key.position.y = C.h + 1.0 + keyGone * 1.5; if (keyGone > 0.66) { key.visible = false; if (fx) fx.emit(tmp.copy(key.position), 60, 0xffd870, { speed: 4, life: 1.0, gravity: 1 }); } }
-      // Herz des Schlosses: pocht (Licht), nach dem Sieg zerspringt es und das Portal öffnet sich an seiner Stelle
-      heartLight.intensity = heart.visible ? (6 + Math.sin(t * 3.1) * 1.5) * MD.lights : portal.visible ? 5 * portalOpen : 0;
-      if (heartGone > 0 && heart.visible) { heartGone += dt; heart.scale.setScalar(Math.max(0.01, 1 - heartGone * 1.4)); if (fx && Math.random() < dt * 50) fx.emit(tmp.set(C.heart.x, C.h + 2.6, C.heart.z), 3, 0x9fefff, { speed: 5, life: 0.9, gravity: 1 }); if (heartGone > 0.7) heart.visible = false; }
-      if (portal.visible) { portalOpen = Math.min(1, portalOpen + dt * 0.7); portal.scale.setScalar(Math.max(0.01, portalOpen)); }
-      // Geysire: Warnung (Blubbern, Fontäne zuckt), dann Ausbruch
-      for (const gy of geysers) { gy.t += dt; if (!gy.f) continue;
-        if (gy.st === 1) { gy.f.scale.setScalar(0.08 + 0.05 * Math.abs(Math.sin(gy.t * 14))); if (fx && Math.random() < dt * 22) fx.emit(tmp.set(gy.x + (Math.random() - 0.5) * 0.6, gy.y + 0.4, gy.z + (Math.random() - 0.5) * 0.6), 1, 0xe8f8ff, { speed: 1.5, life: 0.5, gravity: 3 }); }
-        else if (gy.st === 2) { const k = Math.min(1, gy.t / 0.25) * Math.max(0, 1 - Math.max(0, gy.t - 1.4) / 0.8); gy.f.scale.set(Math.max(0.02, 1.05 * k), Math.max(0.02, k), Math.max(0.02, 1.05 * k)); if (fx && k > 0.2 && Math.random() < dt * 40) fx.emit(tmp.set(gy.x, gy.y + Math.random() * 5.5 * k, gy.z), 2, 0xf0faff, { speed: 2.5, life: 1.0, gravity: -1, spread: 1 }); if (gy.t > 2.3) { gy.st = 0; gy.f.scale.setScalar(0.02); } }
-        else gy.f.scale.setScalar(0.02); }
-      // Fallende Eiszapfen
-      for (const d of drops) { if (d.st === 1) { d.m.rotation.z = Math.sin(t * 40) * 0.05; if (fx && Math.random() < dt * 10) fx.emit(tmp.set(d.d.x, d.y0 - 2.6 * d.d.s, d.d.z), 1, 0xe0f4ff, { speed: 0.2, life: 0.6, gravity: 5 }); }
-        else if (d.st === 2 && d.m.visible) { d.v -= 16 * dt; d.m.position.y += d.v * dt; const gy = H(d.d.x, d.d.z) + 3.0 * d.d.s; if (d.m.position.y <= gy) { d.m.visible = false; d.st = 3; if (fx) fx.emit(tmp.set(d.d.x, gy - 2.8 * d.d.s, d.d.z), 40, 0xd8f4ff, { speed: 3.5, life: 0.7, gravity: 6 }); sfx('explode'); } } }
-      // Lagerfeuer: Licht und Glut
-      let bf = null, bd = 1e9; for (const f of fires) { const dd = Math.hypot(f.x - camPos.x, f.z - camPos.z); if (dd < bd) { bd = dd; bf = f; } }
-      if (bf && bd < 45) { fireLight.position.set(bf.x, bf.y + 1.3, bf.z); fireLight.intensity = (14 + Math.sin(t * 11) * 3 + Math.sin(t * 23) * 2) * Math.max(0.7, MD.lights); if (fx) { emitAcc += dt * 16; while (emitAcc > 1) { emitAcc--; fx.emit(tmp.set(bf.x + (Math.random() - 0.5) * 0.4, bf.y + 0.7, bf.z + (Math.random() - 0.5) * 0.4), 1, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, { speed: 0.6, life: 0.8, gravity: -2.4, spread: 0.6 }); } } } else fireLight.intensity = 0;
-      // Punktlichter wandern zu den nahen Lichtquellen
-      assignT -= dt; if (assignT <= 0) { assignT = 0.4; const near = srcL.map(s => [s, (s.x - camPos.x) ** 2 + (s.z - camPos.z) ** 2]).sort((a, b) => a[1] - b[1]);
-        pool.forEach((pl, i) => { const s = near[i]?.[0]; if (!s || near[i][1] > 32 * 32) { pl.userData.s = null; pl.intensity = 0; return; } pl.userData.s = s; pl.color.set(s.c); pl.position.set(s.x, s.y, s.z); }); }
-      for (const pl of pool) { const s = pl.userData.s; if (s) pl.intensity = s.k * MD.lights * (0.92 + Math.sin(t * 9 + s.x) * 0.05); }
-      if (hand) hand.position.set(camPos.x, camPos.y + 0.4, camPos.z);
+      now = t; erzTime.value = t; cam.copy(camPos); FROST.value = 0;
+      updateChunks(chunks, camPos);
+      for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
+      if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
+      myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
+      if (flowMat) flowMat.uniforms.t.value = t; if (crackMat) crackMat.opacity = 0.8 + Math.sin(t * 1.7) * 0.15;
+      if (wispPts) { const P = wispPts.geometry.attributes.position; L.wisps.forEach((w, i) => { const s = Math.sin(t * 0.22 + w.ph) * w.len / 2; P.setXYZ(i, w.x + (w.horiz ? s : Math.sin(t * 0.7 + w.ph) * 0.5), 1.1 + Math.sin(t * 0.9 + w.ph * 2) * 0.35, w.z + (w.horiz ? Math.sin(t * 0.7 + w.ph) * 0.5 : s)); }); P.needsUpdate = true; wispPts.material.size = 0.8 + Math.sin(t * 3) * 0.12; }
+      if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
+      { const nowS = Date.now() / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * 1.0; p.swing.rotation.z = th;
+          if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
+      for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
+        else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.d.s <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
+      if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
+      if (shaftMat) { shaftMat.uniforms.t.value = t; if (fx) for (const s of shaftDust) if (Math.hypot(s.x - camPos.x, s.z - camPos.z) < 16 && Math.random() < dt * 6) fx.emit(tmp.set(s.x + (Math.random() - 0.5) * s.r * 1.6, 0.3 + Math.random() * (s.y - 0.6), s.z + (Math.random() - 0.5) * s.r * 1.6), 1, 0xfff0c8, { speed: 0.04, life: 3.2, gravity: 0.03, drag: 0.6 }); }
+      if (L.variant === 'zerfall' && fx && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
+      glows.material.size = VC.glow + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
+      portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
+      portalMat.uniforms.t.value = t; portalMat.uniforms.open.value = portalOpen; portalLight.intensity = 2 + portalOpen * 5 + Math.sin(t * 2.1) * 0.3;
+      for (let i = rocks.length - 1; i >= 0; i--) { const q = rocks[i]; q.t += dt; const fall = 0.45, k = (q.t - (q.delay - fall)) / fall; if (k > 0) { q.m.visible = true; q.m.position.y = Math.max(0.3, q.y0 * (1 - Math.min(1, k) ** 2)); q.m.rotation.x += dt * 5; } if (q.t > q.delay + 1.6) { group.remove(q.m); rocks.splice(i, 1); } else if (q.t > q.delay + 0.9) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); }
+      // Sturz in eine Schlucht: Windgeräusch für den, der fällt
+      { const down = L.groundAt(camPos.x, camPos.z) < -1; if (down && !falling) mineSfx('sturz', 1); falling = down; }
+      // Druckplatten
+      S.rune.opacity = 0.5 + Math.sin(t * 3.2) * 0.25;
+      for (const f of plateFx.values()) { if (!f.st) continue; f.t += dt; if (f.st === 1) { f.rune.scale.setScalar(1 + f.t * 5); if (f.t > 0.35) f.rune.visible = false; if (f.t > f.d + 0.1) { f.st = 2; f.rubble.visible = true; } } }
+      // Bohlen über dem Schacht: erst knarren und wackeln sie, dann brechen sie weg
+      for (const c of covers.values()) {
+        if (c.st === 1) { c.t += dt; for (const k of c.planks) { k.m.rotation.z = k.rot.z + Math.sin(t * 38 + k.delay * 30) * 0.035; k.m.position.y = k.home.y + Math.sin(t * 31 + k.delay * 50) * 0.012; } if (fx && Math.random() < dt * 30) fx.emit(tmp.set(c.p.x0 + Math.random() * (c.p.x1 - c.p.x0), 0.1, c.p.z0 + Math.random() * (c.p.z1 - c.p.z0)), 2, 0xa89878, { speed: 0.6, life: 0.7, gravity: 1.5 }); }
+        else if (c.st === 2) {
+          if (c.t === 0 && fx) for (let k = 0; k < 14; k++) fx.emit(tmp.set(c.p.x0 + Math.random() * (c.p.x1 - c.p.x0), 0.2, c.p.z0 + Math.random() * (c.p.z1 - c.p.z0)), 5, k % 2 ? 0xa89878 : 0x6a5a48, { speed: 1.8, life: 0.9, gravity: 4 });
+          c.t += dt; let any = false;
+          for (const k of c.planks) { if (!k.m.visible) continue; any = true; if (c.t < k.delay) continue; k.vy -= 11 * dt; k.m.position.y += k.vy * dt; k.m.rotation.x += k.w.x * dt; k.m.rotation.y += k.w.y * dt; k.m.rotation.z += k.w.z * dt; if (k.m.position.y < -DEPTH - 0.5) k.m.visible = false; }
+          if (!any) c.st = 3;
+        }
+      }
+      // Dampf
+      for (const f of ventFx) {
+        if (f.t < 0) continue; f.t += dt;
+        const on = f.t >= f.w, end = f.w + f.d, near = Math.hypot(camPos.x - f.v.x, camPos.z - f.v.z) < 24;
+        if (on && !f.hiss) { f.hiss = true; mineSfx('dampf', vol(f.v.x, f.v.z, 20), f.d); }
+        if (f.t > end + 0.35) { f.t = -1; f.mesh.visible = false; continue; }
+        const k = on ? Math.min(1, (f.t - f.w) / 0.12) * Math.min(1, Math.max(0, (end + 0.35 - f.t) / 0.35)) : 0;
+        f.mesh.visible = true; f.mat.opacity = on ? 0.62 * k : 0.16 * (f.t / f.w); f.mesh.scale.set(on ? 0.3 + 0.7 * k : 0.22, 1, 1);
+        if (fx && near) { f.acc += dt * (on ? 70 : 16); while (f.acc > 1) { f.acc--; if (on && f.t < end) fx.emit(f.noz, 1, Math.random() < 0.5 ? 0xd4e6ec : 0x9ab4be, { speed: f.len / 0.42, dir: f.dir, spread: 0.2, life: 0.5, drag: 0.6, gravity: -0.8 }); else if (!on) fx.emit(f.noz, 1, 0xb8ccd4, { speed: 0.9, dir: f.dir, spread: 0.6, life: 0.5, gravity: -0.7 }); } }
+      }
+      S.steam.offset.x = -t * 1.7;
+      // Lore
+      let cl = 0;
+      for (const f of cartFx) {
+        const c = f.c; f.g.visible = Math.hypot(camPos.x - f.g.position.x, camPos.z - f.g.position.z) < range + 4;
+        if (f.st === 1 || f.st === 2) {
+          f.t += dt;
+          if (f.st === 1) { f.g.rotation.z = Math.sin(t * 46) * 0.03 * Math.min(1, f.t / f.w); if (f.t >= f.w) { f.st = 2; f.g.rotation.z = 0; } }
+          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, .15 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
+          const glow = Math.min(1, f.t / 0.5) * (0.85 + Math.sin(t * 40) * 0.15); f.lampS.scale.setScalar(0.9 * glow + 0.01); cl = 7 * glow; cartLight.position.set(f.g.position.x + c.ux * .94, .94, f.g.position.z + c.uz * .94);
+          if (fx && f.g.visible) { f.acc += dt * (f.st === 2 ? 60 : 14); while (f.acc > 1) { f.acc--; fx.emit(tmp.set(f.g.position.x + (Math.random() - 0.5) * 0.7, 0.12, f.g.position.z + (Math.random() - 0.5) * 0.7), 1, Math.random() < 0.6 ? 0xffb040 : 0xff6a20, { speed: 2.2, dir: tmp2.set(-c.ux, 0.5, -c.uz), spread: 0.7, life: 0.35, gravity: 5 }); } }
+        } else if (f.st === 3) { // springt aus dem Gleis und kippt gegen den Stoß (bis das Ende vom Spielleiter bestätigt ist)
+          f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, .15, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
+          if (f.t > 1.2) { cartWreck(f); f.burst = true; mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); }
+        }
+        if (f.burst && fx) { f.burst = false; fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
+      }
+      cartLight.intensity += (cl - cartLight.intensity) * Math.min(1, dt * 12);
+      if (!fx) return;
+      // Staub im Lampenlicht
+      dustAcc += dt * 5; while (dustAcc > 1) { dustAcc--; fx.emit(tmp.set(camPos.x + (Math.random() - 0.5) * 7, 0.4 + Math.random() * 2.2, camPos.z + (Math.random() - 0.5) * 7), 1, VC.dust, { speed: 0.06, life: 2.6, gravity: -0.03, drag: 0.5 }); }
+      // Tropfen von den Tropfsteinen in der Nähe
+      dripT -= dt; if (dripT <= 0) { dripT = 0.12 + Math.random() * 0.2; const d = drips[Math.floor(Math.random() * drips.length)]; if (d && Math.hypot(d[0] - camPos.x, d[2] - camPos.z) < 14) fx.emit(tmp.set(d[0], d[1], d[2]), 1, 0x9ad4e6, { speed: 0.02, life: 0.85, gravity: 9, drag: 0 }); }
+      // Dunst steigt aus den Schluchten: so erkennt man den Abgrund schon von weitem
+      mistAcc += dt * 9; while (mistAcc > 1) { mistAcc--; const p = L.pits[Math.floor(Math.random() * L.pits.length)]; if (p && p.open && Math.hypot(p.cx - camPos.x, p.cz - camPos.z) < 18) fx.emit(tmp.set(p.x0 + Math.random() * (p.x1 - p.x0), -2.5 + Math.random() * 2, p.z0 + Math.random() * (p.z1 - p.z0)), 1, 0x2a8a96, { speed: 0.25, dir: UP, spread: 0.4, life: 2.4, gravity: -0.35, drag: 0.4 }); }
+      if (portalOpen > 0.5 && Math.random() < dt * 14) fx.emit(tmp.set(L.portal.x + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 3, L.portal.z + 0.3), 1, Math.random() < 0.5 ? 0xff6a20 : 0xffc040, { speed: 0.5, life: 1.2, gravity: -0.6 });
     },
   };
 }

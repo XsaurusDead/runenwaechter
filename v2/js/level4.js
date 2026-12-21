@@ -1,255 +1,280 @@
-// Ebene 4 – Der Höllenschlund: Endboss in der Lavahalle. Gegner, Boss-KI, Ablauf und Anbindung (Form siehe levels.js).
+// Ebene 4 – Die versunkene Wüste: Gegner, Boss-KI, Ablauf und Anbindung (Form siehe levels.js).
+// In drei kleineren Pyramiden ruht je ein Sonnenstein. Wer ihn berührt, weckt die Wächter der Gruft; bleibt man beim Altar,
+// lädt sich der Stein auf und schickt einen Lichtstrahl durch die Spitze der Pyramide. Sind alle drei erweckt, öffnet sich das
+// Tor der großen Pyramide. In ihrer Halle wartet Kheret, der Skarabäuskönig. Ist er besiegt, bricht der Boden der Halle ein:
+// unten glüht das rote Portal – wer hineinspringt, stürzt in den Höllenschlund (Ebene 5).
+// Unterwegs: Treibsand, Pfeilfallen im Gang der großen Pyramide, Hinterhalte aus dem Sand, Schakalrudel; die Oase und das
+// Lagerfeuer der Karawane heilen. Gegner und Boss sind vorerst umgefärbte Modelle anderer Ebenen (Platzhalter).
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { creatures } from './assets.js';
-import { GLOW } from './fx.js';
+import { creatures, lib } from './assets.js';
 import { sfx } from './audio.js';
-import { makeLayout4, PLAT_R } from './layout4.js';
+import { makeLayout4 } from './layout4.js';
 import { buildWorld4 } from './world4.js';
-import { loadFauna, addFauna } from './fauna.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const BOSS = 'Azgoroth, der Lavadrache';
+const BOSS = 'Kheret, der Skarabäuskönig';
 
 // ================================================================ Gegner
-// Wegpunkt für Bodengegner: Vorsprung, Insel und Plattform hängen nur über die schmalen Dämme zusammen.
-// Liegt das Ziel auf einer anderen Fläche, läuft der Gegner erst zur Mündung des Damms und dann die Mitte entlang.
-function steer(sim, e, T) {
-  const L = sim.L, tx = T.head.x, tz = T.head.z;
-  const zone = (x, z) => Math.hypot(x, z) < PLAT_R + 0.4 ? 0 : z < L.dams[0].z1 - 0.3 ? 1 : Math.hypot(x - L.island.x, z - L.island.z) < L.island.r + 0.4 ? 2 : z < L.dams[1].z1 - 0.3 ? 3 : 4;
-  const ze = zone(e.x, e.z), zt = zone(tx, tz);
-  if (ze === zt) return [tx, tz];
-  const north = zt < ze; // Ziel liegt Richtung Plattform
-  if (ze === 1 || ze === 3) return [Math.max(-1.2, Math.min(1.2, tx)), e.z + (north ? -3 : 3)];
-  const mouth = ze === 0 ? L.dams[0].z0 + 0.6 : ze === 2 ? (north ? L.dams[0].z1 - 0.2 : L.dams[1].z0 + 0.2) : L.dams[1].z1 - 0.2;
-  return Math.abs(e.x) < 1.3 && Math.abs(e.z - mouth) < 1.6 ? [0, e.z + (north ? -3 : 3)] : [0, mouth];
+// Geschoss im Bogen auf T (Giftspucke der Kobra und des Bosses)
+function lob(sim, e, T, kind, off, T2, dmg, height, o = {}) {
+  const ox = e.x + Math.sin(e.rot) * 0.6, oz = e.z + Math.cos(e.rot) * 0.6, oy = e.y + height, c = Math.cos(off), s = Math.sin(off);
+  const dx = T.head.x - ox, dz = T.head.z - oz, tx = ox + dx * c - dz * s, tz = oz + dx * s + dz * c, ty = sim.H(tx, tz) + 0.6;
+  sim.shoot(kind, ox, oy, oz, (tx - ox) / T2, (ty - oy) / T2 + 0.5 * 9.8 * T2, (tz - oz) / T2, { dmg, src: e.def.name, life: 3, ...o });
 }
-// Glutkobold: läuft auf den Spieler zu und schlägt mit der Keule
-function impAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def;
-  sim.face(e, T.head.x, T.head.z, dt, 10);
-  if (d < def.range && e.cool <= 0) sim.setWind(e, def.windup, () => { sim.melee(e, def.range + 0.5); e.cool = 0.9 + sim.rng() * 0.5; });
-  else if (d > def.range * 0.8) { const [wx, wz] = steer(sim, e, T), mx = wx - e.x, mz = wz - e.z, ml = Math.hypot(mx, mz) || 1, w = Math.sin(sim.time * 3 + e.id) * 0.35; sim.face(e, wx, wz, dt, 10); sim.move(e, mx / ml + w * mz / ml, mz / ml - w * mx / ml, sp, dt, 1); }
+// Gerades Geschoss auf die Brust von T (Fluch des Grabgeists)
+function bolt(sim, e, T, kind, speed, dmg, height, o = {}) {
+  const ox = e.x + Math.sin(e.rot) * 0.5, oz = e.z + Math.cos(e.rot) * 0.5, oy = e.y + height; let dx = T.head.x - ox, dy = T.head.y - 0.3 - oy, dz = T.head.z - oz; const l = Math.hypot(dx, dy, dz) || 1;
+  sim.shoot(kind, ox, oy, oz, dx / l * speed, dy / l * speed, dz / l * speed, { dmg, src: e.def.name, life: 3.5, ...o });
 }
-// Schwefelkobold: hält Abstand und spuckt Glutbälle in gerader Linie
-function spitterAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def;
-  sim.face(e, T.head.x, T.head.z, dt);
-  if (e.cool <= 0 && d < def.range + 2 && !sim.col.blocked(e.x, e.z, T.head.x, T.head.z, 0.2)) {
-    sim.setWind(e, def.windup, () => { fireball(sim, e, T, 0, 11, def.dmg, 0.95, 0.5); e.cool = 2.3 + sim.rng() * 1.2; });
-  } else if (d > 10) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp, dt, 1); } else if (d < 5.5) sim.move(e, -ux, -uz, sp, dt, 0);
-  else { e.strafe ??= sim.rng() < 0.5 ? 1 : -1; if (sim.rng() < dt * 0.3) e.strafe *= -1; sim.move(e, -uz * e.strafe, ux * e.strafe, sp * 0.5, dt, 0); }
+// Fernkämpfer: hält Abstand, schießt, weicht seitlich aus
+function rangedAI(kind) {
+  return (sim, e, T, d, ux, uz, dt, sp) => {
+    const def = e.def; sim.face(e, T.head.x, T.head.z, dt);
+    if (e.cool <= 0 && d < def.range + 2 && !sim.col.blocked(e.x, e.z, T.head.x, T.head.z, 0.2)) sim.setWind(e, def.windup, () => { if (kind === 'w4gift') lob(sim, e, T, kind, 0, Math.max(0.7, d / 12), def.dmg, 1.0, { slow: 0.8 }); else bolt(sim, e, T, kind, 11, def.dmg, 1.5, { slow: 0.6 }); e.cool = 2.2 + sim.rng() * 1.2; });
+    else if (d > 10) sim.move(e, ux, uz, sp, dt, 1); else if (d < 5) sim.move(e, -ux, -uz, sp, dt, 0);
+    else { e.strafe ??= sim.rng() < 0.5 ? 1 : -1; if (sim.rng() < dt * 0.3) e.strafe *= -1; sim.move(e, -uz * e.strafe, ux * e.strafe, sp * 0.5, dt, 0); }
+  };
 }
-// Glutball von e auf die Brust des Spielers T, um den Winkel off zur Seite gedreht
-function fireball(sim, e, T, off, speed, dmg, height, fwd) {
-  const ox = e.x + Math.sin(e.rot) * fwd, oz = e.z + Math.cos(e.rot) * fwd, oy = e.y + height;
-  let dx = T.head.x - ox, dy = T.head.y - 0.3 - oy, dz = T.head.z - oz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-  const c = Math.cos(off), s = Math.sin(off);
-  sim.shoot('hglut', ox, oy, oz, (dx * c - dz * s) * speed, dy * speed, (dx * s + dz * c) * speed, { dmg, src: 'Höllenglut', life: 4 });
+// Warnkreis, dann Schaden in der Fläche (Sand bricht hervor, Sand fällt von der Decke)
+function blast(sim, x, z, r, delay, dmg, src, kind = 'f4sand') {
+  sim.io.emit({ t: 'fx', k: 'f4ring', x: r2(x), z: r2(z), r, d: delay });
+  sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, src, { slow: 1.2 }); sim.io.emit({ t: 'fx', k: kind, x: r2(x), z: r2(z), r }); });
 }
-
-// Lavaeruption: Ring am Boden kündigt sie an, dann Schaden und ein Glutfleck, der einige Sekunden heiß bleibt
-function eruption(sim, x, z, delay, dmg) {
-  const r = 2.7;
-  sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r, d: delay });
-  sim.later(delay, () => {
-    if (sim.done || sim.over) return;
-    for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, 'Lavaeruption');
-    sim.io.emit({ t: 'fx', k: 'l3erupt', x: r2(x), z: r2(z), r: 2.2, d: 4 });
-    sim.l3.hot.push({ x, z, r: 2.1, until: sim.time + 4 });
-  });
+// Sandgolem (Elite am dritten Sonnenstein): Faustschlag, stampft Sand aus dem Boden
+function golemAI(sim, e, T, d, ux, uz, dt, sp) {
+  const def = e.def; sim.face(e, T.head.x, T.head.z, dt, 5); e.stompT = (e.stompT ?? 4) - dt;
+  if (d < 3.2 && e.cool <= 0) sim.setWind(e, 0.7, () => { sim.melee(e, 3.4); e.cool = 1.5; sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x + Math.sin(e.rot) * 2), z: r2(e.z + Math.cos(e.rot) * 2), r: 1.6 }); });
+  else if (e.stompT <= 0 && d < 10) { e.stompT = 6.5 + sim.rng() * 2; sim.setWind(e, 0.9, () => { blast(sim, e.x, e.z, 5.2, 0.7, def.dmg * 0.8, def.name); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3 }); }); }
+  else if (d > 2.6) sim.move(e, ux, uz, sp, dt, d > 6 ? 1 : 0);
 }
-// Zufälliger Punkt auf der Plattform in der Nähe von (x, z)
-function near(sim, x, z, spread) {
-  for (let i = 0; i < 8; i++) { const a = sim.rng() * 6.283, d = Math.sqrt(sim.rng()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (Math.hypot(px, pz) < PLAT_R - 1.5) return [px, pz]; }
-  return [x * 0.8, z * 0.8];
+// Zufälliger Punkt in der Halle der großen Pyramide (nicht im Loch)
+function inHall(sim, x, z, spread) {
+  const G = sim.L.great;
+  for (let i = 0; i < 10; i++) { const a = sim.rng() * 6.283, d = Math.sqrt(sim.rng()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, [lx, lz] = G.toL(px, pz); if (Math.abs(lx) < G.hi - 1.5 && Math.abs(lz) < G.hi - 1.5) return [px, pz]; }
+  return [G.x, G.z + 6];
 }
 
-// Endboss. Angriffe (atk = Nummer der Animation): 0 Hieb, 1 Sprung, 2 Glutbälle, 3 Ruf/Eruption/Meteore, 4 Feueratem
+// Endboss der Ebene. Angriffe (atk): 0 Scherenhieb, 1 Eingraben und Hervorbrechen, 2 Giftsalve, 3 Sandwirbel, 4 Skarabäenschwarm
 function bossAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def, players = sim.alive();
-  sim.face(e, T.head.x, T.head.z, dt, 4.5);
-  e.leapT = (e.leapT ?? 4) - dt; e.fireT = (e.fireT ?? 2.5) - dt; e.eruptT = (e.eruptT ?? 3) - dt; e.breathT = (e.breathT ?? 6) - dt; e.metT = (e.metT ?? 5) - dt; e.gcd = (e.gcd ?? 0) - dt;
-  // Phasenwechsel bei 66 % und 33 %: Brüllen, Diener steigen aus der Lava, die Halle heizt sich auf
+  const def = e.def, players = sim.alive(), G = sim.L.great;
+  if (e.burrow) return;   // eingegraben: unsichtbar unter dem Sand
+  sim.face(e, T.head.x, T.head.z, dt, 4);
+  for (const k of ['digT', 'spitT', 'stormT', 'swarmT', 'rainT']) e[k] = (e[k] ?? { digT: 6, spitT: 3, stormT: 9, swarmT: 12, rainT: 7 }[k]) - dt; e.gcd = (e.gcd ?? 0) - dt;
   const frac = e.hp / e.maxHp, phase = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
   if (phase > (e.phase || 0)) {
-    e.phase = phase; e.atk = 3; e.gcd = 1.2;
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3.4), z: r2(e.z) });
-    sim.io.emit({ t: 'obj', k: 'l3phase', p: phase });
-    sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Schlund erwacht!' : 'Azgoroth rast vor Zorn!', { t: phase === 1 ? 'Lava bricht aus dem Boden – achtet auf die Ringe' : 'Meteore fallen – bleibt in Bewegung', c: '#ffb080' }], d: 3.2 });
-    sim.setWind(e, 1.3, () => {
-      const mobs = sim.scaleMobs(phase === 1 ? ['imp', 'hound'] : ['brute', 'watcher', 'imp']);
-      mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, Math.cos(a) * (PLAT_R - 2.5), Math.sin(a) * (PLAT_R - 2.5), { camp: 'boss', home: { x: 0, z: 0 } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6, z: r2(w.z), r: 1.4, el: 'feuer' }); });
-      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + sim.rng(); eruption(sim, e.x + Math.cos(a) * 5.5, e.z + Math.sin(a) * 5.5, 1.3, def.dmg * 0.9); }
-    });
+    e.phase = phase; e.atk = 3; e.gcd = 1.5;
+    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
+    sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Die Decke der Halle bröckelt!' : 'Kheret ruft die Toten!', { t: phase === 1 ? 'Sand stürzt von oben – achtet auf die Kreise' : 'Mumien steigen aus den Sarkophagen', c: '#ffd890' }], d: 3.2 });
+    sim.setWind(e, 1.2, () => { const mobs = sim.scaleMobs(phase === 1 ? ['skarabaeus_klein', 'skarabaeus_klein', 'skarabaeus_klein'] : ['mumie', 'mumie', 'grabgeist']);
+      mobs.forEach((k, i) => { const [x, z] = inHall(sim, G.x, G.z, G.hi - 3), w = sim.spawn(k, x, z, { camp: 'boss', home: { x: G.x, z: G.z } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(w.x), z: r2(w.z), r: 1.4 }); }); });
     return;
   }
-  const [wx, wz] = steer(sim, e, T), mx = wx - e.x, mz = wz - e.z;
-  if (e.gcd > 0) { if (d > 3.2) sim.move(e, mx, mz, sp * 0.8, dt, 0); return; }
-  if (d < 4.0 && e.cool <= 0) {
-    // Hieb mit dem Dreizack nach vorn
-    e.atk = 0; e.gcd = 0.5;
-    sim.setWind(e, 0.65, () => {
-      for (const p of players) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 4.5 && (px * Math.sin(e.rot) + pz * Math.cos(e.rot)) > 0.3) sim.hurtPlayer(p, def.dmg, BOSS, { melee: true }); }
-      sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 2.6), y: r2(e.y + 1.8), z: r2(e.z + Math.cos(e.rot) * 2.6) }); e.cool = 1.2;
-    });
-  } else if (phase >= 1 && e.eruptT <= 0) {
-    // Lavaeruptionen unter und um die Spieler
-    e.atk = 3; e.eruptT = 9.5 - phase * 1.5; e.gcd = 1.3;
-    sim.setWind(e, 0.9, () => { for (const p of players) eruption(sim, p.head.x, p.head.z, 1.5, def.dmg * 0.9); for (let i = 0; i < 2 + phase; i++) { const [x, z] = near(sim, T.head.x, T.head.z, 7); eruption(sim, x, z, 1.5 + i * 0.25, def.dmg * 0.9); } });
-  } else if (phase >= 2 && e.metT <= 0) {
-    // Meteorregen
-    e.atk = 3; e.metT = 12; e.gcd = 1.5;
-    sim.setWind(e, 1.0, () => {
-      for (let i = 0; i < 7; i++) {
-        const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : near(sim, tp.head.x, tp.head.z, 8), delay = 1.2 + i * 0.38;
-        sim.io.emit({ t: 'fx', k: 'meteor', x: r2(x), z: r2(z), r: 3, d: delay });
-        sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 3) sim.hurtPlayer(p, def.dmg * 1.05, 'Meteor'); sim.io.emit({ t: 'fx', k: 'boom', x: r2(x), y: 0.5, z: r2(z), r: 3, el: 'feuer' }); });
-      }
-    });
-  } else if (d > 3.2 && d < 12 && e.breathT <= 0) {
-    // Feueratem: bleibt in der angesagten Richtung stehen (in der letzten Phase schwenkt er langsam mit)
-    e.atk = 4; e.breathT = 9 - phase; e.gcd = 1.2; e.lockFace = true;
-    const range = 12, half = 0.42;
-    sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(e.rot), range, half, d: 1.05 });
-    sim.setWind(e, 1.05, () => {
-      let acc = 0;
-      sim.setActive(e, 1.7, (dt2) => {
-        if (e.phase >= 2 && e.target) { const want = Math.atan2(e.target.head.x - e.x, e.target.head.z - e.z); let df = ((want - e.rot + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; e.rot += Math.max(-0.55 * dt2, Math.min(0.55 * dt2, df)); }
-        acc += dt2; if (acc < 0.22) return; acc = 0;
-        const fx = Math.sin(e.rot), fz = Math.cos(e.rot), ox = e.x + fx * 1.4, oy = e.y + 2.9, oz = e.z + fz * 1.4;
-        for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, pd = Math.hypot(px, pz); if (pd < range && pd > 0.5 && (px * fx + pz * fz) / pd > Math.cos(half)) sim.hurtPlayer(p, def.dmg * 0.3, 'Feueratem'); }
-        sim.io.emit({ t: 'fx', k: 'cone', o: [r2(ox), r2(oy), r2(oz)], d: [r3(fx * 0.97), -0.2, r3(fz * 0.97)], el: 'feuer', range, tick: 1 });
-      }, () => { e.lockFace = false; });
-    });
-  } else if (d > 5.5 && d < 18 && e.leapT <= 0) {
-    // Sprung auf den Spieler, Einschlag im roten Ring
-    e.atk = 1; e.leapT = 7.5 - phase; e.gcd = 0.9;
-    const tx = T.head.x, tz = T.head.z, R = 4.4;
-    sim.io.emit({ t: 'fx', k: 'ring', x: r2(tx), z: r2(tz), r: R, d: 1.5 });
-    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0; sim.setActive(e, 0.75, (dt2) => { t += dt2 / 0.75; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 4; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 1.2, BOSS, { melee: true }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: R }); if (e.phase >= 2) for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.6; eruption(sim, e.x + Math.cos(a) * 6, e.z + Math.sin(a) * 6, 1.2, def.dmg * 0.9); } }); });
-  } else if (d > 6 && e.fireT <= 0) {
-    // Fächer aus Glutbällen (ab Phase 2 eine zweite Salve)
-    e.atk = 2; e.fireT = 5 - phase * 0.5; e.gcd = 1.0;
-    const volley = () => { if (e.st === 5 || !T.alive) return; const n = 3 + (e.phase || 0); for (let i = 0; i < n; i++) fireball(sim, e, T, (i - (n - 1) / 2) * 0.2, 12.5, def.dmg * 0.6, 3.0, 1.5); };
-    sim.setWind(e, 0.8, () => { volley(); if (e.phase >= 1) sim.later(0.55, volley); });
-  } else if (d > 2.8) sim.move(e, mx, mz, sp * (d > 7 ? 1 : 0.7), dt, d > 7 ? 1 : 0);
+  // Sand rieselt von der Decke (ab Phase 2)
+  if (phase >= 1 && e.rainT <= 0) { e.rainT = 6 - phase; for (let i = 0; i < 2 + phase * 2; i++) { const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : inHall(sim, tp.head.x, tp.head.z, 8); blast(sim, x, z, 2.3, 1.2 + i * 0.25, def.dmg * 0.8, 'Fallender Sand', 'f4fall'); } }
+  if (e.gcd > 0) { if (d > 3.6) sim.move(e, ux, uz, sp * 0.8, dt, 0); return; }
+  if (d < 4.4 && e.cool <= 0) {
+    e.atk = 0; e.gcd = 0.6;
+    sim.setWind(e, 0.65, () => { for (const p of players) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 5 && (px * Math.sin(e.rot) + pz * Math.cos(e.rot)) > 0.2) sim.hurtPlayer(p, def.dmg, BOSS, { melee: true }); }
+      sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 2.6), y: r2(e.y + 1.4), z: r2(e.z + Math.cos(e.rot) * 2.6) }); e.cool = 1.2; });
+  } else if (e.digT <= 0 && d > 5) {
+    // Eingraben, unter einem Spieler wieder hervorbrechen
+    e.atk = 1; e.digT = 8 - phase * 1.5; e.gcd = 1.0;
+    sim.setWind(e, 0.6, () => { e.burrow = true; e.jump = -4; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 3 });
+      const tx = T.head.x, tz = T.head.z; blast(sim, tx, tz, 4.2, 1.5, def.dmg * 1.1, BOSS, 'f4ausbruch');
+      sim.later(1.5, () => { if (e.st === 5) return; const [lx, lz] = G.toL(tx, tz), ok = !sim.L.holeOpen && Math.abs(lx) < G.hi - 2 && Math.abs(lz) < G.hi - 2; e.x = ok ? tx : G.x; e.z = ok ? tz : G.z + 8; e.burrow = false; e.jump = 0; e.cool = 0.8; }); });
+  } else if (d > 4 && e.spitT <= 0) {
+    e.atk = 2; e.spitT = 4.2 - phase * 0.5; e.gcd = 1.0;
+    sim.setWind(e, 0.7, () => { const n = 5 + phase * 2; for (let i = 0; i < n; i++) lob(sim, e, T, 'w4gift', (i - (n - 1) / 2) * 0.16, 0.95 + sim.rng() * 0.3, def.dmg * 0.5, 2.2, { slow: 0.8 }); });
+  } else if (e.stormT <= 0) {
+    // Sandwirbel um die Spieler: bremsen und schleifen
+    e.atk = 3; e.stormT = 10 - phase * 2; e.gcd = 1.2;
+    sim.setWind(e, 0.9, () => { for (const p of players) { const x = p.head.x, z = p.head.z; sim.io.emit({ t: 'fx', k: 'f4wirbel', x: r2(x), z: r2(z), r: 3, d: 4 }); let n = 0; const tick = () => { if (sim.done || sim.over || ++n > 8) return; for (const q of sim.alive()) if (Math.hypot(q.head.x - x, q.head.z - z) < 3) sim.hurtPlayer(q, def.dmg * 0.14, 'Sandwirbel', { slow: 1.0 }); sim.later(0.5, tick); }; sim.later(0.4, tick); } });
+  } else if (e.swarmT <= 0) {
+    e.atk = 4; e.swarmT = 14; e.gcd = 1.2;
+    sim.setWind(e, 0.8, () => sim.scaleMobs(['skarabaeus_klein', 'skarabaeus_klein', 'skarabaeus_klein']).forEach((k, i) => { const a = e.rot + (i - 1) * 0.9, w = sim.spawn(k, e.x + Math.sin(a) * 3, e.z + Math.cos(a) * 3, { camp: 'boss', home: { x: G.x, z: G.z } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(w.x), z: r2(w.z), r: 1 }); }));
+  } else if (d > 3.6) sim.move(e, ux, uz, sp * (d > 8 ? 1 : 0.7), dt, d > 8 ? 1 : 0);
 }
 
 // ================================================================ Ablauf der Ebene
-const script3 = {
+const RELIC_TIME = 16;
+export const script4 = {
   start(sim) {
     const L = sim.L;
-    sim.l3 = { hot: [], tick: 0, ambT: 6 };
-    sim.boss = sim.spawn('azgor', L.bossSpot.x, L.bossSpot.z, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss.rot = 0;
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Besiege Azgoroth, den Lavadrachen', c: '#ffe2a0' }, { t: 'Über die Dämme zur großen Plattform – meide die Lava', c: '#d8cce8' }], d: 7 });
+    sim.w4 = { relics: L.relics.map(() => ({ st: 0, p: 0, wave: 0, sendT: 0 })), claimed: 0, quick: {}, plates: L.plates.map(() => ({ cd: 0 })), fall: {}, tick: 0, hintT: {} };
+    const first = sim.rollScroll(1);
+    if (first) sim.spawnPickup('rolle', L.start.x - Math.sin(L.start.yaw) * 3, L.heightAt(L.start.x, L.start.z) + 1.1, L.start.z - Math.cos(L.start.yaw) * 3, { ...first, still: true });
+    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Erwecke die drei Sonnensteine in den Pyramiden', c: '#ffd890' }, { t: 'Sie öffnen das Tor der großen Pyramide im Norden', c: '#e8d0b0' }], d: 7 });
   },
 
   update(sim, dt, players) {
-    const L = sim.L, S = sim.l3;
-    // Lava: Becken im Boden, frische Glutflecken und (zur Sicherheit) alles abseits des Felsens
-    S.tick -= dt;
-    if (S.tick <= 0) {
-      S.tick = 0.5; S.hot = S.hot.filter(h => h.until > sim.time);
-      for (const p of players) {
-        const x = p.head.x, z = p.head.z;
-        if (!L.walk(x, z, 0.6)) sim.hurtPlayer(p, 16, 'Lava');
-        else if (L.pools.some(q => Math.hypot(x - q.x, z - q.z) < q.r - 0.15)) sim.hurtPlayer(p, 10, 'Lava', { slow: 0.8 });
-        else if (S.hot.some(h => Math.hypot(x - h.x, z - h.z) < h.r)) sim.hurtPlayer(p, 6, 'Glut');
+    const L = sim.L, S = sim.w4, G = L.great;
+    this.roam(sim, dt, players);
+    // Hinterhalte aus dem Sand
+    for (const a of L.ambush || []) {
+      if (sim.camps[a.id]) continue;
+      const pl = players.find(p => Math.hypot(p.head.x - a.x, p.head.z - a.z) < a.r); if (!pl) continue;
+      sim.camps[a.id] = 1;
+      sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 6, a.z + Math.sin(ang) * 6, { camp: a.id, home: { x: a.x, z: a.z } }); e.st = 1; e.target = pl; e.tgtT = 4; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 1.3 }); });
+      sim.io.emit({ t: 'ann', l: ['Aus dem Sand!'], d: 2 });
+    }
+    // ---- Sonnensteine: Prüfung am Altar
+    L.relics.forEach((q, i) => {
+      const s = S.relics[i]; if (s.st === 2) return;
+      const P = L.pyramids.find(p => p.id === q.pyr), inside = players.filter(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < q.r);
+      const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, j) => { const [lx, lz] = [[-1, -1], [1, -1], [-1, 1], [1, 1]][j % 4], [x, z] = P.toW(lx * (P.hi - 2), lz * (P.hi - 2)), e = sim.spawn(k, x, z, { camp: q.id, home: { x: q.x, z: q.z } }); e.st = 1; e.target = inside[0] || players[0]; e.tgtT = 4; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 1.3 }); });
+      if (s.st === 0) {
+        if (!players.some(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < 2.4)) return;
+        s.st = 1; s.wave = 1; wave(['mumie', 'sandskorpion']);
+        sim.io.emit({ t: 'obj', k: 'w4relikt', i, st: 1, p: 0 });
+        sim.io.emit({ t: 'ann', l: ['Der Sonnenstein erwacht', { t: 'Bleibt beim Altar, bis er ganz leuchtet', c: '#ffd890' }], d: 3.5 });
+        return;
       }
+      s.p = Math.max(0, Math.min(1, s.p + (inside.length ? dt / RELIC_TIME : -dt / 40)));
+      if (s.wave === 1 && s.p > 0.4) { s.wave = 2; wave(i === 1 ? ['sandskorpion', 'sandskorpion', 'grabgeist'] : ['mumie', 'mumie', 'grabgeist']); sim.io.emit({ t: 'ann', l: ['Die Toten erheben sich!'], d: 1.8 }); }
+      if (s.wave === 2 && s.p > 0.75) { s.wave = 3; wave(['mumie', 'schakal', 'schakal']); }
+      s.sendT -= dt; if (s.sendT <= 0) { s.sendT = 0.5; sim.io.emit({ t: 'obj', k: 'w4relikt', i, st: 1, p: r2(s.p) }); }
+      if (s.p >= 1) {
+        s.st = 2; S.claimed++;
+        sim.io.emit({ t: 'obj', k: 'w4relikt', i, st: 2, n: S.claimed });
+        sim.spawnPickup('trank', q.x, L.heightAt(q.x, q.z) + 1, q.z, {}); sim.spawnPickup('muenzen', q.x + 1, L.heightAt(q.x, q.z) + 1, q.z, { v: Math.round(30 * sim.diff.coins) });
+        if (S.claimed >= L.relics.length) {
+          L.gateCol.off = true; sim.gateOpen = true; sim.io.emit({ t: 'obj', k: 'w4tor' });
+          sim.io.emit({ t: 'ann', l: ['Alle drei Sonnensteine leuchten!', { t: 'Das Tor der großen Pyramide im Norden öffnet sich', c: '#ffd890' }], d: 6 });
+        } else sim.io.emit({ t: 'ann', l: [`Sonnenstein erweckt (${S.claimed}/${L.relics.length})`, { t: 'Ein Lichtstrahl schießt aus der Spitze der Pyramide', c: '#ffd890' }], d: 4 });
+      }
+    });
+    // Tor der großen Pyramide: Hinweis, solange es verschlossen ist
+    for (const pl of players) if (!sim.gateOpen && Math.hypot(pl.head.x - G.gate.x, pl.head.z - G.gate.z) < 7 && (S.hintT[pl.id] || 0) < sim.time) { S.hintT[pl.id] = sim.time + 9; sim.io.sendTo(pl.id, { t: 'hint', m: `Das Tor der großen Pyramide ist verschlossen. Erwecke die drei Sonnensteine (${S.claimed}/${L.relics.length}).` }); }
+    // Boss erscheint, sobald jemand die Halle betritt
+    if (sim.gateOpen && !sim.boss && players.some(p => { const [lx, lz] = G.toL(p.head.x, p.head.z); return Math.abs(lx) < G.hi && lz < G.hi - 3 && lz > -G.hi; })) {
+      sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: G.x, z: G.z } }); sim.boss.rot = 0;
+      sim.scaleMobs(['grabwaechter', 'grabwaechter']).forEach((k, i) => sim.spawn(k, G.x + (i ? 8 : -8), G.z - 10, { camp: 'boss', home: { x: G.x, z: G.z } }));
     }
-    // In der letzten Phase bricht die Plattform von selbst auf
-    const b = sim.boss;
-    if (b && b.st !== 5 && sim.bossState === 'fight' && (b.phase || 0) >= 2 && players.length) {
-      S.ambT -= dt;
-      if (S.ambT <= 0) { S.ambT = 4.5; const p = players[Math.floor(sim.rng() * players.length)], [x, z] = near(sim, p.head.x, p.head.z, 6); eruption(sim, x, z, 1.6, b.def.dmg * 0.9); }
+    // ---- Gefahren und Wohltaten (alle 0,5 s)
+    S.tick -= dt; const tick = S.tick <= 0; if (tick) S.tick = 0.5;
+    // Treibsand: bremst, in der Mitte zieht er hinab
+    if (tick) for (const p of players) for (const q of L.quick) { const d = Math.hypot(p.head.x - q.x, p.head.z - q.z); if (d > q.r) continue; sim.hurtPlayer(p, d < q.r * 0.5 ? 4 : 1, 'Treibsand', { slow: 1.4 }); if ((S.hintT['q' + p.id] || 0) < sim.time) { S.hintT['q' + p.id] = sim.time + 12; sim.io.sendTo(p.id, { t: 'hint', m: 'Treibsand! Er zieht dich hinab – raus hier!' }); } }
+    // Pfeilfallen im Gang der großen Pyramide
+    L.plates.forEach((q, i) => { const s = S.plates[i]; s.cd -= dt; if (s.cd > 0) return; const on = players.filter(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < q.r); if (!on.length) return; s.cd = 2.2; sim.io.emit({ t: 'fx', k: 'f4pfeil', x: r2(q.x), z: r2(q.z), s: q.side, a: r3(G.rot) }); for (const p of on) sim.hurtPlayer(p, 12, 'Pfeilfalle'); });
+    // Oase und Lagerfeuer heilen
+    if (tick) for (const p of players) {
+      if (L.springs.some(q => Math.hypot(p.head.x - q.x, p.head.z - q.z) < q.r)) sim.io.sendTo(p.id, { t: 'heal', a: 5, quiet: 1 });
+      else if (L.fires.some(f => Math.hypot(p.head.x - f.x, p.head.z - f.z) < f.r)) sim.io.sendTo(p.id, { t: 'heal', a: 3, quiet: 1 });
     }
-    // Portal nach Hause
-    if (sim.bossState === 'dead') for (const p of players) if (Math.hypot(p.head.x - L.exit.x, p.head.z - L.exit.z) < 1.5) sim.finish(true);
+    // Eingestürzter Boden: wer ins Loch fällt, stürzt durch das rote Portal in die Hölle
+    if (L.holeOpen) for (const p of players) { const d = Math.hypot(p.head.x - G.hole.x, p.head.z - G.hole.z); S.fall[p.id] = d < G.hole.r - 0.4 ? (S.fall[p.id] || 0) + dt : 0; if (S.fall[p.id] > 1.4) sim.finish(true); }
+  },
+
+  // Gelegentlich streift ein Schakalrudel heran
+  roam(sim, dt, players) {
+    sim.roamT -= dt;
+    if (sim.roamT > 0 || !players.length) return;
+    sim.roamT = (60 + sim.rng() * 30) / sim.diff.spawn;
+    if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
+    const pl = players[Math.floor(sim.rng() * players.length)];
+    if (sim.L.pyramids.some(p => { const [lx, lz] = p.toL(pl.head.x, pl.head.z); return Math.abs(lx) < p.S / 2 && Math.abs(lz) < p.S / 2; })) return;
+    for (let tries = 0; tries < 12; tries++) {
+      const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
+      if (Math.hypot(x, z) > sim.L.R - 16 || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
+      for (const k of sim.scaleMobs(['schakal', 'schakal', 'schakal'])) { const e = sim.spawn(k, x + sim.rng() * 3, z + sim.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
+      sim.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) });
+      return;
+    }
   },
 
   onBossDead(sim, e, y) {
     const L = sim.L;
-    sim.l3.hot = [];
     sim.spawnPickup('trank', e.x, y, e.z, {}); sim.spawnPickup('trank', e.x, y, e.z, {});
     sim.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(90 * sim.diff.coins) });
-    sim.io.emit({ t: 'ann', l: [`${e.def.name.split(',')[0]} ist besiegt!`, { t: 'Die Truhe ist entsiegelt. Das Portal im Norden bringt euch heim', c: '#ffe2a0' }], d: 7 });
     sim.io.emit({ t: 'obj', k: 'unlock', id: L.bossChest.id });
-    sim.io.emit({ t: 'obj', k: 'l3portal' }); sim.io.emit({ t: 'obj', k: 'l3phase', p: 0 });
+    // Der Boden der Halle bricht ein – unten glüht das rote Portal
+    sim.later(2.2, () => { L.holeOpen = true; sim.io.emit({ t: 'obj', k: 'w4einsturz' }); sim.io.emit({ t: 'ann', l: ['Der Boden bricht ein!', { t: 'Unten glüht ein rotes Portal – springt hinein, es führt in den Höllenschlund', c: '#ff9a70' }], d: 7 }); });
+    sim.io.emit({ t: 'ann', l: [`${e.def.name.split(',')[0]} ist besiegt!`, { t: 'Die Truhe am Thron ist entsiegelt', c: '#ffd890' }], d: 3 });
   },
 
-  chestLocked(sim, c) { return c.id === sim.L.bossChest.id && sim.bossState !== 'dead' ? 'Die Truhe ist versiegelt. Besiege zuerst Azgoroth.' : null; },
+  chestLocked(sim, c) { return c.id === sim.L.bossChest.id && sim.bossState !== 'dead' ? 'Die Truhe ist versiegelt. Besiege zuerst Kheret.' : null; },
 };
 
 // ================================================================ Anbindung
-export const meta = { fixed: true, id: 4, ambient: 'lava' };
+export const meta = { id: 4, ambient: 'wueste' };
+
+// Platzhalter: Modelle anderer Ebenen, beim Laden sandfarben umgefärbt (eigene Kopien je Schlüssel)
+const FILES = { mumie: 'SkeletonCoalMiner', sandskorpion: 'AmethystScorpion', wuestenkobra: 'EmberCobra', schakal: 'HellHound', grabgeist: 'LanternWraith', grabwaechter: 'CryptKnight', sandgolem: 'MagmaBrute', skarabaeus: 'AmethystScorpion', skarabaeus_klein: 'BrambleSpider', fennek: 'fox' };
+const TINT = { mumie: 0xe8d6b0, sandskorpion: 0xe0b878, wuestenkobra: 0xc8d878, schakal: 0xc8a070, grabgeist: 0x8ae8d8, grabwaechter: 0xf0c860, sandgolem: 0xe0c090, skarabaeus: 0xffc848, skarabaeus_klein: 0x5a8a70, fennek: 0xf0d8a8 };
 
 export function register() {
   registerEnemies({
-    imp: { name: 'Glutkobold', hp: 54, speed: 3.8, walk: 1.1, radius: 0.45, hc: 0.75, dmg: 10, ai: impAI, aggro: 13, range: 1.4, windup: 0.42 },
-    spitter: { name: 'Glutkobra', hp: 46, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.1, dmg: 11, ai: spitterAI, aggro: 17, range: 12, windup: 0.7 },
-    hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
-    brute: { name: 'Magmaschläger', hp: 170, speed: 2.5, walk: 0.9, radius: 0.85, hc: 1.2, dmg: 20, ai: impAI, aggro: 14, range: 2.1, windup: 0.7 },
-    watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8 },
-    azgor: { name: BOSS, hp: 2200, speed: 3.3, walk: 1.2, radius: 1.5, hc: 2.0, dmg: 24, ai: bossAI, aggro: 23, boss: true },
+    mumie: { name: 'Mumie', hp: 84, speed: 2.4, walk: 0.8, radius: 0.5, hc: 1.0, dmg: 13, ai: 'chaser', aggro: 13, range: 1.8, windup: 0.6 },
+    sandskorpion: { name: 'Sandskorpion', hp: 58, speed: 3.4, walk: 1.0, radius: 0.6, hc: 0.5, dmg: 11, ai: 'pounce', aggro: 14, range: 1.6, windup: 0.45 },
+    wuestenkobra: { name: 'Wüstenkobra', hp: 46, speed: 2.4, walk: 0.9, radius: 0.55, hc: 1.0, dmg: 11, ai: rangedAI('w4gift'), aggro: 16, range: 12, windup: 0.7 },
+    schakal: { name: 'Schakal', hp: 58, speed: 4.8, walk: 1.3, radius: 0.55, hc: 0.75, dmg: 11, ai: 'lunge', aggro: 19, range: 1.6, windup: 0.42 },
+    grabgeist: { name: 'Grabgeist', hp: 44, speed: 2.6, walk: 0.9, radius: 0.45, hc: 1.0, dmg: 11, ai: rangedAI('w4fluch'), aggro: 16, range: 11, windup: 0.75 },
+    grabwaechter: { name: 'Grabwächter', hp: 120, speed: 2.8, walk: 1.0, radius: 0.55, hc: 1.0, dmg: 16, ai: 'chaser', aggro: 14, range: 1.9, windup: 0.6 },
+    sandgolem: { name: 'Sandgolem', hp: 440, speed: 2.5, walk: 0.9, radius: 1.0, hc: 1.4, dmg: 22, ai: golemAI, aggro: 16 },
+    skarabaeus_klein: { name: 'Skarabäus', hp: 18, speed: 4.2, walk: 1.2, radius: 0.4, hc: 0.35, dmg: 6, ai: 'chaser', aggro: 20, range: 1.2, windup: 0.3 },
+    fennek: { name: 'Fennek', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
+    skarabaeus: { name: BOSS, hp: 2100, speed: 3.2, walk: 1.1, radius: 1.8, hc: 1.6, dmg: 24, ai: bossAI, aggro: 26, boss: true },
   });
-  registerProj({ hglut: { r: 0.24, enemy: true } });
+  registerProj({ w4gift: { r: 0.22, g: 9.8, enemy: true }, w4fluch: { r: 0.2, enemy: true } });
+  registerProjLooks({ w4gift: [0x9ad840, 0.8, 2], w4fluch: [0x6af0d8, 0.8, 2] });
   registerLooks({
-    imp: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.45, runSpeed: 1.5 },
-    spitter: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.9 },
-    hound: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.6, runSpeed: 1.7 },
-    brute: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.4 },
-    watcher: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.5, lift: 0.9 },
-    azgor: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 4.9 },
+    mumie: { s: 0.95, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.1 },
+    sandskorpion: { s: 1.05, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.5, runSpeed: 1.5 },
+    wuestenkobra: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.9 },
+    schakal: { s: 0.85, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.4, runSpeed: 1.7 },
+    grabgeist: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.0 },
+    grabwaechter: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.1 },
+    sandgolem: { s: 1.35, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 3.2 },
+    skarabaeus_klein: { s: 0.55, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 0.8, runSpeed: 1.6 },
+    fennek: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.7 },
+    skarabaeus: { s: 2.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 4.8 },
   });
-  registerProjLooks({ hglut: [0xff6a20, 0.9, 3] });
-  // Glutfleck nach einer Eruption: Fontäne, dann eine glühende Scheibe, die verblasst
-  registerFx('l3erupt', (view, ev) => {
-    const { fx, beams } = view.ctx, y = view.L.heightAt(ev.x, ev.z), p = V(ev.x, y + 0.3, ev.z);
-    fx.emit(p, 70, 0xff7a20, { speed: 7, life: 1.0, gravity: 9, spread: 0.45, dir: V(0, 7, 0) }); fx.emit(p, 30, 0xffd070, { speed: 4, life: 0.6, gravity: 6, spread: 0.6, dir: V(0, 5, 0) });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ev.r, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-    disc.position.set(ev.x, y + 0.05, ev.z); disc.renderOrder = 2;
-    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff7a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); gl.scale.setScalar(ev.r * 3.4); gl.position.y = 0.5; disc.add(gl);
-    beams.mesh(disc, ev.d, (o, k) => { const f = 1 - k; o.material.opacity = 0.85 * Math.min(1, f * 1.6); gl.material.opacity = Math.min(1, f * 1.8) * 0.8; o.material.color.setRGB(1, 0.2 + 0.25 * f, 0.05); });
-    sfx('fireball'); if (view.near(p, ev.r + 5)) view.ctx.shake(0.25);
+  // Warnkreis eines Flächenangriffs: sandfarbener Ring am Boden
+  registerFx('f4ring', (view, ev) => {
+    const y = view.L.heightAt(ev.x, ev.z) + 0.08;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(ev.r - 0.2, ev.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ev.r, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0.18, depthWrite: false, fog: false })); ring.add(disc);
+    ring.position.set(ev.x, y, ev.z); ring.renderOrder = 2;
+    view.ctx.beams.mesh(ring, ev.d, (o, k) => { o.material.opacity = 0.5 + 0.4 * Math.sin(k * ev.d * 18) ** 2; disc.material.opacity = 0.1 + 0.25 * k; disc.scale.setScalar(Math.max(0.01, k)); });
   });
-  // Ansage des Feueratems: roter Keil am Boden
-  registerFx('l3wedge', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z) + 0.06;
-    const wedge = new THREE.Mesh(new THREE.CircleGeometry(ev.range, 20, Math.PI / 2 - ev.half, ev.half * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a14, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    wedge.position.set(ev.x, y, ev.z); wedge.rotation.y = ev.a + Math.PI; wedge.renderOrder = 2;
-    view.ctx.beams.mesh(wedge, ev.d + 1.7, (o, k) => { const t = k * (ev.d + 1.7); o.material.opacity = t < ev.d ? 0.16 + 0.22 * Math.sin(t * 22) ** 2 : 0.2 * (1 - (t - ev.d) / 1.7); });
-    sfx('slamWarn');
-  });
-}
-
-// Farbton einer geladenen Kreatur verschieben (alle Kobolde nutzen dasselbe Modell)
-function recolor(key, filter) {
-  const c = creatures[key]; if (!c) return;
-  c.scene.traverse(o => {
-    const map = o.isMesh && o.material.map; if (!map?.image) return;
-    try {
-      const cv = document.createElement('canvas'); cv.width = map.image.width; cv.height = map.image.height; const g = cv.getContext('2d');
-      g.filter = filter; g.drawImage(map.image, 0, 0);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 4;
-      o.material = o.material.clone(); o.material.map = t;
-    } catch (e) { /* ohne Canvas-Filter bleibt die Originalfarbe */ }
+  // Sand bricht aus dem Boden (Ausbruch, Beschwörung)
+  const sandBurst = (view, ev, n, up) => { const { fx } = view.ctx, y = view.L.heightAt(ev.x, ev.z); fx.emit(V(ev.x, y + 0.3, ev.z), n, 0xd8b070, { speed: up, life: 0.9, gravity: 6, spread: 1 }); fx.emit(V(ev.x, y + 0.2, ev.z), Math.round(n / 2), 0xa08050, { speed: up * 0.6, life: 1.4, gravity: 2, spread: 1 }); };
+  registerFx('f4sand', (view, ev) => { sandBurst(view, ev, Math.round(20 + ev.r * 12), 3 + ev.r); sfx('slam'); });
+  registerFx('f4ausbruch', (view, ev) => { sandBurst(view, ev, 90, 7); sfx('explode'); if (view.near(V(ev.x, 0, ev.z), ev.r + 5)) view.ctx.shake(0.5); });
+  // Sand stürzt von der Decke
+  registerFx('f4fall', (view, ev) => { const y = view.L.heightAt(ev.x, ev.z); sandBurst(view, ev, 40, 3); for (let i = 0; i < 24; i++) view.ctx.fx.emit(V(ev.x + (Math.random() - 0.5) * ev.r, y + 6 + Math.random() * 8, ev.z + (Math.random() - 0.5) * ev.r), 1, 0xe0c080, { speed: 0.3, life: 1.0, gravity: 14 }); sfx('slam'); });
+  // Sandwirbel: kreisender Staub an einer Stelle
+  registerFx('f4wirbel', (view, ev) => { const g = new THREE.Group(), y = view.L.heightAt(ev.x, ev.z); g.position.set(ev.x, y, ev.z);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(ev.r, ev.r * 0.5, 3.2, 20, 4, true).translate(0, 1.6, 0), new THREE.MeshBasicMaterial({ color: 0xe0c08a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); g.add(m);
+    view.ctx.beams.mesh(g, ev.d, (o, k) => { m.rotation.y += 0.25; m.material.opacity = 0.35 * Math.min(1, (1 - k) * 4, k * 6); if (Math.random() < 0.6) { const a = Math.random() * 6.283; view.ctx.fx.emit(V(ev.x + Math.cos(a) * ev.r, y + Math.random() * 3, ev.z + Math.sin(a) * ev.r), 1, 0xd8b880, { speed: 1.5, life: 0.6 }); } });
+    sfx('frost'); });
+  // Pfeile schießen aus der Wand quer durch den Gang
+  registerFx('f4pfeil', (view, ev) => {
+    const y = view.L.heightAt(ev.x, ev.z), c = Math.cos(ev.a), s = Math.sin(ev.a);   // lokale x-Achse der Pyramide: (c, -s)
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 4).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3a2a1a })); const h = 0.9 + i * 0.45;
+      view.ctx.beams.mesh(m, 0.35, (o, k) => { const u = (k * 2 - 1) * -ev.s * 2.4; o.position.set(ev.x + c * u, y + h, ev.z - s * u); o.rotation.y = ev.a; }); }
+    sfx('fizzle');
   });
 }
 
-const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher', azgor: 'LavaDragon' };
 export async function load({ loadCreature, loadKit }) {
-  await Promise.all([loadKit("assets/glutkrone.glb"), loadFauna(4), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  await Promise.all([lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'), lib.EL_Kristall ? null : loadKit('assets/erzlicht.glb'),
+    ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  // Platzhalter sandfarben tönen (Farbe × Ton, Texturen bleiben erhalten)
+  for (const [k, c] of Object.entries(TINT)) { const cr = creatures[k]; if (!cr) continue; const col = new THREE.Color(c); cr.scene.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiply(col); } }); }
 }
 
-export function build(scene, Q) {
-  const layout = makeLayout4();
-  layout.script = script3;
-  // Zieltext für die Zauberliste. s = { key, boss }
-  layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe und tritt durch das Portal im Norden der Plattform' : 'Ziel: Besiege Azgoroth auf der großen Plattform';
+export function build(scene, Q, seed) {
+  const layout = makeLayout4(seed);
+  layout.script = script4;
+  layout.keyHint = 'Das Tor der großen Pyramide öffnen die drei Sonnensteine';
+  layout.relicsDone = 0;
+  layout.goal = (s) => s.boss === 'dead' ? (layout.holeOpen ? 'Ziel: Spring in das Loch in der Halle – unten wartet das rote Portal zur Hölle' : 'Ziel: Plündere die Truhe am Thron') : s.boss === 'fight' ? 'Ziel: Besiege Kheret, den Skarabäuskönig' : layout.relicsDone >= layout.relics.length ? 'Ziel: Das Tor ist offen – betritt die große Pyramide im Norden' : `Ziel: Erwecke die Sonnensteine in den Pyramiden (${layout.relicsDone}/${layout.relics.length}) – folge den Lichtzeichen`;
   const world = buildWorld4(layout, scene, Q);
-  addFauna(4, layout, world);   // Feuerfalter, Glutmolche, Basaltkrabben, Aschensegler
+  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'w4relikt' && ev.st === 2) layout.relicsDone = Math.max(layout.relicsDone, ev.n || 0); if (ev.k === 'w4tor') layout.relicsDone = layout.relics.length; if (ev.k === 'w4einsturz') layout.holeOpen = true; onObj0(ev); };
+  const reset0 = world.reset; world.reset = () => { layout.relicsDone = 0; layout.gateCol.off = false; layout.holeOpen = false; reset0(); };
   return { layout, world };
 }

@@ -9,10 +9,11 @@
 // Ereignis { t: 'tp', x, z, y?, yaw? } an einen Spieler setzt ihn um (z. B. zurück an die Kante nach einem Sturz).
 // world:  { group, fog, background, update(dt, t, camPos, fx), reset?(), dispose(), onObj?(ev), setGateOpen?(v) }
 //         dispose() gibt alles frei, was die Welt selbst erzeugt hat (disposeGroup aus assets.js)
-import * as L1 from './level1.js';
-import * as L2 from './level2.js';
-import * as L3 from './level3.js';
-import * as L4 from './level4.js';
+import * as L1 from './level1.js';   // Offenes Grasland
+import * as L2 from './level2.js';   // Das Frostschloss
+import * as L3 from './level3.js';   // Die verlassene Kohlemine
+import * as L4 from './level4.js';   // Die versunkene Wüste (unterirdisch)
+import * as L5 from './level5.js';   // Der Höllenschlund
 
-export const LEVEL_MODS = { 1: L1, 2: L2, 3: L3, 4: L4 };
-for (const id of [1, 2, 3, 4]) LEVEL_MODS[id].register?.();
+export const LEVEL_MODS = { 1: L1, 2: L2, 3: L3, 4: L4, 5: L5 };
+for (const id of [1, 2, 3, 4, 5]) LEVEL_MODS[id].register?.();

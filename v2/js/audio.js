@@ -99,7 +99,7 @@ export function setAmbient(kind) {
   if (!ctx) return;
   for (const n of ambientNodes) { try { n.stop(); } catch (e) {} }
   ambientNodes = [];
-  const notes = { wiese: [98, 146.8, 196], wald: [55, 82.4, 110], moor: [46.2, 69.3, 92.5], berg: [65.4, 98, 130.8], vulkan: [41.2, 61.7, 82.4], mine: [43.7, 65.4, 87.3], lava: [36.7, 55, 73.4], frost: [61.7, 92.5, 138.6], kristall: [55, 82.4, 123.5], himmel: [73.4, 110, 146.8] }[kind] || [55];
+  const notes = { wiese: [98, 146.8, 196], wald: [55, 82.4, 110], moor: [46.2, 69.3, 92.5], berg: [65.4, 98, 130.8], vulkan: [41.2, 61.7, 82.4], mine: [43.7, 65.4, 87.3], lava: [36.7, 55, 73.4], frost: [61.7, 92.5, 138.6], wueste: [49, 73.4, 110], kristall: [55, 82.4, 123.5], himmel: [73.4, 110, 146.8] }[kind] || [55];
   const g = ctx.createGain(); g.gain.value = 0.035; g.connect(amb);
   for (const f of notes) {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
@@ -110,8 +110,8 @@ export function setAmbient(kind) {
     ambientNodes.push(o, lfo);
   }
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'berg' ? 900 : kind === 'frost' ? 1150 : kind === 'vulkan' ? 300 : 500;
-  const ng = ctx.createGain(); ng.gain.value = kind === 'berg' ? 0.07 : kind === 'frost' ? 0.085 : 0.04;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'berg' ? 900 : kind === 'frost' ? 1150 : kind === 'wueste' ? 700 : kind === 'vulkan' ? 300 : 500;
+  const ng = ctx.createGain(); ng.gain.value = kind === 'berg' ? 0.07 : kind === 'frost' ? 0.085 : kind === 'wueste' ? 0.06 : 0.04;
   s.connect(f).connect(ng).connect(amb); s.start();
   ambientNodes.push(s);
 }

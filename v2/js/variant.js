@@ -1,11 +1,13 @@
 // Kartenvarianten: Zu Beginn eines Runs entscheidet der Seed, in welcher Stimmung eine Ebene erscheint (für alle Spieler gleich).
-// Testschalter: ?var=nacht (bzw. tag, herbst, gewitter, lava, zerfall, nebel, standard, frosttag, polarnacht, schneesturm, finsternis)
+// Testschalter: ?var=nacht (bzw. tag, herbst, gewitter, frosttag, polarnacht, schneesturm, finsternis, lava, zerfall, nebel, standard,
+// sonnengrotte, sternenhoehle, sandsturm, glutsand)
 import { makeRng } from './rng.js';
 
 export const VARIANTS = {
   1: [{ id: 'tag', name: 'Sommertag' }, { id: 'nacht', name: 'Mondnacht' }, { id: 'herbst', name: 'Herbstabend' }, { id: 'gewitter', name: 'Gewitter' }],
-  2: [{ id: 'standard', name: 'Alte Förderstrecke' }, { id: 'lava', name: 'Glutschacht' }, { id: 'zerfall', name: 'Verfallene Stollen' }, { id: 'nebel', name: 'Nebelgrube' }],
-  3: [{ id: 'frosttag', name: 'Frosttag' }, { id: 'polarnacht', name: 'Polarnacht' }, { id: 'schneesturm', name: 'Schneesturm' }, { id: 'finsternis', name: 'Sonnenfinsternis' }],
+  2: [{ id: 'frosttag', name: 'Frosttag' }, { id: 'polarnacht', name: 'Polarnacht' }, { id: 'schneesturm', name: 'Schneesturm' }, { id: 'finsternis', name: 'Sonnenfinsternis' }],
+  3: [{ id: 'standard', name: 'Alte Förderstrecke' }, { id: 'lava', name: 'Glutschacht' }, { id: 'zerfall', name: 'Verfallene Stollen' }, { id: 'nebel', name: 'Nebelgrube' }],
+  4: [{ id: 'sonnengrotte', name: 'Sonnengrotte' }, { id: 'sternenhoehle', name: 'Sternenhöhle' }, { id: 'sandsturm', name: 'Sandsturm' }, { id: 'glutsand', name: 'Glutsand' }],
 };
 const force = (() => { try { return new URLSearchParams(location.search).get('var'); } catch (e) { return null; } })();
 

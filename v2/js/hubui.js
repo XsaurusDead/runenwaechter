@@ -35,7 +35,7 @@ export function makeStations(hub, ctx) {
     LEVELS.forEach((l, i) => {
       const open = levelUnlocked(l), best = profile.best[l.id + ':' + S.diff];
       const sub = !l.built ? 'folgt in der nächsten Bauphase' : !open ? 'gesperrt' : best ? `Bestzeit ${fmtTime(best)} · ${l.sub}` : l.sub;
-      ui.button(36, 150 + i * 82, 500, 74, `${l.id}  ${l.name}`, () => { S.level = i; hub.setLevel(i); tick(); if (!l.built) say('globus', `${l.name} wird in der nächsten Bauphase gebaut.`); else if (!open) say('globus', 'Gesperrt. ' + needText(l.need)); else S.msg.globus = null; }, { sel: S.level === i, off: false, align: 'left', lock: !open || !l.built, sub, color: open && l.built ? '#ffffff' : '#9a90a8' });
+      ui.button(36, 148 + i * 66, 500, 60, `${l.id}  ${l.name}`, () => { S.level = i; hub.setLevel(i); tick(); if (!l.built) say('globus', `${l.name} wird in der nächsten Bauphase gebaut.`); else if (!open) say('globus', 'Gesperrt. ' + needText(l.need)); else S.msg.globus = null; }, { sel: S.level === i, off: false, align: 'left', lock: !open || !l.built, sub, color: open && l.built ? '#ffffff' : '#9a90a8', size: 25 });
     });
     DIFFS.forEach((d, i) => ui.button(556, 150 + i * 78, 432, 68, d.name, () => { S.diff = i; profile.diff = i; saveProfile(); tick(); }, { sel: S.diff === i, align: 'left', color: hex(d.color), sub: `Münzen ×${String(d.coins).replace('.', ',')} · Beute: ${d.lootText}`, size: 27 }));
     const d = DIFFS[S.diff], l = LEVELS[S.level], can = l.built && levelUnlocked(l);

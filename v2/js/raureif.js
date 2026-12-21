@@ -49,7 +49,7 @@ export const FROST_FX = {
 export const FROST_FX_IDS = ['wolfsbiss', 'frostgeheul', 'eisklinge', 'geisterhauch', 'frostfunke', 'eisstachel', 'riesenstampf', 'eisbrocken',
   'kolosshieb', 'eisdornen', 'kristallsalve', 'frostatem', 'eissturm', 'zapfenregen', 'bannkreis', 'phasensturm', 'sprungschlag'];
 
-// Lädt die Kreaturen, das Kit und die Effekte. Aufruf im load() von level3.js:
+// Lädt die Kreaturen, das Kit und die Effekte. Aufruf im load() von level2.js:
 //   await loadFrost({ loadCreature, loadKit }, preloadRunes);
 export async function loadFrost({ loadCreature, loadKit }, preloadRunes) {
   await Promise.all([

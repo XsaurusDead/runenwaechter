@@ -1,13 +1,13 @@
 // Musik: je Zustand eine Liste von Stücken (Menü, Schloss, Ebenen, Bosse, Pause, Ende) mit weichem Überblenden.
 // Die Dateien liegen in assets/music/<datei>.ogg. Hat ein Zustand mehrere Stücke, laufen sie nacheinander in gemischter
 // Reihenfolge; ein einzelnes Stück läuft in Schleife. Ein ausgeblendeter Zustand merkt sich Stück und Stelle, damit er nach
-// Pause oder Bosskampf dort weiterläuft. Bosse der Ebenen 1 und 2 teilen sich drei Stücke: bei jedem Kampf wird neu gelost.
-// Ebene 3 (Frostschloss) und Ebene 4 (Höllenschlund) haben eigene Stücke.
+// Pause oder Bosskampf dort weiterläuft. Bosse von Grasland (1) und Mine (3) teilen sich drei Stücke: bei jedem Kampf wird
+// neu gelost. Frostschloss (2), versunkene Wüste (4) und Höllenschlund (5) haben eigene Stücke.
 const BOSS = ['boss_1', 'boss_2', 'boss_3'];
 export const LISTS = {
   menu: ['menu_1', 'menu_2'], hub: ['hub_1', 'hub_2'],
-  stage1: ['stage1_1', 'stage1_2', 'stage1_3'], stage2: ['stage2_1', 'stage2_2', 'stage2_3'], stage3: ['frost_1', 'frost_2'], stage4: ['stage3'],
-  boss1: BOSS, boss2: BOSS, boss3: ['frostboss'], boss4: ['endboss_1', 'endboss_2', 'endboss_3'], pause: ['pause'], ende: ['ende'],
+  stage1: ['stage1_1', 'stage1_2', 'stage1_3'], stage2: ['frost_1', 'frost_2'], stage3: ['stage2_1', 'stage2_2', 'stage2_3'], stage4: ['wueste_1', 'wueste_2'], stage5: ['stage3'],
+  boss1: BOSS, boss2: ['frostboss'], boss3: BOSS, boss4: ['wuestenboss'], boss5: ['endboss_1', 'endboss_2', 'endboss_3'], pause: ['pause'], ende: ['ende'],
 };
 // Titel und Urheber der Stücke (für die Anzeige im Einstellungsmenü und die Quellenangabe)
 export const CREDITS = {
@@ -16,7 +16,7 @@ export const CREDITS = {
   stage2_1: ['Area 16', 'Project Ex'], stage2_2: ['Arbiters Trial', 'Pufino'], stage2_3: ['Arrival', 'Aylex'],
   boss_1: ['Roar', 'Zambolino'], boss_2: ['Back To Life', 'Aylex'], boss_3: ['Adrenaline Drive', 'Aylex'],
   endboss_1: ['Metal Is Trash', 'Pufino'], endboss_2: ['Iron Pulse', 'Nebulite'], endboss_3: ['Machine Head', 'Zambolino'],
-  stage3: ['Der Höllenschlund', 'Runenwächter (eigenes Stück)'], frost_1: ['Gletschertal', 'Runenwächter (eigenes Stück)'], frost_2: ['Polarlicht', 'Runenwächter (eigenes Stück)'], frostboss: ['Hrimgar', 'Runenwächter (eigenes Stück)'], pause: ['Atempause', 'Runenwächter (eigenes Stück)'], ende: ['Heimkehr', 'Runenwächter (eigenes Stück)'],
+  stage3: ['Der Höllenschlund', 'Runenwächter (eigenes Stück)'], frost_1: ['Gletschertal', 'Runenwächter (eigenes Stück)'], frost_2: ['Polarlicht', 'Runenwächter (eigenes Stück)'], frostboss: ['Hrimgar', 'Runenwächter (eigenes Stück)'], wueste_1: ['Sandmeer', 'Runenwächter (eigenes Stück)'], wueste_2: ['Grabkammer', 'Runenwächter (eigenes Stück)'], wuestenboss: ['Der Skarabäuskönig', 'Runenwächter (eigenes Stück)'], pause: ['Atempause', 'Runenwächter (eigenes Stück)'], ende: ['Heimkehr', 'Runenwächter (eigenes Stück)'],
 };
 export const TRACKS = Object.keys(LISTS);
 const players = {}; let current = null, wanted = null, unlocked = false, master = 0.55, timer = null;

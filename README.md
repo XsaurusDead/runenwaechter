@@ -1,7 +1,7 @@
 # Runenwächter 2
 
 Ein Zauber-Abenteuer in VR für die **Meta Quest** (WebXR), allein oder online mit bis zu 4 Spielern; im Browser geht es auch mit Maus und Tastatur.
-Ihr zeichnet Runen in die Luft, wirkt damit Zauber und kämpft euch vom Magierschloss aus durch vier Ebenen: das Windhain-Grasland, die Erzlicht-Kohlemine, das Frostschloss im Gletschertal und den Höllenschlund mit dem Endboss.
+Ihr zeichnet Runen in die Luft, wirkt damit Zauber und kämpft euch vom Magierschloss aus durch fünf Ebenen: das Windhain-Grasland, das Frostschloss im Gletschertal, die Erzlicht-Kohlemine, die versunkene Wüste tief unter der Erde und den Höllenschlund mit dem Endboss.
 
 **Spielen:** https://xsaurusdead.github.io/runenwaechter/ (leitet auf `/v2/` weiter)
 
@@ -11,7 +11,7 @@ Konzept und Entwicklungsverlauf in [docs/DESIGN.md](docs/DESIGN.md), Asset-Quell
 
 - **Magierschloss** als Startpunkt: Weltenglobus (Ebene und Schwierigkeit wählen), Zauberladen, Skin-Laden, eigenes Zimmer, Trophäenwand, Spiegel und Stabständer.
 - **10 Magier** mit je 6 Skins, Zauberstäbe, Anhänger und Leuchtspuren, **30 findbare Zauber** und Erfolge mit Belohnungen.
-- **Vier Ebenen** mit Bossen und Nebel nach 15 Minuten. Grasland, Mine und Frostschloss werden bei jedem Run neu gewürfelt, mit je vier Stimmungen (Grasland: Sommertag, Mondnacht, Herbstabend, Gewitter; Mine: Alte Förderstrecke, Glutschacht, Verfallene Stollen, Nebelgrube; Frostschloss: Frosttag, Polarnacht, Schneesturm, Sonnenfinsternis). Im Frostschloss brecht ihr drei Frostsiegel, bevor ihr im Schlosshof gegen Hrimgar, den Frostkoloss, kämpft.
+- **Fünf Ebenen** mit Bossen und Nebel nach 15 Minuten, verbunden zu einer Reise: durch das Portaltor des Graslands ins Frostschloss, durch einen alten Mineneingang am Schlossberg in die Kohlemine, durch einen rot glühenden Durchgang in die versunkene Wüste und durch den einstürzenden Boden der großen Pyramide in den Höllenschlund. Grasland, Frostschloss, Mine und Wüste werden bei jedem Run neu gewürfelt, mit je vier Stimmungen (Grasland: Sommertag, Mondnacht, Herbstabend, Gewitter; Frostschloss: Frosttag, Polarnacht, Schneesturm, Sonnenfinsternis; Mine: Alte Förderstrecke, Glutschacht, Verfallene Stollen, Nebelgrube; Wüste: Sonnengrotte, Sternenhöhle, Sandsturm, Glutsand). Im Frostschloss brecht ihr drei Frostsiegel, bevor ihr gegen Hrimgar, den Frostkoloss, kämpft; in der Wüste erweckt ihr drei Sonnensteine in den Pyramiden, um in der großen Pyramide Kheret, den Skarabäuskönig, zu stellen.
 - **Drei Spielstände:** Nach dem Namen wählst du im Hauptmenü einen von drei Speicherplätzen, zum Beispiel einen für dich allein und einen für die Runden mit Freunden. Plätze lassen sich umbenennen und einzeln löschen.
 - Musik für Menü, Schloss, jede Ebene und jeden Boss, Sprachchat in der Nähe, Holo-Karte mit den Truhen, Einstellungsmenü im Spiel.
 

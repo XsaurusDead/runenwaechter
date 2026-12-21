@@ -54,7 +54,7 @@ kostenlose Nutzung an eine Namensnennung (Urheber, Titel, Link) gebunden und fü
 Die Nennung steht in dieser Tabelle und im Einstellungsmenü des Spiels (Reiter „Ton“). Vor einer kommerziellen
 Veröffentlichung sollten die Lizenzen je Stück geprüft werden.
 
-**Selbst erzeugt:** `stage3` (Höllenschlund, Ebene 4), `frost_1` „Gletschertal“ und `frost_2` „Polarlicht“ (Frostschloss, Ebene 3), `frostboss` „Hrimgar“ (Boss Ebene 3), `pause` und `ende` sind per Skript komponiert und gerendert (`tools/music/synth.py`
+**Selbst erzeugt:** `stage3` (Höllenschlund, Ebene 5), `frost_1` „Gletschertal“ und `frost_2` „Polarlicht“ (Frostschloss, Ebene 2), `frostboss` „Hrimgar“ (Boss Ebene 2), `wueste_1`, `wueste_2`, `wuestenboss` (versunkene Wüste, Ebene 4), `pause` und `ende` sind per Skript komponiert und gerendert (`tools/music/synth.py`
 mit den Klangerzeugern, `tools/music/compose.py` mit den Stücken; keine fremden Aufnahmen). Das Skript kann auch
 Stücke für Menü, Schloss, Ebene 1 und 2 und die Bosse erzeugen; sie werden derzeit nicht verwendet.
 
@@ -69,7 +69,7 @@ Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, 
 sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nutzen die Stein-, Putz- und
 Holztexturen der Quaternius-Pakete.
 
-**Frostschloss (Ebene 3) – Frost-Paket „Raureif“, vom Projektinhaber bereitgestellt** (eigene Modelle, prozedural erzeugt;
+**Frostschloss (Ebene 2) – Frost-Paket „Raureif“, vom Projektinhaber bereitgestellt** (eigene Modelle, prozedural erzeugt;
 Generatoren im Paket unter `raureif/Quelle`): `v2/assets/raureif.glb` (100 Bausteine in fünf Gruppen: Frostschloss –
 Ringmauer, Mauer- und Spitztürme, Torbau, Bergfried, Prunktreppe, Geländer, Pfeiler, Kandelaber, Thron, Säulen, Banner,
 Rosette, Wappen, Statue, Brunnen, Bodenmosaik, Siegel, Portal, Eisbrücke; Eis und Gletscher; Frostwald; Lager und Spuren;
@@ -91,6 +91,13 @@ neue Modelle für Reh, Hirsch, Fuchs und Frosch (`v2/assets/creatures/deer|stag|
 Kulissentiere – Grasland: Marienkäfer, Wiesenbläuling, Hofschwalbe, Glühwürmchen; Mine: Grubenmaus, Kupferratte,
 Geodenschnecke, Laternenassel; Höllenschlund: Feuerfalter, Glutmolch, Basaltkrabbe, Aschensegler (`v2/assets/creatures/`).
 Verhalten im Spiel: `v2/js/fauna.js`.
+
+**Versunkene Wüste (Ebene 4) – vorerst Platzhalter:** Pyramiden (mit Eingang, Gang und Halle), Statuen, Sarkophage,
+Obelisken, Säulen, Sphinx, Palmen, Zelte, Höhlendecke mit Tropfsteinen und Felssäulen entstehen im Code
+(`v2/js/world4.js`, Sandstein aus der Mauertextur des Dorf-Pakets); Feuerschalen, Fackeln, Altäre, Thron, Knochen und
+Kristalle kommen aus Glutkrone und Erzlicht, Gegner und Boss sind umgefärbte Modelle anderer Ebenen. Ein eigenes
+Wüsten-Paket des Projektinhabers soll sie ersetzen. Musik: `wueste_1` „Sandmeer“, `wueste_2` „Grabkammer“,
+`wuestenboss` „Der Skarabäuskönig“ (selbst erzeugt, `tools/music/compose.py`).
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,

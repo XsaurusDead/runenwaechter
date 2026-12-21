@@ -1,4 +1,4 @@
-// Waldpfoten: friedliche Kulissentiere für Grasland (Ebene 1), Mine (Ebene 2) und Höllenschlund (Ebene 4). Nur Darstellung –
+// Waldpfoten: friedliche Kulissentiere für Grasland (Ebene 1), Mine (Ebene 3) und Höllenschlund (Ebene 5). Nur Darstellung –
 // jeder Spieler sieht sie bei sich, die Simulation kennt sie nicht. Sie laufen, flattern, gleiten und rasten um einen festen Platz,
 // weichen dem Spieler aus und spielen ihren Besiegt-Clip, wenn neben ihnen etwas explodiert (später kommen sie wieder).
 // Modelle und Animationen (Idle, Walk/Fly, Death): Paket „Waldpfoten“ des Projektinhabers. Plätze würfelt der Seed der Karte.
@@ -9,8 +9,8 @@ import { GLOW } from './fx.js';
 
 export const FAUNA = {
   1: ['ladybug', 'blue_wing', 'sky_swallow', 'glowfly'],
-  2: ['mine_mouse', 'pit_rat', 'geode_snail', 'lamp_louse'],
-  4: ['fire_wing', 'ember_newt', 'cinder_crab', 'ash_kite'],
+  3: ['mine_mouse', 'pit_rat', 'geode_snail', 'lamp_louse'],
+  5: ['fire_wing', 'ember_newt', 'cinder_crab', 'ash_kite'],
 };
 export const loadFauna = (level) => Promise.all((FAUNA[level] || []).map(id => creatures[id] ? null : loadCreature(id, `assets/creatures/${id}.glb`)));
 
@@ -108,7 +108,7 @@ export function addFauna(level, L, world) {
     if (!night) for (const p of [L.hamlet, L.farm, L.hamlet, L.farm].filter(Boolean)) add('sky_swallow', p.x + (rnd() - 0.5) * 6, p.z + (rnd() - 0.5) * 6, () => true, storm ? { r: 9 } : {});
     if ((night || dusk) && L.pond) for (let i = 0; i < (night ? 14 : 7); i++) { const a = rnd() * 6.283, d = L.pond.r + 0.5 + rnd() * 2.5; add('glowfly', L.pond.x + Math.cos(a) * d, L.pond.z + Math.sin(a) * d, () => true); }
     if (night) for (let i = 0; i < 8 && fl.length; i++) { const f = pickOf(fl); add('glowfly', f.x, f.z, () => true); }
-  } else if (level === 2) {
+  } else if (level === 3) {
     const ok = (x, z) => L.walkAt(x, z) && !(L.pitAt && L.pitAt(x, z));
     const props = (L.props || []).filter(p => /Crate|Barrel|Holzstapel|Kohle|Lore|Kiste|Seil/i.test(p.n));
     for (let i = 0; i < 6; i++) { const p = props.length ? pickOf(props) : pickOf(L.nodes); const a = rnd() * 6.283, x = p.x + Math.cos(a) * 1.0, z = p.z + Math.sin(a) * 1.0; if (ok(x, z)) add('mine_mouse', x, z, ok); }
@@ -118,7 +118,7 @@ export function addFauna(level, L, world) {
     for (const q of (L.seams || []).slice(0, 12)) { if (rnd() < 0.45) continue; const off = (q.w ? q.w / 2 : 0.8) - 0.35, x = q.x + (q.horiz ? 0 : q.side * off), z = q.z + (q.horiz ? q.side * off : 0); if (ok(x, z)) add('geode_snail', x, z, ok, { line: q.horiz ? [1, 0] : [0, 1], r: 0.6 }); }
     // Laternenasseln in kurzen Reihen an den Pfosten der Türstöcke
     for (let i = 0, n = 0; i < 40 && n < 3; i++) { const f = pickOf(L.frames || []); if (!f) break; const sd = rnd() < 0.5 ? -1 : 1, px = f.x + Math.cos(f.rot) * (f.w / 2 - 0.3) * sd, pz = f.z - Math.sin(f.rot) * (f.w / 2 - 0.3) * sd; if (!ok(px, pz)) continue; const lx = Math.sin(f.rot), lz = Math.cos(f.rot); for (let j = 0; j < 3; j++) add('lamp_louse', px + lx * (j - 1) * 0.18, pz + lz * (j - 1) * 0.18, ok, { line: [lx, lz], r: 0.7 }); n++; }
-  } else if (level === 4) {
+  } else if (level === 5) {
     const ok = (x, z) => L.walk(x, z, -0.3);
     for (const p of (L.pools || []).slice(0, 6)) add('fire_wing', p.x, p.z, () => true, { r: Math.max(1.4, p.r * 0.8) });
     for (const p of (L.pools || [])) { if (rnd() < 0.3) continue; const a = rnd() * 6.283, x = p.x + Math.cos(a) * (p.r + 0.7), z = p.z + Math.sin(a) * (p.r + 0.7); if (ok(x, z)) add('ember_newt', x, z, ok); }

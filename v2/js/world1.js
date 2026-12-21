@@ -230,7 +230,18 @@ export function buildWorld1(source, scene, Q = 1) {
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };
   const gate = instantiate('DoorsGothicArchCovered'); gate.scale.setScalar(1.55); { const [x, y, z] = gp(0, -0.25); gate.position.set(x, y, z); gate.rotation.y = G.rot; } group.add(gate);
   const lock = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffc040, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); lock.scale.setScalar(1.1); { const [x, y, z] = gp(0, 0.15); lock.position.set(x, y + 1.9, z); } group.add(lock);
-  const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.4), new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
+  // Hinter dem Tor: das Portal zum Frostschloss (wirbelndes Eis, Raureif an den Rändern)
+  const portalU = { t: { value: 0 }, open: { value: 0 } };
+  const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.4), new THREE.ShaderMaterial({ uniforms: portalU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float t; uniform float open; varying vec2 vU;
+      void main(){ vec2 p = (vU - vec2(0.5, 0.42)) * vec2(1.0, 1.35); float d = length(p), a = atan(p.y, p.x);
+        float arch = smoothstep(0.02, 0.0, vU.y < 0.62 ? max(abs(vU.x - 0.5) - 0.46, 0.0) : length((vU - vec2(0.5, 0.62)) * vec2(1.0, 1.55)) - 0.46);
+        float sw = sin(a * 3.0 + d * 14.0 - t * 2.6) * 0.5 + 0.5, fl = fract(sin(dot(floor(vU * vec2(36.0, 48.0) + vec2(0.0, -t * 2.0)), vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 c = mix(vec3(0.12, 0.42, 0.85), vec3(0.78, 0.96, 1.0), sw * (1.0 - d)) + step(0.985, fl) * 0.8;
+        float rim = smoothstep(0.32, 0.46, max(abs(vU.x - 0.5), 0.0)); c += vec3(0.85, 0.95, 1.0) * rim * 0.5;
+        gl_FragColor = vec4(c * open, arch * open * 0.92); }` }));
+  { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6, L.fire.z); group.add(fireLight);
   { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
   // Rauchsäule über dem Lager: weithin sichtbarer Wegweiser zum Waldriesen
@@ -295,7 +306,7 @@ export function buildWorld1(source, scene, Q = 1) {
       birdMesh.instanceMatrix.needsUpdate = true;
       // Tor
       gateOpen += (gateTarget - gateOpen) * Math.min(1, dt * 1.2);
-      gate.position.y = gateY - gateOpen * 5.2; lock.material.opacity = (1 - gateOpen) * (0.7 + Math.sin(t * 3) * 0.3); portal.material.opacity = gateOpen * (0.45 + Math.sin(t * 2.3) * 0.1);
+      gate.position.y = gateY - gateOpen * 5.2; lock.material.opacity = (1 - gateOpen) * (0.7 + Math.sin(t * 3) * 0.3); portalU.open.value = gateOpen; portalU.t.value = t; if (fx && gateOpen > 0.5 && Math.random() < dt * 14) { const [qx, qz] = G.toW((Math.random() - 0.5) * 2.8, -0.8); fx.emit(tmp.set(qx, H(G.x, G.z) + 0.4 + Math.random() * 3.6, qz), 1, 0xd8f4ff, { speed: 0.6, life: 1.6, gravity: 0.4, jitter: 0.3 }); }
       // Lagerfeuer nur in der Nähe, die Rauchsäule immer
       const fd = Math.hypot(camPos.x - L.fire.x, camPos.z - L.fire.z);
       fireLight.intensity = fd < 60 ? 26 + Math.sin(t * 11) * 4 + Math.sin(t * 23) * 3 : 0;

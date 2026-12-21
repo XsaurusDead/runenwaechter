@@ -813,3 +813,33 @@ Stollenrand, Geodenschnecken kriechen an den Erzadern, Laternenasseln laufen in 
 kreisen Feuerfalter über den Lavabecken, Glutmolche rasten an ihrem Rand, Basaltkrabben laufen seitwärts über Inseln und
 um die Basaltsäulen, Aschensegler kreisen hoch über der Plattform. Wer zu nahe kommt, vor dem fliehen die Läufer; explodiert
 etwas neben ihnen, spielen sie ihren Besiegt-Clip (Flieger stürzen) und kommen später wieder. Plätze würfelt der Seed.
+
+## 12. Neue Reihenfolge und die versunkene Wüste (Ebene 4)
+
+**Reihenfolge:** 1 Offenes Grasland → 2 Das Frostschloss → 3 Die verlassene Kohlemine → 4 Die versunkene Wüste →
+5 Der Höllenschlund (Endboss). Die Ebenen hängen als Reise zusammen: Hinter dem Portaltor des Graslands wirbelt ein
+Eisportal (im Frostschloss steht man vor dem Raureif-Portal), am Fuß des Schlossbergs liegt ein alter, mit Brettern und Eis
+verschlossener Mineneingang – er bricht auf, wenn Hrimgar fällt, und führt in die Mine. Nach dem Grubenwächter lodert in der
+Wächterhalle ein rot-orange glühender Durchgang auf (in der Wüste kommt man durch denselben roten Bogen an). In der großen
+Pyramide bricht nach dem Boss der Boden ein: Wer hineinspringt, fällt durch das rote Portal in den Höllenschlund.
+Freischaltung: Ebene 2 nach dem Grasland, 3 nach dem Frostschloss, 4 nach der Mine, 5 nach der Wüste. Neuer Erfolg
+„Grabräuber“ (Ebene 4), Marathon über alle 5 Ebenen, Trankverächter gilt für Ebene 5. Alte Spielstände ziehen beim Laden um
+(Siege, Bestzeiten, Marken ohne Schaden und „ohne Heiltrank“: Mine 2 → 3, Frostschloss 3 → 2, Höllenschlund 4 → 5).
+
+**Die versunkene Wüste (`layout4.js`, `world4.js`, `level4.js`, `mood4.js`):** Eine riesige Höhle tief unter der Erde
+(Radius wie die anderen Ebenen, Decke 30–62 m hoch, gewaltige Felssäulen und Tropfsteine), darin ein Meer aus Sand mit
+Dünen, Windrippeln und Treibsand. Im Norden steht die große Pyramide (60 m breit, 40 m hoch), im Tal sechs kleinere, alle
+begehbar: Torbau, Gang durch die Schräge, eine Halle mit Säulen, Fackeln, Sarkophagen. Drei davon bergen einen Sonnenstein auf
+einem Altar – wer ihn berührt, weckt die Wächter; bleibt man dabei, lädt er sich auf und schickt einen Lichtstrahl durch die
+Spitze. Andere Pyramiden halten Schätze oder eine Grabkammer mit Zwischenwand. Dazu fünf von sieben Orten: Karawanen-Rast
+(Feuer heilt), Obeliskenkreis, Säulenhalle eines Tempels, Gerippe im Sand, Kristallgrotte, Treibsandfeld, Sphinx. Die Oase
+heilt. Gefahren: Treibsand (bremst, zieht hinab), Pfeilfallen im Gang der großen Pyramide, Hinterhalte aus dem Sand,
+Schakalrudel. Gegner (vorerst umgefärbte Modelle): Mumie, Sandskorpion, Wüstenkobra (Giftspucke im Bogen), Schakal,
+Grabgeist, Grabwächter, Sandgolem (Elite am dritten Sonnenstein), Skarabäen; Fenneks als Tiere.
+**Boss Kheret, der Skarabäuskönig:** Scherenhieb, gräbt sich ein und bricht unter einem Spieler hervor, Giftsalve,
+Sandwirbel um die Spieler, Skarabäenschwarm; ab zwei Dritteln stürzt Sand von der Decke, ab einem Drittel steigen Mumien
+aus den Sarkophagen. **Vier Stimmungen:** Sonnengrotte (ein Sonnenkristall in der Decke taucht alles in warmes Licht),
+Sternenhöhle (Glühwürmchen an der Decke wie ein Sternenhimmel, Fackeln), Sandsturm (Sandböen, kaum Sicht), Glutsand
+(glühende Lavaadern in der Decke, aufsteigende Glut). Musik: Sandmeer, Grabkammer, Der Skarabäuskönig.
+**Platzhalter:** Die Bauten entstehen im Code; ein eigenes Wüsten-Paket ersetzt sie später. Die Karte lässt dafür bewusst
+viel Platz (große Abstände, hohe Decke, große Pyramiden).

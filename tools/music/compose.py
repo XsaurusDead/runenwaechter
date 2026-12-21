@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Die Musik von Runenwächter 2: dreizehn Stücke, komplett per Skript komponiert und gerendert (keine fremden Aufnahmen).
+# Die Musik von Runenwächter 2: sechzehn Stücke, komplett per Skript komponiert und gerendert (keine fremden Aufnahmen).
 # Aufruf:  python3 compose.py [stück ...] [--out ../../v2/assets/music] [--wav /tmp/ordner]
 # Ohne Namen entstehen alle Stücke. Braucht numpy und ffmpeg (libvorbis). Gleicher Aufruf = gleiche Dateien.
 import sys, os, subprocess, numpy as np
@@ -482,7 +482,78 @@ def frostboss():
     for i in range(6): S.add('bell', 16 + i * 32, K.tubular(49, 0.7))
     return S
 
-SONGS = {f.__name__: f for f in (menu, hub, stage1, stage2, stage3, boss1, boss2, boss3, pause, ende, frost_1, frost_2, frostboss)}
+# ================================================================ Ebene 4: Sandmeer – Oud-Zupfen, Rohrblatt, Rahmentrommel über einem Bordun (E, Hidschas-Färbung)
+def wueste_1():
+    S = Song('wueste_1', 92, 4, 40, seed=211, t60=2.6, damp=6500, target=-17.0); K = S.kit
+    S.track('oud', -22, 0.35, -0.2); S.track('reed', -19.5, 0.42, 0.15); S.track('drone', -27, 0.5); S.track('pad', -25, 0.55); S.track('drum', -22.5, 0.22); S.track('shk', -29, 0.2, 0.3)
+    S.track('viol', -22, 0.45, -0.1); S.track('fx', -29, 0.5)
+    Ac = chords("E:4 | F:4 | E:4 | Dm:4 | E:4 | F:4 | G:2 F:2 | E:4"); Bc = chords("Am:4 | G:4 | F:4 | E:4 | Am:4 | Dm:4 | F:2 G:2 | E:4")
+    Ic = chords("E:4 | E:4 | F:4 | E:4")
+    sect = [(0, Ic), (16, Ac), (48, Ac), (80, Bc), (112, Ac), (144, Ic)]
+    allc = [(b + s, d, c) for s, ch in sect for b, d, c in ch]
+    vol = lambda b: 0.7 if b < 16 else 1.0 if b < 144 else 0.85 - 0.35 * (b - 144) / 16
+    S.add_loop('drone', lambda n: np.stack([K.rumble(n / SR, 0.25, hi=220), K.rumble(n / SR, 0.25, hi=220)]))
+    sus(S, 'drone', [(b, 16, 40) for b in range(0, 160, 16)], K.drone, 0.55)
+    hit(S, 'oud', arp(allc, [0, 1, 2, 1, 0, 2, 1, 2], 0.5, 52), K.pluck, 0.5, damp=True, decay=0.7, dyn=vol)
+    pad(S, 'pad', allc, K.strings, 57, 3, 0.45, attack=1.0, release=1.4, bright=0.5)
+    A = "E5:1 F5:1 G#5:2 | A5:2 G#5:1 F5:1 | E5:3 r:1 | D5:1 E5:1 F5:2 | G#5:2 A5:1 B5:1 | C6:2 B5:1 A5:1 | G#5:1 A5:1 F5:2 | E5:4"
+    B = "A5:2 C6:2 | B5:1 A5:1 G5:2 | F5:2 A5:2 | G#5:3 r:1 | A5:1 B5:1 C6:2 | D6:2 C6:1 A5:1 | F5:2 G5:2 | G#5:4"
+    sus(S, 'reed', at(mel(A, 4), 16), K.reed, 0.75); sus(S, 'reed', at(mel(A, 4), 48), K.reed, 0.7); sus(S, 'viol', at(tr(mel(A, 4), -12), 48), K.strings, 0.55, attack=0.15, release=0.5)
+    sus(S, 'viol', at(mel(B, 4), 80), K.strings, 0.75, attack=0.12, release=0.5); sus(S, 'reed', at(mel(B, 4), 80), K.reed, 0.5)
+    sus(S, 'reed', at(mel(A, 4), 112), K.reed, 0.8)
+    tab = {'d': lambda v: K.frame(v), 't': lambda v: K.frame(v, tip=True)}
+    drums(S, 'drum', 16, 32, [(0, 1.0, 'd'), (1.5, 0.55, 't'), (2, 0.8, 'd'), (3, 0.6, 't'), (3.5, 0.45, 't')], tab, vel=0.8)
+    for b in range(16, 144, 1): S.add('shk', b + 0.5, K.shaker(0.35), human=0.004)
+    for b in (16, 80, 144): S.add('fx', b - 4, K.swell(S.sec(4), 0.55, lo=3000))
+    return S
+
+# ================================================================ Ebene 4: Grabkammer – Stille unter dem Sand, Chor, tiefe Streicher, Tropfen, Gong (a-Moll)
+def wueste_2():
+    S = Song('wueste_2', 64, 4, 32, seed=223, t60=4.2, damp=5200, target=-18.5); K = S.kit
+    S.track('pad', -23.5, 0.6); S.track('choir', -25.5, 0.65); S.track('cello', -21, 0.45, 0.15); S.track('drip', -27, 0.7, -0.3); S.track('gong', -26, 0.6); S.track('oud', -24, 0.4, -0.2); S.track('fx', -29, 0.5)
+    ch = chords("Am:8 Bb:8 Am:8 E7:8 Dm:8 Bb:8 Am:8 E7:8")
+    allc = ch + [(b + 64, d, c) for b, d, c in ch]
+    pad(S, 'pad', allc, K.strings, 57, 4, 0.55, attack=2.0, release=2.6, bright=0.45)
+    sus(S, 'pad', roots(allc, 33, [(0, 8, 0)]), K.strings, 0.5, attack=1.4, release=2.0, bright=0.3)
+    pad(S, 'choir', allc, K.choir, 55, 3, 0.5, vowel='oo', attack=2.0, release=2.6)
+    sus(S, 'cello', at(mel("A3:4 | C4:2 B3:2 | Bb3:4 | A3:4 | E4:4 | D4:2 C4:2 | B3:4 | G#3:4 | A3:4 | F4:2 E4:2 | D4:4 | Bb3:4 | A3:4 | C4:2 B3:2 | G#3:4 | E3:4", 4), 64), K.solo, 0.6, bright=0.55, attack=0.25)
+    hit(S, 'oud', [(b + i * 2, 2, c.ladder(45)[k]) for b, d, c in allc for i, k in enumerate((0, 2, 1, 2))], K.pluck, 0.35, decay=1.4)
+    for i in range(40): S.add('drip', i * 3.2 + (i % 3) * 0.7, K.drip(0.5, f=1200 + (i * 173) % 900))
+    for i in range(4): S.add('gong', i * 32, K.gong(0.6))
+    S.add('fx', 60, K.swell(S.sec(4), 0.6, lo=2500))
+    return S
+
+# ================================================================ Boss Ebene 4: Kheret, der Skarabäuskönig – treibendes Ostinato, Taiko, Blech, Tamburin (e, Hidschas)
+def wuestenboss():
+    S = Song('wuestenboss', 140, 4, 48, seed=239, t60=1.8, target=-15.0); K = S.kit
+    S.track('ost', -21, 0.18); S.track('drum', -19.5, 0.16); S.track('brass', -19.5, 0.28, -0.1); S.track('reed', -21, 0.3, 0.15); S.track('choir', -24.5, 0.45)
+    S.track('tamb', -26, 0.2, 0.3); S.track('fx', -26, 0.35); S.track('boom', -25, 0.25); S.track('rumble', -31, 0.1)
+    Ac = chords("E:4 | E:4 | F:4 | E:4 | E:4 | E:4 | Dm:4 | F:2 E:2"); Bc = chords("Am:4 | G:4 | F:4 | E:4 | Am:4 | G:4 | F:4 | E:4")
+    Ic = chords("E:4 | E:4 | E:4 | F:2 E:2")
+    sect = [(0, Ic), (16, Ac), (48, Ac), (80, Bc), (112, Ac), (144, Bc), (176, Ic)]
+    allc = [(b + s, d, c) for s, ch in sect for b, d, c in ch]
+    S.add_loop('rumble', lambda n: np.stack([K.rumble(n / SR, 1.0, hi=100), K.rumble(n / SR, 1.0, hi=100)]))
+    vol = lambda b: 0.55 + 0.45 * b / 16 if b < 16 else 1.0 if b < 176 else 0.9 - 0.3 * (b - 176) / 16
+    for b, d, c in allc:
+        rr = root(c, 40); riff = [0, 1, 4, 1, 0, 7, 5, 4]
+        for i in range(int(d * 2)): S.add('ost', b + i * 0.5, K.spicc(rr + riff[i % 8], (1.0 if i % 2 == 0 else 0.65) * vol(b), 0.12), human=0.003)
+    tab = {'lo': lambda v: K.taiko(v, 64, 0.3), 'hi': lambda v: K.taiko(v, 110, 0.14), 's': lambda v: K.snare(v * 0.6)}
+    base = [(0, 1.0, 'lo'), (1, 0.5, 'hi'), (1.5, 0.6, 'lo'), (2, 0.9, 'lo'), (3, 0.6, 's'), (3.5, 0.5, 'hi')]
+    fill = [(0, 1.0, 'lo'), (1, 0.5, 'hi'), (1.5, 0.6, 'lo'), (2, 0.9, 'lo'), (2.5, 0.6, 'hi'), (3, 0.7, 's'), (3.25, 0.6, 'hi'), (3.5, 0.75, 'hi'), (3.75, 0.9, 'lo')]
+    for bar in range(4, 44): b = bar * 4; drums(S, 'drum', b, 1, fill if bar % 4 == 3 else base, tab, vel=vol(b))
+    for b in range(16, 176, 1): S.add('tamb', b + 0.5, K.tamb(0.4), human=0.004)
+    for b in (16, 48, 80, 112, 144, 176): S.add('boom', b, K.boom(1.0)); S.add('fx', b, K.crash(0.6))
+    Am = "E4:3 F4:1 | G#4:2 E4:2 | F4:3 E4:1 | D4:4 | E4:3 F4:1 | G#4:2 B4:2 | A4:2 F4:2 | G#4:4"
+    Bm = "A4:2 C5:2 | B4:3 G4:1 | A4:2 F4:2 | G#4:4 | A4:2 C5:2 | D5:3 B4:1 | C5:2 A4:2 | G#4:4"
+    sus(S, 'brass', at(mel(Am, 4), 16), K.brass, 0.85, bright=0.9); sus(S, 'brass', at(mel(Am, 4), 48), K.brass, 0.9, bright=1.0); sus(S, 'reed', at(tr(mel(Am, 4), 12), 48), K.reed, 0.6)
+    sus(S, 'brass', at(mel(Am, 4), 112), K.brass, 0.95, bright=1.05); sus(S, 'reed', at(tr(mel(Am, 4), 12), 112), K.reed, 0.65)
+    for s in (80, 144):
+        sus(S, 'reed', at(tr(mel(Bm, 4), 12), s), K.reed, 0.7)
+        pad(S, 'choir', [(b + s, d, c) for b, d, c in Bc], K.choir, 57, 3, 0.75, vowel='ah')
+        sus(S, 'brass', roots([(b + s, d, c) for b, d, c in Bc], 40, [(0, 4, 0)]), K.brass, 0.6, bright=0.7)
+    return S
+
+SONGS = {f.__name__: f for f in (menu, hub, stage1, stage2, stage3, boss1, boss2, boss3, pause, ende, frost_1, frost_2, frostboss, wueste_1, wueste_2, wuestenboss)}
 
 if __name__ == '__main__':
     args = sys.argv[1:]; here = os.path.dirname(os.path.abspath(__file__))
