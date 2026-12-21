@@ -1,0 +1,20 @@
+{
+  "id": "sprungschlag",
+  "parts": [
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "impact": {
+      "duration": 1.2,
+      "loop": false,
+      "triangles": 984
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

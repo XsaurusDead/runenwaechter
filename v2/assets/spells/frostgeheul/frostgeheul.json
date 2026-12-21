@@ -1,0 +1,20 @@
+{
+  "id": "frostgeheul",
+  "parts": [
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.6,
+      "loop": false,
+      "triangles": 632
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

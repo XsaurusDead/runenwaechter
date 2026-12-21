@@ -1,0 +1,26 @@
+{
+  "id": "kolosshieb",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 408
+    },
+    "impact": {
+      "duration": 0.55,
+      "loop": false,
+      "triangles": 272
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

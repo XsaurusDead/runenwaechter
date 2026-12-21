@@ -119,12 +119,14 @@ export function makeHoloMap(renderer) {
       for (const b of cr.bridges) box(C.weg, cr.ax + cr.ux * b * cr.len, cr.az + cr.uz * b * cr.len, 3.4, cr.w + 3.4, 0.3, Math.atan2(cr.nx, cr.nz), 0.001);
       for (const q of L.seals) { cyl(C.mal, q.x, q.z, 1.0, 0.3, 4.2, 6); ringOf(C.mal, q.x, q.z, 4.6, 5.3); }
       const Cs = L.castle; ringOf(C.stein, Cs.x, Cs.z, Cs.wallR - 0.8, Cs.wallR + 0.8, 0.95, 7.5 * s * LIFT * 0.0 + 0.002);
-      for (let i = 1; i < Cs.N; i++) { const a = i / Cs.N * 6.283 + Math.PI / 2; cyl(C.wand, Cs.x + Math.cos(a) * Cs.wallR, Cs.z + Math.sin(a) * Cs.wallR, 1.9, 1.9, 10, 8); cyl(C.dach, Cs.x + Math.cos(a) * Cs.wallR, Cs.z + Math.sin(a) * Cs.wallR, 2.4, 0.05, 5, 8, 10 * s * LIFT); }
-      for (const sd of [-1, 1]) { cyl(C.wand, Cs.x + sd * (Cs.gate.w / 2 + 2.8), Cs.gate.z, 2.6, 2.6, 13, 8); cyl(C.dach, Cs.x + sd * (Cs.gate.w / 2 + 2.8), Cs.gate.z, 3.2, 0.05, 8, 8, 13 * s * LIFT); }
-      cyl(C.wand, Cs.keep.x, Cs.keep.z, 5, 5, 19, 10); cyl(C.dach, Cs.keep.x, Cs.keep.z, 6, 0.05, 12, 10, 19 * s * LIFT);
+      for (const t of Cs.towers || []) { const h = t.big ? 12 : 13, r = t.big ? 2.4 : 1.6; cyl(C.wand, t.x, t.z, r, r, h, 8); cyl(C.dach, t.x, t.z, r * 1.25, 0.05, t.big ? 3 : 5, 8, h * s * LIFT); }
+      box(C.wand, Cs.x, Cs.gate.z, 13, 2.6, 10); for (const sd of [-1, 1]) cyl(C.dach, Cs.x + sd * 4.6, Cs.gate.z, 1.2, 0.05, 4, 8, 10 * s * LIFT);
+      box(C.wand, Cs.keep.x, Cs.keep.z, Cs.keep.w, Cs.keep.d, 16); cyl(C.wand, Cs.keep.x, Cs.keep.z, 2.4, 2.4, 22, 8); cyl(C.dach, Cs.keep.x, Cs.keep.z, 3, 0.05, 6, 8, 22 * s * LIFT);
+      if (Cs.heart) cyl(C.mal, Cs.heart.x, Cs.heart.z, 1.2, 0.2, 4, 6);
       box(C.weg, Cs.stairs.x, (Cs.stairs.z0 + Cs.stairs.z1) / 2, Cs.stairs.w, Cs.stairs.z1 - Cs.stairs.z0, 0.4);
-      for (const q of L.spires || []) if (Math.hypot(q.x, q.z) < L.R - 6) cyl(C.wasser, q.x, q.z, q.w, 0.05, q.h, 6);
-      for (const t of L.tents || []) cyl(C.dach, t.x, t.z, 1.5, 0.05, 2.2, 4); });
+      const SP = { RF_Eisnadel: [1.2, 9], RF_Eisnadeln: [1.6, 6], RF_Gletscherfels: [2.6, 3.4], RF_Eisklippe: [3.6, 7] };
+      for (const q of L.spires || []) { const d = SP[q.n]; if (d && Math.hypot(q.x, q.z) < L.R - 6) cyl(C.wasser, q.x, q.z, d[0] * q.s, 0.05, d[1] * q.s, 6); }
+      for (const t of L.tents || []) cyl(C.dach, t.x, t.z, 1.8, 0.05, 3.2, 6); });
     // Ebene 4: Lavasee, Deckungen, Glutbecken, Bossplatz
     safe(() => { if (L.level === 4) { const g = new THREE.CircleGeometry(SIZE * 0.6, 48).rotateX(-Math.PI / 2).translate(0, -0.004, 0); add(C.lava, g, 0.4); } });
     safe(() => { if (L.level === 4) { for (const c of L.cover || []) cyl(C.fels, c.x, c.z, c.r, c.r * 0.7, c.h, 7); for (const p of L.pools || []) disc(C.lava, p.x, p.z, p.r, 0.95, 0.002); if (L.bossSpot) ringOf(C.boss, L.bossSpot.x, L.bossSpot.z, 5.4, 6.2); } });

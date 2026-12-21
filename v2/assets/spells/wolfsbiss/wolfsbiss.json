@@ -1,0 +1,20 @@
+{
+  "id": "wolfsbiss",
+  "parts": [
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "impact": {
+      "duration": 0.5,
+      "loop": false,
+      "triangles": 436
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

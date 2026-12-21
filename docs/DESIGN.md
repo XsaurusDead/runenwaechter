@@ -767,3 +767,30 @@ wandern von 3 auf 4). Musik: zwei eigene Stücke für das Tal, eines für den Bo
 
 **Frost-Shader (`assets.js`):** ein gemeinsamer Wert FROST legt Schnee auf alle Oberseiten, tönt Farben kühl und macht
 aus Glut eisblaues Leuchten. Er wirkt in den Pflanzen-, Detailstufen- und Frost-Materialien; nur die Eis-Ebene setzt ihn.
+
+## 11a. Raureif – das Frostschloss aus eigenen Bausteinen
+
+Das Frost-Paket „Raureif“ des Projektinhabers ersetzt alle Modelle der Eis-Ebene. **Welt:** Ringmauer aus 14 Stücken mit
+Mauer- und Spitztürmen im Wechsel und Erkertürmchen, Torbau (3,6 m Durchgang) mit Eissperre, Rosette, Bannern, Kronleuchter
+und schwebendem Torschlüssel (zerspringt, wenn das Tor aufgeht), Bergfried aus sieben Türmen, drei Läufe der Prunktreppe mit
+schräg mitlaufendem Geländer, Brüstung ringsum, goldene Kandelaber, Brunnen und Statuen auf dem Plateau. Im Hof: Säulen als
+Deckung, Mosaikplatten, Thron mit Kerzen, Statuen, Schatzhaufen, Lesepult, Eisspiegel, Runenräder, Frostfackeln und Wappen,
+in der Mitte das pochende **Herz des Frostschlosses** – nach dem Sieg zerspringt es, an seiner Stelle öffnet sich das Portal.
+Im Tal: Frostwald (Tannen, Birken, kahle Bäume, Märchenbäume am Schlossweg), Büsche, Farne, Frostbeeren, Schneegras,
+Leuchtpilze, Eisblumen, Felsen, Gletscherfelsen, Eisnadeln, Gletscherwände, Eisbögen über dem Weg, Laternen, Wegweiser,
+Steinmänner, Trittsteine, gewölbte Eisbrücken (begehbar), Eisschollen, Schilf, Eisangel und Dünneis auf dem See. Die Orte
+bestehen aus Höhlenmaul mit Tropfeis und eingefrorenem Abenteurer, Kristallstöcken mit schwebendem Kristall, Spitzbogen,
+Säulentrümmern, Gräbern und Sarkophag, Fellzelten, Lagerfeuer, Kochtopf, Schlitten, Glocke, dampfenden Quellen, Geysiren
+(Fontäne im Takt des Spiels), Riesenrippen und -schädel, Mammutschädel, Runensteinen, Runenkreis, Altar. Truhen sind die
+Raureif-Truhe mit aufklappendem Deckel. Alle bewegten Teile laufen über einen Shader (`rfmove.js`), Werte aus den Idle-Clips.
+
+**Gegner und Boss:** die acht Raureif-Figuren mit allen ihren Bewegungen – Frostwolf heult im Stand und beißt am Ende des
+Sprungs, Frostritter haut senkrecht oder im Rundhieb und blockt manchmal, Schneegeist lädt einen Frosthauch auf, Eisskorpion
+spuckt Eisdornen und springt zwickend an, Frostriese brüllt (bei halber Kraft mit zwei Wölfen), schlägt mit der Keule,
+stampft eine Schockwelle und wirft Eisbrocken. Hrimgar hat sieben Angriffe: Hieb (Rundschlag), Sprung (Krater),
+Kristallsalve, Ruf (Eisdornen unter den Spielern, in Phase 3 Zapfenregen), Frostatem, Bodenstoß (Dornenlinie) und den
+Phasenwechsel mit Frostnova; ab Phase 3 tobt ein Eissturm um ihn. Jeder Angriff spielt seinen RuneFX-Effekt (Aufladen,
+Flug, Fläche, Einschlag); Warnkreise sind der Bannkreis. Effekte direkt vor den Augen werden abgerückt und verkleinert.
+
+**Stimmungen:** bei Nacht, Sturm und Finsternis leuchten die Schlossfenster warm (Finsternis: violett) mit Lichtschein,
+die Laternen am Weg in Lampenfarbe; am Frosttag bleibt das Schloss eisblau.

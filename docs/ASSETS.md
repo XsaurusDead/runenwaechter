@@ -69,17 +69,18 @@ Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, 
 sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nutzen die Stein-, Putz- und
 Holztexturen der Quaternius-Pakete.
 
-**Frostschloss (Ebene 3), alles im Code gebaut** (`v2/js/ice3.js`, `world3.js`, `level3.js`): das Schloss (Hofmauer mit
-Zinnen, Türme mit Spitzdächern, Torhaus mit Spitzbogen und Eissperre, Bergfried, Freitreppe mit Balustraden; Mauerwerk aus
-der Stein-Textur des Dorf-Pakets, hell getönt), Eisnadeln, Eiskristall-Säulen, Eishöhle, Eisbrücken, Zelte, Hofmosaik,
-gefrorener See, Gletscherspalte, Polarlicht, Sonnenfinsternis-Himmel, Schneefall, und der Boss **Hrimgar, der Frostkoloss**
-(Körper aus Eisblöcken, Animationen als Schlüsselbilder). Daneben die **eigenen Pakete des Projektinhabers**, mit einem
-Frost-Shader verschneit und eisig umgefärbt: Windhain (Kiefern, kahle Bäume, Felsen, Steinkreis, Laternen, Baumstümpfe),
-Erzlicht (Kristalle, Leuchtpilze), Glutkrone (Siegel, Thron, Feuerschalen, Banner, Geysire, Eisschollen, Eiszapfen,
-Riesenrippen und -schädel) und die Kreaturen (Frostwolf aus BriarWolf, Schneegeist aus GroveSpirit, Frostlaterne aus
-LanternWraith, Frostritter aus CryptKnight, Eisskorpion aus AmethystScorpion, Frostriese aus ForestGiant; Texturen beim
-Laden eisig umgerechnet). Der Polarfuchs ist der Quaternius-Fuchs in Weiß, die Kandelaber an der Treppe sind der
-Dreifach-Leuchter aus dem Quaternius-Requisitenpaket.
+**Frostschloss (Ebene 3) – Frost-Paket „Raureif“, vom Projektinhaber bereitgestellt** (eigene Modelle, prozedural erzeugt;
+Generatoren im Paket unter `raureif/Quelle`): `v2/assets/raureif.glb` (100 Bausteine in fünf Gruppen: Frostschloss –
+Ringmauer, Mauer- und Spitztürme, Torbau, Bergfried, Prunktreppe, Geländer, Pfeiler, Kandelaber, Thron, Säulen, Banner,
+Rosette, Wappen, Statue, Brunnen, Bodenmosaik, Siegel, Portal, Eisbrücke; Eis und Gletscher; Frostwald; Lager und Spuren;
+Magie und Schätze), acht Kreaturen mit eigenen Animationen in `v2/assets/creatures/` (FrostWolf, FrostKnight, SnowWraith,
+FrostLantern, IceScorpion, FrostGiant, FrostColossus = Boss Hrimgar, PolarFox) und 17 Angriffseffekte im RuneFX-Format in
+`v2/assets/spells/` (wolfsbiss, frostgeheul, eisklinge, geisterhauch, frostfunke, eisstachel, riesenstampf, eisbrocken,
+kolosshieb, eisdornen, kristallsalve, frostatem, eissturm, zapfenregen, bannkreis, phasensturm, sprungschlag); dazu
+`v2/js/raureif.js` (Zuordnung Gegner → Datei, Looks, Effekte). Die Bewegungen der Bausteine (Fahnen, Flammen, Ringe,
+Dampf, Wind …) stammen aus den Idle-Clips der Einzelmodelle des Pakets und laufen als Shader (`v2/js/rfmove.js`).
+Im Code ergänzt (`v2/js/ice3.js`, `world3.js`): Tunnel der Eishöhle, Mauerreste der Ruine (Stein-Textur des Dorf-Pakets),
+die Eissperre im Torbau, gefrorener See, Gletscherspalte, Polarlicht, Sonnenfinsternis-Himmel und Schneefall.
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,

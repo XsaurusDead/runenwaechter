@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { moveInfo, moveGeo, moveMaterial } from './rfmove.js';
 
 export const lib = {};        // Name -> { parts: [{ geo, mat }], box }
 export const creatures = {};  // Schlüssel -> { scene, clips }
@@ -94,11 +95,16 @@ export async function loadKit(url) {
   for (const top of gltf.scene.children) {
     const parts = [];
     const inv = new THREE.Matrix4().copy(top.matrixWorld).invert();
+    // Bewegte Teile (Raureif): Knoten mit extras.bewegung; ihr Umriss gilt für alle Netze darunter
+    const movers = new Map(), moverOf = (o) => { for (let q = o; q && q !== top; q = q.parent) if (q.userData?.bewegung) return q; return null; };
+    top.traverse(o => { if (!o.isMesh) return; const mv = moverOf(o); if (!mv) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); g.computeBoundingBox(); const b = movers.get(mv) || new THREE.Box3(); b.union(g.boundingBox); movers.set(mv, b); g.dispose(); });
     top.traverse(o => {
       if (!o.isMesh) return;
       const geo = o.geometry.clone();
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true;
-      parts.push({ geo, mat: toLambert(o.material, geo) });
+      const still = toLambert(o.material, geo), mv = moverOf(o);
+      if (mv) { const info = moveInfo(mv.name, mv.userData.bewegung, mv.userData.drehpunkt, movers.get(mv)); moveGeo(geo, info); parts.push({ geo, mat: moveMaterial(still), still, mov: info, node: mv.name }); }
+      else parts.push({ geo, mat: still });
     });
     const box = new THREE.Box3();
     for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
@@ -157,11 +163,12 @@ export function spawnCreature(key) {
 }
 
 // Einzelnes bewegliches Objekt aus einem Kit-Baustein
-export function instantiate(name) {
+// opts.still: bewegte Teile stehen still (die Welt bewegt sie selbst, z. B. Geysirfontäne im Takt des Spiels); sie tragen dann userData.mov
+export function instantiate(name, opts = {}) {
   const e = lib[name];
   if (!e) { console.warn('Baustein fehlt:', name); return new THREE.Group(); }
   const g = new THREE.Group(); g.name = name;
-  for (const p of e.parts) g.add(new THREE.Mesh(p.geo, p.mat));
+  for (const p of e.parts) { const m = new THREE.Mesh(p.geo, opts.still && p.still ? p.still : p.mat); if (p.mov) { m.userData.mov = p.mov; m.name = p.node; } g.add(m); }
   return g;
 }
 
@@ -204,6 +211,7 @@ export function addFrost(sh, k = [0.5, 1]) {
 const frostCache = new Map();
 // Schlichtes Material mit Frost (für feste Bausteine der Eisebene)
 export function frostMaterial(mat) {
+  if (/^RF_/.test(mat.name)) return mat;   // Raureif bringt Schnee, Eis und warme Flammen selbst mit
   if (frostCache.has(mat.uuid)) return frostCache.get(mat.uuid);
   const m = mat.clone(), k = frostK(mat.name, mat.userData), prev = mat.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r); addFrost(sh, k); };
@@ -237,8 +245,9 @@ const lodCache = new Map();
 export function lodMaterial(mat, mode, dist, instanced) {
   const key = mat.uuid + mode + dist + (instanced ? 'i' : 'm');
   if (lodCache.has(key)) return lodCache.get(key);
-  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band', tree = /Leaves_|Leaf/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
-  m.onBeforeCompile = (sh) => {
+  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^RF_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
+  m.onBeforeCompile = (sh, r) => {
+    if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r);
     sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;
     if (sway) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFol; varying float vFolH;').replace('#include <color_fragment>', FOL_FRAG(tree));
     sh.vertexShader = sh.vertexShader
@@ -253,9 +262,9 @@ export function lodMaterial(mat, mode, dist, instanced) {
         ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}
         ${!instanced && sway && !tree ? 'float wH = max(0.0, transformed.y - center.y), wP = center.x * 0.6 + center.z * 0.5; transformed.x += sin(uWind * 1.7 + wP) * 0.07 * wH; transformed.z += cos(uWind * 1.4 + wP * 1.2) * 0.05 * wH;' : ''}
         ${!instanced && tree ? 'float wY = transformed.y - center.y, wH = max(0.0, wY - 0.8), wP = center.x * 0.35 + center.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + wY * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + wY * 0.4) * 0.016 * wH;' : ''}`);
-    addFrost(sh, frostK(mat.name, mat.userData));
+    if (!rf) addFrost(sh, frostK(mat.name, mat.userData));
   };
-  m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm') + (sway ? 'w' : '') + (tree ? 't' : '') + frostK(mat.name, mat.userData).join(',');
+  m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm') + (sway ? 'w' : '') + (tree ? 't' : '') + (rf ? 'rf' : frostK(mat.name, mat.userData).join(',')) + (mat.customProgramCacheKey?.() || '');
   m.userData.shared = true;
   lodCache.set(key, m);
   return m;
@@ -267,6 +276,8 @@ function concat(list, withColor, withCenter) {
   for (const { geo } of list) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
   const col = withColor ? new Float32Array(nv * 3).fill(1) : null, cen = withCenter ? new Float32Array(nv * 3) : null;
+  const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Float32Array(nv * 4), rfB: new Float32Array(nv * 4), rfC: new Float32Array(nv * 4), rfD: new Float32Array(nv * 4) } : null;
+  const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3();
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
   let vo = 0, io = 0;
@@ -274,6 +285,16 @@ function concat(list, withColor, withCenter) {
     const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, C = geo.attributes.color, c = P.count;
     nm.getNormalMatrix(matrix);
     const e = matrix.elements;
+    if (mv) {
+      // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen
+      matrix.decompose(mp, mq, ms); const sc = Math.max(ms.x, ms.y, ms.z), G = geo.attributes;
+      for (let i = 0; i < c; i++) {
+        v.fromBufferAttribute(G.rfPiv, i).applyMatrix4(matrix); mv.rfPiv.set([v.x, v.y, v.z], (vo + i) * 3);
+        v.set(G.rfA.getX(i), G.rfA.getY(i), G.rfA.getZ(i)).applyQuaternion(mq); mv.rfA.set([v.x, v.y, v.z, G.rfA.getW(i)], (vo + i) * 4);
+        for (const k of ['rfB', 'rfC']) mv[k].set([G[k].getX(i), G[k].getY(i), G[k].getZ(i), G[k].getW(i)], (vo + i) * 4);
+        mv.rfD.set([G.rfD.getX(i), G.rfD.getY(i), G.rfD.getZ(i), G.rfD.getW(i) * sc], (vo + i) * 4);
+      }
+    }
     for (let i = 0; i < c; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(matrix); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
       if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[(vo + i) * 3] = v.x; nor[(vo + i) * 3 + 1] = v.y; nor[(vo + i) * 3 + 2] = v.z; }
@@ -291,6 +312,7 @@ function concat(list, withColor, withCenter) {
   out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   if (cen) out.setAttribute('center', new THREE.BufferAttribute(cen, 3));
+  if (mv) for (const [k, a] of Object.entries(mv)) out.setAttribute(k, new THREE.BufferAttribute(a, k === 'rfPiv' ? 3 : 4));
   out.setIndex(new THREE.BufferAttribute(idx, 1));
   out.computeBoundingSphere();
   return out;
@@ -353,6 +375,7 @@ export class Scatter {
       const n = b.list.length / 5;
       for (const part of e.parts) {
         const wm = windMaterial(part.mat), im = new THREE.InstancedMesh(part.geo, this.dist < 1e8 ? lodMaterial(part.mat, this.mode, this.dist, true) : this.frost && wm === part.mat ? frostMaterial(part.mat) : wm, n);
+        if (part.mov) im.userData.mov = part.mov;
         for (let i = 0; i < n; i++) {
           const o = i * 5;
           q.setFromAxisAngle(up, b.list[o + 3]);

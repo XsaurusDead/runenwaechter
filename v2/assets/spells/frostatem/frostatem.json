@@ -1,0 +1,26 @@
+{
+  "id": "frostatem",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.9,
+      "loop": false,
+      "triangles": 240
+    },
+    "area": {
+      "duration": 0.8,
+      "loop": true,
+      "triangles": 396
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -98,7 +98,14 @@ export class View {
     const H = this.L.heightAt;
     for (const c of [...(this.L.chests || []), this.L.bossChest].filter(Boolean)) {
       const g = new THREE.Group(); g.position.set(c.x, c.y ?? H(c.x, c.z), c.z); g.rotation.y = c.rot;
-      const body = instantiate('Truhe_Korpus'), lid = instantiate('Truhe_Deckel'); lid.position.set(0, 0.4, -0.28); g.add(body, lid); g.scale.setScalar(1.08);
+      let body, lid;
+      if (this.L.chestKit && lib[this.L.chestKit]) {
+        // Truhe einer Ebene (z. B. Raureif): Teile mit Bewegung „deckel“ bilden den Deckel, gedreht um ihren Drehpunkt
+        body = instantiate(this.L.chestKit, { still: true }); lid = new THREE.Group(); const parts = [];
+        body.traverse(o => { if (o.isMesh && o.userData.mov?.bew === 'deckel') parts.push(o); });
+        if (parts.length) { lid.position.copy(parts[0].userData.mov.piv); for (const m of parts) { lid.add(m); m.position.sub(lid.position); } }
+      } else { body = instantiate('Truhe_Korpus'); lid = instantiate('Truhe_Deckel'); lid.position.set(0, 0.4, -0.28); }
+      g.add(body, lid); g.scale.setScalar(1.08);
       const boss = c.id === this.L.bossChest?.id;
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
@@ -403,11 +410,18 @@ export class View {
       if (!v.root.visible && !v.dead && v.st !== 5) continue;
       // Animation wählen
       const L = v.look;
+      // Ebenen können an Ausholen (2), Zuschlagen (3) und Ende (4) eigene Effekte hängen (look.fx)
+      if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
-      else if (v.st === 2 || v.st === 3) { if (v.lastSt !== 2) { v.lastSt = 2; const clip = L.attacks ? L.attacks[v.atk] || L.attack : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, 1.2); } }
+      else if (v.st === 2 || v.st === 3) {
+        // look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
+        if (v.lastSt !== 2) { v.lastSt = 2; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, 1.2); v.swung = v.st === 3; }
+        else if (v.st === 3 && !v.swung) { v.swung = true; if (L.windClip && !L.attacks) this.play(v, L.attack, 0.08, true, 1.2); }
+      }
       else {
         v.lastSt = v.st;
-        if (v.hitT > 0) { v.hitT -= dt; this.play(v, L.hit, 0.08); }
+        if (v.holdT > 0) v.holdT -= dt;   // eine Ebene spielt gerade eine eigene Bewegung (z. B. Heulen)
+        else if (v.hitT > 0) { v.hitT -= dt; if (v.hitT > 0.28) v.hitClip = L.hitAlt && Math.random() < L.hitAlt[1] ? L.hitAlt[0] : L.hit; this.play(v, v.hitClip || L.hit, 0.08); }
         else if (v.mv) this.play(v, v.run ? L.run : L.walk, 0.2, false, v.run ? (L.runSpeed || 1) : 1);
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.idle, 0.25); }
       }

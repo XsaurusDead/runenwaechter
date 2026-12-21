@@ -5,6 +5,9 @@ import { sfx } from './audio.js';
 
 const V=(...a)=>new T.Vector3(...a);
 const bolts=new Map(Object.entries(SPELLS).filter(([,s])=>s.proj).map(([id,s])=>[s.proj,id]));
+// Geschosse der Gegner mit eigenem RuneFX (Ebenen melden sie an): Art -> [ID, Größe des Einschlags, Größe im Flug, Farbe]
+const enemyBolts=new Map();
+export function registerRuneProj(kind,id,impact=1,size=1,color=0x9fe0ff){enemyBolts.set(kind,{id,impact,size,color})}
 const zones={heil:'heilquell',ranken:'dornenranken',wolke:'giftwolke',zeit:'zeitblase',
   blizzard:'blizzard',fwall:'flammenwand',eiswall:'eiswall',falle:'runenfalle'};
 const buffs={schild:'frostschild',stein:'steinhaut',schleier:'nachtschleier'};
@@ -32,11 +35,11 @@ export class RuneBridge extends RunePlayer {
     return t?.rune?.id;
   }
   projectile(kind,x,y,z,g){
-    const fromTower=this.towerAt(x,y,z);
-    const id=fromTower&&['arkan','glut','funke','turm'].includes(kind)?fromTower:bolts.get(kind);
+    const fromTower=this.towerAt(x,y,z),eb=enemyBolts.get(kind);
+    const id=eb?eb.id:fromTower&&['arkan','glut','funke','turm'].includes(kind)?fromTower:bolts.get(kind);
     if(!this.has(id,'flight'))return null;
-    const at=V(x,y,z),shot=this.play(id,'flight',{at});
-    const v={mesh:shot.root,kind,col:SPELLS[id].color,trail:0,t:0,x,y,z,sx:x,sy:y,sz:z,vx:0,vy:0,vz:0,g};
+    const at=V(x,y,z),shot=this.play(id,'flight',{at,scale:eb?.size});
+    const v={mesh:shot.root,kind,col:eb?eb.color:SPELLS[id].color,trail:0,t:0,x,y,z,sx:x,sy:y,sz:z,vx:0,vy:0,vz:0,g};
     const dir=V();let started=false;
     v.st={tick:()=>{
       dir.set(v.vx,v.vy,v.vz);
@@ -44,7 +47,7 @@ export class RuneBridge extends RunePlayer {
       if(!started){started=true;if(this.has(id,'cast'))this.cast(id,at,dir)}
     },hit:p=>{
       shot.stop();
-      this.play(id,'impact',{at:p,scale:SPELLS[id].radius||1});
+      if(this.has(id,'impact'))this.play(id,'impact',{at:p,scale:eb?eb.impact:SPELLS[id].radius||1});
     }};
     return v;
   }
