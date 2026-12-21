@@ -197,6 +197,8 @@ export class View {
   // Gibt true zurück, wenn die Figur entfernt werden kann
   updateDeath(v, dt) {
     const d = v.die, fx = this.ctx.fx, ease = (x) => x * x * (3 - 2 * x); d.t += dt;
+    // Wer im Flug stirbt, stürzt zu Boden
+    if (d.boss) { const gy = this.L.heightAt(v.root.position.x, v.root.position.z); d.fy ??= v.root.position.y; if (d.fy > gy + 0.3) v.root.position.y = Math.max(gy, d.fy - 4.9 * Math.max(0, d.t - 0.25) ** 2); }
     const total = d.dis0 + d.dis;
     // Bewegung läuft aus (eigene Sterbebewegung läuft normal weiter)
     v.mixer.update(d.clip ? dt : dt * Math.max(0, 1 - d.t / d.hit));
@@ -412,6 +414,8 @@ export class View {
       if (!v.root.visible && !v.dead && v.st !== 5) continue;
       // Animation wählen
       const L = v.look;
+      // look.air { idle, walk, run }: eigene Bewegungen, solange die Figur fliegt (wechselt zwischen Luft und Boden)
+      v.air = v.ty - this.L.heightAt(v.tx, v.tz) > 1.1; const A = L.air && v.air ? L.air : L;
       // Ebenen können an Ausholen (2), Zuschlagen (3) und Ende (4) eigene Effekte hängen (look.fx)
       if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
@@ -424,10 +428,12 @@ export class View {
         v.lastSt = v.st;
         if (v.holdT > 0) v.holdT -= dt;   // eine Ebene spielt gerade eine eigene Bewegung (z. B. Heulen)
         else if (v.hitT > 0) { v.hitT -= dt; if (v.hitT > 0.28) v.hitClip = L.hitAlt && Math.random() < L.hitAlt[1] ? L.hitAlt[0] : L.hit; this.play(v, v.hitClip || L.hit, 0.08); }
-        else if (v.mv) this.play(v, v.run ? L.run : L.walk, 0.2, false, v.run ? (L.runSpeed || 1) : 1);
+        else if (v.mv) this.play(v, v.run ? A.run : A.walk, 0.2, false, v.run ? (L.runSpeed || 1) : 1);
+        else if (A !== L) this.play(v, A.idle, 0.3);
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.idle, 0.25); }
       }
       v.mixer.update(dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1));
+      L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
       if (want !== v.tint) { v.tint = want; for (const m of v.mats) { if (want === 2) m.emissive.setRGB(0.85, 0.85, 0.85); else if (want === 1) m.emissive.setRGB(0.1, 0.3, 0.6); else m.emissive.copy(m.userData.base); } }

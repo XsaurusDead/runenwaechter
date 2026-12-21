@@ -517,7 +517,7 @@ net.on('message', (peer, msg) => {
   if (MP.role === 'host') {
     const r = MP.remotes.get(peer); if (!r) return; r.lastRx = performance.now();
     if (msg.t === 'pose' && Array.isArray(msg.p)) {
-      const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0; r.manaPotions = p[15] || 0;
+      const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0; r.manaPotions = p[15] || 0; r.jy = +p[14] || 0;
       const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
       if (inGame && !r.inGame) for (const ev of MP.log) net.sendTo(peer, { t: 'ev', e: ev }); // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
       r.inGame = inGame;
@@ -687,7 +687,7 @@ function update(dt) {
       LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + 4 * dt);
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
-      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.inGame = G.state === 'play';
+      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = rig.jumpY; me.inGame = G.state === 'play';
       if (G.state === 'play') { casting.update(dt); updatePotions(dt); }
       G.sim.update(dt);
       if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }

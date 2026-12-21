@@ -109,7 +109,7 @@ export class Sim {
 
   // o: { slow, stun, root, el, cid, dot: {dps,t,spread}, mark, vsSlow, reap, soul }
   damage(e, amount, by, color = 0, o = {}) {
-    if (e.st === 5) return;
+    if (e.st === 5 || e.invul) return;   // invul: z. B. der Drache während seiner Wiedergeburt
     if (e.curseT > 0) amount *= e.curseK;
     if (e.markT > 0) amount *= 1.25;
     if (o.vsSlow && e.slowT > 0) amount *= o.vsSlow;
@@ -124,7 +124,8 @@ export class Sim {
     this.dmg.push([e.id, amount, color]);
     if (e.def.ai === 'critter') { e.st = 9; e.stT = 6; }
     else if (e.st === 8 || e.st === 9) this.aggro(e, by ? this.io.players().find(p => p.id === by) : null);
-    if (e.hp <= 0) this.kill(e, by, o);
+    // def.lethal(sim, e): eine Ebene kann den tödlichen Treffer abfangen (gibt true zurück, z. B. Wiedergeburt als Phönix)
+    if (e.hp <= 0 && !(e.def.lethal && e.def.lethal(this, e, by))) this.kill(e, by, o);
   }
   // Schaden über Zeit (Brand, Gift): je Element höchstens einer
   addDot(e, d) { e.dots = e.dots.filter(x => x.el !== d.el); e.dots.push({ ...d }); }
@@ -468,7 +469,7 @@ export class Sim {
     if (Math.abs(e.kx) + Math.abs(e.kz) > 0.05) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.max(0, 1 - dt * 4); e.kx *= k; e.kz *= k; }
     if (!e.fly) {
       for (const o of this.enemies) { if (o === e || o.st === 5 || o.fly) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz), min = e.def.radius + o.def.radius + 0.1; if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
-      for (const p of this.alive()) { const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = e.def.radius + 0.32; if (pd < min && pd > 1e-4) { e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
+      for (const p of this.alive()) { const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = e.def.radius + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
       const pos = { x: e.x, z: e.z }; e.bumped = this.col.resolve(pos, e.def.radius); e.x = pos.x; e.z = pos.z;
     } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     const gy = this.H(e.x, e.z) + e.fly + (e.jump || 0);

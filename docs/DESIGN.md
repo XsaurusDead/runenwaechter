@@ -888,6 +888,20 @@ noch der Anfang einer anderen ausgerüsteten Rune sein kann (z. B. die erste Win
 wird weitergezeichnet; Schwellen und Verweilzeiten sind strenger, die Spirale wird in beiden Drehrichtungen, mit 1,5 bis 2,5
 Windungen und in jeder Lage erkannt.
 
+**Endkampf in zwei Formen (Ebene 5).** Azgoroth, der Lavadrache, hat 1600 statt 2200 Leben, dafür zwei neue Angriffe:
+Schwanzfeger (Rundumschlag) und Lavaspur (Eruptionen in einer Linie); ab der zweiten Stufe löst sein Sprung eine Feuerwelle aus,
+über die man springen muss. Der tödliche Treffer beendet den Kampf nicht: Der Drache zerfällt, Asche und Glut sammeln sich, eine
+Feuersäule wächst (5,4 s, Verschnaufpause, je Spieler ein Heil- und ein Manatrank), dann bricht **Azgoroth, der Phönixdrache**
+hervor (2900 Leben, eigener Balken; Schwierigkeit und Spielerzahl skalieren beide Formen wie bisher). Er wechselt zwischen Luft und
+Boden. *Luft* (kreist, schwebt am Spieler oder kreuzt die Arena): Feuerspucke, Salve im Bogenflug mit Vorhalt, Sturzflug entlang
+einer roten Bahn, Flammenbahn im Überflug, Glutsaat im Kreisflug, Feuerkranz (Ringe aus Kugeln), Sonnennova (nur unter ihm ist man
+sicher), Glutbrut. *Landung* nach einem Sturzflug oder als Himmelssturz, jeweils mit Feuerwelle. *Boden* (11–16 s): Krallenfolge,
+Sturmlauf (lockt man ihn gegen eine Basaltsäule, ist er 3 s benommen und nimmt 25 % mehr Schaden), schwenkender Feueratem,
+Flügelsturm, Schwanzfeger, Stampfer mit bis zu drei Feuerwellen; dann hebt er wieder ab. Bei 62 % und 30 % Leben wird er schneller,
+zuletzt fallen Meteore. Dasselbe Muster kommt nie zweimal hintereinander, solange es eine andere Wahl gibt. Code:
+`v2/js/feuerkampf.js` (Phönix, Wiedergeburt, Effekte), `v2/js/level5.js` (Drache, Ablauf). Bis eigene Modelle da sind, ist der
+Phönix der umgefärbte, größere Lavadrache mit Flammenaura und Flügelschlag per Code.
+
 **Nebel-Timer in der Holokarte.** Jede Ebene beginnt mit 15 Minuten bis zum Nebel. In der Holokarte läuft ein Ring außen um den
 Rahmen von Norden im Uhrzeigersinn ab (60 Striche, einer je Viertelminute; türkis, ab 5 Minuten bernstein, in der letzten Minute
 rot pulsierend), darüber schwebt die Anzeige „NEBEL IN 12:34“ zum Spieler gewandt. Zieht der Nebel auf, zeigt sie „NEBEL ZIEHT ZUM
