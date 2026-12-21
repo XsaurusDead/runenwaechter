@@ -141,6 +141,11 @@ Shader; ein eigenes Kit gibt es nicht.
 
 `v2/assets/sternhof.glb` (Modellpaket für das Magierschloss samt Einbau-Patch): vom Projektinhaber bereitgestellt.
 
+`v2/assets/weltkarte.jpg` (Weltkarte des Globus): die Karte aus diesem Paket (Material `SH_Weltkarte`), im Projekt
+ergänzt um ein Wappen mit Schneeflocke auf dem Eis-Kontinent (Ebene 2) und einen größeren Wüsten-Kontinent im Südosten
+(Küste, Dünen, Pyramiden, Oase, Höhleneingänge, Wappen mit Pyramide; Ebene 4). Erzeugt mit `tools/globus/weltkarte.py`
+aus `sternhof.glb`; das Skript gibt auch Breite und Länge der Wappen für die Marker aus.
+
 ## Glutkrone
 
 `v2/assets/glutkrone.glb` (Modellpaket für Ebene 3 samt Einbau-Patch): vom Projektinhaber bereitgestellt.

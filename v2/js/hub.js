@@ -24,6 +24,7 @@ const STEPS = 26, LAND = 0.2;               // Stufen je Treppe; Länge des Pode
 // Zwei Treppen: beginnen neben den Türen im Osten und Westen und steigen nach Süden zum Balkon über dem Portal
 const STAIRS = [{ aB: 0.40, aT: 1.22 }, { aB: Math.PI - 0.40, aT: Math.PI - 1.22 }];
 for (const s of STAIRS) s.aE = s.aB + (s.aT - s.aB) * (1 + LAND);
+const BEAST_A = [-0.44, -0.22, 0, 0.22, 0.44];   // Bestiarium auf der Empore im Osten: ein Sockel je Ebene
 const DOOR = 1.7, DOORH = 3.9;              // halbe Breite und Höhe der Durchgänge
 const SHOP = { x0: 11.65, x1: 21.6, z0: -4.8, z1: 4.8, h: 4.9 };
 const ROOM = { x0: -21.6, x1: -11.65, z0: -4.8, z1: 4.8, h: 4.7 };
@@ -71,7 +72,7 @@ export function makeHubLayout() {
   col.addCircle(FIG[0], FIG[1], 0.75); col.addSeg(BED[0], BED[1] - 1.0, BED[0], BED[1] + 1.0, 1.0); col.addSeg(-15.3, -4.3, -13.7, -4.3, 0.5); col.addCircle(-18.6, -4.1, 0.45); col.addCircle(-15.0, 4.0, 0.42);
   col.addSeg(HEARTH[0] - 0.1, HEARTH[1] - 1.2, HEARTH[0] - 0.1, HEARTH[1] + 1.2, 0.45); col.addCircle(-13.6, -2.2, 0.52); col.addSeg(ROOM.x0 + 0.4, -3.6, ROOM.x0 + 0.4, -2.2, 0.4);
   // ---- Möbel auf der Empore
-  for (const a of [-0.3, 0, 0.3]) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
+  for (const a of BEAST_A) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
   colUp.addCircle(0, -10.45, 0.42);                                                                         // Fernrohr
   for (const a of [1.45, 1.69]) { const [x, z] = pol(10.5, a); colUp.addCircle(x, z, 0.45); }               // Lesebalkon
   const L = {
@@ -508,14 +509,17 @@ export function buildHub(L, scene) {
   for (const s of [-1, 1]) { const [x, z] = pol(RL - 0.1, Math.PI + s * 0.16); put(s < 0 ? 'Banner1Cloth' : 'Banner2Cloth', x, GY + 3.3, z, -(Math.PI + s * 0.16) - Math.PI / 2, 1.2, 'g', { MI_Banner: s < 0 ? 0xd0a030 : 0x7a48b0 }); const [px, pz] = pol(10.75, Math.PI + s * 0.2); put('CandleStickStand', px, GY, pz, 0, 1, 'g'); for (let i = 0; i < 4; i++) candle(px + Math.cos(i * 1.57) * 0.22, GY + 1.36, pz + Math.sin(i * 1.57) * 0.22); }
   // ---- Osten: Bestiarium – besiegte Bosse stehen als kleine Abbilder auf Sockeln
   signAt('Bestiarium', 2.0, RL - 0.2, GY + 4.35, 0, -Math.PI / 2, 'Besiegte Wächter');   // über den Bannern, damit keines das Schild verdeckt
-  const BEASTS = [{ a: -0.3, lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { a: 0, lvl: 2, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { a: 0.3, lvl: 3, file: 'assets/creatures/LavaDragon.glb', name: 'Azgoroth, der Lavadrache', s: 0.3 }];
+  const BEASTS = [{ lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { lvl: 2, file: 'assets/creatures/FrostColossus.glb', name: 'Hrimgar, der Frostkoloss', s: 0.22 },
+    { lvl: 3, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { lvl: 4, file: 'assets/creatures/AmethystScorpion.glb', name: 'Kheret, der Skarabäuskönig', s: 0.72 },
+    { lvl: 5, file: 'assets/creatures/LavaDragon.glb', name: 'Azgoroth, der Lavadrache', s: 0.24 }];
+  BEASTS.forEach((b, i) => { b.a = BEAST_A[i]; });
   for (const b of BEASTS) {
     const [x, z] = pol(10.75, b.a); put('D_Pedestal2', x, GY - 0.02, z, -b.a - Math.PI / 2, V(0.5, 0.36, 0.5), 'g');   // Sockel zur Hallenmitte gedreht, damit das Schild gerade davor sitzt
     b.fig = new MageFigure(b.s); b.fig.root.position.set(x, GY + 0.82, z); b.fig.root.rotation.y = -b.a - Math.PI / 2; b.fig.root.visible = false; group.add(b.fig.root);
     // Namensschild: bündig an der Vorderseite des Sockels, genau in dessen Flucht (nicht mehr frei davor und verdreht)
     const front = ((lib.D_Pedestal2?.box.max.z ?? 1) - (lib.D_Pedestal2?.box.min.z ?? -1)) / 2 * 0.5 + 0.012;
     const [sx, sz] = pol(10.75 - front, b.a); b.plate = signAt('???', 0.66, sx, GY + 0.7, sz, -b.a - Math.PI / 2, 'noch unbesiegt'); b.shown = false;   // an der Deckplatte, gut lesbar
-    const [bx, bz] = pol(RL - 0.1, b.a); put(b.lvl % 2 ? 'Banner_1' : 'Banner_2', bx, GY + 3.4, bz, -b.a - Math.PI / 2, 1, 'g', { MI_Banner: [0x4a9a4a, 0x7088a8, 0xd05a28][b.lvl - 1] });
+    const [bx, bz] = pol(RL - 0.1, b.a); put(b.lvl % 2 ? 'Banner_1' : 'Banner_2', bx, GY + 3.4, bz, -b.a - Math.PI / 2, 1, 'g', { MI_Banner: [0x4a9a4a, 0x70a8d8, 0x7a58a8, 0xd8a040, 0xd05a28][b.lvl - 1] });
   }
   // ---- Süden: Lesebalkon über dem Portal
   nightWindow(...(() => { const [x, z] = pol(RL - 0.08, Math.PI / 2); return [x, GY + 2.3, z]; })(), Math.PI, 2.6, 3.4, 8, { chunk: 'g' });
@@ -674,13 +678,37 @@ export function buildHub(L, scene) {
   const map = ball.material.map;
   ball.material = new THREE.MeshPhongMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.38, shininess: 31, specular: 0x1b2533 });
   for (const mesh of compass.children) if (mesh !== ball) mesh.material.side = THREE.DoubleSide;
-  const tilt = new THREE.Group(); tilt.position.y = GYC; tilt.rotation.z = 0.41; globe.add(tilt); tilt.add(ball);
+  // nod neigt die Kugel zum Betrachter (hohe und tiefe Breiten), tilt ist die feste Achsneigung, ball dreht sich um die Achse
+  const nod = new THREE.Group(); nod.position.y = GYC; globe.add(nod);
+  const tilt = new THREE.Group(); tilt.rotation.z = 0.41; nod.add(tilt); tilt.add(ball);
+  // Weltkarte mit allen fünf Regionen (Frostkontinent mit Wappen, Wüstenkontinent im Südosten); bis sie geladen ist, bleibt die alte
+  new THREE.TextureLoader().load('assets/weltkarte.jpg', (tx) => {
+    tx.flipY = false; tx.colorSpace = map.colorSpace; tx.wrapS = map.wrapS; tx.wrapT = map.wrapT; tx.anisotropy = Math.max(4, map.anisotropy || 1);
+    ball.material.map = tx; ball.material.emissiveMap = tx; ball.material.needsUpdate = true; map.dispose();
+  });
+  const RING = new THREE.RingGeometry(0.82, 1, 40);
   const markers = LEVELS.map(l => {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd870, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-    const c = Math.cos(l.lat); m.position.set(Math.cos(l.lon) * c, Math.sin(l.lat), -Math.sin(l.lon) * c).multiplyScalar(GRAD + 0.03); m.scale.setScalar(0.3); ball.add(m); return m;
+    const c = Math.cos(l.lat), n = V(Math.cos(l.lon) * c, Math.sin(l.lat), -Math.sin(l.lon) * c); m.position.copy(n).multiplyScalar(GRAD + 0.03); m.scale.setScalar(0.3); ball.add(m);
+    m.userData.n = n; m.userData.rings = [0, 1].map(() => { const g = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: 0xffe890, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+      g.position.copy(n).multiplyScalar(GRAD + 0.006); g.quaternion.setFromUnitVectors(V(0, 0, 1), n); g.visible = false; ball.add(g); return g; });
+    return m;
   });
   const globeGlow = new THREE.PointLight(0x9ad0ff, 5, 9, 1.2); globeGlow.position.set(0, GYC, 0); group.add(globeGlow);
-  let selLevel = 0, spin = -2.08, spinTarget = null;
+  let selLevel = 0, spin = -2.08, spinTarget = null, selT = 9;
+  const lastCam = V(2.2, 1.6, 3.0), aimV = V(), aimH = V(), aimK = V(), aimD = V(), aimQ = new THREE.Quaternion(), aimTQ = new THREE.Quaternion(), aimSQ = new THREE.Quaternion(), aimNQ = new THREE.Quaternion();
+  const TILTQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.41), Y_AX = V(0, 1, 0);
+  const aimAt = (l) => {
+    // Blickrichtung vom Globus zum Spieler (steht er weit weg, gilt der Platz vor der Tafel)
+    aimV.copy(lastCam).sub(V(0, GYC, 0)); if (aimV.length() > 7) aimV.set(2.2, 1.6 - GYC, 3.0); aimV.normalize();
+    aimH.set(aimV.x, 0, aimV.z).normalize(); aimK.set(aimH.z, 0, -aimH.x);   // waagrechte Achse quer zur Blickrichtung
+    const c = Math.cos(l.lat), p = V(Math.cos(l.lon) * c, Math.sin(l.lat), -Math.sin(l.lon) * c);
+    let best = -9, bs = 0, bn = 0;
+    for (let n = -0.8; n <= 0.801; n += 0.05) { aimNQ.setFromAxisAngle(aimK, n);
+      for (let k = 0; k < 180; k++) { const sp = k * Math.PI / 90; aimSQ.setFromAxisAngle(Y_AX, sp); aimQ.copy(aimNQ).multiply(TILTQ).multiply(aimSQ);
+        const sc = aimD.copy(p).applyQuaternion(aimQ).dot(aimV) - Math.abs(n) * 0.04; if (sc > best) { best = sc; bs = sp; bn = n; } } }
+    spinTarget = spin + Math.atan2(Math.sin(bs - spin), Math.cos(bs - spin)); aimTQ.setFromAxisAngle(aimK, bn);
+  };
   // ---- Der Globus lebt: ziehende Wolken, leuchtende Lufthülle, funkelnde Lichter der Städte, ein kleiner Mond,
   // dazu Luftschiffe und Drachen, die ihn umkreisen
   const globeT = { value: 0 };
@@ -748,15 +776,19 @@ export function buildHub(L, scene) {
     setDoll(file) { doll.set(file); dollT = 0; },
     // Ausgestellter Stab mit Anhänger
     setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.5; },
-    setLevel(i) { selLevel = i; const l = LEVELS[i]; spinTarget = -l.lon - Math.PI / 2 + 0.3; },
+    setLevel(i) { if (i !== selLevel) selT = 0; selLevel = i; aimAt(LEVELS[i]); },
     update(dt, t, camPos, fx) {
+      if (camPos && camPos.distanceTo(globe.position) < 7) lastCam.copy(camPos);
       if (spinTarget != null) { let d = spinTarget - spin; d = Math.atan2(Math.sin(d), Math.cos(d)); spin += d * Math.min(1, dt * 2.2); } else spin += dt * 0.12;
+      nod.quaternion.slerp(aimTQ, Math.min(1, dt * 2.0)); selT += dt;
       for (const {pivot,track} of orbit) {
         if (track==='Blaetter') pivot.rotation.z=.038*Math.sin(t*Math.PI/2);
         else pivot.rotation.y=t*Math.PI*(track==='Ekliptik'||track==='Zeit' ? .25 : .5);
       }
       ball.rotation.y = spin; animGlobe(t);
-      markers.forEach((m, i) => { const on = i === selLevel; m.material.color.set(on ? 0xffe890 : 0x8a7a5a); m.material.opacity = on ? 0.68 : 0.52; m.scale.setScalar(on ? 0.42 + Math.sin(t * 4) * 0.07 : 0.22); });
+      markers.forEach((m, i) => { const on = i === selLevel, pop = on ? Math.exp(-selT * 3.5) * Math.sin(selT * 11) * 0.35 : 0;   // frisch gewählt: der Marker springt kurz auf
+        m.material.color.set(on ? 0xffe890 : 0x8a7a5a); m.material.opacity = on ? 0.68 : 0.52; m.scale.setScalar(on ? 0.42 + Math.sin(t * 4) * 0.07 + pop : 0.22);
+        m.userData.rings.forEach((g, k) => { g.visible = on; if (!on) return; const f = (t * 0.6 + k * 0.5) % 1; g.scale.setScalar(0.04 + f * 0.3); g.material.opacity = (1 - f) * 0.75 * Math.min(1, selT * 2); }); });
       globeGlow.intensity = 5 + Math.sin(t * 1.3) * 0.8;
       // Feuer flackert (Kamine stärker als die Leuchter)
       const fl = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 5.3) * 0.05;

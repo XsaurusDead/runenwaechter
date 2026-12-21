@@ -12,9 +12,9 @@ export const DIFFS = [
 ];
 export const LEVELS = [
   { id: 1, name: 'Offenes Grasland', sub: 'Finde den Schlüssel zum Portal', built: true, need: null, lat: 0.5, lon: 0.6 },
-  { id: 2, name: 'Das Frostschloss', sub: 'Gletschertal mit dem Schloss aus Eis', built: false, need: ['wiese', 1], lat: 0.82, lon: 1.15 },
+  { id: 2, name: 'Das Frostschloss', sub: 'Gletschertal mit dem Schloss aus Eis', built: false, need: ['wiese', 1], lat: 0.859, lon: 4.301 },
   { id: 3, name: 'Die verlassene Kohlemine', sub: 'Ein Irrgarten unter der Erde', built: false, need: ['frost', 1], lat: 0.05, lon: 2.3 },
-  { id: 4, name: 'Die versunkene Wüste', sub: 'Pyramiden in einer riesigen Höhle', built: false, need: ['grube', 1], lat: -0.12, lon: 3.25 },
+  { id: 4, name: 'Die versunkene Wüste', sub: 'Pyramiden in einer riesigen Höhle', built: false, need: ['grube', 1], lat: -0.706, lon: 5.676 },
   { id: 5, name: 'Der Höllenschlund', sub: 'Die Lavahalle des Endbosses', built: false, need: ['wueste', 1], lat: -0.45, lon: 4.2 },
 ];
 const ELS = [['feuer', 'Feuer', 0xff7a20], ['eis', 'Eis', 0x8fe4ff], ['sturm', 'Sturm', 0x7ab8ff], ['natur', 'Natur', 0x7ae06a], ['schatten', 'Schatten', 0xa060e0], ['arkan', 'Arkan', 0xd09aff]];

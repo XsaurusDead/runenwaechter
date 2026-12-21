@@ -843,3 +843,9 @@ Sternenhöhle (Glühwürmchen an der Decke wie ein Sternenhimmel, Fackeln), Sand
 (glühende Lavaadern in der Decke, aufsteigende Glut). Musik: Sandmeer, Grabkammer, Der Skarabäuskönig.
 **Platzhalter:** Die Bauten entstehen im Code; ein eigenes Wüsten-Paket ersetzt sie später. Die Karte lässt dafür bewusst
 viel Platz (große Abstände, hohe Decke, große Pyramiden).
+
+**Globus und Bestiarium.** Die Weltkarte zeigt alle fünf Regionen: Grasland (Blüte), Frost-Kontinent im Norden
+(Schneeflocke), Mine (Spitzhacke), Wüsten-Kontinent im Südosten (Pyramide mit Sonne) und Höllenschlund (Flamme). Wählt man
+eine Ebene, dreht sich der Globus um seine Achse und neigt sich zusätzlich, bis die Region zum Spieler zeigt; der Marker
+springt kurz auf, pulsiert und sendet Lichtringe über die Karte. Im Bestiarium auf der Empore steht für jede der fünf
+Ebenen ein Sockel mit Banner in der Farbe der Region.
