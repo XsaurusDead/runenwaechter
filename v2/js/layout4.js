@@ -157,6 +157,7 @@ export function makeLayout4(seed = 9101) {
     // Feuerschalen am Eingang, Fackeln in der Halle (zwei hat das Modell schon an der rechten Wand und hinten links)
     for (const sd of [-1, 1]) { const [x, z] = W2(sd * (p.door / 2 + 1.9), p.S / 2 + 2.6); S('SG_Feuerschale', x, z, p.rot, 0.85, 0, 0.6, 'feuer'); light(x, 2.0, z, 'fire', 0.9); }
     onWall(p, 'SG_Wandfackel', 'w', -4.7 * sc, 1.7); onWall(p, 'SG_Wandfackel', 'w', 4.7 * sc, 1.7); onWall(p, 'SG_Wandfackel', 'n', 4.7 * sc, 1.7);
+    for (const sd of [-1, 1]) { inP(p, 'SZ_Schlangenfackel', sd * (p.door / 2 + 1.0), hi - 0.7, 0, 1, 0.3); const [x, z] = W2(sd * (p.door / 2 + 1.0), hi - 0.7); light(x, 2.2, z, 'fire', 0.7, { pyr: p.id }); }   // Schlangenfackeln (Sonnenfeuer) innen am Eingang
     for (const [lx, lz] of [[9 * sc, 4.7 * sc], [9 * sc, -4.7 * sc], [-9 * sc, -4.7 * sc], [-9 * sc, 4.7 * sc], [-4.7 * sc, -9 * sc], [4.7 * sc, -9 * sc]]) { const [x, z] = W2(lx, lz); light(x, 2.0, z, 'torch', 0.8, { wall: 1, pyr: p.id }); }
     if (p.kind === 'relikt') {
       // Sonnenstein auf dem Altar, ringsum Lotussäulen, Särge, Opfergaben; wer ihn berührt, weckt die Wächter der Gruft
@@ -189,6 +190,7 @@ export function makeLayout4(seed = 9101) {
       inP(p, 'SG_Schrein', -hi * 0.4 - 2.4, -hi + 0.8, 0, 1, 0.7); inP(p, 'SG_Totenbuch', -hi * 0.4 + 2.2, -hi + 0.8, 0, 1, 0.45);
       onWall(p, 'SG_Schriftrollen', 'w', -hi * 0.55, 0, 1); col.addCircle(...W2(-hi + 0.4, -hi * 0.55), 0.6, 'ding');
       inP(p, 'SG_Uschebti', hi * 0.25, -hi + 0.6, 0, 1, 0.45); inP(p, 'SG_Oellampe', hi * 0.55, -hi + 0.5, 0, 1);
+      inP(p, 'SZ_Schreiberpult', hi * 0.7, -hi * 0.55, -Math.PI / 2, 1, 0.7);
       onWall(p, 'SG_Siegeltuer', 'w', hi * 0.45, -0.05, 0.85); col.addCircle(...W2(-hi + 0.6, hi * 0.45), 1.2, 'ding');
       for (let i = 0; i < 2; i++) inP(p, 'SG_Sarkophag', -hi * 0.6 + i * 3.2, hi * 0.62, 0, 1, 0, { seg: [1.3, 0.7] });
       inP(p, 'SG_Mumie', hi * 0.55, hi * 0.62, 0, 1, 0, { seg: [1.3, 0.5] });
@@ -215,6 +217,7 @@ export function makeLayout4(seed = 9101) {
       for (const t of [-13, 13]) onWall(G, 'SG_Wandrelief', sd > 0 ? 'o' : 'w', t, 0.15, 1.1);
       onWall(G, 'SG_Banner', sd > 0 ? 'o' : 'w', 0, 0.35, 0.9); onWall(G, 'SG_Banner', 'n', sd * 9, 0.35, 0.9); onWall(G, 'SG_Banner', 's', sd * 9, 0.35, 0.9);
     }
+    for (const sd of [-1, 1]) { inP(G, 'SZ_Glutbecken', sd * 5.5, 21.5, 0, 1.1, 1.0); const [x, z] = W2(sd * 5.5, 21.5); light(x, 2.6, z, 'fire', 1.2); }   // Glutbecken (Sonnenfeuer) am Halleneingang
     onWall(G, 'SG_Sternkarte', 's', -16, 0.4, 1); onWall(G, 'SG_Wandrelief', 'n', -16, 0.15, 1.1); onWall(G, 'SG_Wandrelief', 'n', 16, 0.15, 1.1);
     // Geflügelte Sonne an der Schräge über dem Thron (zur Halle geneigt)
     inP(G, 'SG_Sonnenscheibe', 0, -17.6, 0, 1.4, 0, { dy: 14.6, rx: 0.6435 });
@@ -241,13 +244,13 @@ export function makeLayout4(seed = 9101) {
       L.fires.push({ x: o.x, z: o.z, r: 3.6 }); at('SG_Lagerfeuer', 0, 0, 0, 1, 0.7, { tag: 'feuer' }); light(o.x, 1.0, o.z, 'fire', 1.6, { fire: 1 });
       at('SG_Teppich', 0, 2.6, Math.PI, 1); at('SG_Kamel', -6.2, 2.4, 1.2, 1, 0, { seg: [0.2, 0.9] }); at('SG_Kamel', 6.4, 1.8, -1.6, 1, 0, { seg: [0.2, 0.9] });
       at('SG_Marktstand', 0.6, -6.6, 0, 1, 0, { seg: [0.9, 0.6] }); at('SG_Kisten', -6.4, -1.0, 1.4, 1, 0, { seg: [1.2, 0.6] }); at('SG_Amphoren', 5.6, -0.8, 0, 1, 0.9);
-      at('SG_Handkarren', -3.2, 5.6, 0.7, 1, 0.9); for (const sd of [-1, 1]) { at('SG_Laterne', sd * 3.0, 4.6, 0, 1, 0.25); const [x, z] = W2(sd * 3.0, 4.6); light(x, 2.4, z, 'lamp', 0.7); }
+      at('SG_Handkarren', -3.2, 5.6, 0.7, 1, 0.9); at('SZ_Sonnenuhr', 7.6, -4.4, 0, 1, 0.8); for (const sd of [-1, 1]) { at('SZ_Lotuslaterne', sd * 2.0, -7.4, 0, 1, 0.5); const [x, z] = W2(sd * 2.0, -7.4); light(x, 1.4, z, 'lamp', 0.6); } for (const sd of [-1, 1]) { at('SG_Laterne', sd * 3.0, 4.6, 0, 1, 0.25); const [x, z] = W2(sd * 3.0, 4.6); light(x, 2.4, z, 'lamp', 0.7); }
       chest('c_karawane', ...W2(2.6, -4.6), o.rot);
       camp('l4_karawane', ...W2(0, 9), ['schakal', 'schakal', 'schakal'], { wake: 22 });
     } else if (k === 'obelisken') {
       // Obeliskenkreis um ein leuchtendes Bodenmosaik
       for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + o.rot, x = o.x + Math.cos(a) * 6, z = o.z + Math.sin(a) * 6; S('SG_Obelisk', x, z, -a, 1 + r() * 0.2, -0.05, 1.0, 'saeule'); light(x, 8.6, z, 'rune', 0.5); }
-      at('SG_Sonnenkreis', 0, 0, 0, 1, 0, { dy: 0.04 }); chest('c_obelisk', ...W2(0, 0.2), r() * 6);
+      at('SG_Sonnenkreis', 0, 0, 0, 1, 0, { dy: 0.04 }); chest('c_obelisk', ...W2(0, 0.2), r() * 6); at('SZ_Sonnenuhr', 3.3, -3.3, 0.8, 1, 0.8);
       camp('l4_obelisk', o.x, o.z, ['grabgeist', 'grabgeist', 'wuestenkobra'], { wake: 18 });
     } else if (k === 'saeulenhalle') {
       // Tempel: Pylon mit geflügelter Sonne am Eingang, zwei Säulengänge, Tempelwand mit Treppe und Relief, gestürzte Säulen
@@ -257,7 +260,8 @@ export function makeLayout4(seed = 9101) {
       at('SG_Tempelwand', 0, -10.5, 0, 1, 0, { seg: [4.0, 0.9] }); at('SG_Treppe', 0, -4.0, 0, 1); for (const lz of [-4.6, -8.2]) col.addSeg(...W2(-2.2, lz), ...W2(2.2, lz), 1.8, 'wand');   // Treppe zur Tempelwand (nicht begehbar)
       for (const [lx, lz] of [[-8.6, -4], [8.4, 5]]) at('SG_SaeuleBruch', lx, lz, r() * 6, 1, 0.9, { tag: 'saeule' });
       for (const [lx, lz] of [[-8.6, 4], [8.6, -4]]) at('SG_Saeule', lx, lz, 0, 1.1, 0.9, { tag: 'saeule' });
-      chest('c_tempel', ...W2(0, 1.5), o.rot);
+      chest('c_tempel', ...W2(0, 1.5), o.rot); at('SZ_Schreiberpult', 3.0, -2.2, 0.3, 1, 0.7);
+      for (const sd of [-1, 1]) { at('SZ_Glutbecken', sd * 2.6, 14.0, 0, 1, 1.0, { tag: 'feuer' }); const [x, z] = W2(sd * 2.6, 14.0); light(x, 2.5, z, 'fire', 1.1); }
       camp('l4_tempel', o.x, o.z, ['grabwaechter', 'mumie', 'mumie'], { wake: 18 });
     } else if (k === 'gerippe') {
       // Gerippe eines riesigen Sandwurms, halb im Sand
@@ -270,6 +274,7 @@ export function makeLayout4(seed = 9101) {
       for (let i = 0; i < 9; i++) { const a = r() * 6.283, d = 2.5 + Math.sqrt(r()) * 6, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, s = 0.9 + r() * 1.0; S('SG_Bernstein', x, z, r() * 6, s, -0.05, 0.55 * s, 'kristall'); if (i % 3 === 0) light(x, 1.4 * s, z, 'crystal', 0.6); }
       for (let i = 0; i < 4; i++) { const a = i * 1.6 + r(), x = o.x + Math.cos(a) * 7.5, z = o.z + Math.sin(a) * 7.5; S('SG_Glutpilze', x, z, r() * 6, 1 + r() * 0.5, 0, 0.4); }
       at('SG_Stalagmit', 8.2, 2, 0, 1.2, 1.1); at('SG_Stalagmit', -7.6, -3.5, 1, 1.0, 1.0);
+      for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.8 + r() * 0.5, x = o.x + Math.cos(a) * 5.2, z = o.z + Math.sin(a) * 5.2; S('SZ_Wuestenrose', x, z, r() * 6, 1 + r() * 0.5, -0.05, 0.7); }
       chest('c_kristall', o.x, o.z, r() * 6);
       camp('l4_kristall', o.x, o.z, ['sandskorpion', 'grabgeist'], { wake: 16 });
     } else if (k === 'treibsand') {
@@ -281,7 +286,7 @@ export function makeLayout4(seed = 9101) {
     } else if (k === 'sphinx') {
       // Sphinx mit einer Allee aus Widdersphingen und zwei Feuerschalen davor
       at('SG_Sphinx', 0, -1.5, 0, 1, 0, { seg: [0.2, 3.1] }); col.addSeg(...W2(0, -8), ...W2(0, 4.8), 2.7, 'wand');
-      for (const sd of [-1, 1]) { for (const lz of [7.4, 11.0]) at('SG_Widdersphinx', sd * 3.6, lz, -sd * Math.PI / 2, 1, 1.3, { tag: 'saeule' }); at('SG_Feuerschale', sd * 4.8, 4.4, 0, 1, 0.75, { tag: 'feuer' }); const [x, z] = W2(sd * 4.8, 4.4); light(x, 2.2, z, 'fire', 1.1); }
+      for (const sd of [-1, 1]) { for (const lz of [7.4, 11.0]) at('SG_Widdersphinx', sd * 3.6, lz, -sd * Math.PI / 2, 1, 1.3, { tag: 'saeule' }); at('SZ_Glutbecken', sd * 4.8, 4.4, 0, 1, 1.0, { tag: 'feuer' }); const [x, z] = W2(sd * 4.8, 4.4); light(x, 2.2, z, 'fire', 1.1); }
       chest('c_sphinx', ...W2(0, 6.2), o.rot);
       camp('l4_sphinx', ...W2(0, 12), ['grabwaechter', 'schakal'], { wake: 18 });
     } else if (k === 'baustelle') {
@@ -299,7 +304,7 @@ export function makeLayout4(seed = 9101) {
     if (best) { const rot = Math.atan2(-best.x, -best.z), o = frame({ k: 'grabtunnel', x: best.x, z: best.z, r: 8, rot }); L.pois.push(o); sites.push(o); flats.push({ x: o.x, z: o.z, r: 9, y: 0.4 });
       const W2 = (lx, lz) => o.toW(lx, lz), at = (n, lx, lz, lrot = 0, s = 1, cr = 0, op = {}) => { const [x, z] = W2(lx, lz); return S(n, x, z, o.rot + lrot, s, op.dy || 0, cr, 'wand', op); };
       at('SG_Tunnel', 0, 0, 0, 1, 0, { seg: [4.0, 1.6] }); for (const sd of [-1, 1]) at('SG_Hoehlenwand', sd * 9.4, -1.2, -sd * 0.25, 1, 0, { seg: [5.0, 1.6] });
-      for (const sd of [-1, 1]) { const [x, z] = W2(sd * 2.6, 2.4); light(x, 2.6, z, 'fire', 1.0); }
+      for (const sd of [-1, 1]) { at('SZ_Schlangenfackel', sd * 2.6, 2.6, 0, 1.1, 0.35); const [x, z] = W2(sd * 2.6, 2.6); light(x, 2.6, z, 'fire', 1.0); }
       chest('c_tunnel', ...W2(0, 6), o.rot); camp('l4_tunnel', ...W2(0, 8), ['grabgeist', 'mumie'], { wake: 16 }); } }
 
   // ---------------------------------------------------------------- Oase: Wasser heilt, Palmen, Papyrus, Lotus, Brunnen
@@ -307,6 +312,7 @@ export function makeLayout4(seed = 9101) {
   L.palms = [];
   { const kinds = ['SG_PalmeGross', 'SG_PalmeKlein', 'SG_PalmeGross', 'SG_Palmengruppe', 'SG_PalmeKlein', 'SG_PalmeGross', 'SG_PalmeKlein', 'SG_Palmengruppe', 'SG_PalmeGross', 'SG_PalmeKlein', 'SG_PalmeGross'];
     kinds.forEach((n, i) => { const a = i / kinds.length * 6.283 + r() * 0.3, d = oasis.r + 1.6 + r() * 3, x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; L.palms.push({ x, z }); S(n, x, z, r() * 6.283, 0.9 + r() * 0.3, -0.05, n === 'SG_Palmengruppe' ? 1.4 : 0.4, 'tree'); }); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4, d = oasis.r + 0.9, x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; S('SZ_Lotuslaterne', x, z, r() * 6, 0.9, -0.05, 0.45); light(x, 1.3, z, 'lamp', 0.55); }   // Lotuslaternen (Sonnenfeuer)
   for (let i = 0; i < 9; i++) { const a = r() * 6.283, d = oasis.r + 0.2 + r() * 0.9; S('SG_Papyrus', oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d, r() * 6, 0.9 + r() * 0.4, -0.1); }
   // Ein zweiter, kleiner Teich mit Steinrand (heilt auch), Ziehbrunnen und Lotusbecken
   { const a = r() * 6.283; const pool = (k, n, s, cr) => { const aa = a + k, d = oasis.r + 8.5, x = oasis.x + Math.cos(aa) * d, z = oasis.z + Math.sin(aa) * d; S(n, x, z, -aa, s, 0, cr); return [x, z]; };
@@ -330,6 +336,7 @@ export function makeLayout4(seed = 9101) {
   scatter(8, 1.6, 20, WALK4 - 3, (x, z) => { S('SG_Geroell', x, z, r() * 6.283, 0.9 + r() * 0.5, -0.05, 1.2, 'rock'); });
   scatter(14, 0.6, 40, WALK4 - 2, (x, z) => { S('SG_Glutpilze', x, z, r() * 6.283, 0.9 + r() * 0.7, 0, 0.35); });
   scatter(8, 3.0, 40, WALK4 - 6, (x, z) => { const rot = r() * 6.283; S('SG_Duene', x, z, rot, 1 + r() * 0.4, -0.3, 0, 'rock', { seg: [4.2, 1.5] }); });
+  scatter(12, 1.0, 10, WALK4 - 4, (x, z) => { S('SZ_Wuestenrose', x, z, r() * 6.283, 0.8 + r() * 0.6, -0.05, 0.6, 'rock'); });
   scatter(6, 1.4, 20, WALK4 - 4, (x, z) => { S('SG_Sandhaufen', x, z, r() * 6.283, 0.9 + r() * 0.4, -0.1, 1.1, 'rock'); });
   scatter(3, 1.0, 20, WALK4 - 10, (x, z) => { S('SG_Sandwirbel', x, z, 0, 0.8 + r() * 0.4, 0); });
   // Sandfälle aus Spalten der Decke und Lichtschächte (bis an die Decke gestreckt)

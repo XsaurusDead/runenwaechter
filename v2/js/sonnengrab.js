@@ -1,4 +1,5 @@
-// Sonnengrab · Wüsten-Paket für Ebene 4 (Die versunkene Wüste). Nur Daten, keine Spiellogik.
+// Sonnengrab/Sonnenfeuer · Wüsten-Paket für Ebene 4 (Die versunkene Wüste). Nur Daten, keine Spiellogik. Seit „Sonnenfeuer“
+// kommen Kit (voll und mobil), Kreaturen und Effekte aus der überarbeiteten Fassung (gleiche Namen).
 // Zuordnung der Gegner-Schlüssel aus layout4.js / level4.js zu den Kreaturen-Dateien, passende Looks für registerLooks(),
 // die Angriffseffekte (RuneFX-IDs unter v2/assets/spells/<id>/) je Gegner und Angriff und die Bewegungsdaten des Kits.
 
@@ -82,9 +83,9 @@ export function desertMov(root) {
 
 // Lädt die Kreaturen, das Kit und die Effekte. Aufruf im load() von level4.js:
 //   await loadDesert({ loadCreature, loadKit }, preloadRunes);
-export async function loadDesert({ loadCreature, loadKit }, preloadRunes) {
+export async function loadDesert({ loadCreature, loadKit, light = false }, preloadRunes) {
   await Promise.all([
-    loadKit('assets/sonnengrab.glb'),
+    loadKit(light ? 'assets/sonnengrab_mobil.glb' : 'assets/sonnengrab.glb'),   // Mobil-Fassung (Sonnenfeuer): dieselben 100 Namen, leichtere Geometrie
     ...Object.entries(DESERT_FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`)),
     preloadRunes ? preloadRunes(DESERT_FX_IDS) : null,
   ]);

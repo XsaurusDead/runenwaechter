@@ -115,9 +115,21 @@ golemfaust, golemstampf, kaeferbiss, scherenhieb, eingraben, giftsalve, sandwirb
 sandbann, pfeilfalle, reliktstrahl, einsturz); dazu `v2/js/sonnengrab.js` (Zuordnung Gegner → Datei, Looks, Effekte,
 Bewegungsdaten). Jeder der 100 Bausteine steht in jeder Zufallskarte mindestens einmal (`v2/js/layout4.js` prüft das).
 Die Bewegungen der Bausteine bringt das Kit selbst mit (`extras.mov`) und sie laufen wie bei Raureif als Shader.
-Im Code ergänzt (`v2/js/world4.js`): Sandboden, Höhlendecke mit Tropfsteinen, Leuchten je Stimmung, leuchtendes
-Oasenwasser, Tor-Block und Zwischenwand der Gruft. Musik: `wueste_1` „Sandmeer“, `wueste_2` „Grabkammer“,
+Im Code ergänzt (`v2/js/world4.js`): Sandboden und Höhlendecke; Kegel-Tropfsteine, Deckenleuchten, Oasenwasser,
+Tor-Block und Zwischenwand sind seit „Sonnenfeuer“ nur noch Ersatz, falls ein Zusatzmodell fehlt. Musik: `wueste_1` „Sandmeer“, `wueste_2` „Grabkammer“,
 `wuestenboss` „Der Skarabäuskönig“ (selbst erzeugt, `tools/music/compose.py`).
+
+**Überarbeitung „Sonnenfeuer“ (vom Projektinhaber bereitgestellt)** ersetzt Kit, Figuren und Effekte der Wüste mit denselben
+Namen: `v2/assets/sonnengrab.glb` (volle Fassung, 100 Bausteine, neue Stoffe Stein/Sonne/Flamme/Lapis/Licht/Wasser/Glut) und
+`v2/assets/sonnengrab_mobil.glb` (vereinfachte Geometrie, gleiche Namen; lädt auf der Quest und bei Qualität „mittel“ oder
+„niedrig“), die zehn Kreaturen in `v2/assets/creatures/` und die 20 Angriffseffekte in `v2/assets/spells/`. Dazu 15
+Zusatzmodelle in `v2/assets/sonnenfeuer/`: SZ_Sonnentor (Clip „Open“, ersetzt den Tor-Block), SZ_Sonnenzeichen (drei Sonnen
+über dem Tor, ersetzt die gezeichneten Scheiben), SZ_Zwischenwand (Gruft), SZ_Oasensee (ersetzt das Oasenwasser),
+SZ_Deckenzapfen (ersetzt die Kegel-Tropfsteine), SZ_Wurzelhang (Decke am Höhlenrand), SZ_Sonnenkristall (Sonnengrotte und
+Sandsturm), SZ_Sternenhimmel (Sternenflecken der Sternenhöhle), SZ_Glutader (Glutsand) sowie neu SZ_Glutbecken,
+SZ_Schlangenfackel, SZ_Lotuslaterne, SZ_Sonnenuhr, SZ_Schreiberpult und SZ_Wuestenrose (Halle, Pyramideneingänge,
+Tempel, Sphinx, Grabtunnel, Oase, Karawane, Obelisken, Gruft, Bernsteingrotte und verstreut im Sand). Die frühere
+Darstellung im Code springt nur noch ein, wenn ein Zusatzmodell fehlt.
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,

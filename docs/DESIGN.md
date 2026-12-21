@@ -870,6 +870,16 @@ Sieg über Hrimgar, Grubenlampen schwingen am Stollen und Gipfel krönen die Ber
 eigener Shader: fünf lange Vorhänge hoch über den Bergen mit scharfem grünem Saum, darüber violett verglühend, senkrechten
 Lichtstrahlen, die flackern und driften, Faltenwurf, der am Band entlangwandert, und Helligkeitswellen; additiv mit Bloom.
 
+**Wüste mit „Sonnenfeuer“.** Die Überarbeitung des Wüsten-Pakets bringt detailliertere Bausteine, Figuren und Effekte (auf der
+Quest die Mobil-Fassung des Kits) und 15 Zusatzmodelle. Das Sonnentor der großen Pyramide sinkt mit seiner eigenen Animation
+in den Boden, sobald alle drei Sonnensteine erweckt sind; darüber zeigt das Sonnenzeichen den Fortschritt: je erwecktem Stein
+erscheint ein Lichtkranz um eine der drei Sonnen, und wenn das Tor aufgeht, glüht das ganze Zeichen auf. Die Oase ist ein See
+mit treibenden Seerosen und Lotuslaternen am Ufer, die Gruft hat Zwischenwände mit Fries und ein Schreiberpult. An der Decke
+hängen Tropfsteine und Wurzeln; in der Sonnengrotte ein großer Sonnenkristall, in der Sternenhöhle Sternenflecken zwischen den
+Glühwürmchen, im Glutsand pulsierende Glutadern. Glutbecken flankieren den Eingang der Halle, den Tempel und die Sphinx,
+Schlangenfackeln brennen in den Pyramideneingängen und am Grabtunnel, Sonnenuhren stehen bei Karawane und Obelisken, und
+Wüstenrosen liegen im Sand und in der Bernsteingrotte.
+
 **Nebel-Timer in der Holokarte.** Jede Ebene beginnt mit 15 Minuten bis zum Nebel. In der Holokarte läuft ein Ring außen um den
 Rahmen von Norden im Uhrzeigersinn ab (60 Striche, einer je Viertelminute; türkis, ab 5 Minuten bernstein, in der letzten Minute
 rot pulsierend), darüber schwebt die Anzeige „NEBEL IN 12:34“ zum Spieler gewandt. Zieht der Nebel auf, zeigt sie „NEBEL ZIEHT ZUM

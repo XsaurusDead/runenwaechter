@@ -8,9 +8,9 @@
   "additive": true,
   "clips": {
     "impact": {
-      "duration": 2.0,
+      "duration": 2,
       "loop": false,
-      "triangles": 1082
+      "triangles": 1002
     }
   },
   "blend": {

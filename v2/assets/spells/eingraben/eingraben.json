@@ -11,12 +11,12 @@
     "area": {
       "duration": 1.4,
       "loop": false,
-      "triangles": 744
+      "triangles": 960
     },
     "impact": {
-      "duration": 1.0,
+      "duration": 1,
       "loop": false,
-      "triangles": 1000
+      "triangles": 1314
     }
   },
   "blend": {

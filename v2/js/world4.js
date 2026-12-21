@@ -2,9 +2,12 @@
 // Höhlendecke mit Tropfsteinen und Leuchten je Stimmung, die Oase mit leuchtendem Wasser. Alle Bauten, Figuren, Grabbeigaben,
 // Felsen, Palmen und Lichtquellen kommen aus dem Wüsten-Paket „Sonnengrab“ (SG_…, nach Stoff zusammengefasst, bewegte Teile
 // laufen im Shader). Beweglich gebaut sind nur der Siegelstein vor dem Tor, der Einsturzboden über dem Schacht, das rote
-// Portal am Schachtgrund und das Sonnenportal, das nach dem Sieg aus dem Hallenboden steigt.
+// Portal am Schachtgrund und das Sonnenportal, das nach dem Sieg aus dem Hallenboden steigt. Aus der Überarbeitung
+// „Sonnenfeuer“ (SZ_…) kommen das Sonnentor (Clip „Open“), das Sonnenzeichen darüber, die Zwischenwände der Gruft, der
+// Oasensee und der Deckenschmuck (Tropfsteine, Wurzeln, Sonnenkristall, Sternenhimmel, Glutadern); sie ersetzen die frühere
+// Darstellung am selben Ort, die nur noch einspringt, wenn ein Modell fehlt.
 import * as THREE from 'three';
-import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup } from './assets.js';
+import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -27,6 +30,17 @@ export function buildWorld4(L, scene, Q = 1) {
   const SAND = new THREE.Color().setRGB(...MD.sand);
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
   const merge = new Merger();
+  const ceilY = (x, z) => ceilAt(x, z) + Math.sin(x * 0.11) * Math.cos(z * 0.13) * 2.2 + Math.sin(x * 0.31 + z * 0.27) * 0.9;   // wie die Deckenfläche
+  const ceilB = new StaticBatch({});   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
+  // Hängt ein Modell an die Decke: Drehung yaw, Neigung nach dem Gefälle der Decke unter ihm (über die Länge len)
+  const hang = (n, x, z, yaw, s, len = 4, dy = 0.2, flip = false) => {
+    if (!lib[n]) return false;
+    const c = Math.cos(yaw), sn = Math.sin(yaw), ax = c * len, az = -sn * len, bx = sn * len, bz = c * len;
+    const gx = (ceilY(x + ax, z + az) - ceilY(x - ax, z - az)) / (2 * len), gz = (ceilY(x + bx, z + bz) - ceilY(x - bx, z - bz)) / (2 * len);
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan(gz), yaw, Math.atan(gx), 'YXZ'));
+    if (flip) q.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI));
+    ceilB.add(n, new THREE.Matrix4().compose(V(x, ceilY(x, z) + dy, z), q, V(s, s, s)), 'decke'); return true;
+  };
 
   // ================================================================ Boden: Sandtextur (Rippeln, Fels an steilen Hängen, Wege, Treibsand, Oase)
   const TEX = 2048, SIZE = 320, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
@@ -68,25 +82,33 @@ export function buildWorld4(L, scene, Q = 1) {
     const cm = lam(0xffffff, { vertexColors: true, flatShading: true, side: THREE.DoubleSide });
     const ceil = new THREE.Mesh(cg, cm); ceil.matrixAutoUpdate = false; group.add(ceil);
     // Tropfsteine
-    const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4; const c = new THREE.ConeGeometry(w, h, 6).rotateX(Math.PI).translate(x, ceilAt(x, z) - h / 2 + 1.5, z).toNonIndexed(); st.push(c); }
+    // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
+    const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;
+      if (!hang('SZ_Deckenzapfen', x, z, r() * 6.283, h / 7, 1.5, 0.3)) st.push(new THREE.ConeGeometry(w, h, 6).rotateX(Math.PI).translate(x, ceilAt(x, z) - h / 2 + 1.5, z).toNonIndexed()); }
     const stm = lam(0xffffff, { color: new THREE.Color().setRGB(MD.rock[0] * 1.3, MD.rock[1] * 1.3, MD.rock[2] * 1.3), flatShading: true }); for (const c of st) merge.add(c, stm);
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * 0.3, d = R4 - 14 + r() * 16; hang('SZ_Wurzelhang', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, 1 + r() * 0.5, 1.5, 0.4); }
   }
   const deco = [];
   if (MD.deco === 'sonne') {
     // Sonnenkristall in der Mitte der Decke: hängende, glühende Kristallsäulen
     const cm = new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false });
-    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + r(), d = i ? 2 + r() * 7 : 0, h = 6 + r() * 10, x = Math.cos(a) * d, z = Math.sin(a) * d; const c = new THREE.Mesh(new THREE.CylinderGeometry(0, 1 + r(), h, 6).translate(0, -h / 2, 0), cm); c.position.set(x, ceilAt(x, z) + 1, z); c.rotation.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4); group.add(c); }
+    if (!hang('SZ_Sonnenkristall', 0, 0, r() * 6.283, 1.25, 6, 1.4)) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + r(), d = i ? 2 + r() * 7 : 0, h = 6 + r() * 10, x = Math.cos(a) * d, z = Math.sin(a) * d; const c = new THREE.Mesh(new THREE.CylinderGeometry(0, 1 + r(), h, 6).translate(0, -h / 2, 0), cm); c.position.set(x, ceilAt(x, z) + 1, z); c.rotation.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4); group.add(c); }
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe8b0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: MD.storm ? 0.45 : 0.9 })); halo.position.set(0, ceilAt(0, 0) - 6, 0); halo.scale.setScalar(70); group.add(halo); deco.push(halo);
   } else if (MD.deco === 'sterne') {
     // Glühwürmchen an der Decke wie ein Sternenhimmel
+    // Sternenflecken aus „Sonnenfeuer“ (SZ_Sternenhimmel, umgedreht an der Decke); die Glühwürmchen nur noch dazwischen
+    const patches = []; if (lib.SZ_Sternenhimmel) for (let i = 0, nP = Q >= 1 ? 26 : 16; i < nP * 4 && patches.length < nP; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d, s = 1.2 + r() * 0.6;
+      if (patches.some(p => Math.hypot(p.x - x, p.z - z) < (p.s + s) * 8.5)) continue; patches.push({ x, z, s }); hang('SZ_Sternenhimmel', x, z, r() * 6.283, s, 8, -0.4, true); }
     const n = Q >= 1 ? 2600 : 1600, pos = new Float32Array(n * 3), cl = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 20), x = Math.cos(a) * d, z = Math.sin(a) * d; pos.set([x, ceilAt(x, z) - 0.6, z], i * 3); const c = new THREE.Color(r() < 0.8 ? 0x7ae8ff : 0xb8ffd8); cl.set([c.r, c.g, c.b], i * 3); }
+    for (let i = 0; i < n; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 20), x = Math.cos(a) * d, z = Math.sin(a) * d; if (patches.some(p => Math.hypot(p.x - x, p.z - z) < p.s * 10)) { a += 3.1; x = Math.cos(a) * d; z = Math.sin(a) * d; } pos.set([x, ceilAt(x, z) - 0.6, z], i * 3); const c = new THREE.Color(r() < 0.8 ? 0x7ae8ff : 0xb8ffd8); cl.set([c.r, c.g, c.b], i * 3); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(cl, 3));
     const pts = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); deco.push(pts);
   } else if (MD.deco === 'glut') {
     // Lavaadern in Decke und Wand: glühende Risse
     const lm = new THREE.MeshBasicMaterial({ color: 0xff5a18, fog: false });
-    for (let i = 0; i < 40; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 10), x = Math.cos(a) * d, z = Math.sin(a) * d; const pts = []; for (let k = 0; k < 8; k++) { pts.push(V(x, ceilAt(x, z) - 0.4, z)); a += (r() - 0.5) * 0.8; x += Math.cos(a) * 4; z += Math.sin(a) * 4; }
+    // Glutadern aus „Sonnenfeuer“ (SZ_Glutader, 29 m) an der Decke; ohne das Modell gezogene Röhren
+    const nV = Q >= 1 ? 30 : 20; let placed = 0; if (lib.SZ_Glutader) for (let i = 0; i < nV; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6); if (hang('SZ_Glutader', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, 0.7 + r() * 0.5, 12, 0.1)) placed++; }
+    if (!placed) for (let i = 0; i < 40; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 10), x = Math.cos(a) * d, z = Math.sin(a) * d; const pts = []; for (let k = 0; k < 8; k++) { pts.push(V(x, ceilAt(x, z) - 0.4, z)); a += (r() - 0.5) * 0.8; x += Math.cos(a) * 4; z += Math.sin(a) * 4; }
       group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.25 + r() * 0.3, 4), lm)); }
   }
   // ================================================================ Oase: leuchtendes Wasser (heilt); Palmen, Papyrus und Lotus sind Bausteine
@@ -102,7 +124,9 @@ export function buildWorld4(L, scene, Q = 1) {
         gl_FragColor = vec4(c, smoothstep(1.0, 0.9, d) * 0.9);
         #include <fog_fragment>
       }` });
-  { const m = new THREE.Mesh(new THREE.CircleGeometry(oasis.r + 0.5, 48).rotateX(-Math.PI / 2), waterMat); m.position.set(oasis.x, oasis.y + 0.25, oasis.z); group.add(m); }
+  // Oasensee aus „Sonnenfeuer“ (10 m Radius, Seerosen treiben im Shader); ohne ihn die gezeichnete Wasserfläche
+  if (lib.SZ_Oasensee) { const k = (oasis.r + 0.5) / 10, sea = instantiate('SZ_Oasensee'); sea.position.set(oasis.x, oasis.y + 0.08, oasis.z); sea.scale.set(k, 1, k); sea.rotation.y = r() * 6.283; group.add(sea); }
+  else { const m = new THREE.Mesh(new THREE.CircleGeometry(oasis.r + 0.5, 48).rotateX(-Math.PI / 2), waterMat); m.position.set(oasis.x, oasis.y + 0.25, oasis.z); group.add(m); }
 
   // ================================================================ Pyramiden (Sonnengrab): die große mit Portal, Gang, Halle und Schacht, die kleinen mit S/24 skaliert
   const relics = [], glowPos = [], glowCol = [], srcL = [];
@@ -114,14 +138,29 @@ export function buildWorld4(L, scene, Q = 1) {
     fixed.add(p === G ? 'SG_Pyramide' : 'SG_PyramideKlein', M4(p.x, p.y, p.z, p.rot, p.sc), p === G ? 'gross' : ck(p.x, p.z));
     for (const l of L.lights) if (l.pyr === p.id) srcL.push({ x: l.x, y: p.y + l.y, z: l.z, c: LC.torch, k: 6 * l.k });
     // Zwischenwand der Grabkammer (Sandstein)
-    for (const w of p.inner || []) { const [a0, b0] = w, len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), [cx, cz] = p.toW((a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2); merge.add(stoneBox(len, 3.3 * p.sc, 0.9), stoneDark, mtx(cx, p.y + 1.65 * p.sc, cz, p.rot)); }
+    for (const w of p.inner || []) { const [a0, b0] = w, len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), [cx, cz] = p.toW((a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2);
+      if (lib.SZ_Zwischenwand) rooms.add('SZ_Zwischenwand', new THREE.Matrix4().compose(V(cx, p.y, cz), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), p.rot), V(len / 6, 3.3 * p.sc / 3, 1.25)), 'raum_' + p.id);
+      else merge.add(stoneBox(len, 3.3 * p.sc, 0.9), stoneDark, mtx(cx, p.y + 1.65 * p.sc, cz, p.rot)); }
   }
 
   // ================================================================ Große Pyramide: Tor mit Siegelstein, Sonnenscheiben, Einsturz, rotes Portal, Sonnenportal
-  const gateSlab = new THREE.Mesh(stoneBox(G.door + 0.5, 5.4, 0.8), stoneDark); { const [x, z] = G.toW(0, G.S / 2 + 0.1); gateSlab.position.set(x, G.y + 2.7, z); gateSlab.rotation.y = G.rot; } group.add(gateSlab);
+  // Sonnentor aus „Sonnenfeuer“ (Clip „Open“ senkt es 5,6 m ab); ohne das Modell eine Steinplatte, die der Code absenkt
+  const gate = spawnAnimated('SZ_Sonnentor'), gateSlab = gate ? gate.root : new THREE.Mesh(stoneBox(G.door + 0.5, 5.4, 0.8), stoneDark), gateY = gate ? G.y : G.y + 2.7;
+  { const [x, z] = G.toW(0, G.S / 2 + 0.1); gateSlab.position.set(x, gateY, z); gateSlab.rotation.y = G.rot; } group.add(gateSlab);
+  const openGate = (on) => { const a = gate?.actions.Open; if (!a) return; if (on) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } else { a.stop(); gate.mixer.update(0); } };
   const seal = instantiate('SG_Siegelstein'); { const [x, z] = G.toW(0, 32.4); seal.position.set(x, G.y + 0.08, z); seal.rotation.y = G.rot; seal.scale.setScalar(0.88); } group.add(seal);
-  // Drei Sonnenscheiben über dem Tor: je erwecktem Sonnenstein leuchtet eine auf
-  const suns = [-1, 0, 1].map((k) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x6a5a40, side: THREE.DoubleSide, fog: false })); const [x, z] = G.toW(k * 1.15, 34.45); m.position.set(x, G.y + 4.05, z); m.rotation.y = G.rot; group.add(m); return m; });
+  // Drei Sonnen über dem Tor: je erwecktem Sonnenstein leuchtet eine auf. Mit „Sonnenfeuer“ ist es das Sonnenzeichen (die
+  // Sonnen glimmen nur, bis alle erweckt sind) mit je einem Lichtkranz; ohne das Modell drei gezeichnete Scheiben
+  const sign = lib.SZ_Sonnenzeichen ? instantiate('SZ_Sonnenzeichen') : null, signMats = [];
+  if (sign) { const [x, z] = G.toW(0, 34.42); sign.position.set(x, G.y + 4.05, z); sign.rotation.y = G.rot; group.add(sign);
+    sign.traverse(o => { if (o.isMesh && o.material.emissive && !signMats.includes(o.material)) { const m = o.material; m.userData.base ??= { c: m.color.clone(), e: m.emissive.clone() }; signMats.push(m); } }); }
+  const signGlow = (k) => { for (const m of signMats) { m.color.copy(m.userData.base.c).multiplyScalar(0.35 + 0.65 * k); m.emissive.copy(m.userData.base.e).multiplyScalar(0.2 + 0.8 * k); } };
+  const suns = [-1, 0, 1].map((k) => { const [x, z] = G.toW(k * 1.15, sign ? 34.9 : 34.45);
+    const m = sign ? new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd860, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }))
+      : new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x6a5a40, side: THREE.DoubleSide, fog: false }));
+    m.position.set(x, G.y + 4.05, z); if (sign) m.scale.setScalar(1.7); else m.rotation.y = G.rot; group.add(m); return m; });
+  const sunOn = (s, on) => { if (!s) return; if (s.isSprite) s.material.opacity = on ? 0.95 : 0; else s.material.color.set(on ? 0xffd860 : 0x6a5a40); };
+  signGlow(0);
   // Einsturz: Bodenplatte über dem Schacht (zwölf Kacheln fallen einzeln), unten das rote Portal, dazu das Sonnenportal
   const hole = G.hole, floorG = instantiate('SG_Einsturzboden', { still: true }); floorG.position.set(hole.x, G.y + 0.03, hole.z); group.add(floorG);
   const tiles = []; for (const m of [...floorG.children]) { const mv = m.userData.mov; if (!mv) continue; const pv = new THREE.Group(); pv.position.copy(mv.piv); m.position.sub(mv.piv); pv.add(m); floorG.add(pv); tiles.push({ g: pv, v: 0, w: (r() - 0.5) * 3, d: m.name.endsWith('Teil12') ? 0.05 : 0.15 + r() * 0.55, p0: mv.piv.clone() }); }
@@ -147,7 +186,7 @@ export function buildWorld4(L, scene, Q = 1) {
   }
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, mtx(o.x, H(o.x, o.z) - 0.02, o.z, o.rot, o.s), `${cell(o.x, 36)},${cell(o.z, 36)}`);
   merge.build(group);
-  chunks.push(...tag(fixed.build(group), 'fest'), ...tag(deko.build(group), 'gras'), ...tag(rooms.build(group), 'fest'), ...tag(hall.build(group), 'fest'));
+  chunks.push(...tag(ceilB.build(group), 'fest'), ...tag(fixed.build(group), 'fest'), ...tag(deko.build(group), 'gras'), ...tag(rooms.build(group), 'fest'), ...tag(hall.build(group), 'fest'));
 
   // ================================================================ Leuchtpunkte und Lichter
   for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; addGlow(l.x, y, l.z, c, Math.min(1.4, l.k)); if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }
@@ -162,7 +201,7 @@ export function buildWorld4(L, scene, Q = 1) {
   let gateK = 0, holeT = -1, assignT = 0, emitAcc = 0;
   const tmp = V(), sealY = seal.position.y;
   const resetAll = () => {
-    gateK = 0; gateSlab.position.y = G.y + 2.7; gateSlab.visible = true; seal.position.y = sealY; seal.visible = true; for (const s of suns) s.material.color.set(0x6a5a40);
+    gateK = 0; openGate(false); gateSlab.position.y = gateY; gateSlab.visible = true; seal.position.y = sealY; seal.visible = true; for (const s of suns) sunOn(s, false); signGlow(0);
     for (const o of relics) { o.st = 0; o.p = 0; o.halo.material.opacity = 0.35; }
     holeT = -1; floorG.visible = true; for (const l of tiles) { l.g.visible = true; l.g.position.copy(l.p0); l.g.rotation.set(0, 0, 0); l.v = 0; }
     portal.visible = false; portalLight.intensity = 0; sunPortal.visible = false; sunPortal.position.y = G.y - 5.4;
@@ -173,20 +212,20 @@ export function buildWorld4(L, scene, Q = 1) {
     dispose() { disposeGroup(group); },
     reset: resetAll,
     onObj(ev) {
-      if (ev.k === 'w4relikt') { const o = relics[ev.i]; if (!o) return; if (ev.st === 1) { o.st = 1; o.p = ev.p ?? 0; } else if (ev.st === 2 && o.st !== 2) { o.st = 2; o.p = 1; o.burst = 1; const s = suns[(ev.n || 1) - 1]; if (s) s.material.color.set(0xffd860); } return; }
-      if (ev.k === 'w4tor') { gateK = 0.001; for (const s of suns) s.material.color.set(0xffd860); sfx('explode'); return; }
+      if (ev.k === 'w4relikt') { const o = relics[ev.i]; if (!o) return; if (ev.st === 1) { o.st = 1; o.p = ev.p ?? 0; } else if (ev.st === 2 && o.st !== 2) { o.st = 2; o.p = 1; o.burst = 1; sunOn(suns[(ev.n || 1) - 1], true); } return; }
+      if (ev.k === 'w4tor') { gateK = 0.001; openGate(true); for (const s of suns) sunOn(s, true); signGlow(1); sfx('explode'); return; }
       if (ev.k === 'w4einsturz') { holeT = 0; portal.visible = true; sunPortal.visible = true; return; }
     },
     update(dt, t, camPos, fx) {
       FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
       updateChunks(chunks, camPos); mood.update(dt, t, camPos);
-      waterMat.uniforms.t.value = t; glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
+      waterMat.uniforms.t.value = t; if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
       for (const d of deco) if (d.isPoints) d.material.opacity = 0.75 + Math.sin(t * 0.7) * 0.2;
       // Sonnensteine: der Lichtkranz wächst beim Aufladen; erweckt sprüht er Funken
       for (const o of relics) { const k = o.st === 2 ? 1 : o.p; o.halo.material.opacity = 0.35 + k * 0.6 + (o.st === 1 ? Math.sin(t * 8) * 0.1 : 0); o.halo.scale.setScalar(2.2 + k * 3);
         if (o.burst && fx) { o.burst = 0; fx.emit(tmp.copy(o.halo.position), 80, 0xffd060, { speed: 6, life: 1.2, gravity: 1 }); } }
       // Tor der großen Pyramide und Siegelstein sinken in den Boden
-      if (gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); gateSlab.position.y = G.y + 2.7 - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
+      if (gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); if (!gate) gateSlab.position.y = gateY - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
       // Einsturz: die zwölf Kacheln kippen und fallen, das Portal glüht auf, das Sonnenportal steigt aus dem Boden
       if (holeT >= 0) { holeT += dt; for (const l of tiles) { if (!l.g.visible || holeT < l.d) continue; l.v -= 9.8 * dt; l.g.position.y += l.v * dt; l.g.rotation.x += dt * l.w; l.g.rotation.z += dt * l.w * 0.6; if (l.g.position.y < -15) l.g.visible = false; }
         if (fx && holeT < 1.6 && Math.random() < 0.8) { const a = Math.random() * 6.283; fx.emit(tmp.set(hole.x + Math.cos(a) * hole.r, G.y + 0.2, hole.z + Math.sin(a) * hole.r), 3, 0xd0b080, { speed: 2, life: 1, gravity: 4 }); }

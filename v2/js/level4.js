@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { lib } from './assets.js';
+import { lib, animated, loadAnimated } from './assets.js';
+const SZ = ['Zwischenwand', 'Oasensee', 'Deckenzapfen', 'Wurzelhang', 'Sternenhimmel', 'Sonnenkristall', 'Glutader', 'Sonnenzeichen', 'Wuestenrose', 'Sonnenuhr', 'Schreiberpult', 'Lotuslaterne', 'Schlangenfackel', 'Glutbecken'];
 import { sfx } from './audio.js';
 import { preloadRunes } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
@@ -357,9 +358,12 @@ export function register() {
   });
 }
 
-export async function load({ loadCreature, loadKit }) {
+export async function load({ loadCreature, loadKit, light }) {
   // Sonnengrab: 100 Bausteine, zehn Kreaturen und 20 Angriffseffekte (die Glutkrone liefert noch Fackeln und Becken für die Stimmungen)
-  await Promise.all([loadDesert({ loadCreature, loadKit: lib.SG_Pyramide ? async () => {} : loadKit }, preloadRunes), lib.GK_Becken ? null : loadKit('assets/glutkrone.glb')]);
+  // dazu die Zusatzmodelle aus „Sonnenfeuer“ (v2/assets/sonnenfeuer/SZ_*.glb): alle als Bausteine (ihre Bewegung läuft im Shader),
+  // das Sonnentor zusätzlich mit seinem Clip „Open“
+  await Promise.all([loadDesert({ loadCreature, loadKit: lib.SG_Pyramide ? async () => {} : loadKit, light }, preloadRunes), lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'),
+    ...SZ.map(n => lib['SZ_' + n] ? null : loadKit(`assets/sonnenfeuer/SZ_${n}.glb`)), animated.SZ_Sonnentor ? null : loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb')]);
 }
 
 export function build(scene, Q, seed) {

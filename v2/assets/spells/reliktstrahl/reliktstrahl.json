@@ -9,14 +9,14 @@
   "additive": true,
   "clips": {
     "area": {
-      "duration": 2.0,
+      "duration": 2,
       "loop": true,
-      "triangles": 808
+      "triangles": 592
     },
     "beam": {
       "duration": 0.6,
       "loop": true,
-      "triangles": 136
+      "triangles": 932
     }
   },
   "blend": {
