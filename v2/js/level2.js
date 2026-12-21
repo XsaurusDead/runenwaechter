@@ -11,7 +11,7 @@ import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { lib, animated, loadAnimated } from './assets.js';
 // Zusatzmodelle des Frost-Pakets „Nordlicht“ (v2/assets/nordlicht/NZ_*.glb)
-const NZ_FIX = ['Tunnel', 'Ruine', 'See', 'Spalte', 'Gipfel', 'Hof', 'Portalbogen', 'Gleis', 'Lore', 'Holzstapel', 'Geroell'], NZ_ANIM = ['Eissperre', 'Minentor', 'Nordlicht', 'Grubenlampe'];
+const NZ_FIX = ['Tunnel', 'Ruine', 'See', 'Spalte', 'Gipfel', 'Hof', 'Portalbogen', 'Gleis', 'Lore', 'Holzstapel', 'Geroell'], NZ_ANIM = ['Eissperre', 'Minentor', 'Grubenlampe'];
 import { sfx } from './audio.js';
 import { preloadRunes } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
@@ -427,7 +427,7 @@ export function register() {
 export async function load({ loadCreature, loadKit, light }) {
   // Raureif: Bausteine, alle acht Kreaturen und die 17 Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
-  // bewegte (Eissperre „Open“, Minentor „Break“, Nordlicht und Grubenlampe „Idle“) mit ihren Clips
+  // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
   await Promise.all([loadFrost({ loadCreature, loadKit: lib.RF_Mauer ? async () => {} : loadKit, light }, preloadRunes),
     ...NZ_FIX.map(n => lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`)),
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : loadAnimated('NZ_' + n, `assets/nordlicht/NZ_${n}.glb`))]);

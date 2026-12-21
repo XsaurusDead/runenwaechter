@@ -866,5 +866,6 @@ Ebenen ein Sockel mit Banner in der Farbe der Region.
 Raureif, auf der Quest die leichtere Mobil-Fassung des Kits). Seine Zusatzmodelle prägen die Karte: Eishöhle und Wachtruine
 gibt es jetzt in jeder Karte (Tunnel und Mauern aus Nordlicht), der See, die Gletscherspalte und der Schlosshof sind
 Nordlicht-Modelle, die Eissperre im Torbau zieht beim Öffnen ihre Eisspieße ein, das Minentor am Schlossberg zerbricht nach dem
-Sieg über Hrimgar, Grubenlampen schwingen am Stollen, Gipfel krönen die Bergkette und in der Polarnacht wehen Nordlicht-Vorhänge
-über den Bergen.
+Sieg über Hrimgar, Grubenlampen schwingen am Stollen und Gipfel krönen die Bergkette. Das Polarlicht der Polarnacht ist ein
+eigener Shader: fünf lange Vorhänge hoch über den Bergen mit scharfem grünem Saum, darüber violett verglühend, senkrechten
+Lichtstrahlen, die flackern und driften, Faltenwurf, der am Band entlangwandert, und Helligkeitswellen; additiv mit Bloom.

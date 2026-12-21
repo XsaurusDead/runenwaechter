@@ -55,21 +55,49 @@ function eclipseSky(M) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(470, 32, 16), mat); m.renderOrder = -10;
   return { mesh: m, update(t) { mat.uniforms.t.value = t; } };
 }
-// Polarlicht: weite, gebogene Vorhänge, die langsam wehen (additiv, ohne Nebel)
-function aurora() {
-  const group = new THREE.Group();
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 } },
-    vertexShader: `uniform float t; varying vec2 vU; ${NOISE} void main(){ vU = uv; vec3 p = position; p.x += sin(uv.x * 9.0 + t * 0.15) * 10.0 + sin(uv.x * 23.0 - t * 0.21) * 4.0; p.z += cos(uv.x * 7.0 + t * 0.12) * 14.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform float t; varying vec2 vU; ${NOISE}
-      void main(){ float n = fbm(vec3(vU.x * 14.0 + t * 0.06, t * 0.08, 0.0)); float rays = 0.55 + 0.45 * sin(vU.x * 180.0 + n * 9.0 + t * 0.4);
-        float a = smoothstep(0.0, 0.18, vU.y) * smoothstep(1.0, 0.35, vU.y) * smoothstep(0.0, 0.08, vU.x) * smoothstep(1.0, 0.92, vU.x) * (0.35 + 0.65 * n) * rays;
-        vec3 c = mix(vec3(0.2, 1.0, 0.55), vec3(0.55, 0.35, 1.0), smoothstep(0.35, 1.0, vU.y)); gl_FragColor = vec4(c * a * 0.55, 1.0); }` });
-  for (const [a0, len, y, r] of [[-2.4, 2.2, 70, 330], [-0.6, 1.6, 95, 360], [1.0, 1.9, 60, 300]]) {
-    const g = new THREE.PlaneGeometry(1, 1, 64, 1), P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) { const u = P.getX(i) + 0.5, v = P.getY(i) + 0.5, a = a0 + u * len; P.setXYZ(i, Math.cos(a) * r, y + v * 85, Math.sin(a) * r); }
-    g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -9; group.add(m);
+// Polarlicht: fünf lange Vorhänge hoch über den Bergen, je zwei Schichten (scharfer Saum mit Lichtstrahlen, weicher Schleier
+// dahinter). Alles im Shader: Faltenwurf, der langsam am Band entlangwandert, senkrechte Strahlen, die flackern und driften,
+// Helligkeitswellen, die durch den Vorhang laufen, ein heller grüner Unterrand, oben ins Violett verglühend. Additiv, ohne Nebel;
+// das Bloom des Spiels lässt es leuchten. Die Vorhänge folgen dem Spieler (gehören zum Himmel).
+function aurora(Q = 1) {
+  const group = new THREE.Group(), T = { value: 0 };
+  const vert = `uniform float t; uniform float layer; attribute vec4 rib; varying vec2 vU; varying float vSeed; varying float vFold; ${NOISE}
+    void main(){ vU = uv; vSeed = rib.w; vec3 p = position; float u = uv.x, v = uv.y, sd = rib.w * 17.0;
+      // Faltenwurf: große, langsam wandernde Schleifen und kleinere, schnellere Wellen quer zum Band (in Richtung zur Mitte)
+      float f = (sn(vec3(u * 5.0 - t * 0.035, sd, 0.0)) - 0.5) * 2.0 * 34.0 + (sn(vec3(u * 17.0 + t * 0.09, sd + 3.0, 1.0)) - 0.5) * 2.0 * 9.0 + sin(u * 61.0 - t * 0.5 + sd) * 1.6;
+      f *= 0.6 + 0.4 * v; vFold = f;
+      p.xz += rib.xy * (f + layer * 10.0);
+      // Unterkante wogt, oben verwehen die Strahlen
+      p.y += (sn(vec3(u * 9.0 + t * 0.05, sd, 2.0)) - 0.5) * 16.0 * (1.0 - v * 0.5) + v * v * rib.z * (0.15 + 0.1 * sin(t * 0.07 + sd));
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
+  const frag = `uniform float t; uniform float layer; uniform float k; varying vec2 vU; varying float vSeed; varying float vFold; ${NOISE}
+    void main(){ float u = vU.x, v = vU.y, sd = vSeed * 17.0;
+      // Senkrechte Strahlen: feine, scharfe Streifen, die am Band entlang driften und flackern
+      float r1 = sn(vec3(u * 420.0 + vFold * 0.25 - t * 0.6, sd, t * 0.35)), r2 = sn(vec3(u * 150.0 + t * 0.21, sd + 5.0, t * 0.12));
+      float rays = mix(1.0, pow(r1, 2.2) * 1.6 + pow(r2, 3.0) * 0.9, 1.0 - layer);
+      // Helligkeitswellen, die durch den Vorhang laufen, und langsames Atmen des ganzen Bandes
+      float wave = 0.35 + 0.65 * pow(sn(vec3(u * 3.2 - t * 0.11, sd + 9.0, t * 0.05)), 1.5);
+      float puls = 0.75 + 0.25 * sin(t * 0.33 + sd) * sin(t * 0.21 + sd * 1.7);
+      // Senkrechter Verlauf: scharfer, heller Saum unten, darüber Grün, das nach oben dünn und violett verglüht
+      float hem = smoothstep(0.0, 0.035, v) * exp(-v * 5.5), body = smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.35, v), top = smoothstep(0.35, 0.75, v) * smoothstep(1.0, 0.8, v);
+      vec3 col = vec3(0.35, 1.0, 0.6) * (hem * 2.6 + body * 0.75) + vec3(0.1, 0.75, 0.85) * smoothstep(0.15, 0.5, v) * body * 0.35 + vec3(0.75, 0.25, 0.95) * top * 0.55;
+      float ends = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
+      float a = ends * wave * puls * rays * k * (layer > 0.5 ? 0.32 : 0.62);
+      gl_FragColor = vec4(col * a, 1.0); }`;
+  const mk = (layer) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    uniforms: { t: T, layer: { value: layer }, k: { value: 1 } }, vertexShader: vert, fragmentShader: frag });
+  const sharp = mk(0), soft = mk(1);
+  const N = Q >= 1 ? 260 : 170, M = 12;
+  // Bänder: Winkel, Länge (rad), Abstand, Höhe der Unterkante, Höhe des Vorhangs, Kurvigkeit
+  for (const [a0, len, R, y0, h, curl, seed] of [[-2.6, 1.9, 330, 135, 120, 0.12, 0.13], [-1.2, 1.5, 300, 150, 150, 0.18, 0.41], [0.2, 2.1, 350, 128, 115, 0.1, 0.67], [1.7, 1.4, 310, 145, 135, 0.16, 0.29], [2.9, 1.2, 340, 160, 100, 0.2, 0.83]]) {
+    const pos = [], uv = [], rib = [], idx = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, a = a0 + u * len + Math.sin(u * 5.3 + seed * 9) * curl, rr = R + Math.sin(u * 3.1 + seed * 5) * 30, x = Math.cos(a) * rr, z = Math.sin(a) * rr, nx = -Math.cos(a), nz = -Math.sin(a);
+      for (let j = 0; j <= M; j++) { const v = j / M; pos.push(x, y0 + v * h, z); uv.push(u, v); rib.push(nx, nz, h, seed); } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; idx.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('rib', new THREE.Float32BufferAttribute(rib, 4)); g.setIndex(idx);
+    for (const mat of [soft, sharp]) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -9; group.add(m); }
   }
-  return { group, update(t) { mat.uniforms.t.value = t; } };
+  return { group, update(t) { T.value = t; } };
 }
 // Wolken am Frosttag (weiche Haufen, ein Netz)
 function cloudMesh(r, color) {
@@ -113,7 +141,7 @@ export function buildMood2(L, ctx) {
   if (M.night) { night = makeNightSky(V(0, 0, 0), 430); group.add(night.group); }
   else if (M.eclipse) { sky = eclipseSky(M); group.add(sky.mesh); }
   else { sky = daySky(M); group.add(sky.mesh); }
-  if (M.aurora && !ctx.noAurora) { aur = aurora(); group.add(aur.group); }   // noAurora: die Welt setzt eigene Polarlicht-Modelle
+  if (M.aurora) { aur = aurora(Q); group.add(aur.group); }
   if (M.clouds != null) { clouds = cloudMesh(r, M.clouds); group.add(clouds); }
   const snow = snowfall(Math.round(M.snow[0] * (0.45 + 0.55 * Q)), M.snow[1], M.snow[2], M.snow[3], M.snow[4], M.sparkle); group.add(snow.mesh);
   let gustT = 0, gust = 0, gustV = 0;

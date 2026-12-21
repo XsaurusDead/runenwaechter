@@ -4,7 +4,7 @@
 // Geysire, Riesengerippe, Steinkreis, Brücken und Laternen. Bewegte Teile (Fahnen, Flammen, Ringe, Dampf, Wind) bewegt der
 // Shader aus rfmove.js. Stimmung (Himmel, Licht, Schnee) aus mood2.js. Seit dem Paket „Nordlicht“ kommen Kit, Figuren und Effekte
 // von dort, dazu seine Zusatzmodelle: Eishöhlen-Tunnel, Ruinenmauern, See, Gletscherspalte, Gipfel, Schlosshof, Eissperre und
-// Minentor (mit Clips), Nordlicht-Vorhänge und die Frost-Minenteile am Mineneingang.
+// Minentor (mit Clips) und die Frost-Minenteile am Mineneingang. Das Polarlicht der Polarnacht ist ein eigener Shader (mood2.js).
 import * as THREE from 'three';
 import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
@@ -39,8 +39,8 @@ export function buildWorld2(L, scene, Q = 1) {
   FOLIAGE.value = 0; FROST.value = 1;
   const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
   const group = new THREE.Group(); group.name = 'frost'; scene.add(group);
-  const mood = buildMood2(L, { group, scene, Q, r, noAurora: !!lib.NZ_See }), MD = mood.M;   // das Polarlicht kommt aus Nordlicht-Modellen
-  const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen, Nordlicht)
+  const mood = buildMood2(L, { group, scene, Q, r }), MD = mood.M;
+  const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen)
   const anim = (key) => { const a = spawnAnimated(key); if (a) mixers.push(a.mixer); return a; };
   const chunks = [], tag = (list, type) => { for (const c of list) c.type = type; return list; };
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => Math.hypot(x - C.x, z - C.z) < C.P + 10 ? 'schloss' : `f${cell(x, 130)},${cell(z, 130)}`;
@@ -173,10 +173,6 @@ export function buildWorld2(L, scene, Q = 1) {
   // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
   // Gipfel krönen die Bergkette rundum
   for (const q of L.peaks || []) if (lib.NZ_Gipfel) fixed.add('NZ_Gipfel', mtx(q.x, H(q.x, q.z) - 5, q.z, q.rot, q.s), 'gipfel');
-  // Polarlicht: Nordlicht-Vorhänge hoch über den Bergen (wehen mit ihrem Clip, ohne Nebel)
-  if (MD.aurora) for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + r() * 0.4, d = 150 + r() * 25, au = anim('NZ_Nordlicht'); if (!au) break;
-    au.root.position.set(Math.cos(a) * d, 58 + r() * 22, Math.sin(a) * d); au.root.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + (r() - 0.5) * 0.4; au.root.scale.setScalar(4.2 + r() * 1.6);
-    au.root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.fog = false; } }); group.add(au.root); au.actions.Idle?.play(); au.mixer.update(r() * 8); }
   for (const o of L.pois) {
     // Tunnel der Eishöhle (Nordlicht, längs z, auf die Länge der Höhle gestaucht) und Mauerreste der Ruine (je Mauer gestreckt)
     if (o.k === 'hoehle') fixed.add('NZ_Tunnel', mtxS(o.x, H(o.x, o.z) - 0.05, o.z, o.rot, 1, 1, o.len / 17.2), ck(o.x, o.z));
