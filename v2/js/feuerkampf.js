@@ -4,12 +4,10 @@
 // oder mit einem Himmelssturz, kämpft dort mit Krallen, Sturmlauf, Atem und Feuerwellen und hebt wieder ab.
 import * as THREE from 'three';
 import { registerFx } from './view.js';
-import { GLOW } from './fx.js';
 import { sfx } from './audio.js';
 import { PLAT_R } from './layout5.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const PHX = 'Azgoroth, der Phönixdrache';
 const REBIRTH = 5.4, SKY = 5.5;   // Dauer der Wiedergeburt (s), Flughöhe des Phönix (m)
 
@@ -39,12 +37,12 @@ export function fireball(sim, e, T, off, speed, dmg, height, fwd, kind = 'hglut'
   const v = lead && sim.l3.vel?.[T.id]; if (v) { const t = Math.hypot(dx, dy, dz) / speed * lead; dx += v.x * t; dz += v.z * t; }
   const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
   const c = Math.cos(off), s = Math.sin(off);
-  sim.shoot(kind, ox, oy, oz, (dx * c - dz * s) * speed, dy * speed, (dx * s + dz * c) * speed, { dmg, src: kind === 'phglut' ? 'Phönixfeuer' : 'Höllenglut', life: 4 });
+  sim.shoot(kind, ox, oy, oz, (dx * c - dz * s) * speed, dy * speed, (dx * s + dz * c) * speed, { dmg, src: kind === 'phglut' ? 'Phönixfeuer' : kind === 'phfeder' ? 'Glutfeder' : 'Höllenglut', life: 4 });
 }
 
 // Lavaeruption: Ring am Boden kündigt sie an, dann Schaden und ein Glutfleck, der einige Sekunden heiß bleibt
 export function eruption(sim, x, z, delay, dmg, r = 2.7) {
-  sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r, d: delay });
+  sim.io.emit({ t: 'fx', k: 'l5riss', x: r2(x), z: r2(z), r, d: delay });
   sim.later(delay, () => {
     if (sim.done || sim.over) return;
     for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, 'Lavaeruption');
@@ -57,8 +55,8 @@ export function meteors(sim, T, n, dmg, t0 = 1.2, step = 0.38) {
   const players = sim.alive();
   for (let i = 0; i < n; i++) {
     const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : near(sim, tp.head.x, tp.head.z, 8), delay = t0 + i * step;
-    sim.io.emit({ t: 'fx', k: 'meteor', x: r2(x), z: r2(z), r: 3, d: delay });
-    sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 3) sim.hurtPlayer(p, dmg, 'Meteor'); sim.io.emit({ t: 'fx', k: 'boom', x: r2(x), y: 0.5, z: r2(z), r: 3, el: 'feuer' }); });
+    sim.io.emit({ t: 'fx', k: 'l5meteor', x: r2(x), z: r2(z), r: 3, d: delay });
+    sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 3) sim.hurtPlayer(p, dmg, 'Meteor'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(x), z: r2(z), r: 2 }); });
   }
 }
 // Zufälliger Punkt auf der Plattform in der Nähe von (x, z)
@@ -75,7 +73,16 @@ export function wave(sim, x, z, dmg, rMax = 19) {
   sim.l3.waves.push({ x, z, r: 0.5, max: rMax, dmg, hit: new Set() });
   if (!sim.l3.waveHint) { sim.l3.waveHint = true; for (const p of sim.alive()) sim.io.sendTo(p.id, { t: 'hint', m: 'Feuerwelle! Spring darüber (A am rechten Controller, im Browser Leertaste).' }); }
 }
-// Pro Schritt der Simulation (aus dem Ablauf der Ebene): Feuerwellen und Laufrichtung der Spieler (für den Vorhalt)
+// Feuertornados: n wandernde Feuersäulen in parallelen Bahnen quer über die Plattform (1 s Ansage), eine zielt auf den Spieler
+export function tornados(sim, T, n, dmg) {
+  const a = sim.rng() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx, mid = Math.max(-14, Math.min(14, T.head.x * nx + T.head.z * nz)), R = 1.6, V0 = 5.2;
+  for (let i = 0; i < n; i++) {
+    const off = Math.max(-17, Math.min(17, mid + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6.5)), half = Math.sqrt(Math.max(9, (PLAT_R - 2) ** 2 - off * off)), dir = i % 2 ? -1 : 1, x = nx * off - dx * half * dir, z = nz * off - dz * half * dir, d = 2 * half / V0;
+    sim.io.emit({ t: 'fx', k: 'l5tornado', x: r2(x), z: r2(z), r: R, d: r2(d), vx: r2(dx * V0 * dir), vz: r2(dz * V0 * dir) });
+    sim.l3.tornados.push({ x, z, vx: dx * V0 * dir, vz: dz * V0 * dir, r: R + 0.2, t: -1, d, dmg, hit: {} });
+  }
+}
+// Pro Schritt der Simulation (aus dem Ablauf der Ebene): Feuertornados, Feuerwellen und Laufrichtung der Spieler (für den Vorhalt)
 export function updateFire(sim, dt, players) {
   const S = sim.l3;
   for (const p of players) { const q = S.vel[p.id]; if (!q) { S.vel[p.id] = { x: 0, z: 0, px: p.head.x, pz: p.head.z }; continue; }
@@ -84,6 +91,9 @@ export function updateFire(sim, dt, players) {
   for (const w of S.waves) { w.r += WAVE_V * dt;
     for (const p of players) { if (w.hit.has(p.id) || Math.abs(Math.hypot(p.head.x - w.x, p.head.z - w.z) - w.r) > 0.45) continue; if ((p.jy || 0) > 0.22 || sim.H(p.head.x, p.head.z) > 0.6) continue; w.hit.add(p.id); sim.hurtPlayer(p, w.dmg, 'Feuerwelle'); } }
   S.waves = S.waves.filter(w => w.r < w.max);
+  for (const w of S.tornados) { w.t += dt; if (w.t < 0) continue; w.x += w.vx * dt; w.z += w.vz * dt;
+    for (const p of players) if (Math.hypot(p.head.x - w.x, p.head.z - w.z) < w.r && (w.hit[p.id] || 0) < sim.time) { w.hit[p.id] = sim.time + 0.7; sim.hurtPlayer(p, w.dmg, 'Feuertornado', { slow: 0.6 }); } }
+  S.tornados = S.tornados.filter(w => w.t < w.d);
 }
 
 // ================================================================ Wiedergeburt: der tödliche Treffer auf den Lavadrachen wird abgefangen
@@ -92,9 +102,9 @@ export function updateFire(sim, dt, players) {
 export function rebirth(sim, e) {
   if (e.reborn) return false;
   e.reborn = true; e.hp = 1; e.invul = true; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.jump = 0; e.lockFace = false; e.dots = [];
-  const [x, z] = arena(e.x, e.z, PLAT_R - 7), S = sim.l3;
+  const [x, z] = arena(e.x, e.z, PLAT_R - 1), S = sim.l3;   // die Hülle schließt sich genau um den gefallenen Drachen
   e.st = 5; e.stT = 4; sim.io.emit({ t: 'kill', id: e.id });
-  S.hot = []; S.waves = []; S.rebirth = true;
+  S.hot = []; S.waves = []; S.tornados = []; S.rebirth = true;
   for (const q of sim.projectiles) if (!q.owner) q.dead = true;   // Verschnaufpause: seine Geschosse verlöschen
   for (const o of sim.enemies) if (o !== e && o.st !== 5 && o.camp === 'boss') sim.damage(o, 9999, null);
   for (const p of sim.alive()) { sim.spawnPickup('trank', e.x, 1.5, e.z, {}); sim.spawnPickup('mana', e.x, 1.5, e.z, {}); }
@@ -106,10 +116,10 @@ export function rebirth(sim, e) {
     if (sim.done || sim.over) return;
     for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 7) sim.hurtPlayer(p, 24, 'Wiedergeburt');
     const ph = sim.spawn('phoenix', x, z, { camp: 'boss', home: { x: 0, z: 0 } });
-    ph.x = x; ph.z = z; ph.rot = e.rot; ph.st = 1; ph.target = sim.nearest(x, z); ph.fly = 0.4; ph.y = sim.H(x, z) + 0.4; ph.gcd = 2.4;
+    ph.x = x; ph.z = z; ph.rot = e.rot; ph.st = 1; ph.target = sim.nearest(x, z); ph.fly = 0.4; ph.y = sim.H(x, z) + 0.4; ph.gcd = 3.4;   // so lange dauert sein Auftritt (Clip „Rise“)
     sim.boss = ph; S.rebirth = false;
     sim.io.emit({ t: 'boss', st: 'fight', id: ph.id });
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(x), y: r2(ph.y + 4), z: r2(z) }); sim.io.emit({ t: 'fx', k: 'boom', x: r2(x), y: 2, z: r2(z), r: 5, el: 'feuer' });
+    sim.io.emit({ t: 'fx', k: 'roar', x: r2(x), y: r2(ph.y + 4), z: r2(z) });
     wave(sim, x, z, 14);
     sim.io.emit({ t: 'ann', l: [PHX, { t: 'Phase 2 – er steigt aus der Asche in die Lüfte!', c: '#ffd070' }, { t: 'Achtet auf Bahnen und Ringe am Boden, springt über Feuerwellen', c: '#d8cce8' }], d: 5 });
   });
@@ -118,18 +128,24 @@ export function rebirth(sim, e) {
 
 // ================================================================ Phönixdrache (zweite Form)
 // atk = Nummer der Animation: 0 Krallen · 1 Sturzflug · 2 Feuerspucke/Salve · 3 Ruf · 4 Flammenbahn · 5 Feuerkranz · 6 Sonnennova ·
-// 7 Glutsaat · 8 Sturmlauf · 9 Flügelsturm · 10 Schwanzfeger · 11 Feueratem (Boden) · 12 Stampfer · 13 Landung · 14 Abheben · 15 benommen
+// 7 Glutsaat · 8 Sturmlauf · 9 Flügelsturm · 10 Schwanzfeger · 11 Feueratem (Boden) · 12 Stampfer · 13 Landung · 14 Abheben · 15 benommen ·
+// 16 Federhagel · 17 Feuerrad. Modelle, Bewegungen und Effekte dazu: azgoroth.js
 // Stufen bei 62 % und 30 % Leben: schneller, dichter, zuletzt mit Meteoren.
 export const arena = (x, z, R = PLAT_R - 2) => { const d = Math.hypot(x, z); return d > R ? [x * R / d, z * R / d] : [x, z]; };
 const lerpT = (cur, want, k) => cur + (want - cur) * Math.min(1, k);
 function glide(e, x, z, speed, dt) { const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz); if (l < 0.05) return; const s = Math.min(l, speed * dt); e.x += dx / l * s; e.z += dz / l * s; e.mv = 1; }
 // Fliegt in t Sekunden nach (x, z) auf Höhe fly, danach then()
 function flyTo(sim, e, x, z, fly, t, then) { const fx = e.x, fz = e.z, f0 = e.fly; let k = 0; sim.setActive(e, t, (dt2) => { k = Math.min(1, k + dt2 / t); const s = k * k * (3 - 2 * k); e.x = fx + (x - fx) * s; e.z = fz + (z - fz) * s; e.fly = Math.max(0.05, f0 + (fly - f0) * s); e.mv = 1; }, then); }
-const emitRing = (sim, x, z, r, d) => sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r, d });
-const thud = (sim, e, r) => sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r });
-const roar = (sim, e) => sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
-const hitCircle = (sim, x, z, r, dmg, src) => { for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, src, { melee: true }); };
-const hitCone = (sim, e, range, cos, dmg) => { const fx = Math.sin(e.rot), fz = Math.cos(e.rot); for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, d = Math.hypot(px, pz); if (d < range && (d < 1.2 || (px * fx + pz * fz) / d > cos)) sim.hurtPlayer(p, dmg, PHX, { melee: true }); } };
+export const emitRing = (sim, x, z, r, d) => sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r, d });
+export const thud = (sim, e, r) => sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r });
+export const roar = (sim, e) => sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
+export const hitCircle = (sim, x, z, r, dmg, src) => { for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, src, { melee: true }); };
+export const hitCone = (sim, e, range, cos, dmg, o = {}, rot = e.rot) => { const fx = Math.sin(rot), fz = Math.cos(rot); for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, d = Math.hypot(px, pz); if (d < range && (d < 1.2 || (px * fx + pz * fz) / d > cos)) sim.hurtPlayer(p, dmg, e.def.name, { melee: true, ...o }); } };
+// Feuerstrahl in Richtung rot (Basaltsäulen geben Deckung)
+export const breathHit = (sim, e, rot, range, half, dmg) => { const fx = Math.sin(rot), fz = Math.cos(rot); for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, d = Math.hypot(px, pz); if (d < range && d > 0.5 && (px * fx + pz * fz) / d > Math.cos(half) && !behind(sim, e, p)) sim.hurtPlayer(p, dmg, 'Feueratem'); } };
+const behind = (sim, e, p) => { const dx = p.head.x - e.x, dz = p.head.z - e.z, l = Math.hypot(dx, dz) || 1; return sim.L.cover.some(c => { const t = ((c.x - e.x) * dx + (c.z - e.z) * dz) / l; return t > e.def.radius + 1 && t < l && Math.abs((c.x - e.x) * dz - (c.z - e.z) * dx) / l < c.r * 0.85; }); };
+// Nach einer Landung nicht auf einem Spieler stehen bleiben: rückt neben ihn
+export function beside(sim, e) { for (const p of sim.alive()) { const dx = e.x - p.head.x, dz = e.z - p.head.z, d = Math.hypot(dx, dz), m = (e.def.body || e.def.radius) + 0.4; if (d < m) { const ux = d > 0.05 ? dx / d : -Math.sin(e.rot), uz = d > 0.05 ? dz / d : -Math.cos(e.rot); e.x = p.head.x + ux * m; e.z = p.head.z + uz * m; } } }
 const trail = (sim, x, z, r, d) => { sim.l3.hot.push({ x, z, r, until: sim.time + d }); sim.io.emit({ t: 'fx', k: 'l5trail', x: r2(x), z: r2(z), d }); };
 function line(sim, ax, az, bx, bz, w, d, c = 0) { sim.io.emit({ t: 'fx', k: 'l5line', a: [r2(ax), r2(az)], b: [r2(bx), r2(bz)], w, d, c }); }
 
@@ -137,8 +153,7 @@ function line(sim, ax, az, bx, bz, w, d, c = 0) { sim.io.emit({ t: 'fx', k: 'l5l
 function touchDown(sim, e, R, dmg) {
   e.fly = 0; e.mode = 'boden'; e.modeT = 11 + sim.rng() * 5; e.lockFace = false; e.gcd = 0.7;
   hitCircle(sim, e.x, e.z, R, dmg, PHX); thud(sim, e, R); wave(sim, e.x, e.z, e.def.dmg * 0.6);
-  // nicht auf einem Spieler stehen bleiben: rückt neben ihn
-  for (const p of sim.alive()) { const dx = e.x - p.head.x, dz = e.z - p.head.z, d = Math.hypot(dx, dz), m = e.def.radius + 1.2; if (d < m) { const ux = d > 0.05 ? dx / d : -Math.sin(e.rot), uz = d > 0.05 ? dz / d : -Math.cos(e.rot); e.x = p.head.x + ux * m; e.z = p.head.z + uz * m; } }
+  beside(sim, e);
 }
 function takeOff(sim, e) {
   e.atk = 14; e.gcd = 0.9; e.lockFace = true; emitRing(sim, e.x, e.z, 5, 0.85);
@@ -148,22 +163,45 @@ function takeOff(sim, e) {
 // Benommen (gegen eine Säule gerannt): offen für Schaden
 function stagger(sim, e, t) { e.atk = 15; e.markT = Math.max(e.markT, t); e.gcd = 0.6; sim.io.emit({ t: 'ann', l: [{ t: 'Der Phönix ist benommen – jetzt!', c: '#ffe04a' }], d: 1.8 }); sim.setActive(e, t, () => {}, () => { e.lockFace = false; }); }
 
+// Krallenfolge (beide Formen): n Hiebe, er setzt jedes Mal nach; der letzte ist ein Schlag auf den Boden
+export function combo(sim, e, atk, n) {
+  e.atk = atk;
+  const swipe = (i) => sim.setWind(e, i ? 0.45 : 0.7, () => {
+    hitCone(sim, e, 5.4, 0.45, e.def.dmg * (i === n - 1 ? 0.8 : 0.55)); if (i === n - 1) { thud(sim, e, 3); return; }
+    sim.setActive(e, 0.2, (dt2) => { const q = e.target; if (q && Math.hypot(q.head.x - e.x, q.head.z - e.z) > 3.6) { const s = 11 * dt2; e.x += Math.sin(e.rot) * s; e.z += Math.cos(e.rot) * s; e.mv = 1; } }, () => swipe(i + 1));
+  });
+  swipe(0);
+}
+// Sturmlauf (beide Formen): rennt die rote Bahn entlang; kracht er in eine Basaltsäule, endet er dort (end(true))
+export function charge(sim, e, T, atk, end) {
+  e.atk = atk; const sx = e.x, sz = e.z; let dx = T.head.x - sx, dz = T.head.z - sz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  const [ax, az] = arena(sx + dx * Math.min(26, l + 9), sz + dz * Math.min(26, l + 9), PLAT_R - 2.5); let len = Math.hypot(ax - sx, az - sz), crash = false; dx = (ax - sx) / (len || 1); dz = (az - sz) / (len || 1);
+  for (const c of sim.L.cover) { const t = (c.x - sx) * dx + (c.z - sz) * dz, off = Math.abs((c.x - sx) * dz - (c.z - sz) * dx), need = c.r + 1.5; if (t > 2 && off < need) { const stop = t - Math.sqrt(need * need - off * off); if (stop < len) { len = Math.max(1, stop); crash = true; } } }
+  const W = 2, D = 1.0; line(sim, sx, sz, sx + dx * len, sz + dz * len, W, D); e.lockFace = true; e.rot = Math.atan2(dx, dz);
+  sim.setWind(e, D, () => { const hit = new Set(), dur = Math.max(0.25, len / 19); let t = 0, acc = 0;
+    sim.setActive(e, dur, (dt2) => { t = Math.min(1, t + dt2 / dur); e.x = sx + dx * len * t; e.z = sz + dz * len * t; e.mv = 1; e.run = 1;
+      for (const p of sim.alive()) if (!hit.has(p.id) && Math.hypot(p.head.x - e.x - dx * 1.4, p.head.z - e.z - dz * 1.4) < W + 0.5) { hit.add(p.id); sim.hurtPlayer(p, e.def.dmg * 1.1, e.def.name, { melee: true }); }
+      acc += dt2; if (acc > 0.14) { acc = 0; trail(sim, e.x - dx * 1.5, e.z - dz * 1.5, 1.3, 2.4); } },
+    () => { e.lockFace = false; thud(sim, e, crash ? 4 : 2.5); beside(sim, e); end?.(crash); });
+  });
+}
+
 const AIR = {
   // Feuerspucke: steht in der Luft und spuckt Fächer auf jeden Spieler
   spit(sim, e, T, st, f) {
-    e.atk = 2; e.tm.spit = 3.2 * f; e.gcd = 0.9;
-    sim.setWind(e, 0.55, () => { const volley = (lead) => { if (e.st === 5) return; for (const p of sim.alive().slice(0, 4)) { const n = 3 + st; for (let i = 0; i < n; i++) fireball(sim, e, p, (i - (n - 1) / 2) * 0.17, 14, e.def.dmg * 0.5, 1.6, 2.2, 'phglut', lead); } };
+    e.atk = 2; e.tm.spit = 2.4 * f; e.gcd = 0.9;
+    sim.setWind(e, 0.55, () => { const volley = (lead) => { if (e.st === 5) return; for (const p of sim.alive().slice(0, 4)) { const n = 3 + st; for (let i = 0; i < n; i++) fireball(sim, e, p, (i - (n - 1) / 2) * 0.17, 14, e.def.dmg * 0.5, 4.2, 4.3, 'phglut', lead); } };
       volley(0); if (st >= 1) sim.later(0.45, () => volley(0.8)); if (st >= 2) sim.later(0.9, () => volley(0)); });
   },
   // Salve: fliegt einen Bogen um den Spieler und feuert dabei gezielte Kugeln, jede zweite mit Vorhalt
   salve(sim, e, T, st, f) {
-    e.atk = 2; e.tm.salve = (7.5 - st) * f; e.gcd = 0.7;
+    e.atk = 2; e.tm.salve = (6 - st) * f; e.gcd = 0.7;
     const spin = sim.rng() < 0.5 ? 1 : -1, dur = 2.6 + st * 0.5; let a = Math.atan2(e.z - T.head.z, e.x - T.head.x), acc = 0.2, n = 0;
     sim.setActive(e, dur, (dt2) => {
       const q = e.target?.alive ? e.target : T; a += dt2 * 1.05 * spin;
       const [gx, gz] = arena(q.head.x + Math.cos(a) * 11, q.head.z + Math.sin(a) * 11, PLAT_R + 2); glide(e, gx, gz, 13, dt2);
       e.fly = lerpT(e.fly, 5 + Math.sin(sim.time * 3) * 0.8, dt2 * 3); sim.face(e, q.head.x, q.head.z, dt2, 9);
-      acc -= dt2; if (acc > 0) return; acc = 0.34 - st * 0.05; const ps = sim.alive(), p = ps.length ? ps[n % ps.length] : q; fireball(sim, e, p, 0, 16, e.def.dmg * 0.5, 1.6, 2.2, 'phglut', n++ % 2 ? 0.9 : 0);
+      acc -= dt2; if (acc > 0) return; acc = 0.34 - st * 0.05; const ps = sim.alive(), p = ps.length ? ps[n % ps.length] : q; fireball(sim, e, p, 0, 16, e.def.dmg * 0.5, 4.2, 4.3, 'phglut', n++ % 2 ? 0.9 : 0);
     }, () => {});
   },
   // Sturzflug entlang der roten Bahn, brennender Boden dahinter; oft bleibt er danach am Boden
@@ -198,7 +236,7 @@ const AIR = {
       sim.setWind(e, D, () => { let t = 0, acc = 1; const dur = 1.7;
         sim.setActive(e, dur, (dt2) => {
           t = Math.min(1, t + dt2 / dur); e.x = sx + (ex - sx) * t; e.z = sz + (ez - sz) * t; e.mv = 1; acc += dt2; if (acc < 0.16) return; acc = 0;
-          const x = e.x, z = e.z; sim.io.emit({ t: 'fx', k: 'cone', o: [r2(x), r2(e.y + 1.4), r2(z)], d: [0, -1, 0], el: 'feuer', range: 6, tick: 1 });
+          const vor = Math.min(t + 5.5 / (Math.hypot(ex - sx, ez - sz) || 1), 1), x = sx + (ex - sx) * vor, z = sz + (ez - sz) * vor;   // dort trifft der Strahl aus dem Maul den Boden
           hitCircle(sim, x, z, W, e.def.dmg * 0.45, 'Flammenbahn'); trail(sim, x, z, 1.6, 3);
         }, () => { e.lockFace = false; });
       });
@@ -206,7 +244,7 @@ const AIR = {
   },
   // Feuerkranz: sinkt tief zur Mitte, Ringe aus Feuerkugeln (Lücke suchen, springen oder hinter Säulen)
   ring(sim, e, T, st, f) {
-    e.atk = 5; e.tm.ring = (12 - st * 2) * f; e.gcd = 1.0; const [cx, cz] = arena(e.x * 0.4, e.z * 0.4);
+    e.atk = 5; e.tm.ring = (10 - st * 1.5) * f; e.gcd = 1.0; const [cx, cz] = arena(e.x * 0.4, e.z * 0.4);
     flyTo(sim, e, cx, cz, 2.2, 0.9, () => { roar(sim, e); const waves = 3 + (st > 1 ? 1 : 0), n = 12 + st;
       sim.setWind(e, 0.7, () => { let w = 0, acc = 0;
         sim.setActive(e, waves * 0.6, (dt2) => { acc -= dt2; if (acc > 0 || w >= waves) return; acc = 0.6; const off = (w++ % 2) * Math.PI / n + sim.rng() * 0.15, y = sim.H(e.x, e.z) + 1.35;
@@ -231,6 +269,19 @@ const AIR = {
       const ps = sim.alive(), tp = ps.length && sim.rng() < 0.45 ? ps[Math.floor(sim.rng() * ps.length)] : null, [x, z] = tp ? [tp.head.x, tp.head.z] : near(sim, e.x, e.z, 3); eruption(sim, x, z, 1.1, e.def.dmg * 0.7, 2.2);
     }, () => {});
   },
+  // Federhagel: zwei Schwingenschläge schleudern Fächer brennender Federn, der zweite trifft die Lücken des ersten
+  feder(sim, e, T, st, f) {
+    e.atk = 16; e.tm.feder = (8 - st) * f; e.gcd = 1.2; const n = 6 + st;
+    const strike = (half) => { if (e.st === 5) return; for (const p of sim.alive().slice(0, 3)) for (let i = 0; i < n; i++) fireball(sim, e, p, (i - (n - 1) / 2 + half) * 0.15, 15, e.def.dmg * 0.4, 2.2, 1.6, 'phfeder'); };
+    sim.setWind(e, 0.7, () => { strike(0); sim.later(0.6, () => strike(0.5)); });
+  },
+  // Feuerrad: stößt neben dem Spieler herab und wirbelt; der Ring zeigt die Reichweite
+  rad(sim, e, T, st, f) {
+    e.atk = 7; e.tm.rad = (13 - st) * f; e.gcd = 0.8; const [x, z] = arena(T.head.x, T.head.z, PLAT_R - 4), R = 5.6; emitRing(sim, x, z, R, 1.4);
+    flyTo(sim, e, x, z, 1.6, 0.8, () => { e.atk = 17; sim.setWind(e, 0.6, () => { let acc = 0; sim.setActive(e, 0.9, (dt2) => { e.x = x; e.z = z; acc -= dt2; if (acc > 0) return; acc = 0.42; hitCircle(sim, x, z, R, e.def.dmg * 0.55, 'Feuerrad'); }, () => {}); }); });
+  },
+  // Feuertornados: wandernde Feuersäulen
+  tornado(sim, e, T, st, f) { e.atk = 3; e.tm.tornado = (17 - st * 2) * f; e.gcd = 1.0; roar(sim, e); sim.setWind(e, 1.0, () => tornados(sim, T, 2 + st, e.def.dmg * 0.45)); },
   // Glutbrut: ruft Kobolde und Hunde aus der Lava
   call(sim, e, T, st) {
     e.atk = 3; e.tm.call = 26; e.gcd = 1.2; roar(sim, e); sim.io.emit({ t: 'ann', l: [{ t: 'Der Phönix ruft seine Glutbrut!', c: '#ffb080' }], d: 2.2 });
@@ -239,39 +290,15 @@ const AIR = {
 };
 
 const GROUND = {
-  // Krallenfolge: drei Hiebe, er setzt jedes Mal nach; der letzte ist ein Schlag auf den Boden
-  claw(sim, e, T, st, f) {
-    e.atk = 0; e.tm.claw = 4.6 * f; e.gcd = 0.8; const n = 2 + (st > 0 ? 1 : 0);
-    const swipe = (i) => sim.setWind(e, i ? 0.45 : 0.7, () => {
-      hitCone(sim, e, 4.8, 0.45, e.def.dmg * (i === n - 1 ? 0.8 : 0.55)); sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 3), y: r2(e.y + 1.8), z: r2(e.z + Math.cos(e.rot) * 3) });
-      if (i === n - 1) { thud(sim, e, 3); return; }
-      let k = 0; sim.setActive(e, 0.2, (dt2) => { k += dt2; const q = e.target; if (q && Math.hypot(q.head.x - e.x, q.head.z - e.z) > 2.6) { const s = 11 * dt2; e.x += Math.sin(e.rot) * s; e.z += Math.cos(e.rot) * s; e.mv = 1; } }, () => swipe(i + 1));
-    });
-    swipe(0);
-  },
-  // Sturmlauf: rennt die rote Bahn entlang; kracht er in eine Basaltsäule, ist er benommen
-  charge(sim, e, T, st, f) {
-    e.atk = 8; e.tm.charge = (8 - st) * f; e.gcd = 0.8;
-    const sx = e.x, sz = e.z; let dx = T.head.x - sx, dz = T.head.z - sz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    let [ex, ez] = arena(sx + dx * Math.min(26, l + 9), sz + dz * Math.min(26, l + 9), PLAT_R - 2.5), len = Math.hypot(ex - sx, ez - sz), crash = false;
-    for (const c of sim.L.cover) { const t = (c.x - sx) * dx + (c.z - sz) * dz, off = Math.abs((c.x - sx) * dz - (c.z - sz) * dx), need = c.r + 1.3; if (t > 2 && off < need) { const stop = t - Math.sqrt(need * need - off * off); if (stop < len) { len = Math.max(1, stop); crash = true; } } }
-    ex = sx + dx * len; ez = sz + dz * len; const W = 2, D = 1.0;
-    line(sim, sx, sz, ex, ez, W, D); e.lockFace = true; e.rot = Math.atan2(dx, dz);
-    sim.setWind(e, D, () => { const hit = new Set(), dur = Math.max(0.25, len / 19); let t = 0, acc = 0;
-      sim.setActive(e, dur, (dt2) => { t = Math.min(1, t + dt2 / dur); e.x = sx + dx * len * t; e.z = sz + dz * len * t; e.mv = 1; e.run = 1;
-        for (const p of sim.alive()) if (!hit.has(p.id) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < W + 0.3) { hit.add(p.id); sim.hurtPlayer(p, e.def.dmg * 1.1, PHX, { melee: true }); }
-        acc += dt2; if (acc > 0.12) { acc = 0; trail(sim, e.x - dx * 1.5, e.z - dz * 1.5, 1.3, 2.6); } },
-      () => { e.lockFace = false; thud(sim, e, crash ? 4 : 2.5); if (crash) stagger(sim, e, 3); });
-    });
-  },
+  claw(sim, e, T, st, f) { e.tm.claw = 4.6 * f; e.gcd = 0.8; combo(sim, e, 0, 2 + (st > 0 ? 1 : 0)); },
+  charge(sim, e, T, st, f) { e.tm.charge = (8 - st) * f; e.gcd = 0.8; charge(sim, e, T, 8, (crash) => { if (crash) stagger(sim, e, 3); }); },
   // Feueratem am Boden: der Keil zeigt den ganzen Schwenk, der Strahl zieht von einer Seite zur anderen
   breath(sim, e, T, st, f) {
     e.atk = 11; e.tm.breath = (9 - st) * f; e.gcd = 0.9; const side = sim.rng() < 0.5 ? 1 : -1, mid = Math.atan2(T.head.x - e.x, T.head.z - e.z), sw = 0.75, half = 0.34, range = 13, D = 1.1, dur = 1.9;
-    e.rot = mid; e.lockFace = true; sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(mid), range, half: sw + half, d: D });
+    e.rot = mid; e.lockFace = true; sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(mid), range, half: sw + half, d: D, n: dur });
     sim.setWind(e, D, () => { let t = 0, acc = 0; e.rot = mid - side * sw;
       sim.setActive(e, dur, (dt2) => { t = Math.min(1, t + dt2 / dur); e.rot = mid + side * sw * (t * 2 - 1); acc += dt2; if (acc < 0.2) return; acc = 0;
-        const fx = Math.sin(e.rot), fz = Math.cos(e.rot); for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, pd = Math.hypot(px, pz); if (pd < range && pd > 0.5 && (px * fx + pz * fz) / pd > Math.cos(half) && !sim.col.blocked(e.x, e.z, p.head.x, p.head.z, 1.1)) sim.hurtPlayer(p, e.def.dmg * 0.4, 'Feueratem'); }
-        sim.io.emit({ t: 'fx', k: 'cone', o: [r2(e.x + fx * 1.8), r2(e.y + 3.2), r2(e.z + fz * 1.8)], d: [r3(fx * 0.97), -0.22, r3(fz * 0.97)], el: 'feuer', range, tick: 1 }); }, () => { e.lockFace = false; });
+        breathHit(sim, e, e.rot, range, half, e.def.dmg * 0.4); }, () => { e.lockFace = false; });
     });
   },
   // Flügelsturm: Fächer aus Feuerkugeln, jede Welle um eine halbe Lücke versetzt
@@ -309,13 +336,13 @@ function airMove(sim, e, T, dt, stage) {
 
 export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const frac = e.hp / e.maxHp, stage = frac < 0.3 ? 2 : frac < 0.62 ? 1 : 0;
-  e.tm ||= { spit: 0.6, salve: 3, dive: 5, lane: 10, ring: 8, nova: 15, sow: 12, call: 16, sturz: 9, met: 4, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5 };
+  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, call: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5 };
   if (!e.mode) { e.mode = 'luft'; e.modeT = 17; }
   for (const k in e.tm) e.tm[k] -= dt;
   e.modeT -= Math.min(6, sim.time - (e.seen ?? sim.time)); e.seen = sim.time;   // Luft/Boden wechselt nach echter Zeit, auch während der Angriffe
-  e.gcd = (e.gcd ?? 1.5) - dt * (1 + stage * 0.25); e.lockFace = false;
+  e.gcd = (e.gcd ?? 1.5) - dt * (1.5 + stage * 0.35); e.lockFace = false;
   if (stage > (e.stage || 0)) {
-    e.stage = stage; roar(sim, e); sim.io.emit({ t: 'obj', k: 'l3phase', p: stage });
+    e.stage = stage; roar(sim, e); sim.io.emit({ t: 'obj', k: 'l3phase', p: stage }); sim.io.emit({ t: 'fx', k: 'l5phase', x: r2(e.x), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: [stage === 1 ? 'Der Phönix lodert heller!' : 'Azgoroth verbrennt im eigenen Feuer!', { t: stage === 1 ? 'Seine Angriffe werden schneller' : 'Meteore fallen – haltet durch!', c: '#ffb080' }], d: 3.2 });
     e.tm.call = 0; e.tm.met = 3; if (e.mode === 'boden') { takeOff(sim, e); return; } e.gcd = 1.2; return;
   }
@@ -325,17 +352,17 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   if (e.mode === 'boden') {
     // Bodenkampf: jagt den Spieler, bis es ihn wieder in die Luft zieht (oder der Spieler die Plattform verlässt)
     e.fly = 0; sim.face(e, T.head.x, T.head.z, dt, 5);
-    if (e.gcd > 0) { if (d > 3.6) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp * 0.62, dt, 0); } return; }
+    if (e.gcd > 0) { if (d > 4.4) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp * 0.62, dt, 0); } return; }
     if (e.modeT <= 0 || Math.hypot(T.head.x, T.head.z) > PLAT_R + 1) { takeOff(sim, e); return; }
     const p = [];
-    if (d < 5 && e.tm.claw <= 0) p.push('claw', 'claw');
+    if (d < 6 && e.tm.claw <= 0) p.push('claw', 'claw');
     if (crowd && e.tm.tail <= 0) p.push('tail');
     if (d > 6 && e.tm.charge <= 0) p.push('charge', 'charge');
     if (d > 3 && d < 13 && e.tm.breath <= 0) p.push('breath');
     if (d > 5 && e.tm.wing <= 0) p.push('wing');
     if (e.tm.stomp <= 0) p.push('stomp');
     if (p.length) { GROUND[pick(sim, e, p)](sim, e, T, stage, f); return; }
-    if (d > 3.8) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp * (d > 8 ? 1 : 0.75), dt, d > 8 ? 1 : 0); }
+    if (d > 4.4) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp * (d > 8 ? 1 : 0.75), dt, d > 8 ? 1 : 0); }
     else circle(sim, e, ux, uz, sp * 0.45, dt);
     return;
   }
@@ -344,68 +371,19 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const p = [];
   if (e.tm.sturz <= 0 && e.modeT < 6) p.push('sturz', ...(e.modeT <= 0 ? ['sturz', 'sturz'] : []));
   if (e.tm.dive <= 0 && d > 3) p.push('dive', 'dive');
-  for (const k of ['salve', 'lane', 'ring', 'nova', 'sow']) if (e.tm[k] <= 0) p.push(k);
+  for (const k of ['salve', 'lane', 'ring', 'nova', 'sow', 'feder', ...(stage >= 1 ? ['tornado'] : []), ...(d < 14 ? ['rad'] : [])]) if (e.tm[k] <= 0) p.push(k);
   if (e.tm.call <= 0 && stage >= 1 && sim.enemies.filter(o => o.st !== 5 && o.camp === 'boss' && o !== e).length < 3) p.push('call');
   if (!p.length && e.tm.spit <= 0) p.push('spit');
   if (p.length) AIR[pick(sim, e, p)](sim, e, T, stage, f);
 }
 // Zufällige Wahl, aber nicht zweimal hintereinander dasselbe (außer es gibt nichts anderes); gezählt für Tests
-function pick(sim, e, list) { const l = list.filter(k => k !== e.last), k = (l.length ? l : list)[Math.floor(sim.rng() * (l.length || list.length))]; e.last = k; (e.done ||= {})[k] = (e.done[k] || 0) + 1; return k; }
+export function pick(sim, e, list) { const l = list.filter(k => k !== e.last), k = (l.length ? l : list)[Math.floor(sim.rng() * (l.length || list.length))]; e.last = k; (e.done ||= {})[k] = (e.done[k] || 0) + 1; return k; }
 
-export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.8, hc: 2.3, dmg: 26, ai: phoenixAI, aggro: 60, boss: true, fly: SKY };
+export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.9, body: 3.2, hc: 2.7, spots: [[3.3, 4.2, 1.2]], dmg: 30, ai: phoenixAI, aggro: 60, boss: true, fly: SKY };
 
-// ================================================================ Effekte des Endkampfs (Phönix)
-const tmpV = V();
+// ================================================================ Bahn am Boden (alle anderen Effekte des Endkampfs: azgoroth.js)
 const addMat = (c, o = 0.3) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false });
-const glowSprite = (c) => new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-// Farben des Platzhalters: die Textur des Lavadrachen wird nach Helligkeit neu eingefärbt (Purpur, Glutorange, Gold, Weiß)
-export function phoenixColors(creature) {
-  creature?.scene.traverse(o => {
-    if (!o.isMesh || o.userData.phx || !o.material.map?.image) return; o.userData.phx = 1; const map = o.material.map, cv = document.createElement('canvas'), W = cv.width = map.image.width, H = cv.height = map.image.height, g = cv.getContext('2d', { willReadFrequently: true });
-    g.drawImage(map.image, 0, 0); const im = g.getImageData(0, 0, W, H), d = im.data, stops = [[0, 74, 14, 60], [0.12, 150, 24, 40], [0.3, 255, 120, 16], [0.55, 255, 196, 48], [1, 255, 250, 214]];
-    for (let i = 0; i < d.length; i += 4) { const l = Math.max(d[i], d[i + 1], d[i + 2]) / 255 * 0.55 + (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255 * 0.45; let k = 1; while (k < stops.length - 1 && stops[k][0] < l) k++; const a = stops[k - 1], b = stops[k], t = Math.max(0, Math.min(1, (l - a[0]) / (b[0] - a[0]))); for (let c = 0; c < 3; c++) d[i + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * t; }
-    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT;
-    o.material = o.material.clone(); o.material.map = t; o.material.emissiveMap = t; o.material.emissive = new THREE.Color(0.42, 0.42, 0.42);
-  });
-}
-const Z = V(0, 0, 1), Y = V(0, 1, 0), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
-// Flügel des Platzhalters im Flug: kräftiger Schlag, im Sturzflug angelegt; der Körper neigt sich mit der Flugrichtung
-function flap(view, v, dt) {
-  v.wings ??= (() => { const w = []; v.model.traverse(o => { if (o.isBone && /^Wing-?1$/.test(o.name)) w.push([o, o.name === 'Wing1' ? 1 : -1]); }); return w; })();
-  const dive = v.st === 3 && v.atk === 1, vy = (v.ty - (v.ly ?? v.ty)) / Math.max(dt, 1e-3); v.ly = v.ty; v.vy = (v.vy || 0) + (vy - (v.vy || 0)) * Math.min(1, dt * 6);
-  v.fold = (v.fold || 0) + ((dive ? 1 : 0) - (v.fold || 0)) * Math.min(1, dt * 9); v.beat = (v.beat || 0) + dt * (v.vy > 1 ? 11 : 6.5);
-  const want = v.air ? (dive ? 0.5 : v.mv ? 0.22 : 0.05) - Math.max(-0.4, Math.min(0.5, v.vy * 0.05)) : 0; v.model.rotation.x += (want - v.model.rotation.x) * Math.min(1, dt * 5);
-  if (!v.air) return;
-  for (const [b, sd] of v.wings) b.quaternion.copy(qA.setFromAxisAngle(Z, sd * (Math.sin(v.beat) * 0.7 * (1 - v.fold) + 0.15 + v.fold * 0.35))).multiply(qB.setFromAxisAngle(Y, sd * v.fold * 1.0));
-}
-// Flammenaura: Glühen um den Körper, aufsteigende Funken
-export function phoenixAura(view, v, dt) {
-  if (!v.aura) { v.aura = glowSprite(0xff9a30); v.aura.scale.setScalar(11); v.aura.position.y = 2.6; v.root.add(v.aura); }
-  v.aura.material.opacity = 0.5 + Math.sin(view.time * 7) * 0.12;
-  flap(view, v, dt);
-  v.auraAcc = (v.auraAcc || 0) + dt * 45; const p = v.root.position;
-  while (v.auraAcc > 1) { v.auraAcc--; const a = Math.random() * 6.283, r = Math.random() * 3;
-    view.ctx.fx.emit(tmpV.set(p.x + Math.cos(a) * r, p.y + 1 + Math.random() * 3.2, p.z + Math.sin(a) * r), 1, Math.random() < 0.5 ? 0xff7a20 : 0xffd060, { speed: 0.8, life: 0.75, gravity: -3, spread: 0.5 }); }
-}
 export function registerBossFx() {
-  // Wiedergeburt: Asche und Glut sammeln sich, eine Feuersäule wächst, dann bricht der Phönix hervor
-  registerFx('l5rebirth', (view, ev) => {
-    const { fx, beams } = view.ctx, y = view.L.heightAt(ev.x, ev.z), P = V(ev.x, y, ev.z), D = ev.d, T = D + 0.8;
-    const g = new THREE.Group(); g.position.copy(P);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.5, 1, 24, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    const core = glowSprite(0xffc060), ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.15, 48).rotateX(-Math.PI / 2), addMat(0xffa040, 0.8)); ring.position.y = 0.07; core.position.y = 1.2;
-    g.add(col, core, ring);
-    beams.mesh(g, T, (o, k) => {
-      const t = k * T, a = Math.min(1, t / D), up = Math.max(0, (a - 0.35) / 0.65), out = t > D ? Math.max(0, 1 - (t - D) / 0.8) : 1;
-      col.scale.set(0.5 + up * 2.4, Math.max(0.01, up * 20), 0.5 + up * 2.4); col.material.opacity = up * 0.85 * out;
-      core.scale.setScalar(2 + a * 12 + (t > D ? (t - D) * 30 : 0)); core.material.opacity = (0.4 + 0.6 * a) * out; core.position.y = 1 + up * 4;
-      ring.scale.setScalar(1 + a * 5.5); ring.material.opacity = (0.4 + 0.5 * Math.sin(t * 9) ** 2) * out;
-      if (t < D) for (let i = 0; i < 3; i++) { const an = Math.random() * 6.283, r = 7.5 - a * 5.5, c = Math.cos(an), s2 = Math.sin(an);
-        fx.emit(tmpV.set(P.x + c * r, P.y + 0.3 + Math.random() * 2.2, P.z + s2 * r), 1, a < 0.4 ? 0x6a3a28 : Math.random() < 0.5 ? 0xff8a30 : 0xffd070, { speed: 2 + a * 2, life: 0.8, gravity: -1.5 - up * 3, dir: V(-c, 0.5 + up, -s2) }); }
-      if (t >= D && !o.userData.burst) { o.userData.burst = 1; fx.emit(V(P.x, P.y + 2.5, P.z), 240, 0xffb040, { speed: 13, life: 1.5, gravity: 2 }); fx.emit(V(P.x, P.y + 2.5, P.z), 120, 0xfff0a0, { speed: 8, life: 1, gravity: 1 }); view.ctx.shake(0.9); sfx('explode'); }
-    });
-    sfx('portal'); view.ctx.shake(0.4);
-  });
   // Bahn am Boden: Sturzflug (rot) und Flammenbahn (orange)
   registerFx('l5line', (view, ev) => {
     const [ax, az] = ev.a, [bx, bz] = ev.b, len = Math.max(1, Math.hypot(bx - ax, bz - az)), y = view.L.heightAt((ax + bx) / 2, (az + bz) / 2) + 0.07;
@@ -413,33 +391,5 @@ export function registerBossFx() {
     m.position.set((ax + bx) / 2, y, (az + bz) / 2); m.rotation.y = Math.atan2(bx - ax, bz - az); m.renderOrder = 2;
     view.ctx.beams.mesh(m, ev.d + 0.5, (o, k) => { const t = k * (ev.d + 0.5); o.material.opacity = t < ev.d ? 0.15 + 0.25 * Math.sin(t * 20) ** 2 : 0.3 * (1 - (t - ev.d) / 0.5); });
     sfx('slamWarn');
-  });
-  // brennender Boden hinter dem Phönix
-  registerFx('l5trail', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z) + 0.05, disc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.8, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-    disc.position.set(ev.x, y, ev.z); disc.renderOrder = 2;
-    view.ctx.beams.mesh(disc, ev.d, (o, k) => { o.material.opacity = 0.8 * (1 - k); });
-    view.ctx.fx.emit(V(ev.x, y + 0.2, ev.z), 6, 0xffa040, { speed: 2, life: 0.6, gravity: -3 });
-  });
-  // Sonnennova: roter Ring mit sicherem grünem Kern, dann ein Lichtblitz über den Ring
-  registerFx('l5nova', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z) + 0.07, T = ev.d + 0.7, g = new THREE.Group(); g.position.set(ev.x, y, ev.z);
-    const band = new THREE.Mesh(new THREE.RingGeometry(ev.r0, ev.r1, 64).rotateX(-Math.PI / 2), addMat(0xff4a14)), safe = new THREE.Mesh(new THREE.CircleGeometry(ev.r0, 40).rotateX(-Math.PI / 2), addMat(0x60ff9a, 0.2));
-    band.renderOrder = safe.renderOrder = 2; g.add(band, safe);
-    view.ctx.beams.mesh(g, T, (o, k) => { const t = k * T;
-      if (t < ev.d) { band.material.opacity = 0.14 + 0.24 * Math.sin(t * (8 + t * 6)) ** 2; safe.material.opacity = 0.18 + 0.1 * Math.sin(t * 6); }
-      else { const q = (t - ev.d) / 0.7; band.material.color.set(0xfff0a0); band.material.opacity = 0.7 * (1 - q); safe.material.opacity = 0.2 * (1 - q);
-        if (!o.userData.burst) { o.userData.burst = 1; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, r = ev.r0 + Math.random() * (ev.r1 - ev.r0); view.ctx.fx.emit(V(ev.x + Math.cos(a) * r, y + 0.4, ev.z + Math.sin(a) * r), 4, 0xffb040, { speed: 4, life: 0.9, gravity: -2 }); } view.ctx.shake(0.6); sfx('explode'); } } });
-    sfx('slamWarn');
-  });
-  // Feuerwelle: flacher Flammenring, der nach außen läuft (überspringen)
-  registerFx('l5wave', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z) + 0.06, g = new THREE.Group(); g.position.set(ev.x, y, ev.z);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.55, 56, 1, true).translate(0, 0.27, 0), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    const base = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    g.add(wall, base);
-    view.ctx.beams.mesh(g, ev.d, (o, k) => { const r = 0.5 + (ev.r - 0.5) * k; wall.scale.set(r, 1 + 0.25 * Math.sin(k * 60), r); base.scale.set(r, 1, r); const a = Math.min(1, (1 - k) * 4); wall.material.opacity = 0.75 * a; base.material.opacity = 0.8 * a;
-      for (let i = 0; i < 2; i++) { const q = Math.random() * 6.283; view.ctx.fx.emit(tmpV.set(ev.x + Math.cos(q) * r, y + 0.2, ev.z + Math.sin(q) * r), 1, 0xffa040, { speed: 0.8, life: 0.45, gravity: -3 }); } });
-    sfx('fireball');
   });
 }

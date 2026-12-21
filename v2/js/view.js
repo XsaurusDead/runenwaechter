@@ -198,7 +198,8 @@ export class View {
   updateDeath(v, dt) {
     const d = v.die, fx = this.ctx.fx, ease = (x) => x * x * (3 - 2 * x); d.t += dt;
     // Wer im Flug stirbt, stürzt zu Boden
-    if (d.boss) { const gy = this.L.heightAt(v.root.position.x, v.root.position.z); d.fy ??= v.root.position.y; if (d.fy > gy + 0.3) v.root.position.y = Math.max(gy, d.fy - 4.9 * Math.max(0, d.t - 0.25) ** 2); }
+    // (look.fall = [Beginn, Dauer], passend zur eigenen Sterbebewegung)
+    if (d.boss) { const gy = this.L.heightAt(v.root.position.x, v.root.position.z), [t0, T] = v.look.fall || [0.25, 1]; d.fy ??= v.root.position.y; if (d.fy > gy + 0.05) { const k = Math.max(0, Math.min(1, (d.t - t0) / T)); v.root.position.y = d.fy + (gy - d.fy) * k * k; } }
     const total = d.dis0 + d.dis;
     // Bewegung läuft aus (eigene Sterbebewegung läuft normal weiter)
     v.mixer.update(d.clip ? dt : dt * Math.max(0, 1 - d.t / d.hit));
@@ -274,7 +275,8 @@ export class View {
     const { fx, texts, beams } = this.ctx;
     switch (ev.t) {
       case 'dmg':
-        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; v.flashT = 0.12; if (v.look.hit && v.st !== 2 && v.st !== 3) v.hitT = 0.3; const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; }
+        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; v.flashT = 0.12; if (v.look.hit && v.st !== 2 && v.st !== 3 && (!v.look.hitPause || this.time - (v.hitAt ?? -99) > v.look.hitPause)) { v.hitT = 0.3; v.hitAt = this.time; }   // hitPause: große Gegner zucken nicht bei jedem Treffer
+          const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; }
         sfx('hit'); break;
       case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
       case 'boss': this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;

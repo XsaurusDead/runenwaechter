@@ -511,7 +511,7 @@ export function buildHub(L, scene) {
   signAt('Bestiarium', 2.0, RL - 0.2, GY + 4.35, 0, -Math.PI / 2, 'Besiegte Wächter');   // über den Bannern, damit keines das Schild verdeckt
   const BEASTS = [{ lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { lvl: 2, file: 'assets/creatures/FrostColossus.glb', name: 'Hrimgar, der Frostkoloss', s: 0.22 },
     { lvl: 3, file: 'assets/creatures/SkeletonCoalMiner.glb', name: 'Morl, der Skelett-Kumpel', s: 0.44 }, { lvl: 4, file: 'assets/creatures/ScarabKing.glb', name: 'Kheret, der Skarabäuskönig', s: 0.26 },
-    { lvl: 5, file: 'assets/creatures/LavaDragon.glb', name: 'Azgoroth, der Lavadrache', s: 0.24 }];
+    { lvl: 5, file: 'assets/creatures/AzgorothQuest.glb', name: 'Azgoroth, der Lavadrache', s: 0.165, near: 9 }];
   BEASTS.forEach((b, i) => { b.a = BEAST_A[i]; });
   for (const b of BEASTS) {
     const [x, z] = pol(10.75, b.a); put('D_Pedestal2', x, GY - 0.02, z, -b.a - Math.PI / 2, V(0.5, 0.36, 0.5), 'g');   // Sockel zur Hallenmitte gedreht, damit das Schild gerade davor sitzt
@@ -802,7 +802,7 @@ export function buildHub(L, scene) {
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       figure.update(dt); dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); } doll.update(dt); merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
-      beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) b.fig.update(dt);
+      beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.distanceTo(b.fig.root.position) < b.near; if (b.fig.root.visible) b.fig.update(dt); }   // near: detailreiche Figur nur aus der Nähe
       if (wandShow) { wandShow.rotation.y = t * 0.8; wandShow.position.y = 0.42 + Math.sin(t * 1.6) * 0.04; }
       brew.material.opacity = 0.5 + Math.sin(t * 3) * 0.15;
       if (fx) {

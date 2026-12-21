@@ -1,0 +1,20 @@
+{
+  "id": "aschetod",
+  "parts": [
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "impact": {
+      "duration": 5.0,
+      "loop": false,
+      "triangles": 13896
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

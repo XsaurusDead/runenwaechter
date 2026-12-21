@@ -237,7 +237,9 @@ export class Sim {
         for (const e of this.enemies) {
           if (e.st === 5 || p.hit.has(e.id)) continue;
           const hr = e.def.radius + p.def.r + (e.def.boss ? 0.3 : 0.15), dy = p.y - (e.y + e.def.hc);
-          if (Math.hypot(p.x - e.x, p.z - e.z) < hr && Math.abs(dy) < hr + (e.def.boss ? 1.4 : 0.35)) { this.projHit(p, e); if (p.dead) break; }
+          // def.spots [[vor, hoch, Radius]]: weitere Trefferzonen großer Gegner (z. B. der Kopf weit vor dem Rumpf)
+          const spot = e.def.spots?.some(([f, h, r]) => Math.hypot(p.x - e.x - Math.sin(e.rot) * f, p.y - e.y - h, p.z - e.z - Math.cos(e.rot) * f) < r + p.def.r);
+          if (spot || (Math.hypot(p.x - e.x, p.z - e.z) < hr && Math.abs(dy) < hr + (e.def.boss ? 1.4 : 0.35))) { this.projHit(p, e); if (p.dead) break; }
         }
         if (p.dead) continue;
         for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(p.x - c.x, p.z - c.z) < 0.62 + p.def.r && Math.abs(p.y - ((c.y ?? this.H(c.x, c.z)) + 0.35)) < 0.8) { this.openChest(c, null, p.owner); this.projHit(p, null); break; }
@@ -469,7 +471,7 @@ export class Sim {
     if (Math.abs(e.kx) + Math.abs(e.kz) > 0.05) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.max(0, 1 - dt * 4); e.kx *= k; e.kz *= k; }
     if (!e.fly) {
       for (const o of this.enemies) { if (o === e || o.st === 5 || o.fly) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz), min = e.def.radius + o.def.radius + 0.1; if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
-      for (const p of this.alive()) { const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = e.def.radius + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
+      for (const p of this.alive()) { const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
       const pos = { x: e.x, z: e.z }; e.bumped = this.col.resolve(pos, e.def.radius); e.x = pos.x; e.z = pos.z;
     } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     const gy = this.H(e.x, e.z) + e.fly + (e.jump || 0);

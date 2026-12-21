@@ -1,0 +1,20 @@
+{
+  "id": "feuerrad",
+  "parts": [
+    "area"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.6,
+      "loop": true,
+      "triangles": 14184
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

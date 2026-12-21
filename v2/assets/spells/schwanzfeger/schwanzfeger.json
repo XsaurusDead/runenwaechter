@@ -1,0 +1,26 @@
+{
+  "id": "schwanzfeger",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.75,
+      "loop": false,
+      "triangles": 11340
+    },
+    "impact": {
+      "duration": 0.5,
+      "loop": false,
+      "triangles": 1890
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

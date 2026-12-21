@@ -1,0 +1,32 @@
+{
+  "id": "wiedergeburt",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 3.0,
+      "loop": false,
+      "triangles": 18280
+    },
+    "area": {
+      "duration": 1.6,
+      "loop": true,
+      "triangles": 29178
+    },
+    "impact": {
+      "duration": 2.8,
+      "loop": false,
+      "triangles": 48514
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "glutspur",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.6,
+      "loop": true,
+      "triangles": 3048
+    },
+    "area": {
+      "duration": 1.2,
+      "loop": true,
+      "triangles": 6784
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

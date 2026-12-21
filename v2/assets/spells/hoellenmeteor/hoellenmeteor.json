@@ -1,0 +1,32 @@
+{
+  "id": "hoellenmeteor",
+  "parts": [
+    "area",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.2,
+      "loop": false,
+      "triangles": 7104
+    },
+    "flight": {
+      "duration": 0.6,
+      "loop": true,
+      "triangles": 12524
+    },
+    "impact": {
+      "duration": 1.6,
+      "loop": false,
+      "triangles": 24928
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

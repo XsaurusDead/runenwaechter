@@ -1,17 +1,15 @@
 // Ebene 5 – Der Höllenschlund: Endboss in der Lavahalle. Gegner, Boss-KI, Ablauf und Anbindung (Form siehe levels.js).
-import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { creatures } from './assets.js';
-import { GLOW } from './fx.js';
-import { sfx } from './audio.js';
 import { makeLayout5, PLAT_R } from './layout5.js';
 import { buildWorld5 } from './world5.js';
 import { loadFauna, addFauna } from './fauna.js';
-import { steer, fireball, eruption, meteors, near, wave, circle, updateFire, rebirth, PHOENIX, phoenixAura, phoenixColors, registerBossFx } from './feuerkampf.js';
+import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, updateFire, rebirth, PHOENIX, registerBossFx } from './feuerkampf.js';
+import { registerRuneProj } from './rune-bridge.js';
+import { preloadRunes } from './rune-player.js';
+import { azgorRegister, loadAzgor } from './azgoroth.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BOSS = 'Azgoroth, der Lavadrache';
 
 // ================================================================ Gegner
@@ -31,19 +29,81 @@ function spitterAI(sim, e, T, d, ux, uz, dt, sp) {
   } else if (d > 10) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp, dt, 1); } else if (d < 5.5) sim.move(e, -ux, -uz, sp, dt, 0);
   else { e.strafe ??= sim.rng() < 0.5 ? 1 : -1; if (sim.rng() < dt * 0.3) e.strafe *= -1; sim.move(e, -uz * e.strafe, ux * e.strafe, sp * 0.5, dt, 0); }
 }
-// Endboss, erste Form. Angriffe (atk = Nummer der Animation): 0 Hieb, 1 Sprung, 2 Glutbälle, 3 Ruf/Eruption/
-// Meteore, 4 Feueratem, 5 Schwanzfeger, 6 Lavaspur. Ab der zweiten Stufe löst der Sprung eine Feuerwelle aus (überspringen). Fällt er, steht er als Phönixdrache wieder auf (rebirth).
+// Endboss, erste Form. Angriffe (atk = Nummer der Bewegung, siehe azgoroth.js): 0 Prankenhieb, 1 Sprung, 2 Glutbälle, 3 Ruf (Eruptionen,
+// Meteore, Feuertornados), 4 Feueratem, 5 Schwanzfeger, 6 Lavaspur, 7 Biss, 8 Krallenfolge, 9 Flügelböe, 10 Sturmlauf, 11 Feuerwalze.
+// phase 0–2 = Stufe (66 % und 33 % Leben). Fällt er, steht er als Phönixdrache wieder auf (rebirth in feuerkampf.js).
+const DRAGON = {
+  hieb(sim, e, T, ph) { e.atk = 0; e.tm.hieb = 1.8; e.gcd = 0.5; sim.setWind(e, 0.65, () => hitCone(sim, e, 5.2, 0.35, e.def.dmg)); },
+  biss(sim, e, T, ph) { e.atk = 7; e.tm.biss = 3.5; e.gcd = 0.4; sim.setWind(e, 0.45, () => hitCone(sim, e, 5.5, 0.72, e.def.dmg * 0.75)); },
+  // Krallenfolge: drei Hiebe, er setzt jedes Mal nach
+  folge(sim, e, T, ph) { e.tm.folge = 7 - ph; e.gcd = 0.7; combo(sim, e, 8, 2 + (ph > 0 ? 1 : 0)); },
+  // Schwanzfeger: Rundumschlag, der rote Ring um den Drachen zeigt die Reichweite
+  schwanz(sim, e, T, ph) { e.atk = 5; e.tm.schwanz = 7 - ph; e.gcd = 0.8; const R = 6.4; emitRing(sim, e.x, e.z, R, 0.95); sim.setWind(e, 0.95, () => { hitCircle(sim, e.x, e.z, R, e.def.dmg * 0.85, BOSS); thud(sim, e, R); }); },
+  // Flügelböe: zwei Druckwellen nach vorn, wer getroffen wird, ist kurz verlangsamt
+  boee(sim, e, T, ph) {
+    e.atk = 9; e.tm.boee = 9 - ph; e.gcd = 1.0; e.lockFace = true; e.rot = Math.atan2(T.head.x - e.x, T.head.z - e.z); const a = e.rot, D = 0.8;
+    sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(a), range: 10, half: 0.8, d: D + 0.55, n: 0.1 });
+    const gust = () => { if (e.st === 5) return; hitCone(sim, e, 10, Math.cos(0.8), e.def.dmg * 0.45, { slow: 1.2 }, a); };
+    sim.setWind(e, D, () => { gust(); sim.later(0.55, gust); });
+  },
+  // Lavaspur: Eruptionen laufen in einer Linie vom Drachen über den Spieler hinaus
+  spur(sim, e, T, ph) {
+    e.atk = 6; e.tm.spur = 9 - ph * 1.5; e.gcd = 1.0;
+    sim.setWind(e, 0.7, () => { const fx = e.x, fz = e.z, dx = T.head.x - fx, dz = T.head.z - fz, l = Math.hypot(dx, dz) || 1, n = 8 + ph;
+      for (let i = 1; i <= n; i++) { const x = fx + dx / l * (i * 2.4 + 1), z = fz + dz / l * (i * 2.4 + 1); if (Math.hypot(x, z) > PLAT_R - 1) break; eruption(sim, x, z, 0.8 + i * 0.14, e.def.dmg * 0.75, 2.0); } });
+  },
+  // Lavaeruptionen unter und um die Spieler
+  ausbruch(sim, e, T, ph) {
+    e.atk = 3; e.tm.ausbruch = 10.5 - ph * 1.5; e.gcd = 1.3;
+    sim.setWind(e, 0.9, () => { for (const p of sim.alive()) eruption(sim, p.head.x, p.head.z, 1.5, e.def.dmg * 0.9); for (let i = 0; i < 2 + ph; i++) { const [x, z] = near(sim, T.head.x, T.head.z, 7); eruption(sim, x, z, 1.5 + i * 0.25, e.def.dmg * 0.9); } });
+  },
+  meteore(sim, e, T, ph) { e.atk = 3; e.tm.meteore = 13; e.gcd = 1.5; sim.setWind(e, 1.0, () => meteors(sim, T, 7, e.def.dmg * 1.05)); },
+  tornado(sim, e, T, ph) { e.atk = 3; e.tm.tornado = 16; e.gcd = 1.2; roar(sim, e); sim.setWind(e, 1.0, () => tornados(sim, T, 1 + ph, e.def.dmg * 0.45)); },
+  // Feueratem: bleibt in der angesagten Richtung stehen (in der letzten Stufe schwenkt er langsam mit)
+  atem(sim, e, T, ph) {
+    e.atk = 4; e.tm.atem = 9.5 - ph; e.gcd = 1.2; e.lockFace = true; e.rot = Math.atan2(T.head.x - e.x, T.head.z - e.z); const range = 13, half = 0.42;
+    sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(e.rot), range, half, d: 1.05 });
+    sim.setWind(e, 1.05, () => { let acc = 0;
+      sim.setActive(e, 1.7, (dt2) => {
+        if (ph >= 2 && e.target) { const want = Math.atan2(e.target.head.x - e.x, e.target.head.z - e.z); let df = ((want - e.rot + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; e.rot += Math.max(-0.55 * dt2, Math.min(0.55 * dt2, df)); }
+        acc += dt2; if (acc < 0.22) return; acc = 0; breathHit(sim, e, e.rot, range, half, e.def.dmg * 0.3);
+      }, () => { e.lockFace = false; });
+    });
+  },
+  // Feuerwalze: der Kopf schwenkt den Strahl von rechts nach links, der Keil zeigt die ganze Fläche
+  walze(sim, e, T, ph) {
+    e.atk = 11; e.tm.walze = 11 - ph; e.gcd = 1.0; e.lockFace = true; e.rot = Math.atan2(T.head.x - e.x, T.head.z - e.z); const range = 13, half = 0.34, sw = 0.85, dur = 1.35;
+    sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(e.rot), range, half: sw + half, d: 0.9, n: dur });
+    sim.setWind(e, 0.9, () => { let t = 0, acc = 0.15; sim.setActive(e, dur, (dt2) => { t = Math.min(1, t + dt2 / dur); acc += dt2; if (acc < 0.15) return; acc = 0; breathHit(sim, e, e.rot - sw + 2 * sw * t, range, half, e.def.dmg * 0.5); }, () => { e.lockFace = false; }); });
+  },
+  // Sprung auf den Spieler, Einschlag im roten Ring; ab der zweiten Stufe mit Feuerwelle (überspringen)
+  sprung(sim, e, T, ph) {
+    e.atk = 1; e.tm.sprung = 8.5 - ph; e.gcd = 0.9; const tx = T.head.x, tz = T.head.z, R = 4.6; emitRing(sim, tx, tz, R, 1.5);
+    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0;
+      sim.setActive(e, 0.75, (dt2) => { t = Math.min(1, t + dt2 / 0.75); e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(t * Math.PI) * 4; },
+        () => { e.jump = 0; hitCircle(sim, e.x, e.z, R, e.def.dmg * 1.2, BOSS); thud(sim, e, R); beside(sim, e); if (ph >= 1) wave(sim, e.x, e.z, e.def.dmg * 0.6); if (ph >= 2) for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.6; eruption(sim, e.x + Math.cos(a) * 6, e.z + Math.sin(a) * 6, 1.2, e.def.dmg * 0.9); } }); });
+  },
+  // Sturmlauf mit gesenkten Hörnern entlang der roten Bahn; an einer Basaltsäule bleibt er benommen stehen
+  sturm(sim, e, T, ph) { e.tm.sturm = 9.5 - ph; e.gcd = 0.9; charge(sim, e, T, 10, (crash) => { if (!crash) return; e.daze = sim.time + 2.4; e.markT = Math.max(e.markT, 2.4); sim.io.emit({ t: 'ann', l: [{ t: 'Der Drache ist benommen – jetzt!', c: '#ffe04a' }], d: 1.8 }); }); },
+  // Fächer aus Glutbällen (ab der zweiten Stufe eine zweite Salve)
+  salve(sim, e, T, ph) {
+    e.atk = 2; e.tm.salve = 5.5 - ph * 0.5; e.gcd = 1.0;
+    const volley = (lead) => { if (e.st === 5 || !T.alive) return; const n = 3 + ph; for (let i = 0; i < n; i++) fireball(sim, e, T, (i - (n - 1) / 2) * 0.2, 12.5, e.def.dmg * 0.6, 2.8, 4.2, 'hglut', lead); };
+    sim.setWind(e, 0.8, () => { volley(0); if (ph >= 1) sim.later(0.55, () => volley(0.7)); });
+  },
+};
 function bossAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def, players = sim.alive();
+  const def = e.def;
+  e.tm ||= { hieb: 0, biss: 1, folge: 4, schwanz: 5, boee: 6, spur: 7, ausbruch: 3, meteore: 5, tornado: 8, atem: 6, walze: 9, sprung: 4, sturm: 5, salve: 2.5 };
+  for (const k in e.tm) e.tm[k] -= dt;
+  e.gcd = (e.gcd ?? 0) - dt * (0.75 + 0.1 * (e.phase || 0)); e.lockFace = false;
+  if (sim.time < (e.daze || 0)) return;   // benommen
   sim.face(e, T.head.x, T.head.z, dt, 4.5);
-  e.tailT = (e.tailT ?? 5) - dt; e.trailT = (e.trailT ?? 7) - dt;
-  e.leapT = (e.leapT ?? 4) - dt; e.fireT = (e.fireT ?? 2.5) - dt; e.eruptT = (e.eruptT ?? 3) - dt; e.breathT = (e.breathT ?? 6) - dt; e.metT = (e.metT ?? 5) - dt; e.gcd = (e.gcd ?? 0) - dt;
-  // Phasenwechsel bei 66 % und 33 %: Brüllen, Diener steigen aus der Lava, die Halle heizt sich auf
+  // Stufenwechsel bei 66 % und 33 %: Brüllen, Diener steigen aus der Lava, die Halle heizt sich auf
   const frac = e.hp / e.maxHp, phase = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
   if (phase > (e.phase || 0)) {
-    e.phase = phase; e.atk = 3; e.gcd = 1.2;
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3.4), z: r2(e.z) });
-    sim.io.emit({ t: 'obj', k: 'l3phase', p: phase });
+    e.phase = phase; e.atk = 3; e.gcd = 1.2; roar(sim, e);
+    sim.io.emit({ t: 'obj', k: 'l3phase', p: phase }); sim.io.emit({ t: 'fx', k: 'l5phase', x: r2(e.x), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Schlund erwacht!' : 'Azgoroth rast vor Zorn!', { t: phase === 1 ? 'Lava bricht aus dem Boden – achtet auf die Ringe' : 'Meteore fallen – bleibt in Bewegung', c: '#ffb080' }], d: 3.2 });
     sim.setWind(e, 1.3, () => {
       const mobs = sim.scaleMobs(phase === 1 ? ['imp', 'hound'] : ['brute', 'watcher', 'imp']);
@@ -53,68 +113,30 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
     return;
   }
   const [wx, wz] = steer(sim, e, T), mx = wx - e.x, mz = wz - e.z;
-  if (e.gcd > 0) { if (d > 3.2) sim.move(e, mx, mz, sp * 0.8, dt, 0); return; }
-  if (d < 4.0 && e.cool <= 0) {
-    // Hieb mit dem Dreizack nach vorn
-    e.atk = 0; e.gcd = 0.5;
-    sim.setWind(e, 0.65, () => {
-      for (const p of players) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 4.5 && (px * Math.sin(e.rot) + pz * Math.cos(e.rot)) > 0.3) sim.hurtPlayer(p, def.dmg, BOSS, { melee: true }); }
-      sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 2.6), y: r2(e.y + 1.8), z: r2(e.z + Math.cos(e.rot) * 2.6) }); e.cool = 1.2;
-    });
-  } else if (d < 6.5 && e.tailT <= 0 && (sim.rng() < 0.55 || players.filter(p => Math.hypot(p.head.x - e.x, p.head.z - e.z) < 6.5).length > 1)) {
-    // Schwanzfeger: Rundumschlag, der rote Ring um den Drachen zeigt die Reichweite
-    e.atk = 5; e.tailT = 6.5 - phase; e.gcd = 0.8; const R = 6.2;
-    sim.io.emit({ t: 'fx', k: 'ring', x: r2(e.x), z: r2(e.z), r: R, d: 0.95 });
-    sim.setWind(e, 0.95, () => { for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 0.85, BOSS, { melee: true }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: R }); });
-  } else if (d > 4.5 && d < 22 && e.trailT <= 0) {
-    // Lavaspur: Eruptionen laufen in einer Linie vom Drachen über den Spieler hinaus
-    e.atk = 6; e.trailT = 8.5 - phase * 1.5; e.gcd = 1.0;
-    sim.setWind(e, 0.7, () => { const fx = e.x, fz = e.z, dx = T.head.x - fx, dz = T.head.z - fz, l = Math.hypot(dx, dz) || 1, n = 8 + phase * 2;
-      for (let i = 1; i <= n; i++) { const x = fx + dx / l * i * 2.3, z = fz + dz / l * i * 2.3; if (Math.hypot(x, z) > PLAT_R - 1) break; eruption(sim, x, z, 0.8 + i * 0.14, def.dmg * 0.75, 2.0); } });
-  } else if (phase >= 1 && e.eruptT <= 0) {
-    // Lavaeruptionen unter und um die Spieler
-    e.atk = 3; e.eruptT = 9.5 - phase * 1.5; e.gcd = 1.3;
-    sim.setWind(e, 0.9, () => { for (const p of players) eruption(sim, p.head.x, p.head.z, 1.5, def.dmg * 0.9); for (let i = 0; i < 2 + phase; i++) { const [x, z] = near(sim, T.head.x, T.head.z, 7); eruption(sim, x, z, 1.5 + i * 0.25, def.dmg * 0.9); } });
-  } else if (phase >= 2 && e.metT <= 0) {
-    // Meteorregen
-    e.atk = 3; e.metT = 12; e.gcd = 1.5;
-    sim.setWind(e, 1.0, () => {
-      meteors(sim, T, 7, def.dmg * 1.05);
-    });
-  } else if (d > 3.2 && d < 12 && e.breathT <= 0) {
-    // Feueratem: bleibt in der angesagten Richtung stehen (in der letzten Phase schwenkt er langsam mit)
-    e.atk = 4; e.breathT = 9 - phase; e.gcd = 1.2; e.lockFace = true;
-    const range = 12, half = 0.42;
-    sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(e.rot), range, half, d: 1.05 });
-    sim.setWind(e, 1.05, () => {
-      let acc = 0;
-      sim.setActive(e, 1.7, (dt2) => {
-        if (e.phase >= 2 && e.target) { const want = Math.atan2(e.target.head.x - e.x, e.target.head.z - e.z); let df = ((want - e.rot + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; e.rot += Math.max(-0.55 * dt2, Math.min(0.55 * dt2, df)); }
-        acc += dt2; if (acc < 0.22) return; acc = 0;
-        const fx = Math.sin(e.rot), fz = Math.cos(e.rot), ox = e.x + fx * 1.4, oy = e.y + 2.9, oz = e.z + fz * 1.4;
-        for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, pd = Math.hypot(px, pz); if (pd < range && pd > 0.5 && (px * fx + pz * fz) / pd > Math.cos(half)) sim.hurtPlayer(p, def.dmg * 0.3, 'Feueratem'); }
-        sim.io.emit({ t: 'fx', k: 'cone', o: [r2(ox), r2(oy), r2(oz)], d: [r3(fx * 0.97), -0.2, r3(fz * 0.97)], el: 'feuer', range, tick: 1 });
-      }, () => { e.lockFace = false; });
-    });
-  } else if (d > 5.5 && d < 18 && e.leapT <= 0) {
-    // Sprung auf den Spieler, Einschlag im roten Ring
-    e.atk = 1; e.leapT = 7.5 - phase; e.gcd = 0.9;
-    const tx = T.head.x, tz = T.head.z, R = 4.4;
-    sim.io.emit({ t: 'fx', k: 'ring', x: r2(tx), z: r2(tz), r: R, d: 1.5 });
-    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0; sim.setActive(e, 0.75, (dt2) => { t += dt2 / 0.75; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 4; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 1.2, BOSS, { melee: true }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: R }); if (e.phase >= 1) wave(sim, e.x, e.z, def.dmg * 0.6); if (e.phase >= 2) for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.6; eruption(sim, e.x + Math.cos(a) * 6, e.z + Math.sin(a) * 6, 1.2, def.dmg * 0.9); } }); });
-  } else if (d > 6 && e.fireT <= 0) {
-    // Fächer aus Glutbällen (ab Phase 2 eine zweite Salve)
-    e.atk = 2; e.fireT = 5 - phase * 0.5; e.gcd = 1.0;
-    const volley = () => { if (e.st === 5 || !T.alive) return; const n = 3 + (e.phase || 0); for (let i = 0; i < n; i++) fireball(sim, e, T, (i - (n - 1) / 2) * 0.2, 12.5, def.dmg * 0.6, 3.0, 1.5); };
-    sim.setWind(e, 0.8, () => { volley(); if (e.phase >= 1) sim.later(0.55, volley); });
-  } else if (d > 3.4) sim.move(e, mx, mz, sp * (d > 7 ? 1 : 0.7), dt, d > 7 ? 1 : 0); else circle(sim, e, ux, uz, sp * 0.5, dt);
+  if (e.gcd > 0) { if (d > 4.2) sim.move(e, mx, mz, sp * 0.8, dt, 0); return; }
+  const ok = (k) => e.tm[k] <= 0, onPlat = Math.hypot(T.head.x, T.head.z) < PLAT_R + 0.5 && Math.hypot(e.x, e.z) < PLAT_R + 0.5, crowd = sim.alive().filter(p => Math.hypot(p.head.x - e.x, p.head.z - e.z) < 6.4).length, p = [];
+  if (d < 5) { if (ok('hieb')) p.push('hieb'); if (ok('biss')) p.push('biss'); }
+  if (d < 6 && ok('folge')) p.push('folge');
+  if (crowd && ok('schwanz')) p.push(...Array(Math.min(3, crowd)).fill('schwanz'));
+  if (d < 9 && ok('boee')) p.push('boee');
+  if (d > 4.5 && d < 22 && ok('spur')) p.push('spur');
+  if (d > 3.2 && d < 12 && ok('atem')) p.push('atem');
+  if (d < 10 && phase >= 1 && ok('walze')) p.push('walze');
+  if (d > 5.5 && d < 18 && ok('sprung')) p.push('sprung');
+  if (d > 7 && onPlat && ok('sturm')) p.push('sturm', 'sturm');
+  if (d > 6 && ok('salve')) p.push('salve');
+  if (phase >= 1 && ok('ausbruch')) p.push('ausbruch');
+  if (phase >= 1 && onPlat && ok('tornado')) p.push('tornado');
+  if (phase >= 2 && ok('meteore')) p.push('meteore');
+  if (p.length) { DRAGON[pick(sim, e, p)](sim, e, T, phase); return; }
+  if (d > 4.2) sim.move(e, mx, mz, sp * (d > 7 ? 1 : 0.7), dt, d > 7 ? 1 : 0); else circle(sim, e, ux, uz, sp * 0.5, dt);
 }
 
 // ================================================================ Ablauf der Ebene
 const script5 = {
   start(sim) {
     const L = sim.L;
-    sim.l3 = { hot: [], tick: 0, ambT: 6, waves: [], vel: {} };
+    sim.l3 = { hot: [], tick: 0, ambT: 6, waves: [], tornados: [], vel: {} };
     sim.boss = sim.spawn('azgor', L.bossSpot.x, L.bossSpot.z, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss.rot = 0;
     sim.io.emit({ t: 'ann', l: [L.name, { t: 'Besiege Azgoroth, den Lavadrachen', c: '#ffe2a0' }, { t: 'Über die Dämme zur großen Plattform – meide die Lava', c: '#d8cce8' }], d: 7 });
   },
@@ -145,7 +167,7 @@ const script5 = {
 
   onBossDead(sim, e, y) {
     const L = sim.L;
-    sim.l3.hot = []; sim.l3.waves = [];
+    sim.l3.hot = []; sim.l3.waves = []; sim.l3.tornados = [];
     sim.spawnPickup('trank', e.x, y, e.z, {}); sim.spawnPickup('trank', e.x, y, e.z, {});
     sim.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(90 * sim.diff.coins) });
     sim.io.emit({ t: 'ann', l: [`${e.def.name.split(',')[0]} ist besiegt!`, { t: 'Die Truhe ist entsiegelt. Das Portal im Norden bringt euch heim', c: '#ffe2a0' }], d: 7 });
@@ -166,60 +188,25 @@ export function register() {
     hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
     brute: { name: 'Magmaschläger', hp: 170, speed: 2.5, walk: 0.9, radius: 0.85, hc: 1.2, dmg: 20, ai: impAI, aggro: 14, range: 2.1, windup: 0.7 },
     watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8 },
-    azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.5, hc: 2.0, dmg: 24, ai: bossAI, aggro: 23, boss: true, lethal: rebirth },
+    azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.7, body: 2.9, hc: 2.3, spots: [[3.0, 3.8, 1.1]], dmg: 18, ai: bossAI, aggro: 23, boss: true, lethal: rebirth },
     phoenix: PHOENIX,
   });
-  registerProj({ hglut: { r: 0.24, enemy: true }, phglut: { r: 0.3, enemy: true }, phkranz: { r: 0.3, enemy: true } });
+  registerProj({ hglut: { r: 0.24, enemy: true }, phglut: { r: 0.3, enemy: true }, phkranz: { r: 0.3, enemy: true }, phfeder: { r: 0.26, enemy: true } });
   registerLooks({
     imp: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.45, runSpeed: 1.5 },
     spitter: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.9 },
     hound: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.6, runSpeed: 1.7 },
     brute: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.4 },
     watcher: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.5, lift: 0.9 },
-    azgor: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: Array(7).fill('Attack'), bar: 0, bossBar: 4.9 },
-    // Phönixdrache: bis seine eigenen Modelle kommen, der Lavadrache größer, glutgolden gefärbt und in Flammen (tick)
-    phoenix: { s: 1.3, idle: 'Idle', walk: 'Move', run: 'Move', air: { idle: 'Move', walk: 'Move', run: 'Move' }, attack: 'Attack', death: null, attacks: Array(16).fill('Attack'), bar: 0, bossBar: 6.4, tick: phoenixAura },
   });
-  registerProjLooks({ hglut: [0xff6a20, 0.9, 3], phglut: [0xffb030, 1.3, 1], phkranz: [0xff9a30, 1.2, 0] });
+  registerProjLooks({ hglut: [0xff6a20, 0.9, 3], phglut: [0xffb030, 1.3, 1], phkranz: [0xff9a30, 1.2, 0], phfeder: [0xffb040, 1, 0] });
   registerBossFx();
-  // Glutfleck nach einer Eruption: Fontäne, dann eine glühende Scheibe, die verblasst
-  registerFx('l3erupt', (view, ev) => {
-    const { fx, beams } = view.ctx, y = view.L.heightAt(ev.x, ev.z), p = V(ev.x, y + 0.3, ev.z);
-    fx.emit(p, 70, 0xff7a20, { speed: 7, life: 1.0, gravity: 9, spread: 0.45, dir: V(0, 7, 0) }); fx.emit(p, 30, 0xffd070, { speed: 4, life: 0.6, gravity: 6, spread: 0.6, dir: V(0, 5, 0) });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ev.r, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-    disc.position.set(ev.x, y + 0.05, ev.z); disc.renderOrder = 2;
-    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff7a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); gl.scale.setScalar(ev.r * 3.4); gl.position.y = 0.5; disc.add(gl);
-    beams.mesh(disc, ev.d, (o, k) => { const f = 1 - k; o.material.opacity = 0.85 * Math.min(1, f * 1.6); gl.material.opacity = Math.min(1, f * 1.8) * 0.8; o.material.color.setRGB(1, 0.2 + 0.25 * f, 0.05); });
-    sfx('fireball'); if (view.near(p, ev.r + 5)) view.ctx.shake(0.25);
-  });
-  // Ansage des Feueratems: roter Keil am Boden
-  registerFx('l3wedge', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z) + 0.06;
-    const wedge = new THREE.Mesh(new THREE.CircleGeometry(ev.range, 20, Math.PI / 2 - ev.half, ev.half * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a14, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    wedge.position.set(ev.x, y, ev.z); wedge.rotation.y = ev.a + Math.PI; wedge.renderOrder = 2;
-    view.ctx.beams.mesh(wedge, ev.d + 1.7, (o, k) => { const t = k * (ev.d + 1.7); o.material.opacity = t < ev.d ? 0.16 + 0.22 * Math.sin(t * 22) ** 2 : 0.2 * (1 - (t - ev.d) / 1.7); });
-    sfx('slamWarn');
-  });
+  azgorRegister({ registerLooks, registerFx, registerRuneProj });   // Drache und Phönix: Modelle, Bewegungen, Effekte (Paket „Azgoroth“)
 }
 
-// Farbton einer geladenen Kreatur verschieben (alle Kobolde nutzen dasselbe Modell)
-function recolor(key, filter) {
-  const c = creatures[key]; if (!c) return;
-  c.scene.traverse(o => {
-    const map = o.isMesh && o.material.map; if (!map?.image) return;
-    try {
-      const cv = document.createElement('canvas'); cv.width = map.image.width; cv.height = map.image.height; const g = cv.getContext('2d');
-      g.filter = filter; g.drawImage(map.image, 0, 0);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 4;
-      o.material = o.material.clone(); o.material.map = t;
-    } catch (e) { /* ohne Canvas-Filter bleibt die Originalfarbe */ }
-  });
-}
-
-const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher', azgor: 'LavaDragon', phoenix: 'LavaDragon' };
-export async function load({ loadCreature, loadKit }) {
-  await Promise.all([loadKit("assets/glutkrone.glb"), loadFauna(5), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
-  phoenixColors(creatures.phoenix);   // bis der Phönix ein eigenes Modell hat: umgefärbter Drache
+const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher' };
+export async function load({ loadCreature, loadKit, light }) {
+  await Promise.all([loadKit("assets/glutkrone.glb"), loadFauna(5), loadAzgor({ loadCreature }, preloadRunes, { light }), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q) {

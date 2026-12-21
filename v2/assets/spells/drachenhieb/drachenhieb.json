@@ -1,0 +1,26 @@
+{
+  "id": "drachenhieb",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.6,
+      "loop": false,
+      "triangles": 3840
+    },
+    "impact": {
+      "duration": 0.6,
+      "loop": false,
+      "triangles": 6936
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

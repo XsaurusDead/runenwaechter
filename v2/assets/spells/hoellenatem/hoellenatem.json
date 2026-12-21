@@ -1,0 +1,32 @@
+{
+  "id": "hoellenatem",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 1.05,
+      "loop": false,
+      "triangles": 2688
+    },
+    "area": {
+      "duration": 0.8,
+      "loop": true,
+      "triangles": 37116
+    },
+    "impact": {
+      "duration": 1.4,
+      "loop": false,
+      "triangles": 9568
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "drachengebruell",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 1.4,
+      "loop": false,
+      "triangles": 6408
+    },
+    "area": {
+      "duration": 1.8,
+      "loop": false,
+      "triangles": 20608
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

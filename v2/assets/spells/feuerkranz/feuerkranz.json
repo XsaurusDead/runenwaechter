@@ -1,0 +1,26 @@
+{
+  "id": "feuerkranz",
+  "parts": [
+    "area",
+    "flight"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.6,
+      "loop": false,
+      "triangles": 23184
+    },
+    "flight": {
+      "duration": 0.5,
+      "loop": true,
+      "triangles": 4872
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

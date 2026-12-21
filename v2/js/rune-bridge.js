@@ -7,6 +7,8 @@ const V=(...a)=>new T.Vector3(...a);
 const bolts=new Map(Object.entries(SPELLS).filter(([,s])=>s.proj).map(([id,s])=>[s.proj,id]));
 // Geschosse der Gegner mit eigenem RuneFX (Ebenen melden sie an): Art -> [ID, Größe des Einschlags, Größe im Flug, Farbe]
 const enemyBolts=new Map();
+// Höchstzahl gleichzeitiger Einschläge je Geschossart; darüber nur Funken (die Brille setzt sie niedriger, siehe azgoroth.js)
+export const boltCap={n:10};
 export function registerRuneProj(kind,id,impact=1,size=1,color=0x9fe0ff){enemyBolts.set(kind,{id,impact,size,color})}
 const zones={heil:'heilquell',ranken:'dornenranken',wolke:'giftwolke',zeit:'zeitblase',
   blizzard:'blizzard',fwall:'flammenwand',eiswall:'eiswall',falle:'runenfalle'};
@@ -47,6 +49,7 @@ export class RuneBridge extends RunePlayer {
       if(!started){started=true;if(this.has(id,'cast'))this.cast(id,at,dir)}
     },hit:p=>{
       shot.stop();
+      if(eb){let n=0;for(const f of this.live)if(f.id===id&&f.part==='impact')n++;if(n>=boltCap.n){this.view.ctx.fx.emit(p.isVector3?p:V(...(Array.isArray(p)?p:[p.x,p.y,p.z])),10,eb.color,{speed:2.5,life:.4,gravity:2});return}}
       if(this.has(id,'impact'))this.play(id,'impact',{at:p,scale:eb?eb.impact:SPELLS[id].radius||1});
     }};
     return v;

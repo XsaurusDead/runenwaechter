@@ -1,0 +1,32 @@
+{
+  "id": "feuertornado",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 1.0,
+      "loop": false,
+      "triangles": 2760
+    },
+    "area": {
+      "duration": 1.0,
+      "loop": true,
+      "triangles": 22084
+    },
+    "impact": {
+      "duration": 0.9,
+      "loop": false,
+      "triangles": 5076
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

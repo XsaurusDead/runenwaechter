@@ -131,6 +131,15 @@ SZ_Schlangenfackel, SZ_Lotuslaterne, SZ_Sonnenuhr, SZ_Schreiberpult und SZ_Wuest
 Tempel, Sphinx, Grabtunnel, Oase, Karawane, Obelisken, Gruft, Bernsteingrotte und verstreut im Sand). Die frühere
 Darstellung im Code springt nur noch ein, wenn ein Zusatzmodell fehlt.
 
+**Endboss (Ebene 5) – Paket „Azgoroth“, vom Projektinhaber bereitgestellt** (eigener Entwurf, prozedural in Python erzeugt):
+`v2/assets/creatures/Azgoroth.glb` (Lavadrache, 144.430 Dreiecke, 19 Bewegungen) und `AzgorothPhoenix.glb` (Phönixdrache mit
+Federschwingen, 226.784 Dreiecke, 30 Bewegungen), dazu `AzgorothQuest.glb` und `AzgorothPhoenixQuest.glb` (57 und 65 Tsd. Dreiecke,
+gleiche Knochen und Bewegungen; laden auf der Quest und bei Qualität „mittel“ oder „niedrig“, die Quest-Fassung des Drachen steht
+auch im Bestiarium). 22 Effekte im RuneFX-Format in `v2/assets/spells/` (drachenhieb, drachensturz, hoellenglut, hoellenatem,
+lavaeruption, hoellenmeteor, drachengebruell, atembann, schwanzfeger, fluegelsturm, erdriss, glutspur, wiedergeburt, phoenixaura,
+glutfeder, sturzfeuer, feuerkranz, feuerrad, feuertornado, sonnennova, aschetod, phoenixglut) und `v2/js/azgoroth.js` (Looks und
+Effekte; beim Einbau um Klänge, breite Atemkeile und die sparsame Darstellung für die Brille ergänzt). Ersetzt `LavaDragon.glb`.
+
 **Statusbuch „Herzblatt“ (vom Projektinhaber bereitgestellt):** `v2/assets/Herzblatt.glb` (Buch mit Clips Closed, Open, Opened,
 Close) und `v2/js/herzblatt.js` (Anbindung; ergänzt um Umschalten und die Bücher der Mitspieler).
 

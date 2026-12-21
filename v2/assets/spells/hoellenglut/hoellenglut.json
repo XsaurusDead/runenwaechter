@@ -1,0 +1,32 @@
+{
+  "id": "hoellenglut",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.8,
+      "loop": false,
+      "triangles": 9668
+    },
+    "flight": {
+      "duration": 0.6,
+      "loop": true,
+      "triangles": 5132
+    },
+    "impact": {
+      "duration": 1.0,
+      "loop": false,
+      "triangles": 14492
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

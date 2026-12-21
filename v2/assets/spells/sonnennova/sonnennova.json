@@ -1,0 +1,32 @@
+{
+  "id": "sonnennova",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 1.6,
+      "loop": false,
+      "triangles": 13492
+    },
+    "area": {
+      "duration": 1.2,
+      "loop": true,
+      "triangles": 11188
+    },
+    "impact": {
+      "duration": 2.4,
+      "loop": false,
+      "triangles": 42460
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}
