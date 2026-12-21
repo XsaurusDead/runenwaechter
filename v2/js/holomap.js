@@ -2,6 +2,9 @@
 // er läuft oder sich dreht; ausgerichtet ist sie wie die echte Welt (was auf der Karte links vom eigenen Pfeil liegt, liegt auch
 // in der Welt links). Gelände als leuchtendes Relief mit Gitter, darauf Bauten, Wälder, Wege und Wasser als kleine Körper.
 // Farben: du = Magenta (Pfeil mit Lichtsäule und Radarpuls), Mitspieler = Hellgrün, ungeöffnete Truhen = Gold, Ziel = Weiß.
+// Nebel-Timer: ein Ring außen um den Rahmen läuft die 15 Minuten bis zum Nebel ab (türkis, ab 5 Minuten bernstein, in der
+// letzten Minute rot pulsierend), darüber schwebt die Anzeige zum Spieler gewandt; zieht der Nebel auf, zeigt die Karte die
+// schrumpfende sichere Zone als roten Ring.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -43,10 +46,42 @@ export function makeHoloMap(renderer) {
     const sweep = new THREE.Mesh(new THREE.RingGeometry(r0 - 0.03, r0 - 0.012, 64, 1, 0, 1.1).rotateX(-Math.PI / 2), glow(0x58d8ff, 0.45)); sweep.name = 'sweep'; frame.add(sweep); frame.position.y = -0.012;
     for (const o of frame.children) o.renderOrder = 2046; }
 
+  // ---- Nebel-Timer: Ablaufring um den Rahmen, schwebende Anzeige, sichere Zone
+  const TR = SIZE * 0.76 + 0.05, tUni = { uP: { value: 1 }, uCol: { value: new THREE.Color(0x58d8ff) }, uT: uni.uT, uPulse: { value: 0 } };
+  const timerRing = new THREE.Mesh(new THREE.RingGeometry(TR, TR + 0.014, 128, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: tUni, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uP, uT, uPulse; uniform vec3 uCol; varying vec3 vP;
+      void main(){ float a = fract(atan(vP.x, -vP.z) / 6.28318531 + 1.0);   // 0 im Norden, im Uhrzeigersinn
+        float on = step(a, uP), seg = step(0.12, fract(a * 60.0));           // 60 Striche: einer je Viertelminute
+        float head = smoothstep(0.012, 0.0, abs(a - uP)) * step(0.001, uP);  // heller Kopf am Ende des Bogens
+        float pulse = 1.0 + uPulse * (0.6 + 0.6 * sin(uT * 7.0));
+        vec3 c = uCol * (on * seg * 0.95 * pulse + 0.1) + vec3(1.0) * head * 0.9;
+        gl_FragColor = vec4(c, 1.0); }` }));
+  timerRing.renderOrder = 2046; timerRing.position.y = -0.012;
+  const tc = document.createElement('canvas'); tc.width = 512; tc.height = 176; const tg = tc.getContext('2d'), tTex = new THREE.CanvasTexture(tc); tTex.colorSpace = THREE.SRGBColorSpace;
+  const timerPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.11), new THREE.MeshBasicMaterial({ map: tTex, transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }));
+  timerPanel.renderOrder = 2050;
+  const fogRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96, 1).rotateX(-Math.PI / 2), glow(0xff3a2a, 0.9)); fogRing.renderOrder = 2047; fogRing.visible = false;
+  const fogDisc = new THREE.Mesh(new THREE.RingGeometry(1, 6, 96, 1).rotateX(-Math.PI / 2), glow(0xff2a1a, 0.12)); fogDisc.renderOrder = 2046; fogDisc.visible = false;   // außerhalb: im Nebel
+  const timer = new THREE.Group(); timer.add(timerRing, timerPanel); group.add(timer);
+  let tSig = '';
+  const drawTimer = (top, big, sub, col) => {
+    const sig = top + big + sub + col; if (sig === tSig) return; tSig = sig;
+    const W = tc.width, Hh = tc.height; tg.clearRect(0, 0, W, Hh);
+    // Holo-Rahmen: dunkler Grund, leuchtende Kante mit abgeschrägten Ecken
+    tg.beginPath(); const c = 22; tg.moveTo(c, 4); tg.lineTo(W - c, 4); tg.lineTo(W - 4, c); tg.lineTo(W - 4, Hh - c); tg.lineTo(W - c, Hh - 4); tg.lineTo(c, Hh - 4); tg.lineTo(4, Hh - c); tg.lineTo(4, c); tg.closePath();
+    tg.fillStyle = 'rgba(4,22,44,0.72)'; tg.fill(); tg.lineWidth = 3; tg.strokeStyle = col; tg.shadowColor = col; tg.shadowBlur = 14; tg.stroke();
+    tg.textAlign = 'center'; tg.fillStyle = col; tg.shadowBlur = 18;
+    tg.font = '600 30px "Segoe UI", system-ui, sans-serif'; tg.fillText(top, W / 2, 44);
+    tg.font = '700 84px "Consolas", "Courier New", monospace'; tg.fillText(big, W / 2, 124);
+    if (sub) { tg.font = '500 24px "Segoe UI", system-ui, sans-serif'; tg.shadowBlur = 8; tg.fillStyle = 'rgba(220,240,255,0.85)'; tg.fillText(sub, W / 2, 160); }
+    tg.shadowBlur = 0; tTex.needsUpdate = true; };
+
   // Marker
   const mk = (geo, mat, ro = 2047) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; return m; };
   const dotGeo = new THREE.SphereGeometry(0.0085, 12, 8), ringGeo = new THREE.RingGeometry(0.013, 0.0175, 24).rotateX(-Math.PI / 2), beamGeo = new THREE.CylinderGeometry(0.0012, 0.0012, 1, 6).translate(0, 0.5, 0);
   const me = new THREE.Group(); { const arrow = mk(new THREE.ConeGeometry(0.017, 0.05, 4).rotateX(Math.PI / 2), flat(C.ich), 2049); arrow.name = 'arrow'; const core = mk(new THREE.SphereGeometry(0.006, 8, 6), glow(0xffffff), 2049); const ring = mk(new THREE.RingGeometry(0.02, 0.026, 28).rotateX(-Math.PI / 2), flat(C.ich, 0.9), 2049); ring.name = 'ring'; const beam = mk(beamGeo, flat(C.ich, 0.8), 2049); beam.scale.set(1.6, 0.1, 1.6); me.add(arrow, core, ring, beam); marks.add(me); }
+  marks.add(fogRing, fogDisc);
   const goal = new THREE.Group(); { const gem = mk(new THREE.OctahedronGeometry(0.013), glow(C.ziel), 2048); gem.position.y = 0.045; gem.name = 'gem'; const beam = mk(beamGeo, glow(C.ziel, 0.5), 2048); beam.scale.y = 0.04; const ring = mk(ringGeo, glow(C.ziel, 0.9), 2048); goal.add(gem, beam, ring); goal.visible = false; marks.add(goal); }
   const mGold = flat(C.gold), mGoldSoft = flat(C.gold, 0.7), mMate = flat(C.mit), gold = [], mates = [];
   let M = null, appear = 0, closing = false, first = true;
@@ -149,7 +184,8 @@ export function makeHoloMap(renderer) {
     hide(now) { if (now) { group.visible = false; closing = false; } else if (group.visible) closing = true; },
     forget() { M = null; group.visible = false; closing = false; },
     // self = { x, y, z (Kopf), yaw, fx, fz (Blick in der Ebene) }, others = [{ x, z }], chests = [{ x, z, opened }]
-    update(dt, t, self, others, chests) {
+    // fog = { left (Sekunden bis zum Nebel), total, r (Radius der sicheren Zone, 0 = noch kein Nebel), x, z, aus } oder null
+    update(dt, t, self, others, chests, fog = null) {
       if (!group.visible || !M) return;
       // auf- und zuklappen
       appear = Math.max(0, Math.min(1, appear + dt / (closing ? -0.22 : 0.55))); if (closing && appear <= 0) { group.visible = false; closing = false; return; }
@@ -171,6 +207,27 @@ export function makeHoloMap(renderer) {
       others.forEach((o, i) => { let d = mates[i]; if (!d) { d = new THREE.Group(); const s0 = mk(dotGeo, mMate); s0.position.y = 0.014; d.add(s0, mk(ringGeo, mMate)); marks.add(d); mates.push(d); } d.visible = true; d.position.copy(M.P(o.x, o.z, 0.004)); });
       for (let i = others.length; i < mates.length; i++) mates[i].visible = false;
       if (goal.visible) { const g = goal.getObjectByName('gem'); g.rotation.y = t * 1.6; g.position.y = 0.05 + Math.sin(t * 2) * 0.005; }
+      // Nebel-Timer
+      timer.visible = !!fog && !fog.aus; fogRing.visible = fogDisc.visible = false;
+      if (timer.visible) {
+        timer.scale.setScalar(0.6 + 0.4 * e);
+        const left = Math.max(0, fog.left), m = Math.floor(left / 60), sec = Math.floor(left % 60), mmss = `${m}:${String(sec).padStart(2, '0')}`;
+        if (left > 0) {
+          const col = left <= 60 ? '#ff5a4a' : left <= 300 ? '#ffc45a' : '#7fe4ff';
+          tUni.uP.value = left / fog.total; tUni.uCol.value.set(col); tUni.uPulse.value = left <= 60 ? 1 : 0;
+          drawTimer('NEBEL IN', mmss, left <= 60 ? 'Zum Boss – der Nebel kommt!' : left <= 300 ? 'Beeil dich' : '', col);
+        } else {
+          tUni.uP.value = 1; tUni.uCol.value.set('#ff4a3a'); tUni.uPulse.value = 1;
+          drawTimer('NEBEL ZIEHT ZUM BOSS', fog.r > 0 ? `${Math.round(fog.r)} m` : '—', 'Bleib im roten Ring', '#ff5a4a');
+          if (fog.r > 0 && fog.x != null) { const c0 = M.P(fog.x, fog.z, 0.006), c1 = M.P(fog.x + fog.r, fog.z, 0.006), rr = Math.max(0.004, c1.distanceTo(c0));
+            fogRing.visible = fogDisc.visible = true; fogRing.position.copy(c0); fogRing.scale.setScalar(rr); fogDisc.position.copy(c0); fogDisc.position.y -= 0.001; fogDisc.scale.setScalar(rr);
+            fogRing.material.opacity = 0.7 + 0.3 * Math.sin(t * 6); }
+        }
+        // Anzeige über dem fernen Kartenrand, zum Spieler gedreht und leicht zurückgeneigt
+        const fl = Math.hypot(self.fx, self.fz) || 1, fx = self.fx / fl, fz = self.fz / fl;
+        timerPanel.position.set(fx * (SIZE * 0.5), 0.13 + Math.sin(t * 1.7) * 0.003, fz * (SIZE * 0.5));
+        timerPanel.rotation.set(0, 0, 0); timerPanel.rotation.y = Math.atan2(-fx, -fz); timerPanel.rotateX(-0.32);
+      }
     },
   };
 }

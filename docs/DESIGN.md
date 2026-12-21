@@ -869,3 +869,10 @@ Nordlicht-Modelle, die Eissperre im Torbau zieht beim Öffnen ihre Eisspieße ei
 Sieg über Hrimgar, Grubenlampen schwingen am Stollen und Gipfel krönen die Bergkette. Das Polarlicht der Polarnacht ist ein
 eigener Shader: fünf lange Vorhänge hoch über den Bergen mit scharfem grünem Saum, darüber violett verglühend, senkrechten
 Lichtstrahlen, die flackern und driften, Faltenwurf, der am Band entlangwandert, und Helligkeitswellen; additiv mit Bloom.
+
+**Nebel-Timer in der Holokarte.** Jede Ebene beginnt mit 15 Minuten bis zum Nebel. In der Holokarte läuft ein Ring außen um den
+Rahmen von Norden im Uhrzeigersinn ab (60 Striche, einer je Viertelminute; türkis, ab 5 Minuten bernstein, in der letzten Minute
+rot pulsierend), darüber schwebt die Anzeige „NEBEL IN 12:34“ zum Spieler gewandt. Zieht der Nebel auf, zeigt sie „NEBEL ZIEHT ZUM
+BOSS“ mit dem Radius der sicheren Zone, und auf der Karte markiert ein roter Ring die Zone. Nach dem Sieg über den Boss verschwindet
+der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Hosts.
+

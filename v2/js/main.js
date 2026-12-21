@@ -225,6 +225,11 @@ function goalText() {
   const left = Math.max(0, Math.round(s.fogStart - s.time));
   return `${goal}   ·   ${left > 0 ? `Nebel in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Der Nebel zieht zum Boss!'}`;
 }
+// Nebel-Timer für die Holokarte: jede Ebene beginnt mit 15 Minuten (eigene Simulation je Ebene; beim Mitspieler aus dem Schnappschuss)
+function holoFog() {
+  const s = G.sim, F = G.layout?.fog; if (!s || !F) return null;
+  return { left: s.fogStart - s.time, total: s.fogStart || 900, r: MP.role === 'client' ? (G.view?.fogR || 0) : (s.fogR || 0), x: F.x, z: F.z, aus: s.bossState === 'dead' };
+}
 function updateHud(dt) {
   hudT -= dt;
   if (hudT <= 0) {
@@ -661,7 +666,7 @@ function update(dt) {
     if (G.state !== 'play' || !G.view || holoFor !== G.layout) holoMap.hide(true);
     else { const h = rig.headPos(), ph = myPhase(), lv = G.level?.id || 0, list = !online() ? [] : (MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot)).filter(p => p[9] === ph && p[10] === lv && p[8]);
       const fw = camera.getWorldDirection(V()); fw.y = 0; if (fw.lengthSq() < 1e-4) fw.set(0, 0, -1); fw.normalize();
-      holoMap.update(dt, time, { x: h.x, y: h.y, z: h.z, yaw: rig.headYaw(), fx: fw.x, fz: fw.z }, list.map(p => ({ x: p[1], z: p[3] })), Object.values(G.view.chests || {}).map(c => ({ x: c.g.position.x, z: c.g.position.z, opened: c.opened }))); }
+      holoMap.update(dt, time, { x: h.x, y: h.y, z: h.z, yaw: rig.headYaw(), fx: fw.x, fz: fw.z }, list.map(p => ({ x: p[1], z: p[3] })), Object.values(G.view.chests || {}).map(c => ({ x: c.g.position.x, z: c.g.position.z, opened: c.opened })), holoFog()); }
   }
   if (settings.open) {
     const vr = rig.mode === 'vr', ray = vr ? null : rig.mouseRay(), o = vr ? rig.tip : ray.origin, d = vr ? rig.aimDir : ray.direction, hit = settings.point(o, d);
