@@ -8,7 +8,7 @@ import { sfxVolume, ambientVolume, sfx } from './audio.js';
 const KEY = 'runenwaechter2.einstellungen';
 // rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
 import { VOX, saveVoice, setMic, listMics } from './voice.js';
-export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false, post: 'voll', ton: 'film', hell: 1, sonne: true, blitz: true };
+export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false, post: (() => { try { return /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) ? 'aus' : 'voll'; } catch (e) { return 'voll'; } })(), ton: 'film',   /* auf der Brille selbst (2D-Ansicht vor VR) ohne Nachbearbeitung */ hell: 1, sonne: true, blitz: true };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
 
