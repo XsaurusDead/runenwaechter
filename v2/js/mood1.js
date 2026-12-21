@@ -11,7 +11,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const MOOD1 = {
   tag: { fog: 0xbfd9ee, near: 1, far: 1, hemi: [0xd8e8ff, 0x6f7f4a, 1.55], sun: [0xfff0d2, 2.6], clouds: 0xffffff, birds: true, fol: 0,
     pal: { base: '#4f8a34', blot: ['rgba(70,128,44,0.35)', 'rgba(120,170,64,0.3)', 'rgba(52,104,40,0.35)', 'rgba(160,178,78,0.2)'], forest: [40, 70, 34], far: 0x4f8a34, hills: 0x4f8f3a } },
-  nacht: { fog: 0x0b1230, near: 0.55, far: 0.8, hemi: [0x5a70b8, 0x1c2418, 0.62], sun: [0x9fb6ff, 0.75], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46],
+  nacht: { fog: 0x0b1230, near: 0.55, far: 0.8, hemi: [0x6a80c8, 0x222c1e, 0.85], sun: [0xa8bcff, 0.85], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46],
     pal: { base: '#3f7a3a', blot: ['rgba(60,110,60,0.35)', 'rgba(90,140,80,0.3)', 'rgba(40,90,50,0.35)', 'rgba(120,150,110,0.2)'], forest: [30, 56, 40], far: 0x2c4a36, hills: 0x2a4634 } },
   herbst: { fog: 0xd49b74, near: 0.8, far: 0.9, hemi: [0xffc8a0, 0x6a4a2a, 1.3], sun: [0xffa060, 2.5], clouds: 0xffb08a, birds: true, fol: 1, dir: [-0.62, 0.2, -0.76],
     pal: { base: '#7d8a36', blot: ['rgba(150,130,50,0.35)', 'rgba(176,112,40,0.3)', 'rgba(110,120,44,0.35)', 'rgba(196,150,70,0.28)'], forest: [92, 62, 30], far: 0x7c7a36, hills: 0x86783a } },
@@ -143,7 +143,7 @@ export function buildMood1(L, prep, ctx) {
     const pts = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); ctx.nightGlow = pts;
     // Echte Lichter: ein kleiner Vorrat wandert zu den Lichtquellen in der Nähe des Spielers (feste Anzahl, damit nichts neu übersetzt werden muss)
     for (let i = 0; i < (Q >= 1 ? 4 : 2); i++) { const pl = new THREE.PointLight(0xffa850, 0, 11, 1.6); group.add(pl); lights.push(pl); }
-    const hand = new THREE.PointLight(0xaec4ff, 2.2, 9, 1.4); group.add(hand); lights.hand = hand;
+    const hand = new THREE.PointLight(0xaec4ff, 3.4, 12, 1.3);   // Lichtschein um den Spieler: Gegner im Wald bleiben erkennbar group.add(hand); lights.hand = hand;
   }
   // Nacht: Irrlichter im Wald (blau schimmernde Punkte, die langsam kreisen)
   let wispPts = null; if (v === 'nacht' && prep.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(prep.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 1.1, color: 0x8ad0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
