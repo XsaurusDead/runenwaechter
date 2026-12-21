@@ -720,3 +720,15 @@ bleibt; die Sachen an der Jägerhütte stehen jetzt mit genug Abstand zur Wand.
 Fels ist wärmer getönt, Nebel und Grundlicht sind dunkles Braun statt kaltes Blau, Staub in der Luft leuchtet warm. In den
 **Verfallenen Stollen** fällt Tageslicht durch Risse in der Firste (weiche Lichtkegel mit Staub, warmer Fleck darunter); in der
 **Nebelgrube** leuchten warme Lampen mit großem Lichthof durch den Dunst.
+
+## 10z. Drei Spielstände, Spielername, nur noch Version 2
+
+**Hauptmenü:** erst der **Name** (gilt für alle Spielstände; steht im Mehrspieler über der eigenen Figur und an der eigenen
+Lobby), dann einer von **drei Spielständen**, dann wie gewohnt VR, Browser oder Mehrspieler. Jeder Spielstand hat eigene
+Münzen, Zauber, Skins, Ausrüstung, Erfolge und Statistik; Einstellungen, Lautstärken und Grafikstufe gelten für alle.
+Plätze lassen sich umbenennen (z. B. „Mit Freunden“) und einzeln löschen. Der bisherige Fortschritt liegt in Spielstand 1
+(gleicher Speicherschlüssel), der zuletzt gewählte Platz ist beim nächsten Start markiert. Kennt das Spiel den Namen schon,
+beginnt das Menü direkt bei der Spielstand-Auswahl. In einer Lobby lässt sich der Spielstand nicht wechseln.
+
+**Version 1 entfernt:** Die alte Fassung (Start-`index.html` und `js/` im Hauptordner) ist gelöscht. Die Startadresse leitet
+auf `/v2/` weiter, damit Lesezeichen und die geteilten Oberflächen-Dateien in `sternensiegel/` unverändert bleiben.

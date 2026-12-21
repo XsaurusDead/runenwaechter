@@ -17,7 +17,7 @@ import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure } from './mages.js';
-import { profile, saveProfile, resetProfile, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel } from './progress.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel } from './progress.js';
 import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
@@ -444,7 +444,7 @@ const r2n = (v) => Math.round(v * 100) / 100;
 const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 'hub' ? 0 : -1;
 // Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run]
 function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(V()).y)))), ...(rig.mode === 'vr' ? [r2n(rig.leftPos.x), r2n(rig.leftPos.y), r2n(rig.leftPos.z), 1] : [0, 0, 0, 0])]; }
-const myLook = () => ({ file: currentCostume(G.char.id).file, name: G.char.name });
+const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyDir = new LobbyDir();
 // Fenster „Mehrspieler“: Knöpfe und Kurzstatus auf der Startseite passend zum Zustand
@@ -764,7 +764,7 @@ function backToMenu() {
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
   clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
-  $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu();
+  $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu(); showPage('pgMain');
 }
 
 async function enterVR() {
@@ -777,11 +777,46 @@ async function enterVR() {
   } catch (err) { $('vrmsg').textContent = 'VR konnte nicht gestartet werden: ' + (err?.message || err); }
 }
 
-// ================================================================ Startmenü
+// ================================================================ Startmenü: Name → Spielstand → Spielen
+const showPage = (id) => { for (const p of ['pgName', 'pgSlot', 'pgMain']) $(p).hidden = p !== id; if (id === 'pgSlot') renderSlots(); if (id === 'pgName') { $('pname').value = playerName(); setTimeout(() => $('pname').focus(), 30); } };
+const fmtDate = (t) => { if (!t) return ''; const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? 'heute, ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }); };
+function renderSlots() {
+  const box = $('slots'); box.textContent = '';
+  $('slottitle').textContent = playerName() ? `Hallo ${playerName()} – welcher Spielstand?` : 'Spielstand wählen';
+  for (const n of SLOTS) {
+    const i = slotInfo(n), c = CHARACTERS.find(x => x.id === i.char) || CHARACTERS[0], el = document.createElement('div'); el.className = 'slot' + (n === activeSlot() ? ' cur' : '');
+    const pick = document.createElement('button'); pick.className = 'slotpick'; pick.dataset.n = n; pick.id = 'slot' + n;
+    const b = document.createElement('b'); b.textContent = i.label; pick.append(b);
+    const sp = document.createElement('span'); sp.textContent = i.empty ? 'Leer – hier beginnt ein neues Abenteuer' : !i.runs && !i.coins ? 'Neu – noch nicht gespielt' : `${c.name} · ${i.coins.toLocaleString('de-DE')} Münzen · ${i.wins} ${i.wins === 1 ? 'Ebene' : 'Ebenen'} geschafft · ${i.kills.toLocaleString('de-DE')} Gegner`; pick.append(sp);
+    if (!i.empty && i.saved && (i.runs || i.coins)) { const l = document.createElement('span'); l.className = 'last'; l.textContent = 'Zuletzt gespielt: ' + fmtDate(i.saved); pick.append(l); }
+    pick.addEventListener('click', () => chooseSlot(n));
+    const act = document.createElement('div'); act.className = 'slotact';
+    const ren = document.createElement('button'); ren.className = 'quiet'; ren.textContent = 'Umbenennen'; ren.addEventListener('click', () => openRename(n));
+    const del = document.createElement('button'); del.className = 'quiet del'; del.textContent = 'Löschen'; del.disabled = i.empty; del.addEventListener('click', () => askDelete(n));
+    act.append(ren, del); el.append(pick, act); box.append(el);
+  }
+}
+function chooseSlot(n) {
+  if (n !== activeSlot()) { useSlot(n); applyEquip(); stations.refresh(); }
+  if (slotInfo(n).empty) saveProfile();   // neuer Spielstand: gleich anlegen, damit er in der Liste nicht mehr „leer“ ist
+  refreshMenu(); showPage('pgMain');
+}
+let renSlot = 1, delSlot = 1;
+function openRename(n) { renSlot = n; $('renname').value = slotInfo(n).label.replace(/^Spielstand \d$/, ''); $('renwin').showModal(); setTimeout(() => $('renname').select(), 30); }
+function saveRename() { if (!$('renwin').open) return; renameSlot(renSlot, $('renname').value); $('renwin').close(); renderSlots(); refreshMenu(); }
+function askDelete(n) { delSlot = n; const i = slotInfo(n); $('forgetTitle').textContent = `„${i.label}“ löschen?`; $('forgetText').textContent = `Alle Münzen, Zauber, Skins und Erfolge in diesem Spielstand gehen dauerhaft verloren. Die anderen Spielstände bleiben unberührt.`; $('forget').showModal(); }
 function refreshMenu() {
   const c = CHARACTERS.find(x => x.id === profile.char) || CHARACTERS[0], st = profile.stats;
   $('coins').textContent = `${c.name}, ${c.title}   ·   Münzen: ${profile.coins}   ·   Ebenen geschafft: ${st.wins || 0}   ·   Gegner besiegt: ${st.kills || 0}`;
+  const w = $('whotext'); w.textContent = ''; const nb = document.createElement('b'); nb.textContent = playerName() || 'Magier'; const sb = document.createElement('b'); sb.textContent = '„' + slotInfo(activeSlot()).label + '“';
+  w.append(nb, ' · Spielstand ', sb);
 }
+$('nameform').addEventListener('submit', (e) => { e.preventDefault(); const v = $('pname').value.trim(); if (!v) { $('pname').focus(); return; } setPlayerName(v); sendLook(); refreshMenu(); showPage('pgSlot'); });
+$('slotname').addEventListener('click', () => showPage('pgName'));
+$('whochange').addEventListener('click', () => { if (online()) { $('vrmsg').textContent = 'Den Spielstand wechselst du, wenn du nicht in einer Lobby bist.'; return; } showPage('pgSlot'); });
+$('renok').addEventListener('click', saveRename);
+$('renform').addEventListener('submit', (e) => { e.preventDefault(); saveRename(); });
+$('rencancel').addEventListener('click', () => $('renwin').close());
 for (const b of document.querySelectorAll('#quality button')) {
   b.classList.toggle('sel', b.dataset.q === quality);
   b.addEventListener('click', () => { try { localStorage.setItem('runenwaechter2.grafik', b.dataset.q); } catch (e) { /* egal */ } location.reload(); });
@@ -800,11 +835,13 @@ $('mpjoin').addEventListener('click', joinLobby);
 $('vr').addEventListener('click', enterVR);
 $('desk').addEventListener('click', () => enterHub('desk'));
 $('pausebtn').addEventListener('click', () => rig.on.menu());
-$('reset').addEventListener('click', () => $('forget').showModal());
+$('reset').addEventListener('click', () => askDelete(activeSlot()));
 $('keep').addEventListener('click', () => $('forget').close());
 $('erase').addEventListener('click', () => {
   if (!$('forget').open) return;
-  $('forget').close(); resetProfile(); applyEquip(); stations.refresh(); refreshMenu();
+  $('forget').close();
+  if (delSlot === activeSlot()) { resetProfile(); applyEquip(); stations.refresh(); } else deleteSlot(delSlot);
+  refreshMenu(); if (!$('pgSlot').hidden) renderSlots();
 });
 (async () => {
   let ok = false; try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch (e) { ok = false; }
@@ -813,7 +850,7 @@ $('erase').addEventListener('click', () => {
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
 applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
-$('loading').hidden = true; $('menu').hidden = false;
+$('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 
 // Für automatische Tests
 window.__g = { get layout() { return WORLDS[1].layout; }, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

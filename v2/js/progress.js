@@ -184,14 +184,19 @@ export const tierCoins = (a, tier) => REWARDS[a.id + ':' + tier] ? 0 : 100 * tie
 export const tierReward = (a, tier) => REWARDS[a.id + ':' + tier]?.join(', ') || `${tierCoins(a, tier)} Münzen`;
 export const tierLabel = (a, tier) => a.labels ? a.labels[tier - 1] : a.tiers[tier - 1].toLocaleString('de-DE');
 
-// ================================================================ Spielstand
-const KEY = 'runenwaechter2.profil';
-function load() {
+// ================================================================ Spielstände: drei Speicherplätze und ein Spielername
+// Platz 1 nutzt den bisherigen Schlüssel – wer schon gespielt hat, findet seinen Fortschritt dort wieder.
+export const SLOTS = [1, 2, 3];
+const keyOf = (n) => n === 1 ? 'runenwaechter2.profil' : 'runenwaechter2.profil.' + n;
+const read = (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* egal */ } };
+let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.slot') : 1;
+function load(n = slot) {
   let p = {};
-  try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { p = {}; }
+  try { p = JSON.parse(read(keyOf(n)) || '{}') || {}; } catch (e) { p = {}; }
   const out = { v: 3, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
   // Stand aus der Vorschau von Phase 1 übernehmen
-  if (!p.v) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
+  if (!p.v && Object.keys(p).length) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
   // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
   if ((p.v || 0) < 3) {
     const MAP = { aldric: 'kael', yselda: 'niva', mirela: 'tiko', thorn: 'sylva', nyx: 'corvin' };
@@ -201,8 +206,30 @@ function load() {
   return out;
 }
 export const profile = load();
-export function saveProfile() { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch (e) { /* egal */ } }
-export function resetProfile() { try { localStorage.removeItem(KEY); } catch (e) { /* egal */ } for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, load()); }
+export function saveProfile() { profile.saved = Date.now(); write(keyOf(slot), JSON.stringify(profile)); }
+const swap = (p) => { for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, p); };
+// Den gewählten Spielstand löschen (Name des Platzes bleibt)
+export function resetProfile() { const label = profile.label; write(keyOf(slot), null); swap(load()); if (label) { profile.label = label; saveProfile(); } }
+
+export const activeSlot = () => slot;
+export const slotLabel = (n) => slotInfo(n).label;
+// Kurzinfo für die Auswahl: leer oder Name, Münzen, Siege, Magier, zuletzt gespielt
+export function slotInfo(n) {
+  let p = null; try { p = JSON.parse(read(keyOf(n)) || 'null'); } catch (e) { p = null; }
+  const st = p?.stats || {}, empty = !p || !(st.runs || p.coins || Object.keys(p.shop || {}).length || p.saved);
+  return { n, empty, label: (p?.label || '').trim() || 'Spielstand ' + n, coins: p?.coins || 0, wins: st.wins || 0, runs: st.runs || 0, kills: st.kills || 0, char: p?.char || null, saved: p?.saved || 0 };
+}
+// Auf einen anderen Platz wechseln (nur im Hauptmenü): der Spielstand wird in place ersetzt, alle Module sehen sofort den neuen
+export function useSlot(n) { if (!SLOTS.includes(n)) return; slot = n; write('runenwaechter2.slot', String(n)); swap(load(n)); }
+export function renameSlot(n, label) {
+  label = String(label || '').replace(/[<>]/g, '').trim().slice(0, 24);
+  if (n === slot) { profile.label = label; saveProfile(); return; }
+  const p = load(n); p.label = label; p.saved = p.saved || Date.now(); write(keyOf(n), JSON.stringify(p));
+}
+export function deleteSlot(n) { if (n === slot) { resetProfile(); return; } const label = slotInfo(n).label; write(keyOf(n), null); if (!/^Spielstand \d$/.test(label)) renameSlot(n, label); }
+// Spielername (gilt für alle Spielstände): steht über der Figur und an der Lobby
+export const playerName = () => String(read('runenwaechter2.name', '') || '').trim().slice(0, 16);
+export function setPlayerName(v) { write('runenwaechter2.name', String(v || '').replace(/[<>]/g, '').trim().slice(0, 16) || null); }
 
 export const stat = (k) => profile.stats[k] || 0;
 export const addStat = (k, n = 1) => { profile.stats[k] = (profile.stats[k] || 0) + n; };

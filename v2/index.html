@@ -67,6 +67,25 @@ body.canlock:not(.mlock) #clickhint{display:block}
 @media(max-width:760px){#chars,.cols,.tiles{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
 </style>
 <link rel="stylesheet" href="../sternensiegel/skin.css">
+<style>/* Name und Spielstände im Hauptmenü */
+.step{font:600 clamp(21px,1.8vw,27px)/1.2 Georgia,serif;color:#ffe1a3;margin:22px 0 6px;text-shadow:0 2px 6px #000}
+.pg .fine{max-width:535px;text-shadow:0 1px 5px #000}
+.namerow{max-width:535px;margin-top:12px}.namerow input{flex:1;min-width:10em;padding:12px 14px;min-height:52px}
+.slots{display:grid;gap:10px;max-width:535px;margin-top:14px}
+.slot{position:relative;display:flex;align-items:stretch;gap:8px}
+button.slotpick{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:84px;padding:12px 18px 12px 84px;border-radius:4px 15px 4px 15px}
+button.slotpick:before{position:absolute;content:attr(data-n);left:18px;top:50%;transform:translateY(-50%);width:46px;height:46px;display:grid;place-items:center;border:1px solid #e8c18285;border-radius:50%;background:#0817299c;font:600 22px Georgia,serif;color:#ffe1a3}
+button.slotpick b{font:600 21px/1.2 Georgia,serif;color:#fbf6e8}button.slotpick span{font:400 14px/1.35 "Segoe UI",sans-serif;color:#d9ecf4}
+button.slotpick .last{color:#9fc2d2;font-size:13px}
+.slot.cur button.slotpick{border-color:#d5b16b;box-shadow:inset 0 0 0 3px #0e3340,inset 0 0 0 4px #ffdfa749}
+.slot.cur button.slotpick:after{content:"zuletzt gewählt";position:absolute;right:14px;top:10px;font:600 11px "Segoe UI",sans-serif;color:#ffdf9c;letter-spacing:.04em;text-transform:uppercase}
+.slotact{display:flex;flex-direction:column;gap:6px;justify-content:center}.slotact button{min-height:38px;font-size:13px;padding:4px 12px}
+.slotact .del{color:#ffb6a8;border-color:#aa7662;background:linear-gradient(110deg,#3b2130,#241c31)}
+.who{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;max-width:535px;margin:16px 0 -4px;font:400 15px "Segoe UI",sans-serif;color:#e3edf6;text-shadow:0 1px 5px #000}
+.who b{color:#ffe09f}
+#renwin{max-width:460px}#renwin::backdrop{background:#050e20cf}#renname{width:100%;padding:12px 14px;min-height:50px}
+@media(max-width:580px){button.slotpick{padding-left:68px}button.slotpick:before{left:12px;width:40px;height:40px}.slot{flex-wrap:wrap}.slotact{flex-direction:row}}
+</style>
 <style>/* Hauptmenü: kein Titelbild, dahinter läuft das Schloss als Kamerafahrt */ #menu{background:linear-gradient(90deg,#030f21d8,#07172c8c 40%,#07172c10 70%,transparent 85%)!important}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
@@ -79,6 +98,19 @@ body.canlock:not(.mlock) #clickhint{display:block}
   <div class="wrap">
     <h1>Runenwächter <small>2</small></h1>
     <p class="tag">Zeichne Runen, wirke Zauber und erkunde das Windhain-Grasland, die Erzlicht-Mine und den Höllenschlund – allein oder mit bis zu vier Spielern. Los geht es im Magierschloss.</p>
+    <section id="pgName" class="pg" hidden>
+      <h2 class="step">Wie heißt du?</h2>
+      <p class="fine">Dein Name steht im Mehrspieler über deiner Figur und an deiner Lobby. Er gilt für alle drei Spielstände.</p>
+      <form id="nameform" class="row namerow" autocomplete="off"><input id="pname" maxlength="16" autocomplete="nickname" placeholder="Dein Name" spellcheck="false"><button id="namego" class="primary" type="submit">Weiter</button></form>
+    </section>
+    <section id="pgSlot" class="pg" hidden>
+      <h2 class="step" id="slottitle">Spielstand wählen</h2>
+      <p class="fine">Drei getrennte Speicherplätze – zum Beispiel einer für dich allein und einer für die Runden mit Freunden. Münzen, Zauber, Skins und Erfolge gehören immer zum gewählten Spielstand.</p>
+      <div id="slots" class="slots"></div>
+      <div class="row" style="margin-top:12px"><button id="slotname" class="quiet">Name ändern</button></div>
+    </section>
+    <section id="pgMain" class="pg" hidden>
+    <div class="who"><span id="whotext"></span><button id="whochange" class="quiet">Spielstand wechseln</button></div>
     <div class="tiles">
       <button id="vr" class="tile primary"><b>In VR spielen</b><span>Meta Quest · im Browser der Brille</span></button>
       <button id="desk" class="tile"><b>Im Browser spielen</b><span>Maus und Tastatur</span></button>
@@ -89,7 +121,7 @@ body.canlock:not(.mlock) #clickhint{display:block}
     <div id="quality" class="btns" style="align-items:center;margin-top:0">
       <span style="color:var(--dim);font-size:15px">Grafik (lädt neu):</span>
       <button class="quiet" data-q="hoch">Hoch</button><button class="quiet" data-q="mittel">Mittel</button><button class="quiet" data-q="niedrig">Niedrig</button>
-      <button id="reset" class="quiet" style="margin-left:auto">Spielstand löschen</button>
+      <button id="reset" class="quiet" style="margin-left:auto">Diesen Spielstand löschen</button>
     </div>
     <details class="card help"><summary>Steuerung anzeigen</summary>
     <div class="cols">
@@ -117,6 +149,7 @@ body.canlock:not(.mlock) #clickhint{display:block}
       </div>
     </div>
     </details>
+    </section>
   </div>
 </div>
 
@@ -144,8 +177,13 @@ body.canlock:not(.mlock) #clickhint{display:block}
 
 <dialog id="forget" class="win" aria-labelledby="forgetTitle">
   <h2 id="forgetTitle">Spielstand löschen?</h2>
-  <p>Alle Münzen, Zauber und Erfolge gehen dauerhaft verloren.</p>
+  <p id="forgetText">Alle Münzen, Zauber und Erfolge gehen dauerhaft verloren.</p>
   <div class="row"><button id="keep" autofocus>Abbrechen</button><button id="erase">Endgültig löschen</button></div>
+</dialog>
+<dialog id="renwin" class="win" aria-labelledby="renTitle">
+  <h2 id="renTitle">Spielstand umbenennen</h2>
+  <form id="renform" method="dialog" class="row" style="margin:18px 0 6px"><input id="renname" maxlength="24" placeholder="z. B. Mit Freunden" spellcheck="false" autocomplete="off"></form>
+  <div class="row" style="margin-top:14px"><button id="rencancel" class="quiet">Abbrechen</button><button id="renok" class="primary">Speichern</button></div>
 </dialog>
 <div id="deskhud" hidden>
   <div class="hint" id="deskhint">Maus: Rune zeichnen, zielen, loslassen · WASD · Leertaste springen · Tab Zauberliste · H Trank · O Einstellungen</div>
