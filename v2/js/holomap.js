@@ -58,13 +58,13 @@ export function makeHoloMap(renderer) {
     // Erst grob abtasten: tiefster Punkt (Lava) und der Ausschnitt, der wirklich begehbar ist – darauf wird die Karte zugeschnitten
     let lo = 1e9, hi = -1e9; const CC = 64, pre = [];
     for (let j = 0; j < CC; j++) for (let i = 0; i < CC; i++) { const x = x0 + (i + 0.5) / CC * (x1 - x0), z = z0 + (j + 0.5) / CC * (z1 - z0), h = H(x, z); pre.push([x, z]); if (h < lo) lo = h; }
-    const lavaY = lo, walk = (x, z) => L.walkAt ? L.walkAt(x, z) : Math.hypot(x, z) < L.R && (L.level !== 3 || H(x, z) > lavaY + 0.05);
+    const lavaY = lo, walk = (x, z) => L.walkAt ? L.walkAt(x, z) : Math.hypot(x, z) < L.R && (L.level !== 4 || H(x, z) > lavaY + 0.05);
     let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (const [x, z] of pre) if (walk(x, z)) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (z < bz0) bz0 = z; if (z > bz1) bz1 = z; }
     if (bx1 > bx0) { const pad = Math.max(bx1 - bx0, bz1 - bz0) * 0.04 + (x1 - x0) / CC; x0 = bx0 - pad; x1 = bx1 + pad; z0 = bz0 - pad; z1 = bz1 + pad; }
     const span = Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, s = SIZE / span, step = span / N, ox = cx - span / 2, oz = cz - span / 2;
     const hs = new Float32Array((N + 1) * (N + 1)); lo = 1e9;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const h = H(ox + i * step, oz + j * step); hs[j * (N + 1) + i] = h; if (h < lo) lo = h; if (h > hi) hi = h; }
-    const lava = L.level === 3, base = lava || L.walkAt ? lo : Math.max(lo, hi - 14), yOf = (h) => Math.max(0, h - base) * s * LIFT;
+    const lava = L.level === 4, base = lava || L.walkAt ? lo : Math.max(lo, hi - 14), yOf = (h) => Math.max(0, h - base) * s * LIFT;
     const pos = new Float32Array((N + 1) * (N + 1) * 3), idx = [];
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const k = (j * (N + 1) + i) * 3; pos[k] = (ox + i * step - cx) * s; pos[k + 1] = yOf(hs[j * (N + 1) + i]); pos[k + 2] = (oz + j * step - cz) * s; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!walk(ox + (i + 0.5) * step, oz + (j + 0.5) * step)) continue; const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -113,12 +113,24 @@ export function makeHoloMap(renderer) {
     safe(() => { if (L.level === 2) for (const c of L.chambers || []) { const nd = L.nodes[c.n], hw = c.h * L.GS; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl(c.kind === 'station' ? C.dach : C.stein, nd.x + dx * (hw - 0.8), nd.z + dz * (hw - 0.8), 0.5, 0.5, 2.2, 6); } });
     safe(() => { if (L.level === 2 && L.arena) { ringOf(C.boss, L.arena.x, L.arena.z, L.arena.r - 1.2, L.arena.r - 0.4); for (const p of L.pillars || []) cyl(C.stein, p.x, p.z, 1.0, 0.8, 3.4, 6); } });
     safe(() => { if (L.level === 2 && L.entry) { for (const dx of [-1.6, 1.6]) box(C.mal, L.entry.x + dx, L.entry.z + 3.6, 0.7, 0.7, 3.2); box(C.mal, L.entry.x, L.entry.z + 3.6, 4, 0.7, 0.6, 0, 3.2 * s * LIFT); } });
-    // Ebene 3: Lavasee, Deckungen, Glutbecken, Bossplatz
-    safe(() => { if (L.level === 3) { const g = new THREE.CircleGeometry(SIZE * 0.6, 48).rotateX(-Math.PI / 2).translate(0, -0.004, 0); add(C.lava, g, 0.4); } });
-    safe(() => { if (L.level === 3) { for (const c of L.cover || []) cyl(C.fels, c.x, c.z, c.r, c.r * 0.7, c.h, 7); for (const p of L.pools || []) disc(C.lava, p.x, p.z, p.r, 0.95, 0.002); if (L.bossSpot) ringOf(C.boss, L.bossSpot.x, L.bossSpot.z, 5.4, 6.2); } });
+    // Ebene 3 (Frostschloss): See, Gletscherspalte mit Brücken, Siegel, Schloss mit Hofmauer, Türmen und Bergfried, Treppe, Eisnadeln, Zelte
+    safe(() => { if (L.level !== 3) return; const k = L.lake; disc(C.wasser, k.x, k.z, k.r, 0.85, 0.0016);
+      const cr = L.crevasse; box(C.boss, (cr.ax + cr.bx) / 2, (cr.az + cr.bz) / 2, cr.w, cr.len, 0.1, Math.atan2(cr.bx - cr.ax, cr.bz - cr.az), 0.0005, 0.85);
+      for (const b of cr.bridges) box(C.weg, cr.ax + cr.ux * b * cr.len, cr.az + cr.uz * b * cr.len, 3.4, cr.w + 3.4, 0.3, Math.atan2(cr.nx, cr.nz), 0.001);
+      for (const q of L.seals) { cyl(C.mal, q.x, q.z, 1.0, 0.3, 4.2, 6); ringOf(C.mal, q.x, q.z, 4.6, 5.3); }
+      const Cs = L.castle; ringOf(C.stein, Cs.x, Cs.z, Cs.wallR - 0.8, Cs.wallR + 0.8, 0.95, 7.5 * s * LIFT * 0.0 + 0.002);
+      for (let i = 1; i < Cs.N; i++) { const a = i / Cs.N * 6.283 + Math.PI / 2; cyl(C.wand, Cs.x + Math.cos(a) * Cs.wallR, Cs.z + Math.sin(a) * Cs.wallR, 1.9, 1.9, 10, 8); cyl(C.dach, Cs.x + Math.cos(a) * Cs.wallR, Cs.z + Math.sin(a) * Cs.wallR, 2.4, 0.05, 5, 8, 10 * s * LIFT); }
+      for (const sd of [-1, 1]) { cyl(C.wand, Cs.x + sd * (Cs.gate.w / 2 + 2.8), Cs.gate.z, 2.6, 2.6, 13, 8); cyl(C.dach, Cs.x + sd * (Cs.gate.w / 2 + 2.8), Cs.gate.z, 3.2, 0.05, 8, 8, 13 * s * LIFT); }
+      cyl(C.wand, Cs.keep.x, Cs.keep.z, 5, 5, 19, 10); cyl(C.dach, Cs.keep.x, Cs.keep.z, 6, 0.05, 12, 10, 19 * s * LIFT);
+      box(C.weg, Cs.stairs.x, (Cs.stairs.z0 + Cs.stairs.z1) / 2, Cs.stairs.w, Cs.stairs.z1 - Cs.stairs.z0, 0.4);
+      for (const q of L.spires || []) if (Math.hypot(q.x, q.z) < L.R - 6) cyl(C.wasser, q.x, q.z, q.w, 0.05, q.h, 6);
+      for (const t of L.tents || []) cyl(C.dach, t.x, t.z, 1.5, 0.05, 2.2, 4); });
+    // Ebene 4: Lavasee, Deckungen, Glutbecken, Bossplatz
+    safe(() => { if (L.level === 4) { const g = new THREE.CircleGeometry(SIZE * 0.6, 48).rotateX(-Math.PI / 2).translate(0, -0.004, 0); add(C.lava, g, 0.4); } });
+    safe(() => { if (L.level === 4) { for (const c of L.cover || []) cyl(C.fels, c.x, c.z, c.r, c.r * 0.7, c.h, 7); for (const p of L.pools || []) disc(C.lava, p.x, p.z, p.r, 0.95, 0.002); if (L.bossSpot) ringOf(C.boss, L.bossSpot.x, L.bossSpot.z, 5.4, 6.2); } });
 
     for (const b of bins.values()) { const g = mergeGeometries(b.list.map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })); if (!g) continue; const m = new THREE.Mesh(g, solid(b.color, b.opacity)); m.renderOrder = b.opacity < 0.96 ? 2041 : 2043; m.frustumCulled = false; land.add(m); }
-    // Ziel: Tor (Ebene 1), Portal bzw. Wächterhalle (Ebene 2), Bossplatz (Ebene 3)
+    // Ziel: Tor (Ebene 1), Portal bzw. Wächterhalle (Ebene 2), Schlosshof (Ebene 3), Bossplatz (Ebene 4)
     const gp = L.level === 1 ? L.gate : L.portal || L.arena || L.bossSpot; goal.visible = !!gp; if (gp) goal.position.copy(P(gp.x, gp.z, 0.004));
   }
 

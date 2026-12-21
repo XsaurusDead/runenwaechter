@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Die Musik von Runenwächter 2: zehn Stücke, komplett per Skript komponiert und gerendert (keine fremden Aufnahmen).
+# Die Musik von Runenwächter 2: dreizehn Stücke, komplett per Skript komponiert und gerendert (keine fremden Aufnahmen).
 # Aufruf:  python3 compose.py [stück ...] [--out ../../v2/assets/music] [--wav /tmp/ordner]
 # Ohne Namen entstehen alle Stücke. Braucht numpy und ffmpeg (libvorbis). Gleicher Aufruf = gleiche Dateien.
 import sys, os, subprocess, numpy as np
@@ -403,7 +403,86 @@ def ende():
     sus(S, 'cello', at(mel("D4:4 | D4:2 F4:2 | G4:2 Bb4:2 | A4:4", 4), 64), K.solo, 0.75, bright=0.7, attack=0.12)
     return S
 
-SONGS = {f.__name__: f for f in (menu, hub, stage1, stage2, stage3, boss1, boss2, boss3, pause, ende)}
+
+# ================================================================ Ebene 3, Frostschloss: Gletschertal – Celesta, Harfe, Flöte über Streicherflächen (e-Moll)
+def frost_1():
+    S = Song('frost_1', 84, 4, 40, seed=131, t60=3.0, damp=7200, target=-17.0); K = S.kit
+    S.track('cel', -22.5, 0.55, 0.25); S.track('harp', -24, 0.4, -0.25); S.track('pad', -24, 0.5); S.track('bass', -26, 0.18); S.track('flute', -19.5, 0.42, 0.1)
+    S.track('glock', -26, 0.6, 0.3); S.track('choir', -26, 0.6); S.track('viol', -21.5, 0.45, -0.1); S.track('drum', -25, 0.25); S.track('fx', -28, 0.5)
+    Ic = chords("Em9:4 | Cmaj7:4 | Em9:4 | Cmaj7:4"); Ac = chords("Em:4 | C:4 | G:4 | D:4 | Em:4 | C:4 | Am7:4 | B7sus4:4")
+    Bc = chords("Cmaj7:4 | G:4 | D:4 | Em:4 | Cmaj7:4 | G:4 | Am7:4 | B7sus4:4"); Oc = chords("Em9:4 | Cmaj7:4 | Em9:4 | Em9:4")
+    sect = [(0, Ic), (16, Ac), (48, Ac), (80, Bc), (112, Bc), (144, Oc)]
+    allc = [(b + s, d, c) for s, ch in sect for b, d, c in ch]
+    vol = lambda b: 0.7 if b < 16 else 1.0 if b < 144 else 0.85 - 0.35 * (b - 144) / 16
+    hit(S, 'cel', arp(allc, [0, 2, 3, 4, 5, 4, 3, 2], 0.5, 64), K.celesta, 0.42, dyn=vol)
+    hit(S, 'harp', arp([x for x in allc if x[0] >= 16], [0, 2, 3, 4], 1, 40), K.pluck, 0.5, damp=True, decay=1.3, dyn=vol)
+    pad(S, 'pad', allc, K.strings, 60, 3, 0.55, attack=1.0, release=1.4, bright=0.55)
+    sus(S, 'bass', roots(allc, 36, [(0, 4, 0)]), K.strings, 0.6, attack=0.6, release=1.0, bright=0.4)
+    A = "E5:2 G5:1 F#5:1 | E5:3 B4:1 | D5:2 E5:1 D5:1 | B4:3 r:1 | E5:2 G5:1 A5:1 | B5:3 G5:1 | A5:2 G5:1 E5:1 | F#5:4"
+    B = "G5:2 B5:2 | A5:3 F#5:1 | F#5:2 A5:2 | G5:3 E5:1 | G5:2 B5:2 | D6:3 B5:1 | C6:2 B5:1 A5:1 | B5:4"
+    sus(S, 'flute', at(mel(A, 4), 16), K.flute, 0.75); sus(S, 'flute', at(mel(A, 4), 48), K.flute, 0.6); sus(S, 'viol', at(tr(mel(A, 4), -12), 48), K.strings, 0.6, attack=0.18, release=0.5)
+    for s in (80, 112):
+        sus(S, 'viol', at(mel(B, 4), s), K.strings, 0.75 if s == 80 else 0.85, attack=0.15, release=0.5)
+        pad(S, 'choir', [(b + s, d, c) for b, d, c in Bc], K.choir, 57, 3, 0.55, vowel='oo', attack=1.0)
+        hit(S, 'glock', at(mel("B5:1 r:3 | D6:1 r:3 | A5:1 r:3 | G5:1 r:3 | B5:1 r:3 | D6:1 r:3 | E6:1 r:3 | F#6:1 r:3", 4), s), K.glock, 0.5)
+    sus(S, 'flute', at(mel(A, 4), 112), K.flute, 0.45)
+    # leise Rahmentrommel im zweiten Teil, wie Schritte im Schnee
+    drums(S, 'drum', 80, 16, [(0, 0.8, 'd'), (2, 0.5, 't'), (2.5, 0.35, 't')], {'d': lambda v: K.frame(v), 't': lambda v: K.frame(v, tip=True)}, vel=0.7)
+    for b in (16, 80, 144): S.add('fx', b - 4, K.swell(S.sec(4), 0.6, lo=4000))
+    return S
+
+# ================================================================ Ebene 3: Polarlicht – ruhig und schwebend, Chor, Cello, Glocken (h-Moll)
+def frost_2():
+    S = Song('frost_2', 66, 4, 32, seed=137, t60=3.6, damp=6000, target=-18.5); K = S.kit
+    S.track('pad', -23.5, 0.55); S.track('choir', -25.5, 0.65); S.track('cel', -23, 0.6, -0.25); S.track('cello', -21, 0.45, 0.15); S.track('bell', -27, 0.6, 0.2); S.track('harp', -25, 0.45, -0.3); S.track('fx', -29, 0.5)
+    ch = chords("Bm9:8 Gmaj7:8 Dmaj7:8 A7sus4:8 Bm9:8 Em9:8 Gmaj7:8 F#7sus4:4 F#7:4")
+    allc = ch + [(b + 64, d, c) for b, d, c in ch]
+    pad(S, 'pad', allc, K.strings, 61, 4, 0.55, attack=1.8, release=2.6, bright=0.5)
+    sus(S, 'pad', roots(allc, 35, [(0, 8, 0)]), K.strings, 0.5, attack=1.4, release=2.0, bright=0.35)
+    pad(S, 'choir', allc, K.choir, 57, 3, 0.55, vowel='oo', attack=1.8, release=2.6)
+    m = "r:2 F#5:2 | B5:3 r:1 | r:2 A5:2 | F#5:3 r:1 | r:2 D6:2 | C#6:2 A5:2 | r:2 E5:2 | F#5:3 r:1 | r:2 B5:2 | D6:2 F#6:2 | r:2 E6:2 | B5:3 r:1 | r:2 D6:2 | B5:2 G5:2 | r:2 A#5:2 | F#5:4"
+    hit(S, 'cel', mel(m, 4), K.celesta, 0.6); hit(S, 'cel', at(mel(m, 4), 64), K.celesta, 0.45)
+    hit(S, 'harp', [(b + i * 2, 2, c.ladder(47)[k]) for b, d, c in allc for i, k in enumerate((0, 2, 3, 2))], K.pluck, 0.42, decay=1.6)
+    sus(S, 'cello', at(mel("B3:4 | D4:2 C#4:2 | A3:4 | F#3:4 | B3:4 | E4:2 D4:2 | D4:2 E4:2 | F#4:4 | G4:4 | F#4:2 E4:2 | D4:4 | A3:4 | B3:4 | G3:2 A3:2 | C#4:4 | B3:4", 4), 64), K.solo, 0.65, bright=0.6, attack=0.2)
+    for i in range(8): S.add('bell', i * 16, K.tubular(59 if i % 2 == 0 else 54, 0.45))
+    S.add('fx', 60, K.swell(S.sec(4), 0.6, lo=3500))
+    return S
+
+# ================================================================ Boss Ebene 3: Hrimgar, der Frostkoloss – treibend, eisige Glocken über Taiko und Blech (cis-Moll)
+def frostboss():
+    S = Song('frostboss', 148, 4, 48, seed=149, t60=1.9, target=-15.0); K = S.kit
+    S.track('ost', -21, 0.18); S.track('drum', -19.5, 0.16); S.track('brass', -19.5, 0.28, -0.1); S.track('viol', -21.5, 0.38, 0.1); S.track('choir', -24.5, 0.45)
+    S.track('glock', -24, 0.45, 0.3); S.track('bell', -26, 0.45); S.track('fx', -26, 0.35); S.track('boom', -25, 0.25); S.track('rumble', -31, 0.1)
+    Ac = chords("C#m:4 | C#m:4 | A:4 | B:4 | C#m:4 | C#m:4 | D:4 | G#7sus4:2 G#7:2"); Bc = chords("A:4 | E:4 | B:4 | C#m:4 | A:4 | E:4 | D:4 | G#7:4")
+    Ic = chords("C#m:4 | C#m:4 | C#m:4 | G#7sus4:4")
+    sect = [(0, Ic), (16, Ac), (48, Ac), (80, Bc), (112, Ac), (144, Bc), (176, Ic)]
+    allc = [(b + s, d, c) for s, ch in sect for b, d, c in ch]
+    S.add_loop('rumble', lambda n: np.stack([K.rumble(n / SR, 1.0, hi=100), K.rumble(n / SR, 1.0, hi=100)]))
+    vol = lambda b: 0.55 + 0.45 * b / 16 if b < 16 else 1.0 if b < 176 else 0.9 - 0.3 * (b - 176) / 16
+    for b, d, c in allc:
+        r = root(c, 37); riff = [0, 12, 0, 7, 0, 12, 10, 7]
+        for i in range(int(d * 2)): S.add('ost', b + i * 0.5, K.spicc(r + riff[i % 8], (1.0 if i % 2 == 0 else 0.65) * vol(b), 0.12), human=0.003)
+    tab = {'lo': lambda v: K.taiko(v, 64, 0.3), 'hi': lambda v: K.taiko(v, 110, 0.14), 's': lambda v: K.snare(v * 0.6)}
+    base = [(0, 1.0, 'lo'), (1, 0.5, 'hi'), (1.5, 0.6, 'lo'), (2, 0.9, 'lo'), (3, 0.6, 's'), (3.5, 0.5, 'hi')]
+    fill = [(0, 1.0, 'lo'), (1, 0.5, 'hi'), (1.5, 0.6, 'lo'), (2, 0.9, 'lo'), (2.5, 0.6, 'hi'), (3, 0.7, 's'), (3.25, 0.6, 'hi'), (3.5, 0.75, 'hi'), (3.75, 0.9, 'lo')]
+    for bar in range(4, 44): b = bar * 4; drums(S, 'drum', b, 1, fill if bar % 4 == 3 else base, tab, vel=vol(b))
+    for b in (16, 48, 80, 112, 144, 176): S.add('boom', b, K.boom(1.0)); S.add('fx', b, K.crash(0.6))
+    Am = "C#4:3 D#4:1 | E4:2 C#4:2 | A3:3 B3:1 | B3:4 | C#4:3 D#4:1 | E4:2 G#4:2 | F#4:2 A4:2 | G#4:4"
+    Bm = "E5:2 C#5:2 | B4:3 G#4:1 | F#4:2 A4:2 | G#4:4 | E5:2 C#5:2 | B4:3 E5:1 | D5:2 F#5:2 | G#5:4"
+    sus(S, 'brass', at(mel(Am, 4), 16), K.brass, 0.85, bright=0.9); sus(S, 'brass', at(mel(Am, 4), 48), K.brass, 0.9, bright=1.0); sus(S, 'viol', at(tr(mel(Am, 4), 12), 48), K.strings, 0.65, attack=0.08, release=0.3)
+    sus(S, 'brass', at(mel(Am, 4), 112), K.brass, 0.95, bright=1.05); sus(S, 'viol', at(tr(mel(Am, 4), 12), 112), K.strings, 0.7, attack=0.08, release=0.3)
+    for s in (80, 144):
+        sus(S, 'viol', at(mel(Bm, 4), s), K.strings, 0.85, attack=0.1, release=0.35)
+        pad(S, 'choir', [(b + s, d, c) for b, d, c in Bc], K.choir, 57, 3, 0.75, vowel='ah')
+        sus(S, 'brass', roots([(b + s, d, c) for b, d, c in Bc], 37, [(0, 4, 0)]), K.brass, 0.6, bright=0.7)
+    # eisige Läufe der Glocken über allem
+    for s in range(16, 176, 8):
+        c = chord_at(allc, s); lad = c.ladder(76)
+        hit(S, 'glock', [(s + 4 + i * 0.25, 0.25, lad[i]) for i in range(6)], K.glock, 0.5, dyn=vol)
+    for i in range(6): S.add('bell', 16 + i * 32, K.tubular(49, 0.7))
+    return S
+
+SONGS = {f.__name__: f for f in (menu, hub, stage1, stage2, stage3, boss1, boss2, boss3, pause, ende, frost_1, frost_2, frostboss)}
 
 if __name__ == '__main__':
     args = sys.argv[1:]; here = os.path.dirname(os.path.abspath(__file__))

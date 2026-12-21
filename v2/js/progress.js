@@ -13,7 +13,8 @@ export const DIFFS = [
 export const LEVELS = [
   { id: 1, name: 'Offenes Grasland', sub: 'Finde den Schlüssel zum Dungeon-Tor', built: true, need: null, lat: 0.5, lon: 0.6 },
   { id: 2, name: 'Die verlassene Kohlemine', sub: 'Ein Irrgarten unter der Erde', built: false, need: ['wiese', 1], lat: 0.05, lon: 2.3 },
-  { id: 3, name: 'Der Höllenschlund', sub: 'Die Lavahalle des Endbosses', built: false, need: ['grube', 1], lat: -0.45, lon: 4.2 },
+  { id: 3, name: 'Das Frostschloss', sub: 'Gletschertal mit dem Schloss aus Eis', built: false, need: ['grube', 1], lat: 0.82, lon: 1.15 },
+  { id: 4, name: 'Der Höllenschlund', sub: 'Die Lavahalle des Endbosses', built: false, need: ['frost', 1], lat: -0.45, lon: 4.2 },
 ];
 const ELS = [['feuer', 'Feuer', 0xff7a20], ['eis', 'Eis', 0x8fe4ff], ['sturm', 'Sturm', 0x7ab8ff], ['natur', 'Natur', 0x7ae06a], ['schatten', 'Schatten', 0xa060e0], ['arkan', 'Arkan', 0xd09aff]];
 
@@ -145,13 +146,14 @@ export const ACHIEVEMENTS = [
   A('bosstoeter', 'Bosstöter', 'Bosse besiegt', 'bossKills', [1, 10, 30, 75]),
   A('wiese', 'Wiesenwanderer', 'Ebene 1 abgeschlossen', 'lvl1', [1, 2, 3, 4], { labels: DN }),
   A('grube', 'Grubenlicht', 'Ebene 2 abgeschlossen', 'lvl2', [1, 2, 3, 4], { labels: DN }),
-  A('hoelle', 'Höllenbezwinger', 'Ebene 3 abgeschlossen', 'lvl3', [1, 2, 3, 4], { labels: DN }),
-  A('marathon', 'Marathon', 'Alle 3 Ebenen in einem Run', 'marathon', [1, 2, 3, 4], { labels: DN }),
-  A('unberuehrt', 'Unberührt', 'Verschiedene Ebenen ohne Schaden abgeschlossen', 'flawless', [1, 2, 3]),
+  A('frost', 'Frostbrecher', 'Ebene 3 abgeschlossen', 'lvl3', [1, 2, 3, 4], { labels: DN }),
+  A('hoelle', 'Höllenbezwinger', 'Ebene 4 abgeschlossen', 'lvl4', [1, 2, 3, 4], { labels: DN }),
+  A('marathon', 'Marathon', 'Alle 4 Ebenen in einem Run', 'marathon', [1, 2, 3, 4], { labels: DN }),
+  A('unberuehrt', 'Unberührt', 'Verschiedene Ebenen ohne Schaden abgeschlossen', 'flawless', [1, 2, 3, 4]),
   A('wettlauf', 'Wettlauf', 'Eine Ebene abgeschlossen in unter', 'speed', [1, 2, 3], { labels: ['8 Minuten', '6 Minuten', '4 Minuten'] }),
   A('nebel', 'Nebelläufer', 'Einen Boss im Nebel besiegt', 'nebel', [1]),
   A('purist', 'Purist', 'Eine Ebene nur mit Basiszaubern abgeschlossen', 'purist', [1, 2, 3], { labels: DN.slice(1) }),
-  A('trankveraechter', 'Trankverächter', 'Ebene 3 ohne Heiltrank abgeschlossen', 'noPotion3', [1]),
+  A('trankveraechter', 'Trankverächter', 'Ebene 4 ohne Heiltrank abgeschlossen', 'noPotion4', [1]),
   A('ueberleben', 'Überlebenskünstler', 'Eine Ebene mit höchstens 10 % Leben abgeschlossen', 'survivor', [1]),
   A('sammler', 'Sammler', 'Zauber im Laden freigeschaltet', 'shopSpells', [5, 15, 30], { perks: ['5 % Rabatt im Laden', '10 % Rabatt im Laden', '15 % Rabatt im Laden'] }),
   A('goldrausch', 'Goldrausch', 'Münzen insgesamt verdient', 'coinsEarned', [1000, 5000, 20000, 50000]),
@@ -194,7 +196,7 @@ let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.
 function load(n = slot) {
   let p = {};
   try { p = JSON.parse(read(keyOf(n)) || '{}') || {}; } catch (e) { p = {}; }
-  const out = { v: 3, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
+  const out = { v: 4, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
   // Stand aus der Vorschau von Phase 1 übernehmen
   if (!p.v && Object.keys(p).length) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
   // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
@@ -202,6 +204,14 @@ function load(n = slot) {
     const MAP = { aldric: 'kael', yselda: 'niva', mirela: 'tiko', thorn: 'sylva', nyx: 'corvin' };
     out.char = MAP[out.char] || out.char; out.costume = {}; out.v = 3;
     for (const [a, b] of Object.entries(MAP)) { if (out.stats['char_' + a]) { out.stats['char_' + b] = out.stats['char_' + a]; delete out.stats['char_' + a]; } if (out.ach['treue_' + a]) { out.ach['treue_' + b] = out.ach['treue_' + a]; delete out.ach['treue_' + a]; } }
+  }
+  // Stand vor dem Frostschloss (v3): die Lavahalle war Ebene 3 und ist jetzt Ebene 4 – Siege, Bestzeiten und Marken ziehen mit um
+  if ((p.v || 0) < 4 && Object.keys(p).length) {
+    const st = out.stats; if (st.lvl3 != null) { st.lvl4 = st.lvl3; delete st.lvl3; } if (st.noPotion3 != null) { st.noPotion4 = st.noPotion3; delete st.noPotion3; }
+    if (st.flawlessMask & 8) { st.flawlessMask = (st.flawlessMask & ~8) | 16; }
+    const best = {}; for (const [k, v] of Object.entries(out.best || {})) best[k.startsWith('3:') ? '4' + k.slice(1) : k] = v; out.best = best;
+    if (out.level === 3) out.level = 4;
+    out.v = 4;
   }
   return out;
 }
@@ -283,10 +293,10 @@ export function recordRun(r) {
   if (!r.win) return;
   addStat('wins'); addStat('char_' + profile.char);
   maxStat('lvl' + r.level, r.diff + 1);
-  if (r.noDamage) { const m = (profile.stats.flawlessMask || 0) | (1 << r.level); profile.stats.flawlessMask = m; profile.stats.flawless = [1, 2, 3].filter(l => m & (1 << l)).length; }
+  if (r.noDamage) { const m = (profile.stats.flawlessMask || 0) | (1 << r.level); profile.stats.flawlessMask = m; profile.stats.flawless = LEVELS.filter(l => m & (1 << l.id)).length; }
   maxStat('speed', r.time <= 240 ? 3 : r.time <= 360 ? 2 : r.time <= 480 ? 1 : 0);
   if (r.onlyBase && r.diff >= 1) maxStat('purist', r.diff);
-  if (r.level === 3 && r.potions === 0) maxStat('noPotion3', 1);
+  if (r.level === 4 && r.potions === 0) maxStat('noPotion4', 1);
   if (r.hpFrac <= 0.1) maxStat('survivor', 1);
   if (r.legendSlots >= 4) maxStat('fullBook', 1);
   if (r.players >= 4) addStat('coop4');

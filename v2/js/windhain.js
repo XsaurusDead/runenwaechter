@@ -36,7 +36,8 @@ for (const flower of ['Star','Flax','Poppy']) {
   sizes[flower+'Group'] = [1.44,2.37,1.44];
 }
 
-export function meadowView(L) {
+// Bring the Windhain kit to its fitted sizes (also used by the ice level).
+export function fitWindhain() {
   // toLambert() only restores DoubleSide automatically for textured foliage.
   for (const [name, entry] of Object.entries(lib)) if (name.startsWith('RW_')) {
     if (fitted.has(entry)) continue;
@@ -50,6 +51,10 @@ export function meadowView(L) {
     }
     fitted.add(entry);
   }
+}
+
+export function meadowView(L) {
+  fitWindhain();
   const view = { ...L };
   for (const key of ['trees','flowers','wheat','bushes','small','stones','rocks','statics']) {
     view[key] = L[key].map(replace);

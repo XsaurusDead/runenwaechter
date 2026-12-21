@@ -23,7 +23,7 @@ import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { makeHoloMap } from './holomap.js';
 import { makePost, TONE } from './post.js';
-import { FOLIAGE } from './assets.js';
+import { FOLIAGE, FROST } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
@@ -613,13 +613,14 @@ function update(dt) {
   if (rig.mode === 'vr') rig.bracer.scale.setScalar(0.35 + 0.65 * bracerK);
   ptrBeam.visible = ptrDot.visible = false;
   if (G.state === 'menu') {
+    FOLIAGE.value = 0; FROST.value = 0;
     // Hintergrund des Hauptmenüs: langsame Kamerafahrt durch das Schloss rund um den Weltenkompass
     const a = time * 0.04, rr = 6.7 + Math.sin(time * 0.13) * 0.4; rig.dolly.rotation.set(0, a + 0.4, 0);   // etwas nach links gedreht: der Kompass steht rechts neben den Knöpfen
     rig.dolly.position.set(Math.sin(a) * rr, 1.0 + Math.sin(time * 0.09) * 0.25, Math.cos(a) * rr); camera.rotation.x = 0.02 + Math.sin(time * 0.07) * 0.04;
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
     rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
-    FOLIAGE.value = 0;   // Herbstlaub nur in der Herbst-Wiese
+    FOLIAGE.value = 0; FROST.value = 0;   // Herbstlaub nur in der Herbst-Wiese, Schnee nur in der Eisebene
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);
@@ -740,7 +741,7 @@ function endRun(ev, silent = false) {
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
   recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run
-  if (ev.win) { CHAIN.push(G.level.id); if (G.level.id === 3 && [1, 2, 3].every(l => CHAIN.includes(l))) maxStat('marathon', DIFFS.indexOf(G.diff) + 1); } else CHAIN = [];
+  if (ev.win) { CHAIN.push(G.level.id); if (G.level.id === LEVELS.at(-1).id && LEVELS.every(l => CHAIN.includes(l.id))) maxStat('marathon', DIFFS.indexOf(G.diff) + 1); } else CHAIN = [];
   const news = checkAchievements(false); saveProfile();
   if (silent) { achQueue.push(...news); return; }
   achQueue.push(...news.slice(4));
@@ -752,10 +753,10 @@ function endRun(ev, silent = false) {
   // Nach einem Sieg geht es auf Wunsch gleich in die nächste Ebene (Zauber, Tränke und Leben bleiben)
   const next = ev.win ? LEVELS.find(l => l.id === G.level.id + 1 && l.built) : null, diff = G.diff;
   const options = [];
-  if (MP.role === 'client') { lines.push({ t: 'Der Host entscheidet, wie es weitergeht …', c: '#d8cce8' }); openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === 3 ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options: [{ key: '9', label: 'Lobby verlassen', fn: () => leaveLobby('Du hast die Lobby verlassen.') }] }); return; }
+  if (MP.role === 'client') { lines.push({ t: 'Der Host entscheidet, wie es weitergeht …', c: '#d8cce8' }); openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === LEVELS.at(-1).id ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options: [{ key: '9', label: 'Lobby verlassen', fn: () => leaveLobby('Du hast die Lobby verlassen.') }] }); return; }
   if (next) options.push({ key: '1', label: `Weiter: ${next.name}`, c: '#9aff9a', fn: () => transition(() => beginLevel(next, diff, true)) });
   options.push({ key: next ? '0' : '1', label: 'Zurück ins Schloss', c: next ? '#ffffff' : '#9aff9a', fn: () => transition(() => enterHub()) });
-  openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === 3 ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options });
+  openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === LEVELS.at(-1).id ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options });
 }
 // Abbruch über das Pausenmenü: zählt als gescheitert
 function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ win: false, time: Math.round(s.time), kills: s.kills, coins: s.coins, reward: 0 }, true); transition(() => enterHub()); }

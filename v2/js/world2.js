@@ -4,7 +4,7 @@
 // Fallen (Bohlen über dem Schacht, Druckplatten, Dampf, Lore) zeigt die Welt nur an: ausgelöst werden sie vom Spielleiter über Ereignisse.
 // Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
-import { FOLIAGE as FOL0 } from './assets.js';
+import { FOLIAGE as FOL0, FROST } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
@@ -764,7 +764,7 @@ export function buildWorld2(L, scene, Q = 1) {
     group, fog, background, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
-      now = t; erzTime.value = t; cam.copy(camPos);
+      now = t; erzTime.value = t; cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }

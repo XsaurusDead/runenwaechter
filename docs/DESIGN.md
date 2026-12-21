@@ -732,3 +732,38 @@ beginnt das Menü direkt bei der Spielstand-Auswahl. In einer Lobby lässt sich 
 
 **Version 1 entfernt:** Die alte Fassung (Start-`index.html` und `js/` im Hauptordner) ist gelöscht. Die Startadresse leitet
 auf `/v2/` weiter, damit Lesezeichen und die geteilten Oberflächen-Dateien in `sternensiegel/` unverändert bleiben.
+
+## 11. Ebene 3: Das Frostschloss (neu), der Höllenschlund wird Ebene 4
+
+Vorlage: das Bild des Projektinhabers (weiß-blaues Märchenschloss mit vielen Spitztürmen, Freitreppe mit Balustraden und
+goldenen Kandelabern, verschneite Bäume), Stimmung angelehnt an Gletscher- und Eislandschaften (Eisnadeln, leuchtende
+Kristalle, Polarlicht). Stil wie die anderen Ebenen: niedrige Polygonzahl, kräftige Formen, warme Lichter gegen kalten Schnee.
+
+**Karte (zufällig je Seed, `layout3.js`):** Gletschertal mit Bergkette rundum. Start im Süden, das Schloss im Norden auf
+einem Plateau mit Freitreppe. Ein zugefrorener See (mit dünnem Eis, das bricht), eine Gletscherspalte quer durchs Tal mit
+Eisbrücken an den Wegen, Wälder als Flecken, Felsen, Eisnadeln. Sechs von acht Orten werden gewürfelt und verteilt:
+Eishöhle (Tunnel aus Eis, Kristalle, fallende Eiszapfen, Truhe), Kristallgarten, verschneite Wachtruine, verlassenes
+Expeditionslager (Zelte, Lagerfeuer wärmt und heilt), heiße Quellen (heilen), Eisgeysire (Frostsäulen), Gerippe eines
+Frostriesen, Steinkreis. Drei **Frostsiegel** weit verteilt, Wege von der Hauptstraße zu Siegeln und Orten, Laternen am Weg.
+
+**Ablauf (`level3.js`):** Wer in den Runenkreis eines Siegels tritt, startet eine Prüfung: der Kreis füllt sich in rund
+20 Sekunden, solange jemand darin steht (leert sich langsam, wenn niemand drin ist), dabei kommen drei Wellen Gegner. Ein
+gebrochenes Siegel wirft eine Lichtsäule und lässt eine Rune am Schlosstor aufleuchten. Nach dem dritten zerspringt die
+Eissperre im Tor. Im Hof erscheint **Hrimgar, der Frostkoloss**: Hieb mit den Eisfäusten, Eisspieße unter den Spielern
+(blaue Ringe), Splitterfächer, Frostatem (Kegel, bremst stark), Sprung mit Eisspießen; bei 66 % ruft er Wölfe und
+Schneegeister, bei 33 % den Eissturm (herabstürzende Eiszapfen). Danach Truhe am Thron und Portal in der Hofmitte.
+Gegner: Frostwolf, Schneegeist, Frostlaterne (Eissplitter, bremsen), Frostritter, Eisskorpion, Frostriese (Elite am dritten
+Siegel, stampft Eisspieße), Polarfüchse und Hirsche als Tiere. Hinterhalte brechen aus dem Schnee, Rudel streifen umher.
+
+**Vier Stimmungen:** Frosttag (blauer Himmel, Sonne, Diamantstaub in der Luft, glitzernder Schnee), Polarnacht
+(Sternenhimmel, Mond, wehendes Polarlicht, warm leuchtende Fenster und Laternen), Schneesturm (dichter Schnee in Böen,
+kaum Sicht, Laternen als Orientierung), Sonnenfinsternis (schwarze Sonne mit Korona, Sterne am Tag, violettes Zwielicht,
+stark leuchtende Kristalle).
+
+**Lava als Ebene 4:** Der Höllenschlund ist jetzt Ebene 4 (Freischaltung über „Frostbrecher“ Stufe 1). Neuer Erfolg
+„Frostbrecher“ (Ebene 3), „Höllenbezwinger“ zählt Ebene 4, „Marathon“ verlangt alle 4 Ebenen, „Trankverächter“ gilt
+für Ebene 4. Alte Spielstände ziehen beim Laden automatisch um (Siege, Bestzeiten und „ohne Schaden“ der Lavahalle
+wandern von 3 auf 4). Musik: zwei eigene Stücke für das Tal, eines für den Boss.
+
+**Frost-Shader (`assets.js`):** ein gemeinsamer Wert FROST legt Schnee auf alle Oberseiten, tönt Farben kühl und macht
+aus Glut eisblaues Leuchten. Er wirkt in den Pflanzen-, Detailstufen- und Frost-Materialien; nur die Eis-Ebene setzt ihn.

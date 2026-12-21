@@ -176,6 +176,40 @@ const FOL_FRAG = (tree) => `#include <color_fragment>
   if (uFol > 0.001) { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.55, 0.15)); float gr = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0);
     vec3 au = vFolH < 0.33 ? vec3(0.92, 0.36, 0.08) : vFolH < 0.66 ? vec3(0.98, 0.66, 0.16) : vec3(0.72, 0.16, 0.08);
     ${tree ? 'diffuseColor.rgb = mix(c, au * (0.55 + l * 1.4), gr * uFol);' : 'diffuseColor.rgb = mix(c, vec3(0.78, 0.66, 0.3) * (0.5 + l * 1.3), gr * uFol * 0.55);'} }`;
+// Frost (Eisebene): 0 = aus, 1 = Schnee auf allen Oberseiten, kalter Farbton, Glut wird zu eisblauem Leuchten.
+// Wirkt in allen Pflanzen-, Detailstufen- und Frost-Materialien; jede Welt setzt den Wert (nur die Eisebene auf 1).
+export const FROST = { value: 0 };
+const frostK = (name = '', ud = {}) => ud.frost ?? (/Leaves_|Leaf|Needle|Crown/i.test(name) ? [0.3, 1.0] : /Bark|Trunk|Wood|Holz/i.test(name) ? [0.25, 0.75] : /Grass|Flower|Wheat|Fern/i.test(name) ? [0.55, 0.5] : [0.5, 1.0]);
+export function addFrost(sh, k = [0.5, 1]) {
+  sh.uniforms.uFrost = FROST;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFrN; varying vec3 vFrP;')
+    .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vFrN = (vec4(transformedNormal, 0.0) * viewMatrix).xyz;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+  #ifdef USE_INSTANCING
+    vFrP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  #else
+    vFrP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  #endif`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFrost; varying vec3 vFrN; varying vec3 vFrP;')
+    .replace('#include <emissivemap_fragment>', `if (uFrost > 0.001) {
+    vec3 fc = diffuseColor.rgb; float fl = dot(fc, vec3(0.3, 0.55, 0.15));
+    fc = mix(fc, vec3(0.6, 0.74, 0.92) * (0.4 + fl * 1.4), uFrost * ${k[0].toFixed(3)});
+    float fn = fract(sin(dot(floor(vFrP.xz * 2.3 + vFrP.y * 0.7), vec2(12.9898, 78.233))) * 43758.5453);
+    float fs = smoothstep(0.32 + fn * 0.22, 0.7 + fn * 0.12, normalize(vFrN).y) * uFrost * ${k[1].toFixed(3)};
+    diffuseColor.rgb = mix(fc, vec3(0.9, 0.95, 1.0), fs);
+  }
+  #include <emissivemap_fragment>
+  if (uFrost > 0.001) totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.32, 0.74, 1.0) * dot(totalEmissiveRadiance, vec3(0.45, 0.4, 0.15)) * 1.5, uFrost);`);
+}
+const frostCache = new Map();
+// Schlichtes Material mit Frost (für feste Bausteine der Eisebene)
+export function frostMaterial(mat) {
+  if (frostCache.has(mat.uuid)) return frostCache.get(mat.uuid);
+  const m = mat.clone(), k = frostK(mat.name, mat.userData), prev = mat.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r); addFrost(sh, k); };
+  m.customProgramCacheKey = () => 'frost' + k.join(',') + (mat.customProgramCacheKey?.() || '');
+  m.userData.shared = true; frostCache.set(mat.uuid, m); return m;
+}
 const SWAY = /Grass|Flowers|Leaves|Leaf|Wheat/i;
 const windCache = new Map();
 export function windMaterial(mat) {
@@ -185,6 +219,7 @@ export function windMaterial(mat) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFol; varying float vFolH;').replace('#include <color_fragment>', FOL_FRAG(/Leaves_|Leaf/.test(mat.name)));
+    addFrost(sh, frostK(mat.name, mat.userData));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; varying float vFolH;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vFolH = 0.5;
@@ -193,7 +228,7 @@ export function windMaterial(mat) {
           transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'wind';
+  m.customProgramCacheKey = () => 'wind' + frostK(mat.name, mat.userData).join(',');
   m.userData.shared = true;
   windCache.set(mat.uuid, m);
   return m;
@@ -218,8 +253,9 @@ export function lodMaterial(mat, mode, dist, instanced) {
         ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}
         ${!instanced && sway && !tree ? 'float wH = max(0.0, transformed.y - center.y), wP = center.x * 0.6 + center.z * 0.5; transformed.x += sin(uWind * 1.7 + wP) * 0.07 * wH; transformed.z += cos(uWind * 1.4 + wP * 1.2) * 0.05 * wH;' : ''}
         ${!instanced && tree ? 'float wY = transformed.y - center.y, wH = max(0.0, wY - 0.8), wP = center.x * 0.35 + center.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + wY * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + wY * 0.4) * 0.016 * wH;' : ''}`);
+    addFrost(sh, frostK(mat.name, mat.userData));
   };
-  m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm') + (sway ? 'w' : '') + (tree ? 't' : '');
+  m.customProgramCacheKey = () => 'lod' + mode + (instanced ? 'i' : 'm') + (sway ? 'w' : '') + (tree ? 't' : '') + frostK(mat.name, mat.userData).join(',');
   m.userData.shared = true;
   lodCache.set(key, m);
   return m;
@@ -279,7 +315,7 @@ export class StaticBatch {
     const chunks = new Map(), lod = this.opts.lod;
     for (const { mat, chunk, list } of this.buckets.values()) {
       const geo = concat(list, !!mat.vertexColors, !!lod);
-      const mesh = new THREE.Mesh(geo, lod ? lodMaterial(mat, lod[0], lod[1], false) : mat);
+      const mesh = new THREE.Mesh(geo, lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat);
       mesh.matrixAutoUpdate = false;
       let c = chunks.get(chunk);
       if (!c) { c = { key: chunk, group: new THREE.Group(), box: new THREE.Box3() }; parent.add(c.group); chunks.set(chunk, c); }
@@ -297,7 +333,7 @@ export class StaticBatch {
 // dist < 1e8: Shader blendet jede Instanz ab dist Metern aus (mode 'near' weich, 'cut' hart – für den Wechsel auf eine
 // Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Sonst immer sichtbar.
 export class Scatter {
-  constructor(cell, dist, mode = 'near') { this.cell = cell; this.dist = dist; this.mode = mode; this.map = new Map(); }
+  constructor(cell, dist, mode = 'near', frost = false) { this.cell = cell; this.dist = dist; this.mode = mode; this.frost = frost; this.map = new Map(); }
   add(name, x, y, z, rot, scale) {
     const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
     const key = `${cx},${cz}|${name}`;
@@ -316,7 +352,7 @@ export class Scatter {
       if (!c) { c = { key: ck, x: (b.cx + 0.5) * this.cell, z: (b.cz + 0.5) * this.cell, r: this.cell * 0.71, group: new THREE.Group(), range: this.dist }; parent.add(c.group); chunks.set(ck, c); }
       const n = b.list.length / 5;
       for (const part of e.parts) {
-        const im = new THREE.InstancedMesh(part.geo, this.dist < 1e8 ? lodMaterial(part.mat, this.mode, this.dist, true) : windMaterial(part.mat), n);
+        const wm = windMaterial(part.mat), im = new THREE.InstancedMesh(part.geo, this.dist < 1e8 ? lodMaterial(part.mat, this.mode, this.dist, true) : this.frost && wm === part.mat ? frostMaterial(part.mat) : wm, n);
         for (let i = 0; i < n; i++) {
           const o = i * 5;
           q.setFromAxisAngle(up, b.list[o + 3]);

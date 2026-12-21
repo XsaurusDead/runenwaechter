@@ -244,7 +244,7 @@ export const script2 = {
     sim.gateOpen = true;
     sim.spawnPickup('trank', e.x, y, e.z, {}); sim.spawnPickup('trank', e.x, y, e.z, {});
     sim.io.emit({ t: 'obj', k: 'portal' }); sim.io.emit({ t: 'obj', k: 'unlock', id: sim.L.bossChest.id });
-    sim.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Das Portal zum Höllenschlund öffnet sich', c: '#9af0e0' }], d: 6 });
+    sim.io.emit({ t: 'ann', l: [`${e.def.name} ist besiegt!`, { t: 'Das Portal zum Frostschloss öffnet sich', c: '#9af0e0' }], d: 6 });
   },
 
   chestLocked(sim, c) { return c.id === sim.L.bossChest.id && sim.bossState !== 'dead' ? 'Die Truhe ist versiegelt. Besiege zuerst den Grubenwächter.' : null; },

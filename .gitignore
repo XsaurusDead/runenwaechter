@@ -2,3 +2,4 @@
 # Rohpakete und Zwischenstände der Asset-Pipeline
 _assets_raw/
 _work/
+__pycache__/

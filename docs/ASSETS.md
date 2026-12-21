@@ -54,7 +54,7 @@ kostenlose Nutzung an eine Namensnennung (Urheber, Titel, Link) gebunden und fü
 Die Nennung steht in dieser Tabelle und im Einstellungsmenü des Spiels (Reiter „Ton“). Vor einer kommerziellen
 Veröffentlichung sollten die Lizenzen je Stück geprüft werden.
 
-**Selbst erzeugt:** `stage3`, `pause` und `ende` sind per Skript komponiert und gerendert (`tools/music/synth.py`
+**Selbst erzeugt:** `stage3` (Höllenschlund, Ebene 4), `frost_1` „Gletschertal“ und `frost_2` „Polarlicht“ (Frostschloss, Ebene 3), `frostboss` „Hrimgar“ (Boss Ebene 3), `pause` und `ende` sind per Skript komponiert und gerendert (`tools/music/synth.py`
 mit den Klangerzeugern, `tools/music/compose.py` mit den Stücken; keine fremden Aufnahmen). Das Skript kann auch
 Stücke für Menü, Schloss, Ebene 1 und 2 und die Bosse erzeugen; sie werden derzeit nicht verwendet.
 
@@ -68,6 +68,18 @@ Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, 
 (`v2/js/wizard.js`), die Stabanhänger, die Architektur des Schlosses mit Kuppel, Empore, Teppichen und Buntglas
 sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nutzen die Stein-, Putz- und
 Holztexturen der Quaternius-Pakete.
+
+**Frostschloss (Ebene 3), alles im Code gebaut** (`v2/js/ice3.js`, `world3.js`, `level3.js`): das Schloss (Hofmauer mit
+Zinnen, Türme mit Spitzdächern, Torhaus mit Spitzbogen und Eissperre, Bergfried, Freitreppe mit Balustraden; Mauerwerk aus
+der Stein-Textur des Dorf-Pakets, hell getönt), Eisnadeln, Eiskristall-Säulen, Eishöhle, Eisbrücken, Zelte, Hofmosaik,
+gefrorener See, Gletscherspalte, Polarlicht, Sonnenfinsternis-Himmel, Schneefall, und der Boss **Hrimgar, der Frostkoloss**
+(Körper aus Eisblöcken, Animationen als Schlüsselbilder). Daneben die **eigenen Pakete des Projektinhabers**, mit einem
+Frost-Shader verschneit und eisig umgefärbt: Windhain (Kiefern, kahle Bäume, Felsen, Steinkreis, Laternen, Baumstümpfe),
+Erzlicht (Kristalle, Leuchtpilze), Glutkrone (Siegel, Thron, Feuerschalen, Banner, Geysire, Eisschollen, Eiszapfen,
+Riesenrippen und -schädel) und die Kreaturen (Frostwolf aus BriarWolf, Schneegeist aus GroveSpirit, Frostlaterne aus
+LanternWraith, Frostritter aus CryptKnight, Eisskorpion aus AmethystScorpion, Frostriese aus ForestGiant; Texturen beim
+Laden eisig umgerechnet). Der Polarfuchs ist der Quaternius-Fuchs in Weiß, die Kandelaber an der Treppe sind der
+Dreifach-Leuchter aus dem Quaternius-Requisitenpaket.
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,

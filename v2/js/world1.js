@@ -1,6 +1,6 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
-import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE } from './assets.js';
+import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE, FROST } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
@@ -282,7 +282,7 @@ export function buildWorld1(source, scene, Q = 1) {
     reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
       updateChunks(chunks, camPos);
-      WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; waterMat.uniforms.t.value = t;
+      WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t;
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
