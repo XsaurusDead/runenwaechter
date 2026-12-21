@@ -50,6 +50,9 @@ export function makeLayout3(seed = 9031) {
     return hit;
   };
 
+  // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
+  const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0.5], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]];
+  for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
   // Basaltsäulen-Gruppen als Deckung auf der Plattform
   const cover = [];
   for (const [a, d] of [[0.55, 13.5], [1.85, 15], [2.9, 12.5], [4.1, 14.5], [5.35, 13], [1.2, 6.8], [4.75, 7.2]]) {
@@ -60,7 +63,7 @@ export function makeLayout3(seed = 9031) {
   const pools = [[1.2, 18.2, 2.3], [2.45, 18.5, 2.0], [3.78, 17.8, 2.4], [4.65, 19, 2.1], [5.9, 18.2, 1.9], [0.15, 9.5, 1.5], [3.2, 6, 1.7]].map(([a, d, rad]) => ({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: rad }));
 
   return {
-    name: 'Der Höllenschlund', level: 3, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW,
+    name: 'Der Höllenschlund', level: 3, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangDeco: gangDeco.map(d => d.slice(0, 5)),
     ceil: 30,
     start: { x: 0, z: 129.5, yaw: 0 },
     arrival: { x: 0, z: 135.2 },                // Ankunftsportal an der Südwand des Spawnraums

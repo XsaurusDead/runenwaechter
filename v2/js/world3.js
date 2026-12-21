@@ -395,7 +395,7 @@ export function buildWorld3(L, scene, Q = 1) {
   for (const [x, z, yaw] of gangLights) { model('Fackel', x, L.ledge.y, z, yaw, 0.9); flames.push(x, L.ledge.y + 2.0, z); }
   if (L.room) { for (const k of [-1, 1]) { model('Becken', L.room.x + k * 4.2, L.ledge.y, L.room.z - 2.5, 0, 1.1); model('Banner', L.room.x + k * 3.2, L.ledge.y, L.room.z + 7.2, Math.PI, 1, 0.9); flames.push(L.room.x + k * 4.2, L.ledge.y + 1.4, L.room.z - 2.5); }
     for (const [n, dx, dz, rot, sc] of [['Schaedel', -5.8, 2.5, 0.6, 1.2], ['Urne', 6.2, 1.8, 0.3, 1.1], ['Truemmer', -6.6, -1.4, 1.2, 0.9], ['Helm', 5.4, -3.6, 2, 1.1], ['Klinge', -4.6, -4.4, 0.8, 1]]) model(n, L.room.x + dx, L.ledge.y, L.room.z + dz, rot, sc);
-    for (const [x, z, n, rot] of [[11, 103, 'Rippen', 0.4], [-8.4, 91, 'Schaedel', 1.8], [12.6, 109, 'Truemmer', 0.2], [-9.6, 85, 'Urne', 0.9]]) model(n, x, L.ledge.y, z, rot, 1); }
+    for (const [x, z, n, rot, sc] of (L.gangDeco || [])) model(n, x, L.ledge.y, z, rot, sc); }   // an die Wand gerückt, mit Kollision (layout3.js)
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb050, size: 1.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
   // Knochen und Trümmer als Zeichen früherer Besucher
