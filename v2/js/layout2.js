@@ -330,7 +330,7 @@ export function makeLayout2(seed = 49) {
   }
   // Eingangshalle: das Tor von Ebene 1 liegt im Rücken, zwei Lampen, Kisten, Werkzeug
   lamp(entry.x - 2.2, entry.z + 0.5, 3.4, false, 1.3); lamp(entry.x + 2.2, entry.z + 1.6, 3.4, false, 1.1);
-  prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Foerderkorb', entry.x + 2.75, entry.z + 2.65, Math.PI, 0.8, 0, 1.05);   // der Schachtkorb, mit dem man eingefahren ist props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);
+  prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Foerderkorb', entry.x + 2.75, entry.z + 2.65, Math.PI, 0.8, 0, 1.05); props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);   // Förderkorb: der Schachtkorb, mit dem man eingefahren ist
   for (let t = 1.2; t < SP * GS; t += 2.4) rails.push({ x: nodes[S].x + GS / 2, z: nodes[S].z + t, rot: 0 });
   // Wächterhalle: Kristalle an den Felssäulen, Portal an der Nordwand
   const portal = { x: arena.x, z: arena.z - arena.r + 1.7 };
