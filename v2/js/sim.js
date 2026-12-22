@@ -84,6 +84,12 @@ export class Sim {
   nearestEnemy(x, z, maxD, skip) { let b = null, bd = maxD; for (const e of this.enemies) { if (e.st === 5 || e.def.ai === 'critter' || e === skip || (skip && skip.has?.(e))) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < bd) { bd = d; b = e; } } return b; }
 
   // ------------------------------------------------------------ Gegner
+  // Freier Platz um die Mitte einer Gruppe: nicht in einer Spalte und nicht hinter der Felswand
+  platz(c, a, d) {
+    const L = this.L, geh = L.walkAt || L.walk; if (!geh) return [c.x + Math.cos(a) * d, c.z + Math.sin(a) * d];
+    for (let i = 0; i < 12; i++) { const w = a + i * 2.4, e = i < 6 ? d : d * 0.5, x = c.x + Math.cos(w) * e, z = c.z + Math.sin(w) * e; if (geh(x, z)) return [x, z]; }
+    return [c.x, c.z];
+  }
   spawn(key, x, z, o = {}) {
     const def = ENEMIES[key];
     const p = { x, z }; if (!def.fly) this.col.resolve(p, def.radius);
@@ -432,7 +438,7 @@ export class Sim {
       if (!players.some(p => Math.hypot(p.head.x - c.x, p.head.z - c.z) < (c.wake ?? 46))) continue;
       this.camps[c.id] = 1;
       const mobs = this.scaleMobs(c.mobs);
-      mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4); this.spawn(k, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, { camp: c.id, home: { x: c.x, z: c.z } }); });
+      mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4), [x, z] = this.platz(c, a, d); this.spawn(k, x, z, { camp: c.id, home: { x: c.x, z: c.z } }); });
     }
     this.S.update?.(this, dt, players);
     this.updateFog(dt, players);
