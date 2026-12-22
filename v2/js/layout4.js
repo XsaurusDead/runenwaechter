@@ -82,7 +82,7 @@ export function makeLayout4(seed = 9101) {
   const oasis = L.oasis = (() => { for (let i = 0; i < 80; i++) { const p = { x: rnd(-60, 60), z: rnd(-20, 60), r: rnd(9, 12) }; if (Math.hypot(p.x - L.start.x, p.z - L.start.z) > 38 && Math.abs(p.x - (L.start.x + gx) / 2) > 16) return p; } return { x: 48, z: 20, r: 10 }; })();
   oasis.y = -0.9;
   const flats = [];   // ebene Plätze: { x, z, r, y?, b } (Lager, Ruinen; b = Breite des Übergangs)
-  const dunes = (x, z) => { let h = 0; for (const [fx, px, fz, pz, a] of W) h += Math.sin(x * fx + px) * Math.cos(z * fz + pz) * a; const u = x * wx + z * wz, v = -x * wz + z * wx; return h * 0.8 + (Math.sin(u * 0.11 + Math.sin(v * 0.035) * 2.2) * 0.5 + 0.5) ** 2 * 3.2; };
+  const dunes = (x, z) => { let h = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; h += Math.sin(x * w[0] + w[1]) * Math.cos(z * w[2] + w[3]) * w[4]; } const u = x * wx + z * wz, v = -x * wz + z * wx; return h * 0.8 + (Math.sin(u * 0.11 + Math.sin(v * 0.035) * 2.2) * 0.5 + 0.5) ** 2 * 3.2; };
   const baseH = (x, z) => {
     let h = dunes(x, z);
     const d = Math.hypot(x, z), ang = Math.atan2(z, x);

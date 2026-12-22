@@ -23,9 +23,10 @@ function rest(renderer) {
 
 // Fertige Weltnetze schlank machen: Textur-Lage nur mit Textur, Normalen in 4 statt 12 Byte, Eckfarben in 8 statt 12 oder 16; nach dem Hochladen auf die Grafikkarte
 // wird die Kopie im Arbeitsspeicher freigegeben (globalThis.RW_BEHALTEN lässt sie stehen, für Prüfwerkzeuge).
+export const ohneTextur = (mat) => mat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile && (mat.isMeshLambertMaterial || mat.isMeshBasicMaterial) && !Object.values(mat).some(v => v?.isTexture);
 function schlank(geo, mat) {
   const T = geo.attributes, N = T.normal, C = T.color, frei = function () { this.array = null; };
-  if (T.uv && mat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile && (mat.isMeshLambertMaterial || mat.isMeshBasicMaterial) && !Object.values(mat).some(v => v?.isTexture)) geo.deleteAttribute('uv');
+  if (T.uv && ohneTextur(mat)) geo.deleteAttribute('uv');
   // Bewegungsdaten (rfmove.js) sind je Teil gleich und klein: halbe Genauigkeit genügt
   for (const k of ['rfA', 'rfB', 'rfC', 'rfD']) { const a = T[k]; if (!(a?.array instanceof Float32Array)) continue; const A = a.array, B = new Uint16Array(A.length); for (let i = 0; i < A.length; i++) B[i] = i > 3 && A[i] === A[i - 4] ? B[i - 4] : THREE.DataUtils.toHalfFloat(A[i]); geo.setAttribute(k, new THREE.Float16BufferAttribute(B, 4)); }
   if (N?.array instanceof Float32Array && N.itemSize === 3) { const A = N.array, n = N.count, B = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2], k = 127 / (Math.hypot(x, y, z) || 1); B[i * 4] = Math.round(x * k); B[i * 4 + 1] = Math.round(y * k); B[i * 4 + 2] = Math.round(z * k); } geo.setAttribute('normal', new THREE.BufferAttribute(B, 4, true)); }
@@ -41,12 +42,13 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 export class Zellwerk {
   constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
-  // teile: [{ key, start, count }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
+  // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
     const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.onAfterRender = rest;
     const I = geo.index?.array, A = geo.attributes.position.array, C = geo.attributes.center?.array, B = this.box, byte = I ? I.BYTES_PER_ELEMENT : 1;
     const von = [], zahl = []; for (const t of teile) {
       const c = this.zelle(t.key), b = c * 6; von[c] = t.start; zahl[c] = t.count;
+      if (t.box) { for (let q = 0; q < 3; q++) { if (t.box[q] < B[b + q]) B[b + q] = t.box[q]; if (t.box[q + 3] > B[b + 3 + q]) B[b + 3 + q] = t.box[q + 3]; } continue; }
       for (let k = t.start; k < t.start + t.count; k++) { const v = (I ? I[k] : k) * 3; for (let q = 0; q < 3; q++) { const w = A[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; }
         if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
     }

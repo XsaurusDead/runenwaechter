@@ -40,7 +40,7 @@ export function makeLayout2(seed = 4711) {
   // ---------------------------------------------------------------- Gelände
   const W = []; for (let i = 0; i < 7; i++) W.push([rnd(0.012, 0.045), rnd(0, 6.28), rnd(0.012, 0.045), rnd(0, 6.28), rnd(0.5, 1.4)]);
   const ridge = rnd(0, 6.28);
-  const hills = (x, z) => { let h = 0; for (const [fx, px, fz, pz, a] of W) h += Math.sin(x * fx + px) * Math.cos(z * fz + pz) * a; return h * 0.9; };
+  const hills = (x, z) => { let h = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; h += Math.sin(x * w[0] + w[1]) * Math.cos(z * w[2] + w[3]) * w[4]; } return h * 0.9; };
   // See (zugefroren, eben, etwas tiefer) – irgendwo in der Mitte des Tals
   const lake = L.lake = (() => { for (let i = 0; i < 80; i++) { const p = { x: rnd(-60, 60), z: rnd(-25, 55), r: rnd(11, 15) }; if (Math.hypot(p.x - L.start.x, p.z - L.start.z) > 40 && Math.abs(p.x - (L.start.x + cx) / 2) > 14) return p; } return { x: -45, z: 20, r: 12 }; })();
   lake.y = -0.75;

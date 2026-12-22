@@ -225,7 +225,7 @@ export class Rig {
     } else {
       // Browser: Ziel ist der Punkt, den der Strahl durch Zeiger/Fadenkreuz am Boden trifft (höchstens 40 m) – so fliegt der Zauber genau dorthin
       const ray = this.mouseRay(), o = ray.origin, d = ray.direction; let t = 18;
-      if (layout?.heightAt) { for (t = 1.5; t < 40; t += 0.5) if (o.y + d.y * t < layout.heightAt(o.x + d.x * t, o.z + d.z * t)) break; t = Math.max(3, t); }
+      if (layout?.heightAt) { for (t = 1.5; t < 40;) { const luft = o.y + d.y * t - layout.heightAt(o.x + d.x * t, o.z + d.z * t); if (luft < 0) break; t += Math.max(0.5, Math.min(3, luft * 0.8)); } t = Math.max(3, t); }
       const goal = o.clone().addScaledVector(d, t);
       // Stab zeigt sanft auf das Ziel (wie eine Hand, die zielt); Grundhaltung leicht schräg
       this.wand.lookAt(goal); this.wand.rotateY(Math.PI); this.wand.rotateX(0.12);

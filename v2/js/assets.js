@@ -1,7 +1,7 @@
 // Lädt die GLB-Kits und stellt Bausteine bereit: Einzelteile, zusammengefasste Geometrie, Instanzen, Kreaturen.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { Zellwerk, Streuwerk } from './cells.js';
+import { ohneTextur, Zellwerk, Streuwerk } from './cells.js';
 import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -316,11 +316,11 @@ function flachMat(mat) { let m = flachMats.get(mat.uuid); if (!m) { m = eigenesM
 // Rohdaten eines Merkmals: [Feld, Schrittweite, Versatz]
 const roh = (a) => a.isInterleavedBufferAttribute ? [a.data.array, a.data.stride, a.offset] : [a.array, a.itemSize, 0];
 function istFlach(geo) {
-  const G = geo.attributes, I = geo.index?.array; if (!G.normal || !(roh(G.position)[0] instanceof Float32Array)) return false; const [P, ps, po] = roh(G.position), N = G.normal, n = I ? I.length : G.position.count;
+  const G = geo.attributes, I = geo.index?.array; if (!G.normal || !(roh(G.position)[0] instanceof Float32Array)) return false; const [P, ps, po] = roh(G.position), N = werte(G.normal), s = G.normal.itemSize, n = I ? I.length : G.position.count;
   for (let t = 0; t < n; t += 3) {
     const i = I ? I[t] : t, j = I ? I[t + 1] : t + 1, k = I ? I[t + 2] : t + 2, a = i * ps + po, b = j * ps + po, c = k * ps + po, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) * 0.99; if (l < 1e-9) continue;
-    if (x * N.getX(i) + y * N.getY(i) + z * N.getZ(i) < l || x * N.getX(j) + y * N.getY(j) + z * N.getZ(j) < l || x * N.getX(k) + y * N.getY(k) + z * N.getZ(k) < l) return false;
+    for (const q of [i * s, j * s, k * s]) if (x * N[q] + y * N[q + 1] + z * N[q + 2] < l) return false;
   }
   return true;
 }
@@ -349,50 +349,62 @@ export function schlicht(geo, mat) {
 }
 
 // ---------------------------------------------------------------- Geometrie zusammenfassen (mit Index)
-function concat(list, withColor, withCenter) {
-  let nv = 0, ni = 0;
-  for (const { geo } of list) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
-  const pos = new Float32Array(nv * 3), nor = list.some(q => q.geo.attributes.normal) ? new Float32Array(nv * 3) : null, uv = list.some(q => q.geo.attributes.uv) ? new Float32Array(nv * 2) : null;
-  const col = withColor ? new Float32Array(nv * 3).fill(1) : null, cen = withCenter ? new Float32Array(nv * 3) : null;
-  const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Float32Array(nv * 4), rfB: new Float32Array(nv * 4), rfC: new Float32Array(nv * 4), rfD: new Float32Array(nv * 4) } : null;
-  const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3();
+// Merkmal als einfaches Fließkommafeld. Die Kits liegen gepackt vor, umgerechnet wird einmal je Baustein
+const WERTE = new WeakMap(), fassung = (a) => a.isInterleavedBufferAttribute ? a.data.version : a.version;
+export function werte(a) {
+  if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array) return a.array;
+  let w = WERTE.get(a); if (w && w.v === fassung(a)) return w.f;
+  const n = a.count, s = a.itemSize, f = new Float32Array(n * s), [A, st, of] = roh(a), k = !a.normalized ? 1 : A instanceof Int8Array ? 1 / 127 : A instanceof Uint8Array ? 1 / 255 : A instanceof Int16Array ? 1 / 32767 : A instanceof Uint16Array ? 1 / 65535 : 1;
+  for (let i = 0; i < n; i++) for (let e = 0; e < s; e++) f[i * s + e] = Math.max(-1e30, A[i * st + of + e] * k);
+  WERTE.set(a, { v: fassung(a), f }); return f;
+}
+// Liegen alle Farben zwischen 0 und 1? Dann genügen 16 Bit je Kanal
+const FARBEN = new WeakMap();
+function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { const f = werte(a); let ok = true; for (let i = 0; i < f.length; i++) if (!(f[i] >= 0 && f[i] <= 1)) { ok = false; break; } FARBEN.set(a, w = { v: fassung(a), ok }); } return w.ok; }
+
+// list: [{ geo, matrix, teil }]. Schreibt gleich in die schlanke Form (siehe schlank() in cells.js); teil.box wächst um jeden Baustein mit
+function concat(list, mat, withCenter) {
+  let nv = 0, ni = 0, hatN = false, hatU = false, okC = true; const withColor = !!mat.vertexColors;
+  for (const { geo } of list) { const G = geo.attributes; nv += G.position.count; ni += geo.index ? geo.index.count : G.position.count; if (G.normal) hatN = true; if (G.uv) hatU = true; if (withColor && G.color && okC) okC = farbeOk(G.color); }
+  const pos = new Float32Array(nv * 3), nor = hatN ? new Int8Array(nv * 4) : null, uv = hatU && !ohneTextur(mat) ? new Float32Array(nv * 2) : null, cs = okC ? 4 : 3;
+  const col = !withColor ? null : okC ? new Uint16Array(nv * 4) : new Float32Array(nv * 3), cen = withCenter ? new Float32Array(nv * 3) : null;
+  const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Uint16Array(nv * 4), rfB: new Uint16Array(nv * 4), rfC: new Uint16Array(nv * 4), rfD: new Uint16Array(nv * 4) } : null;
+  const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3(), halb = THREE.DataUtils.toHalfFloat;
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-  const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3(), alle = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   let vo = 0, io = 0;
-  for (const { geo, matrix } of list) {
-    const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, C = geo.attributes.color, c = P.count;
-    nm.getNormalMatrix(matrix);
-    const e = matrix.elements;
+  for (const { geo, matrix, teil } of list) {
+    const G = geo.attributes, c = G.position.count, P = werte(G.position), ps = G.position.itemSize, N = nor && G.normal ? werte(G.normal) : null, ns = G.normal?.itemSize, U = uv && G.uv ? werte(G.uv) : null, us = G.uv?.itemSize, C = col && G.color ? werte(G.color) : null, fs = G.color?.itemSize, e = matrix.elements;
     if (mv) {
-      // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen
-      matrix.decompose(mp, mq, ms); const sc = Math.max(ms.x, ms.y, ms.z), G = geo.attributes;
+      // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen. Die Werte sind je Teil gleich: nur bei einem Wechsel neu rechnen
+      matrix.decompose(mp, mq, ms); const sc = Math.max(ms.x, ms.y, ms.z), V = werte(G.rfPiv), F = ['rfA', 'rfB', 'rfC', 'rfD'].map(k => werte(G[k])), Z = [mv.rfA, mv.rfB, mv.rfC, mv.rfD];
       for (let i = 0; i < c; i++) {
-        v.fromBufferAttribute(G.rfPiv, i).applyMatrix4(matrix); mv.rfPiv.set([v.x, v.y, v.z], (vo + i) * 3);
-        v.set(G.rfA.getX(i), G.rfA.getY(i), G.rfA.getZ(i)).applyQuaternion(mq); mv.rfA.set([v.x, v.y, v.z, G.rfA.getW(i)], (vo + i) * 4);
-        for (const k of ['rfB', 'rfC']) mv[k].set([G[k].getX(i), G[k].getY(i), G[k].getZ(i), G[k].getW(i)], (vo + i) * 4);
-        mv.rfD.set([G.rfD.getX(i), G.rfD.getY(i), G.rfD.getZ(i), G.rfD.getW(i) * sc], (vo + i) * 4);
+        const o = (vo + i) * 3, q = (vo + i) * 4; if (i && V[i * 3] === V[i * 3 - 3] && V[i * 3 + 1] === V[i * 3 - 2] && V[i * 3 + 2] === V[i * 3 - 1]) { mv.rfPiv[o] = mv.rfPiv[o - 3]; mv.rfPiv[o + 1] = mv.rfPiv[o - 2]; mv.rfPiv[o + 2] = mv.rfPiv[o - 1]; } else { v.fromArray(V, i * 3).applyMatrix4(matrix); mv.rfPiv[o] = v.x; mv.rfPiv[o + 1] = v.y; mv.rfPiv[o + 2] = v.z; }
+        for (let k = 0; k < 4; k++) { const A = F[k], B = Z[k], a = i * 4; if (i && A[a] === A[a - 4] && A[a + 1] === A[a - 3] && A[a + 2] === A[a - 2] && A[a + 3] === A[a - 1]) { B[q] = B[q - 4]; B[q + 1] = B[q - 3]; B[q + 2] = B[q - 2]; B[q + 3] = B[q - 1]; continue; }
+          v.fromArray(A, a); if (k === 0) v.applyQuaternion(mq); B[q] = halb(v.x); B[q + 1] = halb(v.y); B[q + 2] = halb(v.z); B[q + 3] = halb(A[a + 3] * (k === 3 ? sc : 1)); }
       }
     }
-    for (let i = 0; i < c; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(matrix); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
-      if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[(vo + i) * 3] = v.x; nor[(vo + i) * 3 + 1] = v.y; nor[(vo + i) * 3 + 2] = v.z; }
-      if (U) { uv[(vo + i) * 2] = U.getX(i); uv[(vo + i) * 2 + 1] = U.getY(i); }
-      if (col && C) { col[(vo + i) * 3] = C.getX(i); col[(vo + i) * 3 + 1] = C.getY(i); col[(vo + i) * 3 + 2] = C.getZ(i); }
-      if (cen) { cen[(vo + i) * 3] = e[12]; cen[(vo + i) * 3 + 1] = e[13]; cen[(vo + i) * 3 + 2] = e[14]; }
-    }
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    { const a = e[0], b = e[1], d = e[2], f = e[4], g = e[5], h = e[6], l = e[8], m = e[9], n = e[10], r = e[12], s = e[13], w = e[14];
+      for (let i = 0, p = 0, o = vo * 3; i < c; i++, p += ps, o += 3) { const X = P[p], Y = P[p + 1], Z = P[p + 2], x = a * X + f * Y + l * Z + r, y = b * X + g * Y + m * Z + s, z = d * X + h * Y + n * Z + w; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
+    if (N) { const q = nm.getNormalMatrix(matrix).elements; for (let i = 0, p = 0, o = vo * 4; i < c; i++, p += ns, o += 4) { const X = N[p], Y = N[p + 1], Z = N[p + 2], x = q[0] * X + q[3] * Y + q[6] * Z, y = q[1] * X + q[4] * Y + q[7] * Z, z = q[2] * X + q[5] * Y + q[8] * Z, k = 127 / (Math.sqrt(x * x + y * y + z * z) || 1); nor[o] = Math.round(x * k); nor[o + 1] = Math.round(y * k); nor[o + 2] = Math.round(z * k); } }
+    if (U) for (let i = 0, p = 0, o = vo * 2; i < c; i++, p += us, o += 2) { uv[o] = U[p]; uv[o + 1] = U[p + 1]; }
+    if (col) { const w = okC ? 65535 : 1, r = okC ? 0.5 : 0; if (!C) col.fill(w, vo * cs, (vo + c) * cs); else for (let i = 0, p = 0, o = vo * cs; i < c; i++, p += fs, o += cs) { col[o] = C[p] * w + r; col[o + 1] = C[p + 1] * w + r; col[o + 2] = C[p + 2] * w + r; if (cs === 4) col[o + 3] = 65535; } }
+    if (cen) { for (let i = 0, o = vo * 3; i < c; i++, o += 3) { cen[o] = e[12]; cen[o + 1] = e[13]; cen[o + 2] = e[14]; } x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); }
+    if (c) for (const B of [alle, teil?.box]) if (B) { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.min(B[2], z0); B[3] = Math.max(B[3], x1); B[4] = Math.max(B[4], y1); B[5] = Math.max(B[5], z1); }
     if (geo.index) { const I = geo.index.array; for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo; io += I.length; }
     else { for (let i = 0; i < c; i++) idx[io + i] = vo + i; io += c; }
     vo += c;
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  if (nor) out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (nor) out.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
   if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (col) out.setAttribute('color', okC ? new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(col, 4), 3, 0, true) : new THREE.BufferAttribute(col, 3));
   if (cen) out.setAttribute('center', new THREE.BufferAttribute(cen, 3));
-  if (mv) for (const [k, a] of Object.entries(mv)) out.setAttribute(k, new THREE.BufferAttribute(a, k === 'rfPiv' ? 3 : 4));
+  if (mv) for (const [k, a] of Object.entries(mv)) out.setAttribute(k, k === 'rfPiv' ? new THREE.BufferAttribute(a, 3) : new THREE.Float16BufferAttribute(a, 4));
   out.setIndex(new THREE.BufferAttribute(idx, 1));
-  out.computeBoundingSphere();
+  out.boundingBox = new THREE.Box3(); if (nv) { out.boundingBox.min.fromArray(alle); out.boundingBox.max.fromArray(alle, 3); } out.boundingSphere = out.boundingBox.getBoundingSphere(new THREE.Sphere());
   return out;
 }
 
@@ -422,11 +434,11 @@ export class StaticBatch {
     parent.add(werk.parent);
     for (const { mat, frei, zellen } of this.buckets.values()) {
       const list = [], teile = []; let start = 0;
-      for (const [key, l] of zellen) { let count = 0; for (const q of l) { list.push(q); count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teile.push({ key, start, count }); start += count; }
-      const geo = concat(list, !!mat.vertexColors, !!lod);
-      if (frei === null) { werk.netz(geo, mats(mat), teile); continue; }
+      for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
+      const fm = mats(mat), geo = concat(list, fm, !!lod);
+      if (frei === null) { werk.netz(geo, fm, teile); continue; }
       let c = eigene.get(frei); if (!c) { c = { key: frei, group: still(new THREE.Group()) }; parent.add(c.group); eigene.set(frei, c); }
-      const mesh = new THREE.Mesh(geo, mats(mat)); mesh.matrixAutoUpdate = false; c.group.add(mesh);
+      const mesh = new THREE.Mesh(geo, fm); mesh.matrixAutoUpdate = false; c.group.add(mesh);
     }
     this.buckets.clear(); if (werk.netze.length) werk.fertig(); else { werk.weg(); werk.parent.removeFromParent(); }
     return [...eigene.values()];
@@ -456,8 +468,11 @@ export function updateChunks(chunks, cam) {
 }
 
 // Mehrere gleiche Bausteine, die einzeln ein- und ausgeblendet werden: ein Zeichenaufruf je Teil. zeige(i, an)
+// Ein Material, das im selben Bild mit und ohne Instanzen gezeichnet wird, lässt three jedes Mal das Programm neu suchen: Instanzen bekommen eine eigene Kopie
+const instanzMats = new Map();
+function instanzMat(mat) { let m = instanzMats.get(mat); if (!m) { m = eigenesMat(mat); m.userData.shared = true; instanzMats.set(mat, m); } return m; }
 export function instanzen(parent, name, mats, an = true) {
-  const NULL = new THREE.Matrix4().makeScale(0, 0, 0), netze = (lib[name]?.parts || []).map(p => { const im = new THREE.InstancedMesh(p.geo, p.mat, mats.length); im.frustumCulled = false; im.matrixAutoUpdate = false; parent.add(im); return im; });
+  const NULL = new THREE.Matrix4().makeScale(0, 0, 0), netze = (lib[name]?.parts || []).map(p => { const im = new THREE.InstancedMesh(p.geo, instanzMat(p.mat), mats.length); im.frustumCulled = false; im.matrixAutoUpdate = false; parent.add(im); return im; });
   let n = 0; const da = mats.map(() => false), zeige = (i, w) => { if (da[i] === w) return; da[i] = w; n += w ? 1 : -1; for (const im of netze) { im.setMatrixAt(i, w ? mats[i] : NULL); im.instanceMatrix.needsUpdate = true; im.visible = n > 0; } };
   for (const im of netze) { mats.forEach((m, i) => im.setMatrixAt(i, NULL)); im.visible = false; } if (an) mats.forEach((m, i) => zeige(i, true)); return { zeige };
 }

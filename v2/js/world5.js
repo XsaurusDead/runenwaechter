@@ -2,7 +2,7 @@
 // Plattform und Dämme aus Basaltsäulen. Fels ist mit eingebranntem Licht gefärbt (kein Echtzeitlicht nötig).
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { lib, FOLIAGE, FROST, disposeGroup } from './assets.js';
+import { werte, lib, FOLIAGE, FROST, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { LAVA_Y, PLAT_R, WALL_R } from './layout5.js';
@@ -160,15 +160,15 @@ export function buildWorld5(L, scene, Q = 1) {
       const [,color,label] = mat.name.split('_'), gl = litGK[color], motion = GK[id]?.[label];
       const [p,d,angle,speed] = motion || [[0,0,0],[0,1,0],0,0];
       const pivot = tf(V(...p)), axis = V(...d).applyQuaternion(rot);
-      const base = b.pos.length/3, {position,normal,color:C} = geo.attributes;
+      const base = b.pos.length/3, {position,normal,color:C} = geo.attributes, P = werte(position), N = werte(normal), F = werte(C), fs = C.itemSize;
       for(let i=0;i<position.count;i++) {
-        tf(v.fromBufferAttribute(position,i));
-        n.fromBufferAttribute(normal,i).divide(size).normalize().applyQuaternion(rot);
+        tf(v.fromArray(P,i*3));
+        n.fromArray(N,i*3).divide(size).normalize().applyQuaternion(rot);
         const ao = .51+.49*THREE.MathUtils.smoothstep(v.y-y,0,Math.min(.62,sy*.38));
         const k=ao*(.42+.71*Math.max(0,n.y*.74+n.z*.49-n.x*.48));
         const h=(.074+.15*Math.max(0,-n.y))*Math.exp(-Math.max(0,v.y-LAVA_Y)/2.75)*ao;
         b.pos.push(v.x,v.y,v.z);
-        b.col.push(C.getX(i)*k+h+(gl?.[0]||0),C.getY(i)*k+h*.25+(gl?.[1]||0),C.getZ(i)*k*.88+.002+(gl?.[2]||0));
+        b.col.push(F[i*fs]*k+h+(gl?.[0]||0),F[i*fs+1]*k+h*.25+(gl?.[1]||0),F[i*fs+2]*k*.88+.002+(gl?.[2]||0));
         b.joint.push(pivot.x,pivot.y,pivot.z,angle);
         b.axle.push(axis.x,axis.y,axis.z,speed);
         b.phase.push(phase,gl?1:0);
@@ -329,7 +329,7 @@ export function buildWorld5(L, scene, Q = 1) {
       for (let k = 0; k < prof.length - 1; k++) { const a = base + k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 2)); g.setIndex(idx);
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.t, heat: U.heat },
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { t: U.t, heat: U.heat },
       vertexShader: 'attribute vec2 sd; varying vec2 vU; varying vec2 vS; void main(){ vU = uv; vS = sd; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `uniform float t; uniform float heat; varying vec2 vU; varying vec2 vS; ${NOISE}
         void main(){ float x = (vU.x - 0.5) * 2.0; float w = vS.y; vec2 q = vec2(vU.x * w * 0.9 + vS.x, vU.y * 1.3 - t * 0.85);

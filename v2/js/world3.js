@@ -5,7 +5,7 @@
 // Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { FOLIAGE as FOL0, FROST } from './assets.js';
+import { werte, FOLIAGE as FOL0, FROST } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
@@ -188,7 +188,7 @@ function shared() {
     decal: bakeify(new THREE.MeshLambertMaterial({ map: tex(paintDecals(r), true, false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     flat,
     glow: keep(new THREE.PointsMaterial({ map: GLOW, size: 1.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })),
-    web: keep(new THREE.MeshBasicMaterial({ map: tex(paintWeb(), true, false), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0x9ab0b4 })),
+    web: keep(new THREE.MeshBasicMaterial({ map: tex(paintWeb(), true, false), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, color: 0x9ab0b4 })),
     rockDyn: keep(new THREE.MeshLambertMaterial({ color: 0x6e6860, emissive: 0x15100c, flatShading: true })),
     rune: keep(new THREE.MeshBasicMaterial({ color: 0xff5a28, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
     spark: keep(new THREE.SpriteMaterial({ map: GLOW, color: 0xffa050, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
@@ -333,8 +333,8 @@ export function buildWorld3(L, scene, Q = 1) {
   const glowOf = (mat) => { const e = mat.emissive; return (e && (e.r + e.g + e.b) > 0.01) ? (/Kristall/.test(mat.name) ? 1.0 : /Rune|Pilz/.test(mat.name) ? 1.1 : 1.6) : 0; };
   // b = Sammelbecken { pos, nor, col, bake }, lr = Licht am Standort, emis = andere Leuchtfarbe (Warnlampen)
   function flatInto(b, geo, mat, m, lr, k = 1, emis = null, kTri = null) {
-    const {position:P, normal:N, color:C} = geo.attributes;
-    const I = geo.index, n = I ? I.count : P.count, e = emis || mat.emissive;
+    const G = geo.attributes, C = G.color, P = werte(G.position), N = werte(G.normal), F = C && werte(C), fs = C?.itemSize;
+    const I = geo.index?.array, n = I ? I.length : G.position.count, e = emis || mat.emissive;
     const id = geo.userData.erzName, painted = id && C;
     const swing = id === 'Kette' || id === 'Grubenlampe' || id === 'Grubenlampe_Gruen';
     const phase = m.elements[12] * .61 + m.elements[14] * .47;
@@ -342,19 +342,17 @@ export function buildWorld3(L, scene, Q = 1) {
     const pulse = id && ei && !emis && !/Warn|Licht|Gruen/.test(mat.name) ? .13 : 0;
     const dim = /Kristall/.test(mat.name) ? .22 : 1;
     b.erz ||= [];
-    nm.getNormalMatrix(m);
+    nm.getNormalMatrix(m); const mr = mat.color.r * dim, mg = mat.color.g * dim, mb = mat.color.b * dim, er = ei ? e.r * ei : 0, eg = ei ? e.g * ei : 0, eb = ei ? e.b * ei : 0;
     for (let q = 0; q < n; q++) {
-      const i = I ? I.getX(q) : q, kk = kTri ? k * kTri(Math.floor(q / 3)) : k;
-      tv.fromBufferAttribute(P, i).applyMatrix4(m);
+      const i = I ? I[q] : q, kk = kTri ? k * kTri(Math.floor(q / 3)) : k;
+      tv.fromArray(P, i * 3).applyMatrix4(m);
       b.pos.push(tv.x, tv.y, tv.z);
       b.erz.push(swing ? Math.max(0, m.elements[13]-tv.y)*.081 : 0, phase, pulse);
-      tv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+      tv.fromArray(N, i * 3).applyMatrix3(nm).normalize();
       b.nor.push(tv.x, tv.y, tv.z);
-      const r = (painted ? C.getX(i) : mat.color.r) * dim;
-      const g = (painted ? C.getY(i) : mat.color.g) * dim;
-      const a = (painted ? C.getZ(i) : mat.color.b) * dim;
+      const r = painted ? F[i * fs] * dim : mr, g = painted ? F[i * fs + 1] * dim : mg, a = painted ? F[i * fs + 2] * dim : mb;
       b.col.push(r,g,a);
-      b.bake.push(r*lr[0]*kk+(ei ? e.r*ei : 0), g*lr[1]*kk+(ei ? e.g*ei : 0), a*lr[2]*kk+(ei ? e.b*ei : 0));
+      b.bake.push(r*lr[0]*kk+er, g*lr[1]*kk+eg, a*lr[2]*kk+eb);
     }
   }
   const flatGeo = (b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b.bake, 3)); g.setAttribute('erz', new THREE.Float32BufferAttribute(b.erz, 3)); return g; };
@@ -698,7 +696,7 @@ export function buildWorld3(L, scene, Q = 1) {
       const P = (t, h) => plane ? [t * len, 0, h] : [t * len, h, 0];
       for (const [t, h, a, vv] of [[t0, -h0, a0, 0], [t1, -h1, a1, 0], [t1, h1, a1, 1], [t0, -h0, a0, 0], [t1, h1, a1, 1], [t0, h0, a0, 1]]) { pos.push(...P(t, h)); uv.push(t * 1.5, vv); col.push(1, 1, 1, a); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-    const mat = new THREE.MeshBasicMaterial({ map: S.steam, color: 0xb4ccd4, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ map: S.steam, color: 0xb4ccd4, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const mesh = new THREE.Mesh(g, mat); mesh.position.copy(noz); mesh.rotation.y = Math.atan2(-dir.z, dir.x); mesh.visible = false; mesh.renderOrder = 2; attach(mesh, v.x, v.z);
     return { v, dir, noz, len, mesh, mat, t: -1, w: 0, d: 0, acc: 0 };
   });
