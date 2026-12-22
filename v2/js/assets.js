@@ -104,6 +104,14 @@ function gleicheBilder(root) {
   root.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'aoMap']) { const t = o.material[k]; if (!t || !/#\w{10}$/.test(t.name)) continue; const s = [t.name, t.wrapS, t.wrapT, t.minFilter, t.magFilter, t.colorSpace, t.channel].join('|'), a = bilder.get(s); if (!a) bilder.set(s, t); else if (a !== t) o.material[k] = a; } });
 }
 
+// Eckfarben der Kits kommen mit vier Werten (Deckkraft immer 1), zusammengefasste Netze haben drei. Beides an einem Stoff hieße zwei Shader-Programme
+// und bei jedem Wechsel im Bild eine neue Suche danach. Drei Werte im Raster von vier: nichts wird kopiert, gleiches Bild.
+function dreiFarben(geo) {
+  const C = geo.attributes.color; if (!C || C.itemSize !== 4) return; const [A, st, of] = roh(C), n = C.count, eins = !C.normalized ? 1 : A instanceof Uint16Array ? 65535 : A instanceof Uint8Array ? 255 : 0;
+  if (!eins) return; for (let i = 0; i < n; i++) if (A[i * st + of + 3] !== eins) return;
+  if (A instanceof Float32Array) { const F = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) F[i * 3 + k] = A[i * st + of + k]; geo.setAttribute('color', new THREE.BufferAttribute(F, 3)); return; }
+  geo.setAttribute('color', new THREE.InterleavedBufferAttribute(C.isInterleavedBufferAttribute ? C.data : new THREE.InterleavedBuffer(A, 4), 3, of, C.normalized));
+}
 export async function loadKit(url) {
   const gltf = await loader.loadAsync(url); gleicheBilder(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
@@ -116,7 +124,7 @@ export async function loadKit(url) {
     top.traverse(o => {
       if (!o.isMesh) return;
       const geo = o.geometry.clone();
-      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true;
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true; dreiFarben(geo);
       const still = toLambert(o.material, geo), mv = moverOf(o);
       let ast = o; while (ast !== top && ast.parent !== top) ast = ast.parent;   // Name des Zweigs unter dem Baustein (Türflügel, Räder, …)
       if (mv) { const info = moveInfo(mv.name, mv.userData.bewegung, mv.userData.drehpunkt, movers.get(mv), mv.userData.mov); moveGeo(geo, info); parts.push({ geo, mat: moveMaterial(still), still, mov: info, node: mv.name }); }
@@ -201,7 +209,7 @@ export function spawnCreature(key) {
 export const animated = {};
 export async function loadAnimated(key, url) {
   const gltf = await loader.loadAsync(url);
-  gltf.scene.traverse(o => { if (o.isMesh) { o.material = toLambert(o.material, o.geometry); o.frustumCulled = !o.isSkinnedMesh; } });
+  gltf.scene.traverse(o => { if (o.isMesh) { dreiFarben(o.geometry); o.material = toLambert(o.material, o.geometry); o.frustumCulled = !o.isSkinnedMesh; } });
   const clips = {}; for (const c of gltf.animations) clips[c.name] = c;
   animated[key] = { scene: gltf.scene, clips };
 }
@@ -538,7 +546,7 @@ export function updateChunks(chunks, cam) {
 // Mehrere gleiche Bausteine, die einzeln ein- und ausgeblendet werden: ein Zeichenaufruf je Teil. zeige(i, an)
 // Ein Material, das im selben Bild mit und ohne Instanzen gezeichnet wird, lässt three jedes Mal das Programm neu suchen: Instanzen bekommen eine eigene Kopie
 const instanzMats = new Map();
-function instanzMat(mat) { let m = instanzMats.get(mat); if (!m) { m = eigenesMat(mat); m.userData.shared = true; instanzMats.set(mat, m); } return m; }
+export function instanzMat(mat) { let m = instanzMats.get(mat); if (!m) { m = eigenesMat(mat); m.userData.shared = true; instanzMats.set(mat, m); } return m; }
 export function instanzen(parent, name, mats, an = true) {
   const netze = (lib[name]?.parts || []).map(p => { const im = new THREE.InstancedMesh(p.geo, instanzMat(p.mat), mats.length); im.frustumCulled = false; im.matrixAutoUpdate = false; parent.add(im); return im; });
   // Nur die sichtbaren stehen vorn in der Liste, ausgeblendete kosten keine Dreiecke

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Durchsichtige beidseitige Materialien zeichnet three sonst zweimal (erst Rück-, dann Vorderseite) und sucht dafür in jedem Bild zweimal
 // das Shaderprogramm neu. Bei Lichteffekten (additiv, ohne Tiefe) und flachen Formen ist das Ergebnis dasselbe: ein Durchgang genügt.
 const M = THREE.Material.prototype, werte = M.setValues, FLACH = new Set(['PlaneGeometry', 'CircleGeometry', 'RingGeometry', 'ShapeGeometry']);
-const licht = (m) => m.blending === THREE.AdditiveBlending && !m.depthWrite;
+const licht = (m) => !m.depthWrite && (m.blending === THREE.AdditiveBlending || (m.isMeshBasicMaterial && !m.map && !m.alphaMap && !m.vertexColors));   // auch einfarbige Schleier: gleiche Farbe übereinander, die Reihenfolge ist egal
 M.setValues = function (v) { werte.call(this, v); if (v && this.transparent && this.side === THREE.DoubleSide && licht(this)) this.forceSinglePass = true; };
 M.onBeforeRender = function (r, s, c, geo) { if (!this.forceSinglePass && this.transparent && this.side === THREE.DoubleSide && (licht(this) || FLACH.has(geo?.type))) this.forceSinglePass = true; };
 

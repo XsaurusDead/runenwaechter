@@ -2,7 +2,7 @@
 // Jeder Baustein heißt wie der bisherige, nur mit MO_ davor, und hat denselben Ursprung, dieselbe Größe und Blickrichtung.
 // Fehlt das Kit, bleibt alles beim Alten: hub.js fragt überall mit hat(name) nach und baut sonst wie bisher.
 import * as THREE from 'three';
-import { lib, buendeln } from './assets.js';
+import { lib, buendeln, instanzMat } from './assets.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const hat = (name) => !!lib['MO_' + name];
@@ -108,7 +108,7 @@ export function macheHaendler() {
 // liste: [{ a, y, m, col }] – Winkel, Stockwerk, Lage in Ruhe, Kreis der Kollision; R: Radius der Laufbahn, F: Radius der Füße
 export function macheLeitern(liste, R, F) {
   const root = new THREE.Group(), rad = 0.053, je = [], weg = liste.map(() => 0), M = new THREE.Matrix4(), D = new THREE.Matrix4(), W = new THREE.Matrix4(), T = new THREE.Matrix4();
-  for (const p of teile('Rollleiter')) { const n = /_RadL$/.test(p.ast) ? 2 : /_RadR$/.test(p.ast) ? 0 : 1; if (!n) continue; const im = new THREE.InstancedMesh(p.geo, p.mat, liste.length * n); im.frustumCulled = false; root.add(im); je.push([im, n]); }
+  for (const p of teile('Rollleiter')) { const n = /_RadL$/.test(p.ast) ? 2 : /_RadR$/.test(p.ast) ? 0 : 1; if (!n) continue; const im = new THREE.InstancedMesh(p.geo, instanzMat(p.mat), liste.length * n); im.frustumCulled = false; root.add(im); je.push([im, n]); }
   const stelle = (i) => {
     const l = liste[i], w = weg[i]; M.multiplyMatrices(D.makeRotationY(-w / R), l.m); W.makeTranslation(-0.26, rad, 0.75).multiply(T.makeRotationZ(-w / rad)).multiply(T.makeTranslation(0.26, -rad, -0.75));
     for (const [im, n] of je) { if (n === 1) im.setMatrixAt(i, M); else for (let k = 0; k < 2; k++) im.setMatrixAt(i * 2 + k, D.multiplyMatrices(M, T.makeTranslation(k * 0.52, 0, 0)).multiply(W)); im.instanceMatrix.needsUpdate = true; }
