@@ -19,7 +19,7 @@ export const FROST_FILES = {
 export const FROST_LOOKS = {
   frostwolf:    { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 1.65, runSpeed: 1.5 },    // + Howl
   frostritter:  { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 2.75 },                    // + Sweep, Block
-  schneegeist:  { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 2.55 },                    // + Cast (Frosthauch); schwebt von selbst
+  schneegeist:  { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 2.55, fall: [0.25, 0.8] },                    // + Cast (Frosthauch); schwebt von selbst
   frostlaterne: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 2.5, lift: 0.4 },          // Fernkampf
   eisskorpion:  { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 2.0 },                     // + Pinch
   frostriese:   { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 5.3,
