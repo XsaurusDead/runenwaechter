@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const MH = { boden: null, relief: null, get an() { return kitHD('MH').an; }, get leicht() { return kitHD('MH').leicht; } };
 export const hatMH = (name) => hatHD('MH', name);
 // Umschaltgrenzen in Metern: feste Dinge, Pflanzen und Kleinkram, Bäume, Gras
-export const GRENZEN = () => MH.leicht ? { fest: [8, 22], klein: [6, 14], baum: 10, gras: 18, feld: 14 } : { fest: [18, 46], klein: [12, 28], baum: 20, gras: 28, feld: 18 };
+export const GRENZEN = () => MH.leicht ? { fest: [8, 22, 60], klein: [6, 14], baum: 10, gras: 18, feld: 14, weit: [1e4, 1e4, 75] } : { fest: [18, 46], klein: [12, 28], baum: 20, gras: 28, feld: 18 };   // weit: ferne Bäume, nur die dritte Stufe zählt
 
 // Trankinhalt: Farbton gehört ins Material (der Manatrank färbt es um), die Ecken behalten nur hell und dunkel
 function inhalt(p) {

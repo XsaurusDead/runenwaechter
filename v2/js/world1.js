@@ -218,7 +218,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Bäume in zwei Detailstufen, je Baum umgeschaltet: bis TREE Meter das volle Modell (als Instanz, Laub wiegt sich im Wind),
   // dahinter derselbe Baum als Fern-Variante ('<Name>_fern', zu wenigen großen Netzen zusammengefasst). Nichts blendet aus.
   const TREE = Math.round(38 + 20 * Q);
-  const TN = HD ? GZ.baum : TREE, trees = new Scatter(TN), treesMid = HD ? new Scatter(TREE, TN) : null, treesFar = new StaticBatch({ lod: ['far', TREE] }), rim = fixed;
+  const TN = HD ? GZ.baum : TREE, trees = new Scatter(TN), treesMid = HD ? new Scatter(TREE, TN) : null, treesFar = new StaticBatch({ lod: ['far', TREE], stufen: HD ? GZ.weit : undefined }), rim = fixed;
   const big = (o) => `${cell(o.x, 24)},${cell(o.z, 24)}`;
   for (const t of L.trees) {
     const y = H(t.x, t.z) - 0.32;
@@ -242,7 +242,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep() && !nass(o)) deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), (HD ? c24 : c64)(o));
   for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
-  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1]] : undefined }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
+  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2]] : undefined }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
   for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
   for (const b of [fixed, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);

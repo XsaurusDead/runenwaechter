@@ -10,7 +10,8 @@ export const hat = (name) => !!lib['MO_' + name];
 // Aufbau: Länge des Kopfs, Kopf als JSON [[Baustein, Teil, Ecken, Indizes, Anfang 1, Länge 1, Anfang 2, Länge 2], …], dann 16-Bit-Indizes. Passt etwas nicht, bleibt das Teil fein.
 export async function fernstufen(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);
-  for (const [name, i, ecken, zahl, a1, l1, a2, l2] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const g = lib[name]?.parts[i]?.geo; if (g && g.attributes.position.count === ecken && g.index?.count === zahl) g.userData.fern = [I.subarray(a1, a1 + l1), I.subarray(a2, a2 + l2)]; }
+  for (const [name, i, ecken, zahl, a1, l1, a2, l2, a3, l3] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const g = lib[name]?.parts[i]?.geo; if (!g || g.attributes.position.count !== ecken || g.index?.count !== zahl) continue;
+    if (a1 >= 0) g.userData.fern = [I.subarray(a1, a1 + l1), I.subarray(a2, a2 + l2)]; if (l3) g.userData.weit = I.subarray(a3, a3 + l3); }   // weit: dritte Stufe (tools/assets/weitstufe.mjs)
 }
 // Zusatzkits kommen ohne Bilder: ihre Teile bekommen die Stoffe des Hauptkits (gleicher Name, bewegt oder fest)
 async function zusatz(loadKit, url) {

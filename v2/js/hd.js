@@ -2,7 +2,8 @@
 // Jede Ebene hat ein Kit <datei>.glb (PC) und <datei>_mobil.glb (Quest) mit Bausteinen <PFX>_<Name>, dazu <datei>_fern.bin / <datei>_mobil_fern.bin
 // (tools/assets/stufen.mjs). Ein Baustein hat Ursprung, Maße und Blickrichtung dessen, den er ersetzt, und tritt in lib an dessen Stelle.
 //   <Name>  nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten (eigene, gröbere Netze). Ohne eigene Fernfassung gibt es
-//   gröbere Dreieckslisten auf denselben Ecken (die .bin-Datei). StaticBatch({ stufen: [m1, m2] }) wechselt je Zelle, Scatter je Pflanze.
+//   gröbere Dreieckslisten auf denselben Ecken (die .bin-Datei). StaticBatch({ stufen: [m1, m2, m3] }) wechselt je Zelle, Scatter je Pflanze.
+//   Ab der dritten Grenze (nur leichte Kits, tools/assets/weitstufe.mjs) gilt die Weitstufe geo.userData.weit: die Fernfassung mit noch weniger Dreiecken.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lib } from './assets.js';
@@ -39,7 +40,8 @@ export async function zusatzHD(loadKit, datei, pfx) {
 }
 
 // Alle Teile einer Fernfassung mit demselben Stoff als ein Netz
-const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true; return g; };
+const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true;
+  if (l.some(q => q.userData.weit)) { let v = 0; const W = []; for (const q of l) { for (const i of q.userData.weit || q.index.array) W.push(i + v); v += q.attributes.position.count; } if (v < 65536) g.userData.weit = Uint16Array.from(W); } return g; };
 function stufen(e, mittel, fern) {
   const da = new Set();
   for (const p of e.parts) { if (da.has(p.mat)) { p.stufen = [mittel ? null : p.geo, null]; continue; } da.add(p.mat); p.stufen = [mittel ? einNetz(mittel, p.mat) : p.geo, einNetz(fern || mittel, p.mat)]; }

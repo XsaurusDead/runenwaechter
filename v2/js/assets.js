@@ -378,6 +378,10 @@ function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { con
 
 // list: [{ geo, matrix, teil, farbe, ohneFarbe }] – farbe: Faktor auf die Eckfarben, ohneFarbe: Eckfarben des Bausteins nicht benutzen. Schreibt gleich in die schlanke Form (siehe schlank() in cells.js); teil.box wächst um jeden Baustein mit
 const WEISS = [1, 1, 1];
+// Dreiecksliste eines Teils auf Fernstufe k (0, 1: Fernstufen, 2: Weitstufe); nichts = seine gewöhnliche
+const fernliste = (geo, fern, k) => k === 2 ? geo.userData.weit || fern?.[1] : fern?.[k];
+const fernzahl = ({ geo, fern, st = 15 }, k) => st & 2 << k ? (fernliste(geo, fern, k) || geo.index?.array)?.length ?? geo.attributes.position.count : 0;
+// list.fern: [erste, letzte + 1] der Fernstufen mit eigener Liste
 function concat(list, mat, withCenter) {
   let nv = 0, ni = 0, hatN = false, hatU = false, okC = true; const withColor = !!mat.vertexColors;
   for (const { geo, ohneFarbe, st } of list) { const G = geo.attributes; nv += G.position.count; if ((st ?? 7) & 1) ni += geo.index ? geo.index.count : G.position.count; if (G.normal) hatN = true; if (G.uv) hatU = true; if (withColor && G.color && !ohneFarbe && okC) okC = farbeOk(G.color); }
@@ -385,11 +389,11 @@ function concat(list, mat, withCenter) {
   const col = !withColor ? null : okC ? new Uint16Array(nv * 4) : new Float32Array(nv * 3), cen = withCenter ? new Float32Array(nv * 3) : null;
   const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Uint16Array(nv * 4), rfB: new Uint16Array(nv * 4), rfC: new Uint16Array(nv * 4), rfD: new Uint16Array(nv * 4) } : null;
   const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3(), halb = THREE.DataUtils.toHalfFloat;
-  const nf = [0, 0]; if (list.fern) for (const { geo, fern, st } of list) for (let k = 0; k < 2; k++) if ((st ?? 7) & 2 << k) nf[k] += fern ? fern[k].length : geo.index ? geo.index.count : geo.attributes.position.count;   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
-  const idx = nv > 65535 ? new Uint32Array(ni + nf[0] + nf[1]) : new Uint16Array(ni + nf[0] + nf[1]);
+  const nf = [0, 0, 0]; if (list.fern) for (const q of list) for (let k = list.fern[0]; k < list.fern[1]; k++) nf[k] += fernzahl(q, k);   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
+  const idx = nv > 65535 ? new Uint32Array(ni + nf[0] + nf[1] + nf[2]) : new Uint16Array(ni + nf[0] + nf[1] + nf[2]);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3(), alle = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
-  let vo = 0, io = 0; const fo = [ni, ni + nf[0]];
-  for (const { geo, matrix, teil, farbe, ohneFarbe, fern, st = 7 } of list) {
+  let vo = 0, io = 0; const fo = [ni, ni + nf[0], ni + nf[0] + nf[1]];
+  for (const { geo, matrix, teil, farbe, ohneFarbe, fern, st = 15 } of list) {
     const G = geo.attributes, c = G.position.count, P = werte(G.position), ps = G.position.itemSize, N = nor && G.normal ? werte(G.normal) : null, ns = G.normal?.itemSize, U = uv && G.uv ? werte(G.uv) : null, us = G.uv?.itemSize, C = col && G.color && !ohneFarbe ? werte(G.color) : null, fs = G.color?.itemSize, e = matrix.elements;
     if (mv) {
       // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen. Die Werte sind je Teil gleich: nur bei einem Wechsel neu rechnen
@@ -408,7 +412,7 @@ function concat(list, mat, withCenter) {
     if (col) { const w = okC ? 65535 : 1, r = okC ? 0.5 : 0; const [fr, fg, fb] = farbe || WEISS; if (!C && !farbe) col.fill(w, vo * cs, (vo + c) * cs); else if (!C) { const R = fr * w + r, S = fg * w + r, T = fb * w + r; for (let i = 0, o = vo * cs; i < c; i++, o += cs) { col[o] = R; col[o + 1] = S; col[o + 2] = T; if (cs === 4) col[o + 3] = 65535; } } else for (let i = 0, p = 0, o = vo * cs; i < c; i++, p += fs, o += cs) { col[o] = C[p] * fr * w + r; col[o + 1] = C[p + 1] * fg * w + r; col[o + 2] = C[p + 2] * fb * w + r; if (cs === 4) col[o + 3] = 65535; } }
     if (cen) { for (let i = 0, o = vo * 3; i < c; i++, o += 3) { cen[o] = e[12]; cen[o + 1] = e[13]; cen[o + 2] = e[14]; } x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); }
     if (c) for (const B of [alle, teil?.box]) if (B) { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.min(B[2], z0); B[3] = Math.max(B[3], x1); B[4] = Math.max(B[4], y1); B[5] = Math.max(B[5], z1); }
-    if (list.fern) for (let k = 0; k < 2; k++) { if (!(st & 2 << k)) continue; const I = fern ? fern[k] : geo.index?.array, l = I ? I.length : c, o = fo[k]; for (let i = 0; i < l; i++) idx[o + i] = (I ? I[i] : i) + vo; fo[k] += l; }
+    if (list.fern) for (let k = list.fern[0]; k < list.fern[1]; k++) { if (!(st & 2 << k)) continue; const I = fernliste(geo, fern, k) || geo.index?.array, l = I ? I.length : c, o = fo[k]; for (let i = 0; i < l; i++) idx[o + i] = (I ? I[i] : i) + vo; fo[k] += l; }
     if (!(st & 1)) { vo += c; continue; }
     if (geo.index) { const I = geo.index.array; for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo; io += I.length; }
     else { for (let i = 0; i < c; i++) idx[io + i] = vo + i; io += c; }
@@ -454,7 +458,7 @@ export class StaticBatch {
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
     const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
     const M = matrix.clone(); if (!stufen) { z.get(chunk).push({ geo, matrix: M, fern }); return; }
-    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 4 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 4 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 4 });
+    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 12 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 12 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 12 });
   }
   build(parent) {
     const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
@@ -473,7 +477,10 @@ export class StaticBatch {
     for (const { mat, frei, zellen } of this.buckets.values()) {
       const list = [], teile = []; let start = 0;
       for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); if (!((q.st ?? 7) & 1)) continue; count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
-      if (frei === null && (!lod || this.opts.stufen) && list.some(q => q.fern || q.st)) { list.fern = true; for (const t of teile) t.fern = [0, 0, 0, 0]; for (const q of list) for (let k = 0; k < 2; k++) if ((q.st ?? 7) & 2 << k) q.teil.fern[k * 2 + 1] += q.fern ? q.fern[k].length : q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; for (let k = 0; k < 2; k++) for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } }
+      if (frei === null && (!lod || this.opts.stufen)) {   // Stufen ohne eigene Liste zeigen auf die davor: kostet keinen Speicher
+        const F = list.some(q => q.fern || q.st), W = this.opts.stufen?.[2] && list.some(q => q.geo.userData.weit);
+        if (F || W) { list.fern = [F ? 0 : 2, W ? 3 : 2]; for (const t of teile) t.fern = F ? [0, 0, 0, 0, 0, 0] : [t.start, t.count, t.start, t.count, 0, 0]; for (let k = list.fern[0]; k < list.fern[1]; k++) { for (const q of list) q.teil.fern[k * 2 + 1] += fernzahl(q, k); for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } } if (!W) for (const t of teile) t.fern.length = 4; }
+      }
       const fm = mats(mat), geo = concat(list, fm, !!lod);
       if (frei === null) { werk.netz(geo, fm, teile); continue; }
       let c = eigene.get(frei); if (!c) { c = { key: frei, group: still(new THREE.Group()) }; parent.add(c.group); eigene.set(frei, c); }

@@ -41,14 +41,14 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 // opts.range: Sichtweite in Metern; opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
 // Shader Ecken verschiebt; opts.verdeckt(cx, cy, cz, B, b): true, wenn die Zelle hinter einer Mauer liegt (das Schloss: Blick durch den Türbogen). parent darf verschoben sein (nicht gedreht).
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.grenzen = opts.stufen ? [(opts.stufen[0] - 1.5) ** 2, opts.stufen[0] ** 2, (opts.stufen[1] - 2) ** 2, opts.stufen[1] ** 2] : [FERN0, FERN1, FERN2, FERN3]; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.grenzen = opts.stufen ? [(opts.stufen[0] - 1.5) ** 2, opts.stufen[0] ** 2, (opts.stufen[1] - 2) ** 2, opts.stufen[1] ** 2, ((opts.stufen[2] || 1e9) - 4) ** 2, (opts.stufen[2] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity]; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
     const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.onAfterRender = rest;
     const I = geo.index?.array, A = geo.attributes.position.array, C = geo.attributes.center?.array, B = this.box, byte = I ? I.BYTES_PER_ELEMENT : 1;
-    const von = [[], [], []], zahl = [[], [], []]; let nah = 0; for (const t of teile) {
-      const c = this.zelle(t.key), b = c * 6; for (let k = 0; k < 3; k++) { von[k][c] = k && t.fern ? t.fern[k * 2 - 2] : t.start; zahl[k][c] = k && t.fern ? t.fern[k * 2 - 1] : t.count; } nah += t.count; if (t.fern) this.weit ??= true;
+    const von = [[], [], [], []], zahl = [[], [], [], []]; let nah = 0; for (const t of teile) {
+      const c = this.zelle(t.key), b = c * 6; for (let k = 0; k < 4; k++) { const f = k && t.fern, o = f ? Math.min(k * 2 - 2, f.length - 2) : 0; von[k][c] = f ? f[o] : t.start; zahl[k][c] = f ? f[o + 1] : t.count; } nah += t.count; if (t.fern) this.weit ??= true;
       if (t.box) { for (let q = 0; q < 3; q++) { if (t.box[q] < B[b + q]) B[b + q] = t.box[q]; if (t.box[q + 3] > B[b + 3 + q]) B[b + 3 + q] = t.box[q + 3]; } continue; }
       for (let k = t.start; k < t.start + t.count; k++) { const v = (I ? I[k] : k) * 3; for (let q = 0; q < 3; q++) { const w = A[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; }
         if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
@@ -60,14 +60,14 @@ export class Zellwerk {
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
   sichten(cx, cz, cy) {
-    const [F0, F1, F2, F3] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
+    const [F0, F1, F2, F3, F4, F5] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
       if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
       if (!da || zu?.(cx, cy, cz, B, b)) continue;
-      if (W) W[i] = d > (W[i] > 1 ? F2 : F3) ? 2 : d > (W[i] ? F0 : F1) ? 1 : 0;   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
+      if (W) W[i] = d > (W[i] > 2 ? F4 : F5) ? 3 : d > (W[i] > 1 ? F2 : F3) ? 2 : d > (W[i] ? F0 : F1) ? 1 : 0;   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
       // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
       D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
     }
