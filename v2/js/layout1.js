@@ -276,7 +276,7 @@ export function makeLayout1(seed = 1337) {
   GS('ColumnRound', -3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
   GS('FlagWall2', -3.6, 5.0, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 5.0, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen
   GS('Candles_1', -2.2, 1.2, 0, 1.5, 0.04); GS('Candles_2', 2.2, 1.3, 0, 1.5, 0.04);
-  GS('Candles_2', -3.6, 4.6, 0.6, 0.85, 4.19); GS('Candles_2', 3.6, 4.6, 2.5, 0.85, 4.19);   // Flammen oben auf den beiden Säulen (Lichtschein: L.torches)
+  for (const lx of [-3.6, 3.6]) { const [x, z] = G.toW(lx, 4.6); L.statics.push({ n: 'Candles_2', x, z, rot: G.rot + lx, s: 0.8, dy: 4.19 }); }   // Flammen oben auf den beiden Säulen (Lichtschein: L.torches); an S() vorbei, sonst wichen sie der Säule aus
   L.torches = [[-3.6, 4.6], [3.6, 4.6]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });
   // Turmruine neben dem Tor (drei Stockwerke Bruchstein mit Dach, weithin sichtbar)
   { const sh = towerShell(3, true); L.towerPieces = sh.pieces; L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });
@@ -560,7 +560,8 @@ export function makeLayout1(seed = 1337) {
     { const cand = []; L.paths.forEach(p => { for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 4; t < len - 4; t += 7) cand.push({ x: ax + (bx - ax) * t / len, z: az + (bz - az) * t / len, ux: (bx - ax) / len, uz: (bz - az) / len }); } });
       for (let i = 0; i < 300 && L.arrows.length < 5; i++) { const c = cand[Math.floor(q() * cand.length)]; if (!c || dist(c, L.start) < 35 || sites.some(s => dist(s, c) < 14) || L.arrows.some(a => dist(a, c) < 30) || (L.ambush || []).some(a => dist(a, c) < 12)) continue;
         const sd = q() < 0.5 ? -1 : 1, px = c.x - c.uz * 3.6 * sd, pz = c.z + c.ux * 3.6 * sd; if (!clear(px, pz, 0.6)) continue;
-        S('ColumnRoundShort', px, pz, qr(0, 6), 1, -0.1, 0.42); L.arrows.push({ id: 'pf' + L.arrows.length, x: c.x, z: c.z, rot: Math.atan2(c.ux, c.uz), sx: px, sz: pz }); } }
+        S('ColumnRoundShort', px, pz, Math.atan2(px - c.x, pz - c.z) + (qr(0, 6) - 3) * 0.2, 1, -0.1, 0.42);   // Efeu nach hinten, sonst hängt er vor der Schießscharte
+        L.arrows.push({ id: 'pf' + L.arrows.length, x: c.x, z: c.z, rot: Math.atan2(c.ux, c.uz), sx: px, sz: pz }); } }
     // Wespennester: hängen am Waldrand über dem Weg; wer nahe kommt, scheucht den Schwarm auf (einmalig)
     L.nests = [];
     for (let i = 0; i < 400 && L.nests.length < 4; i++) { const t = L.trees[Math.floor(q() * L.trees.length)]; if (!t || Math.hypot(t.x, t.z) > R1 - 8 || L.pathDist(t.x, t.z) > 9 || L.pathDist(t.x, t.z) < 2.5 || dist(t, L.start) < 40 || L.nests.some(n => dist(n, t) < 35) || /Pine|Dead/.test(t.n)) continue;

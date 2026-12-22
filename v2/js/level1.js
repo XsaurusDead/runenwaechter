@@ -13,9 +13,9 @@ const r2 = (v) => Math.round(v * 100) / 100;
 export const script1 = {
   start(sim) {
     const L = sim.L;
-    const first = sim.rollScroll();
-    if (first) sim.spawnPickup('rolle', L.altar.x, 1.25, L.altar.z, { ...first, still: true });
-    else sim.spawnPickup('muenzen', L.altar.x, 1.25, L.altar.z, { v: Math.round(25 * sim.diff.coins), still: true });
+    const first = sim.rollScroll(), ay = L.heightAt(L.altar.x, L.altar.z) + 1.5;   // knapp über dem Buch auf dem Ständer
+    if (first) sim.spawnPickup('rolle', L.altar.x, ay, L.altar.z, { ...first, still: true });
+    else sim.spawnPickup('muenzen', L.altar.x, ay, L.altar.z, { v: Math.round(25 * sim.diff.coins), still: true });
     sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Finde den Schlüssel zum Portaltor', c: '#ffe2a0' }, { t: 'Der Waldriese bewacht ihn in seinem Lager – folge der Rauchsäule', c: '#d8cce8' }], d: 7 });
   },
 
@@ -50,7 +50,7 @@ export const script1 = {
     // Fangeisen: schnappt einmal zu, verletzt und bremst
     if (L.traps) for (const [ti, t] of L.traps.entries()) { if (t.off) continue; for (const p of sim.alive()) if (Math.hypot(p.head.x - t.x, p.head.z - t.z) < 0.75) { t.off = true; sim.hurtPlayer(p, 14, 'Fangeisen', { slow: 3 }); sim.io.emit({ t: 'obj', k: 'fangeisen', i: ti }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(t.x), z: r2(t.z), r: 0.5 }); sim.io.sendTo(p.id, { t: 'hint', m: 'Ein Fangeisen! Im Wald liegt Eisen im Gras – schau auf den Boden.' }); break; } }
     // Pfeilfalle: Trittplatte im Weg, die Säule daneben schießt kurz danach drei Pfeile quer über den Weg (nach 7 s wieder scharf)
-    for (const [ai, a] of (L.arrows || []).entries()) { if ((a.cd || 0) > sim.time) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - a.x, q.head.z - a.z) < 0.95); if (!p) continue;
+    for (const [ai, a] of (L.arrows || []).entries()) { if ((a.cd || 0) > sim.time) continue; const ac = Math.cos(a.rot), as = Math.sin(a.rot), p = sim.alive().find(q => { const dx = q.head.x - a.x, dz = q.head.z - a.z; return Math.max(Math.abs(dx * ac - dz * as), Math.abs(dx * as + dz * ac)) < 0.8; }); if (!p) continue;   // so groß wie der Rahmen der Platte
       a.cd = sim.time + 7; sim.io.emit({ t: 'fx', k: 'pfeilplatte', i: ai });
       const sy = L.heightAt(a.sx, a.sz) + 1.15;   // gezielt wird auf den, der ausgelöst hat (wer schnell weitergeht, weicht aus)
       for (let k = 0; k < 3; k++) sim.later(0.3 + k * 0.16, () => { const tx = p.head.x + (Math.random() - 0.5) * 0.5, tz = p.head.z + (Math.random() - 0.5) * 0.5, ty = p.head.y - 0.3 + (Math.random() - 0.5) * 0.3, dx = tx - a.sx, dy = ty - sy, dz = tz - a.sz, l = Math.hypot(dx, dy, dz) || 1;
