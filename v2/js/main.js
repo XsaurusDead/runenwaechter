@@ -38,6 +38,7 @@ import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
 import { warmRuneFX } from './rune-bridge.js';
 import { runeGroups } from './rune-player.js';
+import { vorholen } from './vorladen.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -843,6 +844,8 @@ async function beginLevel(lvl, diff, carry, seed) {
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
   $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · K Karte · H/M Trank · Tab · O · Esc';
   G.sim.start();
+  // Ist die Ebene in Gang, kommen die Dateien der nächsten schon in den Zwischenspeicher
+  const next = LEVELS.find(l => l.id === lvl.id + 1 && l.built); if (next) setTimeout(() => { if (tok === loadTok && G.state === 'play') vorholen(next.id, lightKits()); }, 15000);
 }
 
 function endRun(ev, silent = false) {
@@ -965,6 +968,8 @@ try { await document.fonts?.ready; } catch (e) { /* egal */ }
 applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
 setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false });
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
+// Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)
+{ const waehle = hub.setLevel; let uhr = 0; hub.setLevel = (i) => { waehle.call(hub, i); clearTimeout(uhr); if (LEVELS[i]?.built) uhr = setTimeout(() => vorholen(LEVELS[i].id, lightKits()), 900); }; }
 // Ebene 1 und die Zaubereffekte laden im Hintergrund, während man im Menü oder Schloss ist
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 

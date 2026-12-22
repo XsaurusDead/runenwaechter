@@ -6,7 +6,7 @@
 //   Ab der dritten Grenze (nur leichte Kits, tools/assets/weitstufe.mjs) gilt die Weitstufe geo.userData.weit: die Fernfassung mit noch weniger Dreiecken.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lib, verdraengt } from './assets.js';
+import { lib, verdraengt, weltbilder } from './assets.js';
 import { fernstufen } from './mondschloss.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -21,7 +21,7 @@ export function blattstoff(m) {
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); };
   m.customProgramCacheKey = () => 'hdblatt'; m.needsUpdate = true;
 }
-export const bild = (url) => new Promise((ok) => new THREE.TextureLoader().load(url, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; ok(t); }, undefined, () => ok(null)));
+export const bild = (url) => new Promise((ok) => new THREE.TextureLoader().load(url, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; weltbilder.add(t); ok(t); }, undefined, () => ok(null)));
 
 // Kit laden; false, wenn es fehlt (dann bleibt alles beim alten Bausatz)
 export async function ladeHD(loadKit, datei, pfx, leicht) {

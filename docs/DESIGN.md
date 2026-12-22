@@ -1033,3 +1033,8 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
 - **Spiegelung:** die Umgebung wird einmal rundum aufgenommen, eine Seite je Bild, erst wenn der Spieler in der Nähe ist. Dazu spiegeln sich Sonne oder Mond und die acht nächsten Lichter, auch die Laterne am Steg.
 - **Ringe:** Regen, Fische, Enten und watende Spieler. Sie laufen nur auf dem eigenen Gerät und werden im Koop nicht abgeglichen.
 - **Eis:** `eisbruch` öffnet ein Loch mit treibenden Schollen, beim Zurücksetzen der Ebene schließt es sich wieder.
+
+## Vorladen und Grafikspeicher
+
+- **Vorladen:** 15 Sekunden nach dem Start einer Ebene holt `v2/js/vorladen.js` die Dateien der nächsten in den Zwischenspeicher des Browsers, gedrosselt und ohne sie auszupacken. Dasselbe passiert mit der am Globus gewählten Ebene. Welche Dateien das sind, steht in `v2/js/vorrat.js`; nach jedem neuen Modellpaket `node tools/vorladen.cjs` laufen lassen, danach `node tools/fassung.mjs`.
+- **Grafikspeicher:** Beim Weltwechsel nimmt `grafikFrei()` alles von der Grafikkarte, was nicht in der Szene ist. Bilder, die nur in Shader-Zusätzen stecken (Boden, Fels, Wasser), findet es dort nicht; sie melden sich über `weltbilder` in `assets.js` an (`bild()` in `hd.js` tut das von selbst).

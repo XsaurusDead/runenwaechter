@@ -568,6 +568,8 @@ export function disposeGroup(group) {
 // ruht: Gruppe, die gerade nicht zu sehen ist (das Schloss während einer Ebene): ihre Texturen gehen mit (240 MB), die Formen bleiben oben,
 // weil ihre Felder nach dem Hochladen freigegeben sind (siehe schlank() in cells.js)
 export const verdraengt = new Map();   // von hd.js je Ebene ersetzte Bausteine: Name in lib -> { alt, neu }
+// Bodenbilder und andere Texturen, die nur in Shader-Zusätzen stecken (hd.js, wasser.js): In der Szene findet man sie nicht, deshalb melden sie sich hier an
+export const weltbilder = new Set();
 export function grafikFrei(scene, gruppen = [], ruht = null) {
   const da = new Set(), merke = (m, f) => { for (const k in m) if (m[k]?.isTexture) f(m[k]); for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) f(m.uniforms[k].value); };
   const sammle = (o) => { if (o === ruht) return; if (o.geometry) da.add(o.geometry); for (const m of [].concat(o.material || [])) if (m) merke(m, t => da.add(t)); for (const c of o.children) sammle(c); }; sammle(scene);
@@ -576,6 +578,7 @@ export function grafikFrei(scene, gruppen = [], ruht = null) {
   for (const s of [...Object.values(creatures), ...Object.values(animated)]) s.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) nimm(o.geometry, m); });
   for (const g of gruppen) g.traverse(o => { if (o.isMesh) nimm(o.geometry, o.material); });
   ruht?.traverse(o => { for (const m of [].concat(o.material || [])) if (m) merke(m, t => { if (!da.has(t) && !t.isRenderTargetTexture && t.image) weg.add(t); }); });
+  for (const t of weltbilder) weg.add(t);
   for (const x of weg) x.dispose();
 }
 // Alle Texturen einer Gruppe sofort hochladen (hinter der Schwarzblende), damit Nebenräume nicht erst beim Hineinschauen laden

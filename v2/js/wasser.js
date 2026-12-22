@@ -7,7 +7,7 @@
 // Ein Zeichenaufruf je Wasser-Objekt, beliebig viele Flächen darin.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lib } from './assets.js';
+import { lib, weltbilder } from './assets.js';
 import { ladeHD } from './hd.js';
 
 const ORT = 'assets/wasser/', BILDER = 32, DAUER = 6.4, RINGE = 8, LICHTER = 8;
@@ -21,7 +21,7 @@ export function ladeWasser(leicht = false) {
     const N = leicht ? 128 : 256, c = document.createElement('canvas'); c.width = N * 8; c.height = N * 4; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(w, 0, 0, c.width, c.height);
     const D = new Uint8Array(N * N * 4 * BILDER); for (let i = 0; i < BILDER; i++) D.set(x.getImageData(i % 8 * N, (i >> 3) * N, N, N).data, i * N * N * 4);
     const wellen = new THREE.DataArrayTexture(D, N, N, BILDER); wellen.wrapS = wellen.wrapT = THREE.RepeatWrapping; wellen.minFilter = THREE.LinearMipmapLinearFilter; wellen.magFilter = THREE.LinearFilter; wellen.generateMipmaps = true; wellen.anisotropy = leicht ? 2 : 8; wellen.needsUpdate = true;
-    g.wrapS = g.wrapT = THREE.RepeatWrapping; g.colorSpace = THREE.SRGBColorSpace; g.anisotropy = leicht ? 2 : 8; wellen.userData = { shared: true }; g.userData.shared = true; if (e) { e.wrapS = e.wrapT = THREE.RepeatWrapping; e.anisotropy = leicht ? 2 : 8; e.userData.shared = true; } TEX = { wellen, grund: g, eis: e, leicht }; return true;
+    g.wrapS = g.wrapT = THREE.RepeatWrapping; g.colorSpace = THREE.SRGBColorSpace; g.anisotropy = leicht ? 2 : 8; wellen.userData = { shared: true }; g.userData.shared = true; if (e) { e.wrapS = e.wrapT = THREE.RepeatWrapping; e.anisotropy = leicht ? 2 : 8; e.userData.shared = true; } TEX = { wellen, grund: g, eis: e, leicht }; for (const t of [wellen, g, e]) if (t) weltbilder.add(t); return true;
   })();
 }
 export const hatWasser = () => !!TEX, hatEis = () => !!TEX?.eis;
