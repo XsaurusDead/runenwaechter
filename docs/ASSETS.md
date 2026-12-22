@@ -231,6 +231,7 @@ die Bausteine aus `stage1.glb` und `windhain.glb` und die Kreaturen aus `v2/asse
 |---|---|
 | `morgenhain.glb`, `morgenhain_mobil.glb` | feste Bausteine, PC- und leichte Fassung (22 und 9 MB); Bäume und Büsche bringen `<Name>_mittel` und `<Name>_fern` mit |
 | `morgenhain_fern.bin`, `morgenhain_mobil_fern.bin` | Fernstufen auf denselben Ecken, siehe unten |
+| `morgenhain_mobil_plus.glb`, `morgenhain_mobil_plus_fern.bin` | Bausteine der leichten Fassung in besserer Qualität, neu aus der PC-Fassung (`kit_schonend.mjs`): Schädel, Töpfe, Trittplatte, Marktstände, Falter |
 | `morgenhain/<Kreatur>.glb`, `morgenhain/<Kreatur>_mobil.glb` | Gegner, Tiere und Waldriese mit Skelett (Idle, Move, Attack, Hit, Death; der Waldriese dazu Sprung, Wurf, Schrei) |
 | `morgenhain/MH_Boden.jpg`, `morgenhain/MH_Boden_Relief.jpg` | Bodenstruktur der Wiese, das Relief nur am PC |
 
@@ -245,6 +246,7 @@ Nach jeder Änderung an einem Kit die Fernstufen neu rechnen (`MESHOPT` wie bei 
 ```bash
 node tools/assets/stufen.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/morgenhain_mobil.glb
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/morgenhain_mobil.glb
+node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_plus_fern.bin v2/assets/morgenhain_mobil_plus.glb
 node tools/assets/stufen.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb 0.3 0.12
 ```
