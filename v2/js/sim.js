@@ -8,7 +8,7 @@ const POS = { x: 0, z: 0 };
 export const ENEMIES = {
   wolf: { name: 'Dornenwolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.6, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
   spider: { name: 'Dornenspinne', hp: 46, speed: 3.1, walk: 1.0, radius: 0.65, hc: 0.45, dmg: 9, ai: 'pounce', aggro: 14, range: 1.4, windup: 0.45 },
-  wasp: { name: 'Haingeist', hp: 28, speed: 4.2, walk: 1.6, radius: 0.45, hc: 0.85, dmg: 7, ai: 'flyer', aggro: 17, fly: 1.3, windup: 0.4 },
+  wasp: { name: 'Haingeist', hp: 28, speed: 4.2, walk: 1.6, radius: 0.45, hc: 0.85, dmg: 7, ai: 'flyer', aggro: 17, fly: 0.5, windup: 0.4 },
   snake: { name: 'Dornenspäher', hp: 36, speed: 2.2, walk: 0.8, radius: 0.4, hc: 0.8, dmg: 9, ai: 'ranged', aggro: 15, range: 10, windup: 0.75 },
   rat: { name: 'Sporenfechter', hp: 26, speed: 3.6, walk: 1.0, radius: 0.38, hc: 0.6, dmg: 6, ai: 'chaser', aggro: 12, range: 1.2, windup: 0.35 },
   orc: { name: 'Eichbart, der Waldriese', hp: 950, speed: 3.0, walk: 1.2, radius: 1.25, hc: 2.0, dmg: 22, ai: 'boss', aggro: 22, boss: true },
@@ -610,22 +610,22 @@ export class Sim {
         } else this.move(e, -uz, ux, sp * 0.5, dt, 0);
         break;
       }
-      case 'ranged': { // Natter: spuckt Gift im Bogen
+      case 'ranged': { // Dornenspäher: schießt Giftdornen vom Bogen (Höhe und Abstand wie im Modell)
         this.face(e, T.head.x, T.head.z, dt);
-        if (e.cool <= 0 && d < def.range + 2) this.setWind(e, def.windup, () => { const T2 = 1.0, fy = e.y + 0.6, ty = this.H(T.head.x, T.head.z); this.shoot('gift', e.x, fy, e.z, (T.head.x - e.x) / T2, (ty - fy) / T2 + 0.5 * 9.8 * T2, (T.head.z - e.z) / T2, { dmg: def.dmg, src: def.name, life: 3 }); e.cool = 2.6 + this.rng() * 1.2; });
+        if (e.cool <= 0 && d < def.range + 2) this.setWind(e, def.windup, () => { const T2 = 1.0, sx = e.x + Math.sin(e.rot) * 0.4, sz = e.z + Math.cos(e.rot) * 0.4, fy = e.y + 0.95, ty = this.H(T.head.x, T.head.z); this.shoot('gift', sx, fy, sz, (T.head.x - sx) / T2, (ty - fy) / T2 + 0.5 * 9.8 * T2, (T.head.z - sz) / T2, { dmg: def.dmg, src: def.name, life: 3 }); e.cool = 2.6 + this.rng() * 1.2; });
         else if (d > 8) this.move(e, ux, uz, sp, dt, 0); else if (d < 4.5) this.move(e, -ux, -uz, sp, dt, 0);
         break;
       }
-      case 'flyer': { // Wespe: kreisen und herabstoßen
+      case 'flyer': { // Haingeist: kreisen und zustoßen; Körpermitte (hc) zielt auf die Brust des Spielers
         e.ang += dt * 0.8 * slowK;
         const tx = T.head.x + Math.cos(e.ang) * 5, tz = T.head.z + Math.sin(e.ang) * 5, mx = tx - e.x, mz = tz - e.z, ml = Math.hypot(mx, mz);
         if (ml > 0.3) { e.x += mx / ml * Math.min(ml * 2, sp) * dt; e.z += mz / ml * Math.min(ml * 2, sp) * dt; }
         e.rot = Math.atan2(mx, mz); e.mv = 1;
         e.fly += (def.fly + Math.sin(this.time * 2 + e.id) * 0.3 - e.fly) * Math.min(1, dt * 2);
         if (e.cool <= 0 && d < 14) this.setWind(e, def.windup, () => {
-          const hy = T.head.y - 0.25 - this.H(T.head.x, T.head.z); let ddx = T.head.x - e.x, ddz = T.head.z - e.z; const dl = Math.hypot(ddx, ddz) || 1; ddx /= dl; ddz /= dl; e.hitOnce = new Set(); const f0 = e.fly;
+          const hy = Math.max(0.1, T.head.y - 0.25 - def.hc - this.H(T.head.x, T.head.z)); let ddx = T.head.x - e.x, ddz = T.head.z - e.z; const dl = Math.hypot(ddx, ddz) || 1; ddx /= dl; ddz /= dl; e.hitOnce = new Set(); const f0 = e.fly;
           const dur = Math.min(1.1, dl / 10 + 0.3); let t = 0;
-          this.setActive(e, dur, (dt2) => { t += dt2 / dur; e.x += ddx * 10 * dt2; e.z += ddz * 10 * dt2; e.fly = f0 + (hy - f0) * Math.min(1, t * 1.6); e.rot = Math.atan2(ddx, ddz); e.mv = 1; for (const p of this.alive()) if (!e.hitOnce.has(p.id) && Math.hypot(p.head.x - e.x, p.head.y - 0.25 - e.y, p.head.z - e.z) < 0.85) { e.hitOnce.add(p.id); this.hurtPlayer(p, def.dmg, def.name, { melee: true }); } }, () => { e.cool = 2.2 + this.rng() * 1.5; });
+          this.setActive(e, dur, (dt2) => { t += dt2 / dur; e.x += ddx * 10 * dt2; e.z += ddz * 10 * dt2; e.fly = f0 + (hy - f0) * Math.min(1, t * 1.6); e.rot = Math.atan2(ddx, ddz); e.mv = 1; for (const p of this.alive()) if (!e.hitOnce.has(p.id) && Math.hypot(p.head.x - e.x, p.head.y - 0.25 - e.y - def.hc, p.head.z - e.z) < 0.85) { e.hitOnce.add(p.id); this.hurtPlayer(p, def.dmg, def.name, { melee: true }); } }, () => { e.cool = 2.2 + this.rng() * 1.5; });
         });
         break;
       }
@@ -651,7 +651,7 @@ export class Sim {
     const frac = e.hp / e.maxHp, stage = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
     if (stage > (e.roared || 0)) {
       e.roared = stage;
-      this.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 2.4), z: r2(e.z) });
+      this.later(0.65, () => { if (e.st === 2) this.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 2.9), z: r2(e.z) }); });   // auf dem Höhepunkt der Schrei-Bewegung
       this.setWind(e, 1.1, () => { for (let i = 0; i < 2; i++) { const a = this.rng() * 6.28; const w = this.spawn('wolf', e.x + Math.cos(a) * 9, e.z + Math.sin(a) * 9, { camp: 'boss', home: { x: this.L.camp.x, z: this.L.camp.z } }); w.st = 1; w.target = T; } this.io.emit({ t: 'ann', l: ['Der Waldriese ruft sein Rudel!'], d: 2.2 }); });
       e.atk = 3; return;
     }
@@ -665,7 +665,7 @@ export class Sim {
       this.setWind(e, 0.7, () => { const fx = e.x, fz = e.z; let t = 0; this.setActive(e, 0.7, (dt2) => { t += dt2 / 0.7; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 3.2; }, () => { e.jump = 0; for (const p of players) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 3.6) this.hurtPlayer(p, def.dmg * 1.2, def.name, { melee: true }); this.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.6 }); }); });
     } else if (d > 7 && e.rockT <= 0) {
       e.atk = 2; e.rockT = 4.5 + this.rng() * 2;
-      this.setWind(e, 0.8, () => { const T2 = 1.15, fy = e.y + 2.8, ty = this.H(T.head.x, T.head.z) + 0.2; this.shoot('fels', e.x, fy, e.z, (T.head.x - e.x) / T2, (ty - fy) / T2 + 0.5 * 9.8 * T2, (T.head.z - e.z) / T2, { dmg: def.dmg * 0.8, src: 'Felsbrocken', life: 4 }); });
+      this.setWind(e, 0.8, () => { const T2 = 1.15, sx = e.x + Math.sin(e.rot) * 1.1, sz = e.z + Math.cos(e.rot) * 1.1, fy = e.y + 2.9, ty = this.H(T.head.x, T.head.z) + 0.2; this.shoot('fels', sx, fy, sz, (T.head.x - sx) / T2, (ty - fy) / T2 + 0.5 * 9.8 * T2, (T.head.z - sz) / T2, { dmg: def.dmg * 0.8, src: 'Felsbrocken', life: 4 }); });
     } else if (d > 2.2) this.move(e, ux, uz, sp * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0);
   }
 

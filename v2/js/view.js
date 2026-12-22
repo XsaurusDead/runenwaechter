@@ -5,7 +5,7 @@ import { RuneBridge } from './rune-bridge.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { hatMH } from './morgenhain.js';
 import { PROJ_STYLE, spellFx, boomFx } from './spellfx.js';
-import { spawnCreature, instantiate, lib } from './assets.js';
+import { spawnCreature, instantiate, lib, creatures } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { RARITY, ELEMENT, SPELLS } from './spells.js';
@@ -15,17 +15,27 @@ import { hinten, takt, knochenVon } from './scenegraph.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
 function glow(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity })); s.scale.setScalar(size); return s; }
-const WHITE = new THREE.Color(1, 1, 1);
 const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 
+// Waldriese: beim Wurf liegt der Felsbrocken zwischen seinen Händen, bis der Host ihn als Geschoss losschickt
+const FELS = 1.4, HAND = [['Elbow-1', new THREE.Vector3(-0.25, -1.35, 0.36)], ['Elbow1', new THREE.Vector3(0.24, -1.33, 0.38)]];
+function felsInHand(view, v) {
+  const t = v.st === 2 && v.atk === 2 && v.cur === v.actions.Attack_Wurf ? v.cur.time : -1, an = t > 0.3 && hatMH('Felsbrocken');
+  if (v.fels) v.fels.visible = an; if (!an) return;
+  if (!v.fels) { v.fels = instantiate('MH_Felsbrocken'); v.root.add(v.fels); v.haende = HAND.map(([n, p]) => [v.model.getObjectByName(n), p]); }
+  const [a, b] = v.haende.map(([o, p]) => o.localToWorld(p.clone())); v.root.updateWorldMatrix(true, false);
+  v.fels.position.copy(v.root.worldToLocal(a.lerp(b, 0.5))); v.fels.scale.setScalar(Math.min(1, (t - 0.3) / 0.12) * FELS); v.fels.rotation.set(t * 2, 0.6, 0);
+}
 // Größe und Animationen je Kreatur. clips: idle, walk, run, attack, death
+// ausklang: Angriffsclip nach dem Treffer zu Ende spielen; tempo: Clip-Tempo je Angriff (sonst 1.2), so gewählt, dass der Hieb im Clip auf den Schaden im sim fällt;
+// dis0: Beginn des Auflösens beim Tod, aufprall: Zeitpunkt, zu dem der Körper in der Sterbebewegung aufschlägt (Staub), fall: siehe updateDeath
 const LOOK = {
   wolf: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.3, runSpeed: 1.7 },
-  spider: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.0, runSpeed: 1.6 },
-  wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.6 },
-  snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.55 },
-  rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.25, runSpeed: 1.5 },
-  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei'], bar: 0, bossBar: 4.3 },
+  spider: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 0.95, runSpeed: 1.6, ausklang: true, dis0: 1.15, aufprall: 0.74 },
+  wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.6, ausklang: true, dis0: 1.15, fall: [0.1, 0.75], aufprall: 0.86 },
+  snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.35, ausklang: true, dis0: 1.15, aufprall: 0.72 },
+  rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.05, runSpeed: 1.5, ausklang: true, tempo: { Attack: 1.49, Attack2: 1.49 }, dis0: 1.15, aufprall: 0.72 },
+  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei'], bar: 0, bossBar: 4.3, hitPause: 2.5, ausklang: true, tempo: { Attack: 1.37 }, dis0: 2.7, aufprall: 2.2, tick: felsInHand },
   deer: { s: 0.34, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 1.6 },
   stag: { s: 0.44, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 2.0 },
   fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.7 },
@@ -45,12 +55,12 @@ function trapGeo() { if (TRAP) return TRAP; TRAP = mergeGeometries([new THREE.Ri
 export function dissolvable(m, geo) {
   if (!geo.boundingBox) geo.computeBoundingBox();
   const bb = geo.boundingBox, h = Math.max(1e-4, bb.max.y - bb.min.y);
-  const u = m.userData.dis = { uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) } };
+  const u = m.userData.dis = { uTon: { value: new THREE.Color(0) }, uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDisP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uDis; uniform vec3 uDisCol; uniform vec3 uDisBox; varying vec3 vDisP;
+      uniform float uDis; uniform vec3 uTon; uniform vec3 uDisCol; uniform vec3 uDisBox; varying vec3 vDisP;
       float disH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float disN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(disH(i), disH(i + vec3(1,0,0)), f.x), mix(disH(i + vec3(0,1,0)), disH(i + vec3(1,1,0)), f.x), f.y),
@@ -58,6 +68,7 @@ export function dissolvable(m, geo) {
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float disE = 1.0;
       if (uDis > 0.0) { disE = disN(vDisP * uDisBox.z) * 0.55 + clamp((vDisP.y - uDisBox.x) / uDisBox.y, 0.0, 1.0) * 0.45 - uDis * 1.08; if (disE < 0.0) discard; }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uTon;')   // Aufblitzen und Frost liegen über dem ganzen Körper, nicht nur auf den Leuchtstellen der Textur
       .replace('#include <dithering_fragment>', `if (uDis > 0.0 && disE < 0.09) gl_FragColor.rgb = mix(gl_FragColor.rgb, uDisCol * 1.6 + 0.25, 1.0 - disE / 0.09);
       #include <dithering_fragment>`);
   };
@@ -191,10 +202,11 @@ export class View {
   // Bosse brauchen länger und beben dabei. Tiere mit eigener Sterbebewegung spielen erst diese ab.
   startDeath(v) {
     const B = !!v.def.boss, clip = !!v.actions[v.look.death];
-    v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: B ? 1.5 : clip ? 0.9 : 0.36, dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
+    v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: clip && v.look.dis0 || (B ? 1.5 : clip ? 0.9 : 0.36), dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
       col: new THREE.Color(ELEMENT[v.killEl]?.color ?? 0xffd080) };
     if (v.bar) v.bar.visible = false; if (v.bossBar) v.bossBar.visible = false; if (v.marker) v.marker.visible = false;
-    for (const m of v.mats) { m.emissive.setRGB(0.6, 0.6, 0.6); if (m.userData.dis) m.userData.dis.uDisCol.value.copy(v.die.col); }
+    for (const m of v.mats) if (m.userData.dis) { m.userData.dis.uTon.value.setScalar(0.3); m.userData.dis.uDisCol.value.copy(v.die.col); }
+    if (v.fels) v.fels.visible = false;
     if (clip) this.play(v, v.look.death, 0.1, true);
     const c = v.root.position.clone(); c.y += v.h * 0.5 + v.die.y0;
     this.ctx.fx.emit(c, B ? 70 : 22, v.die.col.getHex(), { speed: B ? 5 : 3, life: 0.5, drag: 3 });
@@ -205,12 +217,12 @@ export class View {
     const d = v.die, fx = this.ctx.fx, ease = (x) => x * x * (3 - 2 * x); d.t += dt;
     // Wer im Flug stirbt, stürzt zu Boden
     // (look.fall = [Beginn, Dauer], passend zur eigenen Sterbebewegung)
-    if (d.boss) { const gy = this.L.heightAt(v.root.position.x, v.root.position.z), [t0, T] = v.look.fall || [0.25, 1]; d.fy ??= v.root.position.y; if (d.fy > gy + 0.05) { const k = Math.max(0, Math.min(1, (d.t - t0) / T)); v.root.position.y = d.fy + (gy - d.fy) * k * k; } }
+    if (d.boss || v.look.fall) { const gy = this.L.heightAt(v.root.position.x, v.root.position.z), [t0, T] = v.look.fall || [0.25, 1]; d.fy ??= v.root.position.y; if (d.fy > gy + 0.05) { const k = Math.max(0, Math.min(1, (d.t - t0) / T)); v.root.position.y = d.fy + (gy - d.fy) * k * k; } }
     const total = d.dis0 + d.dis;
     // Bewegung läuft aus (eigene Sterbebewegung läuft normal weiter)
     v.mixer.update(d.clip ? dt : dt * Math.max(0, 1 - d.t / d.hit));
     // Treffer: Aufblitzen klingt ab
-    const fl = Math.max(0, 1 - d.t / (d.hit * 1.6)); for (const m of v.mats) m.emissive.copy(m.userData.base).lerp(WHITE, fl * 0.6);
+    const fl = Math.max(0, 1 - d.t / (d.hit * 1.6)); for (const m of v.mats) m.userData.dis?.uTon.value.setScalar(fl * 0.3);
     if (!d.clip) {
       // Ruck nach hinten, dann Zusammenbruch: Aufrechte kippen nach hinten, Vierbeiner und Krabbler auf die Seite, Schwebende fallen
       const f = Math.min(1, d.t / d.fall), e = f * f, back = Math.min(1, d.t / d.hit);
@@ -219,7 +231,10 @@ export class View {
       v.model.position.z = -0.3 * v.look.s * ease(back);
       v.model.position.y = d.y0 * (1 - e) + (v.tall ? 0 : Math.sin(e * Math.PI * 0.5) * v.h * 0.12) + (d.boss && f < 1 ? Math.sin(d.t * 38) * 0.03 * (1 - f) : 0);
       v.model.scale.y = v.look.s * (1 - 0.1 * e);
-      // Aufschlag: Staub
+    }
+    // Aufschlag: Staub (bei eigener Sterbebewegung zur Zeit look.aufprall)
+    if (!d.clip || v.look.aufprall) {
+      const f = Math.min(1, d.t / (d.clip ? v.look.aufprall : d.fall));
       if (!d.puff && f >= 1) { d.puff = true; const p = v.root.position.clone(); p.y += 0.15; fx.emit(p, d.boss ? 60 : 14, 0xb8a890, { speed: d.boss ? 4 : 1.8, life: 0.7, gravity: 1.5, spread: 1 }); if (d.boss) { this.ctx.shake(0.8); sfx('explode'); } }
       // Bosse: mehrere Entladungen, während sie fallen
       if (d.boss && d.t > d.burst && d.t < d.dis0 + 0.6) { d.burst = d.t + 0.28; const p = v.root.position.clone(); p.x += (Math.random() - 0.5) * v.def.radius * 2; p.z += (Math.random() - 0.5) * v.def.radius * 2; p.y += Math.random() * v.h * 0.8; fx.emit(p, 26, d.col.getHex(), { speed: 4, life: 0.5, drag: 3 }); this.ctx.flash?.(p, d.col.getHex(), 0.12); }
@@ -244,6 +259,13 @@ export class View {
     a.play(); v.cur = a;
   }
 
+  // Gehen oder Laufen passend zur wirklichen Geschwindigkeit, damit die Füße nicht gleiten; rückwärts läuft der Clip rückwärts (Maße aus gang.js)
+  laufe(v, g) {
+    const tempo = v.gehT / v.look.s / (v.slow ? 0.5 : 1), rennt = !!v.actions.Lauf && tempo > g.Move * (v.cur === v.actions.Lauf ? 1.45 : 1.8);
+    this.play(v, rennt ? 'Lauf' : v.look.walk, 0.2);
+    v.cur.timeScale = Math.max(0.5, Math.min(rennt ? 2.6 : 2.2, tempo / (rennt ? g.Lauf : g.Move))) * (v.vorT < -0.35 * v.gehT ? -1 : 1);
+  }
+
   createProj(kind, x, y, z) {
     const [col, size, trail] = PROJ_LOOK[kind] || [0xffffff, 0.5, 1];
     // Zauber der Spieler: eigenes Modell, eigener Schweif und Einschlag je Geschoss (spellfx.js)
@@ -252,7 +274,7 @@ export class View {
     const st = PROJ_STYLE[kind];
     if (st) { const mesh = st.make(); mesh.userData.orient = st.orient; mesh.position.set(x, y, z); this.scene.add(mesh); return { mesh, kind, col, trail: 0, st, t: Math.random() * 3, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }
     const mesh = new THREE.Group();
-    if (kind === 'fels' && hatMH('Felsbrocken')) mesh.add(instantiate('MH_Felsbrocken'));
+    if (kind === 'fels' && hatMH('Felsbrocken')) { const f = instantiate('MH_Felsbrocken'); f.scale.setScalar(FELS); mesh.add(f); }
     else if ((kind === 'pfeil' && hatMH('Fallenpfeil')) || (kind === 'gift' && hatMH('Giftdorn'))) { mesh.add(instantiate(kind === 'pfeil' ? 'MH_Fallenpfeil' : 'MH_Giftdorn')); mesh.userData.orient = true; if (kind === 'gift') mesh.add(glow(col, size, 0.7)); }
     else if (kind === 'fels') mesh.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: 0x7a6a60, flatShading: true })));
     else if (kind === 'lanze' || kind === 'speer' || kind === 'dorn') { const k = kind === 'speer' ? 1.9 : kind === 'dorn' ? 0.55 : 1; const m = new THREE.Mesh(new THREE.ConeGeometry(0.06 * k, 0.7 * k, 5).rotateX(Math.PI / 2), basic(kind === 'dorn' ? 0x9adf6a : 0xd8f6ff)); mesh.add(m); mesh.userData.orient = true; mesh.add(glow(col, size)); }
@@ -437,6 +459,7 @@ export class View {
       if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.dropEnemy(v); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
+      { const ry = v.root.rotation.y, T = Math.max(dt, 1e-3), dx = (v.root.position.x - (v.lx ?? v.root.position.x)) / T, dz = (v.root.position.z - (v.lz ?? v.root.position.z)) / T, g = Math.min(1, dt * 9); v.lx = v.root.position.x; v.lz = v.root.position.z; v.gehT = (v.gehT || 0) + (Math.hypot(dx, dz) - (v.gehT || 0)) * g; v.vorT = (v.vorT || 0) + (dx * Math.sin(ry) + dz * Math.cos(ry) - (v.vorT || 0)) * g; }   // wirkliches Tempo und Anteil nach vorn (für laufe)
       const L = v.look, px = v.root.position.x, pz = v.root.position.z, off = Math.hypot(px - camPos.x, pz - camPos.z), dying = v.dead || v.st === 5;
       v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14));
       if (!v.root.visible && !dying && !L.fx) continue;
@@ -449,13 +472,15 @@ export class View {
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
       else if (v.st === 2 || v.st === 3) {
         // look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
-        if (v.lastSt !== 2) { v.lastSt = 2; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, 1.2); v.swung = v.st === 3; }
+        if (v.lastSt !== 2) { v.lastSt = 2; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2); v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
         else if (v.st === 3 && !v.swung) { v.swung = true; if (L.windClip && !L.attacks) this.play(v, L.attack, 0.08, true, 1.2); }
       }
       else {
         v.lastSt = v.st;
         if (v.holdT > 0) v.holdT -= dt;   // eine Ebene spielt gerade eine eigene Bewegung (z. B. Heulen)
         else if (v.hitT > 0) { v.hitT -= dt; if (v.hitT > 0.28) v.hitClip = L.hitAlt && Math.random() < L.hitAlt[1] ? L.hitAlt[0] : L.hit; this.play(v, v.hitClip || L.hit, 0.08); }
+        else if (v.st === 4 && v.hieb && v.cur === v.hieb && v.hieb.time < v.hieb.getClip().duration - 0.05) { /* look.ausklang: der Hieb schwingt nach dem Treffer zu Ende */ }
+        else if (v.mv && A === L && creatures[v.key]?.gang) this.laufe(v, creatures[v.key].gang);
         else if (v.mv) this.play(v, v.run ? A.run : A.walk, 0.2, false, v.run ? (L.runSpeed || 1) : 1);
         else if (A !== L) this.play(v, A.idle, 0.3);
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.idle, 0.25); }
@@ -467,7 +492,7 @@ export class View {
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
-      if (want !== v.tint) { v.tint = want; for (const m of v.mats) { if (want === 2) m.emissive.setRGB(0.85, 0.85, 0.85); else if (want === 1) m.emissive.setRGB(0.1, 0.3, 0.6); else m.emissive.copy(m.userData.base); } }
+      if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) c?.setScalar(v.bossBar ? 0.16 : 0.34); else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
       if (v.bar) { v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       if (v.key === 'wasp' && Math.random() < dt * 4) sfx('buzz');
