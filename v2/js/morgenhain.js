@@ -48,8 +48,34 @@ export async function ladeMorgenhain(loadKit, leicht) {
   hakenlaternen(); laibung();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }
+// Rinde legt ihren Texturstreifen gefaltet (hin und her) um den Stamm. Bei wenigen Ecken je Ring fielen Faltkanten zwischen zwei Ecken: beide hatten
+// dieselbe Texturzeile, dazwischen verlief die Rinde zu waagerechten Schlieren. Hier bekommt jeder Ring gleich breite Bahnen, die an den Ecken falten.
+const BAHNEN = [[0.2514, 0.3736, 0.3], [0.3756, 0.4212, 0.12]];   // Textur-Lage von … bis, Breite in Metern: Borke, Birke
+function rinde(geo) {
+  const A = geo.attributes.uv, I = geo.index?.array; if (!A || !I) return; const P = werte(geo.attributes.position), U = Float32Array.from(werte(A)), n = P.length / 3, par = Array.from({ length: n }, (_, i) => i), wurzel = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  for (let t = 0; t < I.length; t += 3) { const a = wurzel(I[t]); par[wurzel(I[t + 1])] = a; par[wurzel(I[t + 2])] = a; }
+  const teile = new Map(); for (let v = 0; v < n; v++) { const r = wurzel(v); if (!teile.has(r)) teile.set(r, new Map()); const k = Math.round(U[v * 2] * 2000), T = teile.get(r); if (!T.has(k)) T.set(k, []); T.get(k).push(v); }
+  let neu = false; const p = (v, z) => z.fromArray(P, v * 3), q = V(), e1 = V(), e2 = V();
+  for (const T of teile.values()) {
+    const R = [...T].sort((a, b) => a[0] - b[0]).map(([, l]) => { const c = V(), orte = []; for (const v of l) if (!orte.some(o => o.distanceToSquared(p(v, q)) < 1e-6)) orte.push(p(v, V())); for (const o of orte) c.addScaledVector(o, 1 / orte.length); return { l, c, zahl: orte.length }; }).filter(r => r.zahl > 2);
+    if (R.length < 2) continue; const bahn = BAHNEN.find(b => U[R[0].l[0] * 2 + 1] > b[0] - 0.001 && U[R[0].l[0] * 2 + 1] < b[1] + 0.001), zahl = R.map(r => r.zahl).sort((a, b) => a - b)[R.length >> 1]; if (!bahn) continue;
+    const [lo, hi, breit] = bahn, W = Math.PI * 2 / zahl; let start = null, gut = true, weite = 0; const setz = [];
+    R.forEach((r, i) => {
+      const achse = V().subVectors(R[Math.min(R.length - 1, i + 1)].c, R[Math.max(0, i - 1)].c).normalize(); if (!start) { start = V(); let v0 = r.l[0]; for (const v of r.l) if (U[v * 2 + 1] < U[v0 * 2 + 1]) v0 = v; start.subVectors(p(v0, q), r.c); }
+      e1.copy(start).addScaledVector(achse, -start.dot(achse)).normalize(); e2.crossVectors(achse, e1); const w = r.l.map(v => { p(v, q).sub(r.c); return Math.atan2(q.dot(e2), q.dot(e1)); });
+      let s = 0, c = 0; for (const x of w) { s += Math.sin(x * zahl); c += Math.cos(x * zahl); } const ph = Math.atan2(s, c) / zahl; if (Math.hypot(s, c) / w.length < 0.7) gut = false;   // kein gleichmäßiger Ring
+      r.l.forEach((v, j) => { setz.push([v, ((Math.round((w[j] - ph) / W) % zahl) + zahl) % zahl]); }); start.copy(e1).applyAxisAngle(achse, ph); weite += p(r.l[0], q).distanceTo(r.c) / R.length;
+    });
+    if (!gut) continue; const lage01 = [], um = Math.PI * weite;   // Texturzeile je Ecke im Ring, 0 … 1
+    if (zahl % 2) { const auf = (zahl - 1) / 2, ab = zahl - auf, eine = Math.abs(um - breit) < Math.abs(W * weite - breit); for (let k = 0; k < zahl; k++) lage01.push(eine ? (k <= auf ? k / auf : 1 - (k - auf) / ab) : k === zahl - 1 ? 0.5 : k % 2); }   // ungerade: die letzte Bahn schließt mit halber Breite
+    else { let m = 1; for (let k = 2; k <= zahl / 2; k++) if (zahl % k === 0 && (zahl / k) % 2 === 0 && Math.abs(k * W * weite - breit) < Math.abs(m * W * weite - breit)) m = k; for (let k = 0; k < zahl; k++) { const f = k / m % 2; lage01.push(f > 1 ? 2 - f : f); } }
+    for (const [v, k] of setz) U[v * 2 + 1] = lo + (hi - lo) * lage01[k]; neu = true;
+  }
+  if (neu) geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+}
 export function tauscheMorgenhain() {
   if (!tauscheHD('MH', (kurz) => lib['RW_' + kurz] ? 'RW_' + kurz : kurz)) return;
+  const rinden = new Set(); for (const [n, e] of Object.entries(lib)) if (n.startsWith('MH_') && !e.rinde) { e.rinde = true; for (const p of e.parts) if (p.mat.name === 'MH_Rinde') rinden.add(p.geo); } for (const g of rinden) rinde(g);
   for (const p of lib.MH_Trank?.parts || []) if (/Inhalt/.test(p.mat.name) && !p.bereit) { p.bereit = true; inhalt(p); }
   // Möbel in Häusern und Türmen: dieselben Stücke wie im Magierschloss
   for (const n of ['BedTwin1', 'NightstandShelf', 'Cabinet', 'Stool', 'TableLarge', 'Chair_1', 'BookStand', 'Barrel', 'CrateWooden', 'Cauldron', 'CageSmall', 'CandleStick', 'ColumnRound', 'ArchGothic', 'Banner_1', 'Banner_2', 'BookStack_1', 'Mug', 'Bottle_1']) if (lib['MO_' + n]) ersetze(n, lib['MO_' + n]);
