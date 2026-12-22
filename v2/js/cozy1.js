@@ -115,7 +115,8 @@ export function prepareCozy1(L, H, r) {
     // Wäscheleine an der Seite (höchstens zwei im Dorf)
     if (C.wash && washN < 2 && r() < 0.6) {
       const sd = r() < 0.5 ? -1 : 1, lx = sd * (h.w / 2 + 2.8), [ax, az] = h.toW(lx, -2.1), [bx, bz] = h.toW(lx, 2.1), [mx, mz] = h.toW(lx, 0);
-      if (!busy(ax, az, 1.2) && !busy(bx, bz, 1.2) && !busy(mx, mz, 1.2) && L.pathDist(mx, mz) > 2.2 && Math.hypot(mx, mz) < L.R - 6) {
+      if (!busy(ax, az, 1.2) && !busy(bx, bz, 1.2) && !busy(mx, mz, 1.2) && L.pathDist(mx, mz) > 2.2 && Math.hypot(mx, mz) < L.R - 6
+        && !L.bushes?.some(b => segD(b.x, b.z, [ax, az, bx, bz]) < 0.3 + (lib[b.n]?.box.max.x || 1.4) * (b.s || 1))) {   // keine Wäsche im Busch
         out.lines.push({ ax, az, bx, bz }); washN++;
         if (addCol) { L.col.addCircle(ax, az, 0.16, 'pfosten'); L.col.addCircle(bx, bz, 0.16, 'pfosten'); }
       }

@@ -174,6 +174,8 @@ export function makeLayout1(seed = 1337) {
   L.heightAt = (x, z) => {
     let h = raw(x, z);
     for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 7) h += (p.h - h) * smooth(p.r + 7, p.r, d); }
+    // Unter Häusern und Türmen gilt allein deren Höhe: die Ausläufer der Nachbarplätze hoben sonst den Boden bis zu 60 cm in die Stube
+    for (const p of pads) if (p.fest) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 4.6) h += (p.h - h) * smooth(p.r + 4.6, p.r + 1, d); }
     const dp = Math.hypot(x - L.pond.x, z - L.pond.z);
     if (dp < L.pond.r + 4) h -= 1.5 * smooth(L.pond.r + 4, L.pond.r - 2, dp);
     const d = Math.hypot(x, z);
@@ -193,7 +195,7 @@ export function makeLayout1(seed = 1337) {
   for (const s of houseSpecs) {
     const rot = face(s.x, s.z, s.to[0], s.to[1]);
     const hp = housePieces(s.type, r);
-    const p = pad(s.x, s.z, Math.max(hp.w, hp.l) / 2 + 1.2);
+    const p = pad(s.x, s.z, Math.max(hp.w, hp.l) / 2 + 1.2); p.fest = true;
     const cos = Math.cos(rot), sin = Math.sin(rot);
     const toW = (lx, lz) => [s.x + lx * cos + lz * sin, s.z - lx * sin + lz * cos];
     for (const [ax, az, bx, bz] of hp.segs) { const [wx, wz] = toW(ax, az), [vx, vz] = toW(bx, bz); L.col.addSeg(wx, wz, vx, vz, 0.2, 'wall'); }
@@ -205,7 +207,7 @@ export function makeLayout1(seed = 1337) {
     L.col.addCircle(cx, cz, 0.45, 'chest');
   }
   pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); pad(L.camp.x, L.camp.z, L.camp.r + 1); pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
-  for (const T of L.towers) T.y = pad(T.x, T.z, 5).h; for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
+  for (const T of L.towers) { const p = pad(T.x, T.z, 4); p.fest = true; T.y = p.h; } for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
 
   // ab hier stehen alle ebenen Plätze fest: Höhen ab jetzt genau auf dem sichtbaren Geländenetz (300 m, 2-m-Raster, siehe world1.js)
   L.heightAt = gridHeights(L.heightAt, 300, 150);
