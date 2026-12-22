@@ -103,6 +103,10 @@ function towerShell(levels, door = true) {
   return { pieces, segs };
 }
 
+// Liegt der Punkt in einem Haus oder Wachturm (rand = Abstand zur Wand außen)?
+export const imHaus = (L, x, z, rand = 0) => L.houses.some(h => innen(h, x, z, h.w / 2 + rand, h.l / 2 + rand)) || L.towers.some(t => innen(t, x, z, 2.1 + rand, 2.1 + rand));
+const innen = (o, x, z, a, b) => { const c = Math.cos(o.rot), s = Math.sin(o.rot), dx = x - o.x, dz = z - o.z; return Math.abs(dx * c - dz * s) < a && Math.abs(dx * s + dz * c) < b; };
+
 export function makeLayout1(seed = 1337) {
   const r = makeRng(seed);
   const V0 = pickVariant(1, seed), L = { key: 'wiese', offen: true, name: 'Offenes Grasland', R: R1, seed, level: 1, variant: V0.id, variantName: V0.name };   // Stimmung aus dem Seed: Tag, Nacht, Herbst, Gewitter
@@ -219,6 +223,7 @@ export function makeLayout1(seed = 1337) {
   const LONG = { PropWagon: [0.75, 0.8, 'z', -1.95], Bench: [1.1, 0.3, 'x', 0], StallEmpty: [0.55, 0.45, 'x', 0], StallCartEmpty: [1.0, 0.5, 'x', -0.6], StatueStag: [0.5, 0.55, 'x', 0], RW_Well: [0.6, 1.0, 'x', 0], BarrelHolder: [0.35, 0.38, 'x', 0], WeaponStand: [0.3, 0.5, 'x', 0], Whetstone: [0.15, 0.45, 'x', 0], Cart: [0.35, 1.0, 'x', 0.3] };
   const taken = new Footprints(FOOT1); L.taken = taken;
   for (const h of L.houses) taken.add(taken.rect(h.x, h.z, h.w / 2, h.l / 2, h.rot), 'haus');   // auch das Innere der Häuser ist belegt (dort stehen die Möbel)
+  for (const T of L.towers) taken.add(taken.rect(T.x, T.z, 2.15, 2.15, T.rot), 'haus');
   const hold = (n, x, z, s = 1) => taken.add(taken.of(n, x, z, 0, s), 'frei');   // Platz vorab freihalten
   // on = Baustein, auf dem dieser steht (Höhe und Lage richten sich nach ihm). Gibt den Eintrag zurück, null = kein Platz gefunden.
   const S = (n, x, z, rot = 0, s = 1, dy = 0, col = 0, on = null) => {

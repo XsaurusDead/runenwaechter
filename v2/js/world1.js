@@ -7,7 +7,7 @@ import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
 import { sfx } from './audio.js';
-import { FLOOR2 } from './layout1.js';
+import { FLOOR2, imHaus } from './layout1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
 import { GLOW } from './fx.js';
@@ -83,6 +83,9 @@ export function buildWorld1(source, scene, Q = 1) {
   const prep = prepareMood1(L, H, makeRng(L.seed ^ 0x5157)), MD = prep.M, PAL = MD.pal;
   // Gemütliches: Bänke und Blumen an den Häusern, Wäscheleinen, Fenster als Lichtquellen
   const cozyPrep = prepareCozy1(L, H, makeRng(L.seed ^ 0xc02e));
+  // Nichts wächst in der Stube: Pilze, Weizen, Büsche und Wegsteine, die in ein Haus oder einen Turm ragen, fallen weg (Breite des Modells zählt mit)
+  for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, k === 'flowers' || k === 'stones' || !B ? 0.25 : 0.2 + (B.max.x - B.min.x + B.max.z - B.min.z) * 0.15 * (q.s || 1)); });
+  prep.src = prep.src.filter(q => !q.cold || !imHaus(L, q.x, q.z, 0.5));   // auch der Schein der Leuchtpilze
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });
   FOLIAGE.value = MD.fol;
