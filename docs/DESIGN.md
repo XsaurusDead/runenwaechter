@@ -960,6 +960,13 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
 - **Punktlichter:** `threefix.js` ergänzt den Shader um eine Abfrage: Lichter, die aus oder weiter weg als ihre Reichweite sind, werden je
   Bildpunkt übersprungen. Neue Punktlichter brauchen darum eine Reichweite (`distance` > 0).
 
+- **Schloss (`mondschloss.js`, `hub.js`):** Zwei Dinge halten das Schloss auf der Quest im Rahmen. `verdeckt()` lässt Laden und Zimmer weg,
+  solange man sie nicht durch den Türbogen sieht (und umgekehrt); wer etwas Neues in die Flügel stellt, legt es in die Bereiche `s` oder
+  `r`, Bewegtes prüft `zeigen()`. Die Fernstufen (`userData.fern`) zeichnen Zellen ab 6,5 m und ab 11 m mit weniger Dreiecken auf
+  denselben Ecken. Gemessen je Auge (Quest-Fassung, 96° Blickfeld): 81.000 bis 245.000 Dreiecke, quer über die Empore 263.000.
+- **Bewegtes im Schloss:** Das Portal im Süden öffnet sich, wenn jemand davor steht, und leuchtet in der Farbe der gewählten Ebene. Die
+  Rollleitern gleiten ab und zu am Regal entlang, ihre Kollision fährt mit. Der Händler winkt, wenn jemand den Laden betritt.
+
 ## Technik: Veröffentlichen und Fassungen
 
 **Vor jedem Commit, der Skripte, Modelle oder `index.html` ändert: `node tools/fassung.mjs`** (nachsehen: `--pruefen`).

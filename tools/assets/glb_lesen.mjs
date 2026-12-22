@@ -1,0 +1,26 @@
+// Gemeinsames Lesen von GLB-Dateien (auch EXT_meshopt_compression) für kit_schonend.mjs und fernstufen.mjs.
+// MESHOPT=<node_modules/meshoptimizer> zeigt auf das Paket meshoptimizer@0.22.0 (außerhalb des Projekts installieren).
+import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+const dir = process.env.MESHOPT || 'node_modules/meshoptimizer', load = (n) => import(pathToFileURL(path.resolve(dir, n)).href);
+export const { MeshoptSimplifier: S } = await load('meshopt_simplifier.module.js'); const { MeshoptDecoder: D } = await load('meshopt_decoder.module.js');
+await S.ready; await D.ready; S.useExperimentalFeatures = true;
+const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, VOLL = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+
+export function lies(datei) {
+  const b = fs.readFileSync(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), BIN = b.subarray(28 + n);
+  const V = (J.bufferViews || []).map(v => {
+    const e = v.extensions?.EXT_meshopt_compression, q = e || v, roh = new Uint8Array(BIN.subarray(q.byteOffset || 0, (q.byteOffset || 0) + q.byteLength)); if (!e) return { u: roh, s: v.byteStride };
+    const u = new Uint8Array(e.count * e.byteStride); D.decodeGltfBuffer(u, e.count, e.byteStride, roh, e.mode, e.filter); return { u, s: e.byteStride };
+  });
+  const les = (i) => { const a = J.accessors[i], v = V[a.bufferView], T = CT[a.componentType], c = NC[a.type], w = c * T.BYTES_PER_ELEMENT, s = a.type === 'SCALAR' ? w : v.s || w, A = new T(a.count * c); for (let k = 0; k < a.count; k++) { const o = (a.byteOffset || 0) + k * s; A.set(new T(v.u.buffer.slice(o, o + w)), k * c); } return { A, c, a }; };
+  const komma = ({ A, a }) => a.normalized ? Float32Array.from(A, x => x / VOLL[a.componentType]) : Float32Array.from(A);
+  return { J, les, komma };
+}
+
+// Ein Netzteil für den Vereinfacher: Lage (auf 0,2 mm gerundet, damit Texturnähte nicht aufreißen), Normalen und Textur-Lage als Gewichte
+export function netzteil({ les, komma }, p) {
+  const I = Uint32Array.from(les(p.indices).A), P = komma(les(p.attributes.POSITION)), n = P.length / 3, N = p.attributes.NORMAL !== undefined ? komma(les(p.attributes.NORMAL)) : new Float32Array(n * 3), nc = N.length / n, U = p.attributes.TEXCOORD_0 !== undefined ? komma(les(p.attributes.TEXCOORD_0)) : new Float32Array(n * 2), W = new Float32Array(n * 5);
+  for (let v = 0; v < n; v++) { for (let e = 0; e < 3; e++) W[v * 5 + e] = N[v * nc + e]; W[v * 5 + 3] = U[v * 2]; W[v * 5 + 4] = U[v * 2 + 1]; }
+  return { I, P, Q: P.map(x => Math.round(x * 5000) / 5000), W, n };
+}
+export const vereinfache = ({ I, Q, W }, ziel, fehler, gn, gu) => S.simplifyWithAttributes(I, Q, 3, W, 5, [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, ['ErrorAbsolute', 'Prune'])[0];

@@ -10,7 +10,7 @@ export const RFT = { value: 0 };   // laufende Zeit (setzt die Welt jedes Bild)
 const MOV = {"RF_Brunnen_Teil0":[0,0,1,0,0,0,0.12,0.25,0.88,1.12,1.0,0.0625,0],"RF_Eisader_Teil0":[0,0,1,0,0,0,0,0,0.98,1.02,1.0,0.0625,0],"RF_Eisangel_Teil0":[0,0.0,0.0,1.0,0.0524,0.5,0,0,1,1,1,0,0],"RF_Eisblume_Teil0":[0.7854,0.0,1.0,0.0,0,0,0,0,0.88,1.12,1.0,0.0625,0],"RF_Eisscholle_Teil0":[0,0.826,-0.002,0.563,0.0636,0.25,0.05,0.1875,1,1,1,0,0],"RF_Eisspiegel_Teil0":[0,0,1,0,0,0,0,0,1,1,1,0,0.6],"RF_Eiszapfen_Teil0":[0,0,1,0,0,0,0.5042,0.5,0.294,1.0,1.0,0.5,0],"RF_Frostaltar_Teil0":[0.7854,0.0,1.0,0.0,0,0,0.12,0.25,1,1,1,0,0],"RF_Frostfackel_Teil0":[0,0,1,0,0,0,0,0,0.876,1.124,1.667,0.75,0],"RF_Frostfackel_Teil1":[0,0,1,0,0,0,0,0,0.891,1.149,1.667,1.5,0],"RF_Frostrad_Teil0":[0.5236,0.0,0.0,1.0,0,0,0,0,1,1,1,0,0],"RF_Geysir_Teil0":[0,0,1,0,0,0,0,0,0.019,1.05,0.951,0.125,0],"RF_Glocke_Teil0":[0,0.0,0.0,1.0,0.1547,0.25,0,0,1,1,1,0,0],"RF_Herzkristall_Teil0":[0.7854,0.0,1.0,0.0,0,0,0,0,1.0,1.06,1.0,0.5,0],"RF_Herzkristall_Teil1":[0.7854,0.0,-1.0,0.0,0,0,0,0,1,1,1,0,0],"RF_Hoehle_Teil0":[0,0,1,0,0,0,0,0,0.94,1.06,1.0,0.5,0],"RF_Kandelaber_Teil0":[0,0,1,0,0,0,0,0,0.857,1.143,1.111,0.8333,0],"RF_Kandelaber_Teil1":[0,0,1,0,0,0,0,0,0.876,1.124,1.111,0.8333,0],"RF_Kandelaber_Teil2":[0,0,1,0,0,0,0,0,0.874,1.126,1.111,0.8333,0],"RF_Kandelaber_Teil3":[0,0,1,0,0,0,0,0,0.861,1.139,1.111,0.8333,0],"RF_Kandelaber_Teil4":[0,0,1,0,0,0,0,0,0.877,1.123,1.111,0.8333,0],"RF_Kerzen_Teil0":[0,0,1,0,0,0,0,0,0.792,1.208,1.667,1.75,0],"RF_Kerzen_Teil1":[0,0,1,0,0,0,0,0,0.801,1.216,1.667,1.75,0],"RF_Kerzen_Teil2":[0,0,1,0,0,0,0,0,0.761,1.212,1.667,1.75,0],"RF_Kerzen_Teil3":[0,0,1,0,0,0,0,0,0.777,1.204,1.667,1.75,0],"RF_Kette_Teil0":[0,0.201,0.004,0.98,0.1312,0.3333,0,0,1,1,1,0,0],"RF_Kochtopf_Teil0":[0,0,1,0,0,0,0.425,0.3333,0.05,1.65,1.0,0.3333,0.08],"RF_Kochtopf_Teil1":[0,0,1,0,0,0,0.425,0.3333,0.05,1.65,1.0,0.3333,0.08],"RF_Kochtopf_Teil2":[0,0,1,0,0,0,0.425,0.3333,0.05,1.65,1.0,0.3333,0.08],"RF_KristallGross_Teil0":[0,0,1,0,0,0,0,0,0.96,1.04,1.0,0.5,0],"RF_KristallMittel_Teil0":[0,0,1,0,0,0,0,0,0.95,1.05,1.0,0.5,0],"RF_Kronleuchter_Teil0":[0,0.0,1.0,0.0,0.1047,0.05,0,0,1,1,1,0,0],"RF_Lagerfeuer_Teil0":[1.5708,0.0,1.0,0.0,0,0,0,0,0.817,1.183,1.176,1.25,0],"RF_Lagerfeuer_Teil1":[1.5708,0.0,-1.0,0.0,0,0,0,0,0.839,1.176,1.176,1.25,0],"RF_Lagerfeuer_Teil2":[1.5708,0.0,1.0,0.0,0,0,0,0,0.802,1.172,1.176,1.5,0],"RF_Lagerfeuer_Teil3":[0,0,1,0,0,0,0.6417,0.5,0.083,1.0,1.0,0.5,0.1],"RF_Lagerfeuer_Teil4":[0,0,1,0,0,0,0.7,0.5,0.0,1.0,1.0,0.5,0.1],"RF_Lagerfeuer_Teil5":[0,0,1,0,0,0,0.6417,0.5,0.083,1.0,1.0,0.5,0.1],"RF_Laterne_Teil0":[0,0.59,0.011,0.808,0.2149,0.4167,0,0,1,1,1,0,0],"RF_Leuchtpilze_Teil0":[0,0,1,0,0,0,0,0,0.97,1.03,1.0,0.5,0],"RF_Portal_Teil0":[2.0944,0.0,0.0,-1.0,0,0,0,0,1,1,1,0,0],"RF_Quelle_Teil0":[0,0,1,0,0,0,0.7556,0.3333,0.05,1.25,1.0,0.3333,0],"RF_Quelle_Teil1":[0,0,1,0,0,0,0.7556,0.3333,0.05,1.25,1.0,0.3333,0],"RF_Quelle_Teil2":[0,0,1,0,0,0,0.7556,0.3333,0.05,1.25,1.0,0.3333,0],"RF_Riesenschaedel_Teil0":[0,0,1,0,0,0,0,0,0.75,1.25,1.0,0.25,0],"RF_Rosette_Teil0":[0.7854,0.0,0.0,1.0,0,0,0,0,1,1,1,0,0],"RF_Runenkreis_Teil0":[0.5236,0.0,1.0,0.0,0,0,0,0,1,1,1,0,0],"RF_Runenkreis_Teil1":[1.0472,0.0,-1.0,0.0,0,0,0,0,1,1,1,0,0],"RF_Runenstein_Teil0":[0,0,1,0,0,0,0,0,0.94,1.06,1.0,0.5,0],"RF_Schatzhaufen_Teil0":[0,0,1,0,0,0,0,0,0.96,1.04,1.0,0.5,0],"RF_Schluessel_Teil0":[1.0472,0.0,1.0,0.0,0,0,0.0591,0.0833,1,1,1,0,0],"RF_Schwebekristall_Teil0":[0.7854,0.0,1.0,0.0,0,0,0.15,0.25,1,1,1,0,0],"RF_Schwebekristall_Teil1":[1.5708,0.0,-1.0,0.0,0,0,0,0,1,1,1,0,0],"RF_Siegel_Teil0":[0.7854,0.0,1.0,0.0,0,0,0,0,1,1,1,0,0],"RF_Siegel_Teil1":[1.5708,0.0,-1.0,0.0,0,0,0,0,1,1,1,0,0],"RF_Siegel_Teil2":[0.7854,0.0,1.0,0.0,0,0,0.12,0.25,1,1,1,0,0],"RF_Thron_Teil0":[0.7854,0.0,1.0,0.0,0,0,0.05,0.0625,1,1,1,0,0],"RF_Tor_Teil0":[0,0,1,0,0,0,0,0,0.9,1.1,1.0,0.5,0],"RF_Trank_Teil0":[0,0,1,0,0,0,0,0,0.95,1.05,1.0,0.5,0],"RF_Truhe_Teil0":[0,-1.0,0.0,0.0,0.0154,0.3333,0,0,1,1,1,0,0],"RF_Zauberbuch_Teil0":[0,0.0,0.342,0.94,1.5708,0.25,0,0,1,1,1,0,0],"RF_Zauberbuch_Teil1":[1.5708,0.0,1.0,0.0,0,0,0.05,0.5,1,1,1,0,0],"RF_Zelt_Teil0":[0,0.0,1.0,0.0,0.1745,0.4167,0,0,1,1,1,0,0]};
 
 // Art -> Nummer im Shader
-const KIND = { starr: 1, flackern: 2, wind: 3, fahne: 4, dampf: 5, funken: 5, fontaene: 6, tropfen: 7, schimmern: 8, blaettern: 9 };
+const KIND = { starr: 1, flackern: 2, wind: 3, fahne: 4, dampf: 5, funken: 5, fontaene: 6, tropfen: 7, schimmern: 8, blaettern: 9, tuch: 10 };
 const kindOf = (b) => KIND[b] ?? KIND.starr;
 
 // Bewegungsdaten eines Teils: name = Knotenname (z. B. RF_Siegel_Teil1), bew = Art, piv = Drehpunkt, box = Umriss des Teils,
@@ -24,11 +24,14 @@ export function moveInfo(name, bew, piv, box, mov = null) {
     const [spin, ax, ay, az, osc, of, bob, bf, smin, smax, sy, sf, sx] = m;
     info.spin = spin; info.ax.set(ax, ay, az).normalize(); info.osc = osc; info.of = of; info.bob = bob; info.bf = bf;
     info.sa = (smax - smin) / 2; info.sf = sf; info.sy = sy; info.slide = sx;
+    if (k === KIND.tuch) { info.of = of; info.osc = sx || 0.03; info.rise = sy || 1; info.sy = 1; info.sa = 0; info.slide = 0; }   // hängender Stoff: Weg am Saum, Höhe des Tuchs
     if (k === KIND.dampf) { info.rise = bob * 2; info.smax = smax; info.sa = 0; info.bob = 0; info.ph = idx / 3; }
     if (k === KIND.tropfen) { info.rise = -bob * 2; info.smax = 1 - smin; info.bob = 0; info.sa = 0; }
     if (k === KIND.fontaene) { info.smax = smax; info.sa = 0; info.bf = 1 / 8; }
     if (k === KIND.schimmern) { info.bf = 1 / 6; info.ax.set(1, 0, 0); info.sa = sx || 0.6; }
   }
+  // Kits mit 14. Wert: Taktversatz (0…1) statt der Nummer im Namen, damit Paare (Flügel, Propeller) im Gleichtakt laufen
+  if (m && m.length > 13) { const f = info.of || info.bf || info.sf || Math.abs(info.spin) / 6.2831853; info.ph = k === KIND.dampf ? m[13] / (3 * info.bf + 1) : f ? m[13] / (3 * f) : 0; }
   if (k === KIND.wind) { info.piv.set(c.x, 0, c.z); info.rise = Math.max(0.4, box.max.y); }
   if (k === KIND.fahne) {
     // Wandbanner hängen (Wellen nach unten stärker), Turmfahnen wehen von der Stange weg
@@ -56,13 +59,13 @@ export function moveGeo(geo, info) {
 
 const VERT = `
   {
-    vec3 rp = rfPiv; vec3 d = transformed - rp; float sc = rfD.w;
+    vec3 rp = rfPiv; vec3 d = transformed - rp; float sc = abs(rfD.w);
     #ifdef USE_INSTANCING
       vec3 rW = (modelMatrix * instanceMatrix * vec4(rp, 1.0)).xyz;
     #else
       vec3 rW = (modelMatrix * vec4(rp, 1.0)).xyz;
     #endif
-    float hsh = fract(sin(dot(floor(rW.xz * 3.1) + floor(rW.y * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
+    float hsh = rfD.w < 0.0 ? 0.0 : fract(sin(dot(floor(rW.xz * 3.1) + floor(rW.y * 2.0), vec2(12.9898, 78.233))) * 43758.5453);   // negativ: das Teil wandert, der Takt darf nicht springen
     float t = uRfT + hsh * 17.0 + rfD.x * 3.0;
     int k = int(rfC.w + 0.5);
     float TAU = 6.2831853;
@@ -77,6 +80,11 @@ const VERT = `
       // Fahne: Welle läuft von der Stange (bzw. Aufhängung) weg
       float L = max(0.2, rfD.y * sc), u = rfB.x > 0.5 ? clamp((rp.y - transformed.y) / L, 0.0, 1.0) : clamp(length(d.xz) / L, 0.0, 1.0);
       transformed += rfA.xyz * sin(t * 3.4 - u * 7.0 + d.y * 1.3) * (0.02 + 0.14 * u) * sc;
+      vRfGlow = 1.0;
+    } else if (k == 10) {
+      // Tuch: hängt oben fest, eine Welle läuft zum Saum
+      float u = clamp((rp.y - transformed.y) / max(0.05, rfD.y * sc), 0.0, 1.0);
+      transformed += rfA.xyz * cos(TAU * rfB.y * t - 4.2 * u + 3.1 * (transformed.x + transformed.z)) * rfB.x * pow(u, 1.3) * sc;
       vRfGlow = 1.0;
     } else if (k == 5) {
       // Dampf und Funken: steigen auf, wachsen und vergehen, dann von vorn

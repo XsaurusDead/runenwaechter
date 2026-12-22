@@ -162,6 +162,8 @@ Shader; ein eigenes Kit gibt es nicht.
 | `custom.py` | baut die eigenen Modelle |
 | `hub_manifest.py` + `kit.py` | baut `v2/assets/hub.glb` (Möbel des Schlosses, zum Teil vereinfacht) |
 | `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
+| `kit_schonend.mjs` | verkleinert einzelne Bausteine eines GLB schonend und speichert sie als eigenes Kit ohne Bilder |
+| `fernstufen.mjs` | berechnet die Fernstufen des Schlosses (nach jeder Änderung an den `mondschloss`-Kits neu ausführen) |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
 
 ## Bekannte Lücken
@@ -198,6 +200,24 @@ aus `sternhof.glb`; das Skript gibt auch Breite und Länge der Wappen für die M
 
 `sternensiegel/` (Oberflächen-Paket mit Titelmotiv `Nacht.webp`, Zeichen und Zeichencode samt Einbau-Patch für V1 und V2):
 vom Projektinhaber bereitgestellt.
+
+## Mondschloss
+
+Einrichtung des Magierschlosses, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 98 Modelle in einem gemalten
+Stil, davon 54 mit eingebauter Bewegung (`rfmove.js`). Sie ersetzen die Möbel und Bauteile des alten Schloss-Bausatzes: Regale, Tische,
+Bett, Kamine, Leuchter, Treppen, Kuppel, Fenster, Banner, Teppiche, Pflanzen, Fernrohr, Globusgestell mit Luftschiffen, Händler. Die
+Weltkarte auf dem Globus, Bosse, Magier, Zauberstäbe, Trophäen, Gemälde und Wandtexturen gehören nicht dazu und bleiben.
+
+| Datei in `v2/assets/` | Inhalt |
+|---|---|
+| `mondschloss.glb` | PC-Fassung (97 Bausteine), unverändert übernommen |
+| `mondschloss_mobil.glb` | leichte Fassung für Quest und niedrigere Grafikstufen, unverändert übernommen |
+| `mondschloss_extra.glb` | Himmelsglobus der Sternwarte, aus dem Einzelmodell verkleinert |
+| `mondschloss_mobil_plus.glb` | zwölf Bausteine der leichten Fassung in besserer Qualität, neu aus der PC-Fassung (Fassreifen, Bücher, Rahmenecken, Münzen, Kopf des Händlers …) |
+| `mondschloss_fern.bin`, `mondschloss_mobil_fern.bin` | Fernstufen: zwei kürzere Dreieckslisten je Teil |
+
+Die letzten vier entstehen mit `kit_schonend.mjs` und `fernstufen.mjs` (Aufrufe stehen in den Dateien). Der fertige Gemälderahmen des
+Pakets ist im Spiel aus Leiste und Ecke zusammengesetzt, damit er zu jedem Bild passt. Fehlt das Kit, baut das Spiel das alte Schloss.
 
 ## Gepackte Modelle
 

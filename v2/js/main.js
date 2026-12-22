@@ -16,6 +16,7 @@ import { View } from './view.js';
 import { SPELLS, RARITY, CHARACTERS, spellStats } from './spells.js';
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub } from './hub.js';
+import { ladeMondschloss } from './mondschloss.js';
 import { makeStations } from './hubui.js';
 import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
@@ -57,18 +58,20 @@ addEventListener('resize', resize); resize();
 // ---- Laden
 const setLoad = (t) => { $('loadtext').textContent = t; };
 setLoad('Lade Welt und Kreaturen …');
-const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
-let loaded = 0; const total = 5 + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
-setLoad('Baue die Welt …');
-await new Promise(r => setTimeout(r, 30));
-
 // Grafikstufe: bestimmt Sichtweiten und Grasdichte (Standard auf der Quest: Mittel)
 const QUALITY = { hoch: 1, mittel: 0.75, niedrig: 0.55 };
 let quality = 'hoch';   // Quest 3 und PC starten mit voller Qualität, ältere Quest-Geräte mit „mittel“
 try { quality = localStorage.getItem('runenwaechter2.grafik') || (/OculusBrowser|Quest/i.test(navigator.userAgent) && !/Quest 3/i.test(navigator.userAgent) ? 'mittel' : 'hoch'); } catch (e) { /* egal */ }
 if (!(quality in QUALITY)) quality = 'hoch';
 let Q = QUALITY[quality];
+// light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
+const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
+const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
+let loaded = 0; const total = 6 + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
+await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+setLoad('Baue die Welt …');
+await new Promise(r => setTimeout(r, 30));
+
 // Schärfe am Bildrand wirkt sofort, die Auflösung beim nächsten Start in VR (beides im Einstellungsmenü)
 const post = makePost(renderer, scene, camera);
 const tempo = makeTempo();   // Bildrate der Brille (auto: 72 Hz, wenn 90 nicht ruhig laufen)
@@ -86,8 +89,6 @@ function buildLevel(id, seed) {
   dropWorlds();
   const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); werteWeg(); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
-// light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
-const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
 let rest = null;   // Bausteine, die das Schloss nicht braucht (Grasland-Kit): laden mit der ersten Ebene im Hintergrund
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
@@ -96,7 +97,7 @@ for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
-const hub = buildHub(hubLayout, scene); werteWeg(); hub.group.visible = false;
+const hub = buildHub(hubLayout, scene); werteWeg(); hub.group.visible = false; hub.ton = (n) => sfx(n);
 const fx = new Particles(scene, 2200), texts = new FloatingTexts(scene), beams = new Beams(scene);
 // zwei weitere Partikelgrößen für die Zauber: weiche Schwaden (Feuer, Nebel, Staub) und feine Funken (Schnee, Tropfen)
 fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; fx.fine = new Particles(scene, 1600, 0.065);

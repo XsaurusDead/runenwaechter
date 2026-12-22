@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const WERKE = new Set(), M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
 export const ZELLEN = { alles: false };   // true: alles zeichnen (Vorwärmen, Prüfwerkzeuge)
 let ext, extGl = null;
+const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle
 
 // Nach der ersten Teilstrecke, die three selbst zeichnet, sind Programm und Puffer noch gebunden: die übrigen gleich hinterher
 function rest(renderer) {
@@ -38,40 +39,41 @@ function schlank(geo, mat) {
 const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
 
 // opts.range: Sichtweite in Metern; opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
-// Shader Ecken verschiebt. parent darf verschoben sein (nicht gedreht).
+// Shader Ecken verschiebt; opts.verdeckt(cx, cy, cz, B, b): true, wenn die Zelle hinter einer Mauer liegt (das Schloss: Blick durch den Türbogen). parent darf verschoben sein (nicht gedreht).
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
     const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.onAfterRender = rest;
     const I = geo.index?.array, A = geo.attributes.position.array, C = geo.attributes.center?.array, B = this.box, byte = I ? I.BYTES_PER_ELEMENT : 1;
-    const von = [], zahl = []; for (const t of teile) {
-      const c = this.zelle(t.key), b = c * 6; von[c] = t.start; zahl[c] = t.count;
+    const von = [[], [], []], zahl = [[], [], []]; let nah = 0; for (const t of teile) {
+      const c = this.zelle(t.key), b = c * 6; for (let k = 0; k < 3; k++) { von[k][c] = k && t.fern ? t.fern[k * 2 - 2] : t.start; zahl[k][c] = k && t.fern ? t.fern[k * 2 - 1] : t.count; } nah += t.count; if (t.fern) this.weit ??= true;
       if (t.box) { for (let q = 0; q < 3; q++) { if (t.box[q] < B[b + q]) B[b + q] = t.box[q]; if (t.box[q + 3] > B[b + 3 + q]) B[b + 3 + q] = t.box[q + 3]; } continue; }
       for (let k = t.start; k < t.start + t.count; k++) { const v = (I ? I[k] : k) * 3; for (let q = 0; q < 3; q++) { const w = A[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; }
         if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
     }
-    const n = teile.length; mesh.userData.zellen = { n: 1, ab: new Int32Array(n), anzahl: new Int32Array(n), typ: I ? (byte === 4 ? 5125 : 5123) : 0, byte, von, zahl, ganz: I ? I.length : A.length / 3, werk: this };
+    const n = teile.length; mesh.userData.zellen = { n: 1, ab: new Int32Array(n), anzahl: new Int32Array(n), typ: I ? (byte === 4 ? 5125 : 5123) : 0, byte, von, zahl, ganz: teile[0]?.fern ? nah : I ? I.length : A.length / 3, werk: this };
     schlank(geo, mat); this.netze.push(mesh); this.parent.add(mesh); return mesh;
   }
   // liste: [{ key, geo }] mit gleichen Attributen (ohne Index), wird zu einem Netz zusammengefasst
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
-  fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); return this; }
-  sichten(cx, cz) {
-    const B = this.box, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
+  fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
+  sichten(cx, cz, cy) {
+    const B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
       if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
-      if (!da) continue;
+      if (!da || zu?.(cx, cy, cz, B, b)) continue;
+      if (W) W[i] = d > (W[i] > 1 ? FERN2 : FERN3) ? 2 : d > (W[i] ? FERN0 : FERN1) ? 1 : 0;   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
       // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
       D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
     }
     for (const m of this.netze) {
       const z = m.userData.zellen, von = z.von, zahl = z.zahl, by = z.byte; let q = 0, ende = -1;
-      for (let k = 0; k < n; k++) { const c = S[k], a = von[c]; if (a === undefined) continue; if (a === ende) z.anzahl[q - 1] += zahl[c]; else { z.ab[q] = a * by; z.anzahl[q++] = zahl[c]; } ende = a + zahl[c]; }
+      for (let k = 0; k < n; k++) { const c = S[k], w = W ? W[c] : 0, a = von[w][c], l = zahl[w][c]; if (a === undefined) continue; if (a === ende) z.anzahl[q - 1] += l; else { z.ab[q] = a * by; z.anzahl[q++] = l; } ende = a + l; }
       z.n = q; m.visible = q > 0; if (q) m.geometry.setDrawRange(z.ab[0] / by, z.anzahl[0]);
     }
   }
@@ -123,5 +125,5 @@ export function sichten(camera) {
   for (const w of WERKE) { if (!w.dist && !w.arten) w.fertig(); if (!sichtbar(w.parent)) continue; if (ZELLEN.alles) { w.ganz(); continue; }
     const o = w.parent.matrixWorld.elements, x = o[12], y = o[13], z = o[14];   // Ebenen in die Lage der Gruppe umrechnen
     if (x !== ox || y !== oy || z !== oz) { for (let i = 0; i < 24; i += 4) P[i + 3] += P[i] * (x - ox) + P[i + 1] * (y - oy) + P[i + 2] * (z - oz); ox = x; oy = y; oz = z; }
-    w.sichten(e[12] - x, e[14] - z); }
+    w.sichten(e[12] - x, e[14] - z, e[13] - y); }
 }

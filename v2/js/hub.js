@@ -10,6 +10,8 @@ import { LEVELS, LOOKS, profile } from './progress.js';
 import { makeWizard } from './wizard.js';
 import { MageFigure } from './mages.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
+import { RFT } from './rfmove.js';
+import { hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
 import { canvasTex, normalFrom, plankTexture, mosaicTexture, rugTexture, paintingTexture, signTexture, makeFire } from './hubparts.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -27,6 +29,18 @@ const STAIRS = [{ aB: 0.40, aT: 1.22 }, { aB: Math.PI - 0.40, aT: Math.PI - 1.22
 for (const s of STAIRS) s.aE = s.aB + (s.aT - s.aB) * (1 + LAND);
 const BEAST_A = [-0.44, -0.22, 0, 0.22, 0.44];   // Bestiarium auf der Empore im Osten: ein Sockel je Ebene
 const DOOR = 1.7, DOORH = 3.9;              // halbe Breite und Höhe der Durchgänge
+// Laden und Zimmer sieht man aus der Halle nur durch den Türbogen und umgekehrt. verdeckt() sagt für einen Kasten (B ab b: kleinste und größte
+// Ecke), ob er vom Standort aus ganz hinter der Mauer liegt. 0,2 m Zugabe je Seite, weil das Blickfeld beider Augen einen gemeinsamen Punkt hat.
+export function verdeckt(cx, cy, cz, B, b = 0) {
+  for (let s = -1; s < 2; s += 2) {
+    const c = s * cx, u0 = s > 0 ? B[b] : -B[b + 3], u1 = s > 0 ? B[b + 3] : -B[b]; let W;
+    if (c < 11.2 && u0 > 11.4) W = 11.4; else if (c > 11.85 && u1 < 11.76) W = 11.65; else continue;
+    const f0 = (u0 - c) / (W - c), f1 = (u1 - c) / (W - c), d = DOOR + 0.2, h = DOORH + 0.2;
+    if (B[b + 2] > cz + Math.max((d - cz) * f0, (d - cz) * f1) || B[b + 5] < cz + Math.min((-d - cz) * f0, (-d - cz) * f1)) return true;
+    if (B[b + 1] > cy + Math.max((h - cy) * f0, (h - cy) * f1) || B[b + 4] < cy + Math.min((-0.2 - cy) * f0, (-0.2 - cy) * f1)) return true;
+  }
+  return false;
+}
 const SHOP = { x0: 11.65, x1: 21.6, z0: -4.8, z1: 4.8, h: 4.9 };
 const ROOM = { x0: -21.6, x1: -11.65, z0: -4.8, z1: 4.8, h: 4.7 };
 // Feste Plätze der Einrichtung (gelten für Aufbau und Kollision)
@@ -39,6 +53,8 @@ const CHAIRS = [[-1.95, -7.5], [1.95, -7.5]];   // Sessel am Kamin der Halle
 const TABLES = [[3.66, -3.41, 0.82], [-3.66, -3.41, -0.82], [4.07, 2.9, -0.95], [-4.07, 2.9, 0.95]];
 const NOOK = [-0.785, Math.PI + 0.785];     // Leseecken unter der Empore: genau zwischen zwei Säulen
 const LADDERS = [-0.42, Math.PI + 0.42, 2.1, 1.02];   // Rollleitern an den Regalen im Erdgeschoss
+const HIMMEL = [10.62, -Math.PI / 2 - 0.19];   // Himmelsglobus in der Sternwarte (Radius, Winkel)
+const LADDERS_G = [-1.1, Math.PI + 1.1, 0.95, 2.45];  // … und auf der Empore
 const pol = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
 
 // ================================================================ Layout: Kollision je Stockwerk, Boden, Startpunkt, Stationen
@@ -68,7 +84,8 @@ export function makeHubLayout() {
   col.addSeg(-1.7, -RL + 1.25, 1.7, -RL + 1.25, 0.25);                                  // Kamin
   for (const [x, z] of CHAIRS) { col.addCircle(x, z, 0.55); col.addCircle(Math.sign(x) * 3.1, -9.5, 0.42); }   // Sessel und Beistelltische am Kamin
   for (const a of NOOK) { const [x, z] = pol(10.0, a), [tx, tz] = pol(10.15, a + 0.11); col.addCircle(x, z, 0.55); col.addCircle(tx, tz, 0.42); }     // Leseecken unter der Empore
-  for (const a of LADDERS) { const [x, z] = pol(10.3, a); col.addCircle(x, z, 0.22); }                      // Füße der Leitern
+  // Füße der Leitern: sie gleiten bis zu 0,52 m am Regal entlang (macheLeitern), deshalb mit Spielraum eintragen
+  const leiterCol = [...LADDERS.map(a => [a, col]), ...LADDERS_G.map(a => [a, colUp])].map(([a, c]) => { const [x, z] = pol(10.3, a), k = c.addCircle(x, z, 0.8); k.r = 0.22; return k; });
   // Laden
   col.addSeg(CX, -2.1, CX, 2.1, 0.55, 'theke'); col.addCircle(DOLL[0], DOLL[1], 0.7); col.addCircle(SHOP.x1 - 1.0, -3.9, 0.6); col.addCircle(SHOP.x1 - 2.3, -4.2, 0.45); col.addCircle(SHOP.x0 + 0.85, -4.15, 0.75); col.addCircle(SHOP.x0 + 0.45, 4.25, 0.4);
   col.addSeg(SHOP.x1 - 2.3, SHOP.z1 - 0.35, SHOP.x1 - 0.7, SHOP.z1 - 0.35, 0.3); col.addSeg(SHOP.x1 - 0.35, -0.75, SHOP.x1 - 0.35, 0.75, 0.3);
@@ -77,10 +94,11 @@ export function makeHubLayout() {
   col.addSeg(HEARTH[0] - 0.1, HEARTH[1] - 1.2, HEARTH[0] - 0.1, HEARTH[1] + 1.2, 0.45); col.addCircle(-13.6, -2.2, 0.52); col.addSeg(ROOM.x0 + 0.4, -3.6, ROOM.x0 + 0.4, -2.2, 0.4);
   // ---- Möbel auf der Empore
   for (const a of BEAST_A) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
+  { const [x, z] = pol(HIMMEL[0], HIMMEL[1]); colUp.addCircle(x, z, 0.38); }                                 // Himmelsglobus
   colUp.addCircle(0, -10.45, 0.42);                                                                         // Fernrohr
   for (const a of [1.45, 1.69]) { const [x, z] = pol(10.5, a); colUp.addCircle(x, z, 0.45); }               // Lesebalkon
   const L = {
-    name: 'Das Magierschloss', R: 40, col, colUp, heightAt: () => 0, tables: TABLES,
+    name: 'Das Magierschloss', R: 40, col, colUp, leiterCol, heightAt: () => 0, tables: TABLES,
     // Kollision des Stockwerks, auf dem man steht (auf der Treppe gelten ohnehin deren Wangen)
     colFor: (y) => y > GY - 1.0 ? colUp : col,
     // Boden unter den Füßen: Treppe (Rampe), Podest, Empore oder Hallenboden. y = aktuelle Fußhöhe
@@ -194,7 +212,7 @@ export function buildHub(L, scene) {
   const bookMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });   // einfarbige Möbel (Kamin, Sessel, Pflanzen) in einem Zeichenaufruf
   const runnerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(128, 128, (g, W, H) => { g.fillStyle = '#6a1626'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9a240'; g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H); g.fillStyle = '#8a2234'; g.fillRect(18, 0, 5, H); g.fillRect(W - 23, 0, 5, H); g.fillStyle = 'rgba(255,220,160,0.25)'; for (let y = 0; y < H; y += 32) { g.beginPath(); g.moveTo(W / 2, y + 4); g.lineTo(W / 2 + 14, y + 16); g.lineTo(W / 2, y + 28); g.lineTo(W / 2 - 14, y + 16); g.closePath(); g.fill(); } }, { repeat: true }) });
-  const fixed = new StaticBatch({ cell: 5 });
+  const fixed = new StaticBatch({ cell: 3.5, verdeckt });
   const flatCache = new Map();
   const baseName = (n) => n.replace(/\.\d+$/, '');
   const flatGeo = (p, tint) => {
@@ -211,6 +229,7 @@ export function buildHub(L, scene) {
   const orbit = [];
   const pivots = { Ekliptik:.391, Zeit:.209, Funken:.82, Irrlicht:.262, Blaetter:.426 };
   const putM = (name, m, chunk = 'h', tints = null) => {
+    if (hat(name)) return lege(fixed, name, m, chunk, tonAus(tints));   // Mondschloss: gleicher Name, gleiche Lage
     const alternate = lib['SH_'+name];
     if (alternate) {
       for (const p of alternate.parts) {
@@ -234,11 +253,13 @@ export function buildHub(L, scene) {
   // Auflegen: Kleinkram (Bücher, Schriftrollen, Krüge, Flaschen …), der über dem Boden steht, wird auf die echte Oberfläche des
   // Möbels darunter gesetzt (Strahl von oben gegen die Geometrie) und so weit zur Mitte geschoben (notfalls etwas verkleinert),
   // bis er ganz aufliegt und nicht übersteht. Zwei Dinge auf derselben Fläche weichen einander aus.
-  const ITEM = /^(Book|MD_Book|Scroll|Mug|Bottle|SmallBottle|Potion|Chalice|CoinPile|Feder|Sanduhr|Pot\d|Skull|Apple|Candles_)/;
+  const ITEM = /^(Kerzenstumpf|Book|MD_Book|Scroll|Mug|Bottle|SmallBottle|Potion|Chalice|CoinPile|Feder|Sanduhr|Pot\d|Skull|Apple|Candles_)/;
   const supports = [], items = [], ray = new THREE.Raycaster(), rayMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), DOWN = V(0, -1, 0);
   const partsOf = (name) => (lib['SH_' + name] || lib[name])?.parts || [];
-  const boxOf = (name) => { const b = new THREE.Box3(); for (const p of partsOf(name)) { p.geo.computeBoundingBox(); b.union(p.geo.boundingBox); } return b; };
-  const addSupport = (name, m) => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(m); for (const p of partsOf(name)) g.add(new THREE.Mesh(p.geo, rayMat)); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); if (b.isEmpty() || b.max.y < 0.25) return; supports.push({ g, b }); };
+  const boxOf = (name) => { const b = new THREE.Box3(); for (const p of hat(name) ? lib['MO_' + name].parts.filter(p => !p.mov) : partsOf(name)) { p.geo.computeBoundingBox(); b.union(p.geo.boundingBox); } return b; };
+  const addSupport = (name, m) => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(m); for (const p of partsOf(name)) g.add(new THREE.Mesh(p.geo, rayMat)); g.updateMatrixWorld(true); const fein = () => { const f = new THREE.Group(); f.matrixAutoUpdate = false; f.matrix.copy(m); for (const p of lib['MO_' + name].parts) if (!p.mov) f.add(new THREE.Mesh(p.geo, rayMat)); f.updateMatrixWorld(true); return f; }; const b = new THREE.Box3().setFromObject(g); if (b.isEmpty() || b.max.y < 0.25) return; supports.push({ g, b, fein: hat(name) ? fein : null }); };
+  // Gesucht wird die Ablage auf den alten, einfachen Netzen; die letzte Höhe liefert das feine Modell (ein Strahl je Gegenstand)
+  const feinHoehe = (x, y, z) => { let best = null; ray.set(V(x, y + 0.12, z), DOWN); ray.far = 0.3; for (const sp of supports) if (sp.fein && x > sp.b.min.x && x < sp.b.max.x && z > sp.b.min.z && z < sp.b.max.z && sp.b.max.y > y - 0.2 && sp.b.min.y < y + 0.1) { if (typeof sp.fein === 'function') sp.fein = sp.fein(); for (const h of ray.intersectObject(sp.fein, true)) if (best == null || h.point.y > best) best = h.point.y; } return best ?? y; };
   const surface = (x, y, z, list) => { ray.set(V(x, y + 0.12, z), DOWN); ray.far = 0.45; let best = null; for (const sp of list) for (const h of ray.intersectObject(sp.g, true)) if (best == null || h.point.y > best) best = h.point.y; return best; };
   const settle = (name, x, y, z, rot, s) => {
     if (!ITEM.test(name)) return [x, y, z, s];
@@ -267,11 +288,11 @@ export function buildHub(L, scene) {
     Chandelier_hub: { at: Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * 0.553, -1.003, Math.sin(i * Math.PI / 3) * 0.553]) } };
   const put = (name, x, y, z, rot = 0, s = 1, chunk = 'h', tints = null) => {
     if (typeof s === 'number') {
-      [x, y, z, s] = settle(name, x, y, z, rot, s);
+      [x, y, z, s] = settle(name, x, y, z, rot, s); if (ITEM.test(name) && y > 0.05 && hat(name)) y = feinHoehe(x, y, z) + 0.001;
       if (y === 0 || y === GY) { const b = boxOf(name); if (b.min.y < -0.008 && b.min.y > -0.08) y -= b.min.y * s; }   // Füße knapp unter dem Nullpunkt: auf den Boden heben
     }
     const m = mtx(x, y, z, rot, s); putM(name, m, chunk, tints); if (!ITEM.test(name)) addSupport(name, m);
-    const tips = TIPS[name]; if (tips) for (const t of tips.at) { const q = V(...t).applyMatrix4(m); candle(q.x, q.y, q.z, tips.wax); }
+    const tips = TIPS[name]; if (hat(name)) for (const l of lichter(name)) { const q = V(...l).applyMatrix4(m); glanz.push(q.x, q.y, q.z); } else if (tips) for (const t of tips.at) { const q = V(...t).applyMatrix4(m); candle(q.x, q.y, q.z, tips.wax); }
   };
   const add = (mb, mat, chunk) => fixed.addGeo(mb.geo(), mat, I, chunk);
   // Balken zwischen zwei Punkten (Handläufe, Leitern, Rahmen)
@@ -280,6 +301,7 @@ export function buildHub(L, scene) {
   const extra = [];       // Dinge mit eigener Textur (Bilder, Schilder, Teppiche, Fenster)
   const windows = [];     // Fenstermaterialien (Zeit für das Funkeln)
   const flames = [];      // Kerzenlichter als Leuchtpunkte
+  const glanz = [];       // Lichthöfe der Mondschloss-Kerzen (Wachs und Flamme stecken schon im Modell)
   const waxSpots = [];    // Kerzen, die im Modell fehlen (einfache Halter, Laternen): hier kommt ein Wachsstumpf dazu
   const candle = (x, y, z, wax = false) => { flames.push(x, y, z); if (wax) waxSpots.push(x, y, z); };
 
@@ -292,8 +314,8 @@ export function buildHub(L, scene) {
     const mb = new MB();
     arcWall(mb, RL, da, Math.PI - da, 0, DOORH, 2.4); arcWall(mb, RL, Math.PI + da, Math.PI * 2 - da, 0, DOORH, 2.4); arcWall(mb, RL, 0, Math.PI * 2, DOORH, HL + 0.05, 2.4);
     add(mb, brick, 'h');
-    fixed.addGeo(new THREE.TorusGeometry(RL - 0.12, 0.26, 8, 72).rotateX(Math.PI / 2), stone, mtx(0, HL, 0), 'g');
-    fixed.addGeo(new THREE.CylinderGeometry(RL - 0.02, RL - 0.02, 0.5, 72, 1, true), stone, mtx(0, HL - 0.42, 0), 'g');
+    if (hat('Kuppelgesims')) putM('Kuppelgesims', mtx(0, HL, 0), 'g');
+    else { fixed.addGeo(new THREE.TorusGeometry(RL - 0.12, 0.26, 8, 72).rotateX(Math.PI / 2), stone, mtx(0, HL, 0), 'g'); fixed.addGeo(new THREE.CylinderGeometry(RL - 0.02, RL - 0.02, 0.5, 72, 1, true), stone, mtx(0, HL - 0.42, 0), 'g'); }
   }
   { // Empore: Dielen oben, Balkendecke unten, Stirnbrett
     const top = new MB(), under = new MB();
@@ -301,17 +323,19 @@ export function buildHub(L, scene) {
     for (const s of STAIRS) ringFloor(top, RS0, RS1, s.aT, s.aE, GY, 2.2, 1);
     add(top, planks, 'g'); add(under, planksDark, 'h');
     const fascia = new MB(); arcWall(fascia, GR, 0, Math.PI * 2, GY - 0.32, GY + 0.02, 1.2, true); add(fascia, planksDark, 'h');
-    for (let i = 0; i < 32; i++) { const a = (i + 0.5) / 32 * Math.PI * 2; fixed.addGeo(new THREE.BoxGeometry(0.2, 0.24, RL - GR - 0.1), darkWood, mtx(Math.cos(a) * (GR + RL) / 2, GY - 0.42, Math.sin(a) * (GR + RL) / 2, -a + Math.PI / 2), 'h'); }
+    for (let i = 0; i < 32; i++) { const a = (i + 0.5) / 32 * Math.PI * 2, m = mtx(Math.cos(a) * (GR + RL) / 2, GY - 0.42, Math.sin(a) * (GR + RL) / 2, -a + Math.PI / 2); if (hat('Deckenbalken')) putM('Deckenbalken', m, 'h'); else fixed.addGeo(new THREE.BoxGeometry(0.2, 0.24, RL - GR - 0.1), darkWood, m, 'h'); }
   }
   // Geländer der Empore: Stäbe, Handlauf und Fußleiste; an den Podesten offen
   const railing = (rr, a0, a1, yOf, chunk) => {
     const n = Math.max(2, Math.round(Math.abs(a1 - a0) * rr / 0.42)); let prev = null;
     for (let i = 0; i <= n; i++) {
       const a = a0 + (a1 - a0) * i / n, y = yOf(a), [x, z] = pol(rr, a), post = i % 4 === 0 || i === n;
-      fixed.addGeo(new THREE.CylinderGeometry(post ? 0.045 : 0.022, post ? 0.05 : 0.022, 0.96, post ? 8 : 5), post ? darkWood : gold, mtx(x, y + 0.48, z), chunk);
-      if (post) fixed.addGeo(new THREE.SphereGeometry(0.07, 8, 6), gold, mtx(x, y + 1.02, z), chunk);
+      if (hat('Gelaenderstab')) putM(post ? 'Gelaenderpfosten' : 'Gelaenderstab', mtx(x, y, z, -a), chunk);
+      else fixed.addGeo(new THREE.CylinderGeometry(post ? 0.045 : 0.022, post ? 0.05 : 0.022, 0.96, post ? 8 : 5), post ? darkWood : gold, mtx(x, y + 0.48, z), chunk);
+      if (post && !hat('Gelaenderstab')) fixed.addGeo(new THREE.SphereGeometry(0.07, 8, 6), gold, mtx(x, y + 1.02, z), chunk);
       const top = V(x, y + 0.96, z), low = V(x, y + 0.08, z);
-      if (prev) { beam(prev[0], top, 0.09, 0.06, darkWood, chunk); beam(prev[1], low, 0.05, 0.05, darkWood, chunk); }
+      if (prev && hat('Handlauf')) { putM('Handlauf', zwischen(prev[0], top, 1), chunk); putM('Handlauf', zwischen(prev[1], low, 1, 'x', 0.75, 0.6), chunk); }
+      else if (prev) { beam(prev[0], top, 0.09, 0.06, darkWood, chunk); beam(prev[1], low, 0.05, 0.05, darkWood, chunk); }
       prev = [top, low];
     }
   };
@@ -323,6 +347,7 @@ export function buildHub(L, scene) {
     for (let i = 0; i < STEPS; i++) {
       const a0 = s.aB + (s.aT - s.aB) * i / STEPS, a1 = s.aB + (s.aT - s.aB) * (i + 1) / STEPS, y0 = GY * i / STEPS, y1 = GY * (i + 1) / STEPS;
       const P = (rr, a, y) => [Math.cos(a) * rr, y, Math.sin(a) * rr], down = [Math.sin(a0) * dir, 0, -Math.cos(a0) * dir];   // Richtung treppab
+      if (hat('Treppenstufe')) { putM('Treppenstufe', mtx(0, y0, 0, -(a0 + a1) / 2), 'h'); continue; }
       tread.quad(P(RS0, a0, y1), P(RS1, a0, y1), P(RS1, a1, y1), P(RS0, a1, y1), [0, 1, 0], [[0, i * 0.3], [0.66, i * 0.3], [0.66, i * 0.3 + 0.12], [0, i * 0.3 + 0.12]]);
       tread.quad(P(RS0, a0, y0), P(RS1, a0, y0), P(RS1, a0, y1), P(RS0, a0, y1), down, [[0, i * 0.3 + 0.13], [0.66, i * 0.3 + 0.13], [0.66, i * 0.3 + 0.2], [0, i * 0.3 + 0.2]]);
       const q0 = RS0 + 0.32, q1 = RS1 - 0.32, e = 0.008;
@@ -334,26 +359,32 @@ export function buildHub(L, scene) {
     for (let i = 0; i < STEPS; i++) { const a0 = s.aB + (s.aT - s.aB) * i / STEPS, a1 = s.aB + (s.aT - s.aB) * (i + 1) / STEPS, y = GY * (i + 1) / STEPS; arcWall(wall, RS0 - 0.01, a0, a1, 0, y, 2.4, true); arcWall(wall, RS1 + 0.01, a0, a1, 0, y, 2.4, false); }
     arcWall(wall, RS0 - 0.01, s.aT, s.aE, 0, GY, 2.4, true); arcWall(wall, RS1 + 0.01, s.aT, s.aE, 0, GY - 0.3, 2.4, false);
     { const [x0, z0] = pol(RS0 - 0.01, s.aE), [x1, z1] = pol(RS1 + 0.01, s.aE); flatWall(wall, x0, z0, x1, z1, 0, GY, 2.4, [-Math.sin(s.aE) * dir, 0, Math.cos(s.aE) * dir]); }
-    add(tread, planks, 'h'); add(runner, runnerMat, 'h'); add(wall, brick, 'h');
+    if (!hat('Treppenstufe')) { add(tread, planks, 'h'); add(runner, runnerMat, 'h'); } add(wall, brick, 'h');
     void stepTop;
     // Geländer: innen über Treppe und Podest, außen entlang der Treppe, quer am Ende des Podests
     railing(RS0 + 0.06, s.aB, s.aE, hOf, 'h'); railing(RS1 - 0.24, s.aB, s.aT, hOf, 'h');
-    { const n = 4; let prev = null; for (let i = 0; i <= n; i++) { const rr = RS0 + 0.06 + (RS1 - RS0 - 0.12) * i / n, [x, z] = pol(rr, s.aE - dir * 0.008); fixed.addGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.96, 5), gold, mtx(x, GY + 0.48, z), 'g'); const top = V(x, GY + 0.96, z); if (prev) beam(prev, top, 0.09, 0.06, darkWood, 'g'); prev = top; } }
+    { const n = 4; let prev = null; for (let i = 0; i <= n; i++) { const rr = RS0 + 0.06 + (RS1 - RS0 - 0.12) * i / n, [x, z] = pol(rr, s.aE - dir * 0.008); if (hat('Gelaenderstab')) putM('Gelaenderstab', mtx(x, GY, z, -s.aE), 'g'); else fixed.addGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.96, 5), gold, mtx(x, GY + 0.48, z), 'g'); const top = V(x, GY + 0.96, z); if (prev && hat('Handlauf')) putM('Handlauf', zwischen(prev, top, 1), 'g'); else if (prev) beam(prev, top, 0.09, 0.06, darkWood, 'g'); prev = top; } }
     // Wegweiser am Fuß der Treppe
-    { const [x, z] = pol(RS0 - 0.5, s.aB - dir * 0.07); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Zur Empore'), fog: false })); m.position.set(x, 2.35, z); m.lookAt(0, 2.35, 0); group.add(m); extra.push(m); fixed.addGeo(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), darkWood, mtx(x, 1.1, z), 'h'); }
+    { const [x, z] = pol(RS0 - 0.5, s.aB - dir * 0.07); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Zur Empore'), fog: false })); m.position.set(x, 2.35, z); m.lookAt(0, 2.35, 0); group.add(m); extra.push(m);
+      if (hat('Wegweiser')) { const ry = Math.atan2(-x, -z), l = Math.hypot(x, z); m.position.set(x - x / l * 0.075, 1.86, z - z / l * 0.075); m.rotation.set(0, ry, 0); put('Wegweiser', x, 0, z, ry); putM('Schild', mtx(m.position.x, 1.86, m.position.z, ry, 1.5), 'h'); }
+      else fixed.addGeo(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), darkWood, mtx(x, 1.1, z), 'h'); }
   }
 
   // ---- Säulen unter der Empore, Bögen an den Durchgängen, Südportal
   for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.2, (i + 0.5) / 16 * Math.PI * 2); put('ColumnRound', x, 0, z, 0, V(0.8, (GY - 0.3) / 3.99, 0.8)); }
   put('ArchGothic', RL - 0.12, 0, 0, -Math.PI / 2, V(1.1, 1.05, 1)); put('ArchGothic', -RL + 0.12, 0, 0, Math.PI / 2, V(1.1, 1.05, 1));
-  put('DoorsGothicArch', 0, 0, RL - 0.2, Math.PI, 1.16); put('ArchGothic', 0, 0, RL - 0.05, Math.PI, V(1.04, 1.08, 1));
+  const tor = hat('DoorsGothicArch') ? macheTor(archProfile('ArchGothic', 1.04, 1.08, 40).filter(q => q[1] > 0.02).map(([y, h]) => [y, h + 0.06]), 1.16) : null; if (tor) { tor.root.position.set(0, 0, RL - 0.215); tor.root.rotation.y = Math.PI; group.add(tor.root); } else put('DoorsGothicArch', 0, 0, RL - 0.2, Math.PI, 1.16);
+  put('ArchGothic', 0, 0, RL - 0.05, Math.PI, V(1.04, 1.08, 1));
 
   // ---- Glaskuppel: Rippen und Ringe aus Bronze, hauchdünnes Glas, dahinter der Nachthimmel
   const domeP = (a, e) => V(Math.cos(a) * RL * Math.cos(e) * 0.985, HL + DH * Math.sin(e), Math.sin(a) * RL * Math.cos(e) * 0.985);
+  if (hat('Kuppelrippe')) { for (let i = 0; i < 16; i++) putM('Kuppelrippe', mtx(0, HL, 0, -i / 16 * Math.PI * 2), 'g'); putM('Kuppelringe', mtx(0, HL, 0), 'g'); }
+  else {
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, pts = []; for (let k = 0; k <= 10; k++) pts.push(domeP(a, 0.02 + k / 10 * 1.42)); fixed.addGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, i % 2 ? 0.05 : 0.08, 5, false), bronze, I, 'g'); }
   for (const [e, t] of [[0.42, 0.06], [0.82, 0.055], [1.16, 0.05], [1.44, 0.08]]) fixed.addGeo(new THREE.TorusGeometry(RL * Math.cos(e) * 0.985, t, 6, 64).rotateX(Math.PI / 2), bronze, mtx(0, HL + DH * Math.sin(e), 0), 'g');
   fixed.addGeo(new THREE.SphereGeometry(0.3, 10, 8), gold, mtx(0, HL + DH - 0.05, 0), 'g');
   for (let i = 0; i < 8; i++) beam(domeP(i / 8 * Math.PI * 2, 1.44), V(0, HL + DH - 0.05, 0), 0.06, 0.06, bronze, 'g');   // Speichen vom obersten Ring zur Knaufkugel
+  }
   const glassTex = canvasTex(512, 256, (g, W, H) => { g.clearRect(0, 0, W, H); for (let i = 0; i < 26; i++) { const x = Math.random() * W, y = Math.random() * H, l = 30 + Math.random() * 70; const gr = g.createLinearGradient(x, y, x + l, y + l * 0.5); gr.addColorStop(0, 'rgba(190,215,255,0)'); gr.addColorStop(0.5, `rgba(190,215,255,${0.1 + Math.random() * 0.14})`); gr.addColorStop(1, 'rgba(190,215,255,0)'); g.strokeStyle = gr; g.lineWidth = 2 + Math.random() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + l * 0.5); g.stroke(); } }, { repeat: true });
   const glass = new THREE.Mesh(new THREE.SphereGeometry(RL * 0.99, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ map: glassTex, color: 0xcfe0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, fog: false }));
   glass.scale.y = DH / (RL * 0.99); glass.position.y = HL; glass.renderOrder = -5; group.add(glass); extra.push(glass);
@@ -378,10 +409,12 @@ export function buildHub(L, scene) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx);
     fixed.addGeo(g, bookMat, m, chunk);
   }
-  const shelf = (x, y, z, rot, full = true, chunk = 'h') => { const m = mtx(x, y, z, rot); fixed.add('Bookcase_2_hub', m, chunk); books(m, full, chunk); };
+  const regalNr = {};   // vier gefüllte Regale im Wechsel, damit sich die Wand nicht wiederholt
+  const shelf = (x, y, z, rot, full = true, chunk = 'h') => { const m = mtx(x, y, z, rot); if (hat('Bookcase_2_hub')) return putM('Bookcase_2_hub' + ['', '_C', '_B', '_D'][(regalNr[chunk] = (regalNr[chunk] ?? (full ? -1 : 1)) + 1) % 4], m, chunk); fixed.add('Bookcase_2_hub', m, chunk); books(m, full, chunk); };
   const near = (a, c, w) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < w;
   // Rollleiter, die an einem Regal lehnt
-  const ladder = (a, y, chunk) => { const rr = RL - 0.62, [x0, z0] = pol(rr - 0.75, a), [x1, z1] = pol(rr, a), tx = -Math.sin(a) * 0.26, tz = Math.cos(a) * 0.26; for (const s of [-1, 1]) beam(V(x0 + tx * s, y, z0 + tz * s), V(x1 + tx * s, y + 2.9, z1 + tz * s), 0.05, 0.06, darkWood, chunk); for (let i = 1; i < 9; i++) { const k = i / 9.2; beam(V(x0 + (x1 - x0) * k - tx, y + 2.9 * k, z0 + (z1 - z0) * k - tz), V(x0 + (x1 - x0) * k + tx, y + 2.9 * k, z0 + (z1 - z0) * k + tz), 0.04, 0.035, darkWood, chunk); } };
+  const leitern = []; let rollen = null;   // Rollleitern des Mondschlosses fahren selbst (macheLeitern)
+  const ladder = (a, y, chunk) => { const rr = RL - 0.62, [lx, lz] = pol(rr, a); if (hat('Rollleiter')) return leitern.push({ a, y, m: mtx(lx, y, lz, -a - Math.PI / 2), col: L.leiterCol?.[leitern.length] }); const [x0, z0] = pol(rr - 0.75, a), [x1, z1] = pol(rr, a), tx = -Math.sin(a) * 0.26, tz = Math.cos(a) * 0.26; for (const s of [-1, 1]) beam(V(x0 + tx * s, y, z0 + tz * s), V(x1 + tx * s, y + 2.9, z1 + tz * s), 0.05, 0.06, darkWood, chunk); for (let i = 1; i < 9; i++) { const k = i / 9.2; beam(V(x0 + (x1 - x0) * k - tx, y + 2.9 * k, z0 + (z1 - z0) * k - tz), V(x0 + (x1 - x0) * k + tx, y + 2.9 * k, z0 + (z1 - z0) * k + tz), 0.04, 0.035, darkWood, chunk); } };
   { const step = 1.52 / (RL - 0.3), n = Math.floor(Math.PI * 2 / step);
     for (let i = 0; i < n; i++) {
       const a = (i + 0.5) / n * Math.PI * 2, [x, z] = pol(RL - 0.3, a), rot = -a - Math.PI / 2;
@@ -389,7 +422,7 @@ export function buildHub(L, scene) {
       if (!(near(a, -Math.PI / 2, 0.3) || near(a, Math.PI, 0.22) || near(a, 0, 0.56) || near(a, Math.PI / 2, 0.26))) shelf(x, GY, z, rot, false, 'g');
     }
     for (const a of LADDERS) ladder(a, 0, 'h');
-    for (const a of [-1.1, Math.PI + 1.1, 0.95, 2.45]) ladder(a, GY, 'g');
+    for (const a of LADDERS_G) ladder(a, GY, 'g'); if (leitern.length) { rollen = macheLeitern(leitern, RL - 0.62, 10.3); group.add(rollen.root); }
   }
 
   // ================================================================ Bilder, Schilder, Teppiche, Fenster
@@ -429,17 +462,19 @@ export function buildHub(L, scene) {
   const picture = (kind, seed, w, h, x, y, z, ry, chunk = 'h') => {
     const tex = paintingTexture(kind, seed), live = kind !== 'wiese';   // die meisten Bilder leben, wie es sich für ein Zaubererschloss gehört
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), live ? livingPainting(tex, kind) : new THREE.MeshLambertMaterial({ map: tex })); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
+    if (hat('Bilderrahmen_Leiste')) return rahmen(fixed, mtx(x, y, z, ry), w, h, chunk);
     const m = mtx(x, y, z, ry), fr = (lx, ly, sx, sy) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, 0.07), gold, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, -0.012)), chunk);
     fr(0, h / 2 + 0.04, w + 0.16, 0.08); fr(0, -h / 2 - 0.04, w + 0.16, 0.08); fr(-w / 2 - 0.04, 0, 0.08, h); fr(w / 2 + 0.04, 0, 0.08, h);
   };
-  const signAt = (text, w, x, y, z, ry, sub) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: signTexture(text, { sub }), fog: false })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); return m; };
-  const rug = (colors, w, l, x, z, ry = 0, seed = 1, y = 0.014) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(colors, { seed }) })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); };
+  const signAt = (text, w, x, y, z, ry, sub) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: signTexture(text, { sub }), fog: false })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); if (hat('Schild')) putM('Schild', mtx(x, y, z, ry, w), y > GY ? 'g' : x > RL ? 's' : x < -RL ? 'r' : 'h'); return m; };
+  const rug = (colors, w, l, x, z, ry = 0, seed = 1, y = 0.014) => { if (hat('Teppich_Gross')) return teppich(fixed, w, l, mtx(x, y - 0.012, z, ry), y > GY ? 'g' : x > RL ? 's' : x < -RL ? 'r' : 'h', colors[3]); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(colors, { seed }) })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); };
   // Fenster mit Nachtblick: Glasfläche mit Sternen, Holzrahmen, auf Wunsch Vorhänge
   const nightWindow = (x, y, z, ry, w, h, seed, { moon = false, curtain = 0, tint = 0x7a2430, frame = true, chunk = 'h' } = {}) => {
     const mat = nightWindowMaterial(seed, { moon }); windows.push(mat);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
     const m = mtx(x, y, z, ry), box = (lx, ly, sx, sy, sz = 0.1) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, sz), darkWood, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, 0.02)), chunk);
-    if (frame) { box(0, -h / 2 - 0.06, w + 0.3, 0.12, curtain ? 0.12 : 0.3); box(-w / 2 - 0.05, -h * 0.11, 0.1, h * 0.78); box(w / 2 + 0.05, -h * 0.11, 0.1, h * 0.78); }
+    if (frame && hat('Fensterrahmen')) putM('Fensterrahmen', m.clone().scale(V(w / 1.7, h / 2.3, curtain ? 0.6 : 1)), chunk);
+    else if (frame) { box(0, -h / 2 - 0.06, w + 0.3, 0.12, curtain ? 0.12 : 0.3); box(-w / 2 - 0.05, -h * 0.11, 0.1, h * 0.78); box(w / 2 + 0.05, -h * 0.11, 0.1, h * 0.78); }
     // Vorhänge: curtain = Breite der Stange im Verhältnis zum Fenster
     if (curtain) putM('Vorhang', new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(V(-0.012 * w * curtain, -h / 2 - 0.5, 0.38), new THREE.Quaternion(), V(w * curtain / 3.46, (h + 0.9) / 4.34, 0.8))), chunk, { Couch_Blue: tint });
   };
@@ -450,13 +485,14 @@ export function buildHub(L, scene) {
 
   // Schilder über den Durchgängen (hängen unter der Empore) und auf der Empore
   signAt('Zauberladen', 2.6, GR - 0.06, 3.72, 0, -Math.PI / 2, 'Zauber · Skins'); signAt('Dein Zimmer', 2.6, -GR + 0.06, 3.72, 0, Math.PI / 2, 'Spiegel · Stab · Lesepult');
-  for (const s of [-1, 1]) for (const z of [-1.0, 1.0]) fixed.addGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 5), bronze, mtx(s * (GR - 0.045), 4.2, z), 'h');   // Ketten der beiden Schilder
+  for (const s of [-1, 1]) for (const z of [-1.0, 1.0]) if (hat('Schilderkette')) putM('Schilderkette', mtx(s * (GR - 0.045), 4.2, z), 'h'); else fixed.addGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 5), bronze, mtx(s * (GR - 0.045), 4.2, z), 'h');   // Ketten der beiden Schilder
 
   // Kamin: Modell in Steinfarbe, rußige Feuerkammer, Scheite und Flammen. Liefert das Feuer (für die Animation)
   const fires = [];
   const fireplace = (x, z, rot, s, chunk) => {
     const m = mtx(x, 0, z, rot, s), at = (lx, ly, lz, ry = 0, sc = 1) => new THREE.Matrix4().multiplyMatrices(m, mtx(lx, ly, lz, ry, sc));
     put('Kamin', x, 0, z, rot, s, chunk, { Marble: 0xb4a894 });
+    const feuer = hat('Kaminfeuer'); if (feuer) putM('Kaminfeuer', m, chunk); else {
     const mb = new MB(), ca = [0.05, 0.04, 0.035], cb = [0.09, 0.07, 0.06], x0 = -0.895, x1 = 0.895, y0 = 0.725, y1 = 1.875, z0 = -0.355, z1 = 0.245;
     mb.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, 1], null, null, ca);
     mb.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [1, 0, 0], null, null, cb); mb.quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [-1, 0, 0], null, null, cb);
@@ -464,7 +500,8 @@ export function buildHub(L, scene) {
     fixed.addGeo(mb.geo(), flatMat, m, chunk);
     const log = new THREE.CylinderGeometry(0.075, 0.085, 0.95, 7).rotateZ(Math.PI / 2);
     fixed.addGeo(log, darkWood, at(-0.12, 0.81, -0.13, 0.25), chunk); fixed.addGeo(log, darkWood, at(0.15, 0.81, 0.06, -0.3), chunk); fixed.addGeo(log, darkWood, at(0.02, 0.95, -0.04, 0.06, 0.85), chunk);
-    const f = makeFire(1.4 * s, 1.05 * s); f.group.position.set(0, 0.76, -0.05).applyMatrix4(m); f.group.rotation.y = rot; group.add(f.group); fires.push(f);
+    }
+    const f = makeFire(1.4 * s, 1.05 * s); f.group.position.set(0, 0.76, -0.05).applyMatrix4(m); f.group.rotation.y = rot; if (!feuer) group.add(f.group); fires.push(f);
     f.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff8a30, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); f.glow.scale.setScalar(2.4 * s); f.glow.position.set(0, 1.25, 0.3).applyMatrix4(m); group.add(f.glow);
     f.pos = V(0, 1.05, 0.05).applyMatrix4(m); f.s = s;   // Ausgangspunkt der Funken
     return f;
@@ -480,7 +517,7 @@ export function buildHub(L, scene) {
   rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.0, 2.7, 0, -8.3, Math.PI / 2, 2);
   sessel(CHAIRS[0][0], CHAIRS[0][1], 2.56, 0x7a2430); sessel(CHAIRS[1][0], CHAIRS[1][1], -2.56, 0x2f5a3a);
   sideTable(-3.1, -9.5); sideTable(3.1, -9.5);
-  plant(8, -2.45, -10.55, 1.25); plant(8, 2.45, -10.55, 1.25); put('Barrel', 3.15, 0, -10.55, 0, 0.75); for (let i = 0; i < 4; i++) fixed.addGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), darkWood, mtx(3.15 + (i % 2 - 0.5) * 0.16, 0.72 + Math.floor(i / 2) * 0.13, -10.55), 'h');
+  plant(8, -2.45, -10.55, 1.25); plant(8, 2.45, -10.55, 1.25); put('Barrel', 3.15, 0, -10.55, 0, 0.75); if (hat('Holzscheite')) putM('Holzscheite', mtx(3.15, 0.695, -10.55, 0.5), 'h'); else for (let i = 0; i < 4; i++) fixed.addGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), darkWood, mtx(3.15 + (i % 2 - 0.5) * 0.16, 0.72 + Math.floor(i / 2) * 0.13, -10.55), 'h');
 
   // ---- Lesetische
   for (const [x, z, rot] of TABLES) {
@@ -498,7 +535,7 @@ export function buildHub(L, scene) {
   // ---- Leseecken unter der Empore (Nordost und Nordwest)
   for (const [a, col] of [[NOOK[0], 0x2a4a7a], [NOOK[1], 0x6a3a6a]]) {
     const [x, z] = pol(10.0, a); sessel(x, z, -a - Math.PI / 2, col); const [tx, tz] = pol(10.15, a + 0.11); sideTable(tx, tz); const [px, pz] = pol(10.35, a - 0.12); plant(7, px, pz, 0.8);
-    const [rx, rz] = pol(9.6, a); const m = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#3a2a4a', '#1e1428', '#c9a240', '#6a4a8a'], { round: true, seed: 7 }) })); m.position.set(rx, 0.014, rz); group.add(m); extra.push(m);
+    const [rx, rz] = pol(9.6, a); if (hat('Teppich_Rund')) { putM('Teppich_Rund', mtx(rx, 0.002, rz, -a - Math.PI / 2, V(1.07, 1, 1.07)), 'h', { ton: 0x6a4a8a }); continue; } const m = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#3a2a4a', '#1e1428', '#c9a240', '#6a4a8a'], { round: true, seed: 7 }) })); m.position.set(rx, 0.014, rz); group.add(m); extra.push(m);
   }
   // ---- Gang hinter den Treppen: Bank, Bücherstapel, Kisten
   for (const s of [1, -1]) { const a = s > 0 ? 0.85 : Math.PI - 0.85, [x, z] = pol(10.35, a); put('Bench', x, 0, z, -a - Math.PI / 2); const [bx, bz] = pol(10.35, a + s * 0.36); put('BookStack_2', bx, 0, bz, r() * 6, 1.6); const [cx, cz] = pol(10.3, a - s * 0.22); put('CrateWooden', cx, 0, cz, r(), 0.7); put('BookStack_1', cx, 0.62, cz, r()); }   // Bücher neben, nicht unter der Leiter
@@ -510,6 +547,7 @@ export function buildHub(L, scene) {
   nightWindow(0, GY + 2.05, -RL + 0.08, 0, 2.5, 3.7, 3, { moon: true, frame: false, chunk: 'g' }); put('ArchGothic', 0, GY, -RL + 0.14, 0, V(1.12, 1.2, 1), 'g');
   signAt('Sternwarte', 1.6, 0, GY + 4.58, -RL + 0.2, 0);   // zwischen Fensterbogen und Mauerkranz (der beginnt bei 9,34 m)
   { // Fernrohr auf Dreibein, auf den Mond gerichtet
+    if (hat('Fernrohr')) putM('Fernrohr', mtx(0, GY, -10.45), 'g'); else {
     const base = V(0, GY, -10.45), head = base.clone().add(V(0, 1.35, 0)), dir = MOON_DIR.clone();
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; beam(base.clone().add(V(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42)), head, 0.05, 0.05, darkWood, 'g'); }
     const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
@@ -517,7 +555,9 @@ export function buildHub(L, scene) {
     fixed.addGeo(new THREE.CylinderGeometry(0.115, 0.115, 0.12, 12), gold, new THREE.Matrix4().compose(head.clone().addScaledVector(dir, 1.1), q, V(1, 1, 1)), 'g');
     fixed.addGeo(new THREE.CylinderGeometry(0.05, 0.055, 0.3, 10), gold, new THREE.Matrix4().compose(head.clone().addScaledVector(dir, -0.5), q, V(1, 1, 1)), 'g');
     fixed.addGeo(new THREE.SphereGeometry(0.09, 10, 8), gold, mtx(head.x, head.y, head.z), 'g');
+    }
   }
+  if (hat('Himmelsglobus')) { const [x, z] = pol(HIMMEL[0], HIMMEL[1]); put('D_Pedestal2', x, GY, z, 0, V(0.4, 0.22, 0.4), 'g'); putM('Himmelsglobus', mtx(x, GY + 0.51 + 1.533 * 0.21, z, 0.5, 0.21), 'g'); }   // unter der Sternkarte
   { const [x, z] = pol(10.5, -Math.PI / 2 + 0.2); put('Tisch_Rund', x, GY, z, 0, 0.5, 'g'); put('MD_BookOpen', x, GY + 0.57, z, 0.6, 0.3, 'g'); put('Scroll_2', x + 0.2, GY + 0.57, z + 0.25, 1, 1, 'g'); }
   picture('sterne', 1, 0.9, 1.2, ...(() => { const [x, z] = pol(RL - 0.06, -Math.PI / 2 - 0.2); return [x, GY + 1.9, z]; })(), -(-Math.PI / 2 - 0.2) - Math.PI / 2, 'g');
   // ---- Westen: Ruhmeshalle mit der Trophäenwand
@@ -541,7 +581,8 @@ export function buildHub(L, scene) {
   nightWindow(...(() => { const [x, z] = pol(RL - 0.08, Math.PI / 2); return [x, GY + 2.3, z]; })(), Math.PI, 2.6, 3.4, 8, { chunk: 'g' });
   for (const [a, col] of [[1.45, 0x7a2430], [1.69, 0x2a4a7a]]) { const [x, z] = pol(10.5, a); sessel(x, z, -a - Math.PI / 2, col, 'g', GY); }
   { const [x, z] = pol(10.7, Math.PI / 2); sideTable(x, z, 'g', GY); const [px, pz] = pol(10.35, 1.27); plant(8, px, pz, 1.0, 'g', GY); const [qx, qz] = pol(10.8, 1.84); plant(3, qx, qz, 1.2, 'g', GY); }
-  { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], { seed: 9 }) })); m.position.set(0, GY + 0.014, 10.0); m.rotation.y = Math.PI / 2; group.add(m); extra.push(m); }
+  if (hat('Teppich_Gross')) rug(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], 1.6, 3.6, 0, 10.0, Math.PI / 2, 9, GY + 0.014);
+  else { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], { seed: 9 }) })); m.position.set(0, GY + 0.014, 10.0); m.rotation.y = Math.PI / 2; group.add(m); extra.push(m); }
 
   // ================================================================ Flügel: Zauberladen und eigenes Zimmer (Wände, Böden, Balkendecken)
   for (const [R, s, ch] of [[SHOP, 1, 's'], [ROOM, -1, 'r']]) {
@@ -552,6 +593,12 @@ export function buildHub(L, scene) {
       const want = [cx - (ax + bx) / 2, 0, -(az + bz) / 2]; if (Math.abs(bx - ax) > 0.01) want[0] = 0; else want[2] = 0;
       flatWall(wp, ax, az, bx, bz, 1.15, R.h, 3, want); flatWall(wb, ax, az, bx, bz, 0, 1.15, 2.4, want);
       const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.4)), ang = Math.atan2(-(bz - az), bx - ax);
+      if (hat('Wandpfosten')) {
+        const A = V(ax, 0, az), B = V(bx, 0, bz), P = (k, y) => A.clone().lerp(B, k).setY(y);
+        for (let i = 0; i <= n; i++) putM('Wandpfosten', new THREE.Matrix4().compose(P(i / n, 0), new THREE.Quaternion().setFromAxisAngle(UP, s > 0 ? ang : ang + Math.PI), V(1, R.h / 4.8, 1)), ch);
+        for (let i = 0; i < n; i++) { putM('Deckenbalken', zwischen(P(i / n, 1.15), P((i + 1) / n, 1.15), 2.4, 'z', 0.16 / 0.24, 0.6), ch); putM('Deckenbalken', zwischen(P(i / n, R.h - 0.1), P((i + 1) / n, R.h - 0.1), 2.4, 'z', 0.2 / 0.24, 0.8), ch); }
+        continue;
+      }
       for (let i = 0; i <= n; i++) fixed.addGeo(new THREE.BoxGeometry(0.2, R.h, 0.2), darkWood, mtx(ax + (bx - ax) * i / n, R.h / 2, az + (bz - az) * i / n), ch);
       fixed.addGeo(new THREE.BoxGeometry(l, 0.16, 0.12), darkWood, mtx((ax + bx) / 2, 1.15, (az + bz) / 2, ang), ch);
       fixed.addGeo(new THREE.BoxGeometry(l, 0.2, 0.16), darkWood, mtx((ax + bx) / 2, R.h - 0.1, (az + bz) / 2, ang), ch);
@@ -564,8 +611,8 @@ export function buildHub(L, scene) {
         for (const [za, zb] of [[-DOOR, -half], [half, DOOR]]) for (const [dx, n] of [[-0.012, -s], [0.012, s]]) flatWall(wb, xs + dx * s, za, xs + dx * s, zb, y0, y1, 2.4, [n, 0, 0]); } }
     for (const z of [-DOOR, DOOR]) flatWall(wb, xr, z, xi, z, 0, DOORH, 2.4, [0, 0, -z]);   // Laibung des Durchgangs
     flatRect(wb, Math.min(xr, xi), -DOOR, Math.max(xr, xi), DOOR, DOORH, 2.4, -1);
-    add(fl, planks, ch); add(ce, planksDark, ch); add(wp, plaster, ch); add(wb, brick, ch);
-    for (let x = xa + 1.7; x < xb; x += 2.2) fixed.addGeo(new THREE.BoxGeometry(0.24, 0.3, R.z1 - R.z0), darkWood, mtx(x, R.h - 0.15, 0), ch);
+    for (const [mb, mat] of [[fl, planks], [ce, planksDark], [wp, plaster], [wb, brick]]) add(mb, mat, ch + '0');   // reicht bis in den Durchgang, deshalb eine eigene Zelle
+    for (let x = xa + 1.7; x < xb; x += 2.2) if (hat('Deckenbalken')) { const k = 4, l = (R.z1 - R.z0) / k; for (let i = 0; i < k; i++) putM('Deckenbalken', new THREE.Matrix4().compose(V(x, R.h - 0.15, R.z0 + (i + 0.5) * l), new THREE.Quaternion(), V(1.2, 1.25, l / 2.4)), ch); } else fixed.addGeo(new THREE.BoxGeometry(0.24, 0.3, R.z1 - R.z0), darkWood, mtx(x, R.h - 0.15, 0), ch);
   }
 
   // ---------------- Zauberladen
@@ -579,7 +626,7 @@ export function buildHub(L, scene) {
     for (const z of [-3.1, 3.1]) nightWindow(sx - 0.07, 2.4, z, -Math.PI / 2, 1.7, 2.3, z > 0 ? 11 : 12, { moon: z < 0, curtain: 1.8, tint: 0x2c3c6c, chunk: ch });
     put('D_Chair', sx - 1.1, 0, 1.7, -Math.PI / 2 - 0.4, 1, ch);
     // Nordwand: Tafel des Zauberladens, links Fässer und Trankbord, rechts Kessel und Käfig
-    put('Barrel', wx + 0.5, 0, -4.2, 0, 1, ch); put('Barrel', wx + 1.25, 0, -4.25, 1, 1, ch); put('CrateWooden', wx + 0.5, 0.926, -4.2, 0.3, 0.46, ch);
+    put('Barrel', wx + 0.5, 0, -4.2, 0, 1, ch); put('Barrel', wx + 1.25, 0, -4.25, 1, 1, ch); put('CrateWooden', wx + 0.5, 0.926, -4.2, 0.3, 0.46, ch); if (hat('Kerzenstumpf')) { put('Kerzenstumpf', wx + 1.25, 0.93, -4.25, 0.4, 1, ch); put('Kerzenstumpf', wx + 1.12, 0.93, -4.33, 2, 0.7, ch); }
     put('ShelfArch', wx + 1.0, 2.3, SHOP.z0 + 0.01, 0, 1.1, ch); put('SmallBottles_1', wx + 0.8, 2.45, SHOP.z0 + 0.2, 0, 1.6, ch); put('SmallBottles_1', wx + 1.3, 2.45, SHOP.z0 + 0.2, 0, 1.6, ch); put('BookGroupSmall_3', wx + 1.0, 1.86, SHOP.z0 + 0.22, 0, 1, ch);
     put('Cauldron', sx - 1.0, 0, -3.9, 0, 0.95, ch); put('CageSmall', sx - 2.3, 0, -4.2, 0.4, 0.8, ch);
     put('ShelfArch', sx - 3.4, 2.3, SHOP.z0 + 0.01, 0, 1.1, ch); put('Potion_1', sx - 3.6, 2.42, SHOP.z0 + 0.2, 0, 1.3, ch); put('Potion_2', sx - 3.2, 2.42, SHOP.z0 + 0.2, 0, 1.3, ch); put('Potion_4', sx - 3.4, 1.86, SHOP.z0 + 0.2, 0, 1.3, ch);
@@ -600,7 +647,7 @@ export function buildHub(L, scene) {
     // Westwand: Spiegel mit Abbild auf dem Podest, Schrank
     put('D_Pedestal2', FIG[0], -0.52, FIG[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', rx + 0.35, 0, -2.9, Math.PI / 2, V(1.25, 1.9, 1.25), ch); plant(8, rx + 0.5, -4.2, 1.3, ch); plant(6, rx + 0.6, 4.2, 1.0, ch);
     // Nordwand: Stabständer-Tafel mit ausgestelltem Stab, Schreibtisch unter dem Fenster
-    put('Stool', -18.7, 0, -4.1, 0, 1, ch); fixed.addGeo(new THREE.CylinderGeometry(0.045, 0.08, 0.07, 10), gold, mtx(-18.7, 0.617, -4.1), ch);   // Hocker mit Halter für den ausgestellten Stab
+    put('Stool', -18.7, 0, -4.1, 0, 1, ch); if (hat('Stabhalter')) putM('Stabhalter', mtx(-18.7, 0.582, -4.1), ch); else fixed.addGeo(new THREE.CylinderGeometry(0.045, 0.08, 0.07, 10), gold, mtx(-18.7, 0.617, -4.1), ch);   // Hocker mit Halter für den ausgestellten Stab
     put('TableLarge', -14.5, 0, -4.0, 0, V(0.62, 1, 0.85), ch); put('Chair_1', -14.5, 0, -3.25, Math.PI, 1, ch); put('MD_BookOpen', -14.7, 0.81, -3.95, 0.3, 0.3, ch); put('CandleStick', -13.85, 0.81, -4.0, 0, 1, ch); put('Scroll_1', -14.2, 0.81, -3.8, 1, 1, ch); put('Bottle_1', -15.15, 0.81, -4.05, 0, 0.8, ch);
     nightWindow(-14.5, 2.5, ROOM.z0 + 0.07, 0, 1.7, 2.1, 21, { moon: true, curtain: 2.0, chunk: ch });
     put('Banner_2', -20.0, 3.5, ROOM.z0, -Math.PI / 2, 0.75, ch, { MI_Banner: 0x3558b0 });
@@ -618,7 +665,7 @@ export function buildHub(L, scene) {
   fireplace(HEARTH[0], HEARTH[1], -Math.PI / 2, 0.78, 'r');
   // Spiegel: goldener Rahmen mit schimmernder Fläche, davor das eigene Abbild
   const mirror = new THREE.Group(); mirror.position.set(ROOM.x0 + 0.1, 0, FIG[1]); mirror.rotation.y = Math.PI / 2; group.add(mirror);
-  { const frame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 0.08), gold); frame.position.y = 1.55; mirror.add(frame);
+  { const frame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 0.08), gold); frame.position.y = 1.55; if (hat('Spiegel')) putM('Spiegel', mtx(mirror.position.x, 0, mirror.position.z, mirror.rotation.y), 'r'); else mirror.add(frame);
     const glassM = new THREE.Mesh(new THREE.PlaneGeometry(1.58, 2.58), new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float w = sin(vU.y * 9.0 + t * 0.7) * 0.5 + sin((vU.x + vU.y) * 14.0 - t) * 0.5; vec3 c = mix(vec3(0.16,0.22,0.36), vec3(0.42,0.55,0.75), vU.y * 0.7 + w * 0.08); gl_FragColor = vec4(c, 1.0); }' }));
     glassM.position.set(0, 1.55, 0.045); mirror.add(glassM); mirror.userData.glass = glassM; }
@@ -645,15 +692,16 @@ export function buildHub(L, scene) {
     shaft.position.copy(mid); shaft.quaternion.setFromUnitVectors(UP, MOON_DIR); shaft.renderOrder = 6; group.add(shaft); mirror.userData.shaft = shaft;
     const spot = new THREE.Mesh(new THREE.CircleGeometry(3.0, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: GLOW, color: 0x7a9cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); spot.position.set(pool.x, 0.02, pool.z); spot.renderOrder = 4; group.add(spot); mirror.userData.spot = spot; }
   // Laternen unter der Empore: hängen an Ketten, mit Kerze darin (vorher schwebten hier nur Lichtpunkte)
-  const late = new StaticBatch({ cell: 5 });   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
+  const late = new StaticBatch({ cell: 3.5, verdeckt });   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
   { const iron = new THREE.MeshLambertMaterial({ color: 0xb48a3c, emissive: 0x5a3e12 }), parts = [], K = 1.7;   // Messing, das im Kerzenschein glänzt
     const P = (g, x, y, z) => { g.translate(x, y, z); g.scale(K, K, K); parts.push(g); };
     P(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0, 0.29, 0); P(new THREE.ConeGeometry(0.15, 0.11, 4).rotateY(Math.PI / 4), 0, 0.15, 0); P(new THREE.BoxGeometry(0.21, 0.025, 0.21), 0, -0.175, 0); P(new THREE.BoxGeometry(0.2, 0.018, 0.2), 0, 0.09, 0);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) P(new THREE.BoxGeometry(0.016, 0.27, 0.016), a * 0.092, -0.04, b * 0.092);
-    for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 1.069, z, true); } }   // Wachsstumpf steht auf der Bodenplatte
+    for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); if (hat('Laterne')) { lege(late, 'Laterne', m, 'h'); for (const l of lichter('Laterne')) { const q = V(...l).applyMatrix4(m); glanz.push(q.x, q.y, q.z); } continue; } for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 1.069, z, true); } }   // Wachsstumpf steht auf der Bodenplatte
   // ---- Schwebender Lichterkranz über dem Globus und wandernde Irrlichter
   const crown = new THREE.Group(); crown.position.y = 7.3; group.add(crown);
-  { crown.add(new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.07, 6, 64).rotateX(Math.PI / 2), gold)); crown.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.045, 6, 48).rotateX(Math.PI / 2), bronze));
+  if (hat('Lichterkranz')) { crown.add(gruppe('Lichterkranz')); const pts = lichter('Lichterkranz').flat(), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); crown.add(new THREE.Points(pg, new THREE.PointsMaterial({ map: GLOW, color: 0xffd890, size: 0.8, opacity: 0.8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
+  else { crown.add(new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.07, 6, 64).rotateX(Math.PI / 2), gold)); crown.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.045, 6, 48).rotateX(Math.PI / 2), bronze));
     for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, p0 = V(Math.cos(a) * 3.1, 0, Math.sin(a) * 3.1), p1 = V(0, HL + DH - 0.05 - 7.3, 0), d = p1.clone().sub(p0), m = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, d.length(), 4), bronze); m.position.copy(p0).add(p1).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); crown.add(m); }   // hängt an vier Ketten von der Kuppelspitze
     const cg = new THREE.OctahedronGeometry(0.16), cm = new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false }); const pts = [];
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); c.scale.y = 1.5; crown.add(c); pts.push(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); }
@@ -666,7 +714,7 @@ export function buildHub(L, scene) {
   const wispPts = new THREE.Points(wg, new THREE.PointsMaterial({ map: GLOW, vertexColors: true, size: 0.75, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts);
   // schwebende Bücher
   const floaters = [];
-  for (let i = 0; i < 5; i++) { const b = instantiate('SH_MD_BookOpen'); b.scale.setScalar(0.3); const f = { o: b, r: 3.6 + r() * 2.4, y: 4.4 + r() * 2.2, a: i / 5 * 6.28 + r(), sp: 0.05 + r() * 0.05, ph: r() * 6 }; group.add(b); floaters.push(f); }
+  for (let i = 0; i < 5; i++) { const b = hat('Flatterbuch') ? gruppe('Flatterbuch', { takt: i * 1.7 }) : instantiate('SH_MD_BookOpen'); b.scale.setScalar(0.3); const f = { o: b, r: 3.6 + r() * 2.4, y: 4.4 + r() * 2.2, a: i / 5 * 6.28 + r(), sp: 0.05 + r() * 0.05, ph: r() * 6 }; group.add(b); floaters.push(f); }
   // Kerzen: Wachsstumpf (wo das Modell keinen hat), eine kleine flackernde Flamme und ein zarter Lichthof.
   // Vorher verdeckte ein großer Leuchtpunkt die Kerze ganz – man sah nur schwebende Kugeln.
   { const wax = new THREE.MeshLambertMaterial({ color: 0xf2e2ba, emissive: 0x3a2c14 }), wg = new THREE.CylinderGeometry(0.02, 0.023, 0.13, 7).translate(0, -0.09, 0);
@@ -684,12 +732,12 @@ export function buildHub(L, scene) {
     const n = flames.length / 3, im = new THREE.InstancedMesh(fgeo, flameMat, n), m4 = new THREE.Matrix4();
     for (let i = 0; i < n; i++) im.setMatrixAt(i, m4.makeTranslation(flames[i * 3], flames[i * 3 + 1] + 0.005, flames[i * 3 + 2]));
     im.frustumCulled = false; group.add(im); extra.push(im); }
-  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames.map((v, i) => i % 3 === 1 ? v + 0.02 : v), 3));
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute([...flames.map((v, i) => i % 3 === 1 ? v + 0.02 : v), ...glanz], 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb860, size: 0.34, opacity: 0.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
 
   // ================================================================ Globus
   const globe = new THREE.Group(); group.add(globe);
-  { const base = instantiate('SH_D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
+  { const base = hat('D_Pedestal2') ? gruppe('D_Pedestal2') : instantiate('SH_D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
   const GYC = 2.7, GRAD = 1.28;
   const compass = instantiate('SH_Globus'); compass.position.y = GYC; globe.add(compass);
   const ball = compass.children.find(m => m.material.name === 'SH_Weltkarte');
@@ -699,6 +747,7 @@ export function buildHub(L, scene) {
   // nod neigt die Kugel zum Betrachter (hohe und tiefe Breiten), tilt ist die feste Achsneigung, ball dreht sich um die Achse
   const nod = new THREE.Group(); nod.position.y = GYC; globe.add(nod);
   const tilt = new THREE.Group(); tilt.rotation.z = 0.41; nod.add(tilt); tilt.add(ball);
+  if (hat('Globusgestell')) { for (const mesh of [...compass.children]) compass.remove(mesh); compass.add(gruppe('Globusgestell')); }   // die Weltkugel selbst bleibt
   // Weltkarte mit allen fünf Regionen (Frostkontinent mit Wappen, Wüstenkontinent im Südosten); bis sie geladen ist, bleibt die alte
   new THREE.TextureLoader().load('assets/weltkarte.jpg', (tx) => {
     tx.flipY = false; tx.colorSpace = map.colorSpace; tx.wrapS = map.wrapS; tx.wrapT = map.wrapT; tx.anisotropy = Math.max(4, map.anisotropy || 1);
@@ -749,15 +798,16 @@ export function buildHub(L, scene) {
       fragmentShader: 'varying float vA; void main(){ vec2 p = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(p)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.5) * a * a * (0.25 + vA), 1.0); }' }));
     m.frustumCulled = false; ball.add(m); }
   // kleiner Mond auf geneigter Bahn
-  const gMoon = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshLambertMaterial({ color: 0xd8d4c8, emissive: 0x3a3a44, flatShading: true })); tilt.add(gMoon);
+  const gMoon = hat('Globusmond') ? new THREE.Group() : new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshLambertMaterial({ color: 0xd8d4c8, emissive: 0x3a3a44, flatShading: true })); if (hat('Globusmond')) { const m = gruppe('Globusmond'); m.scale.setScalar(0.11); gMoon.add(m); } tilt.add(gMoon);
   { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xcfe0ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); s.scale.setScalar(0.5); gMoon.add(s); }
   // Luftschiffe (Ballon, Gondel, Laterne) und Drachen (schlagende Flügel) auf eigenen Kreisbahnen
   const flyers = [];
   { const hull = new THREE.SphereGeometry(1, 10, 8), box = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 6).rotateX(Math.PI / 2);
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0, 0, -0.06, 0.13, 0.01, -0.04], 3)); wing.computeVertexNormals();
     const cols = [0xc04030, 0x3a70c0, 0xd8a030];
-    const mk = (kind, i) => { const g = new THREE.Group();
-      if (kind === 'schiff') { const b = new THREE.Mesh(hull, new THREE.MeshLambertMaterial({ color: cols[i % 3], emissive: 0x201008 })); b.scale.set(0.035, 0.035, 0.075); b.position.y = 0.035; const k = new THREE.Mesh(box, darkWood); k.scale.set(0.02, 0.014, 0.045); k.position.y = -0.012; const f = new THREE.Mesh(box, gold); f.scale.set(0.004, 0.03, 0.02); f.position.set(0, 0.035, -0.075);
+    const mk = (kind, i) => { const g = new THREE.Group(), neu = hat('Luftschiff');
+      if (neu) { const m = gruppe(kind === 'schiff' ? 'Luftschiff' : 'Globusdrache', { ton: kind === 'schiff' ? [0xe05848, 0x4a88e0, 0xf0b840][i % 3] : i % 2 ? 0x4ab070 : 0xc84a38, takt: i * 2.3 }); m.scale.setScalar(kind === 'schiff' ? 0.1 : 0.2); g.add(m); if (kind === 'schiff') { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd080, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); l.scale.setScalar(0.09); l.position.set(0, -0.0035, 0.0405); g.add(l); } }
+      else if (kind === 'schiff') { const b = new THREE.Mesh(hull, new THREE.MeshLambertMaterial({ color: cols[i % 3], emissive: 0x201008 })); b.scale.set(0.035, 0.035, 0.075); b.position.y = 0.035; const k = new THREE.Mesh(box, darkWood); k.scale.set(0.02, 0.014, 0.045); k.position.y = -0.012; const f = new THREE.Mesh(box, gold); f.scale.set(0.004, 0.03, 0.02); f.position.set(0, 0.035, -0.075);
         const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd080, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); l.scale.setScalar(0.09); l.position.set(0, -0.012, 0.03); g.add(b, k, f, l); }
       else { const mat = new THREE.MeshLambertMaterial({ color: i % 2 ? 0x3a8a5a : 0xa03a2a, emissive: 0x180c08, side: THREE.DoubleSide }); const body = new THREE.Mesh(cone, mat); body.scale.set(0.014, 0.014, 0.1); const tail = new THREE.Mesh(cone, mat); tail.scale.set(0.007, 0.007, 0.08); tail.position.z = -0.08; tail.rotation.x = Math.PI;
         const wl = new THREE.Mesh(wing, mat), wr = new THREE.Mesh(wing, mat); wr.scale.x = -1; g.add(body, tail, wl, wr); g.userData.wings = [wl, wr]; }
@@ -778,18 +828,25 @@ export function buildHub(L, scene) {
   const figure = new MageFigure(0.9); figure.root.position.set(FIG[0], 0.19, FIG[1]); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
   const doll = new MageFigure(0.9); doll.root.position.set(DOLL[0], 0.19, DOLL[1]); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
   let dollT = 0, beastT = 0;
-  const merchant = makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
+  const merchant = hat('Haendler_Koerper') ? macheHaendler() : makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
   merchant.root.position.set(SHOP.x1 - 1.6, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
   const wandSpot = new THREE.Group(); wandSpot.position.set(-18.7, 1.02, -4.1); group.add(wandSpot);
   const wandLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.6 })); wandLight.scale.setScalar(0.5); wandSpot.add(wandLight);
+  // Umriss mit reichlich Zugabe für die Bewegung: was hinter dem Rücken steht, zeichnet three dann nicht
+  const umriss = (b) => { b.modell = b.fig.model; b.fig.root.updateMatrixWorld(true); b.fig.root.traverse(o => { if (!o.isSkinnedMesh) return; o.computeBoundingSphere(); o.boundingSphere.radius *= 1.6; o.frustumCulled = true; }); };
   // Bestiarium: Abbild erscheint, sobald der Boss der Ebene einmal besiegt wurde
   const beasts = () => { for (const b of BEASTS) { const won = (profile.stats?.['lvl' + b.lvl] || 0) >= 1; if (won === b.shown) continue; b.shown = won; b.fig.root.visible = won; if (won) b.fig.set(b.file); b.plate.material.map = signTexture(won ? b.name.split(',')[0] : '???', { sub: won ? b.name.split(', ')[1] || '' : 'noch unbesiegt' }); b.plate.material.needsUpdate = true; } };
   beasts();
 
   const tmp = V();
+  // Bewegte Dinge in Laden und Zimmer: nur zeichnen, wenn man sie durch den Türbogen sehen kann (Kasten ±1 m, 2,6 m hoch)
+  let ton = null; const torSchild = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Abenteuertor', { sub: 'Wähle dein Ziel am Globus' }), fog: false })); torSchild.position.set(0, 1.95, RL - 0.16); torSchild.rotation.y = Math.PI; torSchild.visible = false; if (tor) group.add(torSchild);
+  const TORFARBE = [0x58d878, 0x78c8ff, 0xb080ff, 0xffc050, 0xff5a28].map(c => new THREE.Color(c)); let torT = -99;
+  const KASTEN = new Float32Array(6), zeigen = (o, x, z, cam) => { KASTEN[0] = x - 1; KASTEN[1] = 0; KASTEN[2] = z - 1; KASTEN[3] = x + 1; KASTEN[4] = 2.6; KASTEN[5] = z + 1; return o.visible = !verdeckt(cam.x, cam.y, cam.z, KASTEN); };
   return {
     group, fog: new THREE.Fog(0x14101c, 40, 120), background: new THREE.Color(0x0a0812), stations: L.stations,
     // Abbild im Spiegel und Puppe im Skin-Laden: Datei des Skins (assets/mages/...)
+    set ton(f) { ton = f; }, tor, rollen, merchant,
     setFigure(file) { figure.set(file); },
     setDoll(file) { doll.set(file); dollT = 0; },
     // Ausgestellter Stab mit Anhänger
@@ -812,15 +869,19 @@ export function buildHub(L, scene) {
       const fl = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 5.3) * 0.05;
       lights[0].intensity = lights[0].userData.base * (1 + Math.sin(t * 7) * 0.012); lights[1].intensity = lights[1].userData.base * fl; lights[2].intensity = lights[2].userData.base * (1 + Math.sin(t * 9) * 0.02); lights[3].intensity = lights[3].userData.base * (0.9 + (fl - 1) * 0.6 + 0.1);
       fires.forEach((f, i) => { f.update(t + i * 3.3); f.glow.material.opacity = 0.42 + (fl - 1) * 0.9; });
-      flameMat.uniforms.uT.value = t; livingT.value = t; flameGlow.material.size = 0.34 * (0.94 + 0.06 * fl);
+      flameMat.uniforms.uT.value = t; RFT.value = t; livingT.value = t; flameGlow.material.size = 0.34 * (0.94 + 0.06 * fl);
       sky.update(dt, t, Math.min(2, window.devicePixelRatio || 1) * 1.2); for (const w of windows) w.uniforms.t.value = t;
       mirror.userData.glass.material.uniforms.t.value = t; mirror.userData.shaft.material.uniforms.t.value = t; mirror.userData.spot.material.opacity = 0.27 + Math.sin(t * 0.23) * 0.05;
       crown.rotation.y = t * 0.05; crown.position.y = 7.3 + Math.sin(t * 0.5) * 0.08;
       for (let i = 0; i < WISPS; i++) { const w = wisps[i], a = w.a + t * w.sp; wispPos[i * 3] = Math.cos(a) * (w.r + Math.sin(t * 0.21 + w.ph) * 0.8); wispPos[i * 3 + 1] = w.y + Math.sin(t * 0.37 + w.ph) * w.bob; wispPos[i * 3 + 2] = Math.sin(a) * (w.r + Math.cos(t * 0.17 + w.ph) * 0.8); }
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
-      figure.update(dt); dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); } doll.update(dt); merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
-      beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.distanceTo(b.fig.root.position) < b.near; if (b.fig.root.visible) b.fig.update(dt); }   // near: detailreiche Figur nur aus der Nähe
+      dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); }
+      rollen?.update(dt, camPos);
+      if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
+      if (zeigen(figure.root, FIG[0], FIG[1], camPos)) figure.update(dt); if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) doll.update(dt);
+      if (zeigen(merchant.root, merchant.root.position.x, merchant.root.position.z, camPos)) merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
+      beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.y > GY - 0.5 && camPos.distanceTo(b.fig.root.position) < b.near; if (!b.fig.root.visible) continue; b.fig.update(dt); if (b.modell !== b.fig.model) umriss(b); }   // near: detailreiche Figur nur aus der Nähe und nur auf der Empore
       if (wandShow) wandShow.rotation.y = t * 0.8;
       brew.material.opacity = 0.5 + Math.sin(t * 3) * 0.15;
       if (fx) {
