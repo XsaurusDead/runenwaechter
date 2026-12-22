@@ -30,9 +30,20 @@ function hakenlaternen() {
     e.box.copy(box);
   }
 }
+// Turmfenster: die Laibungssteine ragten innen bis 2 cm durch den Putz (Ebene z = -0.2). Zusammenhängende Steine suchen, hintere Ecken dahinter kürzen
+function laibung() {
+  for (const p of lib.MH_WallUnevenBrickWindowThinRound?.parts || []) {
+    const P = p.geo.attributes.position, I = p.geo.index?.array; if (!I) continue; const n = P.count, w = new Int32Array(n), ort = new Map(), wurzel = (i) => { while (w[i] !== i) i = w[i] = w[w[i]]; return i; };
+    for (let i = 0; i < n; i++) { const k = `${P.getX(i).toFixed(3)},${P.getY(i).toFixed(3)},${P.getZ(i).toFixed(3)}`; w[i] = ort.has(k) ? ort.get(k) : i; if (!ort.has(k)) ort.set(k, i); }
+    for (let i = 0; i < I.length; i += 3) { const a = wurzel(I[i]); w[wurzel(I[i + 1])] = a; w[wurzel(I[i + 2])] = a; }
+    const boxen = new Map(), v = V(); for (let i = 0; i < n; i++) { const a = wurzel(i); if (!boxen.has(a)) boxen.set(a, new THREE.Box3()); boxen.get(a).expandByPoint(v.fromBufferAttribute(P, i)); }
+    for (let i = 0; i < n; i++) { const b = boxen.get(wurzel(i)); if (P.getZ(i) < -0.18 && b.max.z > -0.12 && b.min.y > 1.03 && b.max.x - b.min.x < 0.5 && b.max.y - b.min.y < 0.5) P.setZ(i, -0.18); }
+    P.needsUpdate = true;
+  }
+}
 export async function ladeMorgenhain(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'morgenhain', 'MH', leicht) || MH.boden) return;
-  hakenlaternen();
+  hakenlaternen(); laibung();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }
 export function tauscheMorgenhain() {
