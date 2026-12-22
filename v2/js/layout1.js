@@ -185,7 +185,7 @@ export function makeLayout1(seed = 1337) {
   const houseSpecs = [];
   { const used = [Math.atan2(L.cross.z - L.hamlet.z, L.cross.x - L.hamlet.x), Math.atan2(L.hut.z - L.hamlet.z, L.hut.x - L.hamlet.x)];
     const adiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-    ['A', 'B', 'A'].forEach((type, i) => { let a = 0; for (let t = 0; t < 60; t++) { a = r() * 6.283; if (used.every((u, j) => adiff(a, u) > (j < 2 ? 0.55 : 1.25))) break; } used.push(a); const d = rnd(11.5, 13.5); houseSpecs.push({ id: 'h' + (i + 1), type, x: L.hamlet.x + Math.cos(a) * d, z: L.hamlet.z + Math.sin(a) * d, to: [L.hamlet.x, L.hamlet.z] }); }); }
+    ['A', 'B', 'A'].forEach((type, i) => { let a = 0, best = -9; for (let t = 0; t < 60; t++) { const w = r() * 6.283, frei = Math.min(...used.map((u, j) => adiff(w, u) - (j < 2 ? 0.55 : 1.25))); if (frei > best) { best = frei; a = w; } if (frei > 0) break; } used.push(a); const d = rnd(11.5, 13.5); houseSpecs.push({ id: 'h' + (i + 1), type, x: L.hamlet.x + Math.cos(a) * d, z: L.hamlet.z + Math.sin(a) * d, to: [L.hamlet.x, L.hamlet.z] }); }); }
   { const out = toward(L.farm, L.cross, -1), nx = -(out.z - L.farm.z), nz = out.x - L.farm.x; houseSpecs.push({ id: 'h4', type: 'A', x: L.farm.x + nx * 8 * side, z: L.farm.z + nz * 8 * side, to: [L.farm.x, L.farm.z] }); }
   houseSpecs.push({ id: 'h5', type: 'C', x: L.hut.x, z: L.hut.z, to: [L.hamlet.x, L.hamlet.z] });
   L.col = new Colliders(8, R1); L.colUp = new Colliders(8, R1);
