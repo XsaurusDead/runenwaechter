@@ -467,7 +467,7 @@ export function makeLayout3(seed = 49) {
       const t = e.len * (0.4 + q() * 0.2), c = e.at(t), along = e.horiz ? c.x : c.z; if (Math.hypot(c.x - entry.x, c.z - entry.z) < 12) continue;
       for (let k = props.length - 1; k >= 0; k--) { const p = props[k]; if (!p.top && !p.wall && Math.abs((e.horiz ? p.x : p.z) - along) < 1.3 && Math.abs((e.horiz ? p.z : p.x) - e.lat) < e.wM / 2 + 0.3) props.splice(k, 1); }
       for (let k = frames.length - 1; k >= 0; k--) if (Math.abs((e.horiz ? frames[k].x : frames[k].z) - along) < 0.9 && Math.abs((e.horiz ? frames[k].z : frames[k].x) - e.lat) < 1) frames.splice(k, 1);
-      pendels.push({ id: 'pendel' + pendels.length, edge: e, x: c.x, z: c.z, horiz: e.horiz, lat: e.lat, along, w: e.wM, per: 2.2 + q() * 0.8, ph: q() * 6.283, len: 2.5 });
+      pendels.push({ id: 'pendel' + pendels.length, edge: e, x: c.x, z: c.z, horiz: e.horiz, lat: e.lat, along, w: e.wM, per: 2.7 + q() * 0.8, ph: q() * 6.283, len: 2.5, amp: Math.max(0.45, Math.min(1, Math.asin(Math.min(0.95, (e.wM / 2 - 0.1) / 2.28)) - 0.27)) });   // Ausschlag nur bis kurz vor den Stoß
       lamp(c.x + (e.horiz ? 1.6 : 0), c.z + (e.horiz ? 0 : 1.6), 2.6, false, 0.7); }
     for (let i = 0; i < 80 && drops.length < 6; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e) continue; const t = 1.2 + 2.4 * Math.max(1, Math.round((0.8 + q() * (e.len - 4)) / 2.4)), c = e.at(t, (q() - 0.5) * 0.8);   // zwischen zwei Türstöcken
       if (pendels.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 5) || drops.some(d => Math.hypot(d.x - c.x, d.z - c.z) < 10) || Math.hypot(c.x - entry.x, c.z - entry.z) < 10 || !walkAt(c.x, c.z)) continue;

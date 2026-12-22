@@ -743,7 +743,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // ---- Pendelbeile und lose Tropfsteine (bewegliche Teile; die Uhrzeit bestimmt den Takt, damit alle Geräte dasselbe sehen)
   const steel = new THREE.MeshLambertMaterial({ color: 0x9aa4ae, emissive: 0x1a1e24 }), edgeMat = new THREE.MeshBasicMaterial({ color: 0xd8e4ee }), beamMat = new THREE.MeshLambertMaterial({ color: 0x4a3420 });
   const bladeGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.62, 0.05); sh.quadraticCurveTo(0, -0.62, 0.62, 0.05); sh.quadraticCurveTo(0, -0.28, -0.62, 0.05); return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025); })();
-  const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(3.05, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? Math.PI / 2 : 0; group.add(pivot);
+  const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(3.05, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? -Math.PI / 2 : 0; group.add(pivot);   // so schwingt das Beil auf derselben Seite, auf der die Simulation trifft
     const swing = new THREE.Group(); pivot.add(swing);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, q.len - 0.35, 6), steel); rod.position.y = -(q.len - 0.35) / 2; swing.add(rod);
     const blade = new THREE.Mesh(bladeGeo, steel); blade.position.y = -q.len + 0.32; swing.add(blade);
@@ -770,7 +770,7 @@ export function buildWorld3(L, scene, Q = 1) {
       if (flowMat) flowMat.uniforms.t.value = t; if (crackMat) crackMat.opacity = 0.8 + Math.sin(t * 1.7) * 0.15;
       if (wispPts) { const P = wispPts.geometry.attributes.position; L.wisps.forEach((w, i) => { const s = Math.sin(t * 0.22 + w.ph) * w.len / 2; P.setXYZ(i, w.x + (w.horiz ? s : Math.sin(t * 0.7 + w.ph) * 0.5), 1.1 + Math.sin(t * 0.9 + w.ph * 2) * 0.35, w.z + (w.horiz ? Math.sin(t * 0.7 + w.ph) * 0.5 : s)); }); P.needsUpdate = true; wispPts.material.size = 0.8 + Math.sin(t * 3) * 0.12; }
       if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
-      { const nowS = Date.now() / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * 1.0; p.swing.rotation.z = th;
+      { const nowS = (Date.now() + (L.uhr || 0)) / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * q.amp; p.swing.rotation.z = th;
           if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
       for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
         else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.d.s <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }

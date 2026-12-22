@@ -568,7 +568,7 @@ net.on('message', (peer, msg) => {
     else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
     else if (msg.t === 'bye') leaveLobby('Der Host hat die Lobby geschlossen.');
     else if (msg.t === 'roster') MP.roster = msg.r || {};
-    else if (msg.t === 'snap') { MP.snapT = MP.lastRx; if (MP.hostWeg) { MP.hostWeg = false; if (G.state === 'play') announce([{ t: 'Es geht weiter', c: '#9aff9a' }], 2); } MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
+    else if (msg.t === 'snap') { MP.snapT = MP.lastRx; if (Number.isFinite(msg.u)) { const d = msg.u - Date.now(); MP.uhr = MP.uhr == null || Math.abs(d - MP.uhr) > 400 ? d : MP.uhr + (d - MP.uhr) * (d > MP.uhr ? 0.3 : 0.01); if (G.layout) G.layout.uhr = MP.uhr; } if (MP.hostWeg) { MP.hostWeg = false; if (G.state === 'play') announce([{ t: 'Es geht weiter', c: '#9aff9a' }], 2); } MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
     else if (msg.t === 'evs' && Array.isArray(msg.l) && (G.state === 'play' || G.state === 'end') && G.view) { stumm(true); try { for (const e of msg.l) handleEvent(e); } finally { stumm(false); } }
     else if (msg.t === 'ev' && msg.e && (G.state === 'play' || G.state === 'end') && G.view) handleEvent(msg.e);
   }
@@ -653,7 +653,7 @@ function mpUpdate(dt) {
       const pl = [myPose(), ...[...MP.remotes.values()].map(r => r.pose).filter(Boolean)];
       const h = [myPhase(), G.level?.id || 1, Math.max(0, DIFFS.indexOf(G.diff)), MP.runId, MP.carry ? 1 : 0, G.state === 'end' ? 1 : 0, FOG_START, MP.seed];
       const snap = G.sim && (G.state === 'play' || G.state === 'end') ? G.sim.snapshot() : null;
-      for (const r of MP.remotes.values()) net.sendLiveTo(r.peer, { t: 'snap', pl, h, s: r.inGame ? snap : null });
+      for (const r of MP.remotes.values()) net.sendLiveTo(r.peer, { t: 'snap', u: Date.now(), pl, h, s: r.inGame ? snap : null });
     }
   }
   // Host: Wiederbeleben – ein lebender Mitspieler steht 3 Sekunden beim Gefallenen

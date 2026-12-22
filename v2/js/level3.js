@@ -185,7 +185,7 @@ function hazards(sim, dt, players) {
   // Pendelbeil: schwingt quer durch die Strecke (Takt nach der Uhr, so sehen alle Geräte dasselbe); wer im falschen Moment durchgeht, wird getroffen
   const now = Date.now() / 1000;
   for (const q of L.pendels || []) {
-    const th = Math.sin(now * 6.2832 / q.per + q.ph) * 1.0, bl = q.lat + Math.sin(th) * q.len, low = Math.cos(th) * q.len > 1.25;
+    const th = Math.sin(now * 6.2832 / q.per + q.ph) * q.amp, bl = q.lat + Math.sin(th) * q.len, low = Math.cos(th) * q.len > 1.25;
     if (!low) continue;
     const hitAt = (x, z) => Math.abs((q.horiz ? x : z) - q.along) < 0.5 && Math.abs((q.horiz ? z : x) - bl) < 0.6;
     for (const p of alive) { const k = 'pd' + q.id + p.id; if ((hz[k] || 0) > sim.time || !hitAt(p.head.x, p.head.z)) continue; hz[k] = sim.time + 1.2; sim.hurtPlayer(p, 16, 'Pendelbeil'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(p.head.x), z: r2(p.head.z), r: 0.4 }); }
