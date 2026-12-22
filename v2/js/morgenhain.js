@@ -22,8 +22,17 @@ function inhalt(p) {
   const F = new Float32Array(C.count * 3); for (let i = 0; i < C.count; i++) F.fill(Math.min(1, Math.max(C.getX(i), C.getY(i), C.getZ(i)) * 1.15), i * 3, i * 3 + 3);
   p.geo.setAttribute('color', new THREE.BufferAttribute(F, 3)); p.mat.color.copy(c); p.mat.emissive.copy(c).multiplyScalar(0.25);
 }
+// Die Laternen neben den Haustüren liegen im Kit im Ursprung des Hauses statt an ihrem Haken (Drehpunkt doppelt abgezogen): an den Drehpunkt rücken
+function hakenlaternen() {
+  for (const n of ['A', 'B', 'C']) for (const e of [lib['MH_House' + n], lib['MH_House' + n + '_fern']]) {
+    if (!e) continue; const box = new THREE.Box3();
+    for (const p of e.parts) { const v = p.mov?.piv; if (v && !p.anHaken && p.geo.boundingBox.distanceToPoint(v) > 1) p.geo.translate(v.x, v.y, v.z); if (v) p.anHaken = true; p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
+    e.box.copy(box);
+  }
+}
 export async function ladeMorgenhain(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'morgenhain', 'MH', leicht) || MH.boden) return;
+  hakenlaternen();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }
 export function tauscheMorgenhain() {

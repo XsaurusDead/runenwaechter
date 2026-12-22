@@ -73,7 +73,7 @@ export function housePieces(type, r) {
   const inner = [];
   // Innenmaße der Häuser: Wand 8 cm vor der Rasterlinie, Pfosten weitere 8 cm davor (A: x ±1 und z 0/±2, B: ±1, C: hinten 0, Seiten ±1)
   if (type === 'C') {
-    add('BedTwin1', -0.88, 0.03, -1.6, 0); add('Barrel', 1.4, 0.03, -2.4, r() * 3); add('Stool', 1.2, 0.03, 0.8, r() * 3); add('ShelfSimple', -1.96, 1.6, 0.1, Math.PI / 2);
+    add('BedTwin1', -0.88, 0.03, -1.6, 0); add('Barrel', 1.4, 0.03, -2.4, r() * 3); add('Stool', 1.2, 0.03, 0.8, r() * 3); add('ShelfSimple', -2.0, 1.6, 2.0, Math.PI / 2);
     inner.push({ x: 1.1, z: -1.2, rot: -Math.PI / 2 });
   } else {
     // Stühle mit dem Sitz zum Tisch; Schrank zwischen den Wandpfosten (im kleineren Haus näher an der Tür, dort steht sonst das Bett)
@@ -276,6 +276,7 @@ export function makeLayout1(seed = 1337) {
   GS('ColumnRound', -3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
   GS('FlagWall2', -3.6, 5.0, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 5.0, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen
   GS('Candles_1', -2.2, 1.2, 0, 1.5, 0.04); GS('Candles_2', 2.2, 1.3, 0, 1.5, 0.04);
+  GS('Candles_2', -3.6, 4.6, 0.6, 0.85, 4.19); GS('Candles_2', 3.6, 4.6, 2.5, 0.85, 4.19);   // Flammen oben auf den beiden Säulen (Lichtschein: L.torches)
   L.torches = [[-3.6, 4.6], [3.6, 4.6]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });
   // Turmruine neben dem Tor (drei Stockwerke Bruchstein mit Dach, weithin sichtbar)
   { const sh = towerShell(3, true); L.towerPieces = sh.pieces; L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });

@@ -83,6 +83,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Gemütliches: Bänke und Blumen an den Häusern, Wäscheleinen, Fenster als Lichtquellen
   const cozyPrep = prepareCozy1(L, H, makeRng(L.seed ^ 0xc02e));
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
+  if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });
   FOLIAGE.value = MD.fol;
   // Weite Sicht: Dunst beginnt erst in der Ferne
   scene.fog = new THREE.Fog(MD.fog, (40 + 50 * Q) * MD.near, (150 + 130 * Q) * MD.far);
@@ -196,7 +197,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (let k = 1; k <= 11; k++) { const t = k / 12.2; marks.addGeo(beam(new THREE.Vector3(-1.56, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), new THREE.Vector3(-1.0, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), 0.05), wood, at(I), T.id); }
     }
     for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
-    { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
+    { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.24, gz); }
   }
   for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) fixed.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));

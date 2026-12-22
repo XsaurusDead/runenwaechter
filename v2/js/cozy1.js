@@ -37,26 +37,28 @@ const winCache = new Map();
 export function winMat(mat) {
   if (/^[A-Z]{2}_(?!Fenster)/.test(mat.name) && lib.MH_HouseA) return mat;   // HD-Kits: Scheiben haben einen eigenen Stoff, der Rest leuchtet nie
   if (winCache.has(mat.uuid)) return winCache.get(mat.uuid);
-  const m = mat.clone(); m.name = mat.name + '_win';
-  m.onBeforeCompile = (sh) => { sh.uniforms.uWin = WIN;
+  const m = mat.clone(), vor = mat.userData.rfmove ? mat.onBeforeCompile : null; m.name = mat.name + '_win';   // rfmove: Scheiben der Laternen schwingen mit
+  m.onBeforeCompile = (sh, rend) => { vor?.call(mat, sh, rend); sh.uniforms.uWin = WIN;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #ifdef USE_COLOR
         { vec3 wc = vColor.rgb; float w = step(0.93, wc.r) * step(0.54, wc.g) * step(wc.g, 0.78) * step(0.08, wc.b) * step(wc.b, 0.34);
           totalEmissiveRadiance += wc * vec3(1.0, 0.72, 0.42) * w * uWin; }
       #endif`); };
-  m.customProgramCacheKey = () => 'cozywin';
+  m.customProgramCacheKey = () => 'cozywin' + (vor ? mat.customProgramCacheKey() : '');
   winCache.set(mat.uuid, m); return m;
 }
 // Hausmodell vorbereiten und seine Teile mit Fenster-Material zurückgeben
-export function houseParts(name) { const e = lib[name]; if (!e) return []; return e.parts.map(p => { for (const g of [p.geo, ...(p.stufen || [])]) if (g) markInside(g); return { geo: p.geo, mat: winMat(p.mat), stufen: p.stufen }; }); }
+export function houseParts(name) { const e = lib[name]; if (!e) return []; return e.parts.map(p => { if (!e.hd || /_Fenster/.test(p.mat.name)) for (const g of [p.geo, ...(p.stufen || [])]) if (g) markInside(g); return { geo: p.geo, mat: winMat(p.mat), stufen: p.stufen }; }); }
 
 // Mitten der Fenster (nach außen zeigende Scheiben) eines Hausmodells, lokal: { x, y, z, nx, nz }
 const spotCache = new Map();
 export function windowSpots(name) {
   if (spotCache.has(name)) return spotCache.get(name);
   const out = [];
-  for (const { geo } of lib[name]?.parts || []) {
+  const T = lib[name]?.parts || [], scheiben = T.some(p => /_Fenster/.test(p.mat.name));   // HD-Kits: nur der Scheibenstoff zählt (das Gold der Firstspitze hat fast dieselbe Farbe)
+  for (const { geo, mat } of T) {
+    if (scheiben && !/_Fenster/.test(mat.name)) continue;
     markInside(geo); const P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color; if (!C || !N) continue;
     const cl = [];
     for (let i = 0; i < P.count; i++) { if (!isWin(C.getX(i), C.getY(i), C.getZ(i)) || Math.abs(N.getY(i)) > 0.3) continue;
@@ -74,7 +76,7 @@ const CHIMNEY = { RW_HouseA: [1.61, 6.3, -1.62], RW_HouseB: [-1.6, 6.3, 0.47] };
 // ---------------------------------------------------------------- Vorbereiten (vor dem Aufbau der festen Teile)
 const colDone = new WeakSet();
 export function prepareCozy1(L, H, r) {
-  const C = cozyOf(L), v = L.variant, out = { C, windows: [], chimneys: [], lines: [], houses: [] };
+  const C = cozyOf(L), v = L.variant, out = { C, windows: [], lampen: [], chimneys: [], lines: [], houses: [] };
   const addCol = !colDone.has(L.col); colDone.add(L.col);
   const busy = (x, z, d) => L.pathDist(x, z) < 1.3 || L.statics.some(s => Math.hypot(s.x - x, s.z - z) < (/^Candles/.test(s.n) ? Math.min(d, 0.28) : d)) || L.chests?.some(c => Math.hypot(c.x - x, c.z - z) < d + 0.5);
   const benchBox = lib.Bench?.box, benchLong = benchBox && !benchBox.isEmpty() ? (benchBox.max.x - benchBox.min.x >= benchBox.max.z - benchBox.min.z ? 'x' : 'z') : 'x';
@@ -87,6 +89,7 @@ export function prepareCozy1(L, H, r) {
     const c = Math.cos(h.rot), s = Math.sin(h.rot), rotN = (nx, nz) => [nx * c + nz * s, -nx * s + nz * c];
     const spots = windowSpots(name);
     for (const w of spots) { const [x, z] = h.toW(w.x, w.z), [nx, nz] = rotN(w.nx, w.nz); out.windows.push({ x, y: h.y + w.y, z, nx, nz }); }
+    { const la = lib[name].parts.find(p => p.mov && /_Fenster/.test(p.mat.name)); if (la) { la.geo.computeBoundingBox(); const m = la.geo.boundingBox.getCenter(new THREE.Vector3()), [x, z] = h.toW(m.x, m.z); out.lampen.push({ x, y: h.y + m.y, z }); } }   // Laterne neben der Tür
     if (CHIMNEY[name]) { const [lx, y, lz] = CHIMNEY[name], [x, z] = h.toW(lx, lz); out.chimneys.push({ x, y: h.y + y, z }); }
     out.houses.push({ x: h.x, y: h.y, z: h.z, r: Math.max(h.w, h.l) / 2 + 0.6 });
     // Vorderseite: Bank unter dem ersten Fenster neben der Tür, Blumen unter dem anderen

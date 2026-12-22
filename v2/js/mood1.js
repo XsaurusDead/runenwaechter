@@ -6,6 +6,7 @@ import { NOISE, makeNightSky } from './hubsky.js';
 import { GLOW } from './fx.js';
 import { sfx } from './audio.js';
 import { Footprints } from './placing.js';
+import { lib } from './assets.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -101,8 +102,12 @@ export function prepareMood1(L, H, r) {
   }
   if (L.variant !== 'nacht') return { M, src };
   const doorOf = (h) => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 1.35);   // vor der Tür, vor der Bank unter dem Fenster
+  // Lichtschein in der Mitte der Flammen einer Kerzengruppe (Kits nennen die Dochte in lib[n].licht), auch bei den Kerzen, die schon in der Karte stehen
+  const schein = (e) => { const D = lib[e.n]?.licht, n = D?.length || 1, m = D ? D.reduce((a, d) => [a[0] + d[0] / n, a[1] + d[1] / n, a[2] + d[2] / n], [0, 0, 0]) : [0, 0.7, 0], c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0), k = e.s || 1;
+    src.push({ x: e.x + (m[0] * c + m[2] * s) * k, z: e.z + (-m[0] * s + m[2] * c) * k, y: D ? (m[1] + 0.08) * k + (e.dy || 0) : m[1], c: 0xffa848, k: 0.7 }); };
+  for (const e of L.statics) if (/^Candles_/.test(e.n) && !(e.dy > 1)) schein(e);
   // Kerzen an jeder Haustür, an den Türmen und am Steinkreis
-  const candle = (x, z, rot, big) => { const e = place({ n: big ? 'Candles_2' : 'Candles_1', x, z, rot, s: big ? 1.2 : 1.0, dy: 0 }); if (e) src.push({ x: e.x, z: e.z, y: 0.7, c: 0xffa848, k: 0.7 }); };
+  const candle = (x, z, rot, big) => { const e = place({ n: big ? 'Candles_2' : 'Candles_1', x, z, rot, s: big ? 1.2 : 1.0, dy: 0 }); if (e) schein(e); };
   for (const h of L.houses) { const [dx, dz] = doorOf(h); const c = Math.cos(h.rot), s = Math.sin(h.rot); for (const sd of [-1, 1]) candle(dx + sd * 0.95 * c, dz - sd * 0.95 * s, r() * 6, sd > 0); }
   for (const T of L.towers) { const [x, z] = T.toW(2.4, 3.4); candle(x, z, r() * 6, true); }
   if (L.grove) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5; candle(L.grove.x + Math.cos(a) * 4.6, L.grove.z + Math.sin(a) * 4.6, r() * 6, i % 2 === 0); }
