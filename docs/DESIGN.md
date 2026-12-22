@@ -1001,11 +1001,13 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   schaltet je Zelle: nah, ab `a` und `b` die Fernfassung oder kürzere Dreieckslisten auf denselben Ecken (`userData.fern`), ab `c` die
   Weitstufe (`userData.weit`). `Scatter(dist, ab, art)` schaltet je Pflanze: Bäume voll bis `baum`, mittel bis 38–58 m, dann als
   zusammengefasste Fernbäume; nahes Gras sind Instanzen bis `gras`, danach ein ausgedünntes Band.
+- **Figuren:** `figurStufen()` hängt an jedes Netz mit Skelett eine kürzere Dreiecksliste; `onBeforeRender` wählt je Exemplar ab 36 m
+  (PC 30 m) den hinteren Abschnitt. Bewegung und Trefferflächen bleiben gleich, denn die Ecken sind dieselben.
 - **Einzelteile** (Trittplatten, Schießscharten, Wespennester, Flammen des Lagerfeuers) kosten je einen Zeichenaufruf und werden mit
-  `nurNah(teil, meter)` in `world1.js` nur in der Nähe gezeigt.
-- **Gemessen** (drei Karten, vier Stimmungen, 16 Blicke, Blickfeld 70° × 16:9): Quest im Mittel rund 330.000 Dreiecke, weitester Blick
-  (Startweg) 520.000 bei höchstens 125 bis 155 Aufrufen; vorher 440.000 bis 500.000, 780.000 bis 935.000 und 145 bis 190. PC im Mittel
-  rund 0,95 Mio., höchstens 1,27 Mio.
+  `nurNah(teil, meter)` in `world1.js` nur in der Nähe gezeigt, Fangeisen bis 50 m.
+- **Gemessen** (Karten 7, 77 und 1234 am Tag, 16 Blicke, Blickfeld 70° × 16:9): Quest im Mittel rund 300.000 Dreiecke, weitester Blick
+  (Startweg) rund 450.000 bei höchstens 130 Aufrufen; vorher 440.000 bis 460.000, 780.000 bis 790.000 und bis 175. PC im Mittel rund
+  0,9 Mio., höchstens 1,25 Mio.
 
 ## Technik: Veröffentlichen und Fassungen
 

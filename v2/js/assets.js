@@ -168,12 +168,28 @@ export async function loadCreature(key, url) {
   creatures[key] = { scene: gltf.scene, clips, box };
 }
 
+// Fernstufe für Figuren (tools/assets/figurstufe.mjs): Die kürzere Dreiecksliste hängt hinter der vollen im selben Netz, vor jedem Zeichnen
+// wählt die Entfernung den Abschnitt. Alle Exemplare teilen sich das Netz, darum steht der Abschnitt danach wieder auf der vollen Liste.
+// namen: Schlüssel in creatures -> Dateiname, ab: Entfernung in Metern
+export async function figurStufen(url, namen, ab) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+  for (const [key, datei] of Object.entries(namen)) creatures[key]?.scene.traverse(o => {
+    const g = o.geometry, q = o.isMesh && !g.userData.figur && g.index && kopf.find(k => k[0] === datei && k[1] === g.attributes.position.count && k[2] === g.index.count); if (!q) return;
+    const J = new Uint16Array(q[2] + q[4]); J.set(g.index.array); J.set(I.subarray(q[3], q[3] + q[4]), q[2]); g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, q[2]); g.userData.figur = [q[2], q[4], ab];
+  });
+}
+function figurVor(r, s, kamera, geo) {
+  const [voll, kurz, ab] = geo.userData.figur, a = this.matrixWorld.elements, c = kamera.matrixWorld.elements, d = Math.hypot(a[12] - c[12], a[13] - c[13], a[14] - c[14]);
+  this.fern = d > (this.fern ? ab - 2 : ab); if (this.fern) geo.setDrawRange(voll, kurz);
+}
+function figurNach(r, s, kamera, geo) { if (this.fern) geo.setDrawRange(0, geo.userData.figur[0]); }
+
 // Eigene Instanz einer Kreatur mit eigenem Skelett und eigenen (einfärbbaren) Materialien
 export function spawnCreature(key) {
   const src = creatures[key];
   const root = SkeletonUtils.clone(src.scene);
   const mats = [];
-  root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); mats.push(o.material); } });
+  root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); mats.push(o.material); if (o.geometry.userData.figur) { o.onBeforeRender = figurVor; o.onAfterRender = figurNach; } } });
   const mixer = new THREE.AnimationMixer(root);
   const actions = {};
   for (const [n, c] of Object.entries(src.clips)) actions[n] = mixer.clipAction(c);
@@ -524,9 +540,10 @@ export function updateChunks(chunks, cam) {
 const instanzMats = new Map();
 function instanzMat(mat) { let m = instanzMats.get(mat); if (!m) { m = eigenesMat(mat); m.userData.shared = true; instanzMats.set(mat, m); } return m; }
 export function instanzen(parent, name, mats, an = true) {
-  const NULL = new THREE.Matrix4().makeScale(0, 0, 0), netze = (lib[name]?.parts || []).map(p => { const im = new THREE.InstancedMesh(p.geo, instanzMat(p.mat), mats.length); im.frustumCulled = false; im.matrixAutoUpdate = false; parent.add(im); return im; });
-  let n = 0; const da = mats.map(() => false), zeige = (i, w) => { if (da[i] === w) return; da[i] = w; n += w ? 1 : -1; for (const im of netze) { im.setMatrixAt(i, w ? mats[i] : NULL); im.instanceMatrix.needsUpdate = true; im.visible = n > 0; } };
-  for (const im of netze) { mats.forEach((m, i) => im.setMatrixAt(i, NULL)); im.visible = false; } if (an) mats.forEach((m, i) => zeige(i, true)); return { zeige };
+  const netze = (lib[name]?.parts || []).map(p => { const im = new THREE.InstancedMesh(p.geo, instanzMat(p.mat), mats.length); im.frustumCulled = false; im.matrixAutoUpdate = false; parent.add(im); return im; });
+  // Nur die sichtbaren stehen vorn in der Liste, ausgeblendete kosten keine Dreiecke
+  const da = mats.map(() => false), packe = () => { let n = 0; mats.forEach((m, i) => { if (da[i]) { for (const im of netze) im.setMatrixAt(n, m); n++; } }); for (const im of netze) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; } };
+  if (an) da.fill(true); packe(); return { zeige(i, w) { if (da[i] !== w) { da[i] = w; packe(); } } };
 }
 
 // Eine gebaute Welt wieder freigeben (für Zufallskarten, die je Run neu entstehen). Geometrie und Materialien der Kits

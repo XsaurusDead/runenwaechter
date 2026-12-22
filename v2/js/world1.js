@@ -288,7 +288,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 
   // ---- Fallen: Fangeisen (offen, schnappen zu), Trittplatten der Pfeilfallen, Wespennester, Sumpflöcher
-  const trapM = (L.traps || []).map(t => onSlope(H, t.x, t.z, t.rot || 0, 1.35, 0.6, -0.01)), trapAuf = instanzen(group, 'BearTrapOpen', trapM), trapZu = instanzen(group, 'BearTrapClosed', trapM, false), schnapp = (i, zu) => { trapAuf.zeige(i, !zu); trapZu.zeige(i, zu); };
+  const trapM = (L.traps || []).map(t => onSlope(H, t.x, t.z, t.rot || 0, 1.35, 0.6, -0.01)), trapAuf = instanzen(group, 'BearTrapOpen', trapM), trapZu = instanzen(group, 'BearTrapClosed', trapM, false), trapSt = trapM.map(() => ({ zu: false, da: true })), schnapp = (i, zu, da = trapSt[i].da) => { trapSt[i].zu = zu; trapSt[i].da = da; trapAuf.zeige(i, da && !zu); trapZu.zeige(i, da && zu); };
   const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
     const slab = hatMH('Trittplatte') ? instantiate('MH_Trittplatte') : new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab); if (hatMH('Trittplatte')) g.add(instantiate('MH_Trittplatte_Rahmen'));
@@ -336,6 +336,7 @@ export function buildWorld1(source, scene, Q = 1) {
       bogMat.uniforms.t.value = t;
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
       for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
+      if (HD) for (let i = 0; i < trapM.length; i++) { const e = trapM[i].elements; schnapp(i, trapSt[i].zu, (e[12] - camPos.x) ** 2 + (e[14] - camPos.z) ** 2 < 2500); }
       for (const [o, w] of nah) { const p = o.parent === group ? o.position : L.fire; o.visible = (p.x - camPos.x) ** 2 + (p.z - camPos.z) ** 2 < w; }
       sky.position.copy(camPos).setY(0);
       for (let i = 0; i < birds.length; i++) { const o = birds[i], a = t * o.sp + o.ph, fl = Math.sin(t * 7 + o.ph * 9) * 0.7;

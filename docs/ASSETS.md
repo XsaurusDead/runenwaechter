@@ -166,6 +166,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `fernstufen.mjs` | berechnet die Fernstufen des Schlosses (nach jeder Änderung an den `mondschloss`-Kits neu ausführen) |
 | `stufen.mjs` | berechnet die Fernstufen der Ebenen-Pakete (Morgenhain): zwei kürzere Dreieckslisten je Baustein ohne eigene Fernfassung |
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
+| `figurstufe.mjs` | kürzere Dreieckslisten für Figuren mit Skelett, mehrere Figuren in einer Datei |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
 
 ## Bekannte Lücken
@@ -233,6 +234,7 @@ die Bausteine aus `stage1.glb` und `windhain.glb` und die Kreaturen aus `v2/asse
 | `morgenhain_fern.bin`, `morgenhain_mobil_fern.bin` | Fernstufen auf denselben Ecken, siehe unten |
 | `morgenhain_mobil_plus.glb`, `morgenhain_mobil_plus_fern.bin` | Bausteine der leichten Fassung in besserer Qualität, neu aus der PC-Fassung (`kit_schonend.mjs`): Schädel, Töpfe, Trittplatte, Marktstände, Falter |
 | `morgenhain/<Kreatur>.glb`, `morgenhain/<Kreatur>_mobil.glb` | Gegner, Tiere und Waldriese mit Skelett (Idle, Move, Attack, Hit, Death; der Waldriese dazu Sprung, Wurf, Schrei) |
+| `morgenhain/figuren_fern.bin`, `morgenhain/figuren_mobil_fern.bin` | Fernstufe dieser Figuren (eine kürzere Dreiecksliste je Netz) |
 | `morgenhain/MH_Boden.jpg`, `morgenhain/MH_Boden_Relief.jpg` | Bodenstruktur der Wiese, das Relief nur am PC |
 
 Eingesetzt wird das Paket von `v2/js/morgenhain.js` und `v2/js/hd.js`, nur während Ebene 1 läuft (siehe `docs/DESIGN.md`, „Technik:
@@ -249,6 +251,9 @@ node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/mo
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_plus_fern.bin v2/assets/morgenhain_mobil_plus.glb
 node tools/assets/stufen.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb 0.3 0.12
+cd v2/assets/morgenhain
+node ../../../tools/assets/figurstufe.mjs figuren_mobil_fern.bin 0.28 0.05 *_mobil.glb
+node ../../../tools/assets/figurstufe.mjs figuren_fern.bin 0.18 0.02 $(ls *.glb | grep -v _mobil)
 ```
 
 ## Gepackte Modelle
