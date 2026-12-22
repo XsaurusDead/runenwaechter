@@ -2,6 +2,7 @@ import { texture as uiTexture } from '../../sternensiegel/combat.js';
 // Runenwächter 2 – Hauptmodul: Start, Spielzustand, Werte, Tränke, Anzeigen, Ereignisse.
 import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
+import { sichten } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { loadKit, loadCreature, instantiate } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
@@ -44,7 +45,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
 renderer.info.autoReset = false;   // gezählt wird je Bild (mit Bildeffekten sind es mehrere Zeichendurchgänge)
 $('stage').appendChild(renderer.domElement);
-const scene = still(new THREE.Scene());
+const scene = still(new THREE.Scene()); scene.onBeforeRender = (r, s, cam) => sichten(cam);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 700);
 const drawCv = $('draw');
 function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); drawCv.width = innerWidth * devicePixelRatio; drawCv.height = innerHeight * devicePixelRatio; }

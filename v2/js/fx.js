@@ -37,12 +37,12 @@ export class Particles {
     this.points.frustumCulled = false;
     this.points.renderOrder = 10;
     for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -1000;
-    scene.add(this.points);
+    this.lebt = 0; scene.add(this.points);
   }
   emit(p, count, color, { speed = 2, life = 0.8, gravity = 0, spread = 1, dir = null, drag = 1.5, jitter = 0 } = {}) {
     const c = color instanceof THREE.Color ? color : new THREE.Color(color);
     for (let n = 0; n < count; n++) {
-      const i = this.next; this.next = (this.next + 1) % this.max;
+      const i = this.next; this.next = (this.next + 1) % this.max; if (this.life[i] <= 0) this.lebt++;
       const i3 = i * 3;
       this.pos[i3] = p.x + (Math.random() - 0.5) * jitter;
       this.pos[i3 + 1] = p.y + (Math.random() - 0.5) * jitter;
@@ -60,11 +60,12 @@ export class Particles {
     }
   }
   update(dt) {
+    this.points.visible = this.lebt > 0; if (!this.lebt) return;   // nichts in der Luft: nichts rechnen, nichts hochladen
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) continue;
       const i3 = i * 3;
       this.life[i] -= dt;
-      if (this.life[i] <= 0) { this.pos[i3 + 1] = -1000; this.col[i3] = this.col[i3 + 1] = this.col[i3 + 2] = 0; continue; }
+      if (this.life[i] <= 0) { this.lebt--; this.pos[i3 + 1] = -1000; this.col[i3] = this.col[i3 + 1] = this.col[i3 + 2] = 0; continue; }
       const k = Math.max(0, 1 - this.drag[i] * dt);
       this.vel[i3] *= k; this.vel[i3 + 1] = this.vel[i3 + 1] * k - this.grav[i] * dt; this.vel[i3 + 2] *= k;
       this.pos[i3] += this.vel[i3] * dt; this.pos[i3 + 1] += this.vel[i3 + 1] * dt; this.pos[i3 + 2] += this.vel[i3 + 2] * dt;
@@ -74,7 +75,7 @@ export class Particles {
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.color.needsUpdate = true;
   }
-  clear() { this.life.fill(0); for (let i = 0; i < this.max; i++) this.pos[i * 3 + 1] = -1000; this.col.fill(0); }
+  clear() { this.life.fill(0); this.lebt = 0; for (let i = 0; i < this.max; i++) this.pos[i * 3 + 1] = -1000; this.col.fill(0); }
 }
 
 // ---------- Text als Sprite (Schadenszahlen, Beschriftungen) ----------
@@ -121,25 +122,47 @@ export function makeTextSprite(lines, opts = {}, worldHeight = 0.3) {
 }
 
 // Schwebende Zahlen
+// Alle Zeichen werden einmal auf einen Bogen gemalt (weiß mit dunklem Rand). Jeder Text besteht aus Rechtecken in einem einzigen Netz:
+// keine Leinwand und keine neue Textur je Treffer, das ruckelte im Kampf.
+const ZEICHEN = ' 0123456789+-!?.,:;%/()&abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZäöüÄÖÜß–×', FONT = 64, ZH = 96;
+function schriftbogen() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 768; const g = c.getContext('2d'); g.font = `700 ${FONT}px Georgia, serif`; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = FONT / 7;
+  const map = new Map(), rand = 8; let x = 0, y = 0;
+  for (const z of ZEICHEN) { const w = g.measureText(z).width, b = Math.ceil(w) + rand * 2; if (x + b > c.width) { x = 0; y += ZH; } g.strokeStyle = '#061527'; g.strokeText(z, x + rand, y + ZH / 2); g.fillStyle = '#fff'; g.fillText(z, x + rand, y + ZH / 2); map.set(z, { w, b, u0: x / c.width, u1: (x + b) / c.width, v0: 1 - (y + ZH) / c.height, v1: 1 - y / c.height }); x += b; }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 2; return { map, tex, rand };
+}
 export class FloatingTexts {
-  constructor(scene) { this.scene = scene; this.items = []; }
+  constructor(scene, max = 420) {
+    this.items = []; this.max = max; this.bogen = schriftbogen(); this.farbe = new THREE.Color();
+    const geo = this.geo = new THREE.BufferGeometry(), attr = (n, k) => { const q = new THREE.BufferAttribute(new Float32Array(max * 4 * k), k).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, q); return q; };
+    this.pos = attr('position', 3); this.off = attr('versatz', 2); this.uv = attr('uv', 2); this.col = attr('farbe', 4);
+    const idx = new Uint16Array(max * 6); for (let i = 0; i < max; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: this.bogen.tex } }, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'attribute vec2 versatz; attribute vec4 farbe; varying vec2 vUv; varying vec4 vF; void main() { vUv = uv; vF = farbe; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xy += versatz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform sampler2D map; varying vec2 vUv; varying vec4 vF; void main() { gl_FragColor = texture2D(map, vUv) * vF; if (gl_FragColor.a < 0.01) discard; \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' });
+    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.visible = false; this.mesh.matrixAutoUpdate = false; scene.add(this.mesh);
+  }
   add(text, pos, color = '#fff', size = 0.32, life = 1.0) {
-    const s = makeTextSprite(text, { width: Math.max(256, Math.ceil(String(text).length * 46 + 40)), font: 64, color, pad: 8 }, size);
-    s.position.copy(pos);
-    s.material.depthTest = false; s.renderOrder = 20;
-    this.scene.add(s);
-    this.items.push({ s, life, max: life, vy: 0.9 });
+    const z = [...String(text)].map(c => this.bogen.map.get(c) || this.bogen.map.get(' ')); let w = 0; for (const c of z) w += c.w;
+    this.farbe.set(art.ink(color)); this.items.push({ z, w, k: size / ZH, x: pos.x, y: pos.y, zz: pos.z, r: this.farbe.r, g: this.farbe.g, b: this.farbe.b, life, max: life, vy: 0.9 });
   }
   update(dt) {
-    for (let i = this.items.length - 1; i >= 0; i--) {
-      const it = this.items[i];
-      it.life -= dt;
-      it.s.position.y += it.vy * dt; it.vy *= 0.96;
-      it.s.material.opacity = Math.min(1, it.life / it.max * 2);
-      if (it.life <= 0) { this.scene.remove(it.s); it.s.userData.dispose(); this.items.splice(i, 1); }
+    if (!this.items.length) { this.mesh.visible = false; return; }
+    const P = this.pos.array, O = this.off.array, U = this.uv.array, F = this.col.array, rand = this.bogen.rand; let n = 0;
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i]; it.life -= dt; it.y += it.vy * dt; it.vy *= 0.96; if (it.life <= 0) { this.items.splice(i--, 1); continue; }
+      const a = Math.min(1, it.life / it.max * 2), h = ZH / 2 * it.k; let x = -it.w / 2;
+      for (const c of it.z) {
+        if (n >= this.max) break;
+        const x0 = (x - rand) * it.k, x1 = (x - rand + c.b) * it.k; x += c.w;
+        for (let e = 0; e < 4; e++) { const q = n * 4 + e; P[q * 3] = it.x; P[q * 3 + 1] = it.y; P[q * 3 + 2] = it.zz; O[q * 2] = e & 1 ? x1 : x0; O[q * 2 + 1] = e & 2 ? h : -h; U[q * 2] = e & 1 ? c.u1 : c.u0; U[q * 2 + 1] = e & 2 ? c.v1 : c.v0; F[q * 4] = it.r; F[q * 4 + 1] = it.g; F[q * 4 + 2] = it.b; F[q * 4 + 3] = a; }
+        n++;
+      }
     }
+    for (const [q, k] of [[this.pos, 3], [this.off, 2], [this.uv, 2], [this.col, 4]]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4 * k); q.needsUpdate = true; }
+    this.geo.setDrawRange(0, n * 6); this.mesh.visible = n > 0;
   }
-  clear() { for (const it of this.items) { this.scene.remove(it.s); it.s.userData.dispose(); } this.items = []; }
+  clear() { this.items = []; this.mesh.visible = false; }
 }
 
 // ---------- Strahlen (Blitz) & kurzlebige Meshes ----------

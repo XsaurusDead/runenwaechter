@@ -1,0 +1,112 @@
+// Zellen: Feste Teile einer Welt liegen je Material in einem einzigen Netz, sortiert nach kleinen Zellen. Vor jedem Bild wird bestimmt,
+// welche Zellen im Blickfeld und in Sichtweite liegen; nur deren Abschnitte werden gezeichnet, nahe zuerst, gebündelt in einem Aufruf
+// (WEBGL_multi_draw). Spart gegenüber einem Netz je Gebiet und Material die meisten Zeichenaufrufe und die Dreiecke hinter dem Rücken.
+import * as THREE from 'three';
+import { still } from './scenegraph.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const WERKE = new Set(), M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
+export const ZELLEN = { alles: false };   // true: alles zeichnen (Vorwärmen, Prüfwerkzeuge)
+let ext, extGl = null;
+
+// Nach der ersten Teilstrecke, die three selbst zeichnet, sind Programm und Puffer noch gebunden: die übrigen gleich hinterher
+function rest(renderer) {
+  const z = this.userData.zellen, n = z.n - 1; if (n < 1) return;
+  const gl = renderer.getContext(); if (extGl !== gl) { extGl = gl; ext = gl.getExtension('WEBGL_multi_draw'); }
+  if (z.typ) {
+    if (ext) ext.multiDrawElementsWEBGL(gl.TRIANGLES, z.anzahl, 1, z.typ, z.ab, 1, n);
+    else for (let i = 1; i <= n; i++) gl.drawElements(gl.TRIANGLES, z.anzahl[i], z.typ, z.ab[i]);
+  } else if (ext) ext.multiDrawArraysWEBGL(gl.TRIANGLES, z.ab, 1, z.anzahl, 1, n);
+  else for (let i = 1; i <= n; i++) gl.drawArrays(gl.TRIANGLES, z.ab[i], z.anzahl[i]);
+  let s = 0; for (let i = 1; i <= n; i++) s += z.anzahl[i]; renderer.info.render.triangles += s / 3;
+}
+
+const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
+
+// opts.range: Sichtweite in Metern; opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
+// Shader Ecken verschiebt. parent darf verschoben sein (nicht gedreht).
+export class Zellwerk {
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
+  // teile: [{ key, start, count }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
+  netz(geo, mat, teile) {
+    const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.onAfterRender = rest;
+    const I = geo.index?.array, A = geo.attributes.position.array, C = geo.attributes.center?.array, B = this.box, byte = I ? I.BYTES_PER_ELEMENT : 1;
+    const von = [], zahl = []; for (const t of teile) {
+      const c = this.zelle(t.key), b = c * 6; von[c] = t.start; zahl[c] = t.count;
+      for (let k = t.start; k < t.start + t.count; k++) { const v = (I ? I[k] : k) * 3; for (let q = 0; q < 3; q++) { const w = A[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; }
+        if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
+    }
+    const n = teile.length; mesh.userData.zellen = { n: 1, ab: new Int32Array(n), anzahl: new Int32Array(n), typ: I ? (byte === 4 ? 5125 : 5123) : 0, byte, von, zahl, ganz: I ? I.length : A.length / 3, werk: this };
+    this.netze.push(mesh); this.parent.add(mesh); return mesh;
+  }
+  // liste: [{ key, geo }] mit gleichen Attributen (ohne Index), wird zu einem Netz zusammengefasst
+  ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
+  fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); return this; }
+  sichten(cx, cz) {
+    const B = this.box, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
+    for (let i = 0, b = 0; b < B.length; i++, b += 6) {
+      const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
+      if (d > R2) continue;
+      if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
+      let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
+      if (!da) continue;
+      // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
+      D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
+    }
+    for (const m of this.netze) {
+      const z = m.userData.zellen, von = z.von, zahl = z.zahl, by = z.byte; let q = 0, ende = -1;
+      for (let k = 0; k < n; k++) { const c = S[k], a = von[c]; if (a === undefined) continue; if (a === ende) z.anzahl[q - 1] += zahl[c]; else { z.ab[q] = a * by; z.anzahl[q++] = zahl[c]; } ende = a + zahl[c]; }
+      z.n = q; m.visible = q > 0; if (q) m.geometry.setDrawRange(z.ab[0] / by, z.anzahl[0]);
+    }
+  }
+  ganz() { for (const m of this.netze) { const z = m.userData.zellen; z.n = 1; m.visible = true; m.geometry.setDrawRange(0, z.ganz); } }
+  weg() { WERKE.delete(this); }
+}
+
+// Ein großes festes Netz (Gelände, Höhlendecke) in Kacheln teilen: ordnet nur die Dreiecke um. Die Lage des Netzes muss schon eingerechnet sein.
+export function kacheln(parent, geo, mat, feld) {
+  const A = geo.attributes.position.array, I = geo.index?.array || Uint32Array.from({ length: A.length / 3 }, (_, i) => i), n = I.length / 3, K = new Int32Array(n), zahl = new Map();
+  for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, k = (Math.floor((A[a] + A[b] + A[c]) / 3 / feld) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) / 3 / feld) + 512; K[t] = k; zahl.set(k, (zahl.get(k) || 0) + 3); }
+  const J = new I.constructor(I.length), wo = new Map(), teile = []; let s = 0; for (const [key, count] of zahl) { wo.set(key, s); teile.push({ key, start: s, count }); s += count; }
+  for (let t = 0; t < n; t++) { const o = wo.get(K[t]); J[o] = I[t * 3]; J[o + 1] = I[t * 3 + 1]; J[o + 2] = I[t * 3 + 2]; wo.set(K[t], o + 3); }
+  geo.setIndex(new THREE.BufferAttribute(J, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g), m = w.netz(geo, mat, teile); w.fertig(); return m;
+}
+
+// Einzelne Bäume (oder andere Instanzen) bis zu einer Entfernung: ein Aufruf je Baumart und Teil, gefüllt nur mit dem, was zu sehen ist
+export class Streuwerk {
+  constructor(parent, dist) { this.parent = parent; this.dist = dist; this.arten = []; WERKE.add(this); }
+  // mats: Float32Array mit 16 Werten je Instanz, kugel: [Höhe der Mitte, Radius] je Instanz
+  art(teile, mats, kugel) {
+    const n = mats.length / 16, attr = new THREE.InstancedBufferAttribute(new Float32Array(mats), 16).setUsage(THREE.DynamicDrawUsage), netze = teile.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return im; });
+    netze[0].userData.zellen = { werk: this }; this.arten.push({ n, attr, mats, kugel, netze, liste: new Int32Array(n), z: -1 });
+  }
+  fertig() { return this; }
+  sichten(cx, cz) {
+    const R2 = (this.dist + 0.5) ** 2;
+    for (const a of this.arten) {
+      const Q = a.mats, L = a.liste; let n = 0, neu = false;
+      for (let i = 0; i < a.n; i++) {
+        const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz; if (dx * dx + dz * dz > R2) continue;
+        const y = Q[i * 16 + 13] + a.kugel[i * 2], r = a.kugel[i * 2 + 1]; let da = true;
+        for (let p = 0; p < 24; p += 4) if (P[p] * x + P[p + 1] * y + P[p + 2] * z + P[p + 3] < -r) { da = false; break; }
+        if (!da) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;
+      }
+      if (neu || n > a.z) { const T = a.attr.array; for (let k = 0; k < n; k++) { const o = L[k] * 16; for (let e = 0; e < 16; e++) T[k * 16 + e] = Q[o + e]; } a.attr.clearUpdateRanges(); a.attr.addUpdateRange(0, n * 16); a.attr.needsUpdate = n > 0; }
+      a.z = n; for (const m of a.netze) { m.count = n; m.visible = n > 0; }
+    }
+  }
+  ganz() { for (const a of this.arten) { a.attr.array.set(a.mats); a.attr.clearUpdateRanges(); a.attr.needsUpdate = true; a.z = -1; a.liste.fill(-1); for (const m of a.netze) { m.count = a.n; m.visible = true; } } }
+  weg() { WERKE.delete(this); }
+}
+
+// Vor jedem Zeichnen (scene.onBeforeRender): In VR ist camera das gemeinsame Blickfeld beider Augen
+export function sichten(camera) {
+  M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); F.setFromProjectionMatrix(M);
+  for (let i = 0; i < 6; i++) { const q = F.planes[i]; P[i * 4] = q.normal.x; P[i * 4 + 1] = q.normal.y; P[i * 4 + 2] = q.normal.z; P[i * 4 + 3] = q.constant; }
+  const e = camera.matrixWorld.elements; let ox = 0, oy = 0, oz = 0;
+  for (const w of WERKE) { if (!w.dist && !w.arten) w.fertig(); if (!sichtbar(w.parent)) continue; if (ZELLEN.alles) { w.ganz(); continue; }
+    const o = w.parent.matrixWorld.elements, x = o[12], y = o[13], z = o[14];   // Ebenen in die Lage der Gruppe umrechnen
+    if (x !== ox || y !== oy || z !== oz) { for (let i = 0; i < 24; i += 4) P[i + 3] += P[i] * (x - ox) + P[i + 1] * (y - oy) + P[i + 2] * (z - oz); ox = x; oy = y; oz = z; }
+    w.sichten(e[12] - x, e[14] - z); }
+}

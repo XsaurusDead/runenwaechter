@@ -194,7 +194,7 @@ export function buildHub(L, scene) {
   const bookMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });   // einfarbige Möbel (Kamin, Sessel, Pflanzen) in einem Zeichenaufruf
   const runnerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(128, 128, (g, W, H) => { g.fillStyle = '#6a1626'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9a240'; g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H); g.fillStyle = '#8a2234'; g.fillRect(18, 0, 5, H); g.fillRect(W - 23, 0, 5, H); g.fillStyle = 'rgba(255,220,160,0.25)'; for (let y = 0; y < H; y += 32) { g.beginPath(); g.moveTo(W / 2, y + 4); g.lineTo(W / 2 + 14, y + 16); g.lineTo(W / 2, y + 28); g.lineTo(W / 2 - 14, y + 16); g.closePath(); g.fill(); } }, { repeat: true }) });
-  const fixed = new StaticBatch();
+  const fixed = new StaticBatch({ cell: 5 });
   const flatCache = new Map();
   const baseName = (n) => n.replace(/\.\d+$/, '');
   const flatGeo = (p, tint) => {
@@ -643,7 +643,7 @@ export function buildHub(L, scene) {
     shaft.position.copy(mid); shaft.quaternion.setFromUnitVectors(UP, MOON_DIR); shaft.renderOrder = 6; group.add(shaft); mirror.userData.shaft = shaft;
     const spot = new THREE.Mesh(new THREE.CircleGeometry(3.0, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: GLOW, color: 0x7a9cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); spot.position.set(pool.x, 0.02, pool.z); spot.renderOrder = 4; group.add(spot); mirror.userData.spot = spot; }
   // Laternen unter der Empore: hängen an Ketten, mit Kerze darin (vorher schwebten hier nur Lichtpunkte)
-  const late = new StaticBatch();   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
+  const late = new StaticBatch({ cell: 5 });   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
   { const iron = new THREE.MeshLambertMaterial({ color: 0xb48a3c, emissive: 0x5a3e12 }), parts = [], K = 1.7;   // Messing, das im Kerzenschein glänzt
     const P = (g, x, y, z) => { g.translate(x, y, z); g.scale(K, K, K); parts.push(g); };
     P(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0, 0.29, 0); P(new THREE.ConeGeometry(0.15, 0.11, 4).rotateY(Math.PI / 4), 0, 0.15, 0); P(new THREE.BoxGeometry(0.21, 0.025, 0.21), 0, -0.175, 0); P(new THREE.BoxGeometry(0.2, 0.018, 0.2), 0, 0.09, 0);

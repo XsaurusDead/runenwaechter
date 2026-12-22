@@ -20,5 +20,12 @@ export function setView(pos, quat) { const f = FWD.set(0, 0, -1).applyQuaternion
 const FWD = new THREE.Vector3();
 export function hinten(x, z, min) { const dx = x - VIEW.x, dz = z - VIEW.z; return dx * VIEW.fx + dz * VIEW.fz < -0.5 && dx * dx + dz * dz > min * min; }
 
+// Ferne Figuren bewegen sich nicht in jedem Bild: Takt(Entfernung) = jedes wievielte Bild. In den Bildern dazwischen bleiben auch die
+// Knochen-Matrizen und ihre Textur auf der Grafikkarte, wie sie sind (skeleton.rast).
+export const takt = (d, nah = 30) => d < nah ? 1 : d < nah * 1.9 ? 2 : 3;
+export const knochenVon = (root) => { const l = []; root.traverse(o => { if (o.isSkinnedMesh && !l.includes(o.skeleton)) l.push(o.skeleton); }); return l; };
+const skelUpdate = THREE.Skeleton.prototype.update;
+THREE.Skeleton.prototype.update = function () { if (this.rast && this.da) return; this.da = true; skelUpdate.call(this); };
+
 // Gruppe, die sich nie bewegt (Szene, Weltgruppe, zusammengefasste Bausteine)
 export function still(o) { o.updateMatrix(); o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; return o; }

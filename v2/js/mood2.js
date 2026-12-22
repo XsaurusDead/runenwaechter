@@ -1,7 +1,9 @@
 // Ebene 2 – Stimmungen: Frosttag, Polarnacht (Polarlicht), Schneesturm, Sonnenfinsternis. Himmel, Licht, Nebel,
 // Schneefall und Farben für Fenster, Lampen und Runen. Nur Darstellung – Karte und Ablauf sind in allen Stimmungen gleich.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, makeNightSky } from './hubsky.js';
+import { Zellwerk } from './cells.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -87,7 +89,7 @@ function aurora(Q = 1) {
   const mk = (layer) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     uniforms: { t: T, layer: { value: layer }, k: { value: 1 } }, vertexShader: vert, fragmentShader: frag });
   const sharp = mk(0), soft = mk(1);
-  const N = Q >= 1 ? 260 : 170, M = 12;
+  const N = Q >= 1 ? 260 : 170, M = 12, alle = [];
   // Bänder: Winkel, Länge (rad), Abstand, Höhe der Unterkante, Höhe des Vorhangs, Kurvigkeit
   for (const [a0, len, R, y0, h, curl, seed] of [[-2.6, 1.9, 330, 135, 120, 0.12, 0.13], [-1.2, 1.5, 300, 150, 150, 0.18, 0.41], [0.2, 2.1, 350, 128, 115, 0.1, 0.67], [1.7, 1.4, 310, 145, 135, 0.16, 0.29], [2.9, 1.2, 340, 160, 100, 0.2, 0.83]]) {
     const pos = [], uv = [], rib = [], idx = [];
@@ -95,8 +97,11 @@ function aurora(Q = 1) {
       for (let j = 0; j <= M; j++) { const v = j / M; pos.push(x, y0 + v * h, z); uv.push(u, v); rib.push(nx, nz, h, seed); } }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; idx.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('rib', new THREE.Float32BufferAttribute(rib, 4)); g.setIndex(idx);
-    for (const mat of [soft, sharp]) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -9; group.add(m); }
+    alle.push(g);
   }
+  // Je Schicht ein Netz, in Abschnitte geteilt: Vorhänge hinter dem Rücken werden nicht gerechnet (Rand: so weit wirft der Shader die Falten)
+  const g = mergeGeometries(alle), S = 10 * M * 6, werk = new Zellwerk(group, { rand: 62 }), teile = []; for (let s = 0; s < g.index.count; s += S) teile.push({ key: s, start: s, count: Math.min(S, g.index.count - s) });
+  for (const mat of [soft, sharp]) werk.netz(g, mat, teile).renderOrder = -9; werk.fertig();
   return { group, update(t) { T.value = t; } };
 }
 // Wolken am Frosttag (weiche Haufen, ein Netz)

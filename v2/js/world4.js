@@ -8,7 +8,8 @@
 // Darstellung am selben Ort, die nur noch einspringt, wenn ein Modell fehlt.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
+import { kacheln } from './cells.js';
+import { lib, instantiate, eigenesMat, StaticBatch, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -26,13 +27,12 @@ export function buildWorld4(L, scene, Q = 1) {
   const r = makeRng((L.seed ^ 0x3e51) >>> 0), H = L.heightAt, G = L.great;
   const group = still(new THREE.Group()); group.name = 'wueste'; scene.add(group);
   const mood = buildMood4(L, { group, scene, Q, r }), MD = mood.M;
-  const chunks = [], tag = (list, type) => { for (const c of list) c.type = type; return list; };
-  const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `w${cell(x, 130)},${cell(z, 130)}`;
+  const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `w${cell(x, 22)},${cell(z, 22)}`;
   const LC = { lamp: MD.lamp, torch: MD.torch, fire: 0xff8a3a, rune: MD.rune, crystal: 0x6ad8ff };
   const SAND = new THREE.Color().setRGB(...MD.sand);
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
   const merge = new Merger();
-  const ceilB = new StaticBatch({});   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
+  const ceilB = new StaticBatch({ cell: 24 });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
   // Hängt ein Modell an die Decke: Drehung yaw, Neigung nach dem Gefälle der Decke unter ihm (über die Länge len)
   const hang = (n, x, z, yaw, s, len = 4, dy = 0.2, flip = false) => {
     if (!lib[n]) return false;
@@ -75,14 +75,14 @@ export function buildWorld4(L, scene, Q = 1) {
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
     for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(I[t + k]) / 3; cz += p.getZ(I[t + k]) / 3; } if (Math.hypot(cx - hx, cz - hz) > G.hole.r + 1.4) keep.push(I[t], I[t + 1], I[t + 2]); }
     geo.setIndex(keep); }
-  const ground = new THREE.Mesh(geo, lam(0xffffff, { map: gt })); ground.matrixAutoUpdate = false; group.add(ground);
+  kacheln(group, geo, lam(0xffffff, { map: gt }), 26);
 
   // ================================================================ Höhlendecke mit Tropfsteinen, Leuchten je Stimmung
   { const S2 = 420, N = Q >= 1 ? 100 : 70, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg.computeVertexNormals();
     const cm = lam(0xffffff, { vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-    const ceil = new THREE.Mesh(cg, cm); ceil.matrixAutoUpdate = false; group.add(ceil);
+    kacheln(group, cg, cm, 50);
     // Tropfsteine
     // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
     const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;
@@ -135,7 +135,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const relics = [], glowPos = [], glowCol = [], srcL = [];
   const addGlow = (x, y, z, c, k) => { const q = new THREE.Color(c); glowPos.push(x, y, z); glowCol.push(q.r * k, q.g * k, q.b * k); };
   const fixed = new StaticBatch({}), deko = new StaticBatch({ lod: ['near', 46], range: 46 });
-  const rooms = new StaticBatch({ range: 60 }), hall = new StaticBatch({ range: 80 });   // Innenräume: von außen verdeckt, nur in der Nähe gezeichnet
+  const rooms = new StaticBatch({ range: 60, cell: 8 }), hall = new StaticBatch({ range: 80, cell: 10 });   // Innenräume: von außen verdeckt, nur in der Nähe gezeichnet
   const M4 = (x, y, z, rot = 0, s = 1, sy = 1, rx = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, rot, 0, 'YXZ')), V(s, s * sy, s));
   for (const p of L.pyramids) {
     fixed.add(p === G ? 'SG_Pyramide' : 'SG_PyramideKlein', M4(p.x, p.y, p.z, p.rot, p.sc), p === G ? 'gross' : ck(p.x, p.z));
@@ -156,7 +156,7 @@ export function buildWorld4(L, scene, Q = 1) {
   // Sonnen glimmen nur, bis alle erweckt sind) mit je einem Lichtkranz; ohne das Modell drei gezeichnete Scheiben
   const sign = lib.SZ_Sonnenzeichen ? instantiate('SZ_Sonnenzeichen') : null, signMats = [];
   if (sign) { const [x, z] = G.toW(0, 34.42); sign.position.set(x, G.y + 4.05, z); sign.rotation.y = G.rot; group.add(sign);
-    sign.traverse(o => { if (o.isMesh && o.material.emissive && !signMats.includes(o.material)) { const m = o.material; m.userData.base ??= { c: m.color.clone(), e: m.emissive.clone() }; signMats.push(m); } }); }
+    const own = new Map(); sign.traverse(o => { if (!o.isMesh || !o.material.emissive) return; let m = own.get(o.material); if (!m) { m = eigenesMat(o.material); own.set(o.material, m); m.userData.base = { c: m.color.clone(), e: m.emissive.clone() }; signMats.push(m); } o.material = m; }); }
   const signGlow = (k) => { for (const m of signMats) { m.color.copy(m.userData.base.c).multiplyScalar(0.35 + 0.65 * k); m.emissive.copy(m.userData.base.e).multiplyScalar(0.2 + 0.8 * k); } };
   const suns = [-1, 0, 1].map((k) => { const [x, z] = G.toW(k * 1.15, sign ? 34.9 : 34.45);
     const m = sign ? new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffd860, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }))
@@ -187,11 +187,11 @@ export function buildWorld4(L, scene, Q = 1) {
     if (!lib[s2.n]) continue;
     const e = Math.min(footR(s2.n, s2.s) * 0.7, 4), y = s2.y ?? low(s2.x, s2.z, e) + (s2.dy || 0);
     const m = s2.y == null && LIEGT.test(s2.n) ? onSlope(s2.x, s2.z, s2.rot || 0, s2.s, Math.min(e, 3), s2.dy || 0) : M4(s2.x, y, s2.z, s2.rot || 0, s2.s, s2.sy || 1, s2.rx || 0);
-    if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 36)},${cell(s2.z, 36)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
+    if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 14)},${cell(s2.z, 14)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
   }
-  for (const o of L.small) if (lib[o.n]) deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 36)},${cell(o.z, 36)}`);
+  for (const o of L.small) if (lib[o.n]) deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   merge.build(group);
-  chunks.push(...tag(ceilB.build(group), 'fest'), ...tag(fixed.build(group), 'fest'), ...tag(deko.build(group), 'gras'), ...tag(rooms.build(group), 'fest'), ...tag(hall.build(group), 'fest'));
+  for (const b of [ceilB, fixed, deko, rooms, hall]) b.build(group);
 
   // ================================================================ Leuchtpunkte und Lichter
   for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; addGlow(l.x, y, l.z, c, Math.min(1.4, l.k)); if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }
@@ -213,7 +213,7 @@ export function buildWorld4(L, scene, Q = 1) {
   };
 
   return {
-    group, chunks, fog: scene.fog, background: scene.background, sunDir: null, sunOccluders: [], foliage: 0,
+    group, fog: scene.fog, background: scene.background, sunDir: null, sunOccluders: [], foliage: 0,
     dispose() { disposeGroup(group); },
     reset: resetAll,
     onObj(ev) {
@@ -223,7 +223,7 @@ export function buildWorld4(L, scene, Q = 1) {
     },
     update(dt, t, camPos, fx) {
       FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
-      updateChunks(chunks, camPos); mood.update(dt, t, camPos);
+      mood.update(dt, t, camPos);
       waterMat.uniforms.t.value = t; if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
       for (const d of deco) if (d.isPoints) d.material.opacity = 0.75 + Math.sin(t * 0.7) * 0.2;
       // Sonnensteine: der Lichtkranz wächst beim Aufladen; erweckt sprüht er Funken

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { creatures, spawnCreature } from './assets.js';
 import { dissolvable } from './view.js';
 import { runeSamples } from './rune-player.js';
+import { ZELLEN } from './cells.js';
 
 // Eine Musterfigur je Gegnerart mit dem Material, das sie im Kampf trägt. Bleibt bestehen, damit ihr Shader geladen bleibt.
 const SAMPLES = new Map();
@@ -41,6 +42,7 @@ export class Warmer {
     // Gruppen mit Lichtern bleiben, wie sie sind: Eine andere Zahl von Lichtern ergäbe andere Shader
     const show = (o) => { if (!o.visible) { if (hasLight(o)) return; o.visible = true; undo.push(() => { o.visible = false; }); } if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); } for (const c of o.children) show(c); };
     for (const o of list) if (o.visible) show(o);
-    try { render(); } finally { for (const f of undo) f(); res(); }
+    ZELLEN.alles = true;
+    try { render(); } finally { ZELLEN.alles = false; for (const f of undo) f(); res(); }
   }
 }

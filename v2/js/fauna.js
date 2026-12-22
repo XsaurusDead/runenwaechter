@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { creatures, loadCreature, spawnCreature } from './assets.js';
 import { makeRng } from './rng.js';
 import { GLOW } from './fx.js';
-import { hinten } from './scenegraph.js';
+import { hinten, takt, knochenVon } from './scenegraph.js';
 
 export const FAUNA = {
   1: ['ladybug', 'blue_wing', 'sky_swallow', 'glowfly'],
@@ -44,6 +44,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
   const s = { x: home.x, z: home.z, y: H(home.x, home.z), tx: home.x, tz: home.z, wait: rnd() * 3, yaw: rnd() * 6.283, a: ph, flyT: 4 + rnd() * 6, perchT: 0, dead: 0, gone: 0, lineT: rnd() * 6 };
   const pick = () => { for (let i = 0; i < 8; i++) { let x, z; if (o.line) { const u = (rnd() * 2 - 1) * r; x = home.x + o.line[0] * u; z = home.z + o.line[1] * u; } else { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r; x = home.x + Math.cos(a) * d; z = home.z + Math.sin(a) * d; } if (ok(x, z)) { s.tx = x; s.tz = z; return; } } s.tx = home.x; s.tz = home.z; };
   play(k.m === 'walk' ? 'Idle' : 'Fly'); c.mixer.update(rnd() * 3);
+  const skel = knochenVon(root); let lag = 0, bild = Math.floor(rnd() * 6);
   const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
   return {
     root, id,
@@ -57,7 +58,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
       const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near && !hinten(s.x, s.z, 9);
       if (s.dead) {
         s.dead -= dt; const gy = H(s.x, s.z); if (k.m !== 'walk') s.y = Math.max(gy, s.y - dt * 3.5);
-        root.position.set(s.x, s.y, s.z); c.mixer.update(dt);
+        root.position.set(s.x, s.y, s.z); for (const q of skel) q.rast = false; c.mixer.update(dt);
         if (s.dead <= 0) { root.visible = false; s.gone = 18 + rnd() * 10; }
         return;
       }
@@ -87,7 +88,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
         if (vis) play('Fly', 0.3, false, 0.55 + 0.25 * Math.max(0, Math.sin(s.a * 2.3 + ph)));
       }
       root.visible = vis; root.position.set(s.x, s.y, s.z); root.rotation.y = s.yaw;
-      if (vis) c.mixer.update(dt);
+      if (!vis) return; lag += dt; const dran = (bild++) % takt(dc, 12) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
     },
     dispose() { c.mixer.stopAllAction(); c.mixer.uncacheRoot(c.root); root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of c.mats) m.dispose(); root.removeFromParent(); },
   };

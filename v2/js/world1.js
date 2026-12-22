@@ -1,7 +1,8 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE, FROST } from './assets.js';
+import { kacheln } from './cells.js';
+import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, WIND, FOLIAGE, FROST } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
@@ -132,7 +133,7 @@ export function buildWorld1(source, scene, Q = 1) {
   { const det = DETAIL || (DETAIL = detailTexture(makeRng(4711)));   // Feinstruktur aus der Nähe (einmal erzeugt, bleibt über alle Runs erhalten)
     groundMat.onBeforeCompile = (sh) => { sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
-  const ground = new THREE.Mesh(geo, groundMat); ground.matrixAutoUpdate = false; group.add(ground);
+  const ground = kacheln(group, geo, groundMat, 26);
   const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
   { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
 
@@ -150,9 +151,8 @@ export function buildWorld1(source, scene, Q = 1) {
   water.position.set(L.pond.x, H(L.pond.x, L.pond.z) + 1.05, L.pond.z); group.add(water);
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
-  const chunks = [];
-  const cell = (v, size) => Math.floor(v / size), ck = (x, z) => `s${cell(x, 110)},${cell(z, 110)}`;
-  const houses = new StaticBatch(), inside = new StaticBatch({ range: 40 }), fixed = new StaticBatch(), marks = new StaticBatch();
+  const cell = (v, size) => Math.floor(v / size), ck = (x, z) => `s${cell(x, 22)},${cell(z, 22)}`;
+  const fixed = new StaticBatch(), houses = fixed, marks = fixed, inside = new StaticBatch({ range: 40 });   // Häuser, Türme, Findlinge: alles in denselben Netzen
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
@@ -193,8 +193,6 @@ export function buildWorld1(source, scene, Q = 1) {
   }
   for (const l of L.lanterns) for (const q of lib.RW_Lantern?.parts || []) fixed.addGeo(q.geo, winMat(q.mat), mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
-  const tag = (list, type) => { for (const c of list) c.type = type; return list; };
-  chunks.push(...tag(houses.build(group), 'haus'), ...tag(inside.build(group), 'innen'), ...tag(fixed.build(group), 'fest'), ...tag(marks.build(group), 'marke'));
 
   // ---- Laternenlicht, Fackeln und Schreinfeuer als Leuchtpunkte
   for (const l of L.lanterns) glowPts.push(l.x + Math.cos(-l.rot) * 0.82, H(l.x, l.z) + 2.5, l.z + Math.sin(-l.rot) * 0.82);
@@ -208,8 +206,8 @@ export function buildWorld1(source, scene, Q = 1) {
   // Bäume in zwei Detailstufen, je Baum umgeschaltet: bis TREE Meter das volle Modell (als Instanz, Laub wiegt sich im Wind),
   // dahinter derselbe Baum als Fern-Variante ('<Name>_fern', zu wenigen großen Netzen zusammengefasst). Nichts blendet aus.
   const TREE = Math.round(38 + 20 * Q);
-  const trees = new Scatter(48, TREE, 'cut'), treesFar = new StaticBatch({ lod: ['far', TREE] }), rim = new StaticBatch();
-  const big = (o) => `${cell(o.x, 130)},${cell(o.z, 130)}`;
+  const trees = new Scatter(TREE), treesFar = new StaticBatch({ lod: ['far', TREE] }), rim = fixed;
+  const big = (o) => `${cell(o.x, 24)},${cell(o.z, 24)}`;
   for (const t of L.trees) {
     const y = H(t.x, t.z) - 0.32;
     if (!lib[t.n + '_fern']) { rim.add(t.n, mtx(t.x, y, t.z, t.rot, t.s), big(t)); continue; }   // Waldrand: schon stark vereinfacht
@@ -218,8 +216,8 @@ export function buildWorld1(source, scene, Q = 1) {
   // Gras ebenso: nah jeder Halm, bis GRASS Meter eine leichtere, ausgedünnte Fernstufe; Blumen und Getreide bis GRASS, Kleinpflanzen bis 44 m
   const GRASS = Math.round(40 + 50 * Q), GN = 28;
   const gNear = new StaticBatch({ lod: ['near', GN], range: GN }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS });
-  const deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15 }), klein = new StaticBatch({ lod: ['near', 44], range: 44 }), mid = new StaticBatch();
-  const c24 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`, c36 = o => `${cell(o.x, 36)},${cell(o.z, 36)}`, c64 = o => `${cell(o.x, 64)},${cell(o.z, 64)}`;
+  const deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15 }), klein = new StaticBatch({ lod: ['near', 44], range: 44 }), mid = fixed;
+  const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
   for (const o of L.grass) { if (!keep()) continue; const y = H(o.x, o.z) - 0.03; gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
@@ -229,7 +227,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const windBushes = new StaticBatch({ lod: ['near', 512] });
   for (const o of L.bushes) (o.n.startsWith('RW_') ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), big(o));
   for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), big(o));
-  chunks.push(...tag(trees.build(group), 'baum'), ...tag(treesFar.build(group), 'baum'), ...tag(rim.build(group), 'baum'), ...tag(gNear.build(group), 'gras'), ...tag(gFar.build(group), 'gras'), ...tag(deko.build(group), 'gras'), ...tag(klein.build(group), 'gras'), ...tag(windBushes.build(group), 'busch'), ...tag(mid.build(group), 'busch'));
+  for (const b of [fixed, inside, trees, treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };
@@ -264,7 +262,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 
   // ---- Fallen: Fangeisen (offen, schnappen zu), Trittplatten der Pfeilfallen, Wespennester, Sumpflöcher
-  const trapObjs = (L.traps || []).map((t) => { const o = instantiate('BearTrapOpen'), c = instantiate('BearTrapClosed'), M = onSlope(H, t.x, t.z, t.rot || 0, 1.35, 0.6, -0.01); for (const m of [o, c]) { M.decompose(m.position, m.quaternion, m.scale); group.add(m); } c.visible = false; return { o, c }; });
+  const trapM = (L.traps || []).map(t => onSlope(H, t.x, t.z, t.rot || 0, 1.35, 0.6, -0.01)), trapAuf = instanzen(group, 'BearTrapOpen', trapM), trapZu = instanzen(group, 'BearTrapClosed', trapM, false), schnapp = (i, zu) => { trapAuf.zeige(i, !zu); trapZu.zeige(i, zu); };
   const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab);
@@ -281,7 +279,7 @@ export function buildWorld1(source, scene, Q = 1) {
       vec3 c = mix(vec3(0.16, 0.12, 0.07), vec3(0.26, 0.22, 0.12), 0.5 + 0.5 * w); float bub = 0.0; for (int i = 0; i < 4; i++) { float fi = float(i); vec2 b = vec2(sin(fi * 2.3 + floor(t * 0.5 + fi * 0.37) * 1.7), cos(fi * 1.7 + floor(t * 0.5 + fi * 0.37) * 2.1)) * 0.3; float ph = fract(t * 0.5 + fi * 0.37); bub += smoothstep(0.05, 0.0, abs(length(vU - b) - ph * 0.08)) * (1.0 - ph); }
       c += vec3(0.4, 0.35, 0.2) * bub; gl_FragColor = vec4(c, smoothstep(1.0, 0.8, d) * 0.92); }` });
   for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
-  const resetTraps = () => { for (const t of trapObjs) { t.o.visible = true; t.c.visible = false; } for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
+  const resetTraps = () => { trapM.forEach((m, i) => schnapp(i, false)); for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
   const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
   const lampK = cozyPrep.C.lamp; lanternGlow.material.opacity = 0.35 + 0.65 * lampK;
@@ -289,15 +287,14 @@ export function buildWorld1(source, scene, Q = 1) {
   const gateY = gate.position.y;
   const tmp = new THREE.Vector3();
   return {
-    group, chunks, ground, foliage: MD.fol,
+    group, ground, foliage: MD.fol,
     sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
     setGateOpen(v) { gateTarget = v ? 1 : 0; },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
     trapFx(ev) { const p = plates[ev.i]; if (p) { p.t = 0; sfx('locked'); } },
-    onObj(ev) { if (ev.k === 'fangeisen') { const t = trapObjs[ev.i]; if (t) { t.o.visible = false; t.c.visible = true; } return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
+    onObj(ev) { if (ev.k === 'fangeisen') { if (trapM[ev.i]) schnapp(ev.i, true); return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
     reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
-      updateChunks(chunks, camPos);
       WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t;

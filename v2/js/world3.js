@@ -9,6 +9,7 @@ import { FOLIAGE as FOL0, FROST } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
+import { Zellwerk } from './cells.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
@@ -305,9 +306,12 @@ export function buildWorld3(L, scene, Q = 1) {
     }
   }
   const chunks = [], chunkOf = new Map();
-  const shellMesh = (p, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; return m; };
+  const werk = new Zellwerk(still(new THREE.Group()), { range }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
+  const shellGeo = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); return g; };
+  werk.ausTeilen([...shell].map(([key, b]) => ({ key, geo: shellGeo(b.rock) })), S.rock);
+  werk.ausTeilen([...shell].filter(([, b]) => b.floor.pos.length).map(([key, b]) => ({ key, geo: shellGeo(b.floor) })), S.floor);
   for (const [k, b] of shell) {
-    const cg = new THREE.Group(); cg.add(shellMesh(b.rock, S.rock)); if (b.floor.pos.length) cg.add(shellMesh(b.floor, S.floor)); group.add(cg);
+    const cg = new THREE.Group(); group.add(cg);   // bewegliche Teile des Gebiets
     const c = { key: k, x: b.cx, z: b.cz, r: CHUNK * GS * 0.75, group: cg, range }; chunks.push(c); chunkOf.set(k, c);
   }
   const ckey = (x, z) => Math.floor((x - X0) / GS / CHUNK) + ',' + Math.floor((z - Z0) / GS / CHUNK);
@@ -575,15 +579,8 @@ export function buildWorld3(L, scene, Q = 1) {
     if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, S.decal); m.frustumCulled = false; m.renderOrder = 1; m.matrixAutoUpdate = false; group.add(m); }
   }
 
-  for (const [k, b] of flat) {
-    const g = flatGeo(b);
-    const mesh = new THREE.Mesh(g, S.flat); mesh.matrixAutoUpdate = false;
-    let c = chunkOf.get(k); if (!c) { const cg = new THREE.Group(); group.add(cg); g.computeBoundingSphere(); c = { key: k, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, group: cg, range }; chunks.push(c); chunkOf.set(k, c); }
-    c.group.add(mesh);
-  }
-  const batchChunks = batch.build(group);
-  // die Gebiete der Ausstattung an die des Felsens hängen (eine Sichtprüfung für beides)
-  for (const bc of batchChunks) { const c = chunkOf.get(bc.key); if (c) c.group.add(bc.group); else chunks.push(bc); }
+  if (flat.size) werk.ausTeilen([...flat].map(([key, b]) => ({ key, geo: flatGeo(b) })), S.flat);
+  werk.fertig(); batch.build(group);
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
   if (L.webs.length) {

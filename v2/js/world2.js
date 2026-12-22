@@ -7,7 +7,8 @@
 // Minentor (mit Clips) und die Frost-Minenteile am Mineneingang. Das Polarlicht der Polarnacht ist ein eigener Shader (mood2.js).
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
+import { kacheln } from './cells.js';
+import { lib, instantiate, eigenesMat, StaticBatch, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
@@ -44,8 +45,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const mood = buildMood2(L, { group, scene, Q, r }), MD = mood.M;
   const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen)
   const anim = (key) => { const a = spawnAnimated(key); if (a) mixers.push(a.mixer); return a; };
-  const chunks = [], tag = (list, type) => { for (const c of list) c.type = type; return list; };
-  const cell = (v, s) => Math.floor(v / s), ck = (x, z) => Math.hypot(x - C.x, z - C.z) < C.P + 10 ? 'schloss' : `f${cell(x, 130)},${cell(z, 130)}`;
+  const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `f${cell(x, 22)},${cell(z, 22)}`;
   const sunD = V(...MD.sun[2]).normalize();
   // Leuchtfarben je Art (aus der Stimmung)
   const LC = { lamp: MD.lamp, torch: MD.torch ?? 0x7ad8ff, rune: MD.rune, crystal: 0x6ad8ff, fire: 0xff8a3a, candle: 0x9fe0ff, gold: 0xffc850, heart: 0x8ae8ff };
@@ -95,14 +95,14 @@ export function buildWorld2(L, scene, Q = 1) {
             vec3 vd = normalize(cameraPosition - vSW); float glint = step(0.993, h) * pow(max(0.0, dot(reflect(-vd, vec3(0.0, 1.0, 0.0)), uSun)), 3.0);
             float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); };
     groundMat.customProgramCacheKey = () => 'schnee'; }
-  const ground = new THREE.Mesh(geo, groundMat); ground.matrixAutoUpdate = false; group.add(ground);
+  kacheln(group, geo, groundMat, 26);
   // Bergkette rundum (Gelände weiter außen, Fels an steilen Hängen) und ferne Gipfel
   { const ring = new THREE.RingGeometry(140, 330, 120, 14).rotateX(-Math.PI / 2), P = ring.attributes.position, col = [];
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = H(x, z) + Math.max(0, Math.hypot(x, z) - 180) * 0.35; P.setY(i, h); }
     ring.computeVertexNormals(); const N = ring.attributes.normal;
     for (let i = 0; i < P.count; i++) { const k = Math.max(0, Math.min(1, (N.getY(i) - 0.55) / 0.25)), rock = [0.5, 0.56, 0.66], snow = [0.93, 0.95, 0.99]; col.push(...rock.map((v, j) => v + (snow[j] - v) * k)); }
     ring.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    group.add(new THREE.Mesh(ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+    kacheln(group, ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 90);
     const peaks = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 300 + r() * 90, h = 70 + r() * 90, w = 40 + r() * 40, cg = new THREE.ConeGeometry(w, h, 6 + Math.floor(r() * 3), 3).translate(Math.cos(a) * d, h / 2 + 10, Math.sin(a) * d).toNonIndexed(), cc = [];
       const pp = cg.attributes.position; for (let k = 0; k < pp.count; k++) { const s = pp.getY(k) > 10 + h * (0.45 + r() * 0.1) ? 1 : 0; cc.push(s ? 0.95 : 0.48, s ? 0.97 : 0.55, s ? 1.0 : 0.68); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.deleteAttribute('uv'); peaks.push(cg); }
     let n = 0; for (const p of peaks) n += p.attributes.position.count; const pos = new Float32Array(n * 3), cc = new Float32Array(n * 3); let o = 0; for (const p of peaks) { pos.set(p.attributes.position.array, o * 3); cc.set(p.attributes.color.array, o * 3); o += p.attributes.position.count; }
@@ -140,7 +140,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const thinPlates = L.thin.map(t => { const m = instantiate('RF_Duenneis'); m.position.set(t.x, lake.y + 0.1, t.z); m.rotation.y = t.rot || 0; m.scale.set(t.r * 2 / 3.8, 1, t.r * 2 / 3.8); group.add(m); return m; });
 
   // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
-  const fixed = new StaticBatch({ frost: true }), deko = new StaticBatch({ frost: true, lod: ['near', 48], range: 48 }), rail = new StaticBatch({ lod: ['near', 90], range: 90 });
+  const fixed = new StaticBatch({ frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: true, lod: ['near', 48], range: 48 }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12 });
   const ice = frostMaterial(iceMaterial(0xa6dcf6)), iceDeep = iceMaterial(0x5aa8e0, { emissive: 0x0a3050, rimK: 1.1, side: THREE.DoubleSide }), merge = new Merger();
   const special = new Set(['RF_Siegel']), addGlowLater = [];
   // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
@@ -159,7 +159,7 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const k of L.rocks) if (lib[k.n]) fixed.add(k.n, mtx(k.x, sink(k.n, k.x, k.z, k.s) - (k.flat ? 0.02 : 0.12 * k.s), k.z, k.rot, k.s), ck(k.x, k.z));
   for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, sink(q.n, q.x, q.z, q.s) - 0.25 * q.s, q.z, q.rot, q.s), ck(q.x, q.z));
   for (const c of L.crystals) fixed.add(c.n, mtx(c.x, low(c.x, c.z, c.rad * 0.8) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
-  for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 36)},${cell(o.z, 36)}`);
+  for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
   // Prunktreppe, Geländer und Brüstung
   for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, 'schloss');
@@ -259,12 +259,12 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Frostwald: Bäume je großem Gebiet zusammengefasst (wenige Zeichenaufrufe), wiegen sich im Wind (Raureif-Bewegung)
   const trees = new StaticBatch({ frost: true });
-  for (const t of L.trees) { if (!lib[t.n]) continue; trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 130)},${cell(t.z, 130)}`); }
+  for (const t of L.trees) { if (!lib[t.n]) continue; trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); }
   merge.build(group);
-  const fixedChunks = fixed.build(group);
-  chunks.push(...tag(fixedChunks, 'fest'), ...tag(deko.build(group), 'gras'), ...tag(trees.build(group), 'baum'), ...tag(rail.build(group), 'fest'));
+  const eigene = fixed.build(group);
+  for (const b of [deko, trees, rail]) b.build(group);
   // Fenster in der Farbe der Stimmung, Laternen mit dem Licht der Lampen (am Tag bleiben beide eisblau)
-  const tint = (key, col, k) => { const c = fixedChunks.find(q => q.key === key); if (!c || !col) return; c.group.traverse(o => { if (!o.isMesh || !/^RF_Runen/.test(o.material.name)) return; const m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.color.set(col); m.emissive.set(col).multiplyScalar(k); m.userData = { ...o.material.userData, shared: false }; o.material = m; }); };
+  const tint = (key, col, k) => { const c = eigene.find(q => q.key === key); if (!c || !col) return; c.group.traverse(o => { if (!o.isMesh || !/^RF_Runen/.test(o.material.name)) return; const m = eigenesMat(o.material); m.color.set(col); m.emissive.set(col).multiplyScalar(k); o.material = m; }); };
   if (dark) { tint('fenster', MD.window, 0.9); tint('laterne', MD.lamp, 0.85); }
 
   // ================================================================ Leuchtpunkte, Lichter, Effekte
@@ -288,7 +288,7 @@ export function buildWorld2(L, scene, Q = 1) {
   };
 
   return {
-    group, chunks, fog: scene.fog, background: scene.background, sunDir: mood.sunDir, sunOccluders: [], foliage: 0,
+    group, fog: scene.fog, background: scene.background, sunDir: mood.sunDir, sunOccluders: [], foliage: 0,
     dispose() { disposeGroup(group); },
     reset: resetAll,
     onObj(ev) {
@@ -304,7 +304,7 @@ export function buildWorld2(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       for (const m of mixers) m.update(dt);
       FROST.value = 1; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
-      updateChunks(chunks, camPos); mood.update(dt, t, camPos);
+      mood.update(dt, t, camPos);
       iceMat.uniforms.t.value = t;
       glows.material.size = 1.4 + Math.sin(t * 5) * 0.05;
       // Siegel: Ring füllt sich, gebrochen = Lichtsäule über dem gespaltenen Obelisken

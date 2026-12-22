@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { RARITY, ELEMENT, SPELLS } from './spells.js';
 import { sfx } from './audio.js';
-import { hinten } from './scenegraph.js';
+import { hinten, takt, knochenVon } from './scenegraph.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
@@ -92,7 +92,8 @@ export class View {
     this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.zones = [];
     this.time = 0; this.bossId = null; this.buffs = [];
     this.runeFX = new RuneBridge(this);
-    this.shadowMat = SHADOW.mat; this.shadowGeo = SHADOW.geo;
+    // Schatten unter allen Gegnern in einem Aufruf
+    const sch = this.schatten = new THREE.InstancedMesh(SHADOW.geo, SHADOW.mat, 160); sch.instanceMatrix.array.fill(0); sch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sch.count = 0; sch.renderOrder = 1; sch.frustumCulled = false; sch.matrixAutoUpdate = false; this.scene.add(sch);
     this.barGeo = BAR; this.rayGeo = RAY;
     this.buildChests();
   }
@@ -155,8 +156,7 @@ export class View {
     const c = spawnCreature(key);
     const root = new THREE.Group(); root.add(c.root); c.root.scale.setScalar(look.s); if (look.lift) c.root.position.y = look.lift; // schwebende Gegner
     root.position.set(x, y, z); root.rotation.y = rot;
-    const sh = new THREE.Mesh(this.shadowGeo, this.shadowMat); sh.scale.set(def.radius * 3.2, 1, def.radius * 3.2); sh.position.y = 0.04; sh.renderOrder = 1; root.add(sh);
-    const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, sh, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
+    const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, shs: def.radius * 3.2, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
     for (const m of c.mats) m.userData.base = m.emissive.clone();
     c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry); });
     // look.spawn: wer erst während der Ebene erscheint (nicht beim Laden), spielt einmal seinen Auftritt (Mumie steigt aus dem Sarg …)
@@ -227,7 +227,7 @@ export class View {
     const k = Math.max(0, Math.min(1, (d.t - d.dis0) / d.dis));
     if (k > 0) {
       for (const m of v.mats) if (m.userData.dis) m.userData.dis.uDis.value = k;
-      v.sh.scale.multiplyScalar(Math.max(0, 1 - dt * 2.5));
+      v.shs *= Math.max(0, 1 - dt * 2.5);
       if (k < 0.95) { const n = Math.random() < dt * (d.boss ? 140 : 46) ? (d.boss ? 3 : 1) : 0; for (let i = 0; i < n; i++) { const p = v.root.position.clone(); p.x += (Math.random() - 0.5) * v.def.radius * 2.2; p.z += (Math.random() - 0.5) * v.def.radius * 2.2; p.y += d.y0 * 0 + Math.random() * Math.max(0.4, v.h * (v.tall && !d.clip ? 0.35 : 0.6)); fx.emit(p, 1, Math.random() < 0.3 ? 0xffffff : d.col.getHex(), { speed: 0.5, life: 0.9 + Math.random() * 0.5, gravity: -2.2, jitter: 0.6 }); } }
     }
     if (d.t < total) return false;
@@ -429,7 +429,7 @@ export class View {
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
     for (const c of Object.values(this.chests)) c.g.visible = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z) < 45;
     for (const [id, v] of this.enemies) {
-      v.t += dt;
+      v.t += dt; if ((v.die || v.gone != null) && v.skel) for (const s of v.skel) s.rast = false;
       if (v.die) { if (this.updateDeath(v, dt)) { this.dropEnemy(v); this.enemies.delete(id); } continue; }
       if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.dropEnemy(v); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
@@ -438,7 +438,6 @@ export class View {
       v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14));
       if (!v.root.visible && !dying && !L.fx) continue;
       if (px !== v.shx || pz !== v.shz) { v.shx = px; v.shz = pz; v.shy = this.L.heightAt(px, pz); }
-      v.sh.position.y = v.shy - v.root.position.y + 0.05;
       // Animation wählen
       // look.air { idle, walk, run }: eigene Bewegungen, solange die Figur fliegt (wechselt zwischen Luft und Boden)
       v.air = !!L.air && v.ty - this.L.heightAt(v.tx, v.tz) > 1.1; const A = L.air && v.air ? L.air : L;
@@ -458,9 +457,10 @@ export class View {
         else if (A !== L) this.play(v, A.idle, 0.3);
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.idle, 0.25); }
       }
-      // Bewegung: ferne Gegner nur jedes zweite Bild, was gerade niemand sieht gar nicht
+      // Bewegung: ferne Gegner nur in jedem zweiten oder dritten Bild, was gerade niemand sieht gar nicht
       v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1); if (!v.root.visible) continue;
-      if (off < 30 || v.bossBar || (this.frame + id) & 1) { v.mixer.update(v.lag); v.lag = 0; }
+      const dran = !!v.bossBar || (this.frame + id) % takt(off) === 0; v.skel ??= knochenVon(v.root); for (const s of v.skel) s.rast = !dran;
+      if (dran) { v.mixer.update(v.lag); v.lag = 0; }
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
@@ -474,6 +474,7 @@ export class View {
       if (v.marker?.visible) v.marker.scale.setScalar(0.5 + Math.sin(this.time * 6 + id) * 0.08);
       if (!v.dead && (v.burn || v.poison || v.rooted) && Math.random() < dt * 14) { const p = v.root.position.clone(); p.y += v.burn || v.poison ? v.def.hc : 0.2; fx.emit(p, 1, v.burn ? (Math.random() < 0.5 ? 0xff7a20 : 0xffc040) : v.poison ? 0x9aff3a : 0x5fc04a, { speed: 0.6, life: 0.6, gravity: v.burn ? -2.5 : -1, jitter: v.def.radius }); }
     }
+    this.updateSchatten();
     for (const v of [...this.projs.values(), ...this.predicted.values()]) {
       v.vy -= v.g * dt; v.sx += v.vx * dt; v.sy += v.vy * dt; v.sz += v.vz * dt;
       const kk = Math.min(1, dt * 20); v.x += (v.sx - v.x) * kk; v.y += (v.sy - v.y) * kk; v.z += (v.sz - v.z) * kk;
@@ -535,8 +536,14 @@ export class View {
   }
   inFog() { return (this.fogOut || 0) > 0.5; }
 
+  updateSchatten() {
+    const sch = this.schatten, A = sch.instanceMatrix.array; let n = 0;
+    for (const v of this.enemies.values()) { if (!v.root.visible || v.shs < 0.02 || n >= 160) continue; const o = n++ * 16, p = v.root.position; A[o] = A[o + 10] = v.shs; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x; A[o + 13] = (v.shy ?? p.y) + 0.05; A[o + 14] = p.z; }
+    sch.count = n; sch.visible = n > 0; if (n) { sch.instanceMatrix.clearUpdateRanges(); sch.instanceMatrix.addUpdateRange(0, n * 16); sch.instanceMatrix.needsUpdate = true; }
+  }
+
   clear() {
-    this.runeFX.clear();
+    this.runeFX.clear(); this.scene.remove(this.schatten); this.schatten.dispose();
     if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
     for (const v of this.enemies.values()) this.dropEnemy(v);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);

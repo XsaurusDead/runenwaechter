@@ -1,6 +1,7 @@
 // Lädt die GLB-Kits und stellt Bausteine bereit: Einzelteile, zusammengefasste Geometrie, Instanzen, Kreaturen.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
+import { Zellwerk, Streuwerk } from './cells.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -15,6 +16,9 @@ const TINT = {};
 const ALPHA = /Leaves|Leaf|Grass|Flowers|Vine|Mushroom|Flag|Banner/i;
 
 // Standard-Material -> günstiges Lambert-Material (für die Quest)
+const gleiche = new Map();
+// Kit-Materialien gehören allen Bausteinen gemeinsam. Wer eines umfärben will, nimmt eine eigene Kopie (samt Shader-Zusätzen).
+export function eigenesMat(mat) { const m = mat.clone(); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; m.userData = { ...mat.userData, shared: false }; return m; }
 export function toLambert(m, geo) {
   const key = m.uuid + (geo?.attributes.color ? 'c' : '');
   if (matCache.has(key)) return matCache.get(key);
@@ -30,8 +34,11 @@ export function toLambert(m, geo) {
   if (geo?.attributes.color && m.vertexColors) out.vertexColors = true;
   if (m.name === 'MI_WindowGlass') { out.color.set(0x9fc4d8); out.emissive.set(0x1a2a34); }
   out.userData.shared = true; // gehört zum Kit, wird beim Entsorgen einer Welt nicht freigegeben
-  matCache.set(key, out);
-  return out;
+  // Viele Einzeldateien bringen denselben Stoff mit (z. B. 14-mal „SG_Stein“): einer genügt, dann landen alle im selben Netz
+  const sig = [out.name, out.color.getHexString(), out.map?.uuid, out.normalMap?.uuid, out.emissive.getHexString(), out.emissiveIntensity, out.alphaTest, out.side, out.transparent, out.opacity, out.vertexColors].join('|');
+  if (!gleiche.has(sig)) gleiche.set(sig, out);
+  matCache.set(key, gleiche.get(sig));
+  return gleiche.get(sig);
 }
 
 // ---------------------------------------------------------------- Farbe für Requisiten
@@ -335,8 +342,11 @@ function concat(list, withColor, withCenter) {
   return out;
 }
 
-// Viele feste Bausteine -> wenige Meshes (eins pro Material und Gebiet).
-// opts.lod = ['near'|'far', dist] blendet per Shader; opts.range = Sichtweite des ganzen Gebiets.
+// Viele feste Bausteine -> ein Netz je Material, darin nach Zellen sortiert (siehe cells.js).
+// chunk ist der Name der Zelle: kleine Zellen lassen mehr weg, was außerhalb des Blickfelds liegt. opts.range: Sichtweite in Metern,
+// opts.cell: Zellen zusätzlich automatisch nach Lage in Felder dieser Größe teilen,
+// opts.frei: Zellen (Regex), die eigene Netze behalten sollen (build gibt sie als { key, group } zurück).
+const MITTE = new THREE.Vector3();
 export class StaticBatch {
   constructor(opts = {}) { this.buckets = new Map(); this.opts = opts; }
   add(name, matrix, chunk = '') {
@@ -345,68 +355,43 @@ export class StaticBatch {
     for (const p of e.parts) this.addGeo(p.geo, p.mat, matrix, chunk);
   }
   addGeo(geo, mat, matrix, chunk = '') {
-    const key = chunk + '|' + mat.uuid;
-    if (!this.buckets.has(key)) this.buckets.set(key, { mat, chunk, list: [] });
-    this.buckets.get(key).list.push({ geo, matrix: matrix.clone() });
+    const frei = this.opts.frei?.test(chunk), g = this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}`; }
+    const key = (frei ? chunk : '') + '|' + mat.uuid;
+    if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
+    const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
+    z.get(chunk).push({ geo, matrix: matrix.clone() });
   }
-  // Gibt Gebiete zurück: { x, z, r, group }
   build(parent) {
-    const chunks = new Map(), lod = this.opts.lod;
-    for (const { mat, chunk, list } of this.buckets.values()) {
+    const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
+    const mats = (mat) => lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat;
+    parent.add(werk.parent);
+    for (const { mat, frei, zellen } of this.buckets.values()) {
+      const list = [], teile = []; let start = 0;
+      for (const [key, l] of zellen) { let count = 0; for (const q of l) { list.push(q); count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teile.push({ key, start, count }); start += count; }
       const geo = concat(list, !!mat.vertexColors, !!lod);
-      const mesh = new THREE.Mesh(geo, lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat);
-      mesh.matrixAutoUpdate = false;
-      let c = chunks.get(chunk);
-      if (!c) { c = { key: chunk, group: still(new THREE.Group()), box: new THREE.Box3() }; parent.add(c.group); chunks.set(chunk, c); }
-      c.group.add(mesh);
-      geo.computeBoundingBox(); c.box.union(geo.boundingBox);
+      if (frei === null) { werk.netz(geo, mats(mat), teile); continue; }
+      let c = eigene.get(frei); if (!c) { c = { key: frei, group: still(new THREE.Group()) }; parent.add(c.group); eigene.set(frei, c); }
+      const mesh = new THREE.Mesh(geo, mats(mat)); mesh.matrixAutoUpdate = false; c.group.add(mesh);
     }
-    this.buckets.clear();
-    const out = [];
-    for (const c of chunks.values()) { const s = c.box.getBoundingSphere(new THREE.Sphere()); out.push({ key: c.key, x: s.center.x, z: s.center.z, r: s.radius, group: c.group, range: this.opts.range ?? 1e9 }); }
-    return out;
+    this.buckets.clear(); if (werk.netze.length) werk.fertig(); else { werk.weg(); werk.parent.removeFromParent(); }
+    return [...eigene.values()];
   }
 }
 
-// Gleiche Bausteine als Instanzen (volle Bäume), nach Gebiet gruppiert.
-// dist < 1e8: Shader blendet jede Instanz ab dist Metern aus (mode 'near' weich, 'cut' hart – für den Wechsel auf eine
-// Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Sonst immer sichtbar.
+// Gleiche Bausteine als Instanzen (volle Bäume) bis zu dist Metern: Der Shader blendet jede Instanz dort hart aus (Wechsel auf eine
+// Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Gezeichnet wird nur, was im Blickfeld steht.
 export class Scatter {
-  constructor(cell, dist, mode = 'near', frost = false) { this.cell = cell; this.dist = dist; this.mode = mode; this.frost = frost; this.map = new Map(); }
-  add(name, x, y, z, rot, scale) {
-    const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
-    const key = `${cx},${cz}|${name}`;
-    let b = this.map.get(key);
-    if (!b) { b = { cx, cz, name, list: [] }; this.map.set(key, b); }
-    b.list.push(x, y, z, rot, scale);
-  }
+  constructor(dist) { this.dist = dist; this.map = new Map(); }
+  add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); }
   build(parent) {
-    const chunks = new Map();
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const b of this.map.values()) {
-      const e = lib[b.name];
-      if (!e) { console.warn('Baustein fehlt:', b.name); continue; }
-      const ck = `${b.cx},${b.cz}`;
-      let c = chunks.get(ck);
-      if (!c) { c = { key: ck, x: (b.cx + 0.5) * this.cell, z: (b.cz + 0.5) * this.cell, r: this.cell * 0.71, group: still(new THREE.Group()), range: this.dist }; parent.add(c.group); chunks.set(ck, c); }
-      const n = b.list.length / 5;
-      for (const part of e.parts) {
-        const wm = windMaterial(part.mat), im = new THREE.InstancedMesh(part.geo, this.dist < 1e8 ? lodMaterial(part.mat, this.mode, this.dist, true) : this.frost && wm === part.mat ? frostMaterial(part.mat) : wm, n);
-        if (part.mov) im.userData.mov = part.mov;
-        for (let i = 0; i < n; i++) {
-          const o = i * 5;
-          q.setFromAxisAngle(up, b.list[o + 3]);
-          m.compose(p.set(b.list[o], b.list[o + 1], b.list[o + 2]), q, s.setScalar(b.list[o + 4]));
-          im.setMatrixAt(i, m);
-        }
-        im.instanceMatrix.needsUpdate = true;
-        im.computeBoundingSphere();
-        im.matrixAutoUpdate = false;
-        c.group.add(im);
-      }
+    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
+    for (const [name, l] of this.map) {
+      const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); continue; }
+      const n = l.length / 5, mats = new Float32Array(n * 16), kugel = new Float32Array(n * 2), B = e.box, h = (B.min.y + B.max.y) / 2, r = Math.hypot(Math.max(-B.min.x, B.max.x), (B.max.y - B.min.y) / 2, Math.max(-B.min.z, B.max.z));
+      for (let i = 0; i < n; i++) { const o = i * 5, sc = l[o + 4]; m.compose(p.set(l[o], l[o + 1], l[o + 2]), q.setFromAxisAngle(up, l[o + 3]), s.setScalar(sc)).toArray(mats, i * 16); kugel[i * 2] = h * sc; kugel[i * 2 + 1] = r * sc + 0.5; }
+      werk.art(e.parts.map(part => [part.geo, lodMaterial(part.mat, 'cut', this.dist, true)]), mats, kugel);
     }
-    this.map.clear();
-    return [...chunks.values()];
+    this.map.clear(); return [];
   }
 }
 
@@ -415,11 +400,19 @@ export function updateChunks(chunks, cam) {
   for (const c of chunks) c.group.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.range + c.r;
 }
 
+// Mehrere gleiche Bausteine, die einzeln ein- und ausgeblendet werden: ein Zeichenaufruf je Teil. zeige(i, an)
+export function instanzen(parent, name, mats, an = true) {
+  const NULL = new THREE.Matrix4().makeScale(0, 0, 0), netze = (lib[name]?.parts || []).map(p => { const im = new THREE.InstancedMesh(p.geo, p.mat, mats.length); im.frustumCulled = false; im.matrixAutoUpdate = false; parent.add(im); return im; });
+  let n = 0; const da = mats.map(() => false), zeige = (i, w) => { if (da[i] === w) return; da[i] = w; n += w ? 1 : -1; for (const im of netze) { im.setMatrixAt(i, w ? mats[i] : NULL); im.instanceMatrix.needsUpdate = true; im.visible = n > 0; } };
+  for (const im of netze) { mats.forEach((m, i) => im.setMatrixAt(i, NULL)); im.visible = false; } if (an) mats.forEach((m, i) => zeige(i, true)); return { zeige };
+}
+
 // Eine gebaute Welt wieder freigeben (für Zufallskarten, die je Run neu entstehen). Geometrie und Materialien der Kits
 // bleiben erhalten; freigegeben wird nur, was die Welt selbst erzeugt hat (zusammengefasste Geometrie, gemalte Texturen).
 export function disposeGroup(group) {
   group.traverse(o => {
     if (o.isInstancedMesh) o.dispose();
+    o.userData.zellen?.werk.weg();
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     for (const m of [].concat(o.material || [])) {
       if (!m || m.userData.shared) continue;
