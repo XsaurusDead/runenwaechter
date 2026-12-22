@@ -83,11 +83,12 @@ export function makeLayout4(seed = 9101) {
   oasis.y = -0.9;
   const flats = [];   // ebene Plätze: { x, z, r, y?, b } (Lager, Ruinen; b = Breite des Übergangs)
   const dunes = (x, z) => { let h = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; h += Math.sin(x * w[0] + w[1]) * Math.cos(z * w[2] + w[3]) * w[4]; } const u = x * wx + z * wz, v = -x * wz + z * wx; return h * 0.8 + (Math.sin(u * 0.11 + Math.sin(v * 0.035) * 2.2) * 0.5 + 0.5) ** 2 * 3.2; };
+  const ang0 = (x, z) => Math.atan2(z, x);
   const baseH = (x, z) => {
     let h = dunes(x, z);
     const d = Math.hypot(x, z), ang = Math.atan2(z, x);
     h += sm(R4 - 22, R4 + 4, d) * (14 + 6 * Math.sin(ang * 6 + wind) + 4 * Math.sin(ang * 13)) + sm(R4, R4 + 30, d) * 40;   // Felswand bis zur Decke
-    const dl = Math.hypot(x - oasis.x, z - oasis.z); h += (oasis.y - h) * sm(oasis.r + 6, oasis.r - 0.5, dl);
+    const dl = Math.hypot(x - oasis.x, z - oasis.z); h += (oasis.y - h) * sm(oasis.r + 6, oasis.r - 0.5, dl); if (dl < oasis.r) h -= 0.8 * sm(oasis.r - 0.1, oasis.r - 5.5, dl + 0.35 * Math.sin(ang0(x - oasis.x, z - oasis.z) * 3 + wind) + 0.2 * Math.sin(ang0(x - oasis.x, z - oasis.z) * 7));   // Mulde für das Wasser
     for (const f of flats) { const df = Math.hypot(x - f.x, z - f.z); if (df < f.r + f.b) h += (f.y - h) * sm(f.r + f.b, f.r, df); }
     return h;
   };

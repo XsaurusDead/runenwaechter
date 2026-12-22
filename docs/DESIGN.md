@@ -1024,3 +1024,12 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   Ganzes bewegten Gruppe zusammen, `spawnAnimated()` macht das bis zum ersten Clip von selbst.
 - **Grafikspeicher:** `grafikFrei()` nimmt beim Weltwechsel Bausteine, Figuren und Effekte anderer Ebenen von der Grafikkarte. Jede Ebene mit
   eigenen Gegnereffekten nennt sie in `export const fx`.
+
+## Wasser
+
+`v2/js/wasser.js` zeichnet alle Gewässer: Teich und Moorlöcher (Ebene 1), zugefrorener See mit aufbrechenden Löchern (2), Pfützen (3), Oase (4). Je Wasser-Objekt ein Zeichenaufruf.
+
+- **Tiefe:** steht je Ecke im Netz und kommt aus dem Gelände. Der Teich hat deshalb ein ebenes Ufer mit Buchten (`layout1.js`), die Oase eine Mulde (`layout4.js`).
+- **Spiegelung:** die Umgebung wird einmal rundum aufgenommen, eine Seite je Bild, erst wenn der Spieler in der Nähe ist. Dazu spiegeln sich Sonne oder Mond und die acht nächsten Lichter, auch die Laterne am Steg.
+- **Ringe:** Regen, Fische, Enten und watende Spieler. Sie laufen nur auf dem eigenen Gerät und werden im Koop nicht abgeglichen.
+- **Eis:** `eisbruch` öffnet ein Loch mit treibenden Schollen, beim Zurücksetzen der Ebene schließt es sich wieder.

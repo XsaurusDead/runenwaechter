@@ -6,6 +6,7 @@
 // Unterwegs: Treibsand, Pfeilfallen im Gang der großen Pyramide, Speerfallen in der Gruft, Hinterhalte aus dem Sand,
 // Schakalrudel; die Oase und das Lagerfeuer der Karawane heilen. Gegner, Boss und Angriffseffekte stammen aus dem
 // Wüsten-Paket „Sonnengrab“ (sonnengrab.js): zehn Kreaturen mit eigenen Clips und 20 Effekte im RuneFX-Format.
+import { ladeWasser, ladeWasserleben } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
@@ -363,7 +364,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Sonnengrab: 100 Bausteine, zehn Kreaturen und 20 Angriffseffekte (die Glutkrone liefert noch Fackeln und Becken für die Stimmungen)
   // dazu die Zusatzmodelle aus „Sonnenfeuer“ (v2/assets/sonnenfeuer/SZ_*.glb): alle als Bausteine (ihre Bewegung läuft im Shader),
   // das Sonnentor zusätzlich mit seinem Clip „Open“
-  await Promise.all([loadDesert({ loadCreature, loadKit: lib.SG_Pyramide ? async () => {} : loadKit, light }, preloadRunes), lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'),
+  await Promise.all([ladeWasser(light), ladeWasserleben(loadKit, light), loadDesert({ loadCreature, loadKit: lib.SG_Pyramide ? async () => {} : loadKit, light }, preloadRunes), lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'),
     ...SZ.map(n => lib['SZ_' + n] ? null : loadKit(`assets/sonnenfeuer/SZ_${n}.glb`)), animated.SZ_Sonnentor ? null : loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb')]);
 }
 

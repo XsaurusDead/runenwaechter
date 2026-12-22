@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
+import { hatWasser, hatWA, Wasser, Enten, Libellen, Fische, treibend, moor, rasterH } from './wasser.js';
 import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
@@ -73,6 +74,13 @@ function beam(a, b, w) { // Kantholz zwischen zwei Punkten
 }
 
 let FEUER = null;   // Flammenstoffe des Lagerfeuers (einmal, für alle Karten)
+// Wasser des Teichs je Stimmung (Bildschirmfarben): tief, flach, Ton des Grundes, Klarheit
+const WASSERTON = {
+  tag: { tief: [0.02, 0.36, 0.42], flach: [0.34, 0.76, 0.70], grund: [1.1, 1.05, 0.92], klar: 1.0 }, nacht: { tief: [0.03, 0.12, 0.26], flach: [0.22, 0.42, 0.60], grund: [0.8, 0.9, 1.1], klar: 1.1 },
+  herbst: { tief: [0.16, 0.24, 0.28], flach: [0.62, 0.62, 0.48], grund: [1.05, 0.95, 0.8], klar: 1.1 }, gewitter: { tief: [0.07, 0.16, 0.19], flach: [0.34, 0.46, 0.46], grund: [0.8, 0.85, 0.85], klar: 0.8 },
+};
+// Himmel, bis die Rundum-Aufnahme für die Spiegelung fertig ist: [am Horizont, oben]
+const WASSERHIMMEL = { nacht: [0x1c1a3a, 0x0c0c22], herbst: [0xf09070, 0xb86a80], gewitter: [0x5a6068, 0x33383e] };
 export function buildWorld1(source, scene, Q = 1) {
   const L = meadowView(source);
   const r = makeRng(L.seed ^ 0x77aa);
@@ -88,6 +96,9 @@ export function buildWorld1(source, scene, Q = 1) {
   prep.src = prep.src.filter(q => !q.cold || !imHaus(L, q.x, q.z, 0.5));   // auch der Schein der Leuchtpilze
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });
+  // Laterne am Steg des Teichs (Kit wasser.glb): Lichtpunkt der Flamme in der Welt
+  const stegD = hatWasser() && L.steg && lib.WA_Steg?.licht?.[0], stegL = stegD ? (() => { const S = L.steg, c = Math.cos(S.rot), s = Math.sin(S.rot); return { x: S.x + stegD[0] * c + stegD[2] * s, y: S.y + stegD[1], z: S.z - stegD[0] * s + stegD[2] * c }; })() : null;
+  if (stegL && MD.pool) prep.src.push({ x: stegL.x, z: stegL.z, y: stegL.y - H(stegL.x, stegL.z), c: 0xffb060, k: 0.7 });
   FOLIAGE.value = MD.fol;
   // Weite Sicht: Dunst beginnt erst in der Ferne
   scene.fog = new THREE.Fog(MD.fog, (40 + 50 * Q) * MD.near, (150 + 130 * Q) * MD.far);
@@ -156,8 +167,16 @@ export function buildWorld1(source, scene, Q = 1) {
       if (rain > 0.0) { vec2 g = vU * 22.0, id = floor(g), f = fract(g) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), ph = fract(t * 0.8 + h);
         c += cG * smoothstep(0.05, 0.0, abs(length(f - (vec2(h, fract(h * 7.3)) - 0.5) * 0.4) - ph * 0.42)) * (1.0 - ph) * 0.3 * rain; }
       gl_FragColor = vec4(c, smoothstep(1.0, 0.9, d) * 0.9); }` });
-  const water = new THREE.Mesh(new THREE.CircleGeometry(L.pond.r + 1.5, 40).rotateX(-Math.PI / 2), waterMat);
-  water.position.set(L.pond.x, H(L.pond.x, L.pond.z) + 1.05, L.pond.z); group.add(water);
+  const teichY = H(L.pond.x, L.pond.z) + 1.05, gelaendeH = rasterH(H, SIZE, 150);
+  const see = hatWasser() ? new Wasser(group, { flaechen: [{ ...L.pond, y: teichY }], H: gelaendeH, farben: WASSERTON[L.variant] || WASSERTON.tag, licht: { hemi, sonne: sun }, regen: cozyPrep.C.rain || 0, sonnenGlanz: L.variant === 'gewitter' ? 0 : L.variant === 'nacht' ? 0.6 : 1, himmel: WASSERHIMMEL[L.variant],
+    lichter: prep.src.filter(q => !q.cold).map(q => ({ x: q.x, z: q.z, y: H(q.x, q.z) + (q.y || 0.6), c: q.c, k: q.k, d: Math.hypot(q.x - L.pond.x, q.z - L.pond.z) })).filter(q => q.d < 34).sort((q, w) => q.d - w.d) }) : null;
+  let fische = null, enten = null, libellen = null; if (see) {   // Seerosen in Gruppen am Rand, Kois in der Mitte, ein Schwarm Kleinfische
+    const rs = makeRng(L.seed ^ 0x3ea5), P = L.pond, rosen = []; for (let k = 0; k < 5; k++) { const a = k * 1.257 + rs() * 0.9, d = P.r * (0.48 + rs() * 0.34), zahl = 2 + Math.floor(rs() * 3); for (let i = 0; i < zahl; i++) { const w = rs() * 6.283, e = i ? 0.9 + rs() * 0.7 : 0, x = P.x + Math.cos(a) * d + Math.cos(w) * e, z = P.z + Math.sin(a) * d + Math.sin(w) * e; if (teichY - gelaendeH(x, z) < 0.22) continue; rosen.push({ n: L.variant === 'nacht' ? (rs() < 0.6 ? 'Seerose_Blau' : 'Seerose_3') : ['Seerose_1', 'Seerose_2', 'Seerose_3', 'Lotus_Rosa'][Math.floor(rs() * 4)], x, z, rot: rs() * 6.283, s: 0.75 + rs() * 0.5 }); } }
+    if (hatWA('Boot')) rosen.push({ n: 'Boot', x: L.steg.boot.x, z: L.steg.boot.z, rot: L.steg.boot.rot });
+    const fern = rosen.filter(o => o.n === 'Boot' || Math.hypot(o.x - L.steg.x, o.z - L.steg.z) > 2.4 && Math.hypot(o.x - L.steg.boot.x, o.z - L.steg.boot.z) > 2.6); treibend(group, see, fern, teichY);
+    if (L.variant !== 'gewitter') { enten = new Enten(group, see, { x: P.x, z: P.z, r: P.r, y: teichY, H: gelaendeH, frei: [{ ...L.steg.boot, r: 1.4 }, { x: L.steg.x, z: L.steg.z, r: 1.3 }] }); if (L.variant !== 'nacht') libellen = new Libellen(group, fern.filter(o => o.n !== 'Boot').map(o => ({ x: o.x, y: teichY + 0.03, z: o.z })), Q > 0.6 ? 5 : 3); }
+    fische = new Fische(group, see, [{ n: 'Koi_Rot', zahl: 3, s: 1.25 }, { n: 'Koi_Gold', zahl: 2, s: 1.3 }, { n: 'Koi_Weiss', zahl: 2, s: 1.2 }, { n: 'Fischlein', zahl: Q > 0.6 ? 14 : 8, tempo: 0.7, tiefe: 0.24, schwarm: true }], { x: P.x, z: P.z, r: P.r, y: teichY, H: gelaendeH }); }
+  if (!see) { const water = new THREE.Mesh(new THREE.CircleGeometry(L.pond.r + 1.5, 40).rotateX(-Math.PI / 2), waterMat); water.position.set(L.pond.x, teichY, L.pond.z); group.add(water); }
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
@@ -209,6 +228,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // ---- Laternenlicht, Fackeln und Schreinfeuer als Leuchtpunkte
   for (const l of L.lanterns) glowPts.push(l.x + Math.cos(-l.rot) * 0.82, H(l.x, l.z) + 2.5, l.z + Math.sin(-l.rot) * 0.82);
   for (const t of L.torches) glowPts.push(t.x, H(t.x, t.z) + t.y, t.z);
+  if (stegL) glowPts.push(stegL.x, stegL.y, stegL.z);
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPts, 3));
   const lanternGlow = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xffc070, size: 1.5, map: GLOW, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(lanternGlow);
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(L.shrineLights.flatMap(p => [p.x, H(p.x, p.z) + p.y, p.z]), 3));
@@ -231,7 +251,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
-  const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 1.5 && H(o.x, o.z) < wasserY - 0.04;   // im Teich wächst nur Schilf
+  const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 3.5 && H(o.x, o.z) < wasserY - 0.04;   // im Teich wächst nur Schilf
   for (const o of L.grass) { if (!keep() || (nass(o) && !/Reed/.test(o.n))) continue; const y = H(o.x, o.z) - 0.03; if (halme) gNear.add(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
     if (HD) for (let k = 0; k < (MH.leicht ? 1 : 2); k++) {   // junge, kurze Büschel dazwischen: nur nah, damit die Wiese dicht wirkt
       const w = o.rot * 7.3 + k * 2.4 + o.x, d = 0.75 + 0.7 * Math.abs(Math.sin(o.z * 3.1 + k)), x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, yy = H(x, z) - 0.03, sk = o.s * (0.5 + 0.22 * Math.abs(Math.sin(w * 5)));
@@ -240,6 +260,10 @@ export function buildWorld1(source, scene, Q = 1) {
     }
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
   for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep() && !nass(o)) deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), (HD ? c24 : c64)(o));
+  // Ufer des Teichs: Steg mit Laterne, Steinbänder, Rohrkolben und ein Stück Treibholz (Kit wasser.glb), in den Lücken bleibt freies Ufer
+  if (see && hatWA('Steg')) { const S = L.steg, rs = makeRng(L.seed ^ 0x5e1f), P = L.pond, am = (n, a, off, y, dreh, sc = 1) => { const d = S.ufer(a) + off, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; fixed.add(n, mtx(x, y, z, Math.atan2(-Math.cos(a), -Math.sin(a)) + dreh, sc), ck(x, z)); };
+    fixed.add('WA_Steg', mtx(S.x, teichY, S.z, S.rot), ck(S.x, S.z)); let holz = 0;
+    for (let k = 0; k < 13; k++) { const a = S.a + 0.42 + k * 0.42 + rs() * 0.16; if (a > S.a + 5.85) break; const w = rs(); if (w < 0.34) am('WA_Ufersteine_2', a, 0.05, teichY - 0.02, (rs() - 0.5) * 0.3, 0.9 + rs() * 0.4); else if (w < 0.55) am('WA_Ufersteine_1', a, 0.1, teichY - 0.02, rs() * 6.283, 0.9 + rs() * 0.5); else if (w < 0.86) am('WA_Rohrkolben_Gruppe', a, -0.45, teichY - 0.12, rs() * 6.283, 0.75 + rs() * 0.3); else if (!holz) { holz = 1; am('WA_Treibholz', a, -0.1, teichY, 1.2 + rs() * 0.6); } } }
   for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
   const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2]] : undefined }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
@@ -314,7 +338,8 @@ export function buildWorld1(source, scene, Q = 1) {
     fragmentShader: `uniform float t; varying vec2 vU; void main(){ float d = length(vU) * 2.0; float w = sin(vU.x * 31.0 + t * 0.7) * sin(vU.y * 27.0 - t * 0.5);
       vec3 c = mix(vec3(0.16, 0.12, 0.07), vec3(0.26, 0.22, 0.12), 0.5 + 0.5 * w); float bub = 0.0; for (int i = 0; i < 4; i++) { float fi = float(i); vec2 b = vec2(sin(fi * 2.3 + floor(t * 0.5 + fi * 0.37) * 1.7), cos(fi * 1.7 + floor(t * 0.5 + fi * 0.37) * 2.1)) * 0.3; float ph = fract(t * 0.5 + fi * 0.37); bub += smoothstep(0.05, 0.0, abs(length(vU - b) - ph * 0.08)) * (1.0 - ph); }
       c += vec3(0.4, 0.35, 0.2) * bub; gl_FragColor = vec4(c, smoothstep(1.0, 0.8, d) * 0.92); }` });
-  for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
+  const sumpf = hatWasser() && L.bogs?.length ? moor(group, L.bogs, gelaendeH, { hemi, sonne: sun }) : null;
+  if (!sumpf) for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
   const resetTraps = () => { trapM.forEach((m, i) => schnapp(i, false)); for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
   const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: vogel?.gruppe || birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
@@ -333,7 +358,7 @@ export function buildWorld1(source, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       RFT.value = t; WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
-      bogMat.uniforms.t.value = t;
+      bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); sumpf?.update(t);
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
       for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
       if (HD) for (let i = 0; i < trapM.length; i++) { const e = trapM[i].elements; schnapp(i, trapSt[i].zu, (e[12] - camPos.x) ** 2 + (e[14] - camPos.z) ** 2 < 2500); }

@@ -1,4 +1,5 @@
 // Ebene 3 – Die verlassene Kohlemine: Gegner, Wächter-Boss, Ablauf und Anbindung an das Spiel (Form siehe levels.js).
+import { ladeWasser } from './wasser.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout3, PIT_EDGE } from './layout3.js';
@@ -289,8 +290,8 @@ export function register() {
 }
 
 const FILES = { kumpel: 'CryptKnight', geist: 'LanternWraith', skorpion: 'AmethystScorpion', fledermaus: 'CaveBat', mimic: 'VaultMimic', waechter: 'SkeletonCoalMiner' };
-export async function load({ loadKit, loadCreature }) {
-  await Promise.all([lib.Portalbogen ? null : loadKit('assets/stage2.glb'), loadKit('assets/erzlicht.glb'), loadErzLive(), loadFauna(3), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+export async function load({ loadKit, loadCreature, light }) {
+  await Promise.all([ladeWasser(light), lib.Portalbogen ? null : loadKit('assets/stage2.glb'), loadKit('assets/erzlicht.glb'), loadErzLive(), loadFauna(3), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q, seed) {

@@ -184,12 +184,14 @@ export function makeLayout1(seed = 1337) {
   const raw = (x, z) => { let h = Math.sin(x * 0.045 + ph[0]) * Math.cos(z * 0.038 + ph[1]) * 1.4 + Math.sin(x * 0.11 + z * 0.07 + ph[2]) * 0.3 + Math.cos(z * 0.09 - x * 0.03 + ph[3]) * 0.45; for (const k of hills) { const d2 = (x - k.x) ** 2 + (z - k.z) ** 2; if (d2 < k.w * k.w * 6) h += k.h * Math.exp(-d2 / (k.w * k.w)); } return h; };
   const pads = [];
   const pad = (x, z, rad) => { const p = { x, z, r: rad, h: raw(x, z) }; pads.push(p); return p; };
+  const teichH = raw(L.pond.x, L.pond.z), tw = [ph[0], ph[2]];   // rund um den Teich eben, damit das Wasser auf allen Seiten ein Ufer hat
   L.heightAt = (x, z) => {
-    let h = raw(x, z);
+    let h = raw(x, z); const px = x - L.pond.x, pz = z - L.pond.z; let dp = Math.hypot(px, pz);
+    if (dp < L.pond.r + 13) h += (teichH - h) * smooth(L.pond.r + 13, L.pond.r + 3.5, dp);
     for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 7) h += (p.h - h) * smooth(p.r + 7, p.r, d); }
     // Unter Häusern und Türmen gilt allein deren Höhe: die Ausläufer der Nachbarplätze hoben sonst den Boden bis zu 60 cm in die Stube
     for (const p of pads) if (p.fest) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 4.6) h += (p.h - h) * smooth(p.r + 4.6, p.r + 1, d); }
-    const dp = Math.hypot(x - L.pond.x, z - L.pond.z);
+    if (dp < L.pond.r + 6 && dp > 2) { const a = Math.atan2(pz, px); dp += 0.75 * Math.sin(a * 2 + tw[0]) + 0.5 * Math.sin(a * 3 + tw[1]) + 0.28 * Math.sin(a * 7 + tw[0] * 2); }   // Buchten statt eines Kreises
     if (dp < L.pond.r + 4) h -= 1.5 * smooth(L.pond.r + 4, L.pond.r - 2, dp);
     const d = Math.hypot(x, z);
     if (d > 106) h += (d - 106) * 0.3 * (0.75 + 0.25 * Math.sin(x * 0.13 + z * 0.09));
@@ -455,8 +457,12 @@ export function makeLayout1(seed = 1337) {
   L.wheat = [];
   for (let x = L.field.x0 + 1; x < L.field.x1; x += 1.7) for (let z = L.field.z0 + 1; z < L.field.z1; z += 1.7) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 0.5, z: z + (r() - 0.5) * 0.5, rot: r() * 6.283, s: 1.3 + r() * 0.3 });
   // Schilf am Teich
-  for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = L.pond.r - 0.6 + r() * 2.2; L.grass.push({ n: r() < 0.5 ? 'Grass_Common_Tall' : 'Grass_Wide_Tall', x: L.pond.x + Math.cos(a) * d, z: L.pond.z + Math.sin(a) * d, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); }
+  for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = L.pond.r + 0.5 + r() * 2.0; L.grass.push({ n: r() < 0.5 ? 'Grass_Common_Tall' : 'Grass_Wide_Tall', x: L.pond.x + Math.cos(a) * d, z: L.pond.z + Math.sin(a) * d, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); }
   L.col.addCircle(L.pond.x, L.pond.z, L.pond.r - 2.2, 'water');
+  // Steg mit Laterne und vertäutem Boot: am Ufer zum Wegkreuz hin (nicht beim Lager am Teich), die Spitze zeigt zur Mitte
+  { const P = L.pond, y = L.heightAt(P.x, P.z) + 1.05, wo = (a) => { let d = P.r - 1; for (; d < P.r + 4; d += 0.05) if (L.heightAt(P.x + Math.cos(a) * d, P.z + Math.sin(a) * d) > y) break; return d; }; let a = Math.atan2(L.cross.z - P.z, L.cross.x - P.x); if (Math.abs(a) < 0.95) a = a < 0 ? -0.95 : 0.95; const d = wo(a) - 1.25, c = Math.cos(a), s = Math.sin(a), b = d - 1.3;
+    L.steg = { x: P.x + c * d, z: P.z + s * d, y, a, rot: Math.atan2(-c, -s), boot: { x: P.x + c * b - s * 2.1, z: P.z + s * b + c * 2.1, rot: Math.atan2(-c, -s) + 0.35 }, ufer: wo };
+    for (const k of [-1.1, 0, 1.1]) L.col.addCircle(L.steg.x + c * k, L.steg.z + s * k, 0.62); L.col.addCircle(L.steg.boot.x, L.steg.boot.z, 0.75); }
 
   // ---- Gegnergruppen (erwachen, wenn ein Spieler nahe kommt), Hinterhalte und friedliches Wild
   L.camps = [];

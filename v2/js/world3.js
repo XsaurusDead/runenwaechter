@@ -10,6 +10,7 @@ import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './asset
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
 import { Zellwerk } from './cells.js';
+import { hatWasser, pfuetzen, lichtAus } from './wasser.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
@@ -562,6 +563,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (deep.length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
   }
 
+  const lachen = [];
   // ================================================================ Aufleger auf der Sohle: Pfützen, Ruß, Kalkspuren des Dampfs, Kohlestaub
   {
     const pos = [], col = [], uv = [], nor = [];
@@ -571,7 +573,7 @@ export function buildWorld3(L, scene, Q = 1) {
       const P = [[-hx, -hz, 0, 0], [-hx, hz, 0, 1], [hx, hz, 1, 1], [-hx, -hz, 0, 0], [hx, hz, 1, 1], [hx, -hz, 1, 0]];
       for (const [px, pz, u, v] of P) { pos.push(x + px * c - pz * s, y, z + px * s + pz * c); nor.push(0, 1, 0); col.push(tmpC[0] * k, tmpC[1] * k, tmpC[2] * k); uv.push((tx + 0.02 + u * 0.96) / 2, 1 - (ty + 0.02 + v * 0.96) / 2); }
     };
-    for (const d of L.decals) { if (d.k === 'pfuetze') add(0, d.x, d.z, d.s * 0.8, d.s * 0.8, d.rot, 1.7); else add(1, d.x, d.z, d.s * 0.9, d.s * 0.9, d.rot, 1); }
+    for (const d of L.decals) { if (d.k === 'pfuetze' && hatWasser()) { if (!L.pitAt(d.x, d.z, -d.s * 0.8) && L.walkAt(d.x, d.z)) lachen.push({ x: d.x, z: d.z, r: d.s * 0.78, y: 0 }); } else if (d.k === 'pfuetze') add(0, d.x, d.z, d.s * 0.8, d.s * 0.8, d.rot, 1.7); else add(1, d.x, d.z, d.s * 0.9, d.s * 0.9, d.rot, 1); }
     for (const v of L.vents) add(2, v.x, v.z, v.horiz ? 0.95 : v.w / 2 - 0.1, v.horiz ? v.w / 2 - 0.1 : 0.95, v.horiz ? Math.PI / 2 : 0, 1.5, 0.016);
     for (const p of L.props) if (p.n === 'Kohlehaufen' && p.y > -1) add(3, p.x, p.z, 1.3 * p.s, 1.3 * p.s, p.x, 1);
     if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, S.decal); m.frustumCulled = false; m.renderOrder = 1; m.matrixAutoUpdate = false; group.add(m); }
@@ -591,6 +593,7 @@ export function buildWorld3(L, scene, Q = 1) {
 
   // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
   group.add(new THREE.HemisphereLight(VC.hemi[0], VC.hemi[1], VC.hemi[2]));
+  const wasserlachen = pfuetzen(group, lachen, { licht: lichtAus(group), lichter: L.lamps.filter(l => !l.deep).map(l => ({ x: l.x, y: l.y, z: l.z, k: l.k * (l.hidden ? 0.5 : 0.8), c: new THREE.Color(...l.c).getHex() })), farben: { tief: [0.03, 0.05, 0.07], flach: [0.12, 0.16, 0.18], grund: [0.42, 0.42, 0.45], klar: 1 }, himmel: [VC.fog, VC.bg] });
   const myLamp = new THREE.PointLight(VC.lamp, LAMP, 13, 1.25); group.add(myLamp);
   // Glutschacht: in jeder Schlucht brodelt tief unten Lava
   let lavaMat = null;
@@ -762,7 +765,7 @@ export function buildWorld3(L, scene, Q = 1) {
     group, fog, background, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
-      now = t; erzTime.value = t; cam.copy(camPos); FROST.value = 0;
+      wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }

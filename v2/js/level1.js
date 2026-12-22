@@ -3,6 +3,7 @@ import { ladeMorgenhain } from './morgenhain.js';
 import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
 import { disposeGroup, figurStufen, lib } from './assets.js';
+import { ladeWasser, ladeWasserleben } from './wasser.js';
 import { registerFx } from './view.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
 import { gangart } from './gang.js';
@@ -113,7 +114,7 @@ export function register() { registerFx('pfeilplatte', (view, ev) => view.world.
 const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };   // Schlüssel in der Simulation -> Modelldatei
 export async function load({ loadKit, loadCreature, light }) {
   const hd = (k, f) => loadCreature(k, `assets/morgenhain/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Morgenhain-Fassung, sonst die bisherige
-  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), ladeMorgenhain(loadKit, light), loadFauna(1, light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
+  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), ladeMorgenhain(loadKit, light), ladeWasser(light), ladeWasserleben(loadKit, light), loadFauna(1, light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
   await figurStufen(`assets/morgenhain/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, ...Object.fromEntries(FAUNA[1].map(id => [id, id])) }, light ? 36 : 30).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   gangart('wolf', { weit: 1.8 }); gangart('spider', { weit: 1.5, sprung: 0 }); gangart('snake', { weit: 1.6, sprung: 0.4 }); gangart('rat', { weit: 2 }); gangart('orc', { weit: 1.45, sprung: 0 });
 }

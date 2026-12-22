@@ -6,6 +6,7 @@
 // Gegner, Boss und alle Angriffseffekte stammen aus dem Frost-Paket „Raureif“ (raureif.js): jede Figur mit ihren eigenen
 // Bewegungen (Heulen, Rundhieb, Blocken, Zwicken, Stampfen, Wurf, Brüllen, Sprung, Salve, Atem, Bodenstoß …) und jeder Angriff
 // mit seinem RuneFX-Effekt (Aufladen, Flug, Fläche, Einschlag).
+import { ladeWasser } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
@@ -429,7 +430,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Raureif: Bausteine, alle acht Kreaturen und die 17 Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
   // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
-  await Promise.all([loadFrost({ loadCreature, loadKit: lib.RF_Mauer ? async () => {} : loadKit, light }, preloadRunes),
+  await Promise.all([ladeWasser(light), loadFrost({ loadCreature, loadKit: lib.RF_Mauer ? async () => {} : loadKit, light }, preloadRunes),
     ...NZ_FIX.map(n => lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`)),
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : loadAnimated('NZ_' + n, `assets/nordlicht/NZ_${n}.glb`))]);
 }

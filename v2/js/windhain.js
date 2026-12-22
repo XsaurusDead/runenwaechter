@@ -59,9 +59,13 @@ export function meadowView(L) {
   for (const key of ['trees','flowers','wheat','bushes','small','stones','rocks','statics']) {
     view[key] = L[key].map(replace);
   }
+  const spiegel = L.heightAt(L.pond.x, L.pond.z) + 1.05;   // Wasserspiegel des Teichs
   view.grass = L.grass.map(o => {
-    const d = Math.hypot(o.x - L.pond.x, o.z - L.pond.z);
-    if (Math.abs(d - L.pond.r) < 1.65 && o.n.endsWith('_Tall')) return { ...o, n:'RW_Reed' };
+    const P = L.pond, dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz);
+    if (Math.abs(d - P.r) < 1.65 && o.n.endsWith('_Tall')) {   // Schilf: höchstens knietief im Wasser, sonst weiter zum Ufer
+      let q = d; while (q < P.r + 5 && spiegel - L.heightAt(P.x + dx / d * q, P.z + dz / d * q) > 0.3) q += 0.15;
+      return { ...o, n:'RW_Reed', x: P.x + dx / d * q, z: P.z + dz / d * q };
+    }
     return replace(o);
   });
   view.houses = L.houses.map(h => ({ ...h, pieces: [

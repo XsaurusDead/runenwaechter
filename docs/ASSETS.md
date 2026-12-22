@@ -269,3 +269,11 @@ unverändert). `v2/js/lader.js` ist der gemeinsame Lader mit dem passenden Decod
   Schloss braucht (auch die Wände holen dort ihr Material: `MI_Brick`, `MI_UnevenBrick`, `MI_Plaster`), lädt vor dem Hauptmenü,
   der Rest danach im Hintergrund. Nutzt das Schloss einen weiteren Baustein des Grasland-Kits, gehört er in `stage1_schloss.glb`.
 - Blender kann die gepackten Dateien nicht öffnen. Die ungepackten Fassungen liegen in der Git-Geschichte (Stand `97ce436`).
+
+## Wasser (Ebene 1 bis 4)
+
+Neues Wasser samt 20 Modellen rund ums Ufer (Vorsatz `WA_`), vom Projektinhaber bereitgestellt.
+
+- `v2/assets/wasser.glb` und `wasser_mobil.glb` (Quest), dazu `wasser_fern.bin` und `wasser_mobil_fern.bin`: Seerosen, Lotus, Kois, Fischschwarm, Enten, Libellen, Ufersteine, Rohrkolben, Treibholz, Steg mit Laterne, Ruderboot.
+- `v2/assets/wasser/wellen.jpg` (32 Bilder Wellenneigung und Lichtnetz), `grund.jpg` (Kiesgrund), `eis.jpg` (Risse, Blasen, Reif).
+- Fehlt eine Datei, zeichnet die Welt ihr früheres Wasser bzw. Eis.

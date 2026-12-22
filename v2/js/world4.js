@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
+import { hatWasser, Wasser, Fische, treibend, lichtAus } from './wasser.js';
 import { lib, instantiate, eigenesMat, StaticBatch, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
@@ -128,7 +129,12 @@ export function buildWorld4(L, scene, Q = 1) {
         #include <fog_fragment>
       }` });
   // Oasensee aus „Sonnenfeuer“ (10 m Radius, Seerosen treiben im Shader); ohne ihn die gezeichnete Wasserfläche
-  if (lib.SZ_Oasensee) { const k = (oasis.r + 0.5) / 10, sea = instantiate('SZ_Oasensee'); sea.position.set(oasis.x, oasis.y + 0.08, oasis.z); sea.scale.set(k, 1, k); sea.rotation.y = r() * 6.283; group.add(sea); }
+  const oasenY = oasis.y + 0.16, see = hatWasser() ? new Wasser(group, { flaechen: [{ x: oasis.x, z: oasis.z, r: oasis.r, y: oasenY }], H: HM, licht: lichtAus(group), sonnenGlanz: MD.night ? 0.5 : 0.16, himmel: [MD.fog[0], new THREE.Color(MD.fog[0]).multiplyScalar(0.55).getHex()],
+    farben: MD.night ? { tief: [0.02, 0.30, 0.42], flach: [0.25, 0.78, 0.82], grund: [1.1, 1.05, 1.0], klar: 1.6 } : { tief: [0.02, 0.44, 0.50], flach: [0.40, 0.88, 0.80], grund: [1.3, 1.15, 0.9], klar: 1.6 },
+    lichter: L.lights.filter(l => Math.hypot(l.x - oasis.x, l.z - oasis.z) < 40).map(l => ({ x: l.x, z: l.z, y: l.abs ? l.y : H(l.x, l.z) + l.y, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.k })) }) : null;
+  let fische = null; if (see) { const rs = makeRng(L.seed ^ 0x77a1), rosen = []; for (let k = 0; k < 6; k++) { const a = k * 1.05 + rs() * 0.8, d = oasis.r * (0.45 + rs() * 0.35), n = 1 + Math.floor(rs() * 3); for (let i = 0; i < n; i++) { const w = rs() * 6.283, e = i ? 0.9 + rs() * 0.6 : 0, x = oasis.x + Math.cos(a) * d + Math.cos(w) * e, z = oasis.z + Math.sin(a) * d + Math.sin(w) * e; if (oasenY - HM(x, z) < 0.2) continue; rosen.push({ n: MD.night ? ['Seerose_Blau', 'Lotus_Rosa'][Math.floor(rs() * 2)] : ['Lotus_Rosa', 'Lotus_Rosa', 'Seerose_1', 'Seerose_Blau'][Math.floor(rs() * 4)], x, z, rot: rs() * 6.283, s: 0.8 + rs() * 0.5 }); } }
+    treibend(group, see, rosen, oasenY); fische = new Fische(group, see, [{ n: 'Koi_Gold', zahl: 5, s: 1.3, tiefe: 0.3 }, { n: 'Koi_Weiss', zahl: 2, s: 1.2, tiefe: 0.3 }, { n: 'Fischlein', zahl: Q >= 1 ? 16 : 8, tempo: 0.7, tiefe: 0.2, schwarm: true }], { x: oasis.x, z: oasis.z, r: oasis.r, y: oasenY, H: HM }); }
+  if (see) r(); else if (lib.SZ_Oasensee) { const k = (oasis.r + 0.5) / 10, sea = instantiate('SZ_Oasensee'); sea.position.set(oasis.x, oasis.y + 0.08, oasis.z); sea.scale.set(k, 1, k); sea.rotation.y = r() * 6.283; group.add(sea); }
   else { const m = new THREE.Mesh(new THREE.CircleGeometry(oasis.r + 0.5, 48).rotateX(-Math.PI / 2), waterMat); m.position.set(oasis.x, oasis.y + 0.25, oasis.z); group.add(m); }
 
   // ================================================================ Pyramiden (Sonnengrab): die große mit Portal, Gang, Halle und Schacht, die kleinen mit S/24 skaliert
@@ -224,7 +230,7 @@ export function buildWorld4(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
       mood.update(dt, t, camPos);
-      waterMat.uniforms.t.value = t; if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
+      waterMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
       for (const d of deco) if (d.isPoints) d.material.opacity = 0.75 + Math.sin(t * 0.7) * 0.2;
       // Sonnensteine: der Lichtkranz wächst beim Aufladen; erweckt sprüht er Funken
       for (const o of relics) { const k = o.st === 2 ? 1 : o.p; o.halo.material.opacity = 0.35 + k * 0.6 + (o.st === 1 ? Math.sin(t * 8) * 0.1 : 0); o.halo.scale.setScalar(2.2 + k * 3);
