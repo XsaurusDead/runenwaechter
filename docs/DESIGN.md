@@ -952,8 +952,10 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   ganzen Zustand des Dings beschreiben, nicht nur die Änderung. Schließt der Host die Lobby, sagt er vorher `bye`. Wer VR kurz verlässt und
   im selben Run wieder einsteigt, behält seine Zauber (`MP.stash`).
 - **Durchsichtige beidseitige Materialien** zeichnet three normalerweise in zwei Durchgängen und bestimmt dafür in jedem Bild das Programm neu.
-  `lader.js` stellt das bei Lichteffekten (additiv, `depthWrite: false`) und flachen Formen ab. Für andere (Spinnweben, Dampf) steht
+  `threefix.js` stellt das bei Lichteffekten (additiv, `depthWrite: false`) und flachen Formen ab. Für andere (Spinnweben, Dampf) steht
   `forceSinglePass: true` im Material. Dasselbe passiert, wenn ein Material im selben Bild mit und ohne Instanzen vorkommt: `instanzen()`
   nimmt darum eine eigene Kopie.
 - **Weltbau:** `concat()` in `assets.js` schreibt Lage, Normalen und Farben gleich in die schlanke Form. Wer Bausteine selbst durchgeht, liest
   sie über `werte(attribut)` (einfaches Fließkommafeld, je Baustein einmal entpackt), nicht mit `getX`.
+- **Punktlichter:** `threefix.js` ergänzt den Shader um eine Abfrage: Lichter, die aus oder weiter weg als ihre Reichweite sind, werden je
+  Bildpunkt übersprungen. Neue Punktlichter brauchen darum eine Reichweite (`distance` > 0).
