@@ -137,15 +137,18 @@ export function makeLayout4(seed = 9101) {
   const front = (p, d) => p.toW(0, (p === G ? 46 : p.S / 2) + d);
   const [gfx, gfz] = front(G, 10);
   // Kein Weg führt durch eine Pyramide oder die Oase: es werden Stützpunkte gewürfelt, bis die Strecke frei ist
-  const blocked = (ax, az, bx, bz, own) => { let n = 0; const len = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= len; t += 1.5) { const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 4) n++; for (const p of pyrs) if (p !== own && p !== G) { const [lx, lz] = p.toL(x, z); if (Math.max(Math.abs(lx), Math.abs(lz)) < p.S / 2 + 4) n++; } } return n; };
+  const blocked = (ax, az, bx, bz) => { let n = 0; const len = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= len; t += 1.5) { const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 4 || Math.hypot(x, z) > WALK4 - 5) n++; for (const p of pyrs) { const [lx, lz] = p.toL(x, z); if (Math.max(Math.abs(lx), Math.abs(lz)) < p.S / 2 + (p === G ? 1 : 4)) n++; } } return n; };
   const M1 = { x: 0, z: 0 }, M2 = { x: 0, z: 0 };
-  { let best = 1e9; for (let i = 0; i < 80 && best; i++) { const w = 1 + i * 0.05, a = { x: L.start.x * 0.6 + rnd(-10, 10) * w, z: rnd(56, 78) }, b = { x: (a.x + gx) / 2 + rnd(-16, 16) * w, z: rnd(-2, 26) };
+  { let best = 1e9; for (let i = 0; i < 300 && best; i++) { const w = 1 + i * 0.02, a = { x: L.start.x * 0.6 + rnd(-10, 10) * w, z: rnd(56, 78) }, b = { x: (a.x + gx) / 2 + rnd(-16, 16) * w, z: rnd(-2, 26) };
       for (const m of [a, b]) { const d = dist(m, oasis); if (d < oasis.r + 9) { const k = (oasis.r + 9) / (d || 1); m.x = oasis.x + (m.x - oasis.x) * k; m.z = oasis.z + (m.z - oasis.z) * k; } }
       const n = blocked(L.start.x, L.start.z, a.x, a.z) + blocked(a.x, a.z, b.x, b.z) + blocked(b.x, b.z, gfx, gfz); if (n < best) { best = n; Object.assign(M1, a); Object.assign(M2, b); } } }
   const main = [[L.start.x, L.start.z], [M1.x, M1.z], [M2.x, M2.z], [gfx, gfz], G.toW(0, 31)];
   addPath(main);
   const nearMain = (p) => { let best = main[0], bd = 1e9; for (const q of main.slice(0, 4)) { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; best = q; } } return best; };
-  for (const p of pyrs) { if (p === G) continue; const a = nearMain(p), e = front(p, 1.5), f = front(p, 9); let m = null, best = 1e9; for (let i = 0; i < 40 && best; i++) { const w = 8 + i * 0.8, q = [(a[0] + e[0]) / 2 + rnd(-w, w), (a[1] + e[1]) / 2 + rnd(-w, w)], n = blocked(...a, ...q, p) + blocked(...q, ...f, null); if (n < best) { best = n; m = q; } } addPath([a, m, f, e]); }
+  for (const p of pyrs) { if (p === G) continue; const a = nearMain(p), e = front(p, 1.5), f = front(p, 9); let m = null, best = 1e9; for (let i = 0; i < 40 && best; i++) { const w = 8 + i * 0.8, q = [(a[0] + e[0]) / 2 + rnd(-w, w), (a[1] + e[1]) / 2 + rnd(-w, w)], n = blocked(...a, ...q) + blocked(...q, ...f); if (n < best) { best = n; m = [q]; } }
+    // Eingang auf der abgewandten Seite: mit zwei Stützpunkten außen herum
+    for (let i = 0; i < 400 && best; i++) { const u = p.toW((i % 2 ? 1 : -1) * (p.S / 2 + rnd(6, 16)), p.S / 2 + rnd(2, 12)), w = 8 + i * 0.12, q = [(a[0] + u[0]) / 2 + rnd(-w, w), (a[1] + u[1]) / 2 + rnd(-w, w)], n = blocked(...a, ...q) + blocked(...q, ...u) + blocked(...u, ...f); if (n < best) { best = n; m = [q, u]; } }
+    addPath([a, ...m, f, e]); }
 
   // ---------------------------------------------------------------- Helfer
   L.statics = []; L.chests = []; L.camps = []; L.ambush = []; L.critters = []; L.lights = []; L.relics = []; L.pillars = []; L.plates = []; L.quick = []; L.pois = []; L.fires = []; L.springs = []; L.spears = [];

@@ -94,7 +94,7 @@ export function makeLayout2(seed = 4711) {
 
   // ---------------------------------------------------------------- Frostsiegel (drei, weit verteilt)
   const sites = [];   // belegte Orte { x, z, r }
-  const free = (x, z, rad) => Math.hypot(x, z) < WALK3 - rad - 4 && Math.hypot(x - cx, z - cz) > C.P + 14 + rad && Math.hypot(x - lake.x, z - lake.z) > lake.r + 6 + rad && !inCrev(x, z, rad + 4) && dist({ x, z }, L.start) > 26 + rad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + rad + 6);
+  const free = (x, z, rad) => Math.hypot(x, z) < WALK3 - rad - 4 && Math.hypot(x - cx, z - cz) > C.P + 14 + rad && Math.hypot(x - lake.x, z - lake.z) > lake.r + 6 + rad && seg(x, z, crev.ax, crev.az, crev.bx, crev.bz)[0] > crev.w / 2 + rad + 3 && dist({ x, z }, L.start) > 26 + rad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + rad + 6);
   const spot = (rad, area) => { for (let i = 0; i < 400; i++) { const p = area(); if (free(p.x, p.z, rad)) return p; } return null; };
   L.seals = [];
   const sealAreas = [() => ({ x: rnd(-92, -55), z: rnd(-35, 35) }), () => ({ x: rnd(55, 92), z: rnd(-35, 35) }), r() < 0.5 ? () => ({ x: rnd(-75, -35), z: rnd(45, 80) }) : () => ({ x: rnd(35, 75), z: rnd(45, 80) })];
@@ -121,8 +121,10 @@ export function makeLayout2(seed = 4711) {
   const RAD = { hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
   for (const k of POOL) {
     if (L.pois.length >= 6) break;
-    const p = spot(RAD[k], () => ({ x: rnd(-WALK3 + 14, WALK3 - 14), z: rnd(-WALK3 + 30, WALK3 - 14) })); if (!p) continue;
-    const o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: r() * 6.283 }); L.pois.push(o); sites.push(o); pad(o.x, o.z, RAD[k] - 1);
+    const area = () => ({ x: rnd(-WALK3 + 14, WALK3 - 14), z: rnd(-WALK3 + 30, WALK3 - 14) }), abseits = () => { for (let i = 0; i < 30; i++) { const q = area(); if (pathDist(q.x, q.z) > RAD[k] * 0.9) return q; } return area(); };   // neben den Wegen
+    const p = spot(RAD[k], abseits); if (!p) continue;
+    // Das Höhlenmaul schaut zum Weg
+    const zuWeg = nearMain(p), o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: k === 'hoehle' ? Math.atan2(zuWeg[0] - p.x, zuWeg[1] - p.z) + rnd(-0.6, 0.6) : r() * 6.283 }); L.pois.push(o); sites.push(o); pad(o.x, o.z, RAD[k] - 1);
     if (k === 'hoehle') {
       // Eishöhle: Höhlenmaul aus Eis, dahinter ein Tunnel (lokal längs z) mit Tropfeis, Leuchtkristallen, Eiszapfen, die herabfallen,
       // einem eingefrorenen Abenteurer und einer Truhe am Ende
@@ -201,7 +203,7 @@ export function makeLayout2(seed = 4711) {
       camp('l3_kreis', o.x, o.z, ['schneegeist', 'schneegeist', 'schneegeist']);
     }
     // kleiner Pfad vom Hauptweg zum Ort
-    const a = nearMain(o); if (Math.hypot(a[0] - o.x, a[1] - o.z) < 75) { const ex = o.mouth ? o.mouth[0] : o.x + (a[0] - o.x) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2), ez = o.mouth ? o.mouth[1] : o.z + (a[1] - o.z) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2); addPath([a, [(a[0] + ex) / 2 + rnd(-5, 5), (a[1] + ez) / 2 + rnd(-5, 5)], [ex, ez]]); }
+    const a = nearMain(o); if (Math.hypot(a[0] - o.x, a[1] - o.z) < 75) { const ex = o.mouth ? o.mouth[0] : o.x + (a[0] - o.x) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2), ez = o.mouth ? o.mouth[1] : o.z + (a[1] - o.z) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2); let m = null, best = 1e9; for (let i = 0; i < 24 && best; i++) { const w = 5 + i, q = [(a[0] + ex) / 2 + rnd(-w, w), (a[1] + ez) / 2 + rnd(-w, w)], n = sites.filter(s => (s !== o || o.mouth) && Math.min(seg(s.x, s.z, ...a, ...q)[0], seg(s.x, s.z, ...q, ex, ez)[0]) < s.r * 0.75).length; if (n < best) { best = n; m = q; } } addPath([a, m, [ex, ez]]); }   // an den anderen Orten vorbei
   }
   // Dünnes Eis auf dem See: bricht, wer darauf tritt
   for (let i = 0; i < 40 && L.thin.length < 5; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (lake.r - 2.6), x = lake.x + Math.cos(a) * d, z = lake.z + Math.sin(a) * d, rr = 1.2 + r() * 0.7; if (L.thin.some(t => Math.hypot(t.x - x, t.z - z) < t.r + rr + 1.2)) continue; L.thin.push({ id: 'eis' + L.thin.length, x, z, r: rr, rot: r() * 6 }); }
@@ -319,7 +321,7 @@ export function makeLayout2(seed = 4711) {
     const rot = k === 'RF_Eisklippe' ? Math.atan2(-x, -z) + rnd(-0.3, 0.3) : r() * 6.283;
     L.spires.push({ n: k, x, z, s, rot }); L.trees = L.trees.filter(t => t.col || Math.hypot(t.x - x, t.z - z) > RQ + 0.8); if (d < WALK3 + 1) col.addCircle(x, z, RQ, 'eis'); n++; }   // außerhalb des Tals weichen die Bäume dem Eis
   for (let i = 0, n = 0; i < 200 && n < 2; i++) { const sg = pick(segs), t = rnd(0.3, 0.7), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 30 || Math.hypot(x - cx, z - cz) < C.P + 25 || inCrev(x, z, 8) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8) || L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 12)) continue;
-    const rot = Math.atan2(sg[2] - sg[0], sg[3] - sg[1]) + Math.PI / 2; if ([-1, 1].some(sd => !freeAt(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.9))) continue; S('RF_Eisbogen', x, z, rot, 1, -0.15); for (const sd of [-1, 1]) col.addCircle(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.3, 'eis'); L.spires.push({ n: 'arch', x, z, s: 1, rot, skip: 1 }); n++; }
+    const rot = Math.atan2(sg[2] - sg[0], sg[3] - sg[1]) + Math.PI / 2; if ([-1, 1].some(sd => { const fx = x + Math.cos(rot) * sd * 4.2, fz = z - Math.sin(rot) * sd * 4.2; return !freeAt(fx, fz, 1.9) || pathDist(fx, fz) < 2.6; })) continue; S('RF_Eisbogen', x, z, rot, 1, -0.15); for (const sd of [-1, 1]) col.addCircle(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.3, 'eis'); L.spires.push({ n: 'arch', x, z, s: 1, rot, skip: 1 }); n++; }
   // Kleinzeug: bereiftes Gras, Büsche, Farne, Frostbeeren, Schneehaufen und -wehen, Leuchtpilze und Eisblumen (an Kristallen und im Wald)
   const UMK = { RF_Busch: 0.95, RF_Schneewehe: 0.9, RF_Schneehaufen: 0.8, RF_Eisbrocken: 0.8, RF_Frostbeeren: 0.6 };
   const SMALL = ['RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Busch', 'RF_Frostfarn', 'RF_Frostbeeren', 'RF_Schneehaufen', 'RF_Schneewehe', 'RF_Eisbrocken', 'RF_Schneehaufen', 'RF_Busch', 'RF_Schneegras', 'RF_Eisbrocken', 'RF_Frostfarn', 'RF_Schneegras', 'RF_Schneewehe', 'RF_Schneegras', 'RF_Busch'];
@@ -337,7 +339,7 @@ export function makeLayout2(seed = 4711) {
   // Wegweiser am Abzweig zu jedem Siegel, Steinmänner am Weg dorthin
   for (const sp of L.sealPaths) { const [ax, az] = sp[0], [bx, bz] = sp[1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; let x = ax + ux * 4 - uz * 2.4, z = az + uz * 4 + ux * 2.4;
     for (const [t, sd] of [[4, 1], [4, -1], [6, 1], [6, -1], [8, 1], [8, -1]]) { const qx = ax + ux * t - uz * 2.4 * sd, qz = az + uz * t + ux * 2.4 * sd; if (freeAt(qx, qz, 1.7)) { x = qx; z = qz; break; } }
-    S('RF_Wegweiser', x, z, Math.atan2(ux, uz), 1, -0.05, 0.3); for (const f of [0.5, 0.95]) { const [qx, qz] = f < 0.9 ? [ax + (bx - ax) * f, az + (bz - az) * f] : sp[1]; const px = qx - uz * 2.2, pz = qz + ux * 2.2, rot = r() * 6, s = 0.9 + r() * 0.3; if (freeAt(px, pz, 0.7)) S('RF_Steinmann', px, pz, rot, s, -0.05, 0.4); } }
+    S('RF_Wegweiser', x, z, Math.atan2(ux, uz), 1, -0.05, 0.3); for (const f of [0.5, 0.95]) { const [qx, qz] = f < 0.9 ? [ax + (bx - ax) * f, az + (bz - az) * f] : sp[1]; const px = qx - uz * 2.2, pz = qz + ux * 2.2, rot = r() * 6, s = 0.9 + r() * 0.3; if (freeAt(px, pz, 0.7) && pathDist(px, pz) > 1.4) S('RF_Steinmann', px, pz, rot, s, -0.05, 0.4); } }
   // ---------------------------------------------------------------- Gegner, Tiere, Truhen am Weg
   for (const s of L.seals) camp('l3_' + s.id, s.x, s.z, s === L.seals[2] ? ['frostriese'] : ['frostwolf', 'frostlaterne'], { wake: 30 });
   { const p = [(M1.x + M2.x) / 2, (M1.z + M2.z) / 2]; camp('l3_weg1', p[0] + 5, p[1], ['frostwolf', 'frostwolf']); camp('l3_weg2', (M2.x + T.x) / 2 - 6, (M2.z + T.z) / 2, ['frostritter', 'schneegeist']); }
