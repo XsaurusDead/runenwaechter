@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
 import { sichten } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
-import { grafikFrei, werteWeg, loadKit, loadCreature, instantiate } from './assets.js';
+import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
 import { mountHerzblatt, remoteBook } from './herzblatt.js';
 import { Rig } from './rig.js';
@@ -438,7 +438,8 @@ function setWorld(name) {
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
   if (name === 'hub') { dropWorlds(); loadTok++; }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
-  grafikFrei(scene, runeGroups(fremdeFx(name)));
+  grafikFrei(scene, runeGroups(fremdeFx(name)), name === 'hub' ? null : hub.group);
+  if (name === 'hub') grafikHoch(hub.group, renderer);
 }
 // Magier, Kostüm, Stab, Anhänger und Startzauber aus dem Profil anwenden
 function applyEquip() {

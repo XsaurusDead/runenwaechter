@@ -532,14 +532,22 @@ export function disposeGroup(group) {
 
 // Weltwechsel: Bausteine und Figuren, die in der Szene nicht vorkommen, von der Grafikkarte nehmen (Dorf und Pflanzen vom Grasland lagen sonst mit
 // 180 MB noch im Höllenschlund bereit). gruppen: weitere Vorlagen (Effekte). Im Arbeitsspeicher bleiben sie; wird etwas wieder gebraucht, lädt three es von selbst neu hoch.
-export function grafikFrei(scene, gruppen = []) {
-  const da = new Set(), merke = (m, f) => { for (const k in m) if (m[k]?.isTexture) f(m[k]); };
-  scene.traverse(o => { if (o.geometry) da.add(o.geometry); for (const m of [].concat(o.material || [])) if (m) { merke(m, t => da.add(t)); for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) da.add(m.uniforms[k].value); } });
+// ruht: Gruppe, die gerade nicht zu sehen ist (das Schloss während einer Ebene): ihre Texturen gehen mit (240 MB), die Formen bleiben oben,
+// weil ihre Felder nach dem Hochladen freigegeben sind (siehe schlank() in cells.js)
+export function grafikFrei(scene, gruppen = [], ruht = null) {
+  const da = new Set(), merke = (m, f) => { for (const k in m) if (m[k]?.isTexture) f(m[k]); for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) f(m.uniforms[k].value); };
+  const sammle = (o) => { if (o === ruht) return; if (o.geometry) da.add(o.geometry); for (const m of [].concat(o.material || [])) if (m) merke(m, t => da.add(t)); for (const c of o.children) sammle(c); }; sammle(scene);
   const weg = new Set(), nimm = (geo, m) => { if (geo && !da.has(geo)) weg.add(geo); if (m) merke(m, t => { if (!da.has(t)) weg.add(t); }); };
   for (const e of Object.values(lib)) for (const p of e.parts) { nimm(p.geo, p.mat); nimm(null, p.still); }
   for (const s of [...Object.values(creatures), ...Object.values(animated)]) s.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) nimm(o.geometry, m); });
   for (const g of gruppen) g.traverse(o => { if (o.isMesh) nimm(o.geometry, o.material); });
+  ruht?.traverse(o => { for (const m of [].concat(o.material || [])) if (m) merke(m, t => { if (!da.has(t) && !t.isRenderTargetTexture && t.image) weg.add(t); }); });
   for (const x of weg) x.dispose();
+}
+// Alle Texturen einer Gruppe sofort hochladen (hinter der Schwarzblende), damit Nebenräume nicht erst beim Hineinschauen laden
+export function grafikHoch(gruppe, renderer) {
+  const S = new Set(); gruppe.traverse(o => { for (const m of [].concat(o.material || [])) if (m) { for (const k in m) if (m[k]?.isTexture) S.add(m[k]); for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) S.add(m.uniforms[k].value); } });
+  for (const t of S) if (t.image && !t.isRenderTargetTexture && t.version > 0) renderer.initTexture(t);
 }
 
 // Material eines Kits nach Namen (z. B. 'MI_WoodTrim' für eigene Geometrie mit den Texturen des Dorf-Pakets)
