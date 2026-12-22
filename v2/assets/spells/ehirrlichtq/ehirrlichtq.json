@@ -1,0 +1,35 @@
+{
+ "id": "ehirrlichtq",
+ "parts": [
+  "cast",
+  "flight",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "cast": {
+   "duration": 0.75,
+   "loop": false,
+   "triangles": 503
+  },
+  "flight": {
+   "duration": 0.6,
+   "loop": true,
+   "triangles": 2146
+  },
+  "impact": {
+   "duration": 0.8,
+   "loop": false,
+   "triangles": 4120
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Irrlicht",
+ "art": "Geschoss",
+ "text": "Irrlicht des Laternengeists (Geschoss „irrlicht“): Seelen sammeln sich in der Laterne (cast, 0,75 s), kleiner Geisterschädel mit Flammenschleppe und kreisenden Funken (flight, Schleife, nach −Z, Halbmesser 0,3) und Zerplatzen (impact, 0,8 s)."
+}

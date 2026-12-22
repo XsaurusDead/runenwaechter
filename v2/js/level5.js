@@ -9,7 +9,9 @@ import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo
 import { registerRuneProj } from './rune-bridge.js';
 import { preloadRunes } from './rune-player.js';
 import { AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
-export const fx = AZGOR_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
+import { GT, ladeGlutthron, baueGlutthron } from './glutthron.js';
+import { GT_FX_IDS, ladeGegner, gegnerAnmelden } from './glutgegner.js';
+export const fx = [...AZGOR_FX_IDS, ...GT_FX_IDS];   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const BOSS = 'Azgoroth, der Lavadrache';
@@ -27,7 +29,7 @@ function spitterAI(sim, e, T, d, ux, uz, dt, sp) {
   const def = e.def;
   sim.face(e, T.head.x, T.head.z, dt);
   if (e.cool <= 0 && d < def.range + 2 && !sim.col.blocked(e.x, e.z, T.head.x, T.head.z, 0.2)) {
-    sim.setWind(e, def.windup, () => { fireball(sim, e, T, 0, 11, def.dmg, 0.95, 0.5); e.cool = 2.3 + sim.rng() * 1.2; });
+    sim.setWind(e, def.windup, () => { fireball(sim, e, T, 0, 11, def.dmg, def.mund || 0.95, 0.5, def.proj); e.cool = 2.3 + sim.rng() * 1.2; });
   } else if (d > 10) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp, dt, 1); } else if (d < 5.5) sim.move(e, -ux, -uz, sp, dt, 0);
   else { e.strafe ??= sim.rng() < 0.5 ? 1 : -1; if (sim.rng() < dt * 0.3) e.strafe *= -1; sim.move(e, -uz * e.strafe, ux * e.strafe, sp * 0.5, dt, 0); }
 }
@@ -109,7 +111,7 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
     sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Schlund erwacht!' : 'Azgoroth rast vor Zorn!', { t: phase === 1 ? 'Lava bricht aus dem Boden – achtet auf die Ringe' : 'Meteore fallen – bleibt in Bewegung', c: '#ffb080' }], d: 3.2 });
     sim.setWind(e, 1.3, () => {
       const mobs = sim.scaleMobs(phase === 1 ? ['imp', 'hound'] : ['brute', 'watcher', 'imp']);
-      mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, Math.cos(a) * (PLAT_R - 2.5), Math.sin(a) * (PLAT_R - 2.5), { camp: 'boss', home: { x: 0, z: 0 } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6, z: r2(w.z), r: 1.4, el: 'feuer' }); });
+      mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, Math.cos(a) * (PLAT_R - 2.5), Math.sin(a) * (PLAT_R - 2.5), { camp: 'boss', home: { x: 0, z: 0 } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6, z: r2(w.z), r: 1.4, el: 'feuer' }); sim.io.emit({ t: 'fx', k: 'gtmal', x: r2(w.x), z: r2(w.z), r: 1.7 }); });
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + sim.rng(); eruption(sim, e.x + Math.cos(a) * 5.5, e.z + Math.sin(a) * 5.5, 1.3, def.dmg * 0.9); }
     });
     return;
@@ -186,29 +188,22 @@ export const meta = { id: 5, ambient: 'lava' };
 export function register() {
   registerEnemies({
     imp: { name: 'Glutkobold', hp: 54, speed: 3.8, walk: 1.1, radius: 0.45, hc: 0.75, dmg: 10, ai: impAI, aggro: 13, range: 1.4, windup: 0.42 },
-    spitter: { name: 'Glutkobra', hp: 46, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.1, dmg: 11, ai: spitterAI, aggro: 17, range: 12, windup: 0.7 },
+    spitter: { name: 'Glutkobra', hp: 46, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.1, dmg: 11, ai: spitterAI, aggro: 17, range: 12, windup: 0.7, proj: 'gtgift' },
     hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
     brute: { name: 'Magmaschläger', hp: 170, speed: 2.5, walk: 0.9, radius: 0.85, hc: 1.2, dmg: 20, ai: impAI, aggro: 14, range: 2.1, windup: 0.7 },
-    watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8 },
+    watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8, proj: 'gtsonne', mund: 1.6 },
     azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.7, body: 2.9, hc: 2.3, spots: [[3.0, 3.8, 1.1]], dmg: 18, ai: bossAI, aggro: 23, boss: true, lethal: rebirth },
     phoenix: PHOENIX,
   });
   registerProj({ hglut: { r: 0.24, enemy: true }, phglut: { r: 0.3, enemy: true }, phkranz: { r: 0.3, enemy: true }, phfeder: { r: 0.26, enemy: true } });
-  registerLooks({
-    imp: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.45, runSpeed: 1.5 },
-    spitter: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.9 },
-    hound: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.6, runSpeed: 1.7 },
-    brute: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.4 },
-    watcher: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.5, lift: 0.9 },
-  });
+  gegnerAnmelden({ registerLooks, registerProj, registerProjLooks, registerRuneProj, registerFx });   // Modelle, Bewegungen, Effekte (Paket „Glutthron“)
   registerProjLooks({ hglut: [0xff6a20, 0.9, 3], phglut: [0xffb030, 1.3, 1], phkranz: [0xff9a30, 1.2, 0], phfeder: [0xffb040, 1, 0] });
   registerBossFx();
   azgorRegister({ registerLooks, registerFx, registerRuneProj });   // Drache und Phönix: Modelle, Bewegungen, Effekte (Paket „Azgoroth“)
 }
 
-const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher' };
 export async function load({ loadCreature, loadKit, light }) {
-  await Promise.all([lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'), loadFauna(5), loadAzgor({ loadCreature }, preloadRunes, { light }), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  await Promise.all([lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'), ladeGlutthron(loadKit, light), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]);
 }
 
 export function build(scene, Q) {
@@ -216,7 +211,7 @@ export function build(scene, Q) {
   layout.script = script5;
   // Zieltext für die Zauberliste. s = { key, boss }
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe und tritt durch das Portal im Norden der Plattform' : 'Ziel: Besiege Azgoroth auf der großen Plattform';
-  const world = buildWorld5(layout, scene, Q);
+  const world = (GT.an ? baueGlutthron : buildWorld5)(layout, scene, Q);   // ohne Kit Glutthron die bisherige Welt
   addFauna(5, layout, world);   // Feuerfalter, Glutmolche, Basaltkrabben, Aschensegler
   return { layout, world };
 }

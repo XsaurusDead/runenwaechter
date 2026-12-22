@@ -10,7 +10,7 @@ import { ladeWasser } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { lib, animated, loadAnimated } from './assets.js';
+import { creatures, lib, animated, loadAnimated } from './assets.js';
 // Zusatzmodelle des Frost-Pakets „Nordlicht“ (v2/assets/nordlicht/NZ_*.glb)
 const NZ_FIX = ['Tunnel', 'Ruine', 'See', 'Spalte', 'Gipfel', 'Hof', 'Portalbogen', 'Gleis', 'Lore', 'Holzstapel', 'Geroell'], NZ_ANIM = ['Eissperre', 'Minentor', 'Grubenlampe'];
 import { sfx } from './audio.js';
@@ -19,6 +19,7 @@ import { registerRuneProj } from './rune-bridge.js';
 import { FROST_FX_IDS, FROST_LOOKS, loadFrost } from './raureif.js';
 export const fx = FROST_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout2 } from './layout2.js';
+import { ladeReifkrone, ladeFrosteffekte, ladeBewegt } from './reifkrone.js';
 import { buildWorld2 } from './world2.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -117,7 +118,7 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
     sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 5), z: r2(e.z) }); sim.io.emit({ t: 'obj', k: 'f3phase', p: phase });
     sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Frost erwacht!' : 'Hrimgar ruft den Eissturm!', { t: phase === 1 ? 'Eisspieße brechen aus dem Boden – achtet auf die Kreise' : 'Eiszapfen stürzen vom Himmel – bleibt in Bewegung', c: '#bfe8ff' }], d: 3.2 });
     sim.setWind(e, 1.3, () => {
-      rfx(sim, 'phasensturm', 'area', e.x, e.z, { y: r2(e.y + 0.1), s: 9 });
+      rfx(sim, 'phasensturm', 'area', e.x, e.z, { y: r2(e.y + 0.1), s: [9, 3, 9] });   // Säule 12 m hoch
       if (phase === 2) sim.io.emit({ t: 'fx', k: 'f3sturm', r: 7.5 });
       const mobs = sim.scaleMobs(phase === 1 ? ['frostwolf', 'frostwolf', 'schneegeist'] : ['frostritter', 'frostlaterne', 'schneegeist']);
       mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, C.x + Math.cos(a) * (C.r - 3), C.z + Math.sin(a) * (C.r - 3), { camp: 'boss', home: { x: C.x, z: C.z } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6 + C.h, z: r2(w.z), r: 1.6, el: 'eis' }); });
@@ -179,7 +180,7 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
     e.atk = 1; e.leapT = 7.5 - phase; e.gcd = 1.0;
     const tx = T.head.x, tz = T.head.z, R = 4.6;
     sim.io.emit({ t: 'fx', k: 'f3ring', x: r2(tx), z: r2(tz), r: R, d: 1.6 });
-    sim.setWind(e, 0.8, () => { const fx0 = e.x, fz0 = e.z; let t = 0; sim.setActive(e, 0.8, (dt2) => { t += dt2 / 0.8; e.x = fx0 + (tx - fx0) * t; e.z = fz0 + (tz - fz0) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 4.5; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 1.1, BOSS, { slow: 1 }); rfx(sim, 'sprungschlag', 'impact', e.x, e.z, { s: R / 1.35 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.5 }); }); });
+    sim.setWind(e, 0.75, () => { const fx0 = e.x, fz0 = e.z; let t = 0; sim.setActive(e, 0.85, (dt2) => { t += dt2 / 0.85; e.x = fx0 + (tx - fx0) * t; e.z = fz0 + (tz - fz0) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 4.5; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 1.1, BOSS, { slow: 1 }); rfx(sim, 'sprungschlag', 'impact', e.x, e.z, { s: R / 1.35 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.5 }); }); });
   } else if (d > 6 && e.shardT <= 0) {
     // Kristallsalve: Fächer aus kreisenden Eiskristallen (ab Phase 2 eine zweite Salve)
     e.atk = 2; e.shardT = 4.5 - phase * 0.5; e.gcd = 1.0;
@@ -326,10 +327,14 @@ function rf(view, id, part, o = {}) {
 const front = (v, d, y = 0) => V(v.root.position.x + Math.sin(v.root.rotation.y) * d, v.root.position.y + y, v.root.position.z + Math.cos(v.root.rotation.y) * d);
 const ahead = (v, dy = 0) => V(Math.sin(v.root.rotation.y), dy, Math.cos(v.root.rotation.y)).normalize();
 
+// Feinabstimmung zu den Clips der Reifkrone. liegen: Sekunden bis zum Auflösen (Sterbeclip bis zum Ende, dann kurz still); runSpeed, walkSpeed:
+// Tempo des Laufclips. Ohne Rutschen der Füße läuft der Clip bei Tempo 1 mit 1,25 (Wolf), 1,03 (Ritter), 1,29 (Riese), 1,49 (Koloss) und 0,40/1,94 m/s (Fuchs)
+const FEIN = { frostwolf: { liegen: 1.7, runSpeed: 2.6 }, frostritter: { liegen: 1.9, runSpeed: 2.0 }, schneegeist: { liegen: 1.6, fall: [0.1, 0.7] }, frostlaterne: { liegen: 1.5 }, eisskorpion: { liegen: 1.6, runSpeed: 1.6 },
+  frostriese: { liegen: 2.7, runSpeed: 1.8 }, koloss: { liegen: 3.5, runSpeed: 1.8 }, polarfuchs: { liegen: 1.4, runSpeed: 2.4, walkSpeed: 2.2 } };
 // Für die Gegner mit eingebauter KI hängen die Effekte an Ausholen, Zuschlagen und Ende (siehe view.js, look.fx)
 const LOOK_FX = {
   // Frostwolf: Biss am Ende des Sprungs, gelegentliches Heulen im Stand
-  frostwolf: { graze: 'Howl', fx: { end: (view, v, prev) => { if (prev === 3) rf(view, 'wolfsbiss', 'impact', { at: front(v, 1.3, 0.75), dir: ahead(v) }); } } },
+  frostwolf: { graze: 'Howl', alt: ['Attack', 'Attack2'], fx: { end: (view, v, prev) => { if (prev === 3) rf(view, 'wolfsbiss', 'impact', { at: front(v, 1.3, 0.75), dir: ahead(v) }); } } },
   // Frostritter: senkrechter Hieb (Attack) oder Rundhieb (Sweep), blockt manchmal statt zu zucken
   frostritter: { alt: ['Attack', 'Attack', 'Sweep'], hitAlt: ['Block', 0.35], fx: {
     wind: (view, v) => { if (v.altClip === 'Sweep') rf(view, 'eisklinge', 'area', { at: front(v, 0, 1.1), scale: [2.3, 1, 2.3], yaw: v.root.rotation.y + Math.PI }); },
@@ -347,7 +352,7 @@ const LOOK_FX = {
   frostriese: { fx: { wind: (view, v) => { if (v.atk === 2) rf(view, 'eisbrocken', 'cast', { at: front(v, 0.8, 4.3), scale: 1.2 }); } } },
   // Koloss: Glühen zum Aufladen der Kristallsalve kommt vom Host; hier nur der Hieb-Schweif
   koloss: {},
-  polarfuchs: { graze: 'Eating', run: 'Gallop' },
+  polarfuchs: { graze: 'Eating', run: 'Gallop', hit: 'Hit' },
 };
 
 // ================================================================ Anbindung
@@ -370,7 +375,7 @@ export function register() {
   registerRuneProj('f3funke', 'frostfunke', 1, 1, 0x8adcff); registerRuneProj('f3stachel', 'eisstachel', 1, 1, 0xbff4ff);
   registerRuneProj('f3brocken', 'eisbrocken', 1.6, 1.2, 0xcfeaff); registerRuneProj('f3kristall', 'kristallsalve', 1, 1, 0xa8e8ff);
   // Aussehen: Raureif-Looks plus eigene Bewegungen und Effekte je Gegner; alle Figuren spielen ihren eigenen Sterbe-Clip
-  const looks = {}; for (const [k, l] of Object.entries(FROST_LOOKS)) looks[k] = { ...l, death: 'Death', ...LOOK_FX[k] };
+  const looks = {}; for (const [k, l] of Object.entries(FROST_LOOKS)) looks[k] = { ...l, death: 'Death', ausklang: true, ...LOOK_FX[k], ...FEIN[k] };
   registerLooks(looks);
 
   // Ereignis vom Host: ein Raureif-Effekt an fester Stelle
@@ -396,7 +401,7 @@ export function register() {
     rf(view, 'zapfenregen', 'area', { at, scale: [ev.r, 1, ev.r], life: ev.d });
     const fall = rf(view, 'zapfenregen', 'flight', { at: V(ev.x, y + 24, ev.z), dir: V(0, -1, 0), scale: 1.6, life: ev.d,
       end: () => { rf(view, 'zapfenregen', 'impact', { at, scale: ev.r * 0.8 }); sfx('frost'); if (view.near(at, ev.r + 4)) view.ctx.shake(0.2); } });
-    if (fall) fall.follow = (f) => { const t = Math.min(1, f.age / ev.d); f.root.position.y = y + 0.5 + 24 * (1 - t * t); };
+    if (fall) fall.follow = (f) => { const t = Math.min(1, f.age / ev.d); f.root.position.y = y - 0.2 + 24 * (1 - t * t); };   // die Spitze liegt im Ursprung des Modells
   });
   // Frostatem: Kegel aus Eisnebel vom Maul des Kolosses, folgt seinem Kopf
   registerFx('f3atem', (view, ev) => {
@@ -427,12 +432,14 @@ export function register() {
 }
 
 export async function load({ loadCreature, loadKit, light }) {
+  const kit = ladeReifkrone(loadKit, light), bewegt = (n) => kit.then(() => ladeBewegt(n, light, loadAnimated)).then(ok => ok || loadAnimated('NZ_' + n, `assets/nordlicht/NZ_${n}.glb`));
   // Raureif: Bausteine, alle acht Kreaturen und die 17 Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
   // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
-  await Promise.all([ladeWasser(light), loadFrost({ loadCreature, loadKit: lib.RF_Mauer ? async () => {} : loadKit, light }, preloadRunes),
+  await Promise.all([kit, ladeWasser(light), loadFrost({ loadCreature, loadKit: lib.RF_Mauer ? async () => {} : loadKit, light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),
     ...NZ_FIX.map(n => lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`)),
-    ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : loadAnimated('NZ_' + n, `assets/nordlicht/NZ_${n}.glb`))]);
+    ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : bewegt(n)),
+    creatures.stag ? null : loadCreature('stag', `assets/morgenhain/stag${light ? '_mobil' : ''}.glb`).catch(() => loadCreature('stag', 'assets/creatures/stag.glb'))]);   // der Hirsch lebt auch hier
 }
 
 export function build(scene, Q, seed) {

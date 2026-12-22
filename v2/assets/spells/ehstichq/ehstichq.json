@@ -1,0 +1,29 @@
+{
+ "id": "ehstichq",
+ "parts": [
+  "cast",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "cast": {
+   "duration": 0.45,
+   "loop": false,
+   "triangles": 374
+  },
+  "impact": {
+   "duration": 0.8,
+   "loop": false,
+   "triangles": 1068
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Amethyststich",
+ "art": "Nahkampf",
+ "text": "Stich des Amethystskorpions: Kristalldorn schießt vor (cast, 0,45 s, nach −Z, 1 m lang) und der Treffer: Amethystzacken brechen auf, Gifttropfen (impact, 0,8 s, Radius 1; im Spiel 0,8)."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "gt_biss",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.72,
+      "loop": false,
+      "triangles": 19644
+    },
+    "impact": {
+      "duration": 0.65,
+      "loop": false,
+      "triangles": 4684
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

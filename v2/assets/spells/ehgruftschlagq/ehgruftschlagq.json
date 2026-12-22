@@ -1,0 +1,29 @@
+{
+ "id": "ehgruftschlagq",
+ "parts": [
+  "area",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 0.45,
+   "loop": false,
+   "triangles": 582
+  },
+  "impact": {
+   "duration": 0.6,
+   "loop": false,
+   "triangles": 535
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Gruftschlag",
+ "art": "Nahkampf",
+ "text": "Schwerthieb des Gruftritters (CryptKnight): kalte Doppelsichel (area, 0,45 s, Radius 1, vorn −Z; im Spiel 1,8) und Treffer mit Eisensplittern (impact, 0,6 s)."
+}

@@ -1,0 +1,552 @@
+{
+ "ehhieb": {
+  "name": "Hackenhieb",
+  "art": "Nahkampf",
+  "text": "Hieb der Spitzhacke: blanke Sichel mit Erzader fegt vorn herum und nach unten (area, 0,6 s, Radius 1, vorn −Z; im Spiel 3,8), Einschlag der Spitze im Boden (impact, Radius 1; im Spiel etwa 1,4).",
+  "kb": 1224,
+  "clips": {
+   "area": {
+    "duration": 0.6,
+    "loop": false,
+    "triangles": 3976
+   },
+   "impact": {
+    "duration": 1.1,
+    "loop": false,
+    "triangles": 35010
+   }
+  }
+ },
+ "ehhiebq": {
+  "name": "Hackenhieb",
+  "art": "Nahkampf",
+  "text": "Hieb der Spitzhacke: blanke Sichel mit Erzader fegt vorn herum und nach unten (area, 0,6 s, Radius 1, vorn −Z; im Spiel 3,8), Einschlag der Spitze im Boden (impact, Radius 1; im Spiel etwa 1,4).",
+  "kb": 207,
+  "clips": {
+   "area": {
+    "duration": 0.6,
+    "loop": false,
+    "triangles": 806
+   },
+   "impact": {
+    "duration": 1.1,
+    "loop": false,
+    "triangles": 2979
+   }
+  }
+ },
+ "ehsprung": {
+  "name": "Grubensturz",
+  "art": "Fläche",
+  "text": "Sprung des Grubenwächters: Staubring beim Absprung (cast, 0,9 s), Landung mit Krater, kippenden Schollen, Erzkristallen aus den Rissen, Kohlebrocken und doppelter Druckwelle (area, 1,9 s, einmalig, Radius 1; im Spiel 3,8).",
+  "kb": 2400,
+  "clips": {
+   "area": {
+    "duration": 1.9,
+    "loop": false,
+    "triangles": 67554
+   },
+   "cast": {
+    "duration": 0.9,
+    "loop": false,
+    "triangles": 8212
+   }
+  }
+ },
+ "ehsprungq": {
+  "name": "Grubensturz",
+  "art": "Fläche",
+  "text": "Sprung des Grubenwächters: Staubring beim Absprung (cast, 0,9 s), Landung mit Krater, kippenden Schollen, Erzkristallen aus den Rissen, Kohlebrocken und doppelter Druckwelle (area, 1,9 s, einmalig, Radius 1; im Spiel 3,8).",
+  "kb": 332,
+  "clips": {
+   "area": {
+    "duration": 1.9,
+    "loop": false,
+    "triangles": 4571
+   },
+   "cast": {
+    "duration": 0.9,
+    "loop": false,
+    "triangles": 842
+   }
+  }
+ },
+ "ehwirbel": {
+  "name": "Hackenwirbel",
+  "art": "Fläche",
+  "text": "Wirbel: drei kreisende Hackenklingen mit Sog aus Kohlenstaub und Funken (area, 1,1 s, als Schleife spielbar, Radius 1; im Spiel 5,2) und die Druckwelle danach (impact, 1,3 s, Radius 1; 5,2 und in Raserei 8,4).",
+  "kb": 2271,
+  "clips": {
+   "area": {
+    "duration": 1.1,
+    "loop": true,
+    "triangles": 14900
+   },
+   "impact": {
+    "duration": 1.3,
+    "loop": false,
+    "triangles": 57544
+   }
+  }
+ },
+ "ehwirbelq": {
+  "name": "Hackenwirbel",
+  "art": "Fläche",
+  "text": "Wirbel: drei kreisende Hackenklingen mit Sog aus Kohlenstaub und Funken (area, 1,1 s, als Schleife spielbar, Radius 1; im Spiel 5,2) und die Druckwelle danach (impact, 1,3 s, Radius 1; 5,2 und in Raserei 8,4).",
+  "kb": 330,
+  "clips": {
+   "area": {
+    "duration": 1.1,
+    "loop": true,
+    "triangles": 2464
+   },
+   "impact": {
+    "duration": 1.3,
+    "loop": false,
+    "triangles": 3622
+   }
+  }
+ },
+ "ehtotenruf": {
+  "name": "Totenruf der Schicht",
+  "art": "Ruf",
+  "text": "Totenruf: Bannkreis mit Raute, Schlägel und Eisen, Geisterschädel steigen in Spiralen aus dem Licht (area, 2,2 s, einmalig, Radius 1; im Spiel etwa 4 um den Boss) und je Kumpel eine Grabstelle: Boden bricht auf, Knochenhände greifen heraus (impact, 1,8 s, Radius 1; im Spiel 0,9 bis 1,1 am Ort von „rise“).",
+  "kb": 1773,
+  "clips": {
+   "area": {
+    "duration": 2.2,
+    "loop": false,
+    "triangles": 27518
+   },
+   "impact": {
+    "duration": 1.8,
+    "loop": false,
+    "triangles": 29324
+   }
+  }
+ },
+ "ehtotenrufq": {
+  "name": "Totenruf der Schicht",
+  "art": "Ruf",
+  "text": "Totenruf: Bannkreis mit Raute, Schlägel und Eisen, Geisterschädel steigen in Spiralen aus dem Licht (area, 2,2 s, einmalig, Radius 1; im Spiel etwa 4 um den Boss) und je Kumpel eine Grabstelle: Boden bricht auf, Knochenhände greifen heraus (impact, 1,8 s, Radius 1; im Spiel 0,9 bis 1,1 am Ort von „rise“).",
+  "kb": 411,
+  "clips": {
+   "area": {
+    "duration": 2.2,
+    "loop": false,
+    "triangles": 6246
+   },
+   "impact": {
+    "duration": 1.8,
+    "loop": false,
+    "triangles": 2798
+   }
+  }
+ },
+ "ehsteinschlag": {
+  "name": "Steinschlag",
+  "art": "Fläche",
+  "text": "Steinschlag: Warnkreis mit rieselndem Staub und wachsendem Schatten der Glut (area, 1,5 s, Radius 1; im Spiel 2,1), stürzender Firstbrocken mit Beisteinen und Staubfahne (flight, Schleife, fällt nach −Z, also dir nach unten; Durchmesser 1) und der Einschlag (impact, 1,6 s, Radius 1).",
+  "kb": 1701,
+  "clips": {
+   "area": {
+    "duration": 1.5,
+    "loop": true,
+    "triangles": 9040
+   },
+   "flight": {
+    "duration": 0.6,
+    "loop": true,
+    "triangles": 5708
+   },
+   "impact": {
+    "duration": 1.6,
+    "loop": false,
+    "triangles": 35562
+   }
+  }
+ },
+ "ehsteinschlagq": {
+  "name": "Steinschlag",
+  "art": "Fläche",
+  "text": "Steinschlag: Warnkreis mit rieselndem Staub und wachsendem Schatten der Glut (area, 1,5 s, Radius 1; im Spiel 2,1), stürzender Firstbrocken mit Beisteinen und Staubfahne (flight, Schleife, fällt nach −Z, also dir nach unten; Durchmesser 1) und der Einschlag (impact, 1,6 s, Radius 1).",
+  "kb": 316,
+  "clips": {
+   "area": {
+    "duration": 1.5,
+    "loop": true,
+    "triangles": 1260
+   },
+   "flight": {
+    "duration": 0.6,
+    "loop": true,
+    "triangles": 772
+   },
+   "impact": {
+    "duration": 1.6,
+    "loop": false,
+    "triangles": 3109
+   }
+  }
+ },
+ "ehraserei": {
+  "name": "Raserei des Grubenwächters",
+  "art": "Phasenwechsel",
+  "text": "Raserei: Funken und Kohlenstaub strömen in die Kiepe (cast, 1,4 s, um den Körper, Höhe 1 = Körpergröße), dann Ausbruch mit Feuerring, Kohlehagel und Glutrissen (area, 1,9 s, einmalig, Radius 1; im Spiel etwa 6).",
+  "kb": 1516,
+  "clips": {
+   "cast": {
+    "duration": 1.4,
+    "loop": false,
+    "triangles": 11556
+   },
+   "area": {
+    "duration": 1.9,
+    "loop": false,
+    "triangles": 34208
+   }
+  }
+ },
+ "ehrasereiq": {
+  "name": "Raserei des Grubenwächters",
+  "art": "Phasenwechsel",
+  "text": "Raserei: Funken und Kohlenstaub strömen in die Kiepe (cast, 1,4 s, um den Körper, Höhe 1 = Körpergröße), dann Ausbruch mit Feuerring, Kohlehagel und Glutrissen (area, 1,9 s, einmalig, Radius 1; im Spiel etwa 6).",
+  "kb": 299,
+  "clips": {
+   "cast": {
+    "duration": 1.4,
+    "loop": false,
+    "triangles": 1269
+   },
+   "area": {
+    "duration": 1.9,
+    "loop": false,
+    "triangles": 3266
+   }
+  }
+ },
+ "ehschrei": {
+  "name": "Grubenschrei",
+  "art": "Schrei",
+  "text": "Schrei: Schallringe mit Zackenrand und ein Geisterschädel brechen aus dem Kiefer nach −Z (cast, 1,3 s; im Spiel Maßstab 1,3 am Mund) und Staub rieselt rundum von der Firste (area, 1,6 s, einmalig, Radius 1).",
+  "kb": 941,
+  "clips": {
+   "cast": {
+    "duration": 1.3,
+    "loop": false,
+    "triangles": 10990
+   },
+   "area": {
+    "duration": 1.6,
+    "loop": false,
+    "triangles": 18020
+   }
+  }
+ },
+ "ehschreiq": {
+  "name": "Grubenschrei",
+  "art": "Schrei",
+  "text": "Schrei: Schallringe mit Zackenrand und ein Geisterschädel brechen aus dem Kiefer nach −Z (cast, 1,3 s; im Spiel Maßstab 1,3 am Mund) und Staub rieselt rundum von der Firste (area, 1,6 s, einmalig, Radius 1).",
+  "kb": 236,
+  "clips": {
+   "cast": {
+    "duration": 1.3,
+    "loop": false,
+    "triangles": 2650
+   },
+   "area": {
+    "duration": 1.6,
+    "loop": false,
+    "triangles": 2064
+   }
+  }
+ },
+ "ehbann": {
+  "name": "Gefahrenkreis",
+  "art": "Warnung",
+  "text": "Allgemeiner Warnkreis der Grube (area, 1 s, Schleife, Radius 1, mit der Ansagezeit als life): Doppelring, wandernde Rauten und Zähne, zusammenlaufender Ring. Ersetzt den schlichten Ring des Ereignisses „ring“.",
+  "kb": 213,
+  "clips": {
+   "area": {
+    "duration": 1.0,
+    "loop": true,
+    "triangles": 7884
+   }
+  }
+ },
+ "ehbannq": {
+  "name": "Gefahrenkreis",
+  "art": "Warnung",
+  "text": "Allgemeiner Warnkreis der Grube (area, 1 s, Schleife, Radius 1, mit der Ansagezeit als life): Doppelring, wandernde Rauten und Zähne, zusammenlaufender Ring. Ersetzt den schlichten Ring des Ereignisses „ring“.",
+  "kb": 61,
+  "clips": {
+   "area": {
+    "duration": 1.0,
+    "loop": true,
+    "triangles": 1570
+   }
+  }
+ },
+ "ehgruftschlag": {
+  "name": "Gruftschlag",
+  "art": "Nahkampf",
+  "text": "Schwerthieb des Gruftritters (CryptKnight): kalte Doppelsichel (area, 0,45 s, Radius 1, vorn −Z; im Spiel 1,8) und Treffer mit Eisensplittern (impact, 0,6 s).",
+  "kb": 221,
+  "clips": {
+   "area": {
+    "duration": 0.45,
+    "loop": false,
+    "triangles": 2740
+   },
+   "impact": {
+    "duration": 0.6,
+    "loop": false,
+    "triangles": 3042
+   }
+  }
+ },
+ "ehgruftschlagq": {
+  "name": "Gruftschlag",
+  "art": "Nahkampf",
+  "text": "Schwerthieb des Gruftritters (CryptKnight): kalte Doppelsichel (area, 0,45 s, Radius 1, vorn −Z; im Spiel 1,8) und Treffer mit Eisensplittern (impact, 0,6 s).",
+  "kb": 66,
+  "clips": {
+   "area": {
+    "duration": 0.45,
+    "loop": false,
+    "triangles": 582
+   },
+   "impact": {
+    "duration": 0.6,
+    "loop": false,
+    "triangles": 535
+   }
+  }
+ },
+ "ehirrlicht": {
+  "name": "Irrlicht",
+  "art": "Geschoss",
+  "text": "Irrlicht des Laternengeists (Geschoss „irrlicht“): Seelen sammeln sich in der Laterne (cast, 0,75 s), kleiner Geisterschädel mit Flammenschleppe und kreisenden Funken (flight, Schleife, nach −Z, Halbmesser 0,3) und Zerplatzen (impact, 0,8 s).",
+  "kb": 750,
+  "clips": {
+   "cast": {
+    "duration": 0.75,
+    "loop": false,
+    "triangles": 2908
+   },
+   "flight": {
+    "duration": 0.6,
+    "loop": true,
+    "triangles": 7142
+   },
+   "impact": {
+    "duration": 0.8,
+    "loop": false,
+    "triangles": 15130
+   }
+  }
+ },
+ "ehirrlichtq": {
+  "name": "Irrlicht",
+  "art": "Geschoss",
+  "text": "Irrlicht des Laternengeists (Geschoss „irrlicht“): Seelen sammeln sich in der Laterne (cast, 0,75 s), kleiner Geisterschädel mit Flammenschleppe und kreisenden Funken (flight, Schleife, nach −Z, Halbmesser 0,3) und Zerplatzen (impact, 0,8 s).",
+  "kb": 256,
+  "clips": {
+   "cast": {
+    "duration": 0.75,
+    "loop": false,
+    "triangles": 503
+   },
+   "flight": {
+    "duration": 0.6,
+    "loop": true,
+    "triangles": 2146
+   },
+   "impact": {
+    "duration": 0.8,
+    "loop": false,
+    "triangles": 4120
+   }
+  }
+ },
+ "ehstich": {
+  "name": "Amethyststich",
+  "art": "Nahkampf",
+  "text": "Stich des Amethystskorpions: Kristalldorn schießt vor (cast, 0,45 s, nach −Z, 1 m lang) und der Treffer: Amethystzacken brechen auf, Gifttropfen (impact, 0,8 s, Radius 1; im Spiel 0,8).",
+  "kb": 336,
+  "clips": {
+   "cast": {
+    "duration": 0.45,
+    "loop": false,
+    "triangles": 2118
+   },
+   "impact": {
+    "duration": 0.8,
+    "loop": false,
+    "triangles": 6212
+   }
+  }
+ },
+ "ehstichq": {
+  "name": "Amethyststich",
+  "art": "Nahkampf",
+  "text": "Stich des Amethystskorpions: Kristalldorn schießt vor (cast, 0,45 s, nach −Z, 1 m lang) und der Treffer: Amethystzacken brechen auf, Gifttropfen (impact, 0,8 s, Radius 1; im Spiel 0,8).",
+  "kb": 97,
+  "clips": {
+   "cast": {
+    "duration": 0.45,
+    "loop": false,
+    "triangles": 374
+   },
+   "impact": {
+    "duration": 0.8,
+    "loop": false,
+    "triangles": 1068
+   }
+  }
+ },
+ "ehbiss": {
+  "name": "Schallbiss",
+  "art": "Nahkampf",
+  "text": "Biss der Höhlenfledermaus: Schallringe aus dem Maul (cast, 0,4 s, nach −Z, 1 m) und zuschnappende Fangzähne mit Flughautfetzen (impact, 0,5 s, Durchmesser 1).",
+  "kb": 523,
+  "clips": {
+   "cast": {
+    "duration": 0.4,
+    "loop": false,
+    "triangles": 2400
+   },
+   "impact": {
+    "duration": 0.5,
+    "loop": false,
+    "triangles": 16338
+   }
+  }
+ },
+ "ehbissq": {
+  "name": "Schallbiss",
+  "art": "Nahkampf",
+  "text": "Biss der Höhlenfledermaus: Schallringe aus dem Maul (cast, 0,4 s, nach −Z, 1 m) und zuschnappende Fangzähne mit Flughautfetzen (impact, 0,5 s, Durchmesser 1).",
+  "kb": 69,
+  "clips": {
+   "cast": {
+    "duration": 0.4,
+    "loop": false,
+    "triangles": 432
+   },
+   "impact": {
+    "duration": 0.5,
+    "loop": false,
+    "triangles": 1023
+   }
+  }
+ },
+ "ehschnapp": {
+  "name": "Truhenschnapper",
+  "art": "Nahkampf",
+  "text": "Biss des Truhenschnappers: Truhenzähne schnappen zu, Goldmünzen und Holzsplitter spritzen (impact, 0,9 s, Durchmesser etwa 1,2); Goldglanz beim Lauern (cast, 0,6 s).",
+  "kb": 1208,
+  "clips": {
+   "impact": {
+    "duration": 0.9,
+    "loop": false,
+    "triangles": 35466
+   },
+   "cast": {
+    "duration": 0.6,
+    "loop": false,
+    "triangles": 1698
+   }
+  }
+ },
+ "ehschnappq": {
+  "name": "Truhenschnapper",
+  "art": "Nahkampf",
+  "text": "Biss des Truhenschnappers: Truhenzähne schnappen zu, Goldmünzen und Holzsplitter spritzen (impact, 0,9 s, Durchmesser etwa 1,2); Goldglanz beim Lauern (cast, 0,6 s).",
+  "kb": 144,
+  "clips": {
+   "impact": {
+    "duration": 0.9,
+    "loop": false,
+    "triangles": 1831
+   },
+   "cast": {
+    "duration": 0.6,
+    "loop": false,
+    "triangles": 411
+   }
+  }
+ },
+ "ehdampf": {
+  "name": "Dampfstoß",
+  "art": "Kegel",
+  "text": "Heißer Dampf aus dem geborstenen Rohr: Zischen und Tropfen als Vorwarnung (cast, 0,9 s, Schleife) und der Strahl nach −Z (area, 0,9 s, Schleife, 1 m lang, am Ende 0,28 m Halbmesser; im Spiel scale = [Länge, Länge, Länge]).",
+  "kb": 673,
+  "clips": {
+   "cast": {
+    "duration": 0.9,
+    "loop": true,
+    "triangles": 3880
+   },
+   "area": {
+    "duration": 0.9,
+    "loop": true,
+    "triangles": 18654
+   }
+  }
+ },
+ "ehdampfq": {
+  "name": "Dampfstoß",
+  "art": "Kegel",
+  "text": "Heißer Dampf aus dem geborstenen Rohr: Zischen und Tropfen als Vorwarnung (cast, 0,9 s, Schleife) und der Strahl nach −Z (area, 0,9 s, Schleife, 1 m lang, am Ende 0,28 m Halbmesser; im Spiel scale = [Länge, Länge, Länge]).",
+  "kb": 115,
+  "clips": {
+   "cast": {
+    "duration": 0.9,
+    "loop": true,
+    "triangles": 435
+   },
+   "area": {
+    "duration": 0.9,
+    "loop": true,
+    "triangles": 1602
+   }
+  }
+ },
+ "ehbruch": {
+  "name": "Bohlenbruch",
+  "art": "Fläche",
+  "text": "Einstürzender Bohlenboden und zerschellende Lore: Bohlen knicken und stürzen ab (area, 1,6 s, einmalig, Radius 1), Holz, Eisen und Kohle bersten (impact, 1,5 s, Radius 1).",
+  "kb": 1702,
+  "clips": {
+   "area": {
+    "duration": 1.6,
+    "loop": false,
+    "triangles": 23184
+   },
+   "impact": {
+    "duration": 1.5,
+    "loop": false,
+    "triangles": 28946
+   }
+  }
+ },
+ "ehbruchq": {
+  "name": "Bohlenbruch",
+  "art": "Fläche",
+  "text": "Einstürzender Bohlenboden und zerschellende Lore: Bohlen knicken und stürzen ab (area, 1,6 s, einmalig, Radius 1), Holz, Eisen und Kohle bersten (impact, 1,5 s, Radius 1).",
+  "kb": 282,
+  "clips": {
+   "area": {
+    "duration": 1.6,
+    "loop": false,
+    "triangles": 1266
+   },
+   "impact": {
+    "duration": 1.5,
+    "loop": false,
+    "triangles": 2211
+   }
+  }
+ }
+}

@@ -16,6 +16,10 @@ import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
 import { mineSfx } from './mine_sfx.js';
 import { lader } from './lader.js';
+import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, felsschale, spielart, kammern, tuerstock, verzug, balken, grubenbatch } from './erzherz.js';
+import { dampfstrahl, bruchwolke } from './erzkampf.js';
+import { instantiate } from './assets.js';
+import { RFT } from './rfmove.js';
 
 // Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
 // Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
@@ -162,7 +166,7 @@ let SH = null;
 const erzTime = { value: 0 };
 function shared() {
   if (SH) return SH;
-  const r = makeRng(20249), rock = paintRock(r), floor = paintFloor(r);
+  const r = makeRng(20249), rock = EH.an ? canvas(4) : paintRock(r), floor = EH.an ? canvas(4) : paintFloor(r);
   const keep = (o) => { o.userData.shared = true; return o; };
   const flat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   // Einfarbige Bausteine: Farbe pro Ecke, das gebackene Licht (samt Eigenleuchten) als eigene Größe „bake“
@@ -200,12 +204,12 @@ function shared() {
 
 export function buildWorld3(L, scene, Q = 1) {
   FOL0.value = 0;
-  const S = shared();
+  const S = shared(), HD = EH.an;   // HD: Kit Erzherz ist geladen (erzherz.js); was dort fehlt, kommt weiter aus dem alten Bausatz
   // Only this world receives the replacements. The hub and other stages keep their own kits.
   const lib = Object.create(allKits);
   for (const [id, entry] of Object.entries(allKits)) {
     if (!id.startsWith('EL_') || id.endsWith('_fern')) continue;
-    const name = id.slice(3);
+    const name = id.slice(3); if (hatEH(name)) continue;
     const chosen = Q < 0.7 && allKits[id + '_fern'] || entry;
     lib[name] = chosen;
     for (const p of chosen.parts) p.geo.userData.erzName = name;
@@ -226,6 +230,8 @@ export function buildWorld3(L, scene, Q = 1) {
   const PP = (p, a, y, q) => p.horiz ? V(a, y, q) : V(q, y, a); // Punkt an einer Schlucht: a längs der Strecke, q quer
 
   // ================================================================ Gebackenes Licht
+  const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const moebel = []; if (HD) kammern(L, hash, (n, m) => moebel.push([n, m]));   // Plätze und ihre Lampen vor dem Licht festlegen
   const LB = 8, buckets = new Map(), LR = 10.5;
   for (const l of L.lamps) for (let bx = Math.floor((l.x - (l.R || LR)) / LB); bx <= Math.floor((l.x + (l.R || LR)) / LB); bx++) for (let bz = Math.floor((l.z - (l.R || LR)) / LB); bz <= Math.floor((l.z + (l.R || LR)) / LB); bz++) { const k = bx * 1000 + bz; (buckets.get(k) || buckets.set(k, []).get(k)).push(l); }
   const AMB = VC.amb;
@@ -242,12 +248,14 @@ export function buildWorld3(L, scene, Q = 1) {
     out[0] = R; out[1] = G; out[2] = B; return out;
   }
 
+  if (HD) lichtfeld(L, AMB, VC, LR);
+  const verdeckt = HD ? sichtfeld(L, range + 4) : null;
+
   // ================================================================ Fels: Sohle, Stöße, Firste und Schluchtwände aus dem Raster
-  const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const FRAC = [0, 0.2, 0.48, 0.8, 1], LEAN = [0, -0.1, -0.2, 0.05, 0.5], AMP = [0, 0.15, 0.22, 0.2, 0.22], TOP = 4;
   // Wo etwas am Stoß hängt (Rohr, Erzader, Leiter), bleibt der Fels glatter, sonst schwebt es vor der Wand
-  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz }))];
-  const calm = (x, z) => { for (const c of calmSpots) if (Math.abs(c.x - x) < 1.5 && Math.abs(c.z - z) < 1.5) return 0.2; return 1; };
+  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz })), ...(HD ? [{ n: 'Door', x: L.entry.x, z: L.entry.z + 3.7 }] : [])];
+  const calm = (x, z) => { for (const c of calmSpots) { const w = HD && /Door|Arch/.test(c.n || '') ? 2.6 : 1.5; if (Math.abs(c.x - x) < w && Math.abs(c.z - z) < w) return w > 2 ? 0 : 0.2; } return 1; };
   const vcache = new Map(), tmpL = [0, 0, 0];
   // Eckpunkt (i, j) des Rasters auf Höhe level 0..4: Lage und gebackene Farbe
   function vert(i, j, level) {
@@ -266,9 +274,9 @@ export function buildWorld3(L, scene, Q = 1) {
       px += nx * ln + Math.cos(a) * m; pz += nz * ln + Math.sin(a) * m;
     } else if (level === 0 && pits > 0 && pits < 4) { px += (hash(i, j, 5) - 0.5) * 0.2; pz += (hash(j, i, 6) - 0.5) * 0.2; } // Abbruchkante der Schlucht: nicht wie mit dem Lineal
     if (level === TOP) py += (hash(i, j, 11) - 0.5) * 0.4;
-    light(x + nx * 0.35, Math.max(0.2, py - 0.2), z + nz * 0.35, tmpL);
+    if (!HD) light(x + nx * 0.35, Math.max(0.2, py - 0.2), z + nz * 0.35, tmpL);
     const tint = level === 0 ? 0.92 + hash(i, j, 3) * 0.2 : level === TOP ? 0.72 : 0.85 + hash(i, j, level + 20) * 0.25;
-    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint };
+    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint, ao: level === 0 ? (edge ? 0.55 : pits ? 0.8 : 1) : level === TOP ? (edge ? 0.5 : 0.72) : level === 1 ? 0.86 : 0.98 };
     vcache.set(key, v); return v;
   }
   // Eckpunkt einer Schluchtwand in der Tiefe k 1..3 (0 = Kante, gemeinsam mit der Sohle)
@@ -282,9 +290,9 @@ export function buildWorld3(L, scene, Q = 1) {
     const nl = Math.hypot(nx, nz); if (nl > 1e-6) { nx /= nl; nz /= nl; }
     let px = x, pz = z, py = PY[k] + (hash(i, j, 30 + k) - 0.5) * (k === 3 ? 0.5 : 0.3);
     if (nl > 1e-6) { const a = hash(i, j, 40 + k) * 6.283, m = hash(j, i, 50 + k) * PAMP[k]; px += nx * PLEAN[k] + Math.cos(a) * m; pz += nz * PLEAN[k] + Math.sin(a) * m; }
-    light(x - nx * 0.4, py + 0.3, z - nz * 0.4, tmpL);
+    if (!HD) light(x - nx * 0.4, py + 0.3, z - nz * 0.4, tmpL);
     const tint = PTINT[k] * (0.85 + hash(i, j, 60 + k) * 0.3);
-    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint };
+    v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint, ao: PTINT[k] };
     vcache.set(key, v); return v;
   }
   const shell = new Map(); // Gebiet -> { rock, floor, cx, cz }
@@ -292,10 +300,10 @@ export function buildWorld3(L, scene, Q = 1) {
   const bucket = (i, j) => { const k = Math.floor(i / CHUNK) + ',' + Math.floor(j / CHUNK); let b = shell.get(k); if (!b) { b = { rock: part(), floor: part(), cx: (Math.floor(i / CHUNK) + 0.5) * CHUNK * GS + X0, cz: (Math.floor(j / CHUNK) + 0.5) * CHUNK * GS + Z0 }; shell.set(k, b); } return b; };
   const TR = 3.2, TF = 2.4; // Meter je Wiederholung der Fels- und der Sohlentextur
   const tri = (b, a, c, d, mode) => { for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(v.r, v.g, v.b); if (mode === 1) b.uv.push((v.x + v.z) / TR, v.y / TR); else if (mode === 2) b.uv.push(v.x / TF, v.z / TF); else b.uv.push(v.x / TR, v.z / TR); } };
-  const quad = (b, p0, p1, p2, p3, mode) => { tri(b, p0, p1, p2, mode); tri(b, p0, p2, p3, mode); };
+  const schale = HD ? felsschale(L, calm) : null, quad = HD ? schale.quad : (b, p0, p1, p2, p3, mode) => { tri(b, p0, p1, p2, mode); tri(b, p0, p2, p3, mode); };
   for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) {
     if (!walk(i, j)) continue;
-    const b = bucket(i, j), pit = pitCell(i, j);
+    bucket(i, j); const b = HD ? schale.bucket(i, j) : bucket(i, j), pit = pitCell(i, j);
     if (pit) quad(b.rock, pvert(i, j, 3), pvert(i, j + 1, 3), pvert(i + 1, j + 1, 3), pvert(i + 1, j, 3), 0);
     else quad(b.floor, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), 2);
     quad(b.rock, vert(i, j, TOP), vert(i + 1, j, TOP), vert(i + 1, j + 1, TOP), vert(i, j + 1, TOP), 0);
@@ -307,10 +315,11 @@ export function buildWorld3(L, scene, Q = 1) {
     }
   }
   const chunks = [], chunkOf = new Map();
-  const werk = new Zellwerk(still(new THREE.Group()), { range }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
+  const werk = new Zellwerk(still(new THREE.Group()), { range, verdeckt }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
   const shellGeo = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); return g; };
+  if (HD) schale.bau(werk, VC); else {
   werk.ausTeilen([...shell].map(([key, b]) => ({ key, geo: shellGeo(b.rock) })), S.rock);
-  werk.ausTeilen([...shell].filter(([, b]) => b.floor.pos.length).map(([key, b]) => ({ key, geo: shellGeo(b.floor) })), S.floor);
+  werk.ausTeilen([...shell].filter(([, b]) => b.floor.pos.length).map(([key, b]) => ({ key, geo: shellGeo(b.floor) })), S.floor); }
   for (const [k, b] of shell) {
     const cg = new THREE.Group(); group.add(cg);   // bewegliche Teile des Gebiets
     const c = { key: k, x: b.cx, z: b.cz, r: CHUNK * GS * 0.75, group: cg, range }; chunks.push(c); chunkOf.set(k, c);
@@ -319,7 +328,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const attach = (o, x, z) => { (chunkOf.get(ckey(x, z))?.group || group).add(o); return o; }; // bewegliche Teile hängen am Gebiet (gleiche Sichtweite)
 
   // ================================================================ Ausbau und Gerät (zusammengefasst je Gebiet und Material)
-  const batch = new StaticBatch({ range });
+  const batch = HD ? grubenbatch(range, verdeckt) : new StaticBatch({ range }), setze = (name, m) => batch.add(lib[name]?.hd === 'EH' ? name : 'EH_' + name, m);   // setze: Baustein aus Erzherz, Licht kommt aus dem Lichtfeld
   const tmpC = [0, 0, 0];
   // Geometrie mit einheitlichem gebackenem Licht am Standort versehen und einreihen
   function put(geo, mat, m, lx, ly, lz, k = 1, tint) {
@@ -327,7 +336,7 @@ export function buildWorld3(L, scene, Q = 1) {
     const g = geo.clone(), n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { col[i * 3] = tmpC[0] * k; col[i * 3 + 1] = tmpC[1] * k; col[i * 3 + 2] = tmpC[2] * k; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    batch.addGeo(g, bakedMat(mat, tint), m, ckey(lx, lz));
+    batch.addGeo(g, bakedMat(mat, tint), m, HD ? '' : ckey(lx, lz));
   }
   // Einfarbige Teile (der ganze Minen-Bausatz) landen ohne Rücksicht auf ihr Material in EINEM Mesh je Gebiet
   const flat = new Map(), nm = new THREE.Matrix3(), tv = V();
@@ -363,19 +372,19 @@ export function buildWorld3(L, scene, Q = 1) {
     flatInto(b, geo, mat, m, tmpC, k, emis, kTri);
   }
   // Baustein setzen. o: { k Helligkeit, lean Neigung, lx/ly/lz Messpunkt des Lichts, emis Leuchtfarbe }
-  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
+  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); if (e.hd === 'EH') { setze(spielart(name, x, z), m); return; } for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
 
   // ---- Holz: Stämme und Bretter mit der Holztextur des Dorf-Pakets (Maserung längs)
   const woodSrc = findMat('MI_WoodTrim', 0x6a4a2c);
   const WOOD_NEW = 0xc8b8a0, WOOD_OLD = 0x7a8a72;
-  function log(a, b, rad, dark = true) {
+  function log0(a, b, rad, dark = true) {
     const d = b.clone().sub(a), len = d.length(), g = new THREE.CylinderGeometry(rad * 0.94, rad, len, 7, 1);
     const uv = g.attributes.uv, u0 = r() * 3, v0 = dark ? 0.37 : 0.04, vh = dark ? 0.18 : 0.22;
     for (let i = 0; i < uv.count; i++) { const cu = uv.getX(i), cv = uv.getY(i); uv.setXY(i, u0 + cv * len / 2.0, v0 + cu * vh); }
     g.applyMatrix4(M4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()), V(1, 1, 1)));
     return g;
   }
-  function board(cx, cy, cz, sx, sy, sz, rotY = 0, rotZ = 0) {
+  function board0(cx, cy, cz, sx, sy, sz, rotY = 0, rotZ = 0) {
     const g = new THREE.BoxGeometry(sx, sy, sz), uv = g.attributes.uv, u0 = r() * 3, long = Math.max(sx, sz);
     for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * long / 2.0, 0.05 + uv.getY(i) * 0.2);
     g.applyMatrix4(M4().makeRotationY(rotY).multiply(M4().makeRotationZ(rotZ))); g.translate(cx, cy, cz); return g;
@@ -391,33 +400,35 @@ export function buildWorld3(L, scene, Q = 1) {
     const h = w / 2, parts = [];
     if (kind === 'neu' || kind === 'alt') {
       const sag = kind === 'alt' ? 0.16 + r() * 0.14 : 0;
-      parts.push(log(V(-h + 0.16, 0, 0), V(-h + 0.4, 2.9, 0), 0.115), log(V(h - 0.16, 0, 0), V(h - 0.4 - (kind === 'alt' ? 0.12 : 0), 2.9 - sag * 0.4, 0), 0.115));
-      if (sag) { parts.push(log(V(-h + 0.12, 2.98, 0), V(0.1, 2.98 - sag, 0), 0.125), log(V(-0.05, 2.9 - sag, 0), V(h - 0.2, 2.94 - sag * 0.4, 0), 0.12)); parts.push(log(V(-h + 0.3, 1.5, 0.05), V(-h + 1.25, 2.85, 0.05), 0.07)); }
-      else { parts.push(log(V(-h + 0.1, 2.99, 0), V(h - 0.1, 2.99, 0), 0.125)); parts.push(board(-h + 0.52, 2.86, 0, 0.26, 0.09, 0.2), board(h - 0.52, 2.86, 0, 0.26, 0.09, 0.2));
+      parts.push(log0(V(-h + 0.16, 0, 0), V(-h + 0.4, 2.9, 0), 0.115), log0(V(h - 0.16, 0, 0), V(h - 0.4 - (kind === 'alt' ? 0.12 : 0), 2.9 - sag * 0.4, 0), 0.115));
+      if (sag) { parts.push(log0(V(-h + 0.12, 2.98, 0), V(0.1, 2.98 - sag, 0), 0.125), log0(V(-0.05, 2.9 - sag, 0), V(h - 0.2, 2.94 - sag * 0.4, 0), 0.12)); parts.push(log0(V(-h + 0.3, 1.5, 0.05), V(-h + 1.25, 2.85, 0.05), 0.07)); }
+      else { parts.push(log0(V(-h + 0.1, 2.99, 0), V(h - 0.1, 2.99, 0), 0.125)); parts.push(board0(-h + 0.52, 2.86, 0, 0.26, 0.09, 0.2), board0(h - 0.52, 2.86, 0, 0.26, 0.09, 0.2));
         // Kopfbänder und Keile: der neue Ausbau ist sauber gezimmert
-        parts.push(log(V(-h + 0.34, 2.2, 0.04), V(-h + 1.0, 2.9, 0.04), 0.06), log(V(h - 0.34, 2.2, 0.04), V(h - 1.0, 2.9, 0.04), 0.06)); }
+        parts.push(log0(V(-h + 0.34, 2.2, 0.04), V(-h + 1.0, 2.9, 0.04), 0.06), log0(V(h - 0.34, 2.2, 0.04), V(h - 1.0, 2.9, 0.04), 0.06)); }
     } else { // gebrochen: ein Stumpf steht, Kappe hängt schräg, zweiter Stempel liegt
-      parts.push(log(V(-h + 0.16, 0, 0), V(-h + 0.34, 2.2, 0.1), 0.115), log(V(-h + 0.3, 2.3, 0), V(h * 0.4, 0.2, 0.5), 0.12), log(V(h - 0.5, 0.12, -0.6), V(h - 0.2, 0.14, 1.5), 0.11), log(V(h - 0.16, 0, 0), V(h - 0.22, 0.9, -0.05), 0.115));
+      parts.push(log0(V(-h + 0.16, 0, 0), V(-h + 0.34, 2.2, 0.1), 0.115), log0(V(-h + 0.3, 2.3, 0), V(h * 0.4, 0.2, 0.5), 0.12), log0(V(h - 0.5, 0.12, -0.6), V(h - 0.2, 0.14, 1.5), 0.11), log0(V(h - 0.16, 0, 0), V(h - 0.22, 0.9, -0.05), 0.115));
     }
     return merge(parts);
   }
   const frameCache = new Map();
   let freshFrame = 0;
-  for (const f of L.frames) {
+  for (const [nr, f] of L.frames.entries()) {
     const key = f.w.toFixed(1) + f.kind + (f.kind === 'neu' ? Math.floor(r() * 2) : Math.floor(r() * 3));
     let g = frameCache.get(key); if (!g) { g = frameGeo(f.w, f.kind); frameCache.set(key, g); }
     const m = M4().compose(V(f.x, -Math.abs(Math.sin(f.tilt)) * (f.w / 2 - 0.16), f.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.rot, f.tilt)), V(1, 1, 1));   // schiefer Türstock: beide Stempel stehen auf der Sohle, keiner hängt
     if (f.kind === 'neu' && ++freshFrame % 4 === 1) {
-      m.scale(V(f.w / 4, 1, 1));
+      m.scale(V(f.w / 4, 1, 1)); if (hatEH('Strecke')) { setze('Strecke', m); continue; }
       for (const p of lib.Strecke.parts) putFlat(p.geo, p.mat, m, f.x, 2.2, f.z, 1.24);
       continue;
     }
+    const hd = HD && tuerstock(f.w, f.kind, nr * 5 + (nr >> 2)); if (hd) { m.scale(V(hd.sx, 1, 1)); if (nr % 2) m.multiply(M4().makeRotationY(Math.PI)); setze(hd.name, m); continue; }
     put(g, woodSrc, m, f.x, 2.2, f.z, 1, f.kind === 'neu' ? WOOD_NEW : WOOD_OLD);
   }
   // Verzug: Bretter unter der Firste zwischen zwei Türstöcken
-  for (const p of L.planks) {
+  for (const [nr, p] of L.planks.entries()) {
+    const hd = HD && verzug(p.w, p.old, nr); if (hd) { setze(hd.name, mtx(p.x, 0, p.z, p.rot + (nr % 3 === 1 ? Math.PI : 0), V(hd.sx, 1, 1))); continue; }
     const parts = [], n = Math.floor(p.w / 0.5);
-    for (let i = 0; i < n; i++) { if (r() < (p.old ? 0.4 : 0.15)) continue; const x = -p.w / 2 + 0.45 + i * (p.w - 0.9) / Math.max(1, n - 1); const droop = p.old && r() < 0.3 ? 0.35 : 0; parts.push(board(x, 3.1 - droop * 0.5, 0, 0.2, 0.035, 2.5, (r() - 0.5) * 0.06, 0).applyMatrix4(M4().makeRotationX(droop * 0.25))); }
+    for (let i = 0; i < n; i++) { if (r() < (p.old ? 0.4 : 0.15)) continue; const x = -p.w / 2 + 0.45 + i * (p.w - 0.9) / Math.max(1, n - 1); const droop = p.old && r() < 0.3 ? 0.35 : 0; parts.push(board0(x, 3.1 - droop * 0.5, 0, 0.2, 0.035, 2.5, (r() - 0.5) * 0.06, 0).applyMatrix4(M4().makeRotationX(droop * 0.25))); }
     if (parts.length) put(merge(parts), woodSrc, mtx(p.x, 0, p.z, p.rot), p.x, 2.6, p.z, 0.9, p.old ? WOOD_OLD : WOOD_NEW);
   }
   // Wegweiser: Pfahl mit Pfeilbrett in Richtung des richtigen Wegs
@@ -430,6 +441,12 @@ export function buildWorld3(L, scene, Q = 1) {
     const along = s.horiz ? [1, 0] : [0, 1], out = s.horiz ? [0, s.side] : [s.side, 0];
     const wx = s.x + out[0] * (s.w / 2), wz = s.z + out[1] * (s.w / 2), n = Math.ceil(s.len / 0.42), pos = [], shine = [];
     const pt = (t, y, d) => [wx + along[0] * t - out[0] * d, y, wz + along[1] * t - out[1] * d];
+    if (hatEH('Floez_1')) {   // Meterstücke, Schauseite in den Gang; an Öffnungen bleibt die Wand frei
+      const N = Math.max(1, Math.round(s.len)), sx = s.len / N, rot = Math.atan2(-out[0], -out[1]);
+      for (let i = 0; i < N; i++) { const t = -s.len / 2 + (i + 0.5) * sx, frei = (q, d) => { const w = pt(t + q * sx, 0, d); return L.walkAt(w[0], w[2]); }; let d = 0.2; while (d > -1.8 && frei(0, d)) d -= 0.1;   // bis an den echten Fels
+        if (d === 0.2 || d <= -1.8 || frei(-0.42, d - 0.12) || frei(0.42, d - 0.12)) continue; const w = pt(t, 0, d + 0.07); setze('Floez_' + (1 + (i + Math.round(s.x) & 1)), mtx(w[0], 0, w[2], rot, V(sx * 1.04, 1, 1))); }
+      continue;
+    }
     let prev = null;
     for (let i = 0; i <= n; i++) {
       const t = -s.len / 2 + i * s.len / n, end = i === 0 || i === n ? 0.5 : 1;
@@ -449,6 +466,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const chainMetal = new THREE.MeshLambertMaterial({color:0x8997a9});
   function suspend(x,y,z) {
     const h = Math.max(.12,L.ceilAt(x,z) - y + .42);
+    if (hatEH('Haengeseil')) { setze('Haengeseil', mtx(x, y + h / 2 - .022, z, 0, V(1, h, 1))); if (hatEH('Deckenhaken')) setze('Deckenhaken', mtx(x, Math.min(L.ceilAt(x, z) + 0.04, y + h), z, x * 7)); return; }
     putFlat(cable,chainMetal,mtx(x,y+h/2-.022,z,0,V(1,h,1)),x,y-.23,z);
   }
   const drips = [], finds = ['Proben','Helm','Vesper','Kerzen','Vermessung','Marken'];
@@ -456,6 +474,7 @@ export function buildWorld3(L, scene, Q = 1) {
   for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot);
   const live = [];
   for (const p of L.props) {
+    if (hatEH(p.n) && ['Dampfwinde', 'Bohrer', 'Geode', 'Feuerkorb'].includes(p.n)) { setze(p.n, mtx(p.x, p.y, p.z, p.rot, p.s)); continue; }   // Bewegung steckt im Kit
     if (LIVE[p.n]) { live.push(p); continue; }   // bewegte Bausteine: eigene Objekte, siehe unten
     // Messpunkt des Lichts: an der Firste darunter, am Stoß ein Stück im Gang
     const o = p.top ? { ly: p.y - 0.9 } : (p.wall || p.flat) ? { lx: p.x - Math.sin(p.rot) * 0.55, lz: p.z - Math.cos(p.rot) * 0.55, ly: p.y + (p.wall ? 0 : 1) } : p.lean ? { lean: p.lean, lx: p.x - Math.sin(p.rot) * 0.4, lz: p.z - Math.cos(p.rot) * 0.4 } : {};
@@ -490,13 +509,20 @@ export function buildWorld3(L, scene, Q = 1) {
     if (L.pitAt(x, z, -1.2) || L.taken.hit(L.taken.rect(x, z, 0.42 * s, 0.36 * s), 0.02)) continue;
     model(name, x, -(lib[name]?.box.min.y ?? 0) * s - 0.04, z, hash(i, j, 96) * 6.28, s, 1, { ly: 0.6 });
   }
+  for (const [n, m] of moebel) setze(n, m);
   // Lampen: Modell am Haken, Leuchtpunkt als Sprite
   const glowPos = [], glowCol = [];
   for (const l of L.lamps) {
     if (l.hidden) continue;
     if (!l.crystal) suspend(l.x,l.y+.34,l.z);
     if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : { emis: new THREE.Color(l.c[0] * 0.85, l.c[1] * 0.85, l.c[2] * 0.85) });
-    glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; glowCol.push(l.c[0] * k, l.c[1] * k, l.c[2] * k);
+    if (EH.an && l.crystal) {   // der Schein sitzt im Kristall selbst; Licht ohne Kristall (an der Dampfwinde) bekommt keinen
+      let n = null, d = 1.7; for (const p of L.props) if (/Kristall|Amethyst/.test(p.n)) { const e = Math.hypot(p.x - l.x, p.z - l.z); if (e < d) { d = e; n = p; } }
+      if (!n && l.c[2] > l.c[0]) continue;
+      if (n) { const f = n.n === 'Amethyst' ? [0.42, 0.16, 0.62] : [0.05, 0.40, 0.34]; glowPos.push(n.x, n.y + 0.55 * (n.s || 1), n.z); glowCol.push(...f); continue; }
+    }
+    glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; const m = Math.max(...l.c) || 1, hd = (c) => EH.an ? (c / m) ** 1.7 * m * 0.62 : c;   // Schein farbig statt weiß
+    glowCol.push(hd(l.c[0]) * k, hd(l.c[1]) * k, hd(l.c[2]) * k);
   }
   cable.dispose();
   chainMetal.dispose();
@@ -518,7 +544,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const glowGeo = new THREE.BufferGeometry(); glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
   const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
   // Eingang: das Dungeon-Tor von Ebene 1 im Rücken
-  { const e = L.entry, z = e.z + 3.72; model('DoorsGothicArch', e.x, 0, z, Math.PI, 1.0, 1.2); model('ArchGothic', e.x, 0, z + 0.1, Math.PI, V(0.86, 0.9, 1), 1.2); }
+  { const e = L.entry, z = e.z + (HD ? 3.57 : 3.72); model('DoorsGothicArch', e.x, 0, z, Math.PI, 1.0, 1.2); model('ArchGothic', e.x, 0, z + (HD ? 0.06 : 0.1), Math.PI, V(0.86, 0.9, 1), 1.2); }
   // Portal der Wächterhalle
   model('Portalbogen', L.portal.x, 0, L.portal.z, 0, 0.92, 1.6);
 
@@ -526,7 +552,9 @@ export function buildWorld3(L, scene, Q = 1) {
   const covers = new Map();
   for (const p of L.pits) {
     const mid = (p.a0 + p.a1) / 2, span = p.a1 - p.a0, lat = p.lat, cxw = p.cx, czw = p.cz;
-    const deep = [], top = [];
+    const deep = [], top = [], holz = HD && hatEH('Rundholz_1') && hatEH('Bruecke_Bohle_1'); let hn = Math.round(cxw);
+    const log = holz ? (a, b, rad) => { const q = balken(a, b, rad, hn++); setze(q.name, q.m); return null; } : log0, board = holz ? (cx, cy, cz, sx, sy, sz, rotY = 0, rotZ = 0) => { const quer = sz > sx, len = quer ? sz : sx, bre = quer ? sx : sz, steil = sy > 0.3; const m = M4().makeTranslation(cx, cy, cz).multiply(M4().makeRotationY(rotY + (quer && !steil ? Math.PI / 2 : 0))).multiply(M4().makeRotationZ(rotZ + (steil ? Math.PI / 2 : 0))); m.scale(steil ? V(sy, 0.8, Math.max(sx, sz) / 0.24) : V(len, sy / 0.05, bre / 0.24)); setze(hn++ % 3 ? 'Bruecke_Bohle_1' : 'Bruecke_Bohle_2', m); return null; } : board0;
+    const oben = (l) => l.filter(Boolean);
     // Tropfsteine und Trümmer auf dem Grund
     for (let k = 0; k < 4; k++) { const a = p.a0 + 0.6 + r() * (span - 1.2), q = p.q0 + 0.5 + r() * (p.q1 - p.q0 - 1.0), c = PP(p, a, 0, q); model('Stalagmit', c.x, -DEPTH + 0.1, c.z, r() * 6.28, 1.2 + r() * 1.3, 1.4); }
     if (p.kind !== 'boden') for (const a of [p.a0 - 0.14, p.a1 + 0.14]) top.push(log(PP(p, a, -0.1, p.q0 + 0.15), PP(p, a, -0.1, p.q1 - 0.15), 0.13)); // Schwellen an beiden Kanten
@@ -536,7 +564,7 @@ export function buildWorld3(L, scene, Q = 1) {
       // Bohlenbelag: liegt dicht, ein paar Bohlen sind schief oder gerissen (trägt trotzdem überall)
       for (let a = p.a0 - 0.28; a < p.a1 + 0.3; a += 0.27) { const w = hw * 2 - (r() < 0.2 ? 0.25 : 0), off = (r() - 0.5) * 0.06, c = PP(p, a, -0.03, lat + off); top.push(p.horiz ? board(c.x, c.y, c.z, 0.23, 0.05, w, (r() - 0.5) * 0.05) : board(c.x, c.y, c.z, w, 0.05, 0.23, (r() - 0.5) * 0.05)); }
       // zwei Böcke tragen die Brücke aus der Tiefe
-      for (const f of [0.3, 0.7]) { const a = p.a0 + span * f; deep.push(log(PP(p, a, -DEPTH, lat - 1.05), PP(p, a, -0.24, lat - 0.5), 0.1), log(PP(p, a, -DEPTH, lat + 1.05), PP(p, a, -0.24, lat + 0.5), 0.1), log(PP(p, a, -0.3, lat - 0.85), PP(p, a, -0.3, lat + 0.85), 0.09), log(PP(p, a, -1.0, lat - 0.62), PP(p, a, -3.4, lat + 0.86), 0.06), log(PP(p, a, -1.0, lat + 0.62), PP(p, a, -3.4, lat - 0.86), 0.06)); }
+      for (const f of [0.3, 0.7]) { const a = p.a0 + span * f; if (hatEH('Bruecke_Bock')) { const c = PP(p, a, -0.18, lat); setze('Bruecke_Bock', mtx(c.x, c.y, c.z, p.horiz ? Math.PI / 2 : 0, V(1, (DEPTH - 0.18) / 7, 1))); continue; } deep.push(log(PP(p, a, -DEPTH, lat - 1.05), PP(p, a, -0.24, lat - 0.5), 0.1), log(PP(p, a, -DEPTH, lat + 1.05), PP(p, a, -0.24, lat + 0.5), 0.1), log(PP(p, a, -0.3, lat - 0.85), PP(p, a, -0.3, lat + 0.85), 0.09), log(PP(p, a, -1.0, lat - 0.62), PP(p, a, -3.4, lat + 0.86), 0.06), log(PP(p, a, -1.0, lat + 0.62), PP(p, a, -3.4, lat - 0.86), 0.06)); }
     } else if (p.kind === 'bruch') {
       // abgerissen: an beiden Kanten ragen Stümpfe der Längsbalken hinaus und hängen durch, in der Mitte steht ein gebrochener Bock
       for (const [a, s] of [[p.a0, 1], [p.a1, -1]]) for (const q of [-0.5, 0.5]) { const len = 0.35 + r() * 0.5; top.push(log(PP(p, a - s * 0.7, -0.17, lat + q), PP(p, a + s * len, -0.3 - r() * 0.25, lat + q), 0.1)); if (r() < 0.6) { const c = PP(p, a + s * (len - 0.05), -0.62, lat + q * 1.1); top.push(p.horiz ? board(c.x, c.y, c.z, 0.04, 0.7, 0.2, 0, s * 0.25) : board(c.x, c.y, c.z, 0.2, 0.7, 0.04, 0, 0)); } }
@@ -550,17 +578,18 @@ export function buildWorld3(L, scene, Q = 1) {
       light(cxw, 0.4, czw, tmpC);
       for (let i = 0; i < n; i++) {
         const q = p.q0 + 0.15 + i * ((p.q1 - p.q0 - 0.3) / Math.max(1, n - 1)), short = r() < 0.2 ? 0.55 + r() * 0.3 : 1, sh = (r() < 0.5 ? -1 : 1) * (1 - short) * lenP / 2;
-        const g = p.horiz ? board(0, 0, 0, lenP * short, 0.045, 0.24) : board(0, 0, 0, 0.24, 0.045, lenP * short), col = new Float32Array(g.attributes.position.count * 3), k = 0.75 + r() * 0.4;
+        const g = p.horiz ? board0(0, 0, 0, lenP * short, 0.045, 0.24) : board0(0, 0, 0, 0.24, 0.045, lenP * short), col = new Float32Array(g.attributes.position.count * 3), k = 0.75 + r() * 0.4;
         for (let v = 0; v < col.length; v += 3) { col[v] = tmpC[0] * k; col[v + 1] = tmpC[1] * k; col[v + 2] = tmpC[2] * k; }
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        const m = new THREE.Mesh(g, woodOld), c = PP(p, mid + sh, 0.03 + r() * 0.025, q); m.position.copy(c); m.rotation.set((r() - 0.5) * 0.05, (r() - 0.5) * 0.07, (r() - 0.5) * 0.05);
+        const eh = hatEH('Boden_Bohle') ? instantiate('EH_Boden_Bohle') : null, m = eh ? new THREE.Group() : new THREE.Mesh(g, woodOld); if (eh) { eh.rotation.y = p.horiz ? 0 : Math.PI / 2; eh.scale.set(lenP * short / 1.6 * (i % 2 ? 1 : -1), 1, i % 2 ? 1 : -1); m.add(eh); }
+        const c = PP(p, mid + sh, 0.03 + r() * 0.025, q); m.position.copy(c); m.rotation.set((r() - 0.5) * 0.05, (r() - 0.5) * 0.07, (r() - 0.5) * 0.05);
         attach(m, cxw, czw); cover.planks.push({ m, home: c.clone(), rot: m.rotation.clone(), vy: 0, w: V((r() - 0.5) * 5, (r() - 0.5) * 2, (r() - 0.5) * 5), delay: r() * 0.25 });
       }
       // zwei Querriegel darunter (bleiben stehen und zeigen nach dem Einbruch, wo der Belag lag)
       for (const f of [0.22, 0.78]) deep.push(log(PP(p, p.a0 + span * f, -0.09, p.q0 - 0.1), PP(p, p.a0 + span * f, -0.09, p.q1 + 0.1), 0.07));
     }
-    if (top.length) put(merge(top), woodSrc, M4(), cxw, 0.6, czw, 1.15, p.kind === 'bruch' ? WOOD_OLD : WOOD_NEW);
-    if (deep.length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
+    if (oben(top).length) put(merge(top), woodSrc, M4(), cxw, 0.6, czw, 1.15, p.kind === 'bruch' ? WOOD_OLD : WOOD_NEW);
+    if (oben(deep).length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
   }
 
   const lachen = [];
@@ -584,7 +613,8 @@ export function buildWorld3(L, scene, Q = 1) {
   werk.fertig(); batch.build(group);
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
-  if (L.webs.length) {
+  if (L.webs.length && hatEH('Spinnweben_1')) L.webs.forEach((w, i) => { const s = 1.0 + r() * 0.45, h = w.w / 2 - 0.35, m = mtx(w.x, 0, w.z, w.rot).multiply(mtx(w.side * h, 2.9, 0.02, w.side > 0 ? Math.PI : 0, s)), n = 'Spinnweben_' + (1 + i % 3); setze(hatEH(n) ? n : 'Spinnweben_1', m); });
+  else if (L.webs.length) {
     const pos = [], uv = [];
     for (const w of L.webs) { const m = mtx(w.x, 0, w.z, w.rot), h = w.w / 2 - 0.35, s = 1.15 + r() * 0.5; const a = V(w.side * h, 2.9, 0).applyMatrix4(m), b = V(w.side * (h - s), 2.92, 0).applyMatrix4(m), c = V(w.side * (h - 0.12), 2.9 - s, 0).applyMatrix4(m); pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); uv.push(0, 1, 1, 1, 0, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -682,14 +712,14 @@ export function buildWorld3(L, scene, Q = 1) {
   const vol = (x, z, reach = 26) => Math.max(0, 1 - Math.hypot(cam.x - x, cam.z - z) / reach);
   // Steinschlag (Wächter und Druckplatten): Brocken fallen von der Firste
   const rocks = [];
-  const rockGeo = lib.Fels_2?.parts[0].geo;
-  function rockfall(x, z, delay) { if (!rockGeo) return; const m = new THREE.Mesh(rockGeo, S.rockDyn); const y0 = Math.min(8, L.ceilAt(x, z) - 0.6); m.position.set(x, y0, z); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.scale.setScalar(0.8 + Math.random() * 0.5); m.visible = false; group.add(m); rocks.push({ m, t: 0, delay, y0 }); }
+  const rockGeo = lib.Fels_2?.parts[0].geo, rockMat = lib.Fels_2?.hd === 'EH' ? lib.Fels_2.parts[0].mat : S.rockDyn;
+  function rockfall(x, z, delay) { if (!rockGeo) return; const m = new THREE.Mesh(rockGeo, rockMat); const y0 = Math.min(8, L.ceilAt(x, z) - 0.6); m.position.set(x, y0, z); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.scale.setScalar(0.8 + Math.random() * 0.5); m.visible = false; group.add(m); rocks.push({ m, t: 0, delay, y0 }); }
   // Druckplatten: glimmende Rune über der Platte, nach dem Auslösen bleibt Schutt liegen
   const plateFx = new Map();
   L.plates.forEach((q, i) => {
-    const rune = new THREE.Mesh(S.tri, S.rune); rune.position.set(q.x, 0.1, q.z); attach(rune, q.x, q.z);
+    const rune = hatEH('Runenplatte') ? instantiate('EH_Runenplatte') : new THREE.Mesh(S.tri, S.rune); rune.position.set(q.x, hatEH('Runenplatte') ? 0.06 : 0.1, q.z); attach(rune, q.x, q.z);
     const rubble = new THREE.Group(); rubble.visible = false; attach(rubble, q.x, q.z);
-    for (let k = 0; k < 6; k++) { const name = k < 2 ? 'Fels_2' : k < 4 ? 'Fels_1' : 'Fels_3', e = lib[name]; if (!e) continue; const a = hash(i, k, 71) * 6.283, d = k ? 0.5 + hash(i, k, 72) * 1.3 : 0.1, s = (k < 2 ? 0.55 : 0.8) + hash(i, k, 73) * 0.4; const m = new THREE.Mesh(e.parts[0].geo, S.rockDyn); m.scale.setScalar(s); m.position.set(q.x + Math.cos(a) * d, -e.box.min.y * s - 0.05, q.z + Math.sin(a) * d); m.rotation.y = a * 3; rubble.add(m); }
+    for (let k = 0; k < 6; k++) { const name = k < 2 ? 'Fels_2' : k < 4 ? 'Fels_1' : 'Fels_3', e = lib[name]; if (!e) continue; const a = hash(i, k, 71) * 6.283, d = k ? 0.5 + hash(i, k, 72) * 1.3 : 0.1, s = (k < 2 ? 0.55 : 0.8) + hash(i, k, 73) * 0.4; const m = new THREE.Mesh(e.parts[0].geo, e.hd === 'EH' ? e.parts[0].mat : S.rockDyn); m.scale.setScalar(s); m.position.set(q.x + Math.cos(a) * d, -e.box.min.y * s - 0.05, q.z + Math.sin(a) * d); m.rotation.y = a * 3; rubble.add(m); }
     plateFx.set(q.id, { q, rune, rubble, st: 0, t: 0 });
   });
   // Dampf: Strahl quer durch die Strecke (zwei gekreuzte Flächen, zur Wand hin breiter und blasser)
@@ -707,13 +737,14 @@ export function buildWorld3(L, scene, Q = 1) {
   // Lore: steht am fernen Ende der Strecke, rollt nach dem Auslösen heran und kippt am Ende aus dem Gleis
   const cartFx = L.carts.map((c) => {
     const b = { pos: [], nor: [], col: [], bake: [] }, amb = [0.3, 0.27, 0.25];
-    for (const name of ['Lore', 'Lore_Ladung']) for (const p of lib[name]?.parts || []) flatInto(b, p.geo, p.mat, M4(), amb, 1);
-    const g = new THREE.Group(), mesh = new THREE.Mesh(flatGeo(b), S.flat); g.add(mesh);
+    for (const name of ['Lore', 'Lore_Ladung']) for (const p of (lib[name]?.hd ? [] : lib[name]?.parts || [])) flatInto(b, p.geo, p.mat, M4(), amb, 1);
+    const g = new THREE.Group(), hd = hatEH('Lore') && hatEH('Lore_Ladung'), raeder = []; if (hd) { const lo = instantiate('EH_Lore', { still: true }), la = instantiate('EH_Lore_Ladung', { still: true }); g.add(lo, la); lo.traverse(o => { if (o.isMesh && o.userData.mov && Math.abs(o.userData.mov.ax.x) > 0.9 && o.userData.mov.piv.y < 0.35) raeder.push(o); }); for (const o of raeder) { const pv = new THREE.Group(); pv.position.copy(o.userData.mov.piv); o.position.sub(pv.position); lo.add(pv); pv.add(o); o.userData.achse = pv; } }
+    else g.add(new THREE.Mesh(flatGeo(b), S.flat));
     const lampS = new THREE.Sprite(S.spark); lampS.position.set(0, .716, -.87); lampS.scale.setScalar(0.01); g.add(lampS);
     const yaw = c.horiz ? (c.ux > 0 ? -Math.PI / 2 : Math.PI / 2) : (c.uz > 0 ? Math.PI : 0); // Nase (−z des Bausteins) in Fahrtrichtung
     group.add(g);
     const stop = V(c.x1 + (c.horiz ? 0 : 1.1), 0.42, c.z1 + (c.horiz ? 1.1 : 0));
-    const fxc = { c, g, lampS, yaw, stop, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
+    const fxc = { c, g, lampS, yaw, raeder, stop, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
     return fxc;
   });
   const cartPark = (f) => { f.st = 0; f.t = 0; f.s = 0; f.g.position.set(f.c.x0, .15, f.c.z0); f.g.rotation.set(0, f.yaw, 0); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = true; };
@@ -722,14 +753,14 @@ export function buildWorld3(L, scene, Q = 1) {
 
   // Ereignisse der Fallen vom Spielleiter (level2.js reicht sie durch)
   function hazard(ev) {
-    if (ev.k === 'm2dampf') { const f = ventFx[ev.i]; if (!f) return; f.t = 0; f.w = ev.w; f.d = ev.d; f.hiss = false; mineSfx('zisch', vol(f.v.x, f.v.z, 18)); }
+    if (ev.k === 'm2dampf') { const f = ventFx[ev.i]; if (!f) return; f.t = 0; f.w = ev.w; f.d = ev.d; f.hiss = false; f.eh = dampfstrahl(f.noz, f.dir, f.len, ev.w, ev.d); mineSfx('zisch', vol(f.v.x, f.v.z, 18)); }
     else if (ev.k === 'm2lore') { const f = cartFx[ev.i]; if (!f || f.st) return; f.st = 1; f.t = 0; f.w = ev.w; f.v = ev.v; mineSfx('rollen', vol(f.c.tx, f.c.tz, 40), ev.w + f.c.len / ev.v); }
     else if (ev.k === 'm2knarren') { const c = covers.get(ev.id); if (!c || c.st) return; c.st = 1; c.t = 0; mineSfx('knarren', vol(c.p.cx, c.p.cz, 16)); }
   }
   function onObj(ev) {
     if (ev.k === 'tropf') { dropObj(ev); return; }
     if (ev.k === 'portal') portalTarget = 1;
-    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
+    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; c.eh = bruchwolke(c.p.cx, c.p.cz, Math.min(c.p.x1 - c.p.x0, c.p.z1 - c.p.z0) / 2 + 0.3); mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
     else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
     else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
   }
@@ -748,13 +779,14 @@ export function buildWorld3(L, scene, Q = 1) {
   const bladeGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.62, 0.05); sh.quadraticCurveTo(0, -0.62, 0.62, 0.05); sh.quadraticCurveTo(0, -0.28, -0.62, 0.05); return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025); })();
   const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(3.05, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? -Math.PI / 2 : 0; group.add(pivot);   // so schwingt das Beil auf derselben Seite, auf der die Simulation trifft
     const swing = new THREE.Group(); pivot.add(swing);
+    if (hatEH('Pendelbeil')) { const b = instantiate('EH_Pendelbeil'), h = instantiate('EH_Pendel_Balken'); b.scale.y = q.len / 2.5; swing.add(b); h.rotation.y = Math.PI / 2; h.scale.x = (q.w + 0.6) / 2.8; pivot.add(h); return { q, swing, last: 0 }; }
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, q.len - 0.35, 6), steel); rod.position.y = -(q.len - 0.35) / 2; swing.add(rod);
     const blade = new THREE.Mesh(bladeGeo, steel); blade.position.y = -q.len + 0.32; swing.add(blade);
     const edge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 3, 24, Math.PI * 0.8).rotateZ(Math.PI * 1.1), edgeMat); edge.position.y = -q.len + 0.62; swing.add(edge);
     const beam = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.6, 0.22, 0.24), beamMat); beam.rotation.y = Math.PI / 2; pivot.add(beam);
     return { q, swing, last: 0 }; });
   const dropGeo = new THREE.ConeGeometry(0.3, 1.7, 7).rotateX(Math.PI).translate(0, -0.85, 0);
-  const drops = (L.drops || []).map((d) => { const m = new THREE.Mesh(dropGeo, S.rockDyn); m.scale.setScalar(d.s); m.position.set(d.x, d.y, d.z); group.add(m);
+  const drops = (L.drops || []).map((d) => { const m = hatEH('Tropfsteinfalle') ? instantiate('EH_Tropfsteinfalle') : new THREE.Mesh(dropGeo, S.rockDyn); m.scale.setScalar(d.s); m.position.set(d.x, d.y, d.z); group.add(m);
     const crack = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 7).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a221a, transparent: true, opacity: 0.8, depthWrite: false })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
     return { d, m, st: 0, t: 0, v: 0 }; });
   const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } };
@@ -765,7 +797,7 @@ export function buildWorld3(L, scene, Q = 1) {
     group, fog, background, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
-      wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; cam.copy(camPos); FROST.value = 0;
+      wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
@@ -806,7 +838,7 @@ export function buildWorld3(L, scene, Q = 1) {
         if (on && !f.hiss) { f.hiss = true; mineSfx('dampf', vol(f.v.x, f.v.z, 20), f.d); }
         if (f.t > end + 0.35) { f.t = -1; f.mesh.visible = false; continue; }
         const k = on ? Math.min(1, (f.t - f.w) / 0.12) * Math.min(1, Math.max(0, (end + 0.35 - f.t) / 0.35)) : 0;
-        f.mesh.visible = true; f.mat.opacity = on ? 0.62 * k : 0.16 * (f.t / f.w); f.mesh.scale.set(on ? 0.3 + 0.7 * k : 0.22, 1, 1);
+        f.mesh.visible = !f.eh; f.mat.opacity = on ? 0.62 * k : 0.16 * (f.t / f.w); f.mesh.scale.set(on ? 0.3 + 0.7 * k : 0.22, 1, 1);
         if (fx && near) { f.acc += dt * (on ? 70 : 16); while (f.acc > 1) { f.acc--; if (on && f.t < end) fx.emit(f.noz, 1, Math.random() < 0.5 ? 0xd4e6ec : 0x9ab4be, { speed: f.len / 0.42, dir: f.dir, spread: 0.2, life: 0.5, drag: 0.6, gravity: -0.8 }); else if (!on) fx.emit(f.noz, 1, 0xb8ccd4, { speed: 0.9, dir: f.dir, spread: 0.6, life: 0.5, gravity: -0.7 }); } }
       }
       S.steam.offset.x = -t * 1.7;
@@ -817,17 +849,18 @@ export function buildWorld3(L, scene, Q = 1) {
         if (f.st === 1 || f.st === 2) {
           f.t += dt;
           if (f.st === 1) { f.g.rotation.z = Math.sin(t * 46) * 0.03 * Math.min(1, f.t / f.w); if (f.t >= f.w) { f.st = 2; f.g.rotation.z = 0; } }
-          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, .15 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
+          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, .15 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; for (const o of f.raeder) o.userData.achse.rotation.x = -f.s / 0.15; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
           const glow = Math.min(1, f.t / 0.5) * (0.85 + Math.sin(t * 40) * 0.15); f.lampS.scale.setScalar(0.9 * glow + 0.01); cl = 7 * glow; cartLight.position.set(f.g.position.x + c.ux * .94, .94, f.g.position.z + c.uz * .94);
           if (fx && f.g.visible) { f.acc += dt * (f.st === 2 ? 60 : 14); while (f.acc > 1) { f.acc--; fx.emit(tmp.set(f.g.position.x + (Math.random() - 0.5) * 0.7, 0.12, f.g.position.z + (Math.random() - 0.5) * 0.7), 1, Math.random() < 0.6 ? 0xffb040 : 0xff6a20, { speed: 2.2, dir: tmp2.set(-c.ux, 0.5, -c.uz), spread: 0.7, life: 0.35, gravity: 5 }); } }
         } else if (f.st === 3) { // springt aus dem Gleis und kippt gegen den Stoß (bis das Ende vom Spielleiter bestätigt ist)
           f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, .15, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
           if (f.t > 1.2) { cartWreck(f); f.burst = true; mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); }
         }
-        if (f.burst && fx) { f.burst = false; fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
+        if (f.burst && fx) { f.burst = false; bruchwolke(f.stop.x, f.stop.z, 1.5, true); fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
       }
       cartLight.intensity += (cl - cartLight.intensity) * Math.min(1, dt * 12);
       if (!fx) return;
+      rauchen(L, dt, camPos, fx);
       // Staub im Lampenlicht
       dustAcc += dt * 5; while (dustAcc > 1) { dustAcc--; fx.emit(tmp.set(camPos.x + (Math.random() - 0.5) * 7, 0.4 + Math.random() * 2.2, camPos.z + (Math.random() - 0.5) * 7), 1, VC.dust, { speed: 0.06, life: 2.6, gravity: -0.03, drag: 0.5 }); }
       // Tropfen von den Tropfsteinen in der Nähe

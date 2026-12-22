@@ -4,13 +4,13 @@
     "area"
   ],
   "frames": {},
-  "fps": 30,
+  "fps": 24,
   "additive": true,
   "clips": {
     "area": {
       "duration": 1.8,
       "loop": false,
-      "triangles": 1840
+      "triangles": 10338
     }
   },
   "blend": {

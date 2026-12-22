@@ -1,0 +1,23 @@
+{
+ "id": "ehbann",
+ "parts": [
+  "area"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 1.0,
+   "loop": true,
+   "triangles": 7884
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Gefahrenkreis",
+ "art": "Warnung",
+ "text": "Allgemeiner Warnkreis der Grube (area, 1 s, Schleife, Radius 1, mit der Ansagezeit als life): Doppelring, wandernde Rauten und Zähne, zusammenlaufender Ring. Ersetzt den schlichten Ring des Ereignisses „ring“."
+}

@@ -2,7 +2,8 @@
 // Ruine, die Eissperre im Schlosstor und die Anordnung der Prunktreppe (Läufe, Geländer, Pfeiler) und der Plateau-Brüstung.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { libMat, frostMaterial } from './assets.js';
+import { lib, libMat, frostMaterial } from './assets.js';
+import { hatRK } from './reifkrone.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const up = V(0, 1, 0);
@@ -100,6 +101,6 @@ export function gateBarrier(C) {
   const group = new THREE.Group(), barrierMat = iceMaterial(0x7fd4ff, { opacity: 0.72, rim: 0xe0fbff, rimK: 1.3, emissive: 0x1a5a7a, side: THREE.DoubleSide });
   const s = new THREE.Shape(), hw = 1.8, ah = 3.3; s.moveTo(-hw, 0); s.lineTo(-hw, ah); s.quadraticCurveTo(-hw, ah + 1.2, 0, 5.0); s.quadraticCurveTo(hw, ah + 1.2, hw, ah); s.lineTo(hw, 0);
   const gate = new THREE.Mesh(new THREE.ShapeGeometry(s, 8), barrierMat); gate.position.set(C.x, C.h - 0.05, C.gate.z + 0.25); group.add(gate);
-  const runes = [-1, 0, 1].map((k) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.4, 6), new THREE.MeshBasicMaterial({ color: 0x8aa0b8, side: THREE.DoubleSide, fog: false })); m.position.set(C.x + k * 1.0, C.h + 1.8 + (k ? 0 : 1.2), C.gate.z + 0.32); group.add(m); return m; });
+  const runes = [-1, 0, 1].map((k) => { const m = new THREE.Mesh(hatRK('Torrune') ? lib.RK_Torrune.parts[0].geo : new THREE.RingGeometry(0.26, 0.4, 6), new THREE.MeshBasicMaterial({ color: 0x8aa0b8, side: THREE.DoubleSide, fog: false })); m.position.set(C.x + k * 1.0, C.h + 1.8 + (k ? 0 : 1.2), C.gate.z + 0.32); group.add(m); return m; });
   return { group, gate, runes, barrierMat };
 }

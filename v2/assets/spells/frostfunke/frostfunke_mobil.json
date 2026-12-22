@@ -1,0 +1,32 @@
+{
+  "id": "frostfunke",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.55,
+      "loop": false,
+      "triangles": 428
+    },
+    "flight": {
+      "duration": 0.6,
+      "loop": true,
+      "triangles": 876
+    },
+    "impact": {
+      "duration": 0.5,
+      "loop": false,
+      "triangles": 900
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

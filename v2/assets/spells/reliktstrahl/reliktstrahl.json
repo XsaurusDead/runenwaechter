@@ -5,18 +5,18 @@
     "beam"
   ],
   "frames": {},
-  "fps": 30,
+  "fps": 24,
   "additive": true,
   "clips": {
     "area": {
-      "duration": 2,
+      "duration": 2.0,
       "loop": true,
-      "triangles": 592
+      "triangles": 6016
     },
     "beam": {
       "duration": 0.6,
       "loop": true,
-      "triangles": 932
+      "triangles": 3778
     }
   },
   "blend": {

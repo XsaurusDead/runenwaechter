@@ -12,6 +12,7 @@ import { MageFigure } from './mages.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { RFT } from './rfmove.js';
 import { hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
+import { zauberbilder } from './zauberbilder.js';
 import { canvasTex, normalFrom, plankTexture, mosaicTexture, rugTexture, paintingTexture, signTexture, makeFire } from './hubparts.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -458,8 +459,10 @@ export function buildHub(L, scene) {
         gl_FragColor = vec4(c * mul * 0.86 + add, 1.0);
         #include <colorspace_fragment>
       }` });
-  // Gemälde im Goldrahmen; (x, y, z) = Mitte, ry = Blickrichtung der Bildseite
+  // Gemälde im Goldrahmen; (x, y, z) = Mitte, ry = Blickrichtung der Bildseite. Mit dem Kit Zauberbilder ist jedes Bild ein Fenster in eine kleine Welt (zauberbilder.js)
+  const zauber = zauberbilder(group);
   const picture = (kind, seed, w, h, x, y, z, ry, chunk = 'h') => {
+    if (zauber.haenge(kind, seed, w, h, x, y, z, ry)) return;
     const tex = paintingTexture(kind, seed), live = kind !== 'wiese';   // die meisten Bilder leben, wie es sich für ein Zaubererschloss gehört
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), live ? livingPainting(tex, kind) : new THREE.MeshLambertMaterial({ map: tex })); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
     if (hat('Bilderrahmen_Leiste')) return rahmen(fixed, mtx(x, y, z, ry), w, h, chunk);
@@ -877,7 +880,7 @@ export function buildHub(L, scene) {
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); }
-      rollen?.update(dt, camPos);
+      rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos);
       if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
       if (zeigen(figure.root, FIG[0], FIG[1], camPos)) figure.update(dt); if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) doll.update(dt);
       if (zeigen(merchant.root, merchant.root.position.x, merchant.root.position.z, camPos)) merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);

@@ -1,0 +1,26 @@
+{
+  "id": "eisdornen",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.6,
+      "loop": false,
+      "triangles": 1390
+    },
+    "impact": {
+      "duration": 0.8,
+      "loop": false,
+      "triangles": 394
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

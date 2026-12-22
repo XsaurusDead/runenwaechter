@@ -1,0 +1,29 @@
+{
+ "id": "ehhiebq",
+ "parts": [
+  "area",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 0.6,
+   "loop": false,
+   "triangles": 806
+  },
+  "impact": {
+   "duration": 1.1,
+   "loop": false,
+   "triangles": 2979
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Hackenhieb",
+ "art": "Nahkampf",
+ "text": "Hieb der Spitzhacke: blanke Sichel mit Erzader fegt vorn herum und nach unten (area, 0,6 s, Radius 1, vorn −Z; im Spiel 3,8), Einschlag der Spitze im Boden (impact, Radius 1; im Spiel etwa 1,4)."
+}

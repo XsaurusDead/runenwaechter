@@ -1,0 +1,29 @@
+{
+ "id": "ehschrei",
+ "parts": [
+  "cast",
+  "area"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "cast": {
+   "duration": 1.3,
+   "loop": false,
+   "triangles": 10990
+  },
+  "area": {
+   "duration": 1.6,
+   "loop": false,
+   "triangles": 18020
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Grubenschrei",
+ "art": "Schrei",
+ "text": "Schrei: Schallringe mit Zackenrand und ein Geisterschädel brechen aus dem Kiefer nach −Z (cast, 1,3 s; im Spiel Maßstab 1,3 am Mund) und Staub rieselt rundum von der Firste (area, 1,6 s, einmalig, Radius 1)."
+}

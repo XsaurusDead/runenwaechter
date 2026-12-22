@@ -1,0 +1,38 @@
+{
+  "id": "gt_sonne",
+  "parts": [
+    "charge",
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "charge": {
+      "duration": 0.8,
+      "loop": false,
+      "triangles": 10320
+    },
+    "cast": {
+      "duration": 0.38,
+      "loop": false,
+      "triangles": 3732
+    },
+    "flight": {
+      "duration": 1.0,
+      "loop": true,
+      "triangles": 10102
+    },
+    "impact": {
+      "duration": 1.0,
+      "loop": false,
+      "triangles": 11440
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

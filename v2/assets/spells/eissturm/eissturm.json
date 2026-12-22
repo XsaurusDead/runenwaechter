@@ -8,9 +8,9 @@
   "additive": true,
   "clips": {
     "area": {
-      "duration": 2,
+      "duration": 2.0,
       "loop": true,
-      "triangles": 880
+      "triangles": 29520
     }
   },
   "blend": {

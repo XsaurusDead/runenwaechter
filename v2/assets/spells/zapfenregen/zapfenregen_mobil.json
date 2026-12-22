@@ -1,0 +1,32 @@
+{
+  "id": "zapfenregen",
+  "parts": [
+    "area",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.2,
+      "loop": true,
+      "triangles": 1358
+    },
+    "flight": {
+      "duration": 0.4,
+      "loop": true,
+      "triangles": 858
+    },
+    "impact": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 1128
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -5,11 +5,11 @@ import { sfx } from './audio.js';
 
 const V=(...a)=>new T.Vector3(...a);
 const bolts=new Map(Object.entries(SPELLS).filter(([,s])=>s.proj).map(([id,s])=>[s.proj,id]));
-// Geschosse der Gegner mit eigenem RuneFX (Ebenen melden sie an): Art -> [ID, Größe des Einschlags, Größe im Flug, Farbe]
+// Geschosse der Gegner mit eigenem RuneFX (Ebenen melden sie an): Art -> [ID, Größe des Einschlags, Größe im Flug, Farbe, Größe der Lache am Boden (0 = keine)]
 const enemyBolts=new Map();
 // Höchstzahl gleichzeitiger Einschläge je Geschossart; darüber nur Funken (die Brille setzt sie niedriger, siehe azgoroth.js)
 export const boltCap={n:10};
-export function registerRuneProj(kind,id,impact=1,size=1,color=0x9fe0ff){enemyBolts.set(kind,{id,impact,size,color})}
+export function registerRuneProj(kind,id,impact=1,size=1,color=0x9fe0ff,lache=0){enemyBolts.set(kind,{id,impact,size,color,lache})}
 const zones={heil:'heilquell',ranken:'dornenranken',wolke:'giftwolke',zeit:'zeitblase',
   blizzard:'blizzard',fwall:'flammenwand',eiswall:'eiswall',falle:'runenfalle'};
 const buffs={schild:'frostschild',stein:'steinhaut',schleier:'nachtschleier'};
@@ -51,8 +51,15 @@ export class RuneBridge extends RunePlayer {
       shot.stop();
       if(eb){let n=0;for(const f of this.live)if(f.id===id&&f.part==='impact')n++;if(n>=boltCap.n){this.view.ctx.fx.emit(p.isVector3?p:V(...(Array.isArray(p)?p:[p.x,p.y,p.z])),10,eb.color,{speed:2.5,life:.4,gravity:2});return}}
       if(this.has(id,'impact'))this.play(id,'impact',{at:p,scale:eb?eb.impact:SPELLS[id].radius||1});
+      if(eb?.lache)this.lache(id,p.isVector3?p:V(...(Array.isArray(p)?p:[p.x,p.y,p.z])),eb.lache);
     }};
     return v;
+  }
+  // Lache unter dem Einschlag: einmal die Phase area, nur auf begehbarem Boden in Reichweite, höchstens vier (Brille: zwei)
+  lache(id,p,scale){
+    const L=this.view.L,g=this.ground(p.x,p.z);if(!this.has(id,'area')||L.walk&&!L.walk(p.x,p.z)||Math.abs(p.y-g.y)>2.2)return;
+    let n=0;for(const f of this.live)if(f.id===id&&f.part==='area')n++;if(n>=(boltCap.n<10?2:4))return;
+    this.play(id,'area',{at:g,scale,loop:false});
   }
   zone(ev,z){
     const id=ev.k==='turm'?(ev.e==='feuer'?'runenturm':'arkanesgeschuetz'):zones[ev.k];

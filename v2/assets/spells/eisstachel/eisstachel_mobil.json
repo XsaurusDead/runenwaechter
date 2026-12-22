@@ -1,0 +1,26 @@
+{
+  "id": "eisstachel",
+  "parts": [
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "flight": {
+      "duration": 0.5,
+      "loop": true,
+      "triangles": 283
+    },
+    "impact": {
+      "duration": 0.45,
+      "loop": false,
+      "triangles": 508
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

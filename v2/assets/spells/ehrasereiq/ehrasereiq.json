@@ -1,0 +1,29 @@
+{
+ "id": "ehrasereiq",
+ "parts": [
+  "cast",
+  "area"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "cast": {
+   "duration": 1.4,
+   "loop": false,
+   "triangles": 1269
+  },
+  "area": {
+   "duration": 1.9,
+   "loop": false,
+   "triangles": 3266
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Raserei des Grubenwächters",
+ "art": "Phasenwechsel",
+ "text": "Raserei: Funken und Kohlenstaub strömen in die Kiepe (cast, 1,4 s, um den Körper, Höhe 1 = Körpergröße), dann Ausbruch mit Feuerring, Kohlehagel und Glutrissen (area, 1,9 s, einmalig, Radius 1; im Spiel etwa 6)."
+}

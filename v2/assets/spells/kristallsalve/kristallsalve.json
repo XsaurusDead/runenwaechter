@@ -12,17 +12,17 @@
     "cast": {
       "duration": 0.7,
       "loop": false,
-      "triangles": 464
+      "triangles": 6258
     },
     "flight": {
       "duration": 0.5,
       "loop": true,
-      "triangles": 324
+      "triangles": 4215
     },
     "impact": {
       "duration": 0.5,
       "loop": false,
-      "triangles": 320
+      "triangles": 4534
     }
   },
   "blend": {

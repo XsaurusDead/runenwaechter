@@ -5,22 +5,23 @@
     "impact"
   ],
   "frames": {},
-  "fps": 30,
+  "fps": 24,
   "additive": true,
   "clips": {
     "area": {
       "duration": 0.7,
       "loop": false,
-      "triangles": 832
+      "triangles": 7516
     },
     "impact": {
       "duration": 0.55,
       "loop": false,
-      "triangles": 364
+      "triangles": 2848
     }
   },
   "blend": {
     "Core": "opaque",
-    "Glow": "additive"
+    "Glow": "additive",
+    "Staub": "alpha"
   }
 }

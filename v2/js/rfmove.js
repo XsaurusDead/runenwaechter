@@ -32,6 +32,7 @@ export function moveInfo(name, bew, piv, box, mov = null) {
   }
   // Kits mit 14. Wert: Taktversatz (0…1) statt der Nummer im Namen, damit Paare (Flügel, Propeller) im Gleichtakt laufen
   if (m && m.length > 13) { const f = info.of || info.bf || info.sf || Math.abs(info.spin) / 6.2831853; info.ph = k === KIND.dampf ? m[13] / (3 * info.bf + 1) : f ? m[13] / (3 * f) : 0; }
+  info.fest = !!(m && m[14]);   // 15. Wert: reine Weltzeit ohne Ortsversatz (Zahnräder, die ineinandergreifen)
   if (k === KIND.wind) { info.piv.set(c.x, 0, c.z); info.rise = Math.max(0.4, box.max.y); }
   if (k === KIND.fahne) {
     // Wandbanner hängen (Wellen nach unten stärker), Turmfahnen wehen von der Stange weg
@@ -50,7 +51,7 @@ export function moveGeo(geo, info) {
     A.set([info.ax.x, info.ax.y, info.ax.z, info.spin], i * 4);
     B.set([info.osc, info.of, info.bob, info.bf], i * 4);
     C.set([info.sa, info.sf, info.sy, info.k], i * 4);
-    D.set([info.ph, info.rise, info.smax, 1], i * 4);
+    D.set([info.ph, info.rise, info.smax, info.fest ? -1 : 1], i * 4);
   }
   geo.setAttribute('rfPiv', new THREE.BufferAttribute(P, 3)); geo.setAttribute('rfA', new THREE.BufferAttribute(A, 4));
   geo.setAttribute('rfB', new THREE.BufferAttribute(B, 4)); geo.setAttribute('rfC', new THREE.BufferAttribute(C, 4)); geo.setAttribute('rfD', new THREE.BufferAttribute(D, 4));

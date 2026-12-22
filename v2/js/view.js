@@ -203,7 +203,7 @@ export class View {
   // Bosse brauchen länger und beben dabei. Tiere mit eigener Sterbebewegung spielen erst diese ab.
   startDeath(v) {
     const B = !!v.def.boss, clip = !!v.actions[v.look.death];
-    v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: clip && v.look.dis0 || (B ? 1.5 : clip ? 0.9 : 0.36), dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
+    v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: clip && (v.look.dis0 || v.look.liegen || v.look.tod) || (B ? 1.5 : clip ? 0.9 : 0.36), dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
       col: new THREE.Color(ELEMENT[v.killEl]?.color ?? 0xffd080) };
     if (v.bar) v.bar.visible = false; if (v.bossBar) v.bossBar.visible = false; if (v.marker) v.marker.visible = false;
     for (const m of v.mats) if (m.userData.dis) { m.userData.dis.uTon.value.setScalar(0.3); m.userData.dis.uDisCol.value.copy(v.die.col); }
@@ -472,8 +472,8 @@ export class View {
       if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
       else if (v.st === 2 || v.st === 3) {
-        // look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
-        if (v.lastSt !== 2 || (L.ausklang && L.attacks && v.atk !== v.atkClip)) { v.lastSt = 2; v.atkClip = v.atk; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2); v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
+        // look.rise: Auftauchen aus dem Boden (Ausholen mit Angriff 1); look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
+        if (v.lastSt !== 2 || (L.ausklang && L.attacks && v.atk !== v.atkClip)) { v.lastSt = 2; v.atkClip = v.atk; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.rise && v.atk === 1 && v.actions[L.rise] ? L.rise : L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, clip === L.rise ? 0.01 : 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2); v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
         else if (v.st === 3 && !v.swung) { v.swung = true; if (L.windClip && !L.attacks) this.play(v, L.attack, 0.08, true, 1.2); }
       }
       else {
@@ -482,9 +482,9 @@ export class View {
         else if (v.hitT > 0) { v.hitT -= dt; if (v.hitT > 0.28) v.hitClip = L.hitAlt && Math.random() < L.hitAlt[1] ? L.hitAlt[0] : L.hit; this.play(v, v.hitClip || L.hit, 0.08); }
         else if (v.st === 4 && v.hieb && v.cur === v.hieb && v.hieb.time < v.hieb.getClip().duration - 0.05) { /* look.ausklang: der Hieb schwingt nach dem Treffer zu Ende */ }
         else if (v.mv && A === L && creatures[v.key]?.gang) this.laufe(v, creatures[v.key].gang);
-        else if (v.mv) this.play(v, v.run ? A.run : A.walk, 0.2, false, v.run ? (L.runSpeed || 1) : 1);
+        else if (v.mv) this.play(v, v.run ? A.run : A.walk, 0.2, false, v.run ? (L.runSpeed || 1) : (L.walkSpeed || 1));
         else if (A !== L) this.play(v, A.idle, 0.3);
-        else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.idle, 0.25); }
+        else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.tarn && v.st === 8 && v.actions[L.tarn] ? L.tarn : L.idle, 0.25); }   // look.tarn: reglos, solange der Gegner niemanden bemerkt hat
       }
       // Bewegung: ferne Gegner nur in jedem zweiten oder dritten Bild, was gerade niemand sieht gar nicht
       v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1); if (!v.root.visible) continue;

@@ -1295,5 +1295,161 @@
     "bytes": 162456,
     "default": "area",
     "accent": "#d09aff"
+  },
+  "gt_dreizack": {
+    "name": "Glutdreizack",
+    "el": "feuer",
+    "kind": "cone",
+    "enemy": true,
+    "clips": {
+      "area": {
+        "duration": 0.62,
+        "loop": false,
+        "triangles": 16120
+      },
+      "impact": {
+        "duration": 0.6,
+        "loop": false,
+        "triangles": 6748
+      }
+    },
+    "bytes": 317944,
+    "default": "area",
+    "accent": "#ff6a20"
+  },
+  "gt_biss": {
+    "name": "Glutbiss",
+    "el": "feuer",
+    "kind": "cone",
+    "enemy": true,
+    "clips": {
+      "area": {
+        "duration": 0.72,
+        "loop": false,
+        "triangles": 19644
+      },
+      "impact": {
+        "duration": 0.65,
+        "loop": false,
+        "triangles": 4684
+      }
+    },
+    "bytes": 382404,
+    "default": "area",
+    "accent": "#ff6a20"
+  },
+  "gt_faust": {
+    "name": "Magmafaust",
+    "el": "feuer",
+    "kind": "nova",
+    "enemy": true,
+    "clips": {
+      "cast": {
+        "duration": 0.7,
+        "loop": false,
+        "triangles": 5430
+      },
+      "area": {
+        "duration": 1.7,
+        "loop": false,
+        "triangles": 28910
+      }
+    },
+    "bytes": 494680,
+    "default": "area",
+    "accent": "#ff6a20"
+  },
+  "gt_natter": {
+    "name": "Glutnatter",
+    "el": "feuer",
+    "kind": "bolt",
+    "enemy": true,
+    "clips": {
+      "charge": {
+        "duration": 0.7,
+        "loop": false,
+        "triangles": 5306
+      },
+      "cast": {
+        "duration": 0.36,
+        "loop": false,
+        "triangles": 3488
+      },
+      "flight": {
+        "duration": 0.8,
+        "loop": true,
+        "triangles": 7376
+      },
+      "impact": {
+        "duration": 0.95,
+        "loop": false,
+        "triangles": 10920
+      },
+      "area": {
+        "duration": 2.6,
+        "loop": false,
+        "triangles": 12116
+      }
+    },
+    "bytes": 681712,
+    "default": "flight",
+    "accent": "#c8e020"
+  },
+  "gt_sonne": {
+    "name": "Splittersonne",
+    "el": "feuer",
+    "kind": "bolt",
+    "enemy": true,
+    "clips": {
+      "charge": {
+        "duration": 0.8,
+        "loop": false,
+        "triangles": 10320
+      },
+      "cast": {
+        "duration": 0.38,
+        "loop": false,
+        "triangles": 3732
+      },
+      "flight": {
+        "duration": 1.0,
+        "loop": true,
+        "triangles": 10102
+      },
+      "impact": {
+        "duration": 1.0,
+        "loop": false,
+        "triangles": 11440
+      }
+    },
+    "bytes": 527312,
+    "default": "flight",
+    "accent": "#ffb428"
+  },
+  "gt_mal": {
+    "name": "Glutmal",
+    "el": "feuer",
+    "kind": "zone",
+    "enemy": true,
+    "clips": {
+      "cast": {
+        "duration": 0.75,
+        "loop": false,
+        "triangles": 16388
+      },
+      "area": {
+        "duration": 3.2,
+        "loop": true,
+        "triangles": 23192
+      },
+      "impact": {
+        "duration": 0.85,
+        "loop": false,
+        "triangles": 22100
+      }
+    },
+    "bytes": 744508,
+    "default": "area",
+    "accent": "#ff6a20"
   }
 }

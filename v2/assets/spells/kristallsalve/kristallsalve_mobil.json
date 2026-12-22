@@ -1,0 +1,32 @@
+{
+  "id": "kristallsalve",
+  "parts": [
+    "cast",
+    "flight",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 506
+    },
+    "flight": {
+      "duration": 0.5,
+      "loop": true,
+      "triangles": 490
+    },
+    "impact": {
+      "duration": 0.5,
+      "loop": false,
+      "triangles": 456
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

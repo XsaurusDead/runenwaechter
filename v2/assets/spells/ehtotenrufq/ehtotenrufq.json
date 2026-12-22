@@ -1,0 +1,29 @@
+{
+ "id": "ehtotenrufq",
+ "parts": [
+  "area",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 2.2,
+   "loop": false,
+   "triangles": 6246
+  },
+  "impact": {
+   "duration": 1.8,
+   "loop": false,
+   "triangles": 2798
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Totenruf der Schicht",
+ "art": "Ruf",
+ "text": "Totenruf: Bannkreis mit Raute, Schlägel und Eisen, Geisterschädel steigen in Spiralen aus dem Licht (area, 2,2 s, einmalig, Radius 1; im Spiel etwa 4 um den Boss) und je Kumpel eine Grabstelle: Boden bricht auf, Knochenhände greifen heraus (impact, 1,8 s, Radius 1; im Spiel 0,9 bis 1,1 am Ort von „rise“)."
+}

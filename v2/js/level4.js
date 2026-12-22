@@ -10,7 +10,7 @@ import { ladeWasser, ladeWasserleben } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { lib, animated, loadAnimated } from './assets.js';
+import { lib, animated, loadAnimated, instantiate } from './assets.js';
 const SZ = ['Zwischenwand', 'Oasensee', 'Deckenzapfen', 'Wurzelhang', 'Sternenhimmel', 'Sonnenkristall', 'Glutader', 'Sonnenzeichen', 'Wuestenrose', 'Sonnenuhr', 'Schreiberpult', 'Lotuslaterne', 'Schlangenfackel', 'Glutbecken'];
 import { sfx } from './audio.js';
 import { preloadRunes } from './rune-player.js';
@@ -19,6 +19,7 @@ import { DESERT_FX_IDS, DESERT_LOOKS, loadDesert } from './sonnengrab.js';
 export const fx = DESERT_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout4 } from './layout4.js';
 import { buildWorld4 } from './world4.js';
+import { hatDG, ladeDuenenglanz, kreaturDG } from './duenenglanz.js';   // hochaufgelöste Fassung: Kit, Kreaturen, Boden
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -109,7 +110,7 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
     // Eingraben, unter einem Spieler wieder hervorbrechen
     e.atk = 1; e.digT = 8 - phase * 1.5; e.gcd = 1.0;
     rfx(sim, 'eingraben', 'area', e.x, e.z, { s: 3.4, l: 1.4 });
-    sim.setWind(e, 0.9, () => { e.burrow = true; e.jump = -4; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 3 });
+    sim.setWind(e, 0.9, () => { e.burrow = true; e.jump = -5.5; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 3 });
       const tx = T.head.x, tz = T.head.z; blast(sim, tx, tz, 4.2, 1.5, def.dmg * 1.1, BOSS, 'f4ausbruch');
       sim.later(1.5, () => { if (e.st === 5) return; const [lx, lz] = G.toL(tx, tz), ok = !sim.L.holeOpen && Math.abs(lx) < G.hi - 2 && Math.abs(lz) < G.hi - 2; e.x = ok ? tx : G.x; e.z = ok ? tz : G.z + 8; e.burrow = false; e.jump = 0; e.cool = 0.8; }); });
   } else if (d > 4 && e.spitT <= 0) {
@@ -296,7 +297,11 @@ export function register() {
   registerProjLooks({ w4gift: [0x9ad840, 0.8, 2], w4salve: [0x7ae040, 0.9, 2], w4fluch: [0xb070f0, 0.8, 2] });
   registerRuneProj('w4gift', 'kobragift', 1, 1, 0x9ad840); registerRuneProj('w4salve', 'giftsalve', 1.2, 1.1, 0x7ae040); registerRuneProj('w4fluch', 'grabfluch', 1, 1, 0xb070f0);
   // Aussehen: Sonnengrab-Looks plus Auftritt, Zusatz-Clips und Effekte; alle Figuren spielen ihren eigenen Sterbe-Clip
-  const looks = {}; for (const [k, l] of Object.entries(DESERT_LOOKS)) looks[k] = { ...l, death: 'Death', ...LOOK_FX[k] };
+  // Lauftempo der Clips an die Geschwindigkeit angeglichen (Schrittmaß der Dünenglanz-Figuren siehe README), damit die Füße kaum noch gleiten
+  // liegen: Sekunden bis zum Auflösen (Sterbeclip bis zum Ende, dann kurz still)
+  const LAUF = { mumie: 2, sandskorpion: 2.4, schakal: 1.55, grabwaechter: 2, sandgolem: 1.7, skarabaeus_klein: 2.6, skarabaeus: 1.8 };
+  const LIEGEN = { mumie: 1.95, sandskorpion: 1.65, wuestenkobra: 1.75, schakal: 1.75, grabgeist: 1.7, grabwaechter: 1.85, sandgolem: 2.8, skarabaeus_klein: 1.1, skarabaeus: 2.9, fennek: 1.7 };
+  const looks = {}; for (const [k, l] of Object.entries(DESERT_LOOKS)) looks[k] = { ...l, death: 'Death', liegen: LIEGEN[k], ...(LAUF[k] ? { runSpeed: LAUF[k] } : {}), ...LOOK_FX[k] };
   registerLooks(looks);
 
   // Ereignis vom Host: ein Sonnengrab-Effekt an fester Stelle
@@ -310,7 +315,7 @@ export function register() {
   registerFx('f4ring', (view, ev) => {
     const y = view.L.heightAt(ev.x, ev.z) + 0.06;
     if (rf(view, 'sandbann', 'area', { at: V(ev.x, y, ev.z), scale: [ev.r, 1, ev.r], life: ev.d })) return;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(ev.r - 0.2, ev.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    const zeichen = hatDG('Warnkreis') ? lib.DG_Warnkreis.parts[0].geo : null, ring = new THREE.Mesh(zeichen || new THREE.RingGeometry(ev.r - 0.2, ev.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: false })); if (zeichen) ring.scale.set(ev.r, 1, ev.r);
     ring.position.set(ev.x, y, ev.z); ring.renderOrder = 2;
     view.ctx.beams.mesh(ring, ev.d, (o, k) => { o.material.opacity = 0.5 + 0.4 * Math.sin(k * ev.d * 18) ** 2; });
   });
@@ -345,6 +350,7 @@ export function register() {
     for (let i = 0; i < 3; i++) { const h = 0.9 + i * 0.5, u0 = side * 1.8, u1 = -side * 1.8, A = V(ev.x + c * u0, y + h, ev.z - s * u0), B = V(ev.x + c * u1, y + h, ev.z - s * u1);
       const f = rf(view, 'pfeilfalle', 'flight', { at: A.clone(), dir: B.clone().sub(A), life: 0.32 + i * 0.04, end: () => rf(view, 'pfeilfalle', 'impact', { at: B }) });
       if (f) f.follow = (q) => q.root.position.lerpVectors(A, B, Math.min(1, q.age / (0.32 + i * 0.04)));
+      else if (hatDG('Pfeil')) { const m = instantiate('DG_Pfeil'); m.lookAt(B.clone().sub(A)); view.ctx.beams.mesh(m, 0.35, (o, k) => o.position.lerpVectors(A, B, k)); }
       else { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 4).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3a2a1a })); view.ctx.beams.mesh(m, 0.35, (o, k) => { o.position.lerpVectors(A, B, k); o.rotation.y = ev.a; }); } }
     sfx('fizzle');
   });
@@ -364,13 +370,13 @@ export async function load({ loadCreature, loadKit, light }) {
   // Sonnengrab: 100 Bausteine, zehn Kreaturen und 20 Angriffseffekte (die Glutkrone liefert noch Fackeln und Becken für die Stimmungen)
   // dazu die Zusatzmodelle aus „Sonnenfeuer“ (v2/assets/sonnenfeuer/SZ_*.glb): alle als Bausteine (ihre Bewegung läuft im Shader),
   // das Sonnentor zusätzlich mit seinem Clip „Open“
-  await Promise.all([ladeWasser(light), ladeWasserleben(loadKit, light), loadDesert({ loadCreature, loadKit: lib.SG_Pyramide ? async () => {} : loadKit, light }, preloadRunes), lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'),
+  await Promise.all([ladeWasser(light), ladeWasserleben(loadKit, light), ladeDuenenglanz(loadKit, light), loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: lib.SG_Pyramide ? async () => {} : loadKit, light }, preloadRunes), lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'),
     ...SZ.map(n => lib['SZ_' + n] ? null : loadKit(`assets/sonnenfeuer/SZ_${n}.glb`)), animated.SZ_Sonnentor ? null : loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb')]);
 }
 
 export function build(scene, Q, seed) {
   const layout = makeLayout4(seed);
-  layout.script = script4;
+  layout.script = script4; if (hatDG('Truhe')) layout.chestLid = 'DG_Truhe_Teil0';
   layout.keyHint = 'Das Tor der großen Pyramide öffnen die drei Sonnensteine';
   layout.relicsDone = 0;
   layout.goal = (s) => s.boss === 'dead' ? (layout.holeOpen ? 'Ziel: Spring in das Loch in der Halle – unten wartet das rote Portal zur Hölle' : 'Ziel: Plündere die Truhe am Thron') : s.boss === 'fight' ? 'Ziel: Besiege Kheret, den Skarabäuskönig' : layout.relicsDone >= layout.relics.length ? 'Ziel: Das Tor ist offen – betritt die große Pyramide im Norden' : `Ziel: Erwecke die Sonnensteine in den Pyramiden (${layout.relicsDone}/${layout.relics.length}) – folge den Lichtzeichen`;

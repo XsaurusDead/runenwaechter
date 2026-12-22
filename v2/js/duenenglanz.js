@@ -1,0 +1,59 @@
+// Dünenglanz: hochaufgelöste Modelle für Die versunkene Wüste (Kits duenenglanz.glb und duenenglanz_mobil.glb, dazu assets/duenenglanz/ mit den
+// Kreaturen, dem Sandboden und dem Höhlenfels). Jeder Baustein DG_<Name> hat Ursprung, Maße und Blickrichtung des bisherigen (SG_… oder SZ_…) und
+// tritt in lib an dessen Stelle: Layout, Kollision und alle Aufrufe bleiben, wie sie sind. Fehlt das Kit, bleibt alles beim alten Bausatz.
+//   <Name>  nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten; Bausteine ohne eigene Fernfassung bringen gröbere Dreieckslisten
+//   auf denselben Ecken mit (duenenglanz_fern.bin). Angriffseffekte liegen unter denselben Namen wie bisher in assets/spells/.
+import { lib } from './assets.js';
+import { kitHD, hatHD, ladeHD, tauscheHD, fuerEbene, bild } from './hd.js';
+
+// an: Kit geladen und eingesetzt · leicht: Quest-Fassung · sand, fels: Feinstruktur · sandR, felsR: Relief dazu (nur PC)
+export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get leicht() { return kitHD('DG').leicht; } };
+export const hatDG = (name) => hatHD('DG', name);
+// Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke
+export const GRENZEN = () => DG.leicht ? { fest: [12, 32], klein: [8, 19], raum: [8, 20], decke: [20, 42] } : { fest: [28, 70], klein: [18, 40], raum: [18, 38], decke: [42, 85] };
+
+export async function ladeDuenenglanz(loadKit, leicht) {
+  if (!await ladeHD(loadKit, 'duenenglanz', 'DG', leicht) || DG.sand) return;
+  const b = (n) => bild('assets/duenenglanz/DG_' + n + '.jpg');
+  [DG.sand, DG.fels, DG.sandR, DG.felsR] = await Promise.all([b('Boden'), b('Fels'), leicht ? null : b('Boden_Relief'), leicht ? null : b('Fels_Relief')]);
+}
+// Welcher bisherige Baustein ersetzt wird: gleicher Name mit SG_ oder SZ_, sonst (Beute) ohne Vorsatz
+fuerEbene(4, () => { if (tauscheHD('DG', (kurz) => kurz === 'Oasenufer' ? null : ['SG_' + kurz, 'SZ_' + kurz, BEUTE[kurz]].filter(n => n && lib[n]))) for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) for (const m of [p.mat, p.still]) if (m && /^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); });
+const BEUTE = { Schriftrolle: 'Zauberrolle', Muenze: 'Muenze', Trank: 'Trank', Trank_Korken: 'Trank_Korken', KeyGold: 'KeyGold' };
+// Flammen, Glut und Sonnen leuchten in ihren Eckfarben (roter Saum, gelber Kern) und nehmen kaum fremdes Licht an: mit einer einzigen Leuchtfarbe und den
+// Lichtern der Feuer dicht daneben liefen sie in der Tonkurve zu Creme aus.
+function glutstoff(m) {
+  if (m.userData.dgGlut) return; m.userData.dgGlut = true; m.color.setRGB(0.10, 0.07, 0.04); m.emissive.setRGB(1.3, 0.46, 0.06); const vor = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { vor.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+  totalEmissiveRadiance *= vColor.rgb;
+#endif`); };
+  m.customProgramCacheKey = () => 'dgglut'; m.needsUpdate = true;
+}
+// Kreaturen: Fassung dieses Pakets, sonst die bisherige
+export const kreaturDG = (loadCreature, leicht) => (k, url) => loadCreature(k, url.replace('assets/creatures/', 'assets/duenenglanz/').replace('.glb', leicht ? '_mobil.glb' : '.glb')).catch(() => loadCreature(k, url));
+
+// ---- Feinstruktur: Lage aus der Weltposition. Flacher Boden bekommt Windrippeln, Körner und Kiesel, Steilhänge und Decke geklüfteten Fels (von den
+// Seiten her aufgetragen, damit nichts verzerrt). Auf dem PC dazu Relief in der Nähe.
+export function feinstruktur(mat, { decke = false } = {}) {
+  if (!DG.sand || !DG.fels) return mat; const rel = !!(DG.sandR && DG.felsR);
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uSand: { value: DG.sand }, uFels: { value: DG.fels } }, rel ? { uSandR: { value: DG.sandR }, uFelsR: { value: DG.felsR } } : {});
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWo; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWo = position; vWn = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWo; varying vec3 vWn; uniform sampler2D uSand; uniform sampler2D uFels; ${rel ? 'uniform sampler2D uSandR; uniform sampler2D uFelsR;' : ''}
+vec2 dgFels() { vec3 a = abs(vWn); return (a.y > 0.72 ? vWo.xz : a.x > a.z ? vWo.zy : vWo.xy) / 9.0; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float dgSteil = ${decke ? '1.0' : 'smoothstep(0.42, 0.72, 1.0 - normalize(vWn).y + (texture2D(uFels, vWo.xz / 31.0).g - 0.52) * 0.5)'};
+  { vec3 dgF = texture2D(uFels, dgFels()).rgb * 1.9; dgF *= 0.55 + 0.45 * texture2D(uFels, dgFels() * 0.23 + 0.37).g * 1.9;
+    ${decke ? '' : 'vec3 dgS = texture2D(uSand, vWo.xz / 4.0).rgb * 1.9; dgS *= 0.70 + 0.30 * texture2D(uSand, vWo.zx / 23.0).g * 1.9; dgF = mix(dgS, dgF, dgSteil);'} diffuseColor.rgb *= dgF; }`);
+    if (rel) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { float nah = 1.0 - smoothstep(${decke ? '40.0, 90.0' : '8.0, 34.0'}, length(vViewPosition)); if (nah > 0.0) { vec2 q = dgFels(), rn = mix(${decke ? 'vec2(0.0)' : 'texture2D(uSandR, vWo.xz / 4.0).xy * 2.0 - 1.0'}, texture2D(uFelsR, q).xy * 2.0 - 1.0, dgSteil);
+    vec3 a = abs(vWn), d = (a.y > 0.72 || dgSteil < 0.5) ? vec3(rn.x, 0.0, -rn.y) : a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0); normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz * ${decke ? '0.8' : '0.62'} * nah); } }`);
+  };
+  mat.customProgramCacheKey = () => 'duenenglanz' + decke + rel; return mat;
+}
+// Buckel der Höhlendecke (m, nach unten): grobe Wülste und kleine Nasen, damit die Decke nicht wie ein glattes Tuch hängt
+export const deckenbuckel = (x, z) => { const s = Math.sin, a = s(x * 0.23 + 1.7 * s(z * 0.11)) * s(z * 0.19 + 1.3 * s(x * 0.13)), b = s(x * 0.61 + z * 0.27 + 2 * s(z * 0.31)) * s(z * 0.53 - x * 0.21); return 0.5 + 0.34 * a + 0.16 * b; };
+// Weg des Sonnentors beim Öffnen: k 0…1 -> Meter nach unten, erst ein Ruck, dann schneller (derselbe Lauf wie der Clip „Open“)
+export const torweg = (k) => { const q = Math.min(1, Math.max(0, (k * 2.86 - 0.30) / 2.44)); return 5.6 * (0.35 * q + 0.65 * q * q * (3 - 2 * q)); };

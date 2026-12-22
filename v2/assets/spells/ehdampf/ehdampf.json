@@ -1,0 +1,29 @@
+{
+ "id": "ehdampf",
+ "parts": [
+  "cast",
+  "area"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "cast": {
+   "duration": 0.9,
+   "loop": true,
+   "triangles": 3880
+  },
+  "area": {
+   "duration": 0.9,
+   "loop": true,
+   "triangles": 18654
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Dampfstoß",
+ "art": "Kegel",
+ "text": "Heißer Dampf aus dem geborstenen Rohr: Zischen und Tropfen als Vorwarnung (cast, 0,9 s, Schleife) und der Strahl nach −Z (area, 0,9 s, Schleife, 1 m lang, am Ende 0,28 m Halbmesser; im Spiel scale = [Länge, Länge, Länge])."
+}

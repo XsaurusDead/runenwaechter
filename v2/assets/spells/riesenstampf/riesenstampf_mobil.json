@@ -1,0 +1,26 @@
+{
+  "id": "riesenstampf",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 1.2,
+      "loop": false,
+      "triangles": 1622
+    },
+    "impact": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 1080
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

@@ -4,13 +4,13 @@
     "impact"
   ],
   "frames": {},
-  "fps": 30,
+  "fps": 24,
   "additive": true,
   "clips": {
     "impact": {
       "duration": 0.35,
       "loop": false,
-      "triangles": 440
+      "triangles": 890
     }
   },
   "blend": {

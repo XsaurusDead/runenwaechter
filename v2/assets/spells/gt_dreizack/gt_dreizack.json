@@ -1,0 +1,26 @@
+{
+  "id": "gt_dreizack",
+  "parts": [
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "area": {
+      "duration": 0.62,
+      "loop": false,
+      "triangles": 16120
+    },
+    "impact": {
+      "duration": 0.6,
+      "loop": false,
+      "triangles": 6748
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

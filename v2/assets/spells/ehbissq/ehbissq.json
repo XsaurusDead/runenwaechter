@@ -1,0 +1,29 @@
+{
+ "id": "ehbissq",
+ "parts": [
+  "cast",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "cast": {
+   "duration": 0.4,
+   "loop": false,
+   "triangles": 432
+  },
+  "impact": {
+   "duration": 0.5,
+   "loop": false,
+   "triangles": 1023
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Schallbiss",
+ "art": "Nahkampf",
+ "text": "Biss der Höhlenfledermaus: Schallringe aus dem Maul (cast, 0,4 s, nach −Z, 1 m) und zuschnappende Fangzähne mit Flughautfetzen (impact, 0,5 s, Durchmesser 1)."
+}

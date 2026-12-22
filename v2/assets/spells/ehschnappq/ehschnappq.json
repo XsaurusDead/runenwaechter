@@ -1,0 +1,29 @@
+{
+ "id": "ehschnappq",
+ "parts": [
+  "impact",
+  "cast"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "impact": {
+   "duration": 0.9,
+   "loop": false,
+   "triangles": 1831
+  },
+  "cast": {
+   "duration": 0.6,
+   "loop": false,
+   "triangles": 411
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Truhenschnapper",
+ "art": "Nahkampf",
+ "text": "Biss des Truhenschnappers: Truhenzähne schnappen zu, Goldmünzen und Holzsplitter spritzen (impact, 0,9 s, Durchmesser etwa 1,2); Goldglanz beim Lauern (cast, 0,6 s)."
+}

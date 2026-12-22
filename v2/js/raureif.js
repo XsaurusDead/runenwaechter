@@ -52,9 +52,10 @@ export const FROST_FX_IDS = ['wolfsbiss', 'frostgeheul', 'eisklinge', 'geisterha
 // Lädt die Kreaturen, das Kit (volle oder leichte Fassung) und die Effekte. Aufruf im load() von level2.js:
 //   await loadFrost({ loadCreature, loadKit }, preloadRunes);
 export async function loadFrost({ loadCreature, loadKit, light = false }, preloadRunes) {
+  const hd = (k, f) => loadCreature(k, `assets/reifkrone/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Reifkrone-Fassung, sonst die bisherige
   await Promise.all([
     loadKit(light ? 'assets/raureif_mobil.glb' : 'assets/raureif.glb'),   // Mobil-Fassung: dieselben 100 Namen, vereinfachte Geometrie
-    ...Object.entries(FROST_FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`)),
+    ...Object.entries(FROST_FILES).map(([k, f]) => hd(k, f)),
     preloadRunes ? preloadRunes(FROST_FX_IDS) : null,
   ]);
 }

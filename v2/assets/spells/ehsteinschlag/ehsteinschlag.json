@@ -1,0 +1,35 @@
+{
+ "id": "ehsteinschlag",
+ "parts": [
+  "area",
+  "flight",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 1.5,
+   "loop": true,
+   "triangles": 9040
+  },
+  "flight": {
+   "duration": 0.6,
+   "loop": true,
+   "triangles": 5708
+  },
+  "impact": {
+   "duration": 1.6,
+   "loop": false,
+   "triangles": 35562
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Steinschlag",
+ "art": "Fläche",
+ "text": "Steinschlag: Warnkreis mit rieselndem Staub und wachsendem Schatten der Glut (area, 1,5 s, Radius 1; im Spiel 2,1), stürzender Firstbrocken mit Beisteinen und Staubfahne (flight, Schleife, fällt nach −Z, also dir nach unten; Durchmesser 1) und der Einschlag (impact, 1,6 s, Radius 1)."
+}

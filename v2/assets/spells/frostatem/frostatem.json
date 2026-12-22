@@ -11,12 +11,12 @@
     "cast": {
       "duration": 0.9,
       "loop": false,
-      "triangles": 620
+      "triangles": 5260
     },
     "area": {
       "duration": 0.8,
       "loop": true,
-      "triangles": 400
+      "triangles": 30082
     }
   },
   "blend": {

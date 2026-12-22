@@ -274,7 +274,7 @@ export function addFrost(sh, k = [0.5, 1]) {
 const frostCache = new Map();
 // Schlichtes Material mit Frost (für feste Bausteine der Eisebene)
 export function frostMaterial(mat) {
-  if (/^RF_/.test(mat.name)) return mat;   // Raureif bringt Schnee, Eis und warme Flammen selbst mit
+  if (/^R[FK]_/.test(mat.name)) return mat;   // Raureif bringt Schnee, Eis und warme Flammen selbst mit
   if (frostCache.has(mat.uuid)) return frostCache.get(mat.uuid);
   const m = mat.clone(), k = frostK(mat.name, mat.userData), prev = mat.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r); addFrost(sh, k); };
@@ -308,7 +308,7 @@ const lodCache = new Map();
 export function lodMaterial(mat, mode, dist, instanced) {
   const key = mat.uuid + mode + dist + (instanced ? 'i' : 'm');
   if (lodCache.has(key)) return lodCache.get(key);
-  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band' || mode === 'zone', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^RF_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
+  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band' || mode === 'zone', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^R[FK]_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
   m.onBeforeCompile = (sh, r) => {
     if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r);
     sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;

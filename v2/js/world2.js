@@ -9,12 +9,13 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatEis, Wasser, treibend, schollen, lichtAus } from './wasser.js';
-import { lib, instantiate, eigenesMat, StaticBatch, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
+import { lib, instantiate, eigenesMat, StaticBatch, Scatter, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
 import { makeRng } from './rng.js';
 import { buildMood2 } from './mood2.js';
+import { RK, GRENZEN2, hatRK, schneeboden, bergkette } from './reifkrone.js';
 import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
 import { sfx } from './audio.js';
 import { makeGround } from './stand.js';
@@ -44,6 +45,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
   const group = still(new THREE.Group()); group.name = 'frost'; scene.add(group);
   const mood = buildMood2(L, { group, scene, Q, r }), MD = mood.M;
+  const HD = RK.an, GZ = GRENZEN2(); RK.eis.value = MD.eclipse ? 0.5 : MD.night ? 0.55 : MD.storm ? 0.8 : 1;   // Reifkrone-Kit: Umschaltgrenzen, Lichtkante des Eises je Stimmung
   const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen)
   const anim = (key) => { const a = spawnAnimated(key); if (a) mixers.push(a.mixer); return a; };
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `f${cell(x, 22)},${cell(z, 22)}`;
@@ -90,25 +92,27 @@ export function buildWorld2(L, scene, Q = 1) {
     groundMat.onBeforeCompile = (sh) => { sh.uniforms.uDet = { value: det }; sh.uniforms.uSpark = spark; sh.uniforms.uSun = sunU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW;').replace('#include <project_vertex>', '#include <project_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uSpark; uniform vec3 uSun; varying vec3 vSW;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.82 + 0.36 * texture2D(uDet, vMapUv * 60.0).r;')
+        .replace('#include <map_fragment>', '#include <map_fragment>' + (RK.boden ? '' : '\n  diffuseColor.rgb *= 0.82 + 0.36 * texture2D(uDet, vMapUv * 60.0).r;'))
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { vec3 cell = floor(vSW * 9.0); float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
             vec3 vd = normalize(cameraPosition - vSW); float glint = step(0.993, h) * pow(max(0.0, dot(reflect(-vd, vec3(0.0, 1.0, 0.0)), uSun)), 3.0);
-            float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); };
-    groundMat.customProgramCacheKey = () => 'schnee'; }
+            float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); if (RK.boden) schneeboden(sh); };
+    groundMat.customProgramCacheKey = () => 'schnee' + (RK.boden ? 'rk' : '') + (RK.relief ? 'r' : ''); }
   kacheln(group, geo, groundMat, 26);
   // Bergkette rundum (Gelände weiter außen, Fels an steilen Hängen) und ferne Gipfel
-  { const ring = new THREE.RingGeometry(140, 330, 120, 14).rotateX(-Math.PI / 2), P = ring.attributes.position, col = [];
+  { const ring = new THREE.RingGeometry(140, 330, HD ? 220 : 120, HD ? 26 : 14).rotateX(-Math.PI / 2), P = ring.attributes.position, col = [];
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = H(x, z) + Math.max(0, Math.hypot(x, z) - 180) * 0.35; P.setY(i, h); }
     ring.computeVertexNormals(); const N = ring.attributes.normal;
     for (let i = 0; i < P.count; i++) { const k = Math.max(0, Math.min(1, (N.getY(i) - 0.55) / 0.25)), rock = [0.5, 0.56, 0.66], snow = [0.93, 0.95, 0.99]; col.push(...rock.map((v, j) => v + (snow[j] - v) * k)); }
     ring.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    kacheln(group, ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 90);
+    kacheln(group, ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !HD }), 90);
+    if (HD) { const l = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 300 + r() * 90; l.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: 70 + r() * 90, w: 46 + r() * 44 }); } group.add(new THREE.Mesh(bergkette(l, r, RK.leicht ? 0.6 : 1), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
+    else {
     const peaks = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 300 + r() * 90, h = 70 + r() * 90, w = 40 + r() * 40, cg = new THREE.ConeGeometry(w, h, 6 + Math.floor(r() * 3), 3).translate(Math.cos(a) * d, h / 2 + 10, Math.sin(a) * d).toNonIndexed(), cc = [];
       const pp = cg.attributes.position; for (let k = 0; k < pp.count; k++) { const s = pp.getY(k) > 10 + h * (0.45 + r() * 0.1) ? 1 : 0; cc.push(s ? 0.95 : 0.48, s ? 0.97 : 0.55, s ? 1.0 : 0.68); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.deleteAttribute('uv'); peaks.push(cg); }
     let n = 0; for (const p of peaks) n += p.attributes.position.count; const pos = new Float32Array(n * 3), cc = new Float32Array(n * 3); let o = 0; for (const p of peaks) { pos.set(p.attributes.position.array, o * 3); cc.set(p.attributes.color.array, o * 3); o += p.attributes.position.count; }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(cc, 3)); pg.computeVertexNormals();
-    group.add(new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))); }
+    group.add(new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))); } }
 
   // ================================================================ Zugefrorener See (eigener Shader: Tiefe, Risse, Schneeverwehungen, dünnes Eis)
   const lake = L.lake, thinU = []; for (let i = 0; i < 6; i++) { const t = L.thin[i]; thinU.push(t ? new THREE.Vector4(t.x, t.z, t.r, 0) : new THREE.Vector4(0, 0, 0, -1)); }
@@ -149,19 +153,19 @@ export function buildWorld2(L, scene, Q = 1) {
   const lochAuf = (i, an) => { if (!loch) return; loch.oeffnen(i, an ? 1 : 0); if (eis[i]) eis[i].visible = an; const q = L.thin[i]; if (an) for (let k = 0; k < 4; k++) loch.ring(q.x + (k - 1.5) * 0.25, q.z + (k % 2 - 0.5) * 0.5, 0.5); }; L.thin.forEach((q, i) => lochAuf(i, false)); for (let i = L.thin.length; i < 8; i++) loch?.oeffnen(i, 0);
 
   // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
-  const fixed = new StaticBatch({ frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: true, lod: ['near', 48], range: 48 }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12 });
+  const fixed = new StaticBatch(HD ? { stufen: GZ.fest } : { frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: !HD, lod: ['near', 48], range: 48, stufen: HD ? GZ.klein : undefined }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12, stufen: HD ? GZ.klein : undefined });
   const ice = frostMaterial(iceMaterial(0xa6dcf6)), iceDeep = iceMaterial(0x5aa8e0, { emissive: 0x0a3050, rimK: 1.1, side: THREE.DoubleSide }), merge = new Merger();
   const special = new Set(['RF_Siegel']), addGlowLater = [];
   // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
   // je nach Stimmung warm (Nacht, Sturm) oder violett (Finsternis); bei Dunkelheit liegt um jedes Fenster ein Lichtschein
   const WIN = new Set(['RF_Bergfried', 'RF_Mauerturm', 'RF_Turm', 'RF_Tor', 'RF_Tuermchen']), dark = MD.night || MD.storm || MD.eclipse;
   const spots = new Map(), winSpots = (n) => { if (spots.has(n)) return spots.get(n); const cells = new Map();
-    for (const p of lib[n].parts) { if (p.mat.name !== 'RF_Runen' || p.mov) continue; const P = p.geo.attributes.position, I = p.geo.index, cnt = I ? I.count : P.count;
+    for (const p of lib[n].parts) { if (!/^(RF_Runen|RK_Fenster)$/.test(p.mat.name) || p.mov) continue; const P = p.geo.attributes.position, I = p.geo.index, cnt = I ? I.count : P.count;
       for (let t = 0; t < cnt; t += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k; x += P.getX(i) / 3; y += P.getY(i) / 3; z += P.getZ(i) / 3; } const key = `${Math.round(x / 1.1)},${Math.round(y / 1.1)},${Math.round(z / 1.1)}`, c = cells.get(key) || [0, 0, 0, 0]; c[0] += x; c[1] += y; c[2] += z; c[3]++; cells.set(key, c); } }
     const out = [...cells.values()].map(c => V(c[0] / c[3], c[1] / c[3], c[2] / c[3])); spots.set(n, out); return out; };
   for (const s of L.statics) { if (!lib[s.n] || special.has(s.n)) continue; const k = s.s || 1, e = Math.min(footR(s.n, k) * 0.7, 2.2), y = s.y ?? (s.hang ? HM(s.x, s.z) : low(s.x, s.z, e)) + (s.dy || 0);
     const m = s.y == null && LIEGT.has(s.n) ? onSlope(s.x, s.z, s.rot || 0, k, e, s.dy || 0) : mtxS(s.x, y, s.z, s.rot || 0, (s.sx || 1) * k, (s.sy || 1) * k, (s.sz || 1) * k);
-    const win = WIN.has(s.n); fixed.add(s.n, m, win ? 'fenster' : s.n === 'RF_Laterne' ? 'laterne' : ck(s.x, s.z));
+    const win = WIN.has(s.n); fixed.add(s.n, m, HD ? ck(s.x, s.z) : win ? 'fenster' : s.n === 'RF_Laterne' ? 'laterne' : ck(s.x, s.z));
     if (win && dark) for (const q of winSpots(s.n)) { const w = q.clone().applyMatrix4(m); addGlowLater.push([w.x, w.y, w.z]); } }
   // Felsen und Eis setzen am Hang tief genug ein (niedrigster Punkt unter dem Umriss)
   const sink = (n, x, z, s) => { const b = lib[n]?.box, w = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.4 * s : 1; return low(x, z, w); };
@@ -171,7 +175,7 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
   // Prunktreppe, Geländer und Brüstung
-  for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, 'schloss');
+  for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, HD && n === 'RF_Treppe' ? 'treppe' : 'schloss');
   // Leuchtpunkte und Lichtquellen
   const glowPos = [], glowCol = [], gcol = (c, k = 1) => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
   const addGlow = (x, y, z, c, k) => { glowPos.push(x, y, z); glowCol.push(...gcol(c, k)); };
@@ -248,6 +252,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const portal = instantiate('RF_Portal'); { const sy = L.start.yaw, px = L.start.x + Math.sin(sy) * 3.2, pz = L.start.z + Math.cos(sy) * 3.2; portal.position.set(px, H(px, pz) - 0.1, pz); portal.rotation.y = sy; } group.add(portal);
   // Mineneingang am Fuß des Schlossbergs: dunkler Stollen, Bretter und Eiskruste davor; nach dem Sieg über Hrimgar bricht er auf
   const mine = (() => { const M = L.mine; if (!M) return null; const g = new THREE.Group(), y = H(M.x, M.z); g.position.set(M.x, y, M.z); g.rotation.y = M.rot; group.add(g);
+    const stollen = hatRK('Stollen') ? instantiate('RK_Stollen') : null; if (stollen) g.add(stollen);
     const dark = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 3.2).translate(0, 1.7, -1.75), new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.BackSide })); g.add(dark);
     const wood = new THREE.MeshLambertMaterial({ color: 0x6a4a2c }); wood.userData.frost = [0.2, 0.9]; const woodF = frostMaterial(wood);
     const tor = anim('NZ_Minentor'); if (tor) { tor.root.position.z = 0.3; g.add(tor.root); }
@@ -267,14 +272,18 @@ export function buildWorld2(L, scene, Q = 1) {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(C.r + 1.3, 64).rotateX(-Math.PI / 2), frostMaterial(fm)); floor.position.set(C.x, C.h + 0.005, C.z); group.add(floor); }
 
   // ================================================================ Frostwald: Bäume je großem Gebiet zusammengefasst (wenige Zeichenaufrufe), wiegen sich im Wind (Raureif-Bewegung)
-  const trees = new StaticBatch({ frost: true });
-  for (const t of L.trees) { if (!lib[t.n]) continue; trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); }
+  // Reifkrone: nah und mittel als Instanzen (je Baum umgeschaltet, wiegen sich), dahinter die Fernfassung in großen Netzen
+  const trees = HD ? new StaticBatch({ lod: ['far', GZ.wald] }) : new StaticBatch({ frost: true }), waldNah = HD ? new Scatter(GZ.baum) : null, waldMitte = HD ? new Scatter(GZ.wald, GZ.baum) : null;
+  for (const t of L.trees) { if (!lib[t.n]) continue;
+    if (HD) { const y = low(t.x, t.z, 0.55 * t.s) - 0.12; waldNah.add(t.n, t.x, y, t.z, t.rot, t.s); waldMitte.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); trees.add(lib[t.n + '_fern'] ? t.n + '_fern' : t.n, mtx(t.x, y, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); continue; }
+    trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); }
   merge.build(group);
   const eigene = fixed.build(group);
-  for (const b of [deko, trees, rail]) b.build(group);
+  for (const b of [deko, trees, rail, ...(HD ? [waldNah, waldMitte] : [])]) b.build(group);
   // Fenster in der Farbe der Stimmung, Laternen mit dem Licht der Lampen (am Tag bleiben beide eisblau)
   const tint = (key, col, k) => { const c = eigene.find(q => q.key === key); if (!c || !col) return; c.group.traverse(o => { if (!o.isMesh || !/^RF_Runen/.test(o.material.name)) return; const m = eigenesMat(o.material); m.color.set(col); m.emissive.set(col).multiplyScalar(k); o.material = m; }); };
-  if (dark) { tint('fenster', MD.window, 0.9); tint('laterne', MD.lamp, 0.85); }
+  if (HD) { if (MD.eclipse) { const l = new Map(); group.traverse(o => { if (!o.isMesh || o.material.name !== 'RK_Fenster') return; let m = l.get(o.material); if (!m) { m = eigenesMat(o.material); m.color.set(MD.window); m.emissive.set(MD.window).multiplyScalar(0.9); l.set(o.material, m); } o.material = m; }); } }   // die Scheiben leuchten von sich aus warm, nur die Finsternis färbt sie violett
+  else if (dark) { tint('fenster', MD.window, 0.9); tint('laterne', MD.lamp, 0.85); }
 
   // ================================================================ Leuchtpunkte, Lichter, Effekte
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));

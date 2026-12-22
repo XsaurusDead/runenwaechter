@@ -1,0 +1,29 @@
+{
+ "id": "ehsprungq",
+ "parts": [
+  "area",
+  "cast"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 1.9,
+   "loop": false,
+   "triangles": 4571
+  },
+  "cast": {
+   "duration": 0.9,
+   "loop": false,
+   "triangles": 842
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Grubensturz",
+ "art": "Fläche",
+ "text": "Sprung des Grubenwächters: Staubring beim Absprung (cast, 0,9 s), Landung mit Krater, kippenden Schollen, Erzkristallen aus den Rissen, Kohlebrocken und doppelter Druckwelle (area, 1,9 s, einmalig, Radius 1; im Spiel 3,8)."
+}

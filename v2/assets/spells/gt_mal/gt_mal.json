@@ -1,0 +1,32 @@
+{
+  "id": "gt_mal",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.75,
+      "loop": false,
+      "triangles": 16388
+    },
+    "area": {
+      "duration": 3.2,
+      "loop": true,
+      "triangles": 23192
+    },
+    "impact": {
+      "duration": 0.85,
+      "loop": false,
+      "triangles": 22100
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

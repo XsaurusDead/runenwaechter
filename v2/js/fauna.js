@@ -13,7 +13,7 @@ export const FAUNA = {
   3: ['mine_mouse', 'pit_rat', 'geode_snail', 'lamp_louse'],
   5: ['fire_wing', 'ember_newt', 'cinder_crab', 'ash_kite'],
 };
-const HD = { 1: 'morgenhain' };   // Ebenen, deren Tiere es hochaufgelöst gibt (assets/<Ordner>/<Tier>.glb, …_mobil.glb für die Quest)
+const HD = { 1: 'morgenhain', 3: 'erzherz', 5: 'glutthron' };   // Ebenen, deren Tiere es hochaufgelöst gibt (assets/<Ordner>/<Tier>.glb, …_mobil.glb für die Quest)
 export const loadFauna = (level, light = false) => Promise.all((FAUNA[level] || []).map(id => creatures[id] ? null : HD[level] ? loadCreature(id, `assets/${HD[level]}/${id}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(id, `assets/creatures/${id}.glb`)) : loadCreature(id, `assets/creatures/${id}.glb`)));
 
 // Art: m = Bewegung (walk = läuft am Boden, fly = flattert um den Platz, glide = kreist hoch oben), v = Geschwindigkeit (m/s),
@@ -66,7 +66,8 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
       if (k.m === 'walk') {
         let speed = k.v, flee = k.flee && dc < k.flee;
         if (flee) { const ux = (s.x - cam.x) / (dc || 1), uz = (s.z - cam.z) / (dc || 1), nx = s.x + ux * 0.6, nz = s.z + uz * 0.6; if (ok(nx, nz) && Math.hypot(nx - home.x, nz - home.z) < r * 2.2) { s.tx = nx; s.tz = nz; s.wait = 0; speed = k.v * 3; } }
-        if (s.wait > 0) { s.wait -= dt; if (vis) play('Idle', 0.25); if (s.wait <= 0) pick(); }
+        if (s.wait > 0) { s.wait -= dt; if (vis) play(A.Putzen && Math.floor(s.x * 7.3 + s.z * 3.1) & 1 ? 'Putzen' : 'Idle', 0.25);   // jede zweite Rast wird geputzt, wo es die Bewegung gibt
+        if (s.wait <= 0) pick(); }
         else { const dx = s.tx - s.x, dz = s.tz - s.z, d = Math.hypot(dx, dz);
           if (d < 0.03) { s.wait = k.pause[0] + rnd() * (k.pause[1] - k.pause[0]); }
           else { const st = Math.min(d, speed * dt), nx = s.x + dx / d * st, nz = s.z + dz / d * st; if (ok(nx, nz)) { s.x = nx; s.z = nz; } else s.wait = 0.5; const want = Math.atan2(dx, dz) + (k.side ? Math.PI / 2 : 0); s.yaw += ((want - s.yaw + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 6); if (vis) play('Walk', 0.15, false, speed / k.v); } }

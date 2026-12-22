@@ -6,6 +6,8 @@ import { makeLayout3, PIT_EDGE } from './layout3.js';
 import { buildWorld3, loadErzLive } from './world3.js';
 import { loadFauna, addFauna } from './fauna.js';
 import { lib } from './assets.js';
+import { ladeErzherz } from './erzherz.js';
+import { ladeErzkampf, KAMPF, EREIGNISSE, erzsicht } from './erzkampf.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const sees = (sim, ax, az, bx, bz) => !sim.col.blocked(ax, az, bx, bz, 0.2);
@@ -58,7 +60,7 @@ function rise(sim, key, x, z, target, extra = {}) {
   const e = sim.spawn(key, x, z, extra);
   e.target = target; e.tgtT = 3; e.atk = 1; e.rot = Math.atan2(target.head.x - x, target.head.z - z);
   sim.setWind(e, 1.6, () => { e.cool = 0.4; });
-  sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 0.8 });
+  sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(e.x), z: r2(e.z), r: 0.8, a: 'grab' });
   return e;
 }
 function freeSpot(sim, cx, cz, r0, r1) { for (let i = 0; i < 14; i++) { const a = sim.rng() * 6.283, d = r0 + sim.rng() * (r1 - r0), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (sim.L.walkAt(x, z) && sim.L.walkAt(x + 0.5, z) && sim.L.walkAt(x - 0.5, z) && sim.L.walkAt(x, z + 0.5) && sim.L.walkAt(x, z - 0.5)) return [x, z]; } return [cx, cz]; }
@@ -70,8 +72,8 @@ function steinschlag(sim, e, n) {
   for (let i = 0; i < n; i++) { const p = pl[i % Math.max(1, pl.length)]; spots.push(p ? freeSpot(sim, p.head.x, p.head.z, 2.4, 6.5) : freeSpot(sim, A.x, A.z, 0, 8)); }
   const D = 1.5, R = 2.1;
   for (const [x, z] of spots) {
-    sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r: R, d: D }); sim.io.emit({ t: 'fx', k: 'steinschlag', x: r2(x), z: r2(z), d: D });
-    sim.later(D, () => { for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < R) sim.hurtPlayer(p, e.def.dmg * 0.85, 'Steinschlag'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(x), z: r2(z), r: R }); });
+    sim.io.emit({ t: 'fx', k: 'ehring', x: r2(x), z: r2(z), r: R, d: D, a: 'stein' }); sim.io.emit({ t: 'fx', k: 'ehstein', x: r2(x), z: r2(z), d: D });
+    sim.later(D, () => { for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < R) sim.hurtPlayer(p, e.def.dmg * 0.85, 'Steinschlag'); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(x), z: r2(z), r: R }); });
   }
 }
 function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
@@ -82,7 +84,7 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
   // Phasenwechsel bei halbem Leben: Raserei, die Firste bebt
   if (rage && !e.raged) {
     e.raged = 1; e.atk = 5;
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
+    sim.io.emit({ t: 'fx', k: 'ehroar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: ['Morl gerät in Raserei!', { t: 'Die Firste bebt – achtet auf die roten Kreise', c: '#9af0e0' }], d: 3.5 });
     sim.setWind(e, 1.4, () => steinschlag(sim, e, 7));
     return;
@@ -91,7 +93,7 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
   const calls = frac < 0.3 ? 2 : frac < 0.75 ? 1 : 0;
   if (calls > (e.called || 0)) {
     e.called = calls; e.atk = 3;
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
+    sim.io.emit({ t: 'fx', k: 'ehroar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: ['Morl ruft seine Schicht!'], d: 2.4 });
     sim.setWind(e, 1.2, () => { for (const key of sim.scaleMobs(['kumpel', 'kumpel'])) { const [x, z] = freeSpot(sim, e.x, e.z, 3, 7); rise(sim, key, x, z, T, { camp: 'boss', home: { x: A.x, z: A.z } }); } });
     return;
@@ -99,13 +101,13 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
   if (e.rockT <= 0) { e.rockT = (rage ? 6.5 : 9.5) + rng() * 2; e.atk = 4; sim.setWind(e, 0.9, () => steinschlag(sim, e, rage ? 5 : 2)); return; }
   if (d < 4.8 && e.spinT <= 0) {
     // Wirbel: Kreis um den Wächter, in Raserei folgt eine zweite, weitere Welle
-    e.spinT = (6.5 + rng() * 2) * k; e.atk = 2;
+    e.spinT = (6.5 + rng() * 2) * k; e.atk = rage ? 6 : 2;   // 6: Wirbel mit zweiter Welle
     const x = e.x, z = e.z;
-    sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r: 5.2, d: 1.1 });
+    sim.io.emit({ t: 'fx', k: 'ehring', x: r2(x), z: r2(z), r: 5.2, d: 1.1 });
     sim.setWind(e, 1.1, () => {
       for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 5.2) sim.hurtPlayer(p, def.dmg * 0.9, def.name, { melee: true });
-      sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 5.2 });
-      if (rage) { sim.io.emit({ t: 'fx', k: 'ring', x: r2(e.x), z: r2(e.z), r: 8.4, d: 1.0 }); const ex = e.x, ez = e.z; sim.later(1.0, () => { for (const p of sim.alive()) { const pd = Math.hypot(p.head.x - ex, p.head.z - ez); if (pd < 8.4 && pd > 4.2) sim.hurtPlayer(p, def.dmg * 0.6, 'Druckwelle'); } sim.io.emit({ t: 'fx', k: 'thud', x: r2(ex), z: r2(ez), r: 8.4 }); }); }
+      sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(e.x), z: r2(e.z), r: 5.2, a: 'wirbel' });
+      if (rage) { sim.io.emit({ t: 'fx', k: 'ehring', x: r2(e.x), z: r2(e.z), r: 8.4, d: 1.0 }); const ex = e.x, ez = e.z; sim.later(1.0, () => { for (const p of sim.alive()) { const pd = Math.hypot(p.head.x - ex, p.head.z - ez); if (pd < 8.4 && pd > 4.2) sim.hurtPlayer(p, def.dmg * 0.6, 'Druckwelle'); } sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(ex), z: r2(ez), r: 8.4, a: 'wirbel' }); }); }
       e.cool = 0.9;
     });
     e.lockFace = true; sim.later(1.2, () => { e.lockFace = false; });
@@ -115,7 +117,7 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
     e.atk = 0;
     sim.setWind(e, 0.65, () => {
       for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 3.8 && px * Math.sin(e.rot) + pz * Math.cos(e.rot) > 0.2) sim.hurtPlayer(p, def.dmg, def.name, { melee: true }); }
-      sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 2.2), y: r2(e.y + 1.8), z: r2(e.z + Math.cos(e.rot) * 2.2) }); e.cool = 1.25 * k;
+      sim.io.emit({ t: 'fx', k: 'ehswing', x: r2(e.x + Math.sin(e.rot) * 2.2), y: r2(e.y + 1.8), z: r2(e.z + Math.cos(e.rot) * 2.2) }); e.cool = 1.25 * k;
     });
     return;
   }
@@ -123,8 +125,8 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
   if (los && d > 5 && d < 17 && e.leapT <= 0) {
     e.atk = 1; e.leapT = (6.5 + rng() * 2) * k;
     const tx = T.head.x, tz = T.head.z;
-    sim.io.emit({ t: 'fx', k: 'ring', x: r2(tx), z: r2(tz), r: 3.8, d: 1.45 });
-    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0; sim.setActive(e, 0.7, (dt2) => { t += dt2 / 0.7; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 2.6; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 3.8) sim.hurtPlayer(p, def.dmg * 1.15, def.name, { melee: true }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.8 }); }); });
+    sim.io.emit({ t: 'fx', k: 'ehring', x: r2(tx), z: r2(tz), r: 3.8, d: 1.45 });
+    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0; sim.setActive(e, 0.7, (dt2) => { t += dt2 / 0.7; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 2.6; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 3.8) sim.hurtPlayer(p, def.dmg * 1.15, def.name, { melee: true }); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(e.x), z: r2(e.z), r: 3.8, a: 'sprung' }); }); });
     return;
   }
   if (d > 2.4) { const [sx, sz] = los ? [ux, uz] : steer(sim, e, T, ux, uz); sim.move(e, sx, sz, sp * (rage ? 1.22 : 1) * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0); }
@@ -174,11 +176,11 @@ function hazards(sim, dt, players) {
     const s = hz.plates[q.id] || (hz.plates[q.id] = { st: 0 });
     if (s.st || !alive.some(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < 0.8)) continue;
     s.st = 1; const d = 1.25;
-    sim.io.emit({ t: 'obj', k: 'falle', id: q.id, d }); sim.io.emit({ t: 'fx', k: 'ring', x: r2(q.x), z: r2(q.z), r: q.r, d: d + 0.3 });
+    sim.io.emit({ t: 'obj', k: 'falle', id: q.id, d }); sim.io.emit({ t: 'fx', k: 'ehring', x: r2(q.x), z: r2(q.z), r: q.r, d: d + 0.3, a: 'stein' });
     sim.later(d + 0.3, () => {
       for (const p of sim.alive()) if (Math.hypot(p.head.x - q.x, p.head.z - q.z) < q.r) sim.hurtPlayer(p, 26, 'Steinschlag');
       for (const e of foes()) if (Math.hypot(e.x - q.x, e.z - q.z) < q.r) sim.damage(e, 70, null, 0x9a8f80);
-      sim.io.emit({ t: 'fx', k: 'thud', x: r2(q.x), z: r2(q.z), r: q.r });
+      sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(q.x), z: r2(q.z), r: q.r });
     });
   }
   // Lavarinnen (Glutschacht): wer hineintritt, verbrennt sich
@@ -189,7 +191,7 @@ function hazards(sim, dt, players) {
     const th = Math.sin(now * 6.2832 / q.per + q.ph) * q.amp, bl = q.lat + Math.sin(th) * q.len, low = Math.cos(th) * q.len > 1.25;
     if (!low) continue;
     const hitAt = (x, z) => Math.abs((q.horiz ? x : z) - q.along) < 0.5 && Math.abs((q.horiz ? z : x) - bl) < 0.6;
-    for (const p of alive) { const k = 'pd' + q.id + p.id; if ((hz[k] || 0) > sim.time || !hitAt(p.head.x, p.head.z)) continue; hz[k] = sim.time + 1.2; sim.hurtPlayer(p, 16, 'Pendelbeil'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(p.head.x), z: r2(p.head.z), r: 0.4 }); }
+    for (const p of alive) { const k = 'pd' + q.id + p.id; if ((hz[k] || 0) > sim.time || !hitAt(p.head.x, p.head.z)) continue; hz[k] = sim.time + 1.2; sim.hurtPlayer(p, 16, 'Pendelbeil'); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(p.head.x), z: r2(p.head.z), r: 0.4, a: 'klein' }); }
     for (const e of foes()) { const k = 'pd' + q.id + e.id; if ((hz[k] || 0) > sim.time || !hitAt(e.x, e.z)) continue; hz[k] = sim.time + 1.2; sim.damage(e, 30, null, 0xc8ccd4); }
   }
   // Loser Tropfstein: knackt, wenn jemand darunter tritt, und stürzt kurz danach herab
@@ -198,7 +200,7 @@ function hazards(sim, dt, players) {
     if (!alive.some(p => Math.hypot(p.head.x - d.x, p.head.z - d.z) < 1.5)) continue;
     hz[k] = 1; sim.io.emit({ t: 'obj', k: 'tropf', i: di, st: 1 });
     sim.later(0.75, () => { for (const p of sim.alive()) if (Math.hypot(p.head.x - d.x, p.head.z - d.z) < 1.3) sim.hurtPlayer(p, 18, 'Tropfstein'); for (const e of foes()) if (Math.hypot(e.x - d.x, e.z - d.z) < 1.3) sim.damage(e, 45, null, 0x9a8f80);
-      sim.io.emit({ t: 'obj', k: 'tropf', i: di, st: 2 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(d.x), z: r2(d.z), r: 1.0 }); });
+      sim.io.emit({ t: 'obj', k: 'tropf', i: di, st: 2 }); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(d.x), z: r2(d.z), r: 1.0 }); });
   }
   // Lore: rollt los, sobald jemand die Strecke betritt, und zerschellt an deren Ende (das Wrack bleibt liegen)
   L.carts.forEach((c, i) => {
@@ -274,24 +276,29 @@ export function register() {
     waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1500, speed: 3.1, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: aiWaechter, aggro: 17, boss: true },
   });
   registerProj({ irrlicht: { r: 0.22, enemy: true } });
+  // Neue Kreaturen bringen Treffer, Tod und zweite Schläge mit; mit den bisherigen Modellen bleiben diese Clips einfach aus
+  const G = { idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', hitPause: 1.6, death: 'Death' }, alt = ['Attack', 'Attack2'];
   registerLooks({
-    kumpel: { s: 0.95, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.0 },
-    geist: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.0 },
-    skorpion: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.45, runSpeed: 1.5 },
-    fledermaus: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 2.2, lift: 1.1 },
-    mimic: { s: 0.85, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.2 },
-    waechter: { s: 0.85, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 3.6 },
+    kumpel: { s: 0.95, ...G, alt, runSpeed: 2, bar: 2.0, rise: 'Aufstehen', ...KAMPF.kumpel },
+    geist: { s: 1, ...G, alt, bar: 2.0, rise: 'Aufstehen', ...KAMPF.geist },
+    skorpion: { s: 1, ...G, alt, bar: 1.45, runSpeed: 2.2, ...KAMPF.skorpion },
+    fledermaus: { s: 1, ...G, alt, bar: 2.2, lift: 1.1, ...KAMPF.fledermaus },
+    mimic: { s: 0.85, ...G, alt, bar: 1.2, tarn: 'Lauern', ...KAMPF.mimic },
+    waechter: { s: 0.85, ...G, runSpeed: 1.7, hitPause: 3, attacks: ['Attack_Hieb', 'Attack_Sprung', 'Attack_Wirbel', 'Attack_Totenruf', 'Attack_Steinschlag', 'Attack_Raserei', 'Attack_Wirbel_Raserei'], bar: 0, bossBar: 3.6, ...KAMPF.waechter },
   });
   registerProjLooks({ irrlicht: [0x5affc8, 0.8, 2] });
   // Steinschlag: Brocken fallen sichtbar von der Firste (die Welt der Mine zeichnet sie)
+  for (const [k, f] of Object.entries(EREIGNISSE)) registerFx(k, f);
   registerFx('steinschlag', (view, ev) => view.world.rockfall?.(ev.x, ev.z, ev.d));
   // Fallen: die Welt der Mine spielt Vorwarnung und Bewegung ab
-  for (const k of ['m2dampf', 'm2lore', 'm2knarren']) registerFx(k, (view, ev) => view.world.hazard?.(ev));
+  for (const k of ['m2dampf', 'm2lore', 'm2knarren']) registerFx(k, (view, ev) => { erzsicht(view); view.world.hazard?.(ev); });
 }
 
 const FILES = { kumpel: 'CryptKnight', geist: 'LanternWraith', skorpion: 'AmethystScorpion', fledermaus: 'CaveBat', mimic: 'VaultMimic', waechter: 'SkeletonCoalMiner' };
 export async function load({ loadKit, loadCreature, light }) {
-  await Promise.all([ladeWasser(light), lib.Portalbogen ? null : loadKit('assets/stage2.glb'), loadKit('assets/erzlicht.glb'), loadErzLive(), loadFauna(3), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  const hd = (k, f) => loadCreature(k, `assets/erzherz/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Erzherz-Fassung, sonst die bisherige
+  const ganz = await ladeErzherz(loadKit, light);   // vollständig? Dann braucht die Mine die alten Bausätze nicht mehr
+  await Promise.all([ladeWasser(light), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
 }
 
 export function build(scene, Q, seed) {

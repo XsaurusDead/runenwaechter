@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, makeNightSky } from './hubsky.js';
+import { winterwolken } from './reifkrone.js';
 import { Zellwerk } from './cells.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -147,7 +148,7 @@ export function buildMood2(L, ctx) {
   else if (M.eclipse) { sky = eclipseSky(M); group.add(sky.mesh); }
   else { sky = daySky(M); group.add(sky.mesh); }
   if (M.aurora) { aur = aurora(Q); group.add(aur.group); }
-  if (M.clouds != null) { clouds = cloudMesh(r, M.clouds); group.add(clouds); }
+  if (M.clouds != null) { clouds = winterwolken(r, M.clouds, V(...M.sun[2])) || cloudMesh(r, M.clouds); group.add(clouds); }
   const snow = snowfall(Math.round(M.snow[0] * (0.45 + 0.55 * Q)), M.snow[1], M.snow[2], M.snow[3], M.snow[4], M.sparkle); group.add(snow.mesh);
   let gustT = 0, gust = 0, gustV = 0;
   return {

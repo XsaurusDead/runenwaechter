@@ -1,0 +1,29 @@
+{
+ "id": "ehbruchq",
+ "parts": [
+  "area",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 1.6,
+   "loop": false,
+   "triangles": 1266
+  },
+  "impact": {
+   "duration": 1.5,
+   "loop": false,
+   "triangles": 2211
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Bohlenbruch",
+ "art": "Fläche",
+ "text": "Einstürzender Bohlenboden und zerschellende Lore: Bohlen knicken und stürzen ab (area, 1,6 s, einmalig, Radius 1), Holz, Eisen und Kohle bersten (impact, 1,5 s, Radius 1)."
+}

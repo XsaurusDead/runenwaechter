@@ -52,7 +52,7 @@ const sheer=root=>root.traverse(o=>{
 export function loadRune(id) {
   if(library.has(id)) return Promise.resolve();
   if(pending.has(id)) return pending.get(id);
-  if(!/^[a-z0-9]+$/.test(id)) return Promise.reject(Error('RuneFX ID'));
+  if(!/^[a-z0-9_]+$/.test(id)) return Promise.reject(Error('RuneFX ID'));
   const url=new URL('../assets/spells/'+id+'/'+id+'.glb',import.meta.url);
   const job=loader.loadAsync(url.href).then(g=>registerRune(id,g)).finally(()=>pending.delete(id));
   pending.set(id,job);

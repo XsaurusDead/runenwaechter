@@ -19,6 +19,7 @@ import { Merger, stoneBox, mtx } from './ice2.js';
 import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { sfx } from './audio.js';
+import { DG, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -32,8 +33,8 @@ export function buildWorld4(L, scene, Q = 1) {
   const LC = { lamp: MD.lamp, torch: MD.torch, fire: 0xff8a3a, rune: MD.rune, crystal: 0x6ad8ff };
   const SAND = new THREE.Color().setRGB(...MD.sand);
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
-  const merge = new Merger();
-  const ceilB = new StaticBatch({ cell: 24 });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
+  const merge = new Merger(), HD = DG.an, GZ = HD ? GRENZEN() : {};
+  const ceilB = new StaticBatch({ cell: 24, stufen: GZ.decke });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
   // Hängt ein Modell an die Decke: Drehung yaw, Neigung nach dem Gefälle der Decke unter ihm (über die Länge len)
   const hang = (n, x, z, yaw, s, len = 4, dy = 0.2, flip = false) => {
     if (!lib[n]) return false;
@@ -76,13 +77,13 @@ export function buildWorld4(L, scene, Q = 1) {
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
     for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(I[t + k]) / 3; cz += p.getZ(I[t + k]) / 3; } if (Math.hypot(cx - hx, cz - hz) > G.hole.r + 1.4) keep.push(I[t], I[t + 1], I[t + 2]); }
     geo.setIndex(keep); }
-  kacheln(group, geo, lam(0xffffff, { map: gt }), 26);
+  const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 26);
 
   // ================================================================ Höhlendecke mit Tropfsteinen, Leuchten je Stimmung
-  { const S2 = 420, N = Q >= 1 ? 100 : 70, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
+  { const S2 = 420, N = HD && !DG.leicht ? 170 : Q >= 1 ? 100 : 70, BU = !HD ? 0 : MD.deco === 'sterne' || MD.deco === 'glut' ? 0.2 : 0.9, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z) - BU * deckenbuckel(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg.computeVertexNormals();
-    const cm = lam(0xffffff, { vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+    const cm = lam(0xffffff, { vertexColors: true, flatShading: !HD, side: THREE.DoubleSide }); if (HD) feinstruktur(cm, { decke: true });
     kacheln(group, cg, cm, 50);
     // Tropfsteine
     // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
@@ -140,8 +141,8 @@ export function buildWorld4(L, scene, Q = 1) {
   // ================================================================ Pyramiden (Sonnengrab): die große mit Portal, Gang, Halle und Schacht, die kleinen mit S/24 skaliert
   const relics = [], glowPos = [], glowCol = [], srcL = [];
   const addGlow = (x, y, z, c, k) => { const q = new THREE.Color(c); glowPos.push(x, y, z); glowCol.push(q.r * k, q.g * k, q.b * k); };
-  const fixed = new StaticBatch({}), deko = new StaticBatch({ lod: ['near', 46], range: 46 });
-  const rooms = new StaticBatch({ range: 60, cell: 8 }), hall = new StaticBatch({ range: 80, cell: 10 });   // Innenräume: von außen verdeckt, nur in der Nähe gezeichnet
+  const fixed = new StaticBatch({ stufen: GZ.fest }), deko = new StaticBatch({ lod: ['near', 46], range: 46, stufen: GZ.klein });
+  const rooms = new StaticBatch({ range: 60, cell: 8, stufen: GZ.raum }), hall = new StaticBatch({ range: 80, cell: 10, stufen: GZ.raum });   // Innenräume: von außen verdeckt, nur in der Nähe gezeichnet
   const M4 = (x, y, z, rot = 0, s = 1, sy = 1, rx = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, rot, 0, 'YXZ')), V(s, s * sy, s));
   for (const p of L.pyramids) {
     fixed.add(p === G ? 'SG_Pyramide' : 'SG_PyramideKlein', M4(p.x, p.y, p.z, p.rot, p.sc), p === G ? 'gross' : ck(p.x, p.z));
@@ -154,7 +155,7 @@ export function buildWorld4(L, scene, Q = 1) {
 
   // ================================================================ Große Pyramide: Tor mit Siegelstein, Sonnenscheiben, Einsturz, rotes Portal, Sonnenportal
   // Sonnentor aus „Sonnenfeuer“ (Clip „Open“ senkt es 5,6 m ab); ohne das Modell eine Steinplatte, die der Code absenkt
-  const gate = spawnAnimated('SZ_Sonnentor'), gateSlab = gate ? gate.root : new THREE.Mesh(stoneBox(G.door + 0.5, 5.4, 0.8), stoneDark), gateY = gate ? G.y : G.y + 2.7;
+  const torHD = hatDG('Sonnentor'), gate = torHD ? null : spawnAnimated('SZ_Sonnentor'), gateSlab = torHD ? instantiate('DG_Sonnentor') : gate ? gate.root : new THREE.Mesh(stoneBox(G.door + 0.5, 5.4, 0.8), stoneDark), gateY = gate || torHD ? G.y : G.y + 2.7;
   { const [x, z] = G.toW(0, G.S / 2 + 0.1); gateSlab.position.set(x, gateY, z); gateSlab.rotation.y = G.rot; } group.add(gateSlab);
   const openGate = (on) => { const a = gate?.actions.Open; if (!a) return; if (on) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } else { a.stop(); gate.mixer.update(0); } };
   const seal = instantiate('SG_Siegelstein'); { const [x, z] = G.toW(0, 32.4); seal.position.set(x, G.y + 0.08, z); seal.rotation.y = G.rot; seal.scale.setScalar(0.88); } group.add(seal);
@@ -191,11 +192,16 @@ export function buildWorld4(L, scene, Q = 1) {
   const LIEGT = /_(Duene|Sandhaufen|Geroell|Knochen|Treibsand|Teppich|Sonnenkreis|Wuestenrose|Riesengerippe|Oase)$/;   // Flaches und Liegendes folgt dem Hang
   for (const s2 of L.statics) {
     if (!lib[s2.n]) continue;
-    const e = Math.min(footR(s2.n, s2.s) * 0.7, 4), y = s2.y ?? low(s2.x, s2.z, e) + (s2.dy || 0);
+    const e = Math.min(footR(s2.n, s2.s) * 0.7, 4); let y = s2.y ?? low(s2.x, s2.z, e) + (s2.dy || 0);
+    // Felswände am Hang so tief setzen, dass auch die talseitige Kante im Sand steht
+    if (HD && s2.y == null && s2.n.endsWith('_Hoehlenwand')) { const c = Math.cos(s2.rot || 0), w = Math.sin(s2.rot || 0); y = Math.min(y, Math.max(y - 5, Math.min(...[-1, -0.5, 0, 0.5, 1].map(u => H(s2.x + (u * 5.4 * c + 1.7 * w) * s2.s, s2.z + (1.7 * c - u * 5.4 * w) * s2.s))) - 0.15)); }
     const m = s2.y == null && LIEGT.test(s2.n) ? onSlope(s2.x, s2.z, s2.rot || 0, s2.s, Math.min(e, 3), s2.dy || 0) : M4(s2.x, y, s2.z, s2.rot || 0, s2.s, s2.sy || 1, s2.rx || 0);
     if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 14)},${cell(s2.z, 14)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
   }
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 14)},${cell(o.z, 14)}`);
+  // Ufer der Oase (Steine, Schilf, Seerosen) um die Wasserfläche; vom alten See bleibt dann nur das Wasser
+  if (hatDG('Oasenufer')) { const alt = group.children.find(c => c.name === 'SZ_Oasensee'), k = (oasis.r + 0.5) / 10; if (alt) for (const m of [...alt.children]) if (!/Wasser/.test(m.material.name)) alt.remove(m);
+    fixed.add('DG_Oasenufer', new THREE.Matrix4().compose(V(oasis.x, oasis.y + (alt ? 0.08 : 0.16), oasis.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), oasis.x), V(k, 1, k)), ck(oasis.x, oasis.z)); }
   merge.build(group);
   for (const b of [ceilB, fixed, deko, rooms, hall]) b.build(group);
 
@@ -236,7 +242,7 @@ export function buildWorld4(L, scene, Q = 1) {
       for (const o of relics) { const k = o.st === 2 ? 1 : o.p; o.halo.material.opacity = 0.35 + k * 0.6 + (o.st === 1 ? Math.sin(t * 8) * 0.1 : 0); o.halo.scale.setScalar(2.2 + k * 3);
         if (o.burst && fx) { o.burst = 0; fx.emit(tmp.copy(o.halo.position), 80, 0xffd060, { speed: 6, life: 1.2, gravity: 1 }); } }
       // Tor der großen Pyramide und Siegelstein sinken in den Boden
-      if (gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); if (!gate) gateSlab.position.y = gateY - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
+      if (gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); if (torHD) { const q = Math.min(1, gateK * 3) * (1 - gateK); gateSlab.position.y = gateY - torweg(gateK); const [x, z] = G.toW(Math.sin(t * 61) * 0.014 * q, G.S / 2 + 0.1); gateSlab.position.x = x; gateSlab.position.z = z; } else if (!gate) gateSlab.position.y = gateY - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
       // Einsturz: die zwölf Kacheln kippen und fallen, das Portal glüht auf, das Sonnenportal steigt aus dem Boden
       if (holeT >= 0) { holeT += dt; for (const l of tiles) { if (!l.g.visible || holeT < l.d) continue; l.v -= 9.8 * dt; l.g.position.y += l.v * dt; l.g.rotation.x += dt * l.w; l.g.rotation.z += dt * l.w * 0.6; if (l.g.position.y < -15) l.g.visible = false; }
         if (fx && holeT < 1.6 && Math.random() < 0.8) { const a = Math.random() * 6.283; fx.emit(tmp.set(hole.x + Math.cos(a) * hole.r, G.y + 0.2, hole.z + Math.sin(a) * hole.r), 3, 0xd0b080, { speed: 2, life: 1, gravity: 4 }); }

@@ -1,0 +1,32 @@
+{
+  "id": "eisklinge",
+  "parts": [
+    "cast",
+    "area",
+    "impact"
+  ],
+  "frames": {},
+  "fps": 20,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.45,
+      "loop": false,
+      "triangles": 556
+    },
+    "area": {
+      "duration": 0.55,
+      "loop": false,
+      "triangles": 756
+    },
+    "impact": {
+      "duration": 0.5,
+      "loop": false,
+      "triangles": 468
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

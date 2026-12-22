@@ -1,0 +1,26 @@
+{
+  "id": "gt_faust",
+  "parts": [
+    "cast",
+    "area"
+  ],
+  "frames": {},
+  "fps": 30,
+  "additive": true,
+  "clips": {
+    "cast": {
+      "duration": 0.7,
+      "loop": false,
+      "triangles": 5430
+    },
+    "area": {
+      "duration": 1.7,
+      "loop": false,
+      "triangles": 28910
+    }
+  },
+  "blend": {
+    "Core": "opaque",
+    "Glow": "additive"
+  }
+}

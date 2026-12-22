@@ -1,0 +1,29 @@
+{
+ "id": "ehwirbel",
+ "parts": [
+  "area",
+  "impact"
+ ],
+ "frames": {},
+ "fps": 20,
+ "additive": true,
+ "clips": {
+  "area": {
+   "duration": 1.1,
+   "loop": true,
+   "triangles": 14900
+  },
+  "impact": {
+   "duration": 1.3,
+   "loop": false,
+   "triangles": 57544
+  }
+ },
+ "blend": {
+  "Core": "opaque",
+  "Glow": "additive"
+ },
+ "name": "Hackenwirbel",
+ "art": "Fläche",
+ "text": "Wirbel: drei kreisende Hackenklingen mit Sog aus Kohlenstaub und Funken (area, 1,1 s, als Schleife spielbar, Radius 1; im Spiel 5,2) und die Druckwelle danach (impact, 1,3 s, Radius 1; 5,2 und in Raserei 8,4)."
+}
