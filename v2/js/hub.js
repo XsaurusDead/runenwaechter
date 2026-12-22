@@ -36,6 +36,8 @@ const BED = [ROOM.x1 - 1.05, 3.4];
 const HEARTH = [ROOM.x1 - 0.5, -3.2];       // Kamin im Zimmer
 const CHAIRS = [[-1.95, -7.5], [1.95, -7.5]];   // Sessel am Kamin der Halle
 const TABLES = [[3.66, -3.41, 0.82], [-3.66, -3.41, -0.82], [4.07, 2.9, -0.95], [-4.07, 2.9, 0.95]];
+const NOOK = [-0.785, Math.PI + 0.785];     // Leseecken unter der Empore: genau zwischen zwei Säulen
+const LADDERS = [-0.42, Math.PI + 0.42, 2.1, 1.02];   // Rollleitern an den Regalen im Erdgeschoss
 const pol = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
 
 // ================================================================ Layout: Kollision je Stockwerk, Boden, Startpunkt, Stationen
@@ -64,12 +66,13 @@ export function makeHubLayout() {
   for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.2, (i + 0.5) / 16 * Math.PI * 2); col.addCircle(x, z, 0.3); }   // Säulen unter der Empore
   col.addSeg(-1.7, -RL + 1.25, 1.7, -RL + 1.25, 0.25);                                  // Kamin
   for (const [x, z] of CHAIRS) { col.addCircle(x, z, 0.55); col.addCircle(Math.sign(x) * 3.1, -9.5, 0.42); }   // Sessel und Beistelltische am Kamin
-  for (const a of [-0.95, Math.PI + 0.95]) { const [x, z] = pol(10.0, a); col.addCircle(x, z, 0.55); }     // Leseecken unter der Empore
+  for (const a of NOOK) { const [x, z] = pol(10.0, a), [tx, tz] = pol(10.15, a + 0.11); col.addCircle(x, z, 0.55); col.addCircle(tx, tz, 0.42); }     // Leseecken unter der Empore
+  for (const a of LADDERS) { const [x, z] = pol(10.3, a); col.addCircle(x, z, 0.22); }                      // Füße der Leitern
   // Laden
   col.addSeg(CX, -2.1, CX, 2.1, 0.55, 'theke'); col.addCircle(DOLL[0], DOLL[1], 0.7); col.addCircle(SHOP.x1 - 1.0, -3.9, 0.6); col.addCircle(SHOP.x1 - 2.3, -4.2, 0.45); col.addCircle(SHOP.x0 + 0.85, -4.15, 0.75); col.addCircle(SHOP.x0 + 0.45, 4.25, 0.4);
   col.addSeg(SHOP.x1 - 2.3, SHOP.z1 - 0.35, SHOP.x1 - 0.7, SHOP.z1 - 0.35, 0.3); col.addSeg(SHOP.x1 - 0.35, -0.75, SHOP.x1 - 0.35, 0.75, 0.3);
   // Zimmer
-  col.addCircle(FIG[0], FIG[1], 0.75); col.addSeg(BED[0], BED[1] - 1.0, BED[0], BED[1] + 1.0, 1.0); col.addSeg(-15.3, -4.3, -13.7, -4.3, 0.5); col.addCircle(-18.6, -4.1, 0.45); col.addCircle(-15.0, 4.0, 0.42);
+  col.addCircle(FIG[0], FIG[1], 0.75); col.addSeg(BED[0], BED[1] - 1.0, BED[0], BED[1] + 1.0, 1.0); col.addSeg(-15.2, -4.05, -13.8, -4.05, 0.5); col.addCircle(-18.6, -4.1, 0.45); col.addCircle(-15.0, 4.0, 0.42);
   col.addSeg(HEARTH[0] - 0.1, HEARTH[1] - 1.2, HEARTH[0] - 0.1, HEARTH[1] + 1.2, 0.45); col.addCircle(-13.6, -2.2, 0.52); col.addSeg(ROOM.x0 + 0.4, -3.6, ROOM.x0 + 0.4, -2.2, 0.4);
   // ---- Möbel auf der Empore
   for (const a of BEAST_A) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
@@ -256,9 +259,18 @@ export function buildHub(L, scene) {
     for (let k = 0; k < 4; k++, sc *= 0.86) { px = x; pz = z; for (let i = 0; i < 18; i++) { if (fits(px, pz, sc)) { items.push({ x: px, z: pz, y: y0, r: Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) * sc * 0.35 }); return [px, y0 + 0.002, pz, sc]; } const dx = cen.x - px, dz = cen.z - pz, l = Math.hypot(dx, dz) || 1; px += dx / l * 0.025; pz += dz / l * 0.025; } }
     return [x, y0 + 0.002, z, s * 0.8];
   };
+  // Dochte der Leuchter in Modellkoordinaten (dort sitzen die Flammen); wax: das Modell hat nur den Halter, die Kerze kommt dazu
+  const TIPS = { CandleStick: { wax: true, at: [[0, 0.262, 0]] }, CandleStickTriple_hub: { at: [[0.026, 0.468, 0.003], [-0.17, 0.345, 0.001], [0.173, 0.344, 0.002]] },
+    CandleStickStand: { at: [[-0.29, 1.306, 0], [0.315, 1.302, -0.02], [-0.222, 1.302, 0.202], [0.209, 1.302, -0.201], [0, 1.279, 0.315], [0, 1.279, -0.311], [-0.224, 1.262, -0.224], [0.22, 1.262, 0.224]] },
+    MD_CandelabrumTall: { at: [[0.002, 1.838, -0.005], [0.002, 1.695, 0.367], [0.002, 1.685, -0.366], [0.381, 1.685, 0.002], [-0.383, 1.683, 0.002]] },
+    Chandelier_hub: { at: Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * 0.553, -1.003, Math.sin(i * Math.PI / 3) * 0.553]) } };
   const put = (name, x, y, z, rot = 0, s = 1, chunk = 'h', tints = null) => {
-    if (typeof s === 'number') [x, y, z, s] = settle(name, x, y, z, rot, s);
+    if (typeof s === 'number') {
+      [x, y, z, s] = settle(name, x, y, z, rot, s);
+      if (y === 0 || y === GY) { const b = boxOf(name); if (b.min.y < -0.008 && b.min.y > -0.08) y -= b.min.y * s; }   // Füße knapp unter dem Nullpunkt: auf den Boden heben
+    }
     const m = mtx(x, y, z, rot, s); putM(name, m, chunk, tints); if (!ITEM.test(name)) addSupport(name, m);
+    const tips = TIPS[name]; if (tips) for (const t of tips.at) { const q = V(...t).applyMatrix4(m); candle(q.x, q.y, q.z, tips.wax); }
   };
   const add = (mb, mat, chunk) => fixed.addGeo(mb.geo(), mat, I, chunk);
   // Balken zwischen zwei Punkten (Handläufe, Leitern, Rahmen)
@@ -324,7 +336,7 @@ export function buildHub(L, scene) {
     add(tread, planks, 'h'); add(runner, runnerMat, 'h'); add(wall, brick, 'h');
     void stepTop;
     // Geländer: innen über Treppe und Podest, außen entlang der Treppe, quer am Ende des Podests
-    railing(RS0 + 0.06, s.aB, s.aE, hOf, 'h'); railing(RS1 - 0.06, s.aB, s.aT, hOf, 'h');
+    railing(RS0 + 0.06, s.aB, s.aE, hOf, 'h'); railing(RS1 - 0.24, s.aB, s.aT, hOf, 'h');
     { const n = 4; let prev = null; for (let i = 0; i <= n; i++) { const rr = RS0 + 0.06 + (RS1 - RS0 - 0.12) * i / n, [x, z] = pol(rr, s.aE - dir * 0.008); fixed.addGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.96, 5), gold, mtx(x, GY + 0.48, z), 'g'); const top = V(x, GY + 0.96, z); if (prev) beam(prev, top, 0.09, 0.06, darkWood, 'g'); prev = top; } }
     // Wegweiser am Fuß der Treppe
     { const [x, z] = pol(RS0 - 0.5, s.aB - dir * 0.07); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Zur Empore'), fog: false })); m.position.set(x, 2.35, z); m.lookAt(0, 2.35, 0); group.add(m); extra.push(m); fixed.addGeo(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), darkWood, mtx(x, 1.1, z), 'h'); }
@@ -340,6 +352,7 @@ export function buildHub(L, scene) {
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, pts = []; for (let k = 0; k <= 10; k++) pts.push(domeP(a, 0.02 + k / 10 * 1.42)); fixed.addGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, i % 2 ? 0.05 : 0.08, 5, false), bronze, I, 'g'); }
   for (const [e, t] of [[0.42, 0.06], [0.82, 0.055], [1.16, 0.05], [1.44, 0.08]]) fixed.addGeo(new THREE.TorusGeometry(RL * Math.cos(e) * 0.985, t, 6, 64).rotateX(Math.PI / 2), bronze, mtx(0, HL + DH * Math.sin(e), 0), 'g');
   fixed.addGeo(new THREE.SphereGeometry(0.3, 10, 8), gold, mtx(0, HL + DH - 0.05, 0), 'g');
+  for (let i = 0; i < 8; i++) beam(domeP(i / 8 * Math.PI * 2, 1.44), V(0, HL + DH - 0.05, 0), 0.06, 0.06, bronze, 'g');   // Speichen vom obersten Ring zur Knaufkugel
   const glassTex = canvasTex(512, 256, (g, W, H) => { g.clearRect(0, 0, W, H); for (let i = 0; i < 26; i++) { const x = Math.random() * W, y = Math.random() * H, l = 30 + Math.random() * 70; const gr = g.createLinearGradient(x, y, x + l, y + l * 0.5); gr.addColorStop(0, 'rgba(190,215,255,0)'); gr.addColorStop(0.5, `rgba(190,215,255,${0.1 + Math.random() * 0.14})`); gr.addColorStop(1, 'rgba(190,215,255,0)'); g.strokeStyle = gr; g.lineWidth = 2 + Math.random() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + l * 0.5); g.stroke(); } }, { repeat: true });
   const glass = new THREE.Mesh(new THREE.SphereGeometry(RL * 0.99, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ map: glassTex, color: 0xcfe0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, fog: false }));
   glass.scale.y = DH / (RL * 0.99); glass.position.y = HL; glass.renderOrder = -5; group.add(glass); extra.push(glass);
@@ -350,7 +363,7 @@ export function buildHub(L, scene) {
   function books(m, full, chunk) {
     const pos = [], nor = [], colr = [], idx = []; let k = 0;
     const quad = (a, b, c, d, n, cc) => { pos.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) { nor.push(...n); colr.push(cc.r, cc.g, cc.b); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4; };
-    for (const sy of [0.775, 1.155, 1.535, 1.925]) {
+    for (const sy of [0.737, 1.117, 1.502, 1.887]) {   // Oberkanten der vier Bretter
       let x = -0.575;
       while (x < 0.55) {
         if (r() < 0.07) { x += 0.05 + r() * 0.12; continue; }
@@ -372,9 +385,9 @@ export function buildHub(L, scene) {
     for (let i = 0; i < n; i++) {
       const a = (i + 0.5) / n * Math.PI * 2, [x, z] = pol(RL - 0.3, a), rot = -a - Math.PI / 2;
       if (!(near(a, 0, 0.3) || near(a, Math.PI, 0.3) || near(a, Math.PI / 2, 0.24) || near(a, -Math.PI / 2, 0.34))) shelf(x, 0, z, rot, true, 'h');
-      if (!(near(a, -Math.PI / 2, 0.3) || near(a, Math.PI, 0.22) || near(a, 0, 0.44) || near(a, Math.PI / 2, 0.26))) shelf(x, GY, z, rot, false, 'g');
+      if (!(near(a, -Math.PI / 2, 0.3) || near(a, Math.PI, 0.22) || near(a, 0, 0.56) || near(a, Math.PI / 2, 0.26))) shelf(x, GY, z, rot, false, 'g');
     }
-    for (const a of [-0.62, Math.PI + 0.62, 2.1, 1.02]) ladder(a, 0, 'h');
+    for (const a of LADDERS) ladder(a, 0, 'h');
     for (const a of [-1.1, Math.PI + 1.1, 0.95, 2.45]) ladder(a, GY, 'g');
   }
 
@@ -425,17 +438,18 @@ export function buildHub(L, scene) {
     const mat = nightWindowMaterial(seed, { moon }); windows.push(mat);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); extra.push(p);
     const m = mtx(x, y, z, ry), box = (lx, ly, sx, sy, sz = 0.1) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, sz), darkWood, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, 0.02)), chunk);
-    if (frame) { box(0, -h / 2 - 0.06, w + 0.3, 0.12, 0.3); box(-w / 2 - 0.05, -h * 0.11, 0.1, h * 0.78); box(w / 2 + 0.05, -h * 0.11, 0.1, h * 0.78); }
+    if (frame) { box(0, -h / 2 - 0.06, w + 0.3, 0.12, curtain ? 0.12 : 0.3); box(-w / 2 - 0.05, -h * 0.11, 0.1, h * 0.78); box(w / 2 + 0.05, -h * 0.11, 0.1, h * 0.78); }
     // Vorhänge: curtain = Breite der Stange im Verhältnis zum Fenster
-    if (curtain) putM('Vorhang', new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(V(-0.012 * w * curtain, -h / 2 - 0.5, 0.16), new THREE.Quaternion(), V(w * curtain / 3.46, (h + 0.9) / 4.34, 0.8))), chunk, { Couch_Blue: tint });
+    if (curtain) putM('Vorhang', new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(V(-0.012 * w * curtain, -h / 2 - 0.5, 0.38), new THREE.Quaternion(), V(w * curtain / 3.46, (h + 0.9) / 4.34, 0.8))), chunk, { Couch_Blue: tint });
   };
   // Sessel: face = Blickrichtung als Drehung um die Hochachse (0 = nach Süden, +z)
   const sessel = (x, z, face, color, chunk = 'h', y = 0) => put('Sessel', x, y, z, face, 0.42, chunk, { Couch_Blue: color });
   const plant = (n, x, z, s = 1, chunk = 'h', y = 0) => put('Pflanze_' + n, x, y, z, r() * 6.28, s, chunk);
-  const sideTable = (x, z, chunk = 'h', y = 0) => { put('Tisch_Rund', x, y, z, 0, 0.44, chunk); put(r() < 0.5 ? 'BookStack_1' : 'BookStack_2', x + 0.08, y + 0.5, z - 0.05, r() * 6, 1, chunk); put('CandleStick', x - 0.16, y + 0.5, z + 0.1, r() * 6, 1, chunk); candle(x - 0.16, y + 0.72, z + 0.1); };
+  const sideTable = (x, z, chunk = 'h', y = 0) => { put('Tisch_Rund', x, y, z, 0, 0.44, chunk); put(r() < 0.5 ? 'BookStack_1' : 'BookStack_2', x + 0.08, y + 0.5, z - 0.05, r() * 6, 1, chunk); put('CandleStick', x - 0.16, y + 0.5, z + 0.1, r() * 6, 1, chunk); };
 
   // Schilder über den Durchgängen (hängen unter der Empore) und auf der Empore
   signAt('Zauberladen', 2.6, GR - 0.06, 3.72, 0, -Math.PI / 2, 'Zauber · Skins'); signAt('Dein Zimmer', 2.6, -GR + 0.06, 3.72, 0, Math.PI / 2, 'Spiegel · Stab · Lesepult');
+  for (const s of [-1, 1]) for (const z of [-1.0, 1.0]) fixed.addGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 5), bronze, mtx(s * (GR - 0.045), 4.2, z), 'h');   // Ketten der beiden Schilder
 
   // Kamin: Modell in Steinfarbe, rußige Feuerkammer, Scheite und Flammen. Liefert das Feuer (für die Animation)
   const fires = [];
@@ -461,8 +475,7 @@ export function buildHub(L, scene) {
   { const mb = new MB(); flatWall(mb, -1.75, -RL + 0.95, 1.75, -RL + 0.95, 2.5, GY - 0.3, 2.4, [0, 0, 1]); flatWall(mb, -1.75, -RL + 0.95, -1.75, -RL + 0.1, 2.5, GY - 0.3, 2.4, [-1, 0, 0]); flatWall(mb, 1.75, -RL + 0.95, 1.75, -RL + 0.1, 2.5, GY - 0.3, 2.4, [1, 0, 0]); add(mb, brick, 'h'); }
   picture('schloss', 3, 1.5, 1.05, 0, 3.35, -RL + 0.99, 0);
   put('CandleStickTriple_hub', -1.1, 2.56, -RL + 0.75, 0); put('CandleStickTriple_hub', 1.1, 2.56, -RL + 0.75, 0); put('BookGroupSmall_1', 0.3, 2.56, -RL + 0.7, 0.2); put('Chalice', -0.35, 2.56, -RL + 0.75);
-  for (const s of [-1, 1]) { for (const k of [-1, 0, 1]) candle(s * 1.1 + k * 0.15, 3.08, -RL + 0.75); }
-  rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.2, 4.6, 0, -8.3, Math.PI / 2, 2);
+  rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.0, 2.7, 0, -8.3, Math.PI / 2, 2);
   sessel(CHAIRS[0][0], CHAIRS[0][1], 2.56, 0x7a2430); sessel(CHAIRS[1][0], CHAIRS[1][1], -2.56, 0x2f5a3a);
   sideTable(-3.1, -9.5); sideTable(3.1, -9.5);
   plant(8, -2.45, -10.55, 1.25); plant(8, 2.45, -10.55, 1.25); put('Barrel', 3.15, 0, -10.55, 0, 0.75); for (let i = 0; i < 4; i++) fixed.addGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), darkWood, mtx(3.15 + (i % 2 - 0.5) * 0.16, 0.72 + Math.floor(i / 2) * 0.13, -10.55), 'h');
@@ -472,20 +485,20 @@ export function buildHub(L, scene) {
     put('TableLarge', x, 0, z, rot);
     const c = Math.cos(rot), s = Math.sin(rot), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     for (const [lx, lz, ry] of [[-0.7, 0.85, Math.PI], [0.6, 0.85, Math.PI], [0.1, -0.85, 0]]) { const [px, pz] = at(lx, lz); put('Chair_1', px, 0, pz, rot + ry + (r() - 0.5) * 0.5); }
-    { const [px, pz] = at(-0.8, 0); put('BookStack_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.9, 0.1); put('CandleStickTriple_hub', px, 0.81, pz, rot); for (const k of [-1, 0, 1]) candle(px + k * 0.15 * c, 1.33, pz - k * 0.15 * s); }
+    { const [px, pz] = at(-0.8, 0); put('BookStack_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.9, 0.1); put('CandleStickTriple_hub', px, 0.81, pz, rot); }
     { const [px, pz] = at(0.1, 0); const open = r() < .5, size = r() < .5 ? .34 : 1; put(open ? 'MD_BookOpen' : 'BookGroupSmall_1', px, .814, pz, rot + 1.4, open ? Math.min(size,.41) : size); } { const [px, pz] = at(-0.3, -0.25); put('Scroll_1', px, 0.81, pz, r() * 6); } { const [px, pz] = at(0.5, -0.2); put('Mug', px, 0.81, pz, r() * 6); }
   }
   // ---- Eingang im Süden: Läufer, Pflanzen, Banner
   rug(['#2a3a5a', '#1a2238', '#c9a240', '#5a6a9a'], 2.0, 3.6, 0, 9.2, 0, 5);
-  plant(6, -1.9, 10.6, 1.2); plant(6, 1.9, 10.6, 1.2); put('MD_CandelabrumTall', -2.7, 0, 10.2); put('MD_CandelabrumTall', 2.7, 0, 10.2); for (const s of [-1, 1]) for (const k of [-0.3, 0, 0.3]) candle(s * 2.7 + k, 1.9, 10.2);
+  plant(6, -1.78, 10.55, 1.05); plant(6, 1.78, 10.55, 1.05); put('MD_CandelabrumTall', -2.7, 0, 10.2); put('MD_CandelabrumTall', 2.7, 0, 10.2);
   put('Banner1Cloth', -2.15, 4.1, RL - 0.1, Math.PI, 1.3, 'h', { MI_Banner: 0xb03040 }); put('Banner2Cloth', 2.15, 4.1, RL - 0.1, Math.PI, 1.3, 'h', { MI_Banner: 0x3558b0 });
   // ---- Leseecken unter der Empore (Nordost und Nordwest)
-  for (const [a, col] of [[-0.95, 0x2a4a7a], [Math.PI + 0.95, 0x6a3a6a]]) {
+  for (const [a, col] of [[NOOK[0], 0x2a4a7a], [NOOK[1], 0x6a3a6a]]) {
     const [x, z] = pol(10.0, a); sessel(x, z, -a - Math.PI / 2, col); const [tx, tz] = pol(10.15, a + 0.11); sideTable(tx, tz); const [px, pz] = pol(10.35, a - 0.12); plant(7, px, pz, 0.8);
     const [rx, rz] = pol(9.6, a); const m = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#3a2a4a', '#1e1428', '#c9a240', '#6a4a8a'], { round: true, seed: 7 }) })); m.position.set(rx, 0.014, rz); group.add(m); extra.push(m);
   }
   // ---- Gang hinter den Treppen: Bank, Bücherstapel, Kisten
-  for (const s of [1, -1]) { const a = s > 0 ? 0.85 : Math.PI - 0.85, [x, z] = pol(10.35, a); put('Bench', x, 0, z, -a - Math.PI / 2); const [bx, bz] = pol(10.3, a + s * 0.2); put('BookStack_2', bx, 0, bz, r() * 6, 1.6); const [cx, cz] = pol(10.3, a - s * 0.22); put('CrateWooden', cx, 0, cz, r(), 0.7); put('BookGroupMedium_2', cx, 0.62, cz, r()); }
+  for (const s of [1, -1]) { const a = s > 0 ? 0.85 : Math.PI - 0.85, [x, z] = pol(10.35, a); put('Bench', x, 0, z, -a - Math.PI / 2); const [bx, bz] = pol(10.35, a + s * 0.36); put('BookStack_2', bx, 0, bz, r() * 6, 1.6); const [cx, cz] = pol(10.3, a - s * 0.22); put('CrateWooden', cx, 0, cz, r(), 0.7); put('BookStack_1', cx, 0.62, cz, r()); }   // Bücher neben, nicht unter der Leiter
   // ---- Bilder an den Treppenwangen (zur Halle hin)
   for (const [s, kinds] of [[STAIRS[0], ['wiese', 'portrait']], [STAIRS[1], ['mine', 'lava']]]) kinds.forEach((kind, i) => { const a = s.aB + (s.aT - s.aB) * (0.62 + i * 0.3), [x, z] = pol(RS0 - 0.06, a), wide = kind !== 'portrait'; picture(kind, 3 + i, wide ? 1.3 : 0.85, wide ? 0.95 : 1.1, x, 1.5 + i * 0.9, z, -a - Math.PI / 2); });
 
@@ -506,7 +519,7 @@ export function buildHub(L, scene) {
   picture('sterne', 1, 0.9, 1.2, ...(() => { const [x, z] = pol(RL - 0.06, -Math.PI / 2 - 0.2); return [x, GY + 1.9, z]; })(), -(-Math.PI / 2 - 0.2) - Math.PI / 2, 'g');
   // ---- Westen: Ruhmeshalle mit der Trophäenwand
   signAt('Ruhmeshalle', 2.0, -(RL - 0.2), GY + 3.2, 0, Math.PI / 2, 'Erfolge und Trophäen');
-  for (const s of [-1, 1]) { const [x, z] = pol(RL - 0.1, Math.PI + s * 0.16); put(s < 0 ? 'Banner1Cloth' : 'Banner2Cloth', x, GY + 3.3, z, -(Math.PI + s * 0.16) - Math.PI / 2, 1.2, 'g', { MI_Banner: s < 0 ? 0xd0a030 : 0x7a48b0 }); const [px, pz] = pol(10.75, Math.PI + s * 0.2); put('CandleStickStand', px, GY, pz, 0, 1, 'g'); for (let i = 0; i < 4; i++) candle(px + Math.cos(i * 1.57) * 0.22, GY + 1.36, pz + Math.sin(i * 1.57) * 0.22); }
+  for (const s of [-1, 1]) { const [x, z] = pol(RL - 0.1, Math.PI + s * 0.16); put(s < 0 ? 'Banner1Cloth' : 'Banner2Cloth', x, GY + 3.3, z, -(Math.PI + s * 0.16) - Math.PI / 2, 1.2, 'g', { MI_Banner: s < 0 ? 0xd0a030 : 0x7a48b0 }); const [px, pz] = pol(10.75, Math.PI + s * 0.2); put('CandleStickStand', px, GY, pz, 0, 1, 'g'); }
   // ---- Osten: Bestiarium – besiegte Bosse stehen als kleine Abbilder auf Sockeln
   signAt('Bestiarium', 2.0, RL - 0.2, GY + 4.35, 0, -Math.PI / 2, 'Besiegte Wächter');   // über den Bannern, damit keines das Schild verdeckt
   const BEASTS = [{ lvl: 1, file: 'assets/creatures/ForestGiant.glb', name: 'Eichbart, der Waldriese', s: 0.34 }, { lvl: 2, file: 'assets/creatures/FrostColossus.glb', name: 'Hrimgar, der Frostkoloss', s: 0.22 },
@@ -519,12 +532,12 @@ export function buildHub(L, scene) {
     // Namensschild: bündig an der Vorderseite des Sockels, genau in dessen Flucht (nicht mehr frei davor und verdreht)
     const front = ((lib.D_Pedestal2?.box.max.z ?? 1) - (lib.D_Pedestal2?.box.min.z ?? -1)) / 2 * 0.5 + 0.012;
     const [sx, sz] = pol(10.75 - front, b.a); b.plate = signAt('???', 0.66, sx, GY + 0.7, sz, -b.a - Math.PI / 2, 'noch unbesiegt'); b.shown = false;   // an der Deckplatte, gut lesbar
-    const [bx, bz] = pol(RL - 0.1, b.a); put(b.lvl % 2 ? 'Banner_1' : 'Banner_2', bx, GY + 3.4, bz, -b.a - Math.PI / 2, 1, 'g', { MI_Banner: [0x4a9a4a, 0x70a8d8, 0x7a58a8, 0xd8a040, 0xd05a28][b.lvl - 1] });
+    const [bx, bz] = pol(RL - 0.06, b.a); put(b.lvl % 2 ? 'Banner1Cloth' : 'Banner2Cloth', bx, GY + 4.3, bz, -b.a - Math.PI / 2, 1.2, 'g', { MI_Banner: [0x4a9a4a, 0x70a8d8, 0x7a58a8, 0xd8a040, 0xd05a28][b.lvl - 1] });
   }
   // ---- Süden: Lesebalkon über dem Portal
   nightWindow(...(() => { const [x, z] = pol(RL - 0.08, Math.PI / 2); return [x, GY + 2.3, z]; })(), Math.PI, 2.6, 3.4, 8, { chunk: 'g' });
   for (const [a, col] of [[1.45, 0x7a2430], [1.69, 0x2a4a7a]]) { const [x, z] = pol(10.5, a); sessel(x, z, -a - Math.PI / 2, col, 'g', GY); }
-  { const [x, z] = pol(10.7, Math.PI / 2); sideTable(x, z, 'g', GY); const [px, pz] = pol(10.8, 1.3); plant(8, px, pz, 1.1, 'g', GY); const [qx, qz] = pol(10.8, 1.84); plant(3, qx, qz, 1.2, 'g', GY); }
+  { const [x, z] = pol(10.7, Math.PI / 2); sideTable(x, z, 'g', GY); const [px, pz] = pol(10.35, 1.27); plant(8, px, pz, 1.0, 'g', GY); const [qx, qz] = pol(10.8, 1.84); plant(3, qx, qz, 1.2, 'g', GY); }
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], { seed: 9 }) })); m.position.set(0, GY + 0.014, 10.0); m.rotation.y = Math.PI / 2; group.add(m); extra.push(m); }
 
   // ================================================================ Flügel: Zauberladen und eigenes Zimmer (Wände, Böden, Balkendecken)
@@ -556,24 +569,24 @@ export function buildHub(L, scene) {
   { const sx = SHOP.x1, wx = SHOP.x0, ch = 's';
     // Theke mit Auslage, dahinter der Händler
     put('Workbench', CX, 0, -1.02, Math.PI / 2, 1, ch); put('Workbench', CX, 0, 1.02, Math.PI / 2, 1, ch);
-    put('ShelfSmallBottles', CX - 0.05, 0.9, -1.5, -Math.PI / 2, 1, ch); put('Scroll_1', CX - 0.1, 0.9, -0.2, 0.5, 1, ch); put('Scroll_2', CX + 0.1, 0.9, 0.2, 2, 1, ch); put('Potion_1', CX - 0.2, 0.9, 0.75, -Math.PI / 2, 1, ch); put('Potion_2', CX + 0.05, 0.9, 1.05, -Math.PI / 2, 1, ch); put('Potion_4', CX - 0.15, 0.9, 1.45, -Math.PI / 2, 1, ch);
-    put('CoinPile', CX + 0.1, 0.9, -0.65, 0, 1, ch); put('Chalice', CX - 0.1, 0.9, 1.8, 0, 1, ch); put('BookStack_1', CX + 0.1, 0.9, -1.0, 1, 1, ch); put('CandleStick', CX - 0.15, 0.9, -0.55, 0, 1, ch); candle(CX - 0.2, 1.13, -0.55, true);
+    put('ShelfSmallBottles', CX - 0.05, 0.92, -1.44, -Math.PI / 2, 1, ch); put('Scroll_1', CX - 0.1, 0.9, -0.2, 0.5, 1, ch); put('Scroll_2', CX + 0.1, 0.9, 0.2, 2, 1, ch); put('Potion_1', CX - 0.2, 0.9, 0.75, -Math.PI / 2, 1, ch); put('Potion_2', CX + 0.05, 0.9, 1.05, -Math.PI / 2, 1, ch); put('Potion_4', CX - 0.15, 0.9, 1.45, -Math.PI / 2, 1, ch);
+    put('CoinPile', CX + 0.1, 0.9, -0.65, 0, 1, ch); put('Chalice', CX - 0.1, 0.9, 1.8, 0, 1, ch); put('BookStack_1', CX + 0.1, 0.9, -1.0, 1, 1, ch); put('CandleStick', CX - 0.15, 0.9, -0.55, 0, 1, ch);
     // Ostwand: zwei Regale, links und rechts Fenster mit Nachtblick und Vorhängen
     shelf(sx - 0.3, 0, -0.75, -Math.PI / 2, true, ch); shelf(sx - 0.3, 0, 0.75, -Math.PI / 2, true, ch);
     for (const z of [-3.1, 3.1]) nightWindow(sx - 0.07, 2.4, z, -Math.PI / 2, 1.7, 2.3, z > 0 ? 11 : 12, { moon: z < 0, curtain: 1.8, tint: 0x2c3c6c, chunk: ch });
     put('D_Chair', sx - 1.1, 0, 1.7, -Math.PI / 2 - 0.4, 1, ch);
     // Nordwand: Tafel des Zauberladens, links Fässer und Trankbord, rechts Kessel und Käfig
-    put('Barrel', wx + 0.5, 0, -4.2, 0, 1, ch); put('Barrel', wx + 1.25, 0, -4.25, 1, 1, ch); put('CrateWooden', wx + 0.5, 0.9, -4.2, 0.3, 0.6, ch);
-    put('ShelfArch', wx + 1.0, 2.3, SHOP.z0 + 0.1, 0, 1.1, ch); put('SmallBottles_1', wx + 0.8, 2.45, SHOP.z0 + 0.3, 0, 1.6, ch); put('SmallBottles_1', wx + 1.3, 2.45, SHOP.z0 + 0.3, 0, 1.6, ch); put('BookGroupSmall_3', wx + 1.0, 1.82, SHOP.z0 + 0.28, 0, 1, ch);
+    put('Barrel', wx + 0.5, 0, -4.2, 0, 1, ch); put('Barrel', wx + 1.25, 0, -4.25, 1, 1, ch); put('CrateWooden', wx + 0.5, 0.926, -4.2, 0.3, 0.46, ch);
+    put('ShelfArch', wx + 1.0, 2.3, SHOP.z0 + 0.01, 0, 1.1, ch); put('SmallBottles_1', wx + 0.8, 2.45, SHOP.z0 + 0.2, 0, 1.6, ch); put('SmallBottles_1', wx + 1.3, 2.45, SHOP.z0 + 0.2, 0, 1.6, ch); put('BookGroupSmall_3', wx + 1.0, 1.86, SHOP.z0 + 0.22, 0, 1, ch);
     put('Cauldron', sx - 1.0, 0, -3.9, 0, 0.95, ch); put('CageSmall', sx - 2.3, 0, -4.2, 0.4, 0.8, ch);
-    put('ShelfArch', sx - 3.4, 2.3, SHOP.z0 + 0.1, 0, 1.1, ch); put('Potion_1', sx - 3.6, 2.42, SHOP.z0 + 0.28, 0, 1.3, ch); put('Potion_2', sx - 3.2, 2.42, SHOP.z0 + 0.28, 0, 1.3, ch); put('Potion_4', sx - 3.4, 1.86, SHOP.z0 + 0.28, 0, 1.3, ch);
-    put('Banner_2', sx - 2.0, 3.6, SHOP.z0 + 0.12, 0, 1, ch, { MI_Banner: 0x7a48b0 });
+    put('ShelfArch', sx - 3.4, 2.3, SHOP.z0 + 0.01, 0, 1.1, ch); put('Potion_1', sx - 3.6, 2.42, SHOP.z0 + 0.2, 0, 1.3, ch); put('Potion_2', sx - 3.2, 2.42, SHOP.z0 + 0.2, 0, 1.3, ch); put('Potion_4', sx - 3.4, 1.86, SHOP.z0 + 0.2, 0, 1.3, ch);
+    put('Banner_2', sx - 2.0, 3.5, SHOP.z0, -Math.PI / 2, 0.75, ch, { MI_Banner: 0x7a48b0 });
     // Südwand: Skin-Tafel, Puppe auf dem Sockel, Stoffbahnen, Schrank
-    put('D_Pedestal2', DOLL[0], -0.52, DOLL[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', sx - 1.5, 0, SHOP.z1 - 0.35, Math.PI, V(1.2, 1.8, 1.2), ch); put('PegRack', sx - 3.4, 2.0, SHOP.z1 - 0.06, Math.PI, 1, ch);
-    put('Banner1Cloth', wx + 0.8, 3.9, SHOP.z1 - 0.1, Math.PI, 1.25, ch, { MI_Banner: 0xb03040 }); put('Banner2Cloth', 16.15, 3.9, SHOP.z1 - 0.1, Math.PI, 1.25, ch, { MI_Banner: 0x2f7a4a });
-    plant(8, wx + 0.45, 4.25, 1.3, ch); plant(1, sx - 0.5, 4.3, 1.4, ch);
+    put('D_Pedestal2', DOLL[0], -0.52, DOLL[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', sx - 1.8, 0, SHOP.z1 - 0.32, Math.PI, V(1.2, 1.8, 1.2), ch); put('PegRack', sx - 3.4, 2.0, SHOP.z1 - 0.002, Math.PI, 1, ch);
+    put('Banner1Cloth', wx + 0.8, 3.9, SHOP.z1 - 0.044, Math.PI, 1.25, ch, { MI_Banner: 0xb03040 }); put('Banner2Cloth', 16.15, 3.9, SHOP.z1 - 0.044, Math.PI, 1.25, ch, { MI_Banner: 0x2f7a4a });
+    plant(8, wx + 0.45, 4.25, 1.3, ch); plant(4, sx - 0.55, 4.45, 1.0, ch);
     picture('portrait', 5, 0.8, 1.05, wx + 0.13, 2.3, -3.3, Math.PI / 2, ch); picture('lava', 2, 1.25, 0.9, wx + 0.13, 2.3, 3.3, Math.PI / 2, ch);
-    put('Chandelier_hub', 15.6, SHOP.h + 0.1, 0, 0, 1.3, ch); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(15.6 + Math.cos(a) * 0.72, SHOP.h - 1.2, Math.sin(a) * 0.72); }
+    put('Chandelier_hub', 15.6, SHOP.h + 0.1, 0, 0, 1.3, ch);
     rug(['#2a3a5a', '#1a2238', '#c9a240', '#5a6a9a'], 3.0, 6.0, 15.2, 0, 0, 3);
   }
   const BREW = V(SHOP.x1 - 1.0, 0.82, -3.9);
@@ -584,19 +597,19 @@ export function buildHub(L, scene) {
     // Westwand: Spiegel mit Abbild auf dem Podest, Schrank
     put('D_Pedestal2', FIG[0], -0.52, FIG[1], 0, V(0.62, 0.3, 0.62), ch); put('Cabinet', rx + 0.35, 0, -2.9, Math.PI / 2, V(1.25, 1.9, 1.25), ch); plant(8, rx + 0.5, -4.2, 1.3, ch); plant(6, rx + 0.6, 4.2, 1.0, ch);
     // Nordwand: Stabständer-Tafel mit ausgestelltem Stab, Schreibtisch unter dem Fenster
-    put('Stool', -18.7, 0, -4.1, 0, 1, ch);
-    put('TableLarge', -14.5, 0, -4.25, 0, V(0.62, 1, 0.85), ch); put('Chair_1', -14.5, 0, -3.5, Math.PI, 1, ch); put('MD_BookOpen', -14.7, 0.81, -4.2, 0.3, 0.3, ch); put('CandleStick', -13.85, 0.81, -4.3, 0, 1, ch); candle(-13.9, 1.04, -4.3, true); put('Scroll_1', -14.2, 0.81, -4.05, 1, 1, ch); put('Bottle_1', -15.1, 0.81, -4.35, 0, 0.8, ch);
+    put('Stool', -18.7, 0, -4.1, 0, 1, ch); fixed.addGeo(new THREE.CylinderGeometry(0.045, 0.08, 0.07, 10), gold, mtx(-18.7, 0.617, -4.1), ch);   // Hocker mit Halter für den ausgestellten Stab
+    put('TableLarge', -14.5, 0, -4.0, 0, V(0.62, 1, 0.85), ch); put('Chair_1', -14.5, 0, -3.25, Math.PI, 1, ch); put('MD_BookOpen', -14.7, 0.81, -3.95, 0.3, 0.3, ch); put('CandleStick', -13.85, 0.81, -4.0, 0, 1, ch); put('Scroll_1', -14.2, 0.81, -3.8, 1, 1, ch); put('Bottle_1', -15.15, 0.81, -4.05, 0, 0.8, ch);
     nightWindow(-14.5, 2.5, ROOM.z0 + 0.07, 0, 1.7, 2.1, 21, { moon: true, curtain: 2.0, chunk: ch });
-    put('Banner_2', -20.3, 3.5, ROOM.z0 + 0.12, 0, 1, ch, { MI_Banner: 0x3558b0 });
+    put('Banner_2', -20.0, 3.5, ROOM.z0, -Math.PI / 2, 0.75, ch, { MI_Banner: 0x3558b0 });
     // Ostwand (nördlich der Tür): Kamin mit Sessel
     picture('portrait', 2, 0.75, 1.0, ex - 0.13, 3.0, HEARTH[1], -Math.PI / 2, ch);
-    sessel(-13.6, -2.2, 2.05, 0x7a2430, ch); plant(4, ex - 0.35, -1.95, 1.0, ch);
-    put('CandleStickTriple_hub', ex - 0.75, 2.0, HEARTH[1] + 0.7, Math.PI / 2, 1, ch); for (const k of [-1, 0, 1]) candle(ex - 0.75, 2.52, HEARTH[1] + 0.7 + k * 0.15); put('BookGroupSmall_2', ex - 0.75, 2.0, HEARTH[1] - 0.6, Math.PI / 2, 1, ch);
+    sessel(-13.6, -2.2, 2.05, 0x7a2430, ch); plant(4, ex - 0.3, 2.0, 1.0, ch);
+    put('CandleStickTriple_hub', ex - 0.75, 2.0, HEARTH[1] + 0.7, Math.PI / 2, 1, ch); put('BookGroupSmall_2', ex - 0.75, 2.0, HEARTH[1] - 0.6, Math.PI / 2, 1, ch);
     // Südwand: Lesepult-Tafel mit Pult, Bett mit Nachttisch
-    put('BookStand', -15.0, 0, 4.0, Math.PI, 1, ch); put('BedTwin1', BED[0], 0, BED[1], 0, 1, ch); put('NightstandShelf', BED[0] - 1.35, 0, 4.4, Math.PI, 1, ch); put('CandleStick', BED[0] - 1.35, 1.21, 4.4, 0, 1, ch); candle(BED[0] - 1.4, 1.44, 4.4, true); put('BookGroupMedium_2', BED[0] - 1.35, 0.62, 4.4, Math.PI, 1, ch);
-    picture('wiese', 6, 1.3, 0.95, BED[0], 2.5, ROOM.z1 - 0.13, Math.PI, ch); put('Banner_1', -19.8, 3.4, ROOM.z1 - 0.12, Math.PI, 1, ch, { MI_Banner: 0xb03040 });
+    put('BookStand', -15.0, 0, 4.0, Math.PI, 1, ch); put('BedTwin1', BED[0], 0, BED[1], 0, 1, ch); put('NightstandShelf', BED[0] - 1.35, 0, 4.4, Math.PI, 1, ch); put('CandleStick', BED[0] - 1.35, 1.21, 4.4, 0, 1, ch); put('BookStack_1', BED[0] - 1.35, 0.46, 4.4, Math.PI, 0.9, ch);
+    picture('wiese', 6, 1.3, 0.95, BED[0], 2.5, ROOM.z1 - 0.13, Math.PI, ch); put('Banner_1', -19.6, 3.6, ROOM.z1, Math.PI / 2, 0.75, ch, { MI_Banner: 0xb03040 });
     put('BookStack_2', BED[0] - 1.3, 0, 3.3, 1, 1.5, ch);
-    put('Chandelier_hub', -16.4, ROOM.h + 0.1, 0.4, 0, 1.1, ch); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(-16.4 + Math.cos(a) * 0.6, ROOM.h - 1.02, 0.4 + Math.sin(a) * 0.6); }
+    put('Chandelier_hub', -16.4, ROOM.h + 0.1, 0.4, 0, 1.1, ch);
     rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.2, 5.4, -16.8, 0, Math.PI / 2, 4); rug(['#2f5a3a', '#1a2a1e', '#c9a240', '#5a8a5a'], 1.5, 2.4, -13.6, -2.7, 0.5, 6);
   }
   fireplace(HEARTH[0], HEARTH[1], -Math.PI / 2, 0.78, 'r');
@@ -634,13 +647,14 @@ export function buildHub(L, scene) {
     const P = (g, x, y, z) => { g.translate(x, y, z); g.scale(K, K, K); parts.push(g); };
     P(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0, 0.29, 0); P(new THREE.ConeGeometry(0.15, 0.11, 4).rotateY(Math.PI / 4), 0, 0.15, 0); P(new THREE.BoxGeometry(0.21, 0.025, 0.21), 0, -0.175, 0); P(new THREE.BoxGeometry(0.2, 0.018, 0.2), 0, 0.09, 0);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) P(new THREE.BoxGeometry(0.016, 0.27, 0.016), a * 0.092, -0.04, b * 0.092);
-    for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 0.95 - 0.07, z, true); } }
+    for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 1.069, z, true); } }   // Wachsstumpf steht auf der Bodenplatte
   // ---- Schwebender Lichterkranz über dem Globus und wandernde Irrlichter
   const crown = new THREE.Group(); crown.position.y = 7.3; group.add(crown);
   { crown.add(new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.07, 6, 64).rotateX(Math.PI / 2), gold)); crown.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.045, 6, 48).rotateX(Math.PI / 2), bronze));
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, p0 = V(Math.cos(a) * 3.1, 0, Math.sin(a) * 3.1), p1 = V(0, HL + DH - 0.05 - 7.3, 0), d = p1.clone().sub(p0), m = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, d.length(), 4), bronze); m.position.copy(p0).add(p1).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); crown.add(m); }   // hängt an vier Ketten von der Kuppelspitze
     const cg = new THREE.OctahedronGeometry(0.16), cm = new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false }); const pts = [];
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); c.scale.y = 1.5; crown.add(c); pts.push(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); }
-    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2); c.scale.setScalar(0.7); crown.add(c); pts.push(Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2); for (const s of [0, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 4), bronze); const a2 = (i + 0.5 + (s ? 0.5 : -0.5)) / 6 * Math.PI * 2; m.position.set((Math.cos(a) * 2.2 + Math.cos(a2) * 3.1) / 2, 0, (Math.sin(a) * 2.2 + Math.sin(a2) * 3.1) / 2); m.lookAt(Math.cos(a2) * 3.1, 0, Math.sin(a2) * 3.1); m.rotateX(Math.PI / 2); crown.add(m); } }
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 2.2, 0.15, Math.sin(a) * 2.2); c.scale.setScalar(0.7); crown.add(c); pts.push(Math.cos(a) * 2.2, 0.15, Math.sin(a) * 2.2); for (const s of [0, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 4), bronze); const a2 = (i + 0.5 + (s ? 0.5 : -0.5)) / 6 * Math.PI * 2; m.position.set((Math.cos(a) * 2.2 + Math.cos(a2) * 3.1) / 2, 0, (Math.sin(a) * 2.2 + Math.sin(a2) * 3.1) / 2); m.lookAt(Math.cos(a2) * 3.1, 0, Math.sin(a2) * 3.1); m.rotateX(Math.PI / 2); crown.add(m); } }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); crown.add(new THREE.Points(pg, new THREE.PointsMaterial({ map: GLOW, color: 0xffd890, size: 1.1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
   const WISPS = 16, wispPos = new Float32Array(WISPS * 3), wispCol = new Float32Array(WISPS * 3), wisps = [];
   for (let i = 0; i < WISPS; i++) { wisps.push({ r: 2.5 + r() * 5.5, y: 3.2 + r() * 6.5, a: r() * 6.28, sp: (0.04 + r() * 0.07) * (r() < 0.5 ? 1 : -1), ph: r() * 6.28, bob: 0.3 + r() * 0.6 }); const c = new THREE.Color(r() < 0.7 ? 0xffd890 : 0x9ad8ff); wispCol.set([c.r, c.g, c.b], i * 3); }
@@ -652,7 +666,7 @@ export function buildHub(L, scene) {
   // Kerzen: Wachsstumpf (wo das Modell keinen hat), eine kleine flackernde Flamme und ein zarter Lichthof.
   // Vorher verdeckte ein großer Leuchtpunkt die Kerze ganz – man sah nur schwebende Kugeln.
   { const wax = new THREE.MeshLambertMaterial({ color: 0xf2e2ba, emissive: 0x3a2c14 }), wg = new THREE.CylinderGeometry(0.02, 0.023, 0.13, 7).translate(0, -0.09, 0);
-    for (let i = 0; i < waxSpots.length; i += 3) late.addGeo(wg, wax, mtx(waxSpots[i], waxSpots[i + 1] + (waxSpots[i + 1] > GY - 1.2 && waxSpots[i + 1] < GY ? -0.07 : 0), waxSpots[i + 2]), 'h');
+    for (let i = 0; i < waxSpots.length; i += 3) late.addGeo(wg, wax, mtx(waxSpots[i], waxSpots[i + 1], waxSpots[i + 2]), 'h');
     late.build(group); }
   const flameMat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, fog: false,
     vertexShader: `uniform float uT; varying float vH;
@@ -775,7 +789,7 @@ export function buildHub(L, scene) {
     setFigure(file) { figure.set(file); },
     setDoll(file) { doll.set(file); dollT = 0; },
     // Ausgestellter Stab mit Anhänger
-    setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.5; },
+    setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } const wb = new THREE.Box3().setFromObject(w); wandShow.position.y = 0.64 - wandSpot.position.y - wb.min.y; wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.64 - wandSpot.position.y + (wb.max.y - wb.min.y) * 0.75; },   // steht im Halter
     setLevel(i) { if (i !== selLevel) selT = 0; selLevel = i; aimAt(LEVELS[i]); },
     update(dt, t, camPos, fx) {
       if (camPos && camPos.distanceTo(globe.position) < 7) lastCam.copy(camPos);
@@ -803,7 +817,7 @@ export function buildHub(L, scene) {
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       figure.update(dt); dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); } doll.update(dt); merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
       beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.distanceTo(b.fig.root.position) < b.near; if (b.fig.root.visible) b.fig.update(dt); }   // near: detailreiche Figur nur aus der Nähe
-      if (wandShow) { wandShow.rotation.y = t * 0.8; wandShow.position.y = 0.42 + Math.sin(t * 1.6) * 0.04; }
+      if (wandShow) wandShow.rotation.y = t * 0.8;
       brew.material.opacity = 0.5 + Math.sin(t * 3) * 0.15;
       if (fx) {
         if (Math.random() < dt * 6) { const a = Math.random() * 6.28, rr = GRAD + 0.3 + Math.random() * 0.5; fx.emit(tmp.set(Math.cos(a) * rr, GYC + (Math.random() - 0.5) * 2, Math.sin(a) * rr), 1, 0xbfe0ff, { speed: 0.15, life: 1.6, gravity: -0.15 }); }
