@@ -211,6 +211,7 @@ export function buildWorld5(L, scene, Q = 1) {
   for (let i = 0; i < Math.round(70 * (0.6 + 0.4 * Q)); i++) {
     const a = r() * 6.283, rad = 8 + Math.sqrt(r()) * 50, s = Math.min(0.995, rad / wr(a)), yc = Y0 + DOME * Math.sqrt(Math.max(0, 1 - Math.pow(s, 2 / 0.55))) - 0.6, len = 3 + r() * r() * 11;
     if (yc - len < 16) continue;
+    if (falls.some(f => { const q = polar(f.a, f.rad); return yc - len < f.top + 4 && Math.hypot(q.x - Math.sin(a) * rad, q.z - Math.cos(a) * rad) < f.w * 0.8 + 1.5; })) continue;   // nicht in die Köpfe über den Lavafällen
     const width=.5+len*.13;
     model('Zapfen',Math.sin(a)*rad,yc+1.12,Math.cos(a)*rad,r()*6,width*1.7,len+1.12);
   }
@@ -254,12 +255,9 @@ export function buildWorld5(L, scene, Q = 1) {
   for (const c of [L.island, L.ledge]) near.add(new THREE.CylinderGeometry(c.r - 0.2, c.r - 0.5, c.y - LAVA_Y + 0.4, 24, 1, true).translate(c.x, (c.y + LAVA_Y) / 2 - 0.25, c.z), BASALT[2], { rng: r });
   for (const d of L.dams) { const len = d.z1 - d.z0 + 1.2, ym = (d.y0 + d.y1) / 2; near.add(new THREE.BoxGeometry(L.HW * 2 - 0.3, ym - LAVA_Y + 1.2, len).translate(0, (ym + LAVA_Y) / 2 - 0.7, (d.z0 + d.z1) / 2), BASALT[2], { rng: r }); }
   // ---- Spawnraum und Gänge: Wände aus Felsblöcken am Rand der begehbaren Zellen, darüber eine Decke; Fackelschein ist eingebacken
-  const gangLights = [];
+  const gangLights = L.gangLights || [];
   if (L.gang) {
     const C = 0.75, y0 = L.ledge.y, inside = (x, z) => L.walk(x, z, 0.05) && z > 69.6;
-    for (const sg of L.gang.slice(0, -1).map((p, i) => [p, L.gang[i + 1]])) { const [[ax, az], [bx, bz]] = sg, len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-      for (let t = 3, k = 0; t < len - 1; t += 7, k++) { const sd = k % 2 ? 1 : -1, x = ax + ux * t - uz * (L.CHW + 0.05) * sd, z = az + uz * t + ux * (L.CHW + 0.05) * sd; if (z < 72) continue; gangLights.push([x, z, Math.atan2(uz * sd, -ux * sd)]); } }
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5; gangLights.push([L.room.x + Math.cos(a) * (L.room.r - 0.2), L.room.z + Math.sin(a) * (L.room.r - 0.2), Math.atan2(-Math.cos(a), -Math.sin(a))]); }
     const glowAt = (x, y, z) => { let k = 0; for (const [lx, lz] of gangLights) { const d2 = (x - lx) ** 2 + (y - y0 - 2.2) ** 2 + (z - lz) ** 2; if (d2 < 90) k += 0.42 / (1 + d2 / 3.5); } return Math.min(0.65, k); };
     const gr = makeRng(L.seed ^ 0x6a17);
     for (let z = 66; z < 140; z += C) for (let x = -15; x < 18; x += C) { const cx = x + C / 2, cz = z + C / 2;
@@ -281,7 +279,7 @@ export function buildWorld5(L, scene, Q = 1) {
       for (let i = 0; i < seg; i++) idx.push(base, base + 1 + (i + 1) % seg, base + 1 + i);
       for (let j = 1; j < rings; j++) for (let i = 0; i < seg; i++) { const a = base + 1 + (j - 1) * seg + i, b = base + 1 + (j - 1) * seg + (i + 1) % seg, c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); } };
     disc(0, 0, PLAT_R + 0.15, 0, 14, 72); disc(L.island.x, L.island.z, L.island.r + 0.15, L.island.y + 0.005, 4, 28); disc(L.ledge.x, L.ledge.z, L.ledge.r + 0.15, L.ledge.y + 0.005, 5, 32);
-    if (L.gang) { const C = 0.75; for (let z = 69.5; z < 138; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
+    if (L.gang) { const C = 0.75; for (let z = 69.5; z < 138; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 72 ? 0.75 : 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
       disc(L.room.x, L.room.z, L.room.r + 0.2, L.ledge.y + 0.008, 6, 40); }
     for (const d of L.dams) { const S = 8; const base = n; for (let j = 0; j <= S; j++) { const z = d.z0 - 0.5 + (d.z1 - d.z0 + 1) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) + 0.012; for (const x of [-L.HW - 0.1, 0, L.HW + 0.1]) vert(x, y, z, x ? 1 : 0); } for (let j = 0; j < S; j++) for (let i = 0; i < 2; i++) { const a = base + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -393,13 +391,13 @@ export function buildWorld5(L, scene, Q = 1) {
     model('Fackel',x,y,z,Math.atan2(-x,2));flames.push(x,y+2.2,z);
   }
   for (const [x, z, yaw] of gangLights) { model('Fackel', x, L.ledge.y, z, yaw, 0.9); flames.push(x, L.ledge.y + 2.0, z); }
-  if (L.room) { for (const k of [-1, 1]) { model('Becken', L.room.x + k * 4.2, L.ledge.y, L.room.z - 2.5, 0, 1.1); model('Banner', L.room.x + k * 3.2, L.ledge.y, L.room.z + 7.2, Math.PI, 1, 0.9); flames.push(L.room.x + k * 4.2, L.ledge.y + 1.4, L.room.z - 2.5); }
-    for (const [n, dx, dz, rot, sc] of [['Schaedel', -5.8, 2.5, 0.6, 1.2], ['Urne', 6.2, 1.8, 0.3, 1.1], ['Truemmer', -6.6, -1.4, 1.2, 0.9], ['Helm', 5.4, -3.6, 2, 1.1], ['Klinge', -4.6, -4.4, 0.8, 1]]) model(n, L.room.x + dx, L.ledge.y, L.room.z + dz, rot, sc);
+  if (L.room) { for (const k of [-1, 1]) { model('Becken', L.room.x + k * 4.2, L.ledge.y, L.room.z - 2.5, 0, 1.1); model('Banner', L.room.x + k * 4.4, L.ledge.y, L.room.z + 6.1, Math.atan2(-k * 4.4, -6.1), 1, 0.9); flames.push(L.room.x + k * 4.2, L.ledge.y + 1.4, L.room.z - 2.5); }
+    for (const [n, dx, dz, rot, sc] of [['Schaedel', -5.8, 2.5, 0.6, 1.2], ['Urne', 6.2, 1.8, 0.3, 1.1], ['Truemmer', -6.6, -1.4, 1.2, 0.9], ['Helm', 2.9, -6.4, 2, 1.1], ['Klinge', -4.6, -4.4, 0.8, 1]]) model(n, L.room.x + dx, L.ledge.y, L.room.z + dz, rot, sc);
     for (const [x, z, n, rot, sc] of (L.gangDeco || [])) model(n, x, L.ledge.y, z, rot, sc); }   // an die Wand gerückt, mit Kollision (layout4.js)
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb050, size: 1.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
   // Knochen und Trümmer als Zeichen früherer Besucher
-  for (const [n, x, z, rot, s] of [['Skull', -5.2, 62, 0.6, 1.3], ['Skull', 2.6, 41.8, 2, 1.2], ['Bricks', 5.5, 60, 0.4, 1], ['Skull', -3, 20.5, 1, 1.4], ['Pot1Broken', -5.6, 64.8, 0, 1], ['Bricks', -4.6, 36.6, 2, 1], ['Skull', 9, -6, 4, 1], ['Skull', -11, 4, 2, 1]]) { model(({Skull:'Schaedel',Bricks:'Truemmer',Pot1Broken:'Urne'})[n],x,L.heightAt(x,z),z,rot,s); }
+  for (const [n, x, z, rot, s] of [['Skull', -4.5, 63, 0.6, 1.3], ['Skull', 2.6, 41.8, 2, 1.2], ['Bricks', 5.2, 63.9, 0.4, 1], ['Skull', -3, 20.5, 1, 1.4], ['Pot1Broken', -5.6, 64.8, 0, 1], ['Bricks', -4.3, 36.8, 2, 1], ['Skull', 9, -6, 4, 1], ['Skull', -11, 4, 2, 1]]) { model(({Skull:'Schaedel',Bricks:'Truemmer',Pot1Broken:'Urne'})[n],x,L.heightAt(x,z),z,rot,s); }
   // Fest eingebaute Anker, außerhalb der begehbaren Fläche bis zum Lavasee abgestützt.
   function socket(key,x,y,z,yaw,s,r) {
     model('Saum',x,LAVA_Y-.5,z,yaw,r,y-LAVA_Y+.51);
@@ -419,11 +417,11 @@ export function buildWorld5(L, scene, Q = 1) {
     model('Rippen',k*11.13,LAVA_Y-.17,44,-k*.67,2.63);
     model('Schlot',k*10.45,LAVA_Y-.24,26,k,1.91);
     model('Druse',k*6.58,L.ledge.y-.12,61.54,k,1.31);
-    model('Lilie',k*5.9,L.ledge.y,60.9,k,.72);
+    model('Lilie',k*6.1,L.ledge.y,59.3,k,.72);
     if(rich) {
       socket('Stalagmit',k*8.15,.42,38.85,k,1.49,1.63);
       model('Druse',k*7.58,.46,39.58,k,.88);
-      model('Lilie',k*5.44,L.island.y,39.13,k,.84);
+      model('Lilie',k*5.6,L.island.y,41.4,k,.84);
       model('Rad',k*26,20.15,-29,-k*.72,1.48);
       model('Kette',k*26,53,-29,-k*.72,2.23,8.29);
     }
@@ -442,10 +440,10 @@ export function buildWorld5(L, scene, Q = 1) {
   }
   // Kleine Funde am Ankunftsfelsen und an der Insel.
   for(const [key,x,z,rot,s] of [
-    ['Helm',-4.48,61.71,.66,.97],['Splitter',-4.9,62.12,.36,.83],
-    ['Klinge',-5.24,61.1,.47,.86],['Lilie',-5.74,63.74,.29,.69],
-    ['Splitter',4.98,60.58,.23,.7],['Schaedel',4.93,60.27,.62,.94],
-    ['Lilie',-4.9,37.24,2.11,.74],['Splitter',2.92,42.07,.6,.75],
+    ['Helm',-4.6,61,.66,.97],['Splitter',-3.7,62,.36,.83],
+    ['Klinge',-5.1,59.9,.47,.86],['Lilie',-5.74,63.74,.29,.69],
+    ['Splitter',4.7,61.5,.23,.7],['Schaedel',4.6,60.1,.62,.94],
+    ['Lilie',-2.9,35.5,2.11,.74],['Splitter',3.5,43,.6,.75],
   ]) model(key,x,L.heightAt(x,z),z,rot,s);
   // Drachenschmiede auf einem eigenen Felssims rechts der Ankunft.
   if(rich) {

@@ -55,6 +55,12 @@ export function makeLayout5(seed = 9031) {
   for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
   for (const k of [-1, 1]) col.addCircle(room.x + k * 4.2, room.z - 2.5, 0.85, 'deko');   // Feuerbecken im Spawnraum
   col.addCircle(room.x - 6.6, room.z - 1.4, 0.6, 'deko');   // Trümmer
+  // Fackeln in den Gängen (abwechselnd links und rechts) und rund um den Spawnraum: [x, z, Drehung], ganz auf dem Boden, mit Kollision
+  const gangLights = [];
+  segs.forEach(([ax, az, bx, bz]) => { const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, o = CHW - 0.42;
+    for (let t = 3, k = 0; t < len - 1; t += 7, k++) { const sd = k % 2 ? 1 : -1, x = ax + ux * t - uz * o * sd, z = az + uz * t + ux * o * sd; if (z >= 72) gangLights.push([x, z, Math.atan2(uz * sd, -ux * sd)]); } });
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5, x = room.x + Math.cos(a) * (room.r - 0.6), z = room.z + Math.sin(a) * (room.r - 0.6); if (Math.abs(x) > 3.4 || z < room.z) gangLights.push([x, z, Math.atan2(-Math.cos(a), -Math.sin(a))]); }   // nicht hinter dem Ankunftsportal
+  for (const [x, z] of gangLights) col.addCircle(x, z, 0.26, 'deko');
   // Basaltsäulen-Gruppen als Deckung auf der Plattform
   const cover = [];
   for (const [a, d] of [[0.55, 13.5], [1.85, 15], [2.9, 12.5], [4.1, 14.5], [5.35, 13], [1.2, 6.8], [4.75, 7.2]]) {
@@ -65,7 +71,7 @@ export function makeLayout5(seed = 9031) {
   const pools = [[1.2, 18.2, 2.3], [2.45, 18.5, 2.0], [3.78, 17.8, 2.4], [4.65, 19, 2.1], [5.9, 18.2, 1.9], [0.15, 9.5, 1.5], [3.2, 6, 1.7]].map(([a, d, rad]) => ({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: rad }));
 
   return {
-    name: 'Der Höllenschlund', level: 5, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangDeco: gangDeco.map(d => d.slice(0, 5)),
+    name: 'Der Höllenschlund', level: 5, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)),
     ceil: 30,
     start: { x: 0, z: 129.5, yaw: 0 },
     arrival: { x: 0, z: 135.2 },                // Ankunftsportal an der Südwand des Spawnraums
