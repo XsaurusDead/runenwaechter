@@ -4,6 +4,7 @@
 // Fallen (Bohlen über dem Schacht, Druckplatten, Dampf, Lore) zeigt die Welt nur an: ausgelöst werden sie vom Spielleiter über Ereignisse.
 // Texturen und Materialien liegen einmal im Modul (bleiben über alle Runs erhalten), alles andere gibt dispose() wieder frei.
 import * as THREE from 'three';
+import { still } from './scenegraph.js';
 import { FOLIAGE as FOL0, FROST } from './assets.js';
 import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
@@ -208,7 +209,7 @@ export function buildWorld3(L, scene, Q = 1) {
     for (const p of chosen.parts) p.geo.userData.erzName = name;
   }
   const r = makeRng((L.seed * 31 + 7) >>> 0);
-  const group = new THREE.Group(); group.name = 'mine'; scene.add(group);
+  const group = still(new THREE.Group()); group.name = 'mine'; scene.add(group);
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
   const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
   // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler

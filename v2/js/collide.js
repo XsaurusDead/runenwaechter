@@ -1,6 +1,6 @@
 // Kollisionen in der Ebene: Kreise (Bäume, Felsen) und Strecken (Hauswände), in einem Raster abgelegt.
 export class Colliders {
-  constructor(cell = 8, R = 112) { this.cell = cell; this.R = R; this.grid = new Map(); this.all = []; }
+  constructor(cell = 8, R = 112) { this.cell = cell; this.R = R; this.grid = new Map(); this.all = []; this.stamp = 0; }
   _key(cx, cz) { return cx * 4096 + cz; }
   _insert(c, minX, minZ, maxX, maxZ) {
     this.all.push(c);
@@ -10,8 +10,8 @@ export class Colliders {
       a.push(c);
     }
   }
-  addCircle(x, z, r, tag) { const c = { t: 0, x, z, r, tag, off: false }; this._insert(c, x - r, z - r, x + r, z + r); return c; }
-  addSeg(ax, az, bx, bz, r = 0.18, tag) { const c = { t: 1, ax, az, bx, bz, r, tag, off: false }; this._insert(c, Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r); return c; }
+  addCircle(x, z, r, tag) { const c = { t: 0, x, z, r, tag, off: false, seen: 0 }; this._insert(c, x - r, z - r, x + r, z + r); return c; }
+  addSeg(ax, az, bx, bz, r = 0.18, tag) { const c = { t: 1, ax, az, bx, bz, r, tag, off: false, seen: 0 }; this._insert(c, Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r); return c; }
 
   // Schiebt pos {x,z} aus allen Hindernissen heraus. Gibt true zurück, wenn etwas berührt wurde.
   resolve(pos, radius) {
@@ -32,8 +32,8 @@ export class Colliders {
             const t = Math.max(0, Math.min(1, ((pos.x - c.ax) * dx + (pos.z - c.az) * dz) / l2));
             px = c.ax + dx * t; pz = c.az + dz * t;
           }
-          const ex = pos.x - px, ez = pos.z - pz, d = Math.hypot(ex, ez), min = c.r + radius;
-          if (d < min && d > 1e-6) { pos.x = px + ex / d * min; pos.z = pz + ez / d * min; hit = true; }
+          const ex = pos.x - px, ez = pos.z - pz, d2 = ex * ex + ez * ez, min = c.r + radius;
+          if (d2 < min * min && d2 > 1e-12) { const d = Math.sqrt(d2); pos.x = px + ex / d * min; pos.z = pz + ez / d * min; hit = true; }
         }
       }
     }
@@ -45,17 +45,31 @@ export class Colliders {
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
     if (len < 1e-6) return false;
     const steps = Math.ceil(len / (this.cell * 0.5));
-    const seen = new Set();
+    const stamp = ++this.stamp;   // jedes Hindernis nur einmal prüfen, auch wenn es in mehreren Feldern liegt
     for (let i = 0; i <= steps; i++) {
       const x = ax + dx * i / steps, z = az + dz * i / steps;
       const a = this.grid.get(this._key(Math.floor(x / this.cell), Math.floor(z / this.cell))); if (!a) continue;
       for (const c of a) {
-        if (c.off || seen.has(c)) continue; seen.add(c);
+        if (c.off || c.seen === stamp) continue; c.seen = stamp;
         if (c.t === 0) {
           if (c.r < 0.6) continue;
           const t = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (len * len)));
-          if (Math.hypot(ax + dx * t - c.x, az + dz * t - c.z) < c.r * 0.9 && t > 0.02 && t < 0.98) return true;
+          const ex = ax + dx * t - c.x, ez = az + dz * t - c.z, r = c.r * 0.9; if (ex * ex + ez * ez < r * r && t > 0.02 && t < 0.98) return true;
         } else if (segSeg(ax, az, bx, bz, c.ax, c.az, c.bx, c.bz)) return true;
+      }
+    }
+    return false;
+  }
+
+  // Liegt der Punkt näher als r an irgendeinem Hindernis?
+  nah(x, z, r) {
+    const cx1 = Math.floor((x + r) / this.cell), cz1 = Math.floor((z + r) / this.cell);
+    for (let cx = Math.floor((x - r) / this.cell); cx <= cx1; cx++) for (let cz = Math.floor((z - r) / this.cell); cz <= cz1; cz++) {
+      const a = this.grid.get(this._key(cx, cz)); if (!a) continue;
+      for (const c of a) {
+        if (c.off) continue; let ex = x, ez = z; const m = c.r + r;
+        if (c.t === 0) { ex -= c.x; ez -= c.z; } else { const dx = c.bx - c.ax, dz = c.bz - c.az, t = Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / (dx * dx + dz * dz || 1e-9))); ex -= c.ax + dx * t; ez -= c.az + dz * t; }
+        if (ex * ex + ez * ez < m * m) return true;
       }
     }
     return false;

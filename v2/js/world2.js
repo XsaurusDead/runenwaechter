@@ -6,6 +6,7 @@
 // von dort, dazu seine Zusatzmodelle: Eishöhlen-Tunnel, Ruinenmauern, See, Gletscherspalte, Gipfel, Schlosshof, Eissperre und
 // Minentor (mit Clips) und die Frost-Minenteile am Mineneingang. Das Polarlicht der Polarnacht ist ein eigener Shader (mood2.js).
 import * as THREE from 'three';
+import { still } from './scenegraph.js';
 import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
@@ -39,7 +40,7 @@ function moverGroup(model, bew) {
 export function buildWorld2(L, scene, Q = 1) {
   FOLIAGE.value = 0; FROST.value = 1;
   const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
-  const group = new THREE.Group(); group.name = 'frost'; scene.add(group);
+  const group = still(new THREE.Group()); group.name = 'frost'; scene.add(group);
   const mood = buildMood2(L, { group, scene, Q, r }), MD = mood.M;
   const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen)
   const anim = (key) => { const a = spawnAnimated(key); if (a) mixers.push(a.mixer); return a; };

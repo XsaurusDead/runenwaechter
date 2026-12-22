@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { creatures, loadCreature, spawnCreature } from './assets.js';
 import { makeRng } from './rng.js';
 import { GLOW } from './fx.js';
+import { hinten } from './scenegraph.js';
 
 export const FAUNA = {
   1: ['ladybug', 'blue_wing', 'sky_swallow', 'glowfly'],
@@ -53,7 +54,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
     reset: respawn,
     update(dt, cam) {
       if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) respawn(); return; }
-      const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near;
+      const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near && !hinten(s.x, s.z, 9);
       if (s.dead) {
         s.dead -= dt; const gy = H(s.x, s.z); if (k.m !== 'walk') s.y = Math.max(gy, s.y - dt * 3.5);
         root.position.set(s.x, s.y, s.z); c.mixer.update(dt);

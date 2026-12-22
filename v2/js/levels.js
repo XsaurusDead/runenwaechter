@@ -5,7 +5,7 @@
 //   build(scene, Q, seed) -> { layout, world }  baut Kollision/Ablauf (layout) und die sichtbare Welt (world). Gleicher Seed = gleiche Karte auf jedem Gerät
 //                                             (für die Karte nur makeRng(seed) benutzen, nie Math.random). Wird je Run neu gebaut und beim Verlassen freigegeben.
 // layout: { name, level, R, col, heightAt, start {x,z,yaw}, script, chests, bossChest?, camps?, critters?, fog?, ceil?, reward?, keyHint?, goal(s) }
-// Optional im layout: groundAt(x, z, y) und colFor(y) für mehrere Stockwerke (y = aktuelle Fußhöhe des Spielers).
+// Optional im layout: offen = Gegner suchen ihren Weg um Mauern (nav.js), groundAt(x, z, y) und colFor(y) für mehrere Stockwerke (y = aktuelle Fußhöhe des Spielers).
 // Ereignis { t: 'tp', x, z, y?, yaw? } an einen Spieler setzt ihn um (z. B. zurück an die Kante nach einem Sturz).
 // world:  { group, fog, background, update(dt, t, camPos, fx), reset?(), dispose(), onObj?(ev), setGateOpen?(v) }
 //         dispose() gibt alles frei, was die Welt selbst erzeugt hat (disposeGroup aus assets.js)

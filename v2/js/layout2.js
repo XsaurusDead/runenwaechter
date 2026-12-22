@@ -17,7 +17,7 @@ function seg(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l2 = dx *
 export function makeLayout2(seed = 4711) {
   const r = makeRng((seed ^ 0x1ce3a5) >>> 0), rnd = (a, b) => a + r() * (b - a), pick = (a) => a[Math.floor(r() * a.length)];
   const VAR = pickVariant(2, seed) || { id: 'frosttag', name: 'Frosttag' };
-  const L = { name: 'Das Frostschloss', level: 2, variant: VAR.id, variantName: VAR.name, seed, R: R3, reward: 160 };
+  const L = { name: 'Das Frostschloss', offen: true, level: 2, variant: VAR.id, variantName: VAR.name, seed, R: R3, reward: 160 };
   const col = L.col = new Colliders(8, R3 + 12);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

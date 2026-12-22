@@ -7,6 +7,7 @@
 // Oasensee und der Deckenschmuck (Tropfsteine, Wurzeln, Sonnenkristall, Sternenhimmel, Glutadern); sie ersetzen die frühere
 // Darstellung am selben Ort, die nur noch einspringt, wenn ein Modell fehlt.
 import * as THREE from 'three';
+import { still } from './scenegraph.js';
 import { lib, instantiate, StaticBatch, updateChunks, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
@@ -23,7 +24,7 @@ const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 export function buildWorld4(L, scene, Q = 1) {
   FOLIAGE.value = 0; FROST.value = 0;
   const r = makeRng((L.seed ^ 0x3e51) >>> 0), H = L.heightAt, G = L.great;
-  const group = new THREE.Group(); group.name = 'wueste'; scene.add(group);
+  const group = still(new THREE.Group()); group.name = 'wueste'; scene.add(group);
   const mood = buildMood4(L, { group, scene, Q, r }), MD = mood.M;
   const chunks = [], tag = (list, type) => { for (const c of list) c.type = type; return list; };
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `w${cell(x, 130)},${cell(z, 130)}`;

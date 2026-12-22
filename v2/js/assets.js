@@ -1,5 +1,6 @@
 // Lädt die GLB-Kits und stellt Bausteine bereit: Einzelteile, zusammengefasste Geometrie, Instanzen, Kreaturen.
 import * as THREE from 'three';
+import { still } from './scenegraph.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -356,7 +357,7 @@ export class StaticBatch {
       const mesh = new THREE.Mesh(geo, lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat);
       mesh.matrixAutoUpdate = false;
       let c = chunks.get(chunk);
-      if (!c) { c = { key: chunk, group: new THREE.Group(), box: new THREE.Box3() }; parent.add(c.group); chunks.set(chunk, c); }
+      if (!c) { c = { key: chunk, group: still(new THREE.Group()), box: new THREE.Box3() }; parent.add(c.group); chunks.set(chunk, c); }
       c.group.add(mesh);
       geo.computeBoundingBox(); c.box.union(geo.boundingBox);
     }
@@ -387,7 +388,7 @@ export class Scatter {
       if (!e) { console.warn('Baustein fehlt:', b.name); continue; }
       const ck = `${b.cx},${b.cz}`;
       let c = chunks.get(ck);
-      if (!c) { c = { key: ck, x: (b.cx + 0.5) * this.cell, z: (b.cz + 0.5) * this.cell, r: this.cell * 0.71, group: new THREE.Group(), range: this.dist }; parent.add(c.group); chunks.set(ck, c); }
+      if (!c) { c = { key: ck, x: (b.cx + 0.5) * this.cell, z: (b.cz + 0.5) * this.cell, r: this.cell * 0.71, group: still(new THREE.Group()), range: this.dist }; parent.add(c.group); chunks.set(ck, c); }
       const n = b.list.length / 5;
       for (const part of e.parts) {
         const wm = windMaterial(part.mat), im = new THREE.InstancedMesh(part.geo, this.dist < 1e8 ? lodMaterial(part.mat, this.mode, this.dist, true) : this.frost && wm === part.mat ? frostMaterial(part.mat) : wm, n);

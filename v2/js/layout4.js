@@ -58,7 +58,7 @@ const FOOT4 = {
 export function makeLayout4(seed = 9101) {
   const r = makeRng((seed ^ 0x5a3d17) >>> 0), rnd = (a, b) => a + r() * (b - a), pick = (a) => a[Math.floor(r() * a.length)];
   const VAR = pickVariant(4, seed) || { id: 'sonnengrotte', name: 'Sonnengrotte' };
-  const L = { name: 'Die versunkene Wüste', level: 4, variant: VAR.id, variantName: VAR.name, seed, R: R4, reward: 180, ceilAt };
+  const L = { name: 'Die versunkene Wüste', offen: true, level: 4, variant: VAR.id, variantName: VAR.name, seed, R: R4, reward: 180, ceilAt };
   const col = L.col = new Colliders(8, R4 + 12);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const frame = (o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); o.toW = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; o.toL = (x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * c - dz * s, dx * s + dz * c]; }; return o; };

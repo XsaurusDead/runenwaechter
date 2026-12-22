@@ -1,6 +1,9 @@
 // Host-Simulation der Ebene: Gegner, Geschosse, Zonen, Beute, Truhen, Boss, Tor.
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
 import { spellStats, rollRarity, boltVels, SPELLS } from './spells.js';
+import { Nav } from './nav.js';
+
+const POS = { x: 0, z: 0 };
 
 export const ENEMIES = {
   wolf: { name: 'Dornenwolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.6, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
@@ -35,7 +38,7 @@ const MAX_POTIONS = 3;
 export class Sim {
   constructor(io, layout, opts = {}) {
     this.io = io; this.L = layout; this.H = layout.heightAt; this.col = layout.col;
-    this.nid = 1; this.time = 0;
+    this.nid = 1; this.time = 0; this.frame = 0;
     this.enemies = []; this.projectiles = []; this.zones = []; this.pickups = []; this.timers = []; this.dmg = [];
     this.camps = {}; this.chests = {}; this.buffs = {}; this.offer = {};
     this.kills = 0; this.coins = 0; this.hasKey = false; this.gateOpen = false; this.done = false; this.over = false; this.overT = 0;
@@ -48,6 +51,7 @@ export class Sim {
     this.chan = {}; this.ice = [];
     // Ablauf der Ebene (Ziele, Boss, Ausgang) steckt im Skript des Layouts: start, update, onBossDead, chestLocked
     this.S = layout.script || {};
+    this.nav = layout.offen ? new Nav(layout) : null;   // Wegsuche um Mauern; Mine und Lavahalle führen ihre Gegner selbst
     // Nebel: zieht nach fogStart Sekunden auf und schrumpft in fogDur Sekunden auf die Boss-Arena (layout.fog = { x, z, r0, r1 })
     this.fogStart = opts.fogStart ?? 900; this.fogDur = opts.fogDur ?? 240; this.fogR = 0; this.fogStage = 0; this.fogTick = 0;
     for (const c of this.col.all) if (c.tag === 'eiswall') c.off = true; // Reste eines abgebrochenen Runs
@@ -418,7 +422,7 @@ export class Sim {
   // ------------------------------------------------------------ Hauptupdate
   update(dt) {
     if (this.done || this.over) return;
-    this.time += dt;
+    this.time += dt; this.frame++;
     for (const t of this.timers) { t.t -= dt; if (t.t <= 0 && !t.done) { t.done = true; t.fn(); } }
     this.timers = this.timers.filter(t => !t.done);
     const L = this.L, players = this.alive();
@@ -432,6 +436,7 @@ export class Sim {
     }
     this.S.update?.(this, dt, players);
     this.updateFog(dt, players);
+    if (this.nav && this.enemies.some(e => e.st !== 8 && e.st !== 5)) this.nav.update(dt, players);
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
     this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
@@ -463,18 +468,29 @@ export class Sim {
   // ------------------------------------------------------------ Gegner-KI
   setWind(e, dur, fire) { e.st = 2; e.stT = dur; e.windT = dur; e.onFire = fire; }
   setActive(e, dur, tick, end) { e.st = 3; e.stT = dur; e.onTick = tick; e.onEnd = end; }
-  face(e, tx, tz, dt, k = 7) { const want = Math.atan2(tx - e.x, tz - e.z); const df = ((want - e.rot + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; e.rot += df * Math.min(1, dt * k); }
-  move(e, mx, mz, speed, dt, run = 0) { const l = Math.hypot(mx, mz); if (l < 1e-4) return; e.x += mx / l * speed * dt; e.z += mz / l * speed * dt; e.mv = 1; e.run = run; }
+  face(e, tx, tz, dt, k = 7) { if (e.umweg) { tx = e.x + e.umweg[0]; tz = e.z + e.umweg[1]; } const want = Math.atan2(tx - e.x, tz - e.z); const df = ((want - e.rot + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; e.rot += df * Math.min(1, dt * k); }
+  // Läuft in eine Richtung. Wer dabei kaum vom Fleck kommt (Fass, Zaunecke, Artgenosse), weicht ein Stück zur Seite aus, beim nächsten Mal zur anderen.
+  move(e, mx, mz, speed, dt, run = 0) {
+    const l = Math.hypot(mx, mz); if (l < 1e-4) return; mx /= l; mz /= l;
+    if (e.st !== 2 && e.st !== 3) {
+      const k = e.weg ??= { x: e.x, z: e.z, t: this.time + 0.5, soll: 0, bis: 0, s: e.id & 1 ? 1 : -1 }; k.soll += speed * dt;
+      if (this.time >= k.t) { if (this.time > k.bis && k.soll > 0.3 && Math.hypot(e.x - k.x, e.z - k.z) < k.soll * 0.2) { k.bis = this.time + 0.45 + this.rng() * 0.4; k.s = -k.s; } k.x = e.x; k.z = e.z; k.soll = 0; k.t = this.time + 0.5; }
+      if (this.time < k.bis) { const x = mx * 0.25 - mz * k.s; mz = mz * 0.25 + mx * k.s; mx = x; }
+    }
+    e.x += mx * speed * dt; e.z += mz * speed * dt; e.mv = 1; e.run = run;
+  }
   melee(e, range, dmg) { let n = 0; for (const p of this.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < range) { this.hurtPlayer(p, dmg ?? e.def.dmg, e.def.name, { melee: true }); const b = this.buffs[p.id] || {}; if (b.stein > this.time && b.thorns) this.damage(e, b.thorns, p.id, 4); n++; } return n; }
 
   physics(e, dt) {
+    const rest = ((this.frame + e.id) & 15) === 0;   // wer steht, prüft Hindernisse und Bodenhöhe nur jedes 16. Bild (Tore, einstürzende Böden)
     if (Math.abs(e.kx) + Math.abs(e.kz) > 0.05) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.max(0, 1 - dt * 4); e.kx *= k; e.kz *= k; }
     if (!e.fly) {
-      for (const o of this.enemies) { if (o === e || o.st === 5 || o.fly) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz), min = e.def.radius + o.def.radius + 0.1; if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
+      for (const o of this.enemies) { const ox = e.x - o.x, oz = e.z - o.z, min = e.def.radius + o.def.radius + 0.1; if (ox > min || ox < -min || oz > min || oz < -min || o === e || o.st === 5 || o.fly) continue; const od = Math.sqrt(ox * ox + oz * oz); if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
       for (const p of this.alive()) { const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
-      const pos = { x: e.x, z: e.z }; e.bumped = this.col.resolve(pos, e.def.radius); e.x = pos.x; e.z = pos.z;
+      if (e.x !== e.qx || e.z !== e.qz || rest) { POS.x = e.x; POS.z = e.z; e.bumped = this.col.resolve(POS, e.def.radius); e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
     } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
-    const gy = this.H(e.x, e.z) + e.fly + (e.jump || 0);
+    if (e.x !== e.hx || e.z !== e.hz || rest) { e.hx = e.x; e.hz = e.z; e.hy = this.H(e.x, e.z); }
+    const gy = e.hy + e.fly + (e.jump || 0);
     e.y += (gy - e.y) * Math.min(1, dt * 12);
   }
 
@@ -504,7 +520,7 @@ export class Sim {
 
   ai(e, dt) {
     const def = e.def;
-    e.mv = 0; e.run = 0;
+    e.mv = 0; e.run = 0; e.umweg = null;
     if (e.slowT > 0) e.slowT -= dt;
     if (e.stunT > 0) { e.stunT -= dt; this.physics(e, dt); return; }
     const slowK = e.slowT > 0 ? 0.5 : 1;
@@ -518,8 +534,9 @@ export class Sim {
         else this.wander(e, dt, 9);
       } else if (e.st === 9) {
         // Rückkehr zum Lager
-        const hx = e.home.x - e.x, hz = e.home.z - e.z, hd = Math.hypot(hx, hz);
-        if (hd < 3) { e.st = 8; e.hp = e.maxHp; } else { this.face(e, e.home.x, e.home.z, dt); this.move(e, hx, hz, def.speed * 0.8, dt, 1); }
+        const hx = e.home.x - e.x, hz = e.home.z - e.z, hd = Math.hypot(hx, hz); e.heimT = (e.heimT || 0) + dt;
+        if (e.heimT > 20 && d > 36 && hd >= 3) { e.x = e.home.x; e.z = e.home.z; }   // findet nicht heim und niemand sieht hin
+        if (hd < 3) { e.st = 8; e.hp = e.maxHp; e.heimT = 0; } else { this.face(e, e.home.x, e.home.z, dt); this.move(e, hx, hz, def.speed * 0.8, dt, 1); }
         if (near && d < def.aggro * 0.6) this.aggro(e, near);
       } else {
         this.wander(e, dt, 5);
@@ -533,7 +550,7 @@ export class Sim {
     // Ziel unter dem Nachtschleier verloren: ratlos stehen bleiben statt heimzulaufen
     if (!T && this.alive().some(p => this.hidden(p) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < 60)) { if (e.st !== 1) { e.st = 1; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.jump = 0; } e.rot += dt * 1.5; this.physics(e, dt); return; }
     if (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.boss ? 34 : 62)) { e.st = 9; e.target = null; this.physics(e, dt); return; }
-    const dx = T.head.x - e.x, dz = T.head.z - e.z, d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d;
+    const dx = T.head.x - e.x, dz = T.head.z - e.z; let d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d;
     e.cool -= dt;
     if (e.st === 2) {
       e.stT -= dt * slowK; e.wind = 1 - Math.max(0, e.stT) / e.windT;
@@ -544,6 +561,8 @@ export class Sim {
     if (e.st === 3) { e.stT -= dt; e.onTick && e.onTick(dt); if (e.stT <= 0 && e.st === 3) { const f = e.onEnd; e.onTick = e.onEnd = null; e.st = 4; e.stT = 0.5; f && f(); } this.physics(e, dt); return; }
     if (e.st === 4) { e.stT -= dt; if (e.stT <= 0) e.st = 1; this.physics(e, dt); return; }
     const sp = def.speed * slowK;
+    // Wand dazwischen: außen herum laufen. Für die KI ist das Ziel dann so weit weg wie der Weg (kein Angriff durch Mauern).
+    if (this.nav && !e.fly && !def.boss) { const w = this.nav.umweg(T.id, e.x, e.z, d, ux, uz); if (w) { e.umweg = w; ux = w[0]; uz = w[1]; if (w[2]) d = Math.max(w[2], (def.range || 2) + 3); } }
     switch (def.ai) {
       case 'chaser':
         this.face(e, T.head.x, T.head.z, dt, 10);

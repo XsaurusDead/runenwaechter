@@ -105,7 +105,7 @@ function towerShell(levels, door = true) {
 
 export function makeLayout1(seed = 1337) {
   const r = makeRng(seed);
-  const V0 = pickVariant(1, seed), L = { key: 'wiese', name: 'Offenes Grasland', R: R1, seed, level: 1, variant: V0.id, variantName: V0.name };   // Stimmung aus dem Seed: Tag, Nacht, Herbst, Gewitter
+  const V0 = pickVariant(1, seed), L = { key: 'wiese', offen: true, name: 'Offenes Grasland', R: R1, seed, level: 1, variant: V0.id, variantName: V0.name };   // Stimmung aus dem Seed: Tag, Nacht, Herbst, Gewitter
   const pol = (a, d) => ({ x: Math.cos(a) * d, z: Math.sin(a) * d });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const rnd = (a, b) => a + r() * (b - a);
@@ -189,7 +189,7 @@ export function makeLayout1(seed = 1337) {
   { const out = toward(L.farm, L.cross, -1), nx = -(out.z - L.farm.z), nz = out.x - L.farm.x; houseSpecs.push({ id: 'h4', type: 'A', x: L.farm.x + nx * 8 * side, z: L.farm.z + nz * 8 * side, to: [L.farm.x, L.farm.z] }); }
   houseSpecs.push({ id: 'h5', type: 'C', x: L.hut.x, z: L.hut.z, to: [L.hamlet.x, L.hamlet.z] });
   L.col = new Colliders(8, R1); L.colUp = new Colliders(8, R1);
-  L.houses = []; L.chests = [];
+  L.houses = []; L.chests = []; L.tueren = [];   // tueren: schmale Durchgänge für die Wegsuche der Gegner { x, z, ux, uz } mit Achse
   for (const s of houseSpecs) {
     const rot = face(s.x, s.z, s.to[0], s.to[1]);
     const hp = housePieces(s.type, r);
@@ -199,6 +199,7 @@ export function makeLayout1(seed = 1337) {
     for (const [ax, az, bx, bz] of hp.segs) { const [wx, wz] = toW(ax, az), [vx, vz] = toW(bx, bz); L.col.addSeg(wx, wz, vx, vz, 0.2, 'wall'); }
     const H = { ...s, rot, y: p.h + 0.04, pieces: hp.pieces, furniture: hp.furniture, w: hp.w, l: hp.l, toW };
     L.houses.push(H);
+    { const [tx, tz] = toW(-hp.w / 2 + 1 + Math.floor(hp.w / 4) * 2, hp.l / 2); L.tueren.push({ x: tx, z: tz, ux: sin, uz: cos }); }
     const c = hp.inner[0]; const [cx, cz] = toW(c.x, c.z);
     L.chests.push({ id: 'c_' + s.id, x: cx, z: cz, y: H.y + 0.03, rot: rot + c.rot, house: s.id });
     L.col.addCircle(cx, cz, 0.45, 'chest');

@@ -1,6 +1,7 @@
 import { texture as uiTexture } from '../../sternensiegel/combat.js';
 // Runenwächter 2 – Hauptmodul: Start, Spielzustand, Werte, Tränke, Anzeigen, Ereignisse.
 import * as THREE from 'three';
+import { still, setView } from './scenegraph.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { loadKit, loadCreature, instantiate } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
@@ -43,7 +44,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
 renderer.info.autoReset = false;   // gezählt wird je Bild (mit Bildeffekten sind es mehrere Zeichendurchgänge)
 $('stage').appendChild(renderer.domElement);
-const scene = new THREE.Scene();
+const scene = still(new THREE.Scene());
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 700);
 const drawCv = $('draw');
 function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); drawCv.width = innerWidth * devicePixelRatio; drawCv.height = innerHeight * devicePixelRatio; }
@@ -652,7 +653,7 @@ renderer.setAnimationLoop(() => {
 });
 
 function update(dt) {
-  const camQuat = camera.getWorldQuaternion(new THREE.Quaternion());
+  const camQuat = camera.getWorldQuaternion(new THREE.Quaternion()); setView(rig.headPos(), camQuat);
   rig.wand.visible = G.state !== 'menu'; rig.bracer.visible = G.state !== 'menu' && !(G.state === 'hub' && rig.mode === 'desk') && (rig.mode !== 'vr' || bracerK > 0.03);
   if (rig.mode !== 'vr' || !rig.left.active || menu.open || settings.open || G.state === 'menu') leftHeld = false;
   const bookVR = herzblatt.tick(dt, leftHeld, LP, G.state !== 'menu' && !held, menu.open || settings.open);

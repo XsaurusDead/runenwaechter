@@ -1,5 +1,6 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
+import { still } from './scenegraph.js';
 import { lib, instantiate, StaticBatch, Scatter, updateChunks, libMat, WIND, FOLIAGE, FROST } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
@@ -71,7 +72,7 @@ function beam(a, b, w) { // Kantholz zwischen zwei Punkten
 export function buildWorld1(source, scene, Q = 1) {
   const L = meadowView(source);
   const r = makeRng(L.seed ^ 0x77aa);
-  const group = new THREE.Group(); scene.add(group);
+  const group = still(new THREE.Group()); scene.add(group);
   const H = L.heightAt, I = new THREE.Matrix4();
   // Stimmung (Tag, Nacht, Herbst, Gewitter): zusätzliche Kerzen und Lichter kommen vor dem Aufbau dazu
   L.statics = [...L.statics]; L.small = [...L.small];

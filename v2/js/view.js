@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { RARITY, ELEMENT, SPELLS } from './spells.js';
 import { sfx } from './audio.js';
+import { hinten } from './scenegraph.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
@@ -424,7 +425,7 @@ export class View {
     this.players = players;
     this.runeFX.update(dt);
     this.updateFog(dt);
-    this.time += dt;
+    this.time += dt; this.frame = (this.frame || 0) + 1;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
     for (const c of Object.values(this.chests)) c.g.visible = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z) < 45;
     for (const [id, v] of this.enemies) {
@@ -433,13 +434,14 @@ export class View {
       if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.dropEnemy(v); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
-      v.sh.position.y = this.L.heightAt(v.root.position.x, v.root.position.z) - v.root.position.y + 0.05;
-      v.root.visible = Math.hypot(v.root.position.x - camPos.x, v.root.position.z - camPos.z) < 95;
-      if (!v.root.visible && !v.dead && v.st !== 5) continue;
+      const L = v.look, px = v.root.position.x, pz = v.root.position.z, off = Math.hypot(px - camPos.x, pz - camPos.z), dying = v.dead || v.st === 5;
+      v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14));
+      if (!v.root.visible && !dying && !L.fx) continue;
+      if (px !== v.shx || pz !== v.shz) { v.shx = px; v.shz = pz; v.shy = this.L.heightAt(px, pz); }
+      v.sh.position.y = v.shy - v.root.position.y + 0.05;
       // Animation wählen
-      const L = v.look;
       // look.air { idle, walk, run }: eigene Bewegungen, solange die Figur fliegt (wechselt zwischen Luft und Boden)
-      v.air = v.ty - this.L.heightAt(v.tx, v.tz) > 1.1; const A = L.air && v.air ? L.air : L;
+      v.air = !!L.air && v.ty - this.L.heightAt(v.tx, v.tz) > 1.1; const A = L.air && v.air ? L.air : L;
       // Ebenen können an Ausholen (2), Zuschlagen (3) und Ende (4) eigene Effekte hängen (look.fx)
       if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
@@ -456,7 +458,9 @@ export class View {
         else if (A !== L) this.play(v, A.idle, 0.3);
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.idle, 0.25); }
       }
-      v.mixer.update(dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1));
+      // Bewegung: ferne Gegner nur jedes zweite Bild, was gerade niemand sieht gar nicht
+      v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1); if (!v.root.visible) continue;
+      if (off < 30 || v.bossBar || (this.frame + id) & 1) { v.mixer.update(v.lag); v.lag = 0; }
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;

@@ -10,13 +10,20 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const sees = (sim, ax, az, bx, bz) => !sim.col.blocked(ax, az, bx, bz, 0.2);
 
 // ---------------------------------------------------------------- Wegführung: Gegner laufen um Ecken, statt an der Wand zu kleben
-// Gibt die Laufrichtung zum Ziel zurück: direkt bei freier Sicht, sonst zum nächsten Streckenkreuz auf dem Weg dorthin.
-function steer(sim, e, tx, tz, ux, uz) {
-  if (sees(sim, e.x, e.z, tx, tz)) return [ux, uz];
-  const M = sim.L.maze, a = M.nearNode(e.x, e.z), b = M.nearNode(tx, tz);
+// Gibt die Laufrichtung zum verdeckten Ziel zurück: zum nächsten Streckenkreuz auf dem Weg dorthin.
+// Das nächste Kreuz wird je Figur gemerkt und erst nach 35 cm (oder 20 Bildern) neu gesucht.
+const NODE = new WeakMap();
+function nodeOf(sim, who, x, z) {
+  let c = NODE.get(who); if (c && c.L === sim.L && sim.frame < c.f && Math.abs(c.x - x) < 0.35 && Math.abs(c.z - z) < 0.35) return c.n;
+  c = { L: sim.L, x, z, f: sim.frame + 20, n: sim.L.maze.nearNode(x, z) }; NODE.set(who, c); return c.n;
+}
+function steer(sim, e, T, ux, uz) {
+  const M = sim.L.maze, a = nodeOf(sim, e, e.x, e.z), b = nodeOf(sim, T, T.head.x, T.head.z);
   if (a < 0 || b < 0) return [ux, uz];
-  let t = M.nodes[a === b ? a : M.hop[a][b]];
-  if (a !== b && !sees(sim, e.x, e.z, t.x, t.z)) t = M.nodes[a];
+  const A = M.nodes[a]; let t = a === b ? A : M.nodes[M.hop[a][b]];
+  // Nächstes Kreuz verdeckt: Wer noch neben der Strecke steht, geht erst zum eigenen Kreuz. In der Strecke verdecken nur Fässer
+  // und Loren die Sicht, die umläuft er.
+  if (a !== b && !sees(sim, e.x, e.z, t.x, t.z)) { const sx = t.x - A.x, sz = t.z - A.z, l = Math.hypot(sx, sz) || 1; if (Math.abs((e.x - A.x) * sz - (e.z - A.z) * sx) / l > 1.1) t = A; }
   const dx = t.x - e.x, dz = t.z - e.z, l = Math.hypot(dx, dz);
   return l > 0.4 ? [dx / l, dz / l] : [ux, uz];
 }
@@ -24,7 +31,7 @@ function steer(sim, e, tx, tz, ux, uz) {
 // Skelett-Kumpel: läuft heran und schlägt mit der Axt zu
 function aiKumpel(sim, e, T, d, ux, uz, dt, sp) {
   const def = e.def, los = sees(sim, e.x, e.z, T.head.x, T.head.z);
-  const [sx, sz] = los ? [ux, uz] : steer(sim, e, T.head.x, T.head.z, ux, uz);
+  const [sx, sz] = los ? [ux, uz] : steer(sim, e, T, ux, uz);
   sim.face(e, e.x + sx, e.z + sz, dt, 9); e.atk = 0;
   if (los && d < def.range && e.cool <= 0) sim.setWind(e, def.windup, () => { sim.melee(e, def.range + 0.45); e.cool = 1.0 + sim.rng() * 0.6; });
   else if (!los || d > def.range * 0.8) sim.move(e, sx, sz, sp, dt, 1);
@@ -32,7 +39,7 @@ function aiKumpel(sim, e, T, d, ux, uz, dt, sp) {
 // Grubengeist: hält Abstand und schleudert Irrlichter
 function aiGeist(sim, e, T, d, ux, uz, dt, sp) {
   const def = e.def, los = sees(sim, e.x, e.z, T.head.x, T.head.z); e.atk = 0;
-  if (!los) { const [sx, sz] = steer(sim, e, T.head.x, T.head.z, ux, uz); sim.face(e, e.x + sx, e.z + sz, dt, 8); sim.move(e, sx, sz, sp, dt, 1); return; }
+  if (!los) { const [sx, sz] = steer(sim, e, T, ux, uz); sim.face(e, e.x + sx, e.z + sz, dt, 8); sim.move(e, sx, sz, sp, dt, 1); return; }
   sim.face(e, T.head.x, T.head.z, dt, 8);
   if (d < def.range + 1.5 && e.cool <= 0) {
     sim.setWind(e, def.windup, () => {
@@ -119,7 +126,7 @@ function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
     sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0; sim.setActive(e, 0.7, (dt2) => { t += dt2 / 0.7; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 2.6; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 3.8) sim.hurtPlayer(p, def.dmg * 1.15, def.name, { melee: true }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.8 }); }); });
     return;
   }
-  if (d > 2.4) { const [sx, sz] = los ? [ux, uz] : steer(sim, e, T.head.x, T.head.z, ux, uz); sim.move(e, sx, sz, sp * (rage ? 1.22 : 1) * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0); }
+  if (d > 2.4) { const [sx, sz] = los ? [ux, uz] : steer(sim, e, T, ux, uz); sim.move(e, sx, sz, sp * (rage ? 1.22 : 1) * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0); }
 }
 
 // ---------------------------------------------------------------- Gefahren der Mine

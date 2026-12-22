@@ -1,6 +1,7 @@
 // Hub: das Magierschloss. Runde Bibliothek unter einer Glaskuppel mit Nachthimmel, Kaminecke, zwei Treppen zur begehbaren Empore
 // (Ruhmeshalle mit Trophäenwand, Bestiarium, Sternwarte, Lesebalkon), östlich der Zauberladen mit Skin-Ecke, westlich das eigene Zimmer.
 import * as THREE from 'three';
+import { still } from './scenegraph.js';
 import { lib, StaticBatch, instantiate } from './assets.js';
 import { Colliders } from './collide.js';
 import { GLOW } from './fx.js';
@@ -176,7 +177,7 @@ function archProfile(name, sx, sy, n) {
 // ================================================================ Aufbau
 export function buildHub(L, scene) {
   const r = makeRng(4242);
-  const group = new THREE.Group(); group.name = 'hub'; scene.add(group);
+  const group = still(new THREE.Group()); group.name = 'hub'; scene.add(group);
   const I = new THREE.Matrix4();
   // ---- Materialien: Stein, Putz und Holz aus dem Dorf-Paket (mit Relief aus der eigenen Zeichnung), dazu eigene Dielen
   const findMat = (name, fallback) => {

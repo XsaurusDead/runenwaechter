@@ -925,3 +925,9 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   Lebensbalken, Zaubereffekte) und ein Bild lang wird alles einmal gezeichnet. Texturen und Formen liegen danach auf der
   Grafikkarte, im Spiel ruckelt nichts mehr beim ersten Anblick. Gegnerarten merkt sich `loadLevel` von selbst.
   Lichter dürfen im Spiel nicht aus- und eingeblendet werden (sonst übersetzt die Brille alle Shader neu) – Helligkeit 0 genügt.
+- **Weltmatrizen (`v2/js/scenegraph.js`):** Ausgeblendete Zweige der Szene (das ganze Schloss während eines Runs, ferne Tiere) kosten
+  keine Rechenzeit mehr; feste Gruppen mit `still()` anlegen. `hinten()` sagt, was deutlich hinter dem Rücken liegt: Gegner ab 14 m und
+  Tiere ab 9 m werden dort weder bewegt noch gezeichnet. Gegner ab 30 m bewegen sich in jedem zweiten Bild.
+- **Wegsuche (`v2/js/nav.js`):** In den offenen Ebenen (Layout mit `offen: true`) laufen Gegner um Mauern, Ruinen und Spalten herum
+  (Abstandsfeld um jeden Spieler, höchstens rund 0,5 ms je Bild). Schmale Türen stehen in `L.tueren`. In der Mine führt
+  `steer()` über die Streckenkreuze, und jede Strecke behält 1,2 m Durchgang. Wer in `sim.move` kaum vorankommt, weicht zur Seite aus.
