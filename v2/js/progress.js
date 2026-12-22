@@ -200,10 +200,20 @@ const keyOf = (n) => n === 1 ? 'runenwaechter2.profil' : 'runenwaechter2.profil.
 const read = (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
 const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* egal */ } };
 let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.slot') : 1;
+// Beschädigte oder fremde Angaben (abgebrochenes Speichern, umbenannter Zauber) auf gültige Werte bringen, damit kein Spielstand das Spiel blockiert
+const istObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), ganz = (v, von, bis, sonst) => Number.isInteger(v) && v >= von && v <= bis ? v : sonst;
+function saubern(p) {
+  for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(p[k])) p[k] = {};
+  for (const [id, r] of Object.entries(p.shop)) if (!SPELLS[id] || ganz(r, 0, 3, -1) < 0) delete p.shop[id];
+  for (const k of ['stats', 'ach', 'best']) for (const [id, v] of Object.entries(p[k])) if (typeof v === 'number' ? !Number.isFinite(v) : v == null) delete p[k][id];
+  p.coins = Number.isFinite(p.coins) ? Math.max(0, Math.round(p.coins)) : 0; if (!Array.isArray(p.start)) p.start = [null, null]; p.start = [p.start[0], p.start[1]].map(id => SPELLS[id] ? id : null);
+  p.level = ganz(p.level, 1, LEVELS.length, 1); p.diff = ganz(p.diff, 0, DIFFS.length - 1, 0); return p;
+}
 function load(n = slot) {
   let p = {};
-  try { p = JSON.parse(read(keyOf(n)) || '{}') || {}; } catch (e) { p = {}; }
-  const out = { v: 5, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p };
+  try { p = JSON.parse(read(keyOf(n)) || '{}'); } catch (e) { p = {}; }
+  if (!istObj(p)) p = {};
+  const out = { v: 5, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p }; for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(out[k])) out[k] = {};
   // Stand aus der Vorschau von Phase 1 übernehmen
   if (!p.v && Object.keys(p).length) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
   // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
@@ -232,7 +242,7 @@ function load(n = slot) {
     if (MOVE[out.level]) out.level = MOVE[out.level];
     out.v = 5;
   }
-  return out;
+  return saubern(out);
 }
 export const profile = load();
 export function saveProfile() { profile.saved = Date.now(); write(keyOf(slot), JSON.stringify(profile)); }
