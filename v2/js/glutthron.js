@@ -159,6 +159,13 @@ function punkte(n, farbe, groesse, setze, bahn, normal = false) {
   m.customProgramCacheKey = () => 'gtp' + bahn.length + bahn.slice(0, 40); const p = new THREE.Points(g, m); p.frustumCulled = false; p.matrixAutoUpdate = false; p.renderOrder = 4; return p;
 }
 
+// Kleinzeug auf einem Säulenstumpf: sucht rund um die Mitte die ebenste Stelle nahe der Richtung a (die Säulen sind verschieden hoch)
+function saeulen(key, M) {
+  const T = [], v = V(0, 0, 0); for (const { geo } of lib['GT_' + key]?.parts || []) { const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count; for (let k = 0; k < n; k++) { v.fromBufferAttribute(P, I ? I.getX(k) : k).applyMatrix4(M); T.push(v.x, v.y, v.z); } }
+  const hoch = (x, z) => { let y = -Infinity; for (let k = 0; k < T.length; k += 9) { const ax = T[k], az = T[k + 2], bx = T[k + 3], bz = T[k + 5], cx = T[k + 6], cz = T[k + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-7) continue; const i = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, j = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (i < 0 || j < 0 || i + j > 1) continue; y = Math.max(y, i * T[k + 1] + j * T[k + 4] + (1 - i - j) * T[k + 7]); } return y; };
+  return (mx, mz, a, s) => { let best = null, wert = 1.2; for (let i = -5; i <= 5; i++) for (const rad of [0.42, 0.5, 0.58]) { const w = a + i * 0.16, x = mx + Math.sin(w) * rad * s, z = mz + Math.cos(w) * rad * s, h = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(q => hoch(x + q[0], z + q[1])), y = Math.min(...h), q = Math.max(...h) - y + Math.abs(i) * 0.02; if (q < wert) { wert = q; best = [x, y, z]; } } return best; };
+}
+
 // ================================================================ Aufbau
 export function baueGlutthron(L, scene, Q = 1) {
   FOLIAGE.value = 0; const r = makeRng(L.seed ^ 0x51f3), z_ = makeRng(L.seed ^ 0x6a17), fein = !GT.leicht, reich = Q >= 0.7 || GT.leicht;
@@ -208,7 +215,9 @@ export function baueGlutthron(L, scene, Q = 1) {
   for (const s of [-1, 1]) { gross('Buendel1', s * 9.4, LAVA_Y, 72.4, s, 1.15); gross('Buendel2', s * 14.5, LAVA_Y, 70.5, s * 2, 1.2); }
 
   // ---- Ränder: Säulenkranz aus 2,2 m breiten Stücken entlang der Außenlinie
-  { let acc = 0, vor = null, k = 0; for (const p of L.rim) { const d = vor ? Math.hypot(p.x - vor.x, p.z - vor.z) : 9; vor = p; acc = d > 1.2 ? 1.0 : acc + d; if (acc < 1.98) continue; acc = 0; fest('Rand' + (1 + (k * 5 + (k >> 2)) % 4), p.x + p.nx * 0.06, p.y, p.z + p.nz * 0.06, Math.atan2(p.nx, p.nz), V(1, 1, 1)); k++; } }
+  { let acc = 0, vor = null, k = 0; for (const p of L.rim) { const d = vor ? Math.hypot(p.x - vor.x, p.z - vor.z) : 9; vor = p; acc = d > 1.2 ? 1.0 : acc + d; if (acc < 1.98) continue; acc = 0; fest('Rand' + (1 + (k * 5 + (k >> 2)) % 4), p.x + p.nx * 0.06, p.y, p.z + p.nz * 0.06, Math.atan2(p.nx, p.nz), V(1, 1, 1));
+    // Insel und Startplatz liegen höher, als eine Säulenreihe reicht: eine zweite davor geht bis in die Lava
+    if (p.y > 0.6) fest('Rand' + (1 + (k * 7 + 2) % 4), p.x + p.nx * (p.y > 2 ? 0.34 : 0.1), LAVA_Y + 2.9, p.z + p.nz * (p.y > 2 ? 0.34 : 0.1), Math.atan2(p.nx, p.nz), V(1.04, 1, 1)); k++; } }
   // Unterbauten
   const bau = felsstoff(0x8a7e7c, 0.16), koerper = (g) => { const m = new THREE.Mesh(g, bau); m.matrixAutoUpdate = false; group.add(m); };
   koerper(new THREE.CylinderGeometry(PLAT_R - 0.1, PLAT_R - 0.6, -LAVA_Y + 0.4, 48, 1, true).translate(0, LAVA_Y / 2 - 0.25, 0)); for (const c of [L.island, L.ledge]) koerper(new THREE.CylinderGeometry(c.r - 0.1, c.r - 0.5, c.y - LAVA_Y + 0.4, 28, 1, true).translate(c.x, (c.y + LAVA_Y) / 2 - 0.25, c.z));
@@ -308,12 +317,12 @@ export function baueGlutthron(L, scene, Q = 1) {
     gross('Sockel', k * 3.48, by - 0.10, bz, k, V(1.12, 1, 1.12)); fest('Kaefig', k * 2.08, by + 5.786, bz, 0, 0.836); licht.push({ x: k * 2.08, y: by + 3.9, z: bz, r: 5, c: [0.42, 0.22, 0.85] });
     sockel('Banner', k * 4.76, L.ledge.y + 0.21, 55.01, -k * 0.42, 1.12, 0.86); sockel('Banner', k * 4.12, L.island.y + 0.25, 33.16, -k * 0.33, 0.92, 0.82); sockel('Becken', k * 5.61, 0.66, 24.76, 0, 1.32, 1.72); flamme(k * 5.61, 2.6, 24.76, 9, 1.1); sockel('Siegel', k * 11.06, 0.58, -23.76, -k * 0.48, 1.28, 1.75); licht.push({ x: k * 11.06, y: 3.5, z: -23.76, r: 5, c: [0.4, 0.2, 0.8] });
     gross('Turm', k * 18, LAVA_Y - 0.28, -30, -k * 0.46, 1.54); gross('Turm', k * 17, LAVA_Y - 0.28, 34, -k * 0.42, 1.23); flames.push(k * 18, LAVA_Y + 20, -30, k * 17, LAVA_Y + 15.5, 34); licht.push({ x: k * 18, y: 17, z: -30, r: 14, c: WARM }, { x: k * 17, y: 13, z: 34, r: 12, c: WARM });
-    gross('Rippen', k * 11.13, LAVA_Y - 0.17, 44, -k * 0.67, 2.63); gross('Schlot', k * 10.45, LAVA_Y - 0.24, 26, k, 1.91); fest('Druse', k * 6.58, L.ledge.y - 0.12, 61.54, k, 1.31); fest('Lilie', k * 6.1, L.ledge.y, 59.3, k, 0.72);
+    gross('Rippen', k * 12.7, LAVA_Y - 0.17, 44.8, -k * 0.67, 2.63); gross('Schlot', k * 10.45, LAVA_Y - 0.24, 26, k, 1.91); fest('Druse', k * 6.58, L.ledge.y - 0.12, 61.54, k, 1.31); fest('Lilie', k * 6.1, L.ledge.y, 59.3, k, 0.72);
     sockel('Stalagmit', k * 8.15, 0.42, 38.85, k, 1.49, 1.75); fest('Druse', k * 7.58, 0.46, 39.58, k, 0.88); fest('Lilie', k * 5.6, L.island.y, 41.4, k, 0.84); gross('Rad', k * 26, 20.15, -29, -k * 0.72, 1.48); gross('Kettenzug', k * 26, 20.15 + 25.5, -29, -k * 0.72, V(1.25, 1.02, 1.25));
     // Kettengeländer an den Dämmen
     for (const d of L.dams) { const n = Math.floor((d.z1 - d.z0 - 1.4) / 1.8), z0 = (d.z0 + d.z1) / 2 - n * 0.9; for (let i = 0; i <= n; i++) { const z = z0 + i * 1.8, y = L.pathY(z), nah = L.dams[1] === d && Math.abs(z - bz) < 1.3; if (!nah) fest('Pfosten', k * (L.HW + 0.30), y, z, 0, 1); if (i < n && !(L.dams[1] === d && Math.abs(z + 0.9 - bz) < 1.9)) { const ym = L.pathY(z + 0.9), st = Math.atan2(L.pathY(z + 1.8) - y, 1.8), q = new THREE.Matrix4().compose(V(k * (L.HW + 0.30), ym, z + 0.9), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, st, 'YXZ')), V(1, 1, 1)); if (lib.GT_Gelaender) F.add('GT_Gelaender', q); } } }
     // verkohlte Gärten auf kleinen Inseln im See
-    for (const [x, z, y, s, n] of [[9.6, 52.5, 0.2, 1.7, 1], [13.6, 60.5, 1.0, 2.0, 2], [13.2, 30.5, -0.5, 1.6, 2], [29, 8, -0.6, 2.1, 1], [28.5, -13, -0.4, 1.9, 2]]) { const w = k * 1.3 + z; gross('Sockel', k * x, y, z, w, V(s, 1, s)); gross('Glutbaum' + n, k * x, y - 0.06, z, w, 0.95 + s * 0.12); fest('Glutpilz', k * x + s * 0.42, y - 0.03, z + s * 0.32, w, 0.9); fest('Aschefarn', k * x - s * 0.36, y - 0.03, z + s * 0.42, w, 1); }
+    for (const [x, z, y, s, n] of [[9.6, 52.5, 0.2, 1.7, 1], [13.6, 60.5, 1.0, 2.0, 2], [13.2, 30.5, -0.5, 1.6, 2], [29, 8, -0.6, 2.1, 1], [28.5, -13, -0.4, 1.9, 2]]) { const w = k * 1.3 + z; gross('Sockel', k * x, y, z, w, V(s, 1, s)); gross('Glutbaum' + n, k * x, y - 0.06, z, w, 0.95 + s * 0.12); const oben = saeulen('Sockel', lage(k * x, y, z, w, V(s, 1, s))); for (const [n, a, sc] of [['Glutpilz', 0.92, 0.9], ['Aschefarn', -0.71, 1]]) { const q = oben(k * x, z, a, s); if (q) fest(n, q[0], q[1] - 0.03, q[2], w, sc); } }
   }
   gross('Thronfels', 0, 0.32, -34, 0, 1); gross('Thron', 0, 0.32, -34, 0, 2.48); for (const k of [-1, 1]) flamme(k * 6.3, 5.2, -29.2, 9, 1.1); gross('Rad', 0, 27.8, -34, 0, 2.08); gross('Kettenzug', 0, 27.8 + 27, -34, 0, V(1.4, 1.1, 1.4));
   { const deco = makeRng(L.seed ^ 0xab74); for (let i = 0; i < (fein ? 44 : 24); i++) { const a = deco() * 6.283, d = 29 + deco() * 24, x = d * Math.sin(a), z = d * Math.cos(a); if ((z > 19 && Math.abs(x) < 12) || (z < -21 && Math.abs(x) < 14) || imFall(x, z, 3)) continue; fest(i % 4 === 0 ? 'Geysir' : 'Scholle', x, LAVA_Y, z, a, 0.76 + deco() * 1.14); } }

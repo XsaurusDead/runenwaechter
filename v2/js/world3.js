@@ -16,7 +16,7 @@ import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
 import { mineSfx } from './mine_sfx.js';
 import { lader } from './lader.js';
-import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, felsschale, spielart, kammern, tuerstock, verzug, balken, grubenbatch } from './erzherz.js';
+import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, felsschale, spielart, kammern, tuerstock, verzug, balken, grubenbatch, anDenFels, haengt } from './erzherz.js';
 import { dampfstrahl, bruchwolke } from './erzkampf.js';
 import { instantiate } from './assets.js';
 import { RFT } from './rfmove.js';
@@ -257,7 +257,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // ================================================================ Fels: Sohle, Stöße, Firste und Schluchtwände aus dem Raster
   const FRAC = [0, 0.2, 0.48, 0.8, 1], LEAN = [0, -0.1, -0.2, 0.05, 0.5], AMP = [0, 0.15, 0.22, 0.2, 0.22], TOP = 4;
   // Wo etwas am Stoß hängt (Rohr, Erzader, Leiter), bleibt der Fels glatter, sonst schwebt es vor der Wand
-  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz })), ...(HD ? [{ n: 'Door', x: L.entry.x, z: L.entry.z + 3.7 }] : [])];
+  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz })), ...(HD ? [{ n: 'Door', x: L.entry.x, z: L.entry.z + 3.7 }] : []), ...(L.moebel || []).filter(q => HD && haengt(q[2])).map(q => ({ n: q[2], x: q[0], z: q[1] }))];
   const calm = (x, z) => { for (const c of calmSpots) { const w = HD && /Door|Arch/.test(c.n || '') ? 2.6 : 1.5; if (Math.abs(c.x - x) < w && Math.abs(c.z - z) < w) return w > 2 ? 0 : 0.2; } return 1; };
   const vcache = new Map(), tmpL = [0, 0, 0];
   // Eckpunkt (i, j) des Rasters auf Höhe level 0..4: Lage und gebackene Farbe
@@ -512,6 +512,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (L.pitAt(x, z, -1.2) || L.taken.hit(L.taken.rect(x, z, 0.42 * s, 0.36 * s), 0.02)) continue;
     model(name, x, -(lib[name]?.box.min.y ?? 0) * s - 0.04, z, hash(i, j, 96) * 6.28, s, 1, { ly: 0.6 });
   }
+  if (HD) anDenFels(L, schale, moebel);
   for (const [n, m] of moebel) setze(n, m);
   // Lampen: Modell am Haken, Leuchtpunkt als Sprite
   const glowPos = [], glowCol = [];

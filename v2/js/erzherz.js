@@ -137,7 +137,13 @@ export function felsschale(L, ruhig) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); werk.netz(g, m, teile);
     }
   }
-  return { bucket, quad, bau, stoffe };
+  // Weg vom Punkt (x, y, z) in Richtung (a, b) bis zum Fels, kleinster Wert über ein Feld w × h: daran hängen Uhr, Telefon, Fahne. undefined = kein Fels in Reichweite
+  function wand(x, y, z, a, b, w, h) {
+    let best; const T3 = []; for (const zl of zellen.values()) { const { pos: P, idx: I } = zl.rock; for (let i = 0; i < I.length; i += 3) { const A = I[i] * 3, B = I[i + 1] * 3, C = I[i + 2] * 3; if (Math.abs(P[A] - x) > 2 || Math.abs(P[A + 2] - z) > 2 || Math.abs(P[A + 1] - y) > h + 0.6) continue; T3.push([A, B, C].map(q => [(P[q] - x) * -b + (P[q + 2] - z) * a, P[q + 1] - y, (P[q] - x) * a + (P[q + 2] - z) * b])); } }
+    for (const u of [-0.45, 0, 0.45]) for (const v of [-0.45, 0, 0.45]) for (const [A, B, C] of T3) { const px = u * w, py = v * h, d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(d) < 1e-8) continue; const i = ((B[1] - C[1]) * (px - C[0]) + (C[0] - B[0]) * (py - C[1])) / d, j = ((C[1] - A[1]) * (px - C[0]) + (A[0] - C[0]) * (py - C[1])) / d; if (i < 0 || j < 0 || i + j > 1) continue; const t = i * A[2] + j * B[2] + (1 - i - j) * C[2]; if (Math.abs(t) < 1.2 && (best === undefined || t < best)) best = t; }
+    return best;
+  }
+  return { bucket, quad, bau, stoffe, wand };
 }
 const SCHALE = {};
 // Dieselbe Textur ein zweites Mal in großem Maßstab darüber: bricht die Wiederholung der Kacheln
@@ -160,7 +166,7 @@ const ZWEIT = { Fels_1: ['Fels_4'], Fels_3: ['Fels_5'], Stalagmit: ['Stalagmit_2
 export function spielart(name, x, z) { const l = ZWEIT[name]; if (!l) return name; const k = Math.abs(Math.round(x * 7.3 + z * 11.7)) % (l.length + 1); return k && hatEH(l[k - 1]) ? l[k - 1] : name; }
 // Einrichtung der Kammern: Bett, Ofen, Lampentisch … an freien Stößen, wo der Raum breit genug ist (reine Zierde, steht dicht an der Wand).
 // Läuft vor dem Lichtfeld, weil Stücke fern jeder Lampe eine eigene bekommen
-const MOEBEL = ['Feldbett', 'Kohleofen', 'Lampentisch', 'Grubentelefon', 'Uhr', 'Spitzhacke_Einzeln', 'Seil_Haken', 'Fahne'], HAENGT = /telefon|Uhr|Haken|Fahne/;
+const MOEBEL = ['Feldbett', 'Kohleofen', 'Lampentisch', 'Grubentelefon', 'Uhr', 'Spitzhacke_Einzeln', 'Seil_Haken', 'Fahne'], HAENGT = /telefon|Uhr|Haken|Fahne/, HAENGHOEHE = { Grubentelefon: 1.45, Uhr: 1.9, Seil_Haken: 1.7, Fahne: 2.25 };   // Aufhängung über dem Boden
 export function kammern(L, hash, setze) {
   const l = MOEBEL.filter(hatEH), da = []; if (!l.length) return 0; const { GS, X0, Z0, CW, CH, walk } = L, T = L.taken; let nr = Math.floor(hash(L.seed & 1023, 3, 9) * l.length);
   for (let j = 4; j < CH - 4; j++) for (let i = 4; i < CW - 4; i++) {
@@ -169,7 +175,7 @@ export function kammern(L, hash, setze) {
       if ([-1, 0, 1].some(k => walk(i + a + b * k, j + b + a * k) || !walk(i + b * k, j + a * k)) || [1, 2, 3, 4, 5].some(k => !walk(i - a * k, j - b * k))) continue;   // gerade Wand im Rücken, vier Meter Raum davor
       const n = l[nr % l.length], B = lib['EH_' + n].box, t = B.max.z - B.min.z, w = B.max.x - B.min.x, kx = X0 + (i + 0.5 + a * 0.5) * GS, kz = Z0 + (j + 0.5 + b * 0.5) * GS, ab = HAENGT.test(n) ? 0.06 : 0.12 + t / 2, x = kx - a * ab, z = kz - b * ab;
       if (da.some(q => Math.hypot(q[0] - x, q[1] - z) < 4.2) || L.pitAt(x, z, -1.6) || T.hit(T.rect(x, z, a ? t / 2 + 0.05 : w / 2, a ? w / 2 : t / 2 + 0.05), 0.05)) continue;
-      T.add(T.rect(x, z, a ? t / 2 : w / 2, a ? w / 2 : t / 2), 'zier'); da.push([x, z, n, a, b]); nr++; const boden = HAENGT.test(n) && B.min.y > -0.9 && B.max.y < 1.4 ? 1.0 : 0, d = HAENGT.test(n) ? 0.05 : 0.12 - B.min.z;
+      T.add(T.rect(x, z, a ? t / 2 : w / 2, a ? w / 2 : t / 2), 'zier'); da.push([x, z, n, a, b]); nr++; const boden = HAENGT.test(n) ? HAENGHOEHE[n] : 0, d = HAENGT.test(n) ? 0.05 : 0.12 - B.min.z;
       setze(n, new THREE.Matrix4().makeRotationY(HAENGT.test(n) ? Math.atan2(a, b) : Math.atan2(-a, -b)).setPosition(kx - a * d, boden, kz - b * d));
       if (!L.lamps.some(o => !o.hidden && !(o.crystal && o.c[2] > o.c[0]) && Math.hypot(o.x - x, o.z - z) < 4.6)) L.lamps.push({ x: x - a * 1.25 + b * 0.55, y: 2.45, z: z - b * 1.25 + a * 0.55, c: [1, 0.72, 0.42], k: 0.85, R: 7.5, green: false });   // eigene Lampe, sonst steht das Stück im Dunkeln
       break;
@@ -177,6 +183,12 @@ export function kammern(L, hash, setze) {
   }
   L.moebel = da; return da.length;   // [x, z, Name, Richtung zur Wand]
 }
+
+// Hängende Stücke aus kammern() an die wirkliche Felsfläche rücken
+export function anDenFels(L, schale, moebel) {
+  (L.moebel || []).forEach(([, , n, a, b], i) => { if (!HAENGT.test(n)) return; const m = moebel[i][1], B = lib['EH_' + n].box, e = m.elements, t = schale.wand(e[12], e[13] + (B.min.y + B.max.y) / 2, e[14], a, b, B.max.x - B.min.x, B.max.y - B.min.y); if (t === undefined) return; const d = t - B.max.z + 0.02; e[12] += a * d; e[14] += b * d; });
+}
+export const haengt = (n) => HAENGT.test(n);
 
 // Rauch und Dampf aus den Schloten: weiche Teilchen an den Maschinen in der Nähe. [Baustein, x, y, z, Größe, Stöße je Sekunde, Farbe]
 const SCHLOTE = [['Dampfwinde', -1.03, 2.05, -0.10, 1, 5, 0x3a3634], ['Dampfwinde', -0.80, 1.70, 0.06, 0, 5, 0x5a5e60], ['Bohrer', 0.235, 1.62, 0.40, 1, 3, 0x343030], ['Bohrer', -0.235, 1.62, 0.40, 1, 3, 0x343030], ['Dampfrohr', 0, 0, 0.14, 0, 4, 0x4a5456]], PU = V();
