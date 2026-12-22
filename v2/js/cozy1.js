@@ -89,7 +89,7 @@ export function prepareCozy1(L, H, r) {
     const c = Math.cos(h.rot), s = Math.sin(h.rot), rotN = (nx, nz) => [nx * c + nz * s, -nx * s + nz * c];
     const spots = windowSpots(name);
     for (const w of spots) { const [x, z] = h.toW(w.x, w.z), [nx, nz] = rotN(w.nx, w.nz); out.windows.push({ x, y: h.y + w.y, z, nx, nz }); }
-    { const la = lib[name].parts.find(p => p.mov && /_Fenster/.test(p.mat.name)); if (la) { la.geo.computeBoundingBox(); const m = la.geo.boundingBox.getCenter(new THREE.Vector3()), [x, z] = h.toW(m.x, m.z); out.lampen.push({ x, y: h.y + m.y, z }); } }   // Laterne neben der Tür
+    { const la = lib[name].parts.find(p => p.mov && /_Fenster/.test(p.mat.name)); if (la) { la.geo.computeBoundingBox(); const m = la.geo.boundingBox.getCenter(new THREE.Vector3()), [x, z] = h.toW(m.x, m.z + 0.14); out.lampen.push({ x, y: h.y + m.y, z }); } }   // Laterne neben der Tür
     if (CHIMNEY[name]) { const [lx, y, lz] = CHIMNEY[name], [x, z] = h.toW(lx, lz); out.chimneys.push({ x, y: h.y + y, z }); }
     out.houses.push({ x: h.x, y: h.y, z: h.z, r: Math.max(h.w, h.l) / 2 + 0.6 });
     // Vorderseite: Bank unter dem ersten Fenster neben der Tür, Blumen unter dem anderen
