@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
-import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, WIND, FOLIAGE, FROST } from './assets.js';
+import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
@@ -246,7 +246,7 @@ export function buildWorld1(source, scene, Q = 1) {
         gl_FragColor = vec4(c * open, arch * open * 0.92); }` }));
   { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6, L.fire.z); group.add(fireLight);
-  { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
+  { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
   // Rauchsäule über dem Lager: weithin sichtbarer Wegweiser zum Waldriesen
   const SMOKE = 16, smokePos = new Float32Array(SMOKE * 3), smokeGeo = new THREE.BufferGeometry(); smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3).setUsage(THREE.DynamicDrawUsage));
   const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: 0x4a4a52, size: 7, map: GLOW, transparent: true, opacity: 0.4, depthWrite: false, fog: true })); smoke.frustumCulled = false; group.add(smoke);
@@ -269,9 +269,19 @@ export function buildWorld1(source, scene, Q = 1) {
     const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); rune.position.y = 0.105; g.add(rune); group.add(g);
     const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
     return { g, slab, t: -1 }; });
+  // Aufhängung eines Wespennests: ein Ast seines Baums seitlich vom Stamm, unter dem das Nest frei hängt (das Seil endet 1 m über der Mitte)
+  const ast = (n) => {
+    const q = n.tree, teile = (lib[q.n]?.parts || []).filter(p => !/leaf|leaves|crown|laub/i.test(p.mat.name)), c = Math.cos(q.rot) * q.s, s = Math.sin(q.rot) * q.s, y0 = H(q.x, q.z) - 0.32, holz = [];
+    for (const p of teile) { const P = werte(p.geo.attributes.position); for (let i = 0; i < P.length; i += 3) holz.push([q.x + P[i] * c + P[i + 2] * s, y0 + P[i + 1] * q.s, q.z - P[i] * s + P[i + 2] * c]); }
+    for (const [ab, von, bis, frei] of [[0.7, 3.2, 6, 0.45], [0.5, 2.7, 8, 0.36]]) {   // zweiter Anlauf mit mehr Spielraum
+      const wahl = []; for (const h of holz) { const rr = Math.hypot(h[0] - q.x, h[2] - q.z), hoch = h[1] - H(h[0], h[2]); if (rr > ab && rr < 3.2 && hoch > von && hoch < bis) wahl.push([Math.abs(hoch - n.y - 1) + 0.5 * Math.hypot(h[0] - n.x, h[2] - n.z), h]); }
+      wahl.sort((a, b) => a[0] - b[0]); const w = wahl.find(([, h]) => !holz.some(v => Math.hypot(v[0] - h[0], v[2] - h[2]) < frei && v[1] > h[1] - 1.55 && v[1] < h[1] - 0.45)); if (w) return w[1];
+    }
+    return null;
+  };
   const nestMat = new THREE.MeshLambertMaterial({ vertexColors: true }), nests = (L.nests || []).map((n) => { const geo = new THREE.SphereGeometry(0.34, 10, 10).scale(1, 1.45, 1), P = geo.attributes.position, col = [];
       for (let i = 0; i < P.count; i++) { const k = 0.5 + 0.5 * Math.sin(P.getY(i) * 26); col.push(0.42 + 0.28 * k, 0.3 + 0.2 * k, 0.12 + 0.06 * k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const g = new THREE.Group(), y0 = H(n.x, n.z) + n.y; g.position.set(n.x, y0, n.z); const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
+      const g = new THREE.Group(), a = ast(n), y0 = a ? a[1] - 1 : H(n.x, n.z) + n.y; g.position.set(a ? a[0] : n.x, y0, a ? a[2] : n.z); const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
       const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), lam(0x3a2a18)); rope.position.y = 0.75; g.add(rope); group.add(g); return { g, y0, n, st: 0, v: 0 }; });
   const bogMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -2,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -299,7 +309,7 @@ export function buildWorld1(source, scene, Q = 1) {
       mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t;
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
-      for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.n.x, n.n.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.n.x, gy, n.n.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
+      for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
       sky.position.copy(camPos).setY(0);
       for (let i = 0; i < birds.length; i++) { const o = birds[i], a = t * o.sp + o.ph, fl = Math.sin(t * 7 + o.ph * 9) * 0.7;
         bB.makeRotationY(-a).multiply(bS).setPosition(o.cx + Math.cos(a) * o.rad, o.hgt + Math.sin(a * 3) * 1.5, o.cz + Math.sin(a) * o.rad);

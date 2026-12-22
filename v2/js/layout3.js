@@ -582,6 +582,11 @@ export function makeLayout3(seed = 49) {
         for (const p of raus) if (!da.includes(p)) props.splice(props.indexOf(p), 1); break; } }
     // Kollision erst jetzt: sie gehört zu dem, was wirklich dasteht
     for (const p of props) if (p.solid) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); }
+  // Keine Lampe hängt im Querbalken eines Türstocks: ein Stück den Gang entlang rücken
+  for (const l of lamps) for (const f of l.hidden || l.crystal ? [] : frames) {
+    const s = Math.sin(f.rot), c = Math.cos(f.rot), dx = l.x - f.x, dz = l.z - f.z, t = dx * s + dz * c; if (Math.abs(t) > 0.4 || Math.abs(dx * c - dz * s) > f.w / 2) continue;
+    const k = (t < 0 ? -0.45 : 0.45) - t; if (walkAt(l.x + s * k, l.z + c * k)) { l.x += s * k; l.z += c * k; }
+  }
   return {
     name: 'Die verlassene Kohlemine', variant: VAR.id, variantName: VAR.name, level: 3, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },

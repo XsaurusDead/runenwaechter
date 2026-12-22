@@ -101,6 +101,7 @@ export function makeLayout4(seed = 9101) {
       const [lx, lz] = G.toL(x, z), m = Math.max(Math.abs(lx) - 13, lz - 50, 28 - lz); if (m < 6) h += (G.y - h) * (1 - sm(0, 6, m));
       if (Math.abs(lx) < 4.1 && lz > 30.4 && lz < 46.05) h = G.y + 0.35;   // Prozessionsweg des Modells
     }
+    for (const q of L.quick || []) if (q.y != null) { const dq = Math.hypot(x - q.x, z - q.z); if (dq < q.r + 4.2) h += (q.y - h) * sm(q.r + 4.2, q.r + 1.2, dq); }
     // Eingestürzter Boden in der Halle der großen Pyramide (nach dem Sieg): tiefes Loch, unten das Portal
     if (L.holeOpen) { const dh = Math.hypot(x - G.hole.x, z - G.hole.z); if (dh < G.hole.r) h = G.y - 15.5; }
     return h;
@@ -165,8 +166,10 @@ export function makeLayout4(seed = 9101) {
   // Baustein in einer Pyramide: lokale Lage, Drehung relativ zur Pyramide
   const inP = (p, n, lx, lz, lrot = 0, s = 1, cr = 0, o = {}) => { const [x, z] = p.toW(lx, lz); return S(n, x, z, p.rot + lrot, s, 0, cr, 'ding', { y: p.y + (o.dy || 0), room: p.id, ...o }); };
   // An der Innenwand der Halle: side n (hinten), o (rechts, +x), w (links), s (Türseite); t = Lage entlang der Wand
+  // VOR: so weit vor der Wand, dass Sockelsteine, Rauten und Gesims der Halle nicht durch das Stück ragen
+  const VOR = { SG_Wandrelief: 0.17, SG_Sternkarte: 0.23, SG_Banner: 0.21, SG_Schriftrollen: 0.11 };
   const onWall = (p, n, side, t, y, s = 1, o = {}) => {
-    const q = p.hi - 0.04, [lx, lz, lr] = { n: [t, -q, 0], s: [t, q, Math.PI], o: [q, t, -Math.PI / 2], w: [-q, t, Math.PI / 2] }[side];
+    const q = p.hi - 0.04 - (VOR[n] || 0), [lx, lz, lr] = { n: [t, -q, 0], s: [t, q, Math.PI], o: [q, t, -Math.PI / 2], w: [-q, t, Math.PI / 2] }[side];
     const [x, z] = p.toW(lx, lz); return S(n, x, z, p.rot + lr, s, 0, 0, 'ding', { y: p.y + y, room: p.id, ...o });
   };
 
@@ -193,7 +196,9 @@ export function makeLayout4(seed = 9101) {
     const W2 = (lx, lz) => p.toW(lx, lz), hi = p.hi, sc = p.sc;
     // Feuerschalen am Eingang, Fackeln in der Halle (zwei hat das Modell schon an der rechten Wand und hinten links)
     for (const sd of [-1, 1]) { const [x, z] = W2(sd * (p.door / 2 + 1.9), p.S / 2 + 2.6); S('SG_Feuerschale', x, z, p.rot, 0.85, 0, 0.6, 'feuer'); light(x, 2.0, z, 'fire', 0.9); }
-    onWall(p, 'SG_Wandfackel', 'w', -4.7 * sc, 1.7); onWall(p, 'SG_Wandfackel', 'w', 4.7 * sc, 1.7); onWall(p, 'SG_Wandfackel', 'n', 4.7 * sc, 1.7);
+    // In der Gruft stehen an der linken Wand Regal und Siegeltür: die Fackeln hängen dort daneben
+    for (const q of p.kind === 'gruft' ? [-2.9, 0.9] : [-4.7, 4.7]) onWall(p, 'SG_Wandfackel', 'w', q * sc, 1.7);
+    onWall(p, 'SG_Wandfackel', 'n', 4.7 * sc, 1.7);
     for (const sd of [-1, 1]) { inP(p, 'SZ_Schlangenfackel', sd * (p.door / 2 + 1.0), hi - 0.7, 0, 1, 0.3); const [x, z] = W2(sd * (p.door / 2 + 1.0), hi - 0.7); light(x, 2.2, z, 'fire', 0.7, { pyr: p.id }); }   // Schlangenfackeln (Sonnenfeuer) innen am Eingang
     for (const [lx, lz] of [[9 * sc, 4.7 * sc], [9 * sc, -4.7 * sc], [-9 * sc, -4.7 * sc], [-9 * sc, 4.7 * sc], [-4.7 * sc, -9 * sc], [4.7 * sc, -9 * sc]]) { const [x, z] = W2(lx, lz); light(x, 2.0, z, 'torch', 0.8, { wall: 1, pyr: p.id }); }
     if (p.kind === 'relikt') {
@@ -418,5 +423,7 @@ export function makeLayout4(seed = 9101) {
   // Truhen aus dem Paket (Deckel klappt auf); Nebel, Ende
   L.chestKit = 'SG_Truhe'; L.chestLid = 'SG_Truhe_Teil0';
   L.fog = { x: gx, z: gz, r0: 210, r1: 18 };
+  // Treibsand liegt ganz zum Schluss eben: Bauwerke in der Nähe haben den Sand ringsum verändert, sonst verschwände die Falle unter einer Kuppe
+  const eben = L.quick.map(q => heightAt(q.x, q.z)); L.quick.forEach((q, i) => { q.y = eben[i]; });
   return L;
 }

@@ -134,8 +134,8 @@ export function makeLayout2(seed = 4711) {
       S('RF_Hoehle', ...o.toW(0, o.len / 2 - 0.4), o.rot, 1, -0.1);
       for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 3.6, o.len / 2 - 0.4); col.addCircle(x, z, 1.3, 'wall'); }   // Seiten des Höhlenmauls
       const [chx, chz] = o.toW(0, -o.len / 2 + 1.6); chest('c_hoehle', chx, chz, o.rot + Math.PI);
-      S('RF_Eisgrab', ...o.toW(1.2, -o.len / 2 + 0.9), o.rot + 0.3, 0.85, -0.1, 0.8);
-      for (const [lx, lz] of [[-1.55, -3.5], [1.55, 0.5], [-1.5, 3.4], [1.55, -4.3]]) S('RF_Tropfeis', ...o.toW(lx, lz), r() * 6, 0.55 + r() * 0.2, -0.1, 0.45);
+      S('RF_Eisgrab', ...o.toW(1.6, -3.5), o.rot - 0.7, 0.7, -0.1, 0.6);
+      for (const [lx, lz] of [[-1.6, -1.4], [1.55, 0.5], [-1.5, 3.4], [1.5, -6.3]]) S('RF_Tropfeis', ...o.toW(lx, lz), r() * 6, 0.55 + r() * 0.2, -0.1, 0.45);
       for (const [lx, lz] of [[-1.6, -5.8], [1.6, -2.4], [-1.65, 1.2], [1.65, 4.6]]) { const [x, z] = o.toW(lx, lz); S('RF_KristallMittel', x, z, r() * 6, 0.6 + r() * 0.3, -0.05); light(x, 0.9, z, 'crystal', 0.7); }
       for (let lz = -5.5; lz <= 6; lz += 2.9) S('RF_Zapfenreihe', ...o.toW((r() - 0.5) * 1.2, lz), o.rot + Math.PI / 2, 1, 4.35, 0, 'ding', { hang: 1 });
       for (const t of [-3.5, 1.5]) { const [x, z] = o.toW((r() - 0.5) * 1.2, t); L.drops.push({ id: 'zapfen' + L.drops.length, x, z, y: 4.4, s: 0.7 + r() * 0.3 }); }
@@ -209,7 +209,7 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0; i < 40 && L.thin.length < 5; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (lake.r - 2.6), x = lake.x + Math.cos(a) * d, z = lake.z + Math.sin(a) * d, rr = 1.2 + r() * 0.7; if (L.thin.some(t => Math.hypot(t.x - x, t.z - z) < t.r + rr + 1.2)) continue; L.thin.push({ id: 'eis' + L.thin.length, x, z, r: rr, rot: r() * 6 }); }
   // Eisschollen, gefrorenes Schilf am Ufer und ein Eisfischer-Loch
   L.floes = []; for (let i = 0; i < 40 && L.floes.length < 6; i++) { const a = r() * 6.283, d = lake.r - 1.2 - r() * 2; if (L.floes.some(f => Math.hypot(f.x - lake.x - Math.cos(a) * d, f.z - lake.z - Math.sin(a) * d) < 3.6)) continue; L.floes.push({ x: lake.x + Math.cos(a) * d, z: lake.z + Math.sin(a) * d, rot: r() * 6, s: 0.7 + r() * 0.5 }); }
-  for (let i = 0; i < 14; i++) { const a = r() * 6.283, d = lake.r + 0.4 + r() * 1.6; L.small.push({ n: 'RF_Eisschilf', x: lake.x + Math.cos(a) * d, z: lake.z + Math.sin(a) * d, rot: r() * 6, s: 0.8 + r() * 0.5 }); }
+  for (let i = 0; i < 14; i++) { const a = r() * 6.283, d = lake.r + 0.4 + r() * 1.6, o = { n: 'RF_Eisschilf', x: lake.x + Math.cos(a) * d, z: lake.z + Math.sin(a) * d, rot: r() * 6, s: 0.8 + r() * 0.5 }; if (heightAt(o.x, o.z) > lake.y - 0.8) L.small.push(o); }
   for (let i = 0; i < 30; i++) { const a = r() * 6.283, d = lake.r - 2.5 - r() * 3, x = lake.x + Math.cos(a) * d, z = lake.z + Math.sin(a) * d; if (L.thin.some(t => Math.hypot(t.x - x, t.z - z) < t.r + 2.5) || L.floes.some(f => Math.hypot(f.x - x, f.z - z) < 3.2)) continue; S('RF_Eisangel', x, z, r() * 6, 1, 0, 0, 'ding', { y: lake.y + 0.02 }); break; }
   // ---------------------------------------------------------------- Schloss: Bausteine und Kollision
   // Ringmauer aus 14 Stücken (Ecke 0 = Tor im Süden, Ecke 7 = Bergfried im Norden). Mauertürme und Spitztürme abwechselnd auf den Ecken,
@@ -227,7 +227,7 @@ export function makeLayout2(seed = 4711) {
     // Innenseite (Mauer 1,65 m tief): Fackeln, Wappen, Runenräder
     const ix = mx - ox * 0.86, iz = mz - oz * 0.86, yin = yawOut(am) + Math.PI;
     if (i === 4 || i === 9) S('RF_Frostrad', ix, iz, yin, 1, 0, 0, 'ding', Y(1.6));
-    else if (i === 3 || i === 10) { S('RF_Wappen', ix, iz, yin, 1.1, 0, 0, 'ding', Y(2.6)); for (const sd of [-1, 1]) { const tx = ix + Math.cos(yin) * sd * 2.6, tz = iz - Math.sin(yin) * sd * 2.6; S('RF_Frostfackel', tx, tz, yin, 1.2, 0, 0, 'ding', Y(2.0)); light(tx - ox * 0.45, C.h + 2.7, tz - oz * 0.45, 'torch', 0.8, { abs: 1 }); } }
+    else if (i === 3 || i === 10) { S('RF_Wappen', ix, iz, yin, 1.1, 0, 0, 'ding', Y(2.6)); for (const sd of [-1, 1]) { const tx = ix + Math.cos(yin) * sd * 1.9, tz = iz - Math.sin(yin) * sd * 1.9; S('RF_Frostfackel', tx, tz, yin, 1.2, 0, 0, 'ding', Y(2.0)); light(tx - ox * 0.45, C.h + 2.7, tz - oz * 0.45, 'torch', 0.8, { abs: 1 }); } }
     else { S('RF_Frostfackel', ix, iz, yin, 1.2, 0, 0, 'ding', Y(2.0)); light(ix - ox * 0.45, C.h + 2.7, iz - oz * 0.45, 'torch', 0.8, { abs: 1 }); }
   }
   for (let i = 1; i < N; i++) { if (i === 7) continue; const [x, z] = P(i), big = i % 2 === 1; S(big ? 'RF_Mauerturm' : 'RF_Turm', x, z, yawOut(ang(i)), 1, 0, 0, 'ding', Y(-0.1)); col.addCircle(x, z, big ? 2.5 : 1.85, 'wall'); C.towers.push({ x, z, big }); }

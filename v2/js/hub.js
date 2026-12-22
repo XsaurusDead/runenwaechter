@@ -475,7 +475,8 @@ export function buildHub(L, scene) {
   fireplace(0, -RL + 0.6, 0, 1.0, 'h');
   { const mb = new MB(); flatWall(mb, -1.75, -RL + 0.95, 1.75, -RL + 0.95, 2.5, GY - 0.3, 2.4, [0, 0, 1]); flatWall(mb, -1.75, -RL + 0.95, -1.75, -RL + 0.1, 2.5, GY - 0.3, 2.4, [-1, 0, 0]); flatWall(mb, 1.75, -RL + 0.95, 1.75, -RL + 0.1, 2.5, GY - 0.3, 2.4, [1, 0, 0]); add(mb, brick, 'h'); }
   picture('schloss', 3, 1.5, 1.05, 0, 3.35, -RL + 0.99, 0);
-  put('CandleStickTriple_hub', -1.1, 2.56, -RL + 0.75, 0); put('CandleStickTriple_hub', 1.1, 2.56, -RL + 0.75, 0); put('BookGroupSmall_1', 0.3, 2.56, -RL + 0.7, 0.2); put('Chalice', -0.35, 2.56, -RL + 0.75);
+  // Auf dem Sims, vor dem Kaminmantel (dessen Vorderseite liegt bei -RL + 0,95)
+  put('CandleStickTriple_hub', -1.1, 2.56, -RL + 1.09, 0); put('CandleStickTriple_hub', 1.1, 2.56, -RL + 1.09, 0); put('BookGroupSmall_1', 0.3, 2.56, -RL + 1.1, 0.1); put('Chalice', -0.35, 2.56, -RL + 1.09);
   rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.0, 2.7, 0, -8.3, Math.PI / 2, 2);
   sessel(CHAIRS[0][0], CHAIRS[0][1], 2.56, 0x7a2430); sessel(CHAIRS[1][0], CHAIRS[1][1], -2.56, 0x2f5a3a);
   sideTable(-3.1, -9.5); sideTable(3.1, -9.5);
@@ -492,7 +493,8 @@ export function buildHub(L, scene) {
   // ---- Eingang im Süden: Läufer, Pflanzen, Banner
   rug(['#2a3a5a', '#1a2238', '#c9a240', '#5a6a9a'], 2.0, 3.6, 0, 9.2, 0, 5);
   plant(6, -1.78, 10.55, 1.05); plant(6, 1.78, 10.55, 1.05); put('MD_CandelabrumTall', -2.7, 0, 10.2); put('MD_CandelabrumTall', 2.7, 0, 10.2);
-  put('Banner1Cloth', -2.15, 4.1, RL - 0.1, Math.PI, 1.3, 'h', { MI_Banner: 0xb03040 }); put('Banner2Cloth', 2.15, 4.1, RL - 0.1, Math.PI, 1.3, 'h', { MI_Banner: 0x3558b0 });
+  // Banner links und rechts vom Tor: an der runden Wand, über den Regalen
+  for (const s of [-1, 1]) { const a = Math.PI / 2 - s * 0.19, [x, z] = pol(RL - 0.06, a); put(s < 0 ? 'Banner1Cloth' : 'Banner2Cloth', x, 4.2, z, -a - Math.PI / 2, 0.74, 'h', { MI_Banner: s < 0 ? 0xb03040 : 0x3558b0 }); }
   // ---- Leseecken unter der Empore (Nordost und Nordwest)
   for (const [a, col] of [[NOOK[0], 0x2a4a7a], [NOOK[1], 0x6a3a6a]]) {
     const [x, z] = pol(10.0, a); sessel(x, z, -a - Math.PI / 2, col); const [tx, tz] = pol(10.15, a + 0.11); sideTable(tx, tz); const [px, pz] = pol(10.35, a - 0.12); plant(7, px, pz, 0.8);
@@ -506,7 +508,7 @@ export function buildHub(L, scene) {
   // ================================================================ Empore
   // ---- Norden: Sternwarte mit Fernrohr vor dem großen Fenster
   nightWindow(0, GY + 2.05, -RL + 0.08, 0, 2.5, 3.7, 3, { moon: true, frame: false, chunk: 'g' }); put('ArchGothic', 0, GY, -RL + 0.14, 0, V(1.12, 1.2, 1), 'g');
-  signAt('Sternwarte', 1.6, 0, GY + 4.95, -RL + 0.2, 0);
+  signAt('Sternwarte', 1.6, 0, GY + 4.58, -RL + 0.2, 0);   // zwischen Fensterbogen und Mauerkranz (der beginnt bei 9,34 m)
   { // Fernrohr auf Dreibein, auf den Mond gerichtet
     const base = V(0, GY, -10.45), head = base.clone().add(V(0, 1.35, 0)), dir = MOON_DIR.clone();
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; beam(base.clone().add(V(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42)), head, 0.05, 0.05, darkWood, 'g'); }

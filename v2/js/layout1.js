@@ -263,16 +263,19 @@ export function makeLayout1(seed = 1337) {
     L.bossChest = { id: 'c_boss', x: c.x + 3, z: c.z - 3, rot: face(c.x + 3, c.z - 3, c.x, c.z) }; L.col.addCircle(L.bossChest.x, L.bossChest.z, 0.45, 'chest'); }
   // Dungeon-Tor: Felswand mit gotischem Bogen (lokal: Vorderseite +z zeigt zur Kartenmitte)
   const G = L.gate, GS = (n, lx, lz, rot, s, dy, col) => SL(G, n, lx, lz, rot, s, dy, col);
-  for (let i = -4; i <= 4; i++) { if (i === 0) continue; GS(i % 2 ? 'Rock_Big_1' : 'Rock_Big_2', i * 4.6, -2.5 - Math.abs(i) * 0.7 + r() * 1.5, r() * 6, 2.0 + r() * 0.6, -0.8, 4.2); }
-  for (let i = -3; i <= 3; i++) GS(i % 2 ? 'Rock_Big_2' : 'Rock_Big_1', i * 5 + 2, -8 - r() * 2, r() * 6, 2.8, -0.5, 5);
+  // Der Bogen steht frei: die beiden Torfelsen schließen mit der schmalen Seite bündig an, alle anderen (bis 9 m Reichweite) bleiben daneben und dahinter
+  for (let i = -4; i <= 4; i++) { if (i === 0) continue; const a = Math.abs(i), z = -2.5 - a * 0.7 + r() * 1.5, rot = r() * 6, s = 2.0 + r() * 0.6;
+    if (a === 1) GS('Rock_Big_1', i * (2.45 + 2.38 * s), 1.2 - 2.2 * s, i > 0 ? 0 : Math.PI, s, -0.8, 4.2); else GS(i % 2 ? 'Rock_Big_1' : 'Rock_Big_2', Math.sign(i) * [12.4, 16.6, 20.2][a - 2], z - 1.8, rot, s, -0.8, 4.2); }
+  for (let i = -3; i <= 3; i++) { const mitte = Math.abs(i) < 2, z = -8 - r() * 2 - (Math.abs(i) < 3 ? 3.5 : 0), rot = r() * 6; GS(i % 2 ? 'Rock_Big_2' : 'Rock_Big_1', i * 5 + 2, z, mitte ? 0 : rot, 2.8, -0.5, 5); }
   GS('ArchGothic', 0, 0, 0, 1.55, 0); GS('WallArchGothic', 0, -0.9, 0, 1.6, 0.0);
   const gseg = (ax, az, bx, bz, rad, tag) => { const [x0, z0] = G.toW(ax, az), [x1, z1] = G.toW(bx, bz); return L.col.addSeg(x0, z0, x1, z1, rad, tag); };
-  gseg(-2.6, 0, -1.7, 0, 0.5, 'wall'); gseg(1.7, 0, 2.6, 0, 0.5, 'wall');
+  gseg(-4.4, 0, -1.7, 0, 0.5, 'wall'); gseg(1.7, 0, 4.4, 0, 0.5, 'wall');
   L.gateDoorCol = gseg(-1.7, -0.2, 1.7, -0.2, 0.35, 'gate');
   gseg(-2.2, -4.5, 2.2, -4.5, 0.6, 'wall');
   for (let x = -2; x <= 2; x += 2) for (let z = 2; z <= 6; z += 2) GS('FloorSquareLarge', x, z, 0, 1.0, 0.05);
   GS('ColumnRound', -3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
-  GS('FlagWall2', -3.6, 5.0, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 5.0, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen GS('Candles_1', -1.4, 1.2, 0, 1.5, 0.04); GS('Candles_2', 1.5, 1.3, 0, 1.5, 0.04);
+  GS('FlagWall2', -3.6, 5.0, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 5.0, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen
+  GS('Candles_1', -2.2, 1.2, 0, 1.5, 0.04); GS('Candles_2', 2.2, 1.3, 0, 1.5, 0.04);
   L.torches = [[-3.6, 4.6], [3.6, 4.6]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });
   // Turmruine neben dem Tor (drei Stockwerke Bruchstein mit Dach, weithin sichtbar)
   { const sh = towerShell(3, true); L.towerPieces = sh.pieces; L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });
