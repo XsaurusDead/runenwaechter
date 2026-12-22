@@ -21,6 +21,8 @@ export function initAudio() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch (e) { ctx = null; }
 }
+// Im Hintergrund still sein (Umgebungsklänge laufen in Schleife); danach wieder aufwecken, auch wenn der Browser den Ton selbst angehalten hat
+document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend?.(); else ctx?.resume?.(); });
 
 function env(g, t, a, peak, dur) {
   g.gain.setValueAtTime(0.0001, t);

@@ -689,7 +689,18 @@ renderer.setAnimationLoop(() => {
   else if (!TEST.skip || TEST.n++ % TEST.skip === 0) { renderer.info.reset(); if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
 });
 
+// Systemmenü der Brille offen, Brille abgesetzt oder anderer Browser-Tab: allein hält das Spiel von selbst an. Gemerkt statt sofort,
+// weil im Hintergrund oft gar keine Bilder kommen und während einer Schwarzblende kein Menü aufgehen darf.
+let warWeg = false; const istWeg = () => { const s = renderer.xr.getSession(); return document.hidden && !s || !!s && s.visibilityState !== 'visible'; };
+const pruefeWeg = () => { if (istWeg()) warWeg = true; else if (G.state !== 'menu') initAudio(); };
+document.addEventListener('visibilitychange', pruefeWeg);
+function pauseWennWeg() {
+  if (!warWeg || fadeDir !== 0 || warmer.job) return;
+  if (G.state === 'play' && !online() && LP.alive && !G.paused && !menu.open && !settings.open) rig.on.menu();
+  if (!istWeg()) warWeg = false;
+}
 function update(dt) {
+  pauseWennWeg();
   const camQuat = camera.getWorldQuaternion(new THREE.Quaternion()); setView(rig.headPos(), camQuat);
   rig.wand.visible = G.state !== 'menu'; rig.bracer.visible = G.state !== 'menu' && !(G.state === 'hub' && rig.mode === 'desk') && (rig.mode !== 'vr' || bracerK > 0.03);
   if (rig.mode !== 'vr' || !rig.left.active || menu.open || settings.open || G.state === 'menu') leftHeld = false;
@@ -864,6 +875,7 @@ async function enterVR() {
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
     await renderer.xr.setSession(session); tempo.start(session, SET.hz);
+    session.addEventListener('visibilitychange', pruefeWeg);
     session.addEventListener('end', () => { if (G.state !== 'menu') backToMenu(); });
     enterHub('vr');
   } catch (err) { $('vrmsg').textContent = 'VR konnte nicht gestartet werden: ' + (err?.message || err); }

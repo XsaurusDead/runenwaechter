@@ -54,6 +54,11 @@ export function setMusic(id, { restart = false } = {}) {
   if (id) { const p = player(id); if (restart) { if (p.list.length > 1) p.next(true); else { try { p.a.currentTime = 0; } catch (e) { /* noch nicht geladen */ } } } p.a.play().catch(() => {}); }
   if (!timer) timer = setInterval(step, 50);
 }
+// Anderer Browser-Tab oder Brille abgesetzt: Musik hält an und läuft danach an derselben Stelle weiter
+document.addEventListener('visibilitychange', () => {
+  const p = players[current]; if (!unlocked || !p) return;
+  if (!document.hidden) p.a.play().catch(() => {}); else for (const q of Object.values(players)) q.a.pause();
+});
 export const currentMusic = () => wanted;
 // Datei, die gerade läuft (z. B. 'stage1_2'), und ihr Titel
 export const currentTrack = () => { const p = players[current]; return p ? p.list[p.i] : null; };
