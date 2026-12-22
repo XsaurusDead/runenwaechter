@@ -21,6 +21,19 @@ function rest(renderer) {
   let s = 0; for (let i = 1; i <= n; i++) s += z.anzahl[i]; renderer.info.render.triangles += s / 3;
 }
 
+// Fertige Weltnetze schlank machen: Textur-Lage nur mit Textur, Normalen in 4 statt 12 Byte, Eckfarben in 8 statt 12 oder 16; nach dem Hochladen auf die Grafikkarte
+// wird die Kopie im Arbeitsspeicher freigegeben (globalThis.RW_BEHALTEN lässt sie stehen, für Prüfwerkzeuge).
+function schlank(geo, mat) {
+  const T = geo.attributes, N = T.normal, C = T.color, frei = function () { this.array = null; };
+  if (T.uv && mat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile && (mat.isMeshLambertMaterial || mat.isMeshBasicMaterial) && !Object.values(mat).some(v => v?.isTexture)) geo.deleteAttribute('uv');
+  // Bewegungsdaten (rfmove.js) sind je Teil gleich und klein: halbe Genauigkeit genügt
+  for (const k of ['rfA', 'rfB', 'rfC', 'rfD']) { const a = T[k]; if (!(a?.array instanceof Float32Array)) continue; const A = a.array, B = new Uint16Array(A.length); for (let i = 0; i < A.length; i++) B[i] = i > 3 && A[i] === A[i - 4] ? B[i - 4] : THREE.DataUtils.toHalfFloat(A[i]); geo.setAttribute(k, new THREE.Float16BufferAttribute(B, 4)); }
+  if (N?.array instanceof Float32Array && N.itemSize === 3) { const A = N.array, n = N.count, B = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2], k = 127 / (Math.hypot(x, y, z) || 1); B[i * 4] = Math.round(x * k); B[i * 4 + 1] = Math.round(y * k); B[i * 4 + 2] = Math.round(z * k); } geo.setAttribute('normal', new THREE.BufferAttribute(B, 4, true)); }
+  if (C?.array instanceof Float32Array) { const A = C.array, n = C.count, s = C.itemSize; let ok = s === 3 || s === 4; for (let i = 0; ok && i < A.length; i++) if (!(A[i] >= 0 && A[i] <= 1)) ok = false;
+    if (ok) { const B = new Uint16Array(n * 4); for (let i = 0; i < n; i++) { B[i * 4] = A[i * s] * 65535 + 0.5; B[i * 4 + 1] = A[i * s + 1] * 65535 + 0.5; B[i * 4 + 2] = A[i * s + 2] * 65535 + 0.5; B[i * 4 + 3] = s === 4 ? A[i * s + 3] * 65535 + 0.5 : 65535; } geo.setAttribute('color', s === 4 ? new THREE.BufferAttribute(B, 4, true) : new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(B, 4), 3, 0, true)); } }   // drei Werte im Raster von vier: ohne Deckkraft im Shader
+  if (!geo.boundingSphere) geo.computeBoundingSphere(); if (globalThis.RW_BEHALTEN) return; for (const a of Object.values(geo.attributes)) (a.data || a).onUpload(frei); geo.index?.onUpload(frei);
+}
+
 const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
 
 // opts.range: Sichtweite in Metern; opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
@@ -38,7 +51,7 @@ export class Zellwerk {
         if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
     }
     const n = teile.length; mesh.userData.zellen = { n: 1, ab: new Int32Array(n), anzahl: new Int32Array(n), typ: I ? (byte === 4 ? 5125 : 5123) : 0, byte, von, zahl, ganz: I ? I.length : A.length / 3, werk: this };
-    this.netze.push(mesh); this.parent.add(mesh); return mesh;
+    schlank(geo, mat); this.netze.push(mesh); this.parent.add(mesh); return mesh;
   }
   // liste: [{ key, geo }] mit gleichen Attributen (ohne Index), wird zu einem Netz zusammengefasst
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }

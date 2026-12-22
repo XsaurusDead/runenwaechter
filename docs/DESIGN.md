@@ -927,7 +927,22 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   Lichter dürfen im Spiel nicht aus- und eingeblendet werden (sonst übersetzt die Brille alle Shader neu) – Helligkeit 0 genügt.
 - **Weltmatrizen (`v2/js/scenegraph.js`):** Ausgeblendete Zweige der Szene (das ganze Schloss während eines Runs, ferne Tiere) kosten
   keine Rechenzeit mehr; feste Gruppen mit `still()` anlegen. `hinten()` sagt, was deutlich hinter dem Rücken liegt: Gegner ab 14 m und
-  Tiere ab 9 m werden dort weder bewegt noch gezeichnet. Gegner ab 30 m bewegen sich in jedem zweiten Bild.
+  Tiere ab 9 m werden dort weder bewegt noch gezeichnet.
 - **Wegsuche (`v2/js/nav.js`):** In den offenen Ebenen (Layout mit `offen: true`) laufen Gegner um Mauern, Ruinen und Spalten herum
   (Abstandsfeld um jeden Spieler, höchstens rund 0,5 ms je Bild). Schmale Türen stehen in `L.tueren`. In der Mine führt
   `steer()` über die Streckenkreuze, und jede Strecke behält 1,2 m Durchgang. Wer in `sim.move` kaum vorankommt, weicht zur Seite aus.
+- **Zellenweises Zeichnen (`v2/js/cells.js`):** Feste Bausteine liegen je Material in einem einzigen Netz, sortiert nach Zellen. Vor jedem
+  Bild wählt `sichten()` die Zellen im Blickfeld und in Reichweite, nahe zuerst, und zeichnet sie gebündelt (`WEBGL_multi_draw`).
+  `StaticBatch` baut darauf auf: `range` ist die Sichtweite, `cell` die automatische Zellgröße, `frei` nennt Zellen, die ein eigenes Netz
+  behalten, um sie einzeln ein- und auszublenden. Große Flächen (Gelände, Höhlendecke) teilt `kacheln()`, volle Bäume füllt `Scatter` als
+  Instanzen. `ZELLEN.alles = true` zeichnet alles (Vorwärmen, Prüfwerkzeuge). Neue feste Teile also nie einzeln mit `group.add` setzen.
+- **Schlanke Geometrie:** `schlicht()` in `assets.js` erkennt flach schattierte Kits, teilt gleiche Ecken und lässt die Normalen weg
+  (`flatShading`). `schlank()` in `cells.js` speichert Normalen, Eckfarben und Bewegungsdaten kompakt und gibt die Kopie im Arbeitsspeicher
+  nach dem Hochladen frei. Weltnetze haben danach kein `array` mehr; wer es lesen will (Prüfwerkzeuge), setzt vorher
+  `globalThis.RW_BEHALTEN = true`.
+- **Geteilte Materialien:** Gleiche Kit-Materialien gibt es nur einmal. Wer eines umfärben will, nimmt `eigenesMat(mat)`, sonst ändern sich
+  alle Bausteine mit demselben Stoff.
+- **Ferne Figuren:** `takt()` lässt Gegner und Tiere in der Ferne nur jedes zweite oder dritte Bild rechnen, ihre Skelette ruhen dazwischen
+  (`skeleton.rast`). Die Schatten aller Gegner sind ein Aufruf (`updateSchatten` in `view.js`), Schadenszahlen kommen aus einem Schriftbogen.
+- **Bildrate der Brille (`v2/js/tempo.js`):** „auto“ misst ausgefallene Bilder und geht von 90 auf 80 oder 72 Hz, wenn 90 nicht ruhig laufen;
+  in den Einstellungen lässt sich die Rate festlegen.

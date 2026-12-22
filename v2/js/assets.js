@@ -223,10 +223,15 @@ export function addFrost(sh, k = [0.5, 1]) {
   #endif`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFrost; varying vec3 vFrN; varying vec3 vFrP;')
     .replace('#include <emissivemap_fragment>', `if (uFrost > 0.001) {
+    #ifdef FLAT_SHADED
+      vec3 frN = normalize(cross(dFdx(vFrP), dFdy(vFrP)));
+    #else
+      vec3 frN = normalize(vFrN);
+    #endif
     vec3 fc = diffuseColor.rgb; float fl = dot(fc, vec3(0.3, 0.55, 0.15));
     fc = mix(fc, vec3(0.6, 0.74, 0.92) * (0.4 + fl * 1.4), uFrost * ${k[0].toFixed(3)});
     float fn = fract(sin(dot(floor(vFrP.xz * 2.3 + vFrP.y * 0.7), vec2(12.9898, 78.233))) * 43758.5453);
-    float fs = smoothstep(0.32 + fn * 0.22, 0.7 + fn * 0.12, normalize(vFrN).y) * uFrost * ${k[1].toFixed(3)};
+    float fs = smoothstep(0.32 + fn * 0.22, 0.7 + fn * 0.12, frN.y) * uFrost * ${k[1].toFixed(3)};
     diffuseColor.rgb = mix(fc, vec3(0.9, 0.95, 1.0), fs);
   }
   #include <emissivemap_fragment>
@@ -294,11 +299,41 @@ export function lodMaterial(mat, mode, dist, instanced) {
   return m;
 }
 
+// ---------------------------------------------------------------- Flache Bausteine ohne Ballast
+// Raureif, Sonnengrab und die anderen Farb-Kits sind durchweg flach schattiert: Jede Dreiecksecke bringt ihre eigene Normale mit, obwohl der
+// Shader sie aus der Fläche selbst bestimmen kann (flatShading). Ohne Normalen lassen sich gleiche Ecken teilen: ein Drittel weniger Ecken,
+// halb so viele Daten je Ecke. schlicht(geo, mat) liefert diese Fassung (einmal je Baustein berechnet) oder unverändert, was nicht passt.
+const flachMats = new Map();
+function flachMat(mat) { let m = flachMats.get(mat.uuid); if (!m) { m = eigenesMat(mat); m.flatShading = true; m.userData.shared = true; flachMats.set(mat.uuid, m); } return m; }
+function istFlach(geo) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal?.array, I = geo.index?.array, n = I ? I.length : P.length / 3; if (!(N instanceof Float32Array)) return false;
+  for (let t = 0; t < n; t += 3) {
+    const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, c = (I ? I[t + 2] : t + 2) * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) * 0.995; if (l < 1e-9) continue;
+    if (x * N[a] + y * N[a + 1] + z * N[a + 2] < l || x * N[b] + y * N[b + 1] + z * N[b + 2] < l || x * N[c] + y * N[c + 1] + z * N[c + 2] < l) return false;
+  }
+  return true;
+}
+function geteilt(geo) {
+  const G = geo.attributes, P = G.position.array, C = G.color, n = G.position.count, w = C ? 6 : 3, W = new Float32Array(n * w); for (let i = 0; i < n; i++) { const o = i * w; W[o] = P[i * 3] + 0; W[o + 1] = P[i * 3 + 1] + 0; W[o + 2] = P[i * 3 + 2] + 0; if (C) { W[o + 3] = C.getX(i); W[o + 4] = C.getY(i); W[o + 5] = C.getZ(i); } }
+  const U = new Uint32Array(W.buffer); let g = 16; while (g < n * 2) g *= 2; const T = new Int32Array(g).fill(-1), neu = new Uint32Array(n), alt = [];
+  for (let i = 0; i < n; i++) { const o = i * w; let h = 0x9e3779b9; for (let k = 0; k < w; k++) { h = Math.imul(h ^ U[o + k], 0x85ebca6b); h ^= h >>> 15; } h &= g - 1;
+    for (;;) { const j = T[h]; if (j < 0) { T[h] = alt.length; neu[i] = alt.length; alt.push(i); break; } const q = alt[j] * w; let gl = true; for (let k = 0; k < w; k++) if (U[o + k] !== U[q + k]) { gl = false; break; } if (gl) { neu[i] = j; break; } h = (h + 1) & (g - 1); } }
+  const out = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(G)) { if (k === 'normal' || k === 'uv') continue; const s = a.itemSize, A = new a.array.constructor(alt.length * s); for (let i = 0; i < alt.length; i++) for (let e = 0; e < s; e++) A[i * s + e] = a.array[alt[i] * s + e]; out.setAttribute(k, new THREE.BufferAttribute(A, s, a.normalized)); }
+  const I = geo.index?.array, m = I ? I.length : n, J = new (alt.length > 65535 ? Uint32Array : Uint16Array)(m); for (let i = 0; i < m; i++) J[i] = neu[I ? I[i] : i]; out.setIndex(new THREE.BufferAttribute(J, 1));
+  out.boundingBox = geo.boundingBox?.clone() || null; out.userData.shared = true; return out;
+}
+export function schlicht(geo, mat) {
+  if (!geo.userData.shared || !mat.isMeshLambertMaterial || mat.map || mat.normalMap || mat.flatShading) return [geo, mat];
+  const v = geo.attributes.color?.version ?? 0; let f = geo.userData.flach; if (!f || f.v !== v) f = geo.userData.flach = { v, geo: istFlach(geo) ? geteilt(geo) : null };
+  return f.geo ? [f.geo, flachMat(mat)] : [geo, mat];
+}
+
 // ---------------------------------------------------------------- Geometrie zusammenfassen (mit Index)
 function concat(list, withColor, withCenter) {
   let nv = 0, ni = 0;
   for (const { geo } of list) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+  const pos = new Float32Array(nv * 3), nor = list.some(q => q.geo.attributes.normal) ? new Float32Array(nv * 3) : null, uv = list.some(q => q.geo.attributes.uv) ? new Float32Array(nv * 2) : null;
   const col = withColor ? new Float32Array(nv * 3).fill(1) : null, cen = withCenter ? new Float32Array(nv * 3) : null;
   const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Float32Array(nv * 4), rfB: new Float32Array(nv * 4), rfC: new Float32Array(nv * 4), rfD: new Float32Array(nv * 4) } : null;
   const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3();
@@ -332,8 +367,8 @@ function concat(list, withColor, withCenter) {
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (nor) out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   if (cen) out.setAttribute('center', new THREE.BufferAttribute(cen, 3));
   if (mv) for (const [k, a] of Object.entries(mv)) out.setAttribute(k, new THREE.BufferAttribute(a, k === 'rfPiv' ? 3 : 4));
@@ -355,6 +390,7 @@ export class StaticBatch {
     for (const p of e.parts) this.addGeo(p.geo, p.mat, matrix, chunk);
   }
   addGeo(geo, mat, matrix, chunk = '') {
+    [geo, mat] = schlicht(geo, mat);
     const frei = this.opts.frei?.test(chunk), g = this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}`; }
     const key = (frei ? chunk : '') + '|' + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
@@ -389,7 +425,7 @@ export class Scatter {
       const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); continue; }
       const n = l.length / 5, mats = new Float32Array(n * 16), kugel = new Float32Array(n * 2), B = e.box, h = (B.min.y + B.max.y) / 2, r = Math.hypot(Math.max(-B.min.x, B.max.x), (B.max.y - B.min.y) / 2, Math.max(-B.min.z, B.max.z));
       for (let i = 0; i < n; i++) { const o = i * 5, sc = l[o + 4]; m.compose(p.set(l[o], l[o + 1], l[o + 2]), q.setFromAxisAngle(up, l[o + 3]), s.setScalar(sc)).toArray(mats, i * 16); kugel[i * 2] = h * sc; kugel[i * 2 + 1] = r * sc + 0.5; }
-      werk.art(e.parts.map(part => [part.geo, lodMaterial(part.mat, 'cut', this.dist, true)]), mats, kugel);
+      werk.art(e.parts.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, 'cut', this.dist, true)]; }), mats, kugel);
     }
     this.map.clear(); return [];
   }

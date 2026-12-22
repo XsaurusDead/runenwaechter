@@ -6,9 +6,9 @@ import { musicVolume, trackInfo, skipTrack } from './music.js';
 import { sfxVolume, ambientVolume, sfx } from './audio.js';
 
 const KEY = 'runenwaechter2.einstellungen';
-// rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich)
+// rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich), hz: Bildrate der Brille (0 = auto)
 import { VOX, saveVoice, setMic, listMics } from './voice.js';
-export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, maus: 1, invY: false, post: (() => { try { return /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) ? 'aus' : 'voll'; } catch (e) { return 'voll'; } })(), ton: 'film',   /* auf der Brille selbst (2D-Ansicht vor VR) ohne Nachbearbeitung */ hell: 1, sonne: true, blitz: true };
+export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, hz: 0, maus: 1, invY: false, post: (() => { try { return /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) ? 'aus' : 'voll'; } catch (e) { return 'voll'; } })(), ton: 'film',   /* auf der Brille selbst (2D-Ansicht vor VR) ohne Nachbearbeitung */ hell: 1, sonne: true, blitz: true };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
 
@@ -64,9 +64,9 @@ export function makeSettings(ctx) {
       choice(ui, y0, 'Qualität', 'Gras und Details · ab der nächsten Ebene', [['hoch', 'hoch'], ['mittel', 'mittel'], ['niedrig', 'niedrig']], ctx.quality(), (q) => { ctx.setQuality(q); sfx('click'); });
       choice(ui, y0 + 96, 'Schärfe am Bildrand', '„schnell“ = flüssiger (nur in VR)', [[0, 'voll'], [0.5, 'mittel'], [1, 'schnell']], SET.rand, (v) => set('rand', v));
       choice(ui, y0 + 192, 'Auflösung in VR', 'gilt beim nächsten Start in VR', [[0.8, '80 %'], [1, '100 %'], [1.2, '120 %']], SET.aufl, (v) => set('aufl', v));
-      choice(ui, y0 + 288, 'Bildrate anzeigen', 'zeigt hier, wie flüssig das Spiel läuft', [[true, 'an'], [false, 'aus']], SET.fps, (v) => set('fps', v), { w: 120 });
-      if (SET.fps) { const st = ctx.stats(); ui.text(`${st.fps} Bilder/s   ·   ${st.calls} Zeichenaufrufe   ·   ${Math.round(st.tris / 1000)} Tsd. Dreiecke`, W / 2, y0 + 404, { size: 27, bold: true, align: 'center', color: st.fps >= 70 ? '#9aff9a' : st.fps >= 55 ? '#ffe2a0' : '#ff9a7a' });
-        ui.text('Ruckelt es? Erst „Schärfe am Bildrand: schnell“, dann Qualität „mittel“.', W / 2, y0 + 442, { size: 21, align: 'center', color: '#a89cb8' }); }
+      const hz = ctx.hz(), st = ctx.stats();
+      choice(ui, y0 + 288, 'Bildrate in VR', 'auto: 72 Hz, wenn 90 Hz nicht ruhig laufen', [[0, 'auto'], [72, '72 Hz'], [90, '90 Hz']], SET.hz, (v) => set('hz', v));
+      choice(ui, y0 + 384, 'Bildrate anzeigen', SET.fps ? `${st.fps} Bilder/s${hz ? ` von ${Math.round(hz)}` : ''}  ·  ${st.calls} Zeichenaufrufe  ·  ${Math.round(st.tris / 1000)} Tsd. Dreiecke` : 'Ruckelt es? Erst „Bildrand: schnell“, dann Qualität „mittel“', [[true, 'an'], [false, 'aus']], SET.fps, (v) => set('fps', v), { w: 120 });
     } else if (S.tab === 3) {   // Bildeffekte: im Browser echte Nachbearbeitung, in VR leichte Varianten (siehe post.js)
       const vr = ctx.vr();
       choice(ui, y0, 'Nachbearbeitung', vr ? 'nur im Browser – in VR zu teuer, dort wirken Farbstil und MSAA' : 'Leuchten, Linsenreflexe, Farbgebung, Kantenglättung', [['aus', 'aus'], ['leicht', 'leicht'], ['voll', 'voll']], SET.post, (v) => set('post', v), { w: 130 });

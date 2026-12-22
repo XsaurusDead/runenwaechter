@@ -24,6 +24,7 @@ import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlo
 import { initAudio, sfx, setAmbient } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
+import { makeTempo } from './tempo.js';
 import { makeHoloMap } from './holomap.js';
 import { makePost, TONE } from './post.js';
 import { FOLIAGE, FROST } from './assets.js';
@@ -68,7 +69,8 @@ if (!(quality in QUALITY)) quality = 'hoch';
 let Q = QUALITY[quality];
 // Schärfe am Bildrand wirkt sofort, die Auflösung beim nächsten Start in VR (beides im Einstellungsmenü)
 const post = makePost(renderer, scene, camera);
-const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SET.ton] ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * SET.hell; globalThis.RW_FLASH = SET.blitz ? 1 : 0.35; renderer.xr.setFoveation(SET.rand); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
+const tempo = makeTempo();   // Bildrate der Brille (auto: 72 Hz, wenn 90 nicht ruhig laufen)
+const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SET.ton] ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * SET.hell; globalThis.RW_FLASH = SET.blitz ? 1 : 0.35; renderer.xr.setFoveation(SET.rand); tempo.setze(SET.hz); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
 applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Im Speicher liegt immer nur die Welt, in der gerade gespielt wird: Sie wird beim Betreten gebaut
 // (jeder Run würfelt eine neue Karte) und beim Verlassen wieder freigegeben.
@@ -364,7 +366,7 @@ const STATS = { fps: 0, calls: 0, tris: 0, n: 0, t: 0 };
 const settings = makeSettings({
   quality: () => quality,
   setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
-  apply: applySettings, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
+  apply: applySettings, hz: () => tempo.hz, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
   voices: () => { const v = voiceInfo(); return { mics: v.mics, mikro: v.mikro, pegel: v.pegel, mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
   onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } },
 });
@@ -643,7 +645,7 @@ const clock = new THREE.Clock();
 let time = 0, birdT = 4;
 let lockHint = false;   // Browser: Hinweis „Klicken, um mit der Maus zu steuern“
 renderer.setAnimationLoop(() => {
-  const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt;
+  const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt; tempo.bild(raw, !warmer.job && fadeDir === 0 && (G.state === 'play' || G.state === 'hub'));
   STATS.n++; STATS.t += raw; if (STATS.t >= 0.5) { STATS.fps = Math.round(STATS.n / STATS.t); STATS.n = 0; STATS.t = 0; STATS.calls = renderer.info.render.calls; STATS.tris = renderer.info.render.triangles; }
   update(dt);
   if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
@@ -826,7 +828,7 @@ async function enterVR() {
   initAudio();
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
-    await renderer.xr.setSession(session);
+    await renderer.xr.setSession(session); tempo.start(session, SET.hz);
     session.addEventListener('end', () => { if (G.state !== 'menu') backToMenu(); });
     enterHub('vr');
   } catch (err) { $('vrmsg').textContent = 'VR konnte nicht gestartet werden: ' + (err?.message || err); }
