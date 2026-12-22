@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const MH = { boden: null, relief: null, get an() { return kitHD('MH').an; }, get leicht() { return kitHD('MH').leicht; } };
 export const hatMH = (name) => hatHD('MH', name);
 // Umschaltgrenzen in Metern: feste Dinge, Pflanzen und Kleinkram, Bäume, Gras
-export const GRENZEN = () => MH.leicht ? { fest: [8, 22, 60], klein: [6, 14], baum: 10, gras: 18, feld: 14, weit: [1e4, 1e4, 75] } : { fest: [18, 46], klein: [12, 28], baum: 20, gras: 28, feld: 18 };   // weit: ferne Bäume, nur die dritte Stufe zählt
+export const GRENZEN = () => MH.leicht ? { fest: [8, 22, 60], klein: [6, 14], baum: 10, gras: 18, feld: 14, weit: [1e4, 1e4, 75] } : { fest: [18, 46, 90], klein: [12, 28], baum: 20, gras: 28, feld: 18, weit: [1e4, 1e4, 110] };   // weit: ferne Bäume, nur die dritte Stufe zählt
 
 // Trankinhalt: Farbton gehört ins Material (der Manatrank färbt es um), die Ecken behalten nur hell und dunkel
 function inhalt(p) {
@@ -114,9 +114,10 @@ export function wiesenboden(sh) {
 
 // ---- Wolken: ein Netz, Licht und Schatten der Haufen stecken in den Ecken (der Himmel ist unbeleuchtet)
 export function wolken(liste, sonne) {
-  const L = liste.map(({ x, y, z, s, rot, art }) => ({ g: lib['MH_Wolke_' + (art % 4 + 1)].parts[0].geo, m: lage(x, y, z, rot, s) })); let n = 0, ni = 0; for (const { g } of L) { n += g.attributes.position.count; ni += g.index.count; }
+  const netz = (g) => g.userData.fern?.[0] || g.index.array;
+  const L = liste.map(({ x, y, z, s, rot, art }) => ({ g: lib['MH_Wolke_' + (art % 4 + 1)].parts[0].geo, m: lage(x, y, z, rot, s) })); let n = 0, ni = 0; for (const { g } of L) { n += g.attributes.position.count; ni += netz(g).length; }
   const P = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint32Array(ni), v = V(), q = V(), so = sonne.clone().normalize(); let o = 0, k = 0;
-  for (const { g, m } of L) { const p = werte(g.attributes.position), N = werte(g.attributes.normal), ns = g.attributes.normal.itemSize, F = g.attributes.color ? werte(g.attributes.color) : null, fs = g.attributes.color?.itemSize, c = g.attributes.position.count, J = g.index.array;
+  for (const { g, m } of L) { const p = werte(g.attributes.position), N = werte(g.attributes.normal), ns = g.attributes.normal.itemSize, F = g.attributes.color ? werte(g.attributes.color) : null, fs = g.attributes.color?.itemSize, c = g.attributes.position.count, J = netz(g);
     for (let i = 0; i < c; i++) { v.fromArray(p, i * 3).applyMatrix4(m).toArray(P, (o + i) * 3); q.fromArray(N, i * ns).transformDirection(m); const ao = F ? F[i * fs] : 1, l = 0.5 + 0.5 * q.dot(so), h = 0.5 + 0.5 * q.y, w = (0.66 + 0.24 * l + 0.14 * h) * (0.6 + 0.4 * ao); C[(o + i) * 3] = Math.min(1, w * 1.01); C[(o + i) * 3 + 1] = Math.min(1, w); C[(o + i) * 3 + 2] = Math.min(1, w * 0.985 + 0.02); }
     for (let i = 0; i < J.length; i++) I[k++] = J[i] + o; o += c; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));

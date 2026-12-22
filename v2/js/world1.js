@@ -263,8 +263,10 @@ export function buildWorld1(source, scene, Q = 1) {
         float rim = smoothstep(0.32, 0.46, max(abs(vU.x - 0.5), 0.0)); c += vec3(0.85, 0.95, 1.0) * rim * 0.5;
         gl_FragColor = vec4(c * open, arch * open * 0.92); }` }));
   { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
+  // Kleine Einzelteile (jedes ein eigener Zeichenaufruf) nur in der Nähe zeigen
+  const nah = [], nurNah = (o, weit) => { nah.push([o, weit * weit]); return o; };
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6, L.fire.z); group.add(fireLight);
-  if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); }
+  if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); feuer.traverse(o => { if (o.isMesh && o.userData.mov) nurNah(o, 60); }); }
   else { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
   // Flammen über der Glut: die Kerzenflammen des Kits in groß (sie flackern im Vertex-Shader), außen orange, innen gelb
   if (hatMH('Lagerfeuer')) { const F = (lib.MH_Candles_1?.parts || []).filter(p => p.mov && /Flamme/.test(p.mat.name)), [aussen, innen] = FEUER ||= [['Feuer_aussen', 0xff5a10], ['Feuer_innen', 0xffa030]].map(([name, color]) => moveMaterial(new THREE.MeshBasicMaterial({ name, color, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }))), y0 = H(L.fire.x, L.fire.z) + 0.1;
@@ -290,8 +292,8 @@ export function buildWorld1(source, scene, Q = 1) {
   const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
     const slab = hatMH('Trittplatte') ? instantiate('MH_Trittplatte') : new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab); if (hatMH('Trittplatte')) g.add(instantiate('MH_Trittplatte_Rahmen'));
-    const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); if (HD) { rune.position.y = 0.108; slab.add(rune); } else { rune.position.y = 0.105; g.add(rune); } group.add(g);
-    const slit = hatMH('Pfeilschlitz') ? instantiate('MH_Pfeilschlitz') : new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
+    const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); if (HD) { rune.position.y = 0.108; slab.add(rune); } else { rune.position.y = 0.105; g.add(rune); } group.add(nurNah(g, 60));
+    const slit = hatMH('Pfeilschlitz') ? instantiate('MH_Pfeilschlitz') : new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(nurNah(slit, 40));
     return { g, slab, t: -1 }; });
   // Aufhängung eines Wespennests: ein Ast seines Baums seitlich vom Stamm, unter dem das Nest frei hängt (das Seil endet 1 m über der Mitte)
   const ast = (n) => {
@@ -305,7 +307,7 @@ export function buildWorld1(source, scene, Q = 1) {
   };
   const nestMat = new THREE.MeshLambertMaterial({ vertexColors: true }), nests = (L.nests || []).map((n) => { const geo = new THREE.SphereGeometry(0.34, 10, 10).scale(1, 1.45, 1), P = geo.attributes.position, col = [];
       for (let i = 0; i < P.count; i++) { const k = 0.5 + 0.5 * Math.sin(P.getY(i) * 26); col.push(0.42 + 0.28 * k, 0.3 + 0.2 * k, 0.12 + 0.06 * k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const g = new THREE.Group(), a = ast(n), hd = hatMH('Wespennest'), y0 = a ? a[1] - 1 : H(n.x, n.z) + n.y; g.position.set(a ? a[0] : n.x, y0, a ? a[2] : n.z); if (hd) { g.add(instantiate('MH_Wespennest')); group.add(g); return { g, y0, n, st: 0, v: 0 }; } const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
+      const g = new THREE.Group(), a = ast(n), hd = hatMH('Wespennest'), y0 = a ? a[1] - 1 : H(n.x, n.z) + n.y; g.position.set(a ? a[0] : n.x, y0, a ? a[2] : n.z); nurNah(g, 70); if (hd) { g.add(instantiate('MH_Wespennest')); group.add(g); return { g, y0, n, st: 0, v: 0 }; } const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
       const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), lam(0x3a2a18)); rope.position.y = 0.75; g.add(rope); group.add(g); return { g, y0, n, st: 0, v: 0 }; });
   const bogMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -2,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -334,6 +336,7 @@ export function buildWorld1(source, scene, Q = 1) {
       bogMat.uniforms.t.value = t;
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
       for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
+      for (const [o, w] of nah) { const p = o.parent === group ? o.position : L.fire; o.visible = (p.x - camPos.x) ** 2 + (p.z - camPos.z) ** 2 < w; }
       sky.position.copy(camPos).setY(0);
       for (let i = 0; i < birds.length; i++) { const o = birds[i], a = t * o.sp + o.ph, fl = Math.sin(t * 7 + o.ph * 9) * 0.7;
         bB.makeRotationY(-a).multiply(bS).setPosition(o.cx + Math.cos(a) * o.rad, o.hgt + Math.sin(a * 3) * 1.5, o.cz + Math.sin(a) * o.rad);
