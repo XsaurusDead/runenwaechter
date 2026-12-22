@@ -32,8 +32,9 @@ export function registerRune(id, gltf) {
   library.set(id,effects);
 }
 // Vorlagen aller geladenen Effekte (Stoffe und Formen sind dieselben, die später gespielt werden)
-export function* runeSamples(){
-  for(const e of library.values())for(const {group} of e.values())yield group;
+// ohne: Effekte, die hier niemand auslösen kann (Gegner anderer Ebenen)
+export function* runeSamples(ohne=new Set()){
+  for(const [id,e] of library)if(!ohne.has(id))for(const {group} of e.values())yield group;
   // Schutzzauber um den eigenen Kopf tragen eine durchsichtige Fassung
   for(const id of ['frostschild','steinhaut','nachtschleier']){
     const src=library.get(id)?.get('area');if(!src)continue;
@@ -41,6 +42,7 @@ export function* runeSamples(){
     yield ownSamples.get(id);
   }
 }
+export function* runeGroups(ids){for(const id of ids)for(const {group} of library.get(id)?.values()||[])yield group}
 const ownSamples=new Map();
 const sheer=root=>root.traverse(o=>{
   if(!o.isMesh)return;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
 import { sichten } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
-import { loadKit, loadCreature, instantiate } from './assets.js';
+import { grafikFrei, werteWeg, loadKit, loadCreature, instantiate } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
 import { mountHerzblatt, remoteBook } from './herzblatt.js';
 import { Rig } from './rig.js';
@@ -33,6 +33,7 @@ import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voic
 import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
 import { warmRuneFX } from './rune-bridge.js';
+import { runeGroups } from './rune-player.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -82,7 +83,7 @@ const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
   const cur = WORLDS[id]; if (cur && (seed == null || cur.seed === seed)) return cur;
   dropWorlds();
-  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
+  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); werteWeg(); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
@@ -94,7 +95,7 @@ for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
-const hub = buildHub(hubLayout, scene); hub.group.visible = false;
+const hub = buildHub(hubLayout, scene); werteWeg(); hub.group.visible = false;
 const fx = new Particles(scene, 2200), texts = new FloatingTexts(scene), beams = new Beams(scene);
 // zwei weitere Partikelgrößen für die Zauber: weiche Schwaden (Feuer, Nebel, Staub) und feine Funken (Schnee, Tropfen)
 fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; fx.fine = new Particles(scene, 1600, 0.065);
@@ -427,12 +428,15 @@ rig.on.key = (code, key) => {
 
 // ================================================================ Welten, Ausrüstung, Schloss
 const warmer = new Warmer(renderer, scene, camera); let loadTok = 0;
+// Gegnereffekte der anderen Ebenen (die eigenen Zauber gehören nie dazu)
+const fremdeFx = (id) => { const s = new Set(); for (const l of LEVELS) if (l.id !== id) for (const f of LEVEL_MODS[l.id].fx || []) s.add(f); for (const f of LEVEL_MODS[id]?.fx || []) s.delete(f); return s; };
 function setWorld(name) {
   const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name);
   hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
   if (name === 'hub') { dropWorlds(); loadTok++; }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
+  grafikFrei(scene, runeGroups(fremdeFx(name)));
 }
 // Magier, Kostüm, Stab, Anhänger und Startzauber aus dem Profil anwenden
 function applyEquip() {
@@ -803,7 +807,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
-  await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ready: G.view.runeFX.ready });
+  await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };

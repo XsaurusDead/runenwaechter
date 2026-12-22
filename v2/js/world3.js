@@ -578,6 +578,7 @@ export function buildWorld3(L, scene, Q = 1) {
   }
 
   if (flat.size) werk.ausTeilen([...flat].map(([key, b]) => ({ key, geo: flatGeo(b) })), S.flat);
+  flat.clear();   // die Sammellisten (60 MB) hingen sonst bis zum nächsten Weltbau im Speicher
   werk.fertig(); batch.build(group);
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke

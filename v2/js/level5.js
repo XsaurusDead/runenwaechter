@@ -8,7 +8,8 @@ import { loadFauna, addFauna } from './fauna.js';
 import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, updateFire, rebirth, PHOENIX, registerBossFx } from './feuerkampf.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { preloadRunes } from './rune-player.js';
-import { azgorRegister, loadAzgor } from './azgoroth.js';
+import { AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
+export const fx = AZGOR_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const BOSS = 'Azgoroth, der Lavadrache';

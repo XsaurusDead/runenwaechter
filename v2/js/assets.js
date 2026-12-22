@@ -350,7 +350,8 @@ export function schlicht(geo, mat) {
 
 // ---------------------------------------------------------------- Geometrie zusammenfassen (mit Index)
 // Merkmal als einfaches Fließkommafeld. Die Kits liegen gepackt vor, umgerechnet wird einmal je Baustein
-const WERTE = new WeakMap(), fassung = (a) => a.isInterleavedBufferAttribute ? a.data.version : a.version;
+let WERTE = new WeakMap();
+const fassung = (a) => a.isInterleavedBufferAttribute ? a.data.version : a.version;
 export function werte(a) {
   if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array) return a.array;
   let w = WERTE.get(a); if (w && w.v === fassung(a)) return w.f;
@@ -358,6 +359,8 @@ export function werte(a) {
   for (let i = 0; i < n; i++) for (let e = 0; e < s; e++) f[i * s + e] = Math.max(-1e30, A[i * st + of + e] * k);
   WERTE.set(a, { v: fassung(a), f }); return f;
 }
+// Nach dem Weltbau: die entpackten Kopien wieder freigeben (einige MB je Ebene)
+export const werteWeg = () => { WERTE = new WeakMap(); };
 // Liegen alle Farben zwischen 0 und 1? Dann genügen 16 Bit je Kanal
 const FARBEN = new WeakMap();
 function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { const f = werte(a); let ok = true; for (let i = 0; i < f.length; i++) if (!(f[i] >= 0 && f[i] <= 1)) { ok = false; break; } FARBEN.set(a, w = { v: fassung(a), ok }); } return w.ok; }
@@ -492,6 +495,18 @@ export function disposeGroup(group) {
     }
   });
   group.removeFromParent();
+}
+
+// Weltwechsel: Bausteine und Figuren, die in der Szene nicht vorkommen, von der Grafikkarte nehmen (Dorf und Pflanzen vom Grasland lagen sonst mit
+// 180 MB noch im Höllenschlund bereit). gruppen: weitere Vorlagen (Effekte). Im Arbeitsspeicher bleiben sie; wird etwas wieder gebraucht, lädt three es von selbst neu hoch.
+export function grafikFrei(scene, gruppen = []) {
+  const da = new Set(), merke = (m, f) => { for (const k in m) if (m[k]?.isTexture) f(m[k]); };
+  scene.traverse(o => { if (o.geometry) da.add(o.geometry); for (const m of [].concat(o.material || [])) if (m) { merke(m, t => da.add(t)); for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) da.add(m.uniforms[k].value); } });
+  const weg = new Set(), nimm = (geo, m) => { if (geo && !da.has(geo)) weg.add(geo); if (m) merke(m, t => { if (!da.has(t)) weg.add(t); }); };
+  for (const e of Object.values(lib)) for (const p of e.parts) { nimm(p.geo, p.mat); nimm(null, p.still); }
+  for (const s of [...Object.values(creatures), ...Object.values(animated)]) s.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) nimm(o.geometry, m); });
+  for (const g of gruppen) g.traverse(o => { if (o.isMesh) nimm(o.geometry, o.material); });
+  for (const x of weg) x.dispose();
 }
 
 // Material eines Kits nach Namen (z. B. 'MI_WoodTrim' für eigene Geometrie mit den Texturen des Dorf-Pakets)

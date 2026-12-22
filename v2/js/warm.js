@@ -18,13 +18,13 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 export class Warmer {
   constructor(renderer, scene, camera) { this.r = renderer; this.scene = scene; this.camera = camera; this.job = null; }
-  // skip: Gruppen der Szene, die nicht zu sehen sein werden (Schloss oder Ebene); keys: Gegnerarten; more: weitere Objekte (Beute)
-  async run({ skip = [], keys = [], more = [], runes = true, ready = null } = {}) {
+  // skip: Gruppen der Szene, die nicht zu sehen sein werden (Schloss oder Ebene); keys: Gegnerarten; more: weitere Objekte (Beute); ohne: Effekte, die hier nicht vorkommen
+  async run({ skip = [], keys = [], more = [], runes = true, ohne = new Set(), ready = null } = {}) {
     if (ready) await Promise.race([ready, wait(6000)]);
     const extra = new THREE.Group(); extra.name = 'vorwaermen';
     for (const k of keys) { const s = enemySample(k); if (s) extra.add(s); }
     for (const o of more) extra.add(o);
-    if (runes) for (const g of runeSamples()) extra.add(g);
+    if (runes) for (const g of runeSamples(ohne)) extra.add(g);
     this.scene.add(extra);
     try {
       // 1. Shader im Hintergrund übersetzen lassen (die Brille zeigt so lange weiter flüssig das schwarze Bild)

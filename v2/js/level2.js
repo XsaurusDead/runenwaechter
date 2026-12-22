@@ -15,7 +15,8 @@ const NZ_FIX = ['Tunnel', 'Ruine', 'See', 'Spalte', 'Gipfel', 'Hof', 'Portalboge
 import { sfx } from './audio.js';
 import { preloadRunes } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
-import { FROST_LOOKS, loadFrost } from './raureif.js';
+import { FROST_FX_IDS, FROST_LOOKS, loadFrost } from './raureif.js';
+export const fx = FROST_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout2 } from './layout2.js';
 import { buildWorld2 } from './world2.js';
 

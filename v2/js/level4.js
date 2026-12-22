@@ -14,7 +14,8 @@ const SZ = ['Zwischenwand', 'Oasensee', 'Deckenzapfen', 'Wurzelhang', 'Sternenhi
 import { sfx } from './audio.js';
 import { preloadRunes } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
-import { DESERT_LOOKS, loadDesert } from './sonnengrab.js';
+import { DESERT_FX_IDS, DESERT_LOOKS, loadDesert } from './sonnengrab.js';
+export const fx = DESERT_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout4 } from './layout4.js';
 import { buildWorld4 } from './world4.js';
 
