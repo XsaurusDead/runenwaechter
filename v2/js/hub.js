@@ -700,7 +700,8 @@ export function buildHub(L, scene) {
     const P = (g, x, y, z) => { g.translate(x, y, z); g.scale(K, K, K); parts.push(g); };
     P(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0, 0.29, 0); P(new THREE.ConeGeometry(0.15, 0.11, 4).rotateY(Math.PI / 4), 0, 0.15, 0); P(new THREE.BoxGeometry(0.21, 0.025, 0.21), 0, -0.175, 0); P(new THREE.BoxGeometry(0.2, 0.018, 0.2), 0, 0.09, 0);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) P(new THREE.BoxGeometry(0.016, 0.27, 0.016), a * 0.092, -0.04, b * 0.092);
-    for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); if (hat('Laterne')) { lege(late, 'Laterne', m, 'h'); for (const l of lichter('Laterne')) { const q = V(...l).applyMatrix4(m); glanz.push(q.x, q.y, q.z); } continue; } for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 1.069, z, true); } }   // Wachsstumpf steht auf der Bodenplatte
+    for (let i = 0; i < 16; i++) { if (i === 12) continue;   // hinge genau vor dem Gemälde über dem Kamin
+      const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02), m = mtx(x, GY - 0.95, z, -i / 16 * Math.PI * 2); if (hat('Laterne')) { lege(late, 'Laterne', m, 'h'); for (const l of lichter('Laterne')) { const q = V(...l).applyMatrix4(m); glanz.push(q.x, q.y, q.z); } continue; } for (const g of parts) late.addGeo(g, iron, m, 'h'); candle(x, GY - 1.069, z, true); } }   // Wachsstumpf steht auf der Bodenplatte
   // ---- Schwebender Lichterkranz über dem Globus und wandernde Irrlichter
   const crown = new THREE.Group(); crown.position.y = 7.3; group.add(crown);
   if (hat('Lichterkranz')) { crown.add(gruppe('Lichterkranz')); const pts = lichter('Lichterkranz').flat(), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); crown.add(new THREE.Points(pg, new THREE.PointsMaterial({ map: GLOW, color: 0xffd890, size: 0.8, opacity: 0.8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
@@ -880,7 +881,7 @@ export function buildHub(L, scene) {
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); }
-      rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos);
+      rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos, verdeckt);
       if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
       if (zeigen(figure.root, FIG[0], FIG[1], camPos)) figure.update(dt); if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) doll.update(dt);
       if (zeigen(merchant.root, merchant.root.position.x, merchant.root.position.z, camPos)) merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);

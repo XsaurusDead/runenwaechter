@@ -277,3 +277,11 @@ Neues Wasser samt 20 Modellen rund ums Ufer (Vorsatz `WA_`), vom Projektinhaber 
 - `v2/assets/wasser.glb` und `wasser_mobil.glb` (Quest), dazu `wasser_fern.bin` und `wasser_mobil_fern.bin`: Seerosen, Lotus, Kois, Fischschwarm, Enten, Libellen, Ufersteine, Rohrkolben, Treibholz, Steg mit Laterne, Ruderboot.
 - `v2/assets/wasser/wellen.jpg` (32 Bilder Wellenneigung und Lichtnetz), `grund.jpg` (Kiesgrund), `eis.jpg` (Risse, Blasen, Reif).
 - Fehlt eine Datei, zeichnet die Welt ihr früheres Wasser bzw. Eis.
+
+## Zauberbilder (Schloss)
+
+Zehn bewegte Gemälde mit echter Tiefe, vom Projektinhaber bereitgestellt.
+
+- `v2/assets/zauberbilder.glb` und `zauberbilder_mobil.glb` (Quest). Jedes Bild ist ein Netz und ein Zeichenaufruf samt Rahmen und enthält eine Dreiecksliste für nah und eine für fern (ab 13 m, Quest ab 6,5 m).
+- `v2/js/zauberbilder.js` lädt und bewegt sie. Bilder, die vom Standort aus hinter einer Mauer liegen, werden nicht gezeichnet (`verdeckt()` in `hub.js`).
+- Fehlt die Datei, hängen die früheren Gemälde an der Wand.

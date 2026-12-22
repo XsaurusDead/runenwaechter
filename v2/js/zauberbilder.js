@@ -17,7 +17,7 @@ export async function ladeZauberbilder(leicht, einzeln = null) {
   if (ZB.an) return;
   try {
     for (const u of einzeln ? einzeln.map(n => 'probe/' + n + '.glb') : ['assets/zauberbilder' + (leicht ? '_mobil' : '') + '.glb']) (await lader.loadAsync(u)).scene.traverse(o => { if (o.isMesh && o.userData.teile) ZB.szenen[o.name.replace('ZB_', '')] = { geo: o.geometry, ...o.userData }; });
-    ZB.pinsel = pinselstrich(); ZB.an = true;
+    ZB.pinsel = pinselstrich(); ZB.an = true; ZB.weit = leicht ? 6.5 : 13;   // ab hier genügt die schlichte Fassung
   } catch (e) { console.warn('Zauberbilder fehlen, die alten Gemälde bleiben hängen', e); }
 }
 
@@ -43,7 +43,7 @@ void main() {
   vec3 p = position * 4.0, n = normal; int k = int(_zbt.x + 0.5) * 3, art = int(_zbt.y + 0.5); float a = _zbt.z / 255.0, b = _zbt.w / 255.0; vL = 1.0; vArt = _zbt.y; vZier = b; vF = vec4(_zbf.rgb * _zbf.rgb, _zbf.a);
   if (art == 1) vL = 1.0 + b * (0.5 * sin(uT * (7.0 + a * 5.0) + a * 40.0) * sin(uT * 3.1 + a * 17.0) + 0.25 * sin(uT * 17.0 + a * 90.0));
   else if (art == 3) { float w = sin(uT * 4.2 - a * 9.0 + b * 30.0), u = a * a * 0.6 + a * 0.4; p.z += w * 0.030 * u; p.y += cos(uT * 3.1 - a * 7.0 + b * 30.0) * 0.012 * u; n.x -= cos(uT * 4.2 - a * 9.0 + b * 30.0) * 0.6 * u; }
-  else if (art == 4) { float f = fract(uT * 0.085 + a), hoch = b * 1.2; p = p * (0.35 + 1.5 * f) * smoothstep(0.0, 0.1, f) * smoothstep(1.0, 0.72, f) + vec3(sin(uT * 0.7 + a * 20.0) * 0.05 * f + 0.22 * f * f * hoch, f * hoch, cos(uT * 0.5 + a * 31.0) * 0.04 * f); vF.rgb *= 1.0 + 0.25 * f; }
+  else if (art == 4) { float f = fract(uT * 0.085 + a), hoch = b * 1.2; p = p * (0.35 + 1.5 * f) * smoothstep(0.0, 0.1, f) * smoothstep(1.0, 0.72, f) + vec3(sin(uT * 0.7 + a * 20.0) * 0.05 * f + 0.22 * f * f * hoch, f * hoch, cos(uT * 0.5 + a * 31.0) * 0.04 * f); vF.rgb *= 1.0 + 0.25 * f; vL = f; }
   else if (art == 5) { float f = fract(uT * (0.22 + 0.2 * h11(a)) + a * 7.0), w = h11(a * 3.7) * 6.283, v = 0.10 + 0.16 * h11(a * 9.1); p = p * (1.0 - f) * smoothstep(0.0, 0.05, f) + vec3(cos(w) * v * f, b * (2.4 * f - 2.2 * f * f), sin(w) * v * f); vL = 1.2 - 0.5 * f; }
   else if (art == 6) { float z = sin(uT * 0.21 + a * 51.0) + 0.4 * sin(uT * 0.13 + a * 23.0); vL = 0.10 + 0.95 * smoothstep(-0.25, 0.05, z) * (0.9 + 0.1 * sin(uT * 9.0 + a * 70.0)); }
   else if (art == 7) { float w = sin(uT * 1.1 + a * 6.0 + p.x * 2.5) * 0.7 + sin(uT * 2.7 + a * 11.0) * 0.3; p.x += w * b * 0.05; p.z += sin(uT * 0.9 + a * 9.0) * b * 0.03; p.y += sin(uT * 5.0 + p.x * 90.0 + p.z * 70.0) * b * 0.0045; }
@@ -71,6 +71,7 @@ void main() {
   int art = int(vArt + 0.5); bool welt = art < 10 || art == 13 || art > 14; vec2 kante = abs(vK.xy) / max(vK.z, 1e-5);
   if (welt && (kante.x > uBild.x || kante.y > uBild.y)) discard;
   vec3 c = vF.rgb, e = normalize((uZurueck * vec4(cameraPosition, 1.0)).xyz - vP), n = normalize(vN); vec3 b = texture2D(uPinsel, vU * (welt ? 2.6 : 5.0)).rgb;
+  if (art == 4 && dot(n, e) < 0.12 + 0.55 * vL * vL + 0.7 * (b.r - 0.40)) discard;   // Rauch franst in Pinselstrichen aus
   if (welt) {
     if (art == 13) {
       vec2 u = vP.xy / max(0.2, 1.6 - vP.z * 0.2); c *= 0.86 + 0.28 * b.r;
@@ -86,7 +87,10 @@ void main() {
         if (glanz > 0.9) { c = mix(c * 0.25, c * 1.5 + vec3(0.25, 0.12, 0.02), smoothstep(0.3, 0.72, w)); gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
           return; }
-        n = normalize(n + vec3(w1 - 0.5, 0.0, w2 - 0.5) * 0.55); c = mix(c, uHimmel * 1.5, 0.22 + 0.4 * pow(1.0 - max(0.0, dot(n, e)), 3.0)); c += uLicht * smoothstep(0.66, 0.82, w) * 0.5;
+        if (vZier > 0.5) {   // stiller See: flache Querwellen, der Himmel spiegelt sich, feine Lichtstriche
+          vec2 s1 = vec2(vP.x * 6.0 + sin(vP.z * 21.0) * 0.5, vP.z * 46.0); w1 = vn(s1 + vec2(uT * 0.22, uT * 0.55)); w2 = vn(s1 * vec2(2.4, 2.1) + vec2(-uT * 0.4, uT * 0.9)); w = w1 * 0.6 + w2 * 0.4;
+          float fr = pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0); c = mix(c, uHimmel * 1.05, 0.12 + 0.38 * fr) * (0.80 + 0.40 * w); c += uLicht * smoothstep(0.70, 0.90, w) * (0.10 + 0.30 * dot(vF.rgb, vec3(0.4))); n = normalize(n + vec3(w1 - 0.5, 0.0, w2 - 0.5) * 0.18); }
+        else { n = normalize(n + vec3(w1 - 0.5, 0.0, w2 - 0.5) * 0.45); c = mix(c, uHimmel * 1.4, 0.20 + 0.35 * pow(1.0 - max(0.0, dot(n, e)), 3.0)); c += uLicht * smoothstep(0.66, 0.86, w) * 0.28; }
       }
       if (art > 14) {   // Mauerwerk, Schindeln, Bretter: Fugen und Töne aus der Lage, auch auf der leichten Fassung
         vec2 u = art == 17 ? vec2(vP.y * 9.0, (vP.x + vP.z * 0.7) * 70.0) : art == 16 ? vec2((vP.x + vP.z * 0.3) * 62.0, vP.y * 58.0) : vec2((abs(n.x) > 0.75 ? vP.z : vP.x + vP.z * 0.25) * 27.0, vP.y * 50.0);
@@ -122,7 +126,7 @@ void main() {
 }`;
 
 // ---- Teile stellen: Bewegungsliste -> o[0..6] = x y z rx ry rz s (gleiche Rechnung wie stellung() in kern.py)
-const o = new Float64Array(7), hilf = new THREE.Vector3(), eul = new THREE.Euler(), mat = new THREE.Matrix4(), rf = new THREE.Vector3();
+const o = new Float64Array(7), hilf = new THREE.Vector3(), eul = new THREE.Euler(), mat = new THREE.Matrix4();
 function stellung(liste, t) {
   o.fill(0); o[6] = 1;
   for (let i = 0; i < liste.length; i++) { const e = liste[i];
@@ -178,13 +182,14 @@ export function zauberbilder(group) {
       const geo = new THREE.BufferGeometry(); geo.setIndex(sz.geo.index); for (const k in sz.geo.attributes) geo.setAttribute(k, sz.geo.attributes[k]); geo.setDrawRange(0, sz.nah); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), Math.hypot(sz.w / 2 + 0.2, sz.h / 2 + 0.25)); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-sz.w / 2 - 0.15, -sz.h / 2 - 0.15, -0.03), new THREE.Vector3(sz.w / 2 + 0.15, sz.h / 2 + 0.15, 0.12));
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ fog: false, uniforms: U, vertexShader: VERT, fragmentShader: FRAG })); m.name = 'Zauberbild ' + name; m.position.set(x, y, z); m.rotation.y = ry; m.scale.set(w / sz.w, h / sz.h, 1); m.raycast = () => {}; group.add(m); m.updateWorldMatrix(true, false); U.uZurueck.value.copy(m.matrixWorld).invert(); m.matrixAutoUpdate = false;
       const idx = {}; sz.teile.forEach((e, i) => { idx[e.n] = i; }); const M = sz.teile.map(() => new THREE.Matrix4()), art = idx.Kopf != null && idx.LidL != null ? bildnis(sz, idx) : idx.Lid != null ? schlaefer(sz, idx) : null;
-      L.push({ name, m, U, sz, M, n, art, takt: (nr++ * 7.3) % 40, fern: false, zuletzt: 0, stern: idx.Stern0 != null }); return true;
+      L.push({ name, m, U, sz, M, n, art, takt: (nr++ * 7.3) % 40, fern: false, zuletzt: 0, gesehen: 4, stern: idx.Stern0 != null, kasten: new THREE.Box3().setFromObject(m) }); const b = L[L.length - 1]; b.kasten = Float32Array.of(...b.kasten.min.toArray(), ...b.kasten.max.toArray()); m.onBeforeRender = () => { b.gesehen = 4; }; return true;
     },
-    update(dt, t, auge, blick = null) {
+    // verdeckt(x, y, z, Kasten): Sichtprüfung des Schlosses (hub.js); sie sagt, ob ein Bild im Nebenraum hinter einer Wand hängt
+    update(dt, t, auge, verdeckt = null) {
       for (let i = 0; i < L.length; i++) { const b = L[i], m = b.m; hilf.copy(auge).applyMatrix4(b.U.uZurueck.value); const weit = hilf.length();
-        const fern = weit > 14; if (fern !== b.fern) { b.fern = fern; const g = m.geometry; fern ? g.setDrawRange(b.sz.nah, Infinity) : g.setDrawRange(0, b.sz.nah); }
-        if (hilf.z < 0.02) { m.visible = false; continue; } m.visible = true; b.zuletzt += dt; if (weit > 9 && b.zuletzt < 0.05) continue; const d = Math.min(0.1, b.zuletzt); b.zuletzt = 0;
-        if (blick && blick.dot(rf.copy(m.position).sub(auge)) < -1.2) continue;   // hinter dem Rücken steht die Zeit still
+        const fern = weit > ZB.weit + (b.fern ? -0.5 : 0.5); if (fern !== b.fern) { b.fern = fern; const g = m.geometry; fern ? g.setDrawRange(b.sz.nah, Infinity) : g.setDrawRange(0, b.sz.nah); }
+        m.visible = hilf.z >= 0.02 && !(verdeckt && verdeckt(auge.x, auge.y, auge.z, b.kasten)); if (!m.visible) continue; b.zuletzt += dt; if (weit > 9 && b.zuletzt < 0.05) continue; const d = Math.min(0.1, b.zuletzt); b.zuletzt = 0;
+        if (b.gesehen <= 0) continue; b.gesehen--;   // zuletzt nicht gezeichnet (hinter dem Rücken): dort steht die Zeit still
         this.stelle(b, d, t, hilf); }
     },
     stelle(b, dt, t, auge) {
