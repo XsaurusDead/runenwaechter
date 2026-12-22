@@ -2,7 +2,7 @@
 // (Ruhmeshalle mit Trophäenwand, Bestiarium, Sternwarte, Lesebalkon), östlich der Zauberladen mit Skin-Ecke, westlich das eigene Zimmer.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { lib, StaticBatch, instantiate } from './assets.js';
+import { lib, StaticBatch, instantiate, buendeln } from './assets.js';
 import { Colliders } from './collide.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -656,6 +656,7 @@ export function buildHub(L, scene) {
     const cg = new THREE.OctahedronGeometry(0.16), cm = new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false }); const pts = [];
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); c.scale.y = 1.5; crown.add(c); pts.push(Math.cos(a) * 3.1, -0.28, Math.sin(a) * 3.1); }
     for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * 2.2, 0.15, Math.sin(a) * 2.2); c.scale.setScalar(0.7); crown.add(c); pts.push(Math.cos(a) * 2.2, 0.15, Math.sin(a) * 2.2); for (const s of [0, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 4), bronze); const a2 = (i + 0.5 + (s ? 0.5 : -0.5)) / 6 * Math.PI * 2; m.position.set((Math.cos(a) * 2.2 + Math.cos(a2) * 3.1) / 2, 0, (Math.sin(a) * 2.2 + Math.sin(a2) * 3.1) / 2); m.lookAt(Math.cos(a2) * 3.1, 0, Math.sin(a2) * 3.1); m.rotateX(Math.PI / 2); crown.add(m); } }
+    buendeln(crown);   // 40 Einzelteile, die sich nur gemeinsam drehen: ein Netz je Stoff
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); crown.add(new THREE.Points(pg, new THREE.PointsMaterial({ map: GLOW, color: 0xffd890, size: 1.1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
   const WISPS = 16, wispPos = new Float32Array(WISPS * 3), wispCol = new Float32Array(WISPS * 3), wisps = [];
   for (let i = 0; i < WISPS; i++) { wisps.push({ r: 2.5 + r() * 5.5, y: 3.2 + r() * 6.5, a: r() * 6.28, sp: (0.04 + r() * 0.07) * (r() < 0.5 ? 1 : -1), ph: r() * 6.28, bob: 0.3 + r() * 0.6 }); const c = new THREE.Color(r() < 0.7 ? 0xffd890 : 0x9ad8ff); wispCol.set([c.r, c.g, c.b], i * 3); }

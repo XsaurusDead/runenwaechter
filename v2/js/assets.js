@@ -183,7 +183,7 @@ export function spawnCreature(key) {
 export const animated = {};
 export async function loadAnimated(key, url) {
   const gltf = await loader.loadAsync(url);
-  gltf.scene.traverse(o => { if (o.isMesh) { o.material = toLambert(o.material, o.geometry); o.frustumCulled = false; } });
+  gltf.scene.traverse(o => { if (o.isMesh) { o.material = toLambert(o.material, o.geometry); o.frustumCulled = !o.isSkinnedMesh; } });
   const clips = {}; for (const c of gltf.animations) clips[c.name] = c;
   animated[key] = { scene: gltf.scene, clips };
 }
@@ -191,6 +191,14 @@ export function spawnAnimated(key) {
   const src = animated[key]; if (!src) return null;
   const root = src.scene.clone(true), mixer = new THREE.AnimationMixer(root), actions = {};
   for (const [n, c] of Object.entries(src.clips)) actions[n] = mixer.clipAction(c);
+  // Bis ein Clip läuft, steht statt der vielen Einzelteile ein zusammengefasstes Netz da (Eissperre: 13 Aufrufe -> 1)
+  const teile = [...root.children], je = new Map(); let gelenk = false; root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(); root.traverse(o => { if (o.isSkinnedMesh) gelenk = true; else if (o.isMesh && o.visible) { if (!je.has(o.material)) je.set(o.material, []); je.get(o.material).push({ geo: o.geometry, matrix: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) }); } });
+  if (!gelenk && teile.length) {
+    const ruhe = [...je].map(([mat, l]) => new THREE.Mesh(concat(l, mat, false), mat)), zeig = (ganz) => { for (const m of ruhe) m.visible = ganz; for (const o of teile) o.visible = !ganz; };
+    for (const m of ruhe) root.add(m); zeig(true);
+    for (const a of Object.values(actions)) { const play = a.play, stop = a.stop; a.play = function () { zeig(false); return play.call(this); }; a.stop = function () { zeig(true); return stop.call(this); }; }
+  }
   return { root, mixer, actions };
 }
 
@@ -365,10 +373,11 @@ export const werteWeg = () => { WERTE = new WeakMap(); };
 const FARBEN = new WeakMap();
 function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { const f = werte(a); let ok = true; for (let i = 0; i < f.length; i++) if (!(f[i] >= 0 && f[i] <= 1)) { ok = false; break; } FARBEN.set(a, w = { v: fassung(a), ok }); } return w.ok; }
 
-// list: [{ geo, matrix, teil }]. Schreibt gleich in die schlanke Form (siehe schlank() in cells.js); teil.box wächst um jeden Baustein mit
+// list: [{ geo, matrix, teil, farbe, ohneFarbe }] – farbe: Faktor auf die Eckfarben, ohneFarbe: Eckfarben des Bausteins nicht benutzen. Schreibt gleich in die schlanke Form (siehe schlank() in cells.js); teil.box wächst um jeden Baustein mit
+const WEISS = [1, 1, 1];
 function concat(list, mat, withCenter) {
   let nv = 0, ni = 0, hatN = false, hatU = false, okC = true; const withColor = !!mat.vertexColors;
-  for (const { geo } of list) { const G = geo.attributes; nv += G.position.count; ni += geo.index ? geo.index.count : G.position.count; if (G.normal) hatN = true; if (G.uv) hatU = true; if (withColor && G.color && okC) okC = farbeOk(G.color); }
+  for (const { geo, ohneFarbe } of list) { const G = geo.attributes; nv += G.position.count; ni += geo.index ? geo.index.count : G.position.count; if (G.normal) hatN = true; if (G.uv) hatU = true; if (withColor && G.color && !ohneFarbe && okC) okC = farbeOk(G.color); }
   const pos = new Float32Array(nv * 3), nor = hatN ? new Int8Array(nv * 4) : null, uv = hatU && !ohneTextur(mat) ? new Float32Array(nv * 2) : null, cs = okC ? 4 : 3;
   const col = !withColor ? null : okC ? new Uint16Array(nv * 4) : new Float32Array(nv * 3), cen = withCenter ? new Float32Array(nv * 3) : null;
   const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Uint16Array(nv * 4), rfB: new Uint16Array(nv * 4), rfC: new Uint16Array(nv * 4), rfD: new Uint16Array(nv * 4) } : null;
@@ -376,8 +385,8 @@ function concat(list, mat, withCenter) {
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3(), alle = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   let vo = 0, io = 0;
-  for (const { geo, matrix, teil } of list) {
-    const G = geo.attributes, c = G.position.count, P = werte(G.position), ps = G.position.itemSize, N = nor && G.normal ? werte(G.normal) : null, ns = G.normal?.itemSize, U = uv && G.uv ? werte(G.uv) : null, us = G.uv?.itemSize, C = col && G.color ? werte(G.color) : null, fs = G.color?.itemSize, e = matrix.elements;
+  for (const { geo, matrix, teil, farbe, ohneFarbe } of list) {
+    const G = geo.attributes, c = G.position.count, P = werte(G.position), ps = G.position.itemSize, N = nor && G.normal ? werte(G.normal) : null, ns = G.normal?.itemSize, U = uv && G.uv ? werte(G.uv) : null, us = G.uv?.itemSize, C = col && G.color && !ohneFarbe ? werte(G.color) : null, fs = G.color?.itemSize, e = matrix.elements;
     if (mv) {
       // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen. Die Werte sind je Teil gleich: nur bei einem Wechsel neu rechnen
       matrix.decompose(mp, mq, ms); const sc = Math.max(ms.x, ms.y, ms.z), V = werte(G.rfPiv), F = ['rfA', 'rfB', 'rfC', 'rfD'].map(k => werte(G[k])), Z = [mv.rfA, mv.rfB, mv.rfC, mv.rfD];
@@ -392,7 +401,7 @@ function concat(list, mat, withCenter) {
       for (let i = 0, p = 0, o = vo * 3; i < c; i++, p += ps, o += 3) { const X = P[p], Y = P[p + 1], Z = P[p + 2], x = a * X + f * Y + l * Z + r, y = b * X + g * Y + m * Z + s, z = d * X + h * Y + n * Z + w; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
     if (N) { const q = nm.getNormalMatrix(matrix).elements; for (let i = 0, p = 0, o = vo * 4; i < c; i++, p += ns, o += 4) { const X = N[p], Y = N[p + 1], Z = N[p + 2], x = q[0] * X + q[3] * Y + q[6] * Z, y = q[1] * X + q[4] * Y + q[7] * Z, z = q[2] * X + q[5] * Y + q[8] * Z, k = 127 / (Math.sqrt(x * x + y * y + z * z) || 1); nor[o] = Math.round(x * k); nor[o + 1] = Math.round(y * k); nor[o + 2] = Math.round(z * k); } }
     if (U) for (let i = 0, p = 0, o = vo * 2; i < c; i++, p += us, o += 2) { uv[o] = U[p]; uv[o + 1] = U[p + 1]; }
-    if (col) { const w = okC ? 65535 : 1, r = okC ? 0.5 : 0; if (!C) col.fill(w, vo * cs, (vo + c) * cs); else for (let i = 0, p = 0, o = vo * cs; i < c; i++, p += fs, o += cs) { col[o] = C[p] * w + r; col[o + 1] = C[p + 1] * w + r; col[o + 2] = C[p + 2] * w + r; if (cs === 4) col[o + 3] = 65535; } }
+    if (col) { const w = okC ? 65535 : 1, r = okC ? 0.5 : 0; const [fr, fg, fb] = farbe || WEISS; if (!C && !farbe) col.fill(w, vo * cs, (vo + c) * cs); else if (!C) { const R = fr * w + r, S = fg * w + r, T = fb * w + r; for (let i = 0, o = vo * cs; i < c; i++, o += cs) { col[o] = R; col[o + 1] = S; col[o + 2] = T; if (cs === 4) col[o + 3] = 65535; } } else for (let i = 0, p = 0, o = vo * cs; i < c; i++, p += fs, o += cs) { col[o] = C[p] * fr * w + r; col[o + 1] = C[p + 1] * fg * w + r; col[o + 2] = C[p + 2] * fb * w + r; if (cs === 4) col[o + 3] = 65535; } }
     if (cen) { for (let i = 0, o = vo * 3; i < c; i++, o += 3) { cen[o] = e[12]; cen[o + 1] = e[13]; cen[o + 2] = e[14]; } x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); }
     if (c) for (const B of [alle, teil?.box]) if (B) { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.min(B[2], z0); B[3] = Math.max(B[3], x1); B[4] = Math.max(B[4], y1); B[5] = Math.max(B[5], z1); }
     if (geo.index) { const I = geo.index.array; for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo; io += I.length; }
@@ -416,6 +425,14 @@ function concat(list, mat, withCenter) {
 // opts.cell: Zellen zusätzlich automatisch nach Lage in Felder dieser Größe teilen,
 // opts.frei: Zellen (Regex), die eigene Netze behalten sollen (build gibt sie als { key, group } zurück).
 const MITTE = new THREE.Vector3();
+// Schlichte Stoffe, die sich nur in der Farbe unterscheiden (Banner, Beschläge, einfarbige Möbel), teilen sich beim Zusammenfassen einen Stoff mit
+// weißer Grundfarbe; die Farbe wandert in die Ecken. Wer eigene Shader, Leuchten oder userData hat, bleibt für sich (die Welt ändert ihn vielleicht).
+const FAMILIEN = new Map(), FAMKEY = ['side', 'flatShading', 'transparent', 'opacity', 'alphaTest', 'alphaToCoverage', 'depthWrite', 'depthTest', 'blending', 'fog', 'visible', 'wireframe', 'toneMapped', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'forceSinglePass', 'reflectivity', 'normalMapType'];
+function familie(m) {
+  if (!m.isMeshLambertMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || Object.keys(m.userData).some(k => k !== 'shared') || m.emissive.getHex() || m.emissiveMap || Math.max(m.color.r, m.color.g, m.color.b) > 1) return null;
+  let k = FAMKEY.map(q => m[q]).join() + m.normalScale.toArray(); for (const q in m) if (m[q]?.isTexture) k += q + m[q].uuid; return k;
+}
+
 export class StaticBatch {
   constructor(opts = {}) { this.buckets = new Map(); this.opts = opts; }
   add(name, matrix, chunk = '') {
@@ -435,6 +452,16 @@ export class StaticBatch {
     const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
     const mats = (mat) => lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat;
     parent.add(werk.parent);
+    if (!lod && !this.opts.frost) {
+      const F = new Map(); for (const [key, b] of this.buckets) { const k = b.frei === null && familie(b.mat); if (k) { if (!F.has(k)) F.set(k, []); F.get(k).push([key, b]); } }
+      for (const [k, l] of F) {
+        if (l.length < 2) continue;
+        let m = FAMILIEN.get(k); if (!m) { m = l[0][1].mat.clone(); m.color.set(0xffffff); m.vertexColors = true; m.userData = { shared: true }; FAMILIEN.set(k, m); }
+        const neu = { mat: m, frei: null, zellen: new Map() };
+        for (const [key, b] of l) { const c = b.mat.color, farbe = c.r === 1 && c.g === 1 && c.b === 1 ? null : [c.r, c.g, c.b], roh = !b.mat.vertexColors; for (const [ck, L] of b.zellen) { let z = neu.zellen.get(ck); if (!z) neu.zellen.set(ck, z = []); for (const q of L) { q.farbe = farbe; q.ohneFarbe = roh; z.push(q); } } this.buckets.delete(key); }
+        this.buckets.set('|' + m.uuid, neu);
+      }
+    }
     for (const { mat, frei, zellen } of this.buckets.values()) {
       const list = [], teile = []; let start = 0;
       for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
@@ -446,6 +473,12 @@ export class StaticBatch {
     this.buckets.clear(); if (werk.netze.length) werk.fertig(); else { werk.weg(); werk.parent.removeFromParent(); }
     return [...eigene.values()];
   }
+}
+
+// Einfache Netze einer bewegten Gruppe je Stoff zusammenfassen (die Teile bewegen sich nur gemeinsam mit ihr)
+export function buendeln(gruppe) {
+  const je = new Map(); for (const o of [...gruppe.children]) if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.children.length && o.visible) { o.updateMatrix(); if (!je.has(o.material)) je.set(o.material, []); je.get(o.material).push(o); }
+  for (const [mat, l] of je) { if (l.length < 2) continue; const m = new THREE.Mesh(concat(l.map(o => ({ geo: o.geometry, matrix: o.matrix })), mat, false), mat); m.name = l[0].name; for (const o of l) gruppe.remove(o); for (const g of new Set(l.map(o => o.geometry))) if (!g.userData.shared) g.dispose(); gruppe.add(m); }
 }
 
 // Gleiche Bausteine als Instanzen (volle Bäume) bis zu dist Metern: Der Shader blendet jede Instanz dort hart aus (Wechsel auf eine
