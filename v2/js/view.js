@@ -472,7 +472,7 @@ export class View {
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
       else if (v.st === 2 || v.st === 3) {
         // look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
-        if (v.lastSt !== 2) { v.lastSt = 2; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2); v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
+        if (v.lastSt !== 2 || (L.ausklang && L.attacks && v.atk !== v.atkClip)) { v.lastSt = 2; v.atkClip = v.atk; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2); v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
         else if (v.st === 3 && !v.swung) { v.swung = true; if (L.windClip && !L.attacks) this.play(v, L.attack, 0.08, true, 1.2); }
       }
       else {
