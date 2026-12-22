@@ -38,8 +38,8 @@ const LOOK = {
   orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei'], bar: 0, bossBar: 4.3, hitPause: 2.5, ausklang: true, tempo: { Attack: 1.37 }, dis0: 2.7, aufprall: 2.2, tick: felsInHand },
   deer: { s: 0.34, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 1.6 },
   stag: { s: 0.44, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 2.0 },
-  fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.7 },
-  frog: { s: 0.09, idle: 'Idle', walk: 'Walk', run: 'Jump', attack: 'Attack', death: 'Death', bar: 0.4 },
+  fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.45, runSpeed: 1.35 },
+  frog: { s: 0.09, idle: 'Idle', walk: 'Walk', run: 'Jump', attack: 'Attack', death: 'Death', bar: 0.25 },
 };
 const DMG_COLORS = ['#ffe9c0', '#ffb060', '#9fd0ff', '#c8f6ff', '#9aff7a', '#d09aff'];
 const PROJ_LOOK = { glut: [0xff7a20, 0.5, 2], eis: [0xa8ecff, 0.4, 1], feuerball: [0xff7a20, 1.0, 4], funke: [0xffa040, 0.5, 2], lanze: [0x8fe4ff, 0.6, 2], schatten: [0xa060e0, 0.6, 2], arkan: [0xd09aff, 0.45, 1], gift: [0x9aff3a, 0.9, 2], fels: [0x8a7a6a, 0, 0],
