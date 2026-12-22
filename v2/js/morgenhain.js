@@ -5,7 +5,7 @@
 //   Dreieckslisten auf denselben Ecken mit (morgenhain_fern.bin, siehe tools/assets/stufen.mjs). StaticBatch wechselt je Zelle, Scatter je Pflanze.
 import * as THREE from 'three';
 import { lib, StaticBatch, werte } from './assets.js';
-import { kitHD, hatHD, ladeHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
 export { lage, schwarm } from './hd.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -43,6 +43,8 @@ function laibung() {
 }
 export async function ladeMorgenhain(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'morgenhain', 'MH', leicht) || MH.boden) return;
+  // Quest: Bausteine, denen die leichte Fassung Gesicht oder Bemalung genommen hatte (Schädel, Töpfe, Trittplatte, Marktstände, Falter)
+  if (leicht) await zusatzHD(loadKit, 'morgenhain_mobil_plus', 'MH').catch(e => console.warn('Zusatz fehlt:', e));
   hakenlaternen(); laibung();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }

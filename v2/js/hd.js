@@ -29,6 +29,15 @@ export async function ladeHD(loadKit, datei, pfx, leicht) {
   k.geladen = true; k.leicht = leicht; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', u, e)); return true;
 }
 
+// Zusatzkit ohne Bilder (tools/assets/kit_schonend.mjs): seine Bausteine ersetzen die gleichnamigen des Hauptkits und bekommen dessen Stoffe
+export async function zusatzHD(loadKit, datei, pfx) {
+  if (!kitHD(pfx).geladen) return; const eigen = (n) => n.startsWith(pfx + '_'), vor = new Set(Object.values(lib)), stoff = new Map(), key = (p) => (p.still || p.mat).name + '|' + !!p.mov;
+  for (const [n, e] of Object.entries(lib)) if (eigen(n)) for (const p of e.parts) if (!stoff.has(key(p))) stoff.set(key(p), p);
+  await loadKit('assets/' + datei + '.glb');
+  for (const [n, e] of Object.entries(lib)) if (eigen(n) && !vor.has(e)) for (const p of e.parts) { const q = stoff.get(key(p)); if (q) { p.mat = q.mat; if (p.still) p.still = q.still; } }
+  await fernstufen('assets/' + datei + '_fern.bin').catch(e => console.warn('Fernstufen fehlen:', datei, e));
+}
+
 // Alle Teile einer Fernfassung mit demselben Stoff als ein Netz
 const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true; return g; };
 function stufen(e, mittel, fern) {

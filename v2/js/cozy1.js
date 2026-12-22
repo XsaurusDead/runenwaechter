@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { lib } from './assets.js';
 import { GLOW } from './fx.js';
-import { hatMH, waescheleinen, kuerbisfeld, schwarm } from './morgenhain.js';
+import { MH, hatMH, waescheleinen, kuerbisfeld, schwarm } from './morgenhain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -211,7 +211,7 @@ export function buildCozy1(L, prep, ctx) {
     group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffa850, size: 1.9, map: GLOW, transparent: true, opacity: Math.min(0.75, C.win * 0.45), blending: THREE.AdditiveBlending, depthWrite: false })));
   }
   // Schmetterlinge am Tag: ein Vorrat, der sich die Blumen in der Nähe des Spielers sucht (ein Zeichenaufruf)
-  let falter = null, falterHD = null; const FN = 22, fl = [], FARBEN = [0xfff6e0, 0xffe066, 0xffa040, 0x9ccaff, 0xf6b0d8, 0xffffff];
+  let falter = null, falterHD = null; const FN = MH.leicht ? 14 : 22, fl = [], FARBEN = [0xfff6e0, 0xffe066, 0xffa040, 0x9ccaff, 0xf6b0d8, 0xffffff];
   if (C.falter && L.flowers.length && hatMH('Falter')) { falterHD = schwarm('MH_Falter', FN, { farben: FARBEN }); group.add(falterHD.gruppe); for (let i = 0; i < FN; i++) fl.push({ home: null, ph: i * 1.7, sp: 0.7 + (i % 5) * 0.12 }); }
   else if (C.falter && L.flowers.length) {
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0, 0, -0.06, 0.11, 0.0, 0.07, 0, 0, -0.06, 0.11, 0.0, 0.07, 0.09, 0, -0.05], 3)); wing.computeVertexNormals();

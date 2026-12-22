@@ -4,7 +4,11 @@
 //   mondschloss_mobil_plus.glb aus mondschloss.glb: Barrel:900:0.006 Flatterbuch:900:0.02 Bilderrahmen_Ecke:260:0.006 CoinPile:2600:0.008
 //     Haendler_Kopf:4600:0.004 "BookStack_[12]:900:0.005" "BookGroupSmall_[123]:800:0.005" Mug:700:0.004 Schilderkette:260:0.003
 //   mondschloss_extra.glb aus dem Einzelmodell MO_Himmelsglobus.glb: Himmelsglobus:9000:0.006
+// Paket „Morgenhain“ (PFX=MH FARBE=0.03, danach glb_pack.mjs und stufen.mjs morgenhain_mobil_plus_fern.bin):
+//   morgenhain_mobil_plus.glb aus morgenhain.glb: Skull:900:0.005 Pot2:480:0.008 Pot1Broken:520:0.008 Pot2Broken:460:0.008 Pot3Broken:500:0.008
+//     Trittplatte:800:0.004 StallEmpty:1300:0.012 StallCartEmpty:1900:0.012 Falter:420:0.01
 import fs from 'fs'; import { lies, netzteil, vereinfache } from './glb_lesen.mjs';
+const PFX = process.env.PFX || 'MO', FARBE = +(process.env.FARBE || 0);   // Vorsatz der Bausteine; Gewicht der Eckfarben
 const [src, ziel, ...AUFTRAG] = process.argv.slice(2), G = lies(src), { J, les } = G, views = [], acc = [], out = [], nodes = [], meshes = [], oben = []; let len = 0;
 const setz = (A, c, a, idx) => {
   const u = Buffer.from(A.buffer, A.byteOffset, A.byteLength), pad = (4 - u.length % 4) % 4; if (!idx && c * A.BYTES_PER_ELEMENT % 4) throw new Error('Schrittweite');
@@ -17,13 +21,13 @@ const dreiecke = (i) => { const q = J.nodes[i]; return (q.mesh !== undefined ? J
 for (const auftrag of AUFTRAG) {
   const [re, zahl, fehler] = auftrag.split(':');
   for (const top of J.scenes[0].nodes) {
-    if (!new RegExp('^MO_(' + re + ')$').test(J.nodes[top].name)) continue; const vor = dreiecke(top), anteil = Math.min(1, +zahl / vor); let nach = 0;
+    if (!new RegExp('^' + PFX + '_(' + re + ')$').test(J.nodes[top].name)) continue; const vor = dreiecke(top), anteil = Math.min(1, +zahl / vor); let nach = 0;
     const geh = (i) => {
       const q = { ...J.nodes[i] }, id = nodes.length; nodes.push(q);
       if (q.mesh !== undefined) {
         const m = J.meshes[q.mesh], prims = [];
         for (const p of m.primitives) {
-          const T = netzteil(G, p), K = vereinfache(T, T.I.length / 3 * anteil, +fehler, 0.015, 0.03); if (!K.length) continue; nach += K.length / 3;
+          const T = netzteil(G, p), K = vereinfache(T, T.I.length / 3 * anteil, +fehler, 0.015, 0.03, FARBE); if (!K.length) continue; nach += K.length / 3;
           const neu = new Map(), D = new Uint16Array(K.length); K.forEach((v, e) => { if (!neu.has(v)) neu.set(v, neu.size); D[e] = neu.get(v); }); const att = {};
           for (const [name, ai] of Object.entries(p.attributes)) { const { A, c, a } = les(ai), B = new A.constructor(neu.size * c); for (const [alt, w] of neu) for (let e = 0; e < c; e++) B[w * c + e] = A[alt * c + e]; att[name] = setz(B, c, a); }
           prims.push({ attributes: att, indices: setz(D, 1, { componentType: 5123, type: 'SCALAR' }, true), material: p.material });

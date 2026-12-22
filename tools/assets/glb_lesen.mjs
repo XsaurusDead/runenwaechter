@@ -21,6 +21,11 @@ export function lies(datei) {
 export function netzteil({ les, komma }, p) {
   const I = Uint32Array.from(les(p.indices).A), P = komma(les(p.attributes.POSITION)), n = P.length / 3, N = p.attributes.NORMAL !== undefined ? komma(les(p.attributes.NORMAL)) : new Float32Array(n * 3), nc = N.length / n, U = p.attributes.TEXCOORD_0 !== undefined ? komma(les(p.attributes.TEXCOORD_0)) : new Float32Array(n * 2), W = new Float32Array(n * 5);
   for (let v = 0; v < n; v++) { for (let e = 0; e < 3; e++) W[v * 5 + e] = N[v * nc + e]; W[v * 5 + 3] = U[v * 2]; W[v * 5 + 4] = U[v * 2 + 1]; }
-  return { I, P, Q: P.map(x => Math.round(x * 5000) / 5000), W, n };
+  let F = null; if (p.attributes.COLOR_0 !== undefined) { const q = les(p.attributes.COLOR_0), f = komma(q); F = new Float32Array(n * 3); for (let v = 0; v < n; v++) for (let e = 0; e < 3; e++) F[v * 3 + e] = f[v * q.c + e]; }
+  return { I, P, Q: P.map(x => Math.round(x * 5000) / 5000), W, F, n };
 }
-export const vereinfache = ({ I, Q, W }, ziel, fehler, gn, gu) => S.simplifyWithAttributes(I, Q, 3, W, 5, [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, ['ErrorAbsolute', 'Prune'])[0];
+// gf > 0: auch die Eckfarben zählen (gemalte Muster, die nur in den Ecken stecken: Streifen, Runen, Augenhöhlen)
+export const vereinfache = ({ I, Q, W, F, n }, ziel, fehler, gn, gu, gf = 0) => {
+  const mit = gf > 0 && F, c = mit ? 8 : 5, G = mit ? new Float32Array(n * 8) : W; if (mit) for (let v = 0; v < n; v++) { for (let e = 0; e < 5; e++) G[v * 8 + e] = W[v * 5 + e]; for (let e = 0; e < 3; e++) G[v * 8 + 5 + e] = F[v * 3 + e]; }
+  return S.simplifyWithAttributes(I, Q, 3, G, c, mit ? [gn, gn, gn, gu, gu, gf, gf, gf] : [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, ['ErrorAbsolute', 'Prune'])[0];
+};
