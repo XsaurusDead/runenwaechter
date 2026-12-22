@@ -292,7 +292,7 @@ export function makeLayout1(seed = 1337) {
   gseg(-2.2, -4.5, 2.2, -4.5, 0.6, 'wall');
   for (let x = -2; x <= 2; x += 2) for (let z = 2; z <= 6; z += 2) GS('FloorSquareLarge', x, z, 0, 1.0, 0.05);
   GS('ColumnRound', -3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
-  GS('FlagWall2', -3.6, 4.87, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 4.87, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen
+  GS('FlagWall2', -3.6, 4.825, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 4.825, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen
   GS('Candles_1', -2.2, 1.2, 0, 1.5, 0.04); GS('Candles_2', 2.2, 1.3, 0, 1.5, 0.04);
   for (const lx of [-3.6, 3.6]) { const [x, z] = G.toW(lx, 4.6); L.statics.push({ n: 'Candles_2', x, z, rot: G.rot + lx, s: 0.8, dy: 4.19 }); }   // Flammen oben auf den beiden Säulen (Lichtschein: L.torches); an S() vorbei, sonst wichen sie der Säule aus
   L.torches = [[-3.6, 4.6], [3.6, 4.6]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });

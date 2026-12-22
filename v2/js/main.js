@@ -39,6 +39,7 @@ import { Warmer } from './warm.js';
 import { warmRuneFX } from './rune-bridge.js';
 import { runeGroups } from './rune-player.js';
 import { vorholen } from './vorladen.js';
+import { wasserVorbereiten } from './wasser.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -833,6 +834,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
+  wasserVorbereiten(renderer);
   await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus

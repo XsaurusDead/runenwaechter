@@ -92,7 +92,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Gemütliches: Bänke und Blumen an den Häusern, Wäscheleinen, Fenster als Lichtquellen
   const cozyPrep = prepareCozy1(L, H, makeRng(L.seed ^ 0xc02e));
   // Nichts wächst in der Stube: Pilze, Weizen, Büsche und Wegsteine, die in ein Haus oder einen Turm ragen, fallen weg (Breite des Modells zählt mit)
-  for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, k === 'flowers' || k === 'stones' || !B ? 0.25 : 0.2 + (B.max.x - B.min.x + B.max.z - B.min.z) * 0.15 * (q.s || 1)); });
+  for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, B ? Math.max(0.25, Math.hypot(Math.max(-B.min.x, B.max.x), Math.max(-B.min.z, B.max.z)) * (q.s || 1) + 0.05) : 0.25); });
   prep.src = prep.src.filter(q => !q.cold || !imHaus(L, q.x, q.z, 0.5));   // auch der Schein der Leuchtpilze
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });

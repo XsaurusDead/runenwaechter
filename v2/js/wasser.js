@@ -149,6 +149,21 @@ const FRAG_EIS = `precision highp sampler2DArray;
   }`;
 // Himmelskuppeln schreiben Bildschirmfarben; für die Spiegelaufnahme zurück ins Lineare (Umkehrung der Tonwertkurve)
 const RUECK = `vec3 zurueck(vec3 c){ vec3 y = clamp(mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)), 0.0, 0.96); y = clamp(mat3(0.64304, 0.05927, 0.00596, 0.31119, 0.93144, 0.06393, 0.04578, 0.00929, 0.93012) * y, 0.0, 0.97); vec3 A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.432951 * y, C = 0.000090537 + 0.238081 * y; return max(mat3(1.76474, -0.14703, -0.03634, -0.67578, 1.16025, -0.16244, -0.08896, -0.01322, 1.19877) * ((sqrt(B * B + 4.0 * A * C) - B) / (2.0 * A)), 0.0) * 0.571; }\n`;
+// Die Aufnahme entsteht in Bildschirmfarben (mit denselben Shadern wie das Bild selbst, sonst müsste jeder Stoff mitten im Spiel neu übersetzt werden)
+// und wandert von dort umgerechnet in die Würfelseite
+let ABZUG = null;
+const abzug = (N) => ABZUG ??= (() => {
+  const ziel = new THREE.WebGLRenderTarget(N, N, { colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); ziel.isXRRenderTarget = true;   // so behandelt three es wie den Bildschirm
+  const mat = new THREE.ShaderMaterial({ uniforms: { bild: { value: ziel.texture }, ton: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: RUECK + 'uniform sampler2D bild; uniform vec2 ton; varying vec2 vU; void main(){ vec3 c = texture2D(bild, vU).rgb; gl_FragColor = vec4(ton.y > 0.5 ? zurueck(c) / ton.x : pow(c, vec3(2.2)) * 0.95 / ton.x, 1.0); }' });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const o = new THREE.Mesh(g, mat); o.frustumCulled = false; const szene = new THREE.Scene(); szene.add(o);
+  return { ziel, mat, szene, cam: new THREE.Camera(), bereit: false };
+})();
+// Vor dem Betreten einer Ebene: die Umrechnung jetzt übersetzen, nicht erst am Ufer
+export function wasserVorbereiten(r) {
+  if (!TEX || ABZUG?.bereit) return; const Z = abzug(TEX.leicht ? 128 : 256), alt = r.getRenderTarget(), xr = r.xr.enabled, p = new THREE.WebGLRenderTarget(1, 1);
+  r.xr.enabled = false; r.setRenderTarget(p); r.render(Z.szene, Z.cam); r.setRenderTarget(alt); r.xr.enabled = xr; p.dispose(); Z.bereit = true;
+}
 
 const lin = (a) => new THREE.Vector3(...a.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)), leer = () => new THREE.Vector4(0, 0, 0, 0);
 const farbe = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
@@ -192,11 +207,11 @@ export class Wasser {
     if (this.seiten === 0) this.ort = (this.orte ||= [new THREE.Vector3(), new THREE.Vector3()])[this.nrZiel = this.nrZiel ? 0 : 1].copy(this.neuOrt || this.u.spiegelM.value); const ziele = this.ziele ||= []; this.ziel = ziele[this.nrZiel];
     if (!this.ziel) { this.ziel = ziele[this.nrZiel] = new THREE.WebGLCubeRenderTarget(N, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); }
     if (!this.kamera) { this.kamera = new THREE.CubeCamera(0.25, 420, this.ziel); this.kamera.coordinateSystem = r.coordinateSystem; this.kamera.updateCoordinateSystem(); } this.kamera.position.copy(this.ort); this.kamera.updateMatrixWorld(true);
-    const weg = [], kuppel = []; sz.traverseVisible(o => { const m = o.material; if (!m || Array.isArray(m)) return; if (m.isShaderMaterial && m.side === THREE.BackSide) { if (!/colorspace_fragment/.test(m.fragmentShader)) kuppel.push([o, m]); } else if (o === this.mesh || o.isPoints || o.isSprite || o.isSkinnedMesh || m.isShaderMaterial || m.blending === THREE.AdditiveBlending) weg.push(o); });
-    for (const o of weg) o.visible = false; for (const k of kuppel) { const m = k[1], c = m.userData.spiegelbild ??= (() => { const c = m.clone(); c.fragmentShader = RUECK + m.fragmentShader.replace(/\}\s*$/, ' gl_FragColor.rgb = zurueck(gl_FragColor.rgb); }'); c.uniforms = m.uniforms; return c; })(); k[0].material = c; }
-    const alt = r.getRenderTarget(), xr = r.xr.enabled, sch = r.shadowMap.autoUpdate, an = this.seiten; r.xr.enabled = false; r.shadowMap.autoUpdate = false; this.ziel.texture.generateMipmaps = an === 5;
-    try { r.setRenderTarget(this.ziel, an); r.clear(); r.render(sz, this.kamera.children[an]); } finally { r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; for (const o of weg) o.visible = true; for (const [o, m] of kuppel) o.material = m; }
-    if (++this.seiten === 6) { this.u.spiegel.value = this.ziel.texture; this.u.spiegelM.value.copy(this.ort); for (const [, m] of kuppel) { m.userData.spiegelbild.dispose(); delete m.userData.spiegelbild; } }
+    const weg = []; sz.traverseVisible(o => { const m = o.material; if (!m || Array.isArray(m) || m.isShaderMaterial && m.side === THREE.BackSide) return; if (o === this.mesh || o.isPoints || o.isSprite || o.isSkinnedMesh || m.isShaderMaterial || m.blending === THREE.AdditiveBlending) weg.push(o); });
+    const Z = abzug(N), alt = r.getRenderTarget(), xr = r.xr.enabled, sch = r.shadowMap.autoUpdate, an = this.seiten; r.xr.enabled = false; r.shadowMap.autoUpdate = false; this.ziel.texture.generateMipmaps = an === 5; Z.mat.uniforms.ton.value.set(r.toneMappingExposure / 1.05, r.toneMapping === THREE.ACESFilmicToneMapping ? 1 : 0);
+    for (const o of weg) o.visible = false;
+    try { r.setRenderTarget(Z.ziel); r.clear(); r.render(sz, this.kamera.children[an]); r.setRenderTarget(this.ziel, an); r.render(Z.szene, Z.cam); } finally { r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; for (const o of weg) o.visible = true; }
+    if (++this.seiten === 6) { this.u.spiegel.value = this.ziel.texture; this.u.spiegelM.value.copy(this.ort); }
   }
   update(dt, t, cam, fx) {
     const U = this.u, f = this.haupt; this.t = U.t.value = t; const d = Math.hypot(cam.x - f.x, cam.z - f.z) - f.r;
@@ -298,7 +313,7 @@ export class Fische {
     for (const { n, zahl, s = 1, tempo = 0.5, tiefe = 0.35, schwarm = false } of arten) {
       if (!hatWA(n) || !zahl) continue; const b = lib['WA_' + n].box, L = b.max.z - b.min.z, tier = Array.from({ length: zahl }, (_, i) => { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r * 0.7; return { x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, y: y - tiefe * (0.7 + Math.random() * 0.7), w: Math.random() * 6.283, dw: 0, v: tempo, ph: Math.random() * 6.283, zeit: Math.random() * 4, hast: 0, s: s * (0.75 + Math.random() * 0.5), steig: 0 }; });
       const schwung = new THREE.InstancedBufferAttribute(new Float32Array(zahl * 3), 3).setUsage(THREE.DynamicDrawUsage), netze = lib['WA_' + n].parts.map(p => {
-        const geo = p.geo.clone(); geo.setAttribute('schwung', schwung); const m = EIGEN(p.still || p.mat); m.transparent = true; m.depthWrite = true;
+        const geo = p.geo.clone(); geo.userData = {}; geo.setAttribute('schwung', schwung); const m = EIGEN(p.still || p.mat); m.transparent = true; m.depthWrite = true;
         m.onBeforeCompile = (sh) => { for (const k of ['t', 'tief', 'flach', 'umgebung', 'sonnenFarbe', 'wellen', 'klar']) sh.uniforms['w_' + k] = see.u[k]; sh.uniforms.w_y = { value: y };
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 schwung; varying vec3 vWas;').replace('#include <begin_vertex>', `#include <begin_vertex>
             float sT = clamp(0.5 - position.z / ${L.toFixed(4)}, 0.0, 1.0), sA = 0.16 + 0.10 * exp(-sT / 0.08) + pow(sT, 2.2); transformed.x += ${(L * 0.105).toFixed(5)} * sA * schwung.y * sin(5.4636 * sT - schwung.x) + schwung.z * sT * sT * ${L.toFixed(4)};`).replace('#include <project_vertex>', '#include <project_vertex>\n vWas = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
