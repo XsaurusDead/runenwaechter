@@ -164,6 +164,8 @@ Shader; ein eigenes Kit gibt es nicht.
 | `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
 | `kit_schonend.mjs` | verkleinert einzelne Bausteine eines GLB schonend und speichert sie als eigenes Kit ohne Bilder |
 | `fernstufen.mjs` | berechnet die Fernstufen des Schlosses (nach jeder Änderung an den `mondschloss`-Kits neu ausführen) |
+| `stufen.mjs` | berechnet die Fernstufen der Ebenen-Pakete (Morgenhain): zwei kürzere Dreieckslisten je Baustein ohne eigene Fernfassung |
+| `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
 
 ## Bekannte Lücken
@@ -218,6 +220,34 @@ Weltkarte auf dem Globus, Bosse, Magier, Zauberstäbe, Trophäen, Gemälde und W
 
 Die letzten vier entstehen mit `kit_schonend.mjs` und `fernstufen.mjs` (Aufrufe stehen in den Dateien). Der fertige Gemälderahmen des
 Pakets ist im Spiel aus Leiste und Ecke zusammengesetzt, damit er zu jedem Bild passt. Fehlt das Kit, baut das Spiel das alte Schloss.
+
+## Morgenhain (Ebene 1)
+
+Alle Modelle des Offenen Graslands in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 193 Modelle:
+Bäume, Gräser, Blumen, Häuser, Ruinen, Felsen, Fallen, Truhe und Beute, zehn Tiere, fünf Gegner und der Waldriese. Sie ersetzen in Ebene 1
+die Bausteine aus `stage1.glb` und `windhain.glb` und die Kreaturen aus `v2/assets/creatures/`.
+
+| Datei in `v2/assets/` | Inhalt |
+|---|---|
+| `morgenhain.glb`, `morgenhain_mobil.glb` | feste Bausteine, PC- und leichte Fassung (22 und 9 MB); Bäume und Büsche bringen `<Name>_mittel` und `<Name>_fern` mit |
+| `morgenhain_fern.bin`, `morgenhain_mobil_fern.bin` | Fernstufen auf denselben Ecken, siehe unten |
+| `morgenhain/<Kreatur>.glb`, `morgenhain/<Kreatur>_mobil.glb` | Gegner, Tiere und Waldriese mit Skelett (Idle, Move, Attack, Hit, Death; der Waldriese dazu Sprung, Wurf, Schrei) |
+| `morgenhain/MH_Boden.jpg`, `morgenhain/MH_Boden_Relief.jpg` | Bodenstruktur der Wiese, das Relief nur am PC |
+
+Eingesetzt wird das Paket von `v2/js/morgenhain.js` und `v2/js/hd.js`, nur während Ebene 1 läuft (siehe `docs/DESIGN.md`, „Technik:
+High-Poly-Pakete je Ebene“). Die alten Dateien bleiben nötig: Fehlt das Kit, eine Fernstufe oder eine einzelne Kreatur, spielt die Ebene
+mit den bisherigen Modellen weiter, und Schloss, Frost- und Minenebene benutzen Teile von `stage1.glb` selbst.
+
+Nach jeder Änderung an einem Kit die Fernstufen neu rechnen (`MESHOPT` wie bei `glb_pack.mjs`); passen Ecken- und Dreieckszahl nicht mehr,
+übergeht das Spiel den Eintrag. Die ersten beiden Stufen der leichten Fassung kamen mit dem Paket und sind eine Spur gröber als die Vorgaben von
+`stufen.mjs`.
+
+```bash
+node tools/assets/stufen.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/morgenhain_mobil.glb
+node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/morgenhain_mobil.glb
+node tools/assets/stufen.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb
+node tools/assets/weitstufe.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb 0.3 0.12
+```
 
 ## Gepackte Modelle
 

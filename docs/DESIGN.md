@@ -170,6 +170,7 @@ bauen dieselbe Karte. Ebene 3 (die Halle des Endbosses) ist fest.
 Blauer Himmel, Wolken, grüne Wiesen, Vögel und Wild, Bäume in vielen Arten, Wege mit Laternen, verlassene
 Häuser zum Plündern (Truhen, Tränke, Zauber). Ziel: das **Dungeon-Tor** finden (Turmruine als weithin sichtbare
 Landmarke) und den **Schlüssel** holen, den ein Boss in seinem Lager bewacht. Mit dem Schlüssel öffnet sich das Tor.
+Alle Modelle stammen aus dem High-Poly-Paket Morgenhain (Technik: „High-Poly-Pakete je Ebene“, Dateien: `docs/ASSETS.md`).
 
 ### Ebene 2: Die verlassene Kohlemine
 Dunkel, graublau-grünes Licht, Stützbalken, Gleise, Loren, Kohleflöze, eingestürzte und verfallene Gänge.
@@ -986,6 +987,25 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   denselben Ecken. Gemessen je Auge (Quest-Fassung, 96° Blickfeld): 81.000 bis 245.000 Dreiecke, quer über die Empore 263.000.
 - **Bewegtes im Schloss:** Das Portal im Süden öffnet sich, wenn jemand davor steht, und leuchtet in der Farbe der gewählten Ebene. Die
   Rollleitern gleiten ab und zu am Regal entlang, ihre Kollision fährt mit. Der Händler winkt, wenn jemand den Laden betritt.
+
+## Technik: High-Poly-Pakete je Ebene (`hd.js`, Ebene 1: `morgenhain.js`)
+
+- **Austausch:** `buildLevel` in `main.js` ruft vor jedem Weltbau `setzeHD(id)`. Erst steht überall wieder der alte Baustein in `lib`, dann
+  setzen die mit `fuerEbene(id, fn)` angemeldeten Pakete ihre Bausteine an dieselben Namen (`tauscheHD`, `ersetze`). Kartengeneratoren und
+  Kollision merken davon nichts, andere Ebenen und das Schloss sehen aus wie vorher. Wer einen Baustein aus `lib` dauerhaft verändert,
+  prüft vorher `lib[name].hd` (sonst trifft es das Paket statt des alten Modells). Die ersetzten Bausteine stehen in `verdraengt`
+  (`assets.js`), damit `grafikFrei` auch sie von der Grafikkarte nimmt.
+- **Rückfall:** `hatHD`/`hatMH` sagt, ob das Paket geladen ist. Fehlen Kit, `_fern.bin`, Bodenbild oder eine Kreatur, läuft die Ebene mit
+  den alten Modellen (geprüft).
+- **Entfernungsstufen:** `GRENZEN()` in `morgenhain.js` nennt die Wechsel in Metern, je für Quest und PC. `StaticBatch({ stufen: [a, b, c] })`
+  schaltet je Zelle: nah, ab `a` und `b` die Fernfassung oder kürzere Dreieckslisten auf denselben Ecken (`userData.fern`), ab `c` die
+  Weitstufe (`userData.weit`). `Scatter(dist, ab, art)` schaltet je Pflanze: Bäume voll bis `baum`, mittel bis 38–58 m, dann als
+  zusammengefasste Fernbäume; nahes Gras sind Instanzen bis `gras`, danach ein ausgedünntes Band.
+- **Einzelteile** (Trittplatten, Schießscharten, Wespennester, Flammen des Lagerfeuers) kosten je einen Zeichenaufruf und werden mit
+  `nurNah(teil, meter)` in `world1.js` nur in der Nähe gezeigt.
+- **Gemessen** (drei Karten, vier Stimmungen, 16 Blicke, Blickfeld 70° × 16:9): Quest im Mittel rund 330.000 Dreiecke, weitester Blick
+  (Startweg) 520.000 bei höchstens 125 bis 155 Aufrufen; vorher 440.000 bis 500.000, 780.000 bis 935.000 und 145 bis 190. PC im Mittel
+  rund 0,95 Mio., höchstens 1,27 Mio.
 
 ## Technik: Veröffentlichen und Fassungen
 
