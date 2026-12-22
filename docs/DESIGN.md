@@ -910,3 +910,18 @@ rot pulsierend), darüber schwebt die Anzeige „NEBEL IN 12:34“ zum Spieler g
 BOSS“ mit dem Radius der sicheren Zone, und auf der Karte markiert ein roter Ring die Zone. Nach dem Sieg über den Boss verschwindet
 der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Hosts.
 
+
+## Technik: Platzierung, Speicher und Vorwärmen (22.12.2026)
+
+- **Nichts steckt ineinander, nichts schwebt:** Alle Karten prüfen beim Würfeln die Grundflächen ihrer Bauteile
+  (`v2/js/placing.js`, Klasse `Footprints`): Was nicht passt, wird verschoben, verkleinert oder weggelassen. `v2/js/stand.js` liefert
+  den tiefsten Bodenpunkt unter einem Bauteil und legt flache Dinge schräg an den Hang. Neue Bauteile brauchen nur einen Eintrag
+  in der `FOOT…`-Tabelle der Ebene.
+- **Nur eine Welt im Speicher:** Eine Ebene wird beim Betreten gebaut und beim Verlassen freigegeben (`dropWorlds` in `main.js`).
+  Jede Welt braucht dafür `dispose()`.
+- **Schlanker Start:** Vor dem Hauptmenü laden nur Schloss, Stäbe und Beute. Ebene 1 und die Zaubereffekte folgen im Hintergrund, die
+  jeweils nächste Ebene lädt schon beim Sieg.
+- **Vorwärmen (`v2/js/warm.js`):** Solange das Bild schwarz ist, werden alle Shader der Ebene übersetzt (Welt, Gegner, Beute,
+  Lebensbalken, Zaubereffekte) und ein Bild lang wird alles einmal gezeichnet. Texturen und Formen liegen danach auf der
+  Grafikkarte, im Spiel ruckelt nichts mehr beim ersten Anblick. Gegnerarten merkt sich `loadLevel` von selbst.
+  Lichter dürfen im Spiel nicht aus- und eingeblendet werden (sonst übersetzt die Brille alle Shader neu) – Helligkeit 0 genügt.

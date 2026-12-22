@@ -1,7 +1,7 @@
 // Ebene 1 – Offenes Grasland: Ablauf (Schlüssel-Boss im Lager, Tor bei der Turmruine, Schrein-Prüfung, Hinterhalte) und Anbindung an das Spiel.
 import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
-import { disposeGroup } from './assets.js';
+import { disposeGroup, lib } from './assets.js';
 import { registerFx } from './view.js';
 import { loadFauna, addFauna } from './fauna.js';
 
@@ -108,7 +108,10 @@ export const script1 = {
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
 export const meta = { id: 1, ambient: 'wiese' };
 export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); }   // Gegner und Aussehen der Ebene 1 stehen direkt in sim.js und view.js
-export async function load() { await loadFauna(1); }   // Kit und Kreaturen der Ebene 1 lädt main.js schon beim Start; hier nur die Kulissentiere (Waldpfoten)
+const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };   // Schlüssel in der Simulation -> Modelldatei
+export async function load({ loadKit, loadCreature }) {
+  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), loadFauna(1), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+}
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
   layout.level = 1; layout.script = script1; layout.reward = 120;

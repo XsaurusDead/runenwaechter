@@ -1,9 +1,9 @@
 // Verzeichnis der Ebenen. Jede Ebene ist ein Modul mit derselben Form:
-//   meta      { id, ambient, fixed? }        Kennzahl und Klangteppich; fixed = Karte ist immer gleich (kein Seed, wird nur einmal gebaut)
+//   meta      { id, ambient }                Kennzahl und Klangteppich
 //   register()                               meldet eigene Gegner, Geschosse und ihr Aussehen an (läuft beim Spielstart, feste Reihenfolge)
 //   load(tools)                              lädt Kits und Kreaturen der Ebene nach; tools = { loadKit, loadCreature }
 //   build(scene, Q, seed) -> { layout, world }  baut Kollision/Ablauf (layout) und die sichtbare Welt (world). Gleicher Seed = gleiche Karte auf jedem Gerät
-//                                             (für die Karte nur makeRng(seed) benutzen, nie Math.random). Wird je Run neu gebaut, außer bei meta.fixed.
+//                                             (für die Karte nur makeRng(seed) benutzen, nie Math.random). Wird je Run neu gebaut und beim Verlassen freigegeben.
 // layout: { name, level, R, col, heightAt, start {x,z,yaw}, script, chests, bossChest?, camps?, critters?, fog?, ceil?, reward?, keyHint?, goal(s) }
 // Optional im layout: groundAt(x, z, y) und colFor(y) für mehrere Stockwerke (y = aktuelle Fußhöhe des Spielers).
 // Ereignis { t: 'tp', x, z, y?, yaw? } an einen Spieler setzt ihn um (z. B. zurück an die Kante nach einem Sturz).

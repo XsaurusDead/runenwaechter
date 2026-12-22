@@ -40,7 +40,7 @@ function trapGeo() { if (TRAP) return TRAP; TRAP = mergeGeometries([new THREE.Ri
 
 // Auflösen besiegter Gegner: Der Körper zerfällt entlang eines Rauschmusters von unten nach oben, die Kante glüht in der Zauberfarbe.
 // Der Shader hängt von Anfang an am Material (uDis = 0 heißt: nichts passiert), damit beim ersten Tod nichts nachgeladen werden muss.
-function dissolvable(m, geo) {
+export function dissolvable(m, geo) {
   if (!geo.boundingBox) geo.computeBoundingBox();
   const bb = geo.boundingBox, h = Math.max(1e-4, bb.max.y - bb.min.y);
   const u = m.userData.dis = { uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) } };
@@ -78,17 +78,21 @@ export function registerLooks(defs) { Object.assign(LOOK, defs); }
 export function registerProjLooks(defs) { Object.assign(PROJ_LOOK, defs); }
 export function registerFx(kind, fn) { FX_EXT[kind] = fn; } // fn(view, ev) für Ereignisse { t: 'fx', k: kind }
 
+// Weicher Schatten unter den Gegnern (eine Textur für alle, bleibt über alle Runs bestehen)
+const shadowTexture = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+// Lichtsäulen und Seelen der Beute (eine Form für alle)
+const PICK_GEO = { rolle: new THREE.CylinderGeometry(0.05, 0.16, 3.2, 6, 1, true).translate(0, 1.6, 0), schluessel: new THREE.CylinderGeometry(0.1, 0.3, 14, 6, 1, true).translate(0, 7, 0), seele: new THREE.IcosahedronGeometry(0.09, 1) };
+const SHADOW = { mat: new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }), geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) };
+const BAR = new THREE.PlaneGeometry(1, 0.09).translate(0.5, 0, 0), RAY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1, true).translate(0, 0.5, 0);
+
 export class View {
   constructor(ctx, layout, world) {
     this.ctx = ctx; this.scene = ctx.scene; this.L = layout; this.world = world;
     this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.zones = [];
     this.time = 0; this.bossId = null; this.buffs = [];
     this.runeFX = new RuneBridge(this);
-    const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-    this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
-    this.shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.barGeo = new THREE.PlaneGeometry(1, 0.09).translate(0.5, 0, 0);
-    this.rayGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1, true).translate(0, 0.5, 0);
+    this.shadowMat = SHADOW.mat; this.shadowGeo = SHADOW.geo;
+    this.barGeo = BAR; this.rayGeo = RAY;
     this.buildChests();
   }
 
@@ -158,26 +162,26 @@ export class View {
     if (look.spawn && this.time > 3 && c.actions[look.spawn]) { v.spawnClip = look.spawn; v.holdT = c.actions[look.spawn].getClip().duration; }
     const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;
     if (look.bar) {
-      const w = 0.8, bar = new THREE.Group();
-      const bg = new THREE.Mesh(this.barGeo, basic(0x1a0808, { transparent: true, opacity: 0.75, depthWrite: false })); bg.scale.x = w; bg.position.x = -w / 2;
-      const fill = new THREE.Mesh(this.barGeo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
-      dress(bg,fill); bar.add(bg, fill); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
+      const w = 0.8, { bar, fill } = this.makeBar(w); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
       v.bar = bar; v.fill = fill; v.barW = w;
     }
     if (def.boss) {
       // Großer Lebensbalken mit Namen über dem Boss (kommt wie alles aus dem Schnappschuss, also bei allen Spielern gleich)
-      const w = 3.2, bar = new THREE.Group(), h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5);
-      const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, 3.6, 1); bg.position.x = -w / 2 - 0.04;
-      const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
-      const label = makeTextSprite([def.name], { width: Math.max(512, def.name.length * 36 + 80), font: 54, color: '#ffe2a0' }, 0.42); label.position.y = 0.5;
-      dress(bg,fill,true); bar.add(bg, fill, label); bar.position.y = h; bar.visible = false; root.add(bar);
-      v.bossBar = bar; v.bossFill = fill; v.bossW = w; bg.renderOrder = 950; fill.renderOrder = 951;
+      const w = 3.2, h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5), { bar, fill } = this.makeBossBar(w, def.name);
+      bar.position.y = h; bar.visible = false; root.add(bar);
+      v.bossBar = bar; v.bossFill = fill; v.bossW = w;
     }
     if (def.boss) this.bossId = id;
     if (v.spawnClip) this.play(v, v.spawnClip, 0, true); else this.play(v, look.idle, 0);
     this.scene.add(root);
     this.enemies.set(id, v);
     return v;
+  }
+
+  // Figur entfernen und freigeben, was nur ihr gehört (Knochen-Textur, Namensschild)
+  dropEnemy(v) {
+    this.scene.remove(v.root); v.mixer.stopAllAction(); v.mixer.uncacheRoot(v.model);
+    v.root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); o.userData.dispose?.(); });
   }
 
   // ---------------------------------------------------------------- Sterben
@@ -257,14 +261,32 @@ export class View {
   // Eigener Zauber sofort sichtbar, bevor der Host antwortet
   predict(cid, kind, origin, vel) { const v = this.createProj(kind, origin.x, origin.y, origin.z); v.vx = vel.x; v.vy = vel.y; v.vz = vel.z; v.predT = 0.6; this.predicted.set(cid, v); }
 
+  // Lebensbalken über Gegnern
+  makeBar(w) {
+    const bar = new THREE.Group();
+    const bg = new THREE.Mesh(this.barGeo, basic(0x1a0808, { transparent: true, opacity: 0.75, depthWrite: false })); bg.scale.x = w; bg.position.x = -w / 2;
+    const fill = new THREE.Mesh(this.barGeo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
+    dress(bg,fill); bar.add(bg, fill); return { bar, fill };
+  }
+  makeBossBar(w, name) {
+    const bar = new THREE.Group();
+    const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, 3.6, 1); bg.position.x = -w / 2 - 0.04;
+    const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
+    const label = makeTextSprite([name], { width: Math.max(512, name.length * 36 + 80), font: 54, color: '#ffe2a0' }, 0.42); label.position.y = 0.5;
+    dress(bg,fill,true); bar.add(bg, fill, label); bg.renderOrder = 950; fill.renderOrder = 951; return { bar, fill };
+  }
+
+  // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
+  samples() { return [...PICK_KEYS.map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.makeBossBar(1, 'Boss').bar]; }
+
   createPick(kind, q, spell) {
     const mesh = new THREE.Group();
     let col = 0xffffff;
     if (kind === 'mana') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.traverse(o => { if (o.isMesh && /Inhalt/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(0x3a7cff); o.material.emissive?.set(0x10224a); } }); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0x4a8cff; mesh.add(glow(col, 0.7, 0.8)); }
     else if (kind === 'trank') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0xff4a5a; mesh.add(glow(col, 0.7, 0.8)); }
-    else if (kind === 'rolle') { const r = instantiate('Zauberrolle'); r.scale.setScalar(1.3); mesh.add(r); col = RARITY[q].color; const g = glow(col, 1.3, 0.9); mesh.add(g); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 3.2, 6, 1, true).translate(0, 1.6, 0), basic(col, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mesh.add(beam); }
-    else if (kind === 'schluessel') { const k = instantiate('KeyGold'); k.scale.setScalar(7); k.rotation.x = Math.PI / 2; mesh.add(k); col = 0xffd040; mesh.add(glow(col, 1.8)); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.3, 14, 6, 1, true).translate(0, 7, 0), basic(col, { transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); mesh.add(beam); }
-    else if (kind === 'seele') { col = 0xb8ffd8; mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 1), basic(0xffffff))); mesh.add(glow(col, 0.9, 0.9)); }
+    else if (kind === 'rolle') { const r = instantiate('Zauberrolle'); r.scale.setScalar(1.3); mesh.add(r); col = RARITY[q].color; const g = glow(col, 1.3, 0.9); mesh.add(g); const beam = new THREE.Mesh(PICK_GEO.rolle, basic(col, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mesh.add(beam); }
+    else if (kind === 'schluessel') { const k = instantiate('KeyGold'); k.scale.setScalar(7); k.rotation.x = Math.PI / 2; mesh.add(k); col = 0xffd040; mesh.add(glow(col, 1.8)); const beam = new THREE.Mesh(PICK_GEO.schluessel, basic(col, { transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); mesh.add(beam); }
+    else if (kind === 'seele') { col = 0xb8ffd8; mesh.add(new THREE.Mesh(PICK_GEO.seele, basic(0xffffff))); mesh.add(glow(col, 0.9, 0.9)); }
     else { const c = instantiate('Muenze'); c.scale.setScalar(0.3); mesh.add(c); col = 0xffc83a; mesh.add(glow(col, 0.6, 0.8)); }
     this.scene.add(mesh);
     return { mesh, kind, col };
@@ -407,8 +429,8 @@ export class View {
     for (const c of Object.values(this.chests)) c.g.visible = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z) < 45;
     for (const [id, v] of this.enemies) {
       v.t += dt;
-      if (v.die) { if (this.updateDeath(v, dt)) { this.scene.remove(v.root); this.enemies.delete(id); } continue; }
-      if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.scene.remove(v.root); this.enemies.delete(id); } v.mixer.update(dt); continue; }
+      if (v.die) { if (this.updateDeath(v, dt)) { this.dropEnemy(v); this.enemies.delete(id); } continue; }
+      if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.dropEnemy(v); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
       v.sh.position.y = this.L.heightAt(v.root.position.x, v.root.position.z) - v.root.position.y + 0.05;
@@ -512,7 +534,7 @@ export class View {
   clear() {
     this.runeFX.clear();
     if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
-    for (const v of this.enemies.values()) this.scene.remove(v.root);
+    for (const v of this.enemies.values()) this.dropEnemy(v);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);
     for (const v of this.predicted.values()) this.scene.remove(v.mesh);
     for (const v of this.picks.values()) this.scene.remove(v.mesh);

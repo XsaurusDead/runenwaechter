@@ -23,7 +23,7 @@ export class MageFigure {
     loadMage(file).then(src => {
       if (this.file !== file) return; // inzwischen wurde ein anderer Skin gewählt
       const t = this.cur ? this.cur.time : 0;
-      if (this.model) this.root.remove(this.model);
+      if (this.model) { this.free(); this.root.remove(this.model); }
       this.model = SkeletonUtils.clone(src.scene); this.model.scale.setScalar(this.scale); this.root.add(this.model);
       this.mixer = new THREE.AnimationMixer(this.model); this.actions = {}; for (const [n, c] of Object.entries(src.clips)) this.actions[n] = this.mixer.clipAction(c);
       this.cur = null; this.play('Idle'); if (this.cur) this.cur.time = t;
@@ -83,5 +83,7 @@ export class MageFigure {
     else this.play(moving ? 'Move' : 'Idle');
     this.mixer.update(dt);
   }
-  dispose() { this.root.removeFromParent(); this.file = null; }
+  dispose() { this.root.removeFromParent(); this.free(); this.file = null; }
+  // Knochen-Textur der bisherigen Figur freigeben
+  free() { this.model?.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); }
 }

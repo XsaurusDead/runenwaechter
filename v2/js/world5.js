@@ -1,8 +1,7 @@
 // Ebene 5 – Der Höllenschlund: sichtbare Welt. Eine große Vulkanhalle über einem Lavasee, rundum Lavafälle,
 // Plattform und Dämme aus Basaltsäulen. Fels ist mit eingebranntem Licht gefärbt (kein Echtzeitlicht nötig).
 import * as THREE from 'three';
-import { FOLIAGE as FOL0, FROST } from './assets.js';
-import { lib } from './assets.js';
+import { lib, FOLIAGE, FROST, disposeGroup } from './assets.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { LAVA_Y, PLAT_R, WALL_R } from './layout5.js';
@@ -77,7 +76,7 @@ function rockDetailTex() {
 
 // ---------------------------------------------------------------- Aufbau
 export function buildWorld5(L, scene, Q = 1) {
-  FOL0.value = 0;
+  FOLIAGE.value = 0;
   const r = makeRng(L.seed ^ 0x51f3);
   const group = new THREE.Group(); group.name = 'ebene3'; scene.add(group);
   const U = { t: { value: 0 }, heat: { value: 1 } };
@@ -495,6 +494,7 @@ export function buildWorld5(L, scene, Q = 1) {
   const world = {
     group, fog: new THREE.Fog(fogColor.getHex(), 38, 185), background: new THREE.Color(0x160604), falls,
     reset() { heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; exit.visible = false; },
+    dispose() { disposeGroup(group); },
     onObj(ev) { if (ev.k === 'l3portal') { exitTarget = 1; exit.visible = true; } else if (ev.k === 'l3phase') heatT = 1 + ev.p * 0.55; },
     update(dt, t, camPos, fx) {
       FROST.value = 0;

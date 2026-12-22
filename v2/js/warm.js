@@ -1,0 +1,46 @@
+// Vorwärmen hinter der Schwarzblende: Alles, was in einer Ebene vorkommen kann (Welt, Gegner, Beute, Zaubereffekte), wird einmal
+// übersetzt und zur Grafikkarte geschickt. Sonst passiert das erst beim ersten Anblick – und ruckelt dann mitten im Kampf.
+import * as THREE from 'three';
+import { creatures, spawnCreature } from './assets.js';
+import { dissolvable } from './view.js';
+import { runeSamples } from './rune-player.js';
+
+// Eine Musterfigur je Gegnerart mit dem Material, das sie im Kampf trägt. Bleibt bestehen, damit ihr Shader geladen bleibt.
+const SAMPLES = new Map();
+function enemySample(key) {
+  if (!creatures[key]) return null;
+  if (!SAMPLES.has(key)) { const c = spawnCreature(key); c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry); }); c.root.scale.setScalar(0.01); SAMPLES.set(key, c.root); }
+  return SAMPLES.get(key);
+}
+const hasLight = (o) => { let l = false; o.traverse(q => { if (q.isLight) l = true; }); return l; };
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+export class Warmer {
+  constructor(renderer, scene, camera) { this.r = renderer; this.scene = scene; this.camera = camera; this.job = null; }
+  // skip: Gruppen der Szene, die nicht zu sehen sein werden (Schloss oder Ebene); keys: Gegnerarten; more: weitere Objekte (Beute)
+  async run({ skip = [], keys = [], more = [], runes = true, ready = null } = {}) {
+    if (ready) await Promise.race([ready, wait(6000)]);
+    const extra = new THREE.Group(); extra.name = 'vorwaermen';
+    for (const k of keys) { const s = enemySample(k); if (s) extra.add(s); }
+    for (const o of more) extra.add(o);
+    if (runes) for (const g of runeSamples()) extra.add(g);
+    this.scene.add(extra);
+    try {
+      // 1. Shader im Hintergrund übersetzen lassen (die Brille zeigt so lange weiter flüssig das schwarze Bild)
+      const list = this.scene.children.filter(o => !skip.includes(o));
+      const mats = [...this.r.compile({ traverse: (f) => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, this.camera, this.scene)];
+      const done = (m) => { const q = this.r.properties.get(m).currentProgram; return !q || q.isReady(); };
+      for (let i = 0; i < 160 && !mats.every(done); i++) await wait(25);
+      // 2. Ein Bild lang alles zeichnen: lädt Texturen und Geometrien hoch (siehe frame)
+      await Promise.race([new Promise(res => { this.job = { list, res }; }), wait(3000)]);
+    } finally { this.job = null; this.scene.remove(extra); extra.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); o.userData.dispose?.(); }); extra.clear(); }
+  }
+  // Von der Hauptschleife statt des normalen Zeichnens aufgerufen, solange ein Auftrag wartet
+  frame(render) {
+    const { list, res } = this.job, undo = []; this.job = null;
+    // Gruppen mit Lichtern bleiben, wie sie sind: Eine andere Zahl von Lichtern ergäbe andere Shader
+    const show = (o) => { if (!o.visible) { if (hasLight(o)) return; o.visible = true; undo.push(() => { o.visible = false; }); } if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); } for (const c of o.children) show(c); };
+    for (const o of list) if (o.visible) show(o);
+    try { render(); } finally { for (const f of undo) f(); res(); }
+  }
+}

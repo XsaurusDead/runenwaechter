@@ -28,7 +28,8 @@ import { FOLIAGE, FROST } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
-import { loadFauna } from './fauna.js';
+import { Warmer } from './warm.js';
+import { warmRuneFX } from './rune-bridge.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -51,12 +52,9 @@ addEventListener('resize', resize); resize();
 // ---- Laden
 const setLoad = (t) => { $('loadtext').textContent = t; };
 setLoad('Lade Welt und Kreaturen …');
-// Kreaturen der Ebene 1: Schlüssel in der Simulation -> Modelldatei
-const CREATURE_FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };
-const CREATURES = Object.keys(CREATURE_FILES);
 const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
-let loaded = 0; const total = 6 + CREATURES.length + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/windhain.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ...CREATURES.map(k => loadCreature(k, `assets/creatures/${CREATURE_FILES[k]}.glb`).then(tick)), ...WAND_KITS.map(u => loadKit(u).then(tick)), loadFauna(1)]);   // Kulissentiere der Ebene 1 (Ebene 1 wird gleich gebaut)
+let loaded = 0; const total = 5 + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
+await Promise.all([loadKit('assets/stage1.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -70,23 +68,23 @@ let Q = QUALITY[quality];
 const post = makePost(renderer, scene, camera);
 const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SET.ton] ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * SET.hell; globalThis.RW_FLASH = SET.blitz ? 1 : 0.35; renderer.xr.setFoveation(SET.rand); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
 applyGraphics();
-// Ebenen: Nummer -> { layout, world }. Gebaut wird beim ersten Betreten; Ebene 1 sofort (Hintergrund des Startmenüs).
-const WORLDS = {}, levelLoads = {};
-// Ebenen mit Zufallskarte werden für jeden Run mit einem neuen Seed gebaut (die alte Welt wird freigegeben); feste Ebenen nur einmal.
+// Ebenen: Nummer -> { layout, world }. Im Speicher liegt immer nur die Welt, in der gerade gespielt wird: Sie wird beim Betreten gebaut
+// (jeder Run würfelt eine neue Karte) und beim Verlassen wieder freigegeben.
+const WORLDS = {}, levelLoads = {}, levelMobs = {};
+function dropWorlds() { for (const id of Object.keys(WORLDS)) { const w = WORLDS[id].world; delete WORLDS[id]; w.dispose(); scene.remove(w.group); } }
 // Jeder Run würfelt eine neue Karte. Zum Testen lässt sich der Seed festlegen: ?seed=123 (oder zur Laufzeit __g.seed = 123)
 const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, skip: +new URLSearchParams(location.search).get('skip') || 0, n: 0 };   // skip=N: nur jedes N-te Bild zeichnen (automatische Tests ohne Grafikkarte)
 const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
-  const cur = WORLDS[id], fixed = !!LEVEL_MODS[id].meta.fixed;
-  if (cur && cur.q === Q && (fixed || seed == null || cur.seed === seed)) return cur;   // andere Grafikstufe: neu bauen
-  if (cur) { const vis = cur.world.group.visible; cur.world.dispose?.(); scene.remove(cur.world.group); WORLDS[id] = null; if (vis) { /* wird gleich ersetzt */ } }
-  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.q = Q; w.world.group.visible = false; WORLDS[id] = w; return w;
+  const cur = WORLDS[id]; if (cur && (seed == null || cur.seed === seed)) return cur;
+  dropWorlds();
+  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
-const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature, light: lightKits() }));
+// levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
+const loadLevel = (id) => levelLoads[id] ||= Promise.resolve(LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
-buildLevel(1, newSeed()).world.group.visible = true;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
@@ -103,7 +101,7 @@ const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES);
 const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
 const me = { id: 'p0', slot: 0, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1 };
 const G = {
-  scene, rig, fx, texts, beams, layout: WORLDS[1].layout, world: WORLDS[1].world, camera,
+  scene, rig, fx, texts, beams, layout: hubLayout, world: hub, camera,
   state: 'menu', paused: false, char: CHARACTERS[0], slots: [null, null, null, null], cds: {}, sim: null, view: null, key: false, coins: 0, listOpen: false, diff: DIFFS[0], level: LEVELS[0],
 };
 // Mehrspieler: Der Host rechnet die Welt und verteilt Ereignisse und Schnappschüsse, alle anderen zeigen sie an.
@@ -419,11 +417,13 @@ rig.on.key = (code, key) => {
 };
 
 // ================================================================ Welten, Ausrüstung, Schloss
+const warmer = new Warmer(renderer, scene, camera); let loadTok = 0;
 function setWorld(name) {
   const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name);
   hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
+  if (name === 'hub') { dropWorlds(); loadTok++; }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
 }
 // Magier, Kostüm, Stab, Anhänger und Startzauber aus dem Profil anwenden
 function applyEquip() {
@@ -647,7 +647,8 @@ renderer.setAnimationLoop(() => {
   if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
     voiceUpdate(h ? { x: h.x, z: h.z, yaw: rig.headYaw() } : null, list.filter(p => p[9] !== -1).map(p => ({ slot: p[0], x: p[1], z: p[3], near: p[9] === ph && (ph !== 1 || p[10] === (G.level?.id || 0)) }))); }
   { const cl = rig.mode === 'desk' && !rig.noLock && rig.canLock(); if (cl !== lockHint) { lockHint = cl; document.body.classList.toggle('canlock', cl); } }
-  if (!TEST.skip || TEST.n++ % TEST.skip === 0) { renderer.info.reset(); if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
+  if (warmer.job) { renderer.info.reset(); if (!renderer.xr.isPresenting) renderer.setRenderTarget(null); warmer.frame(() => renderer.render(scene, camera)); }
+  else if (!TEST.skip || TEST.n++ % TEST.skip === 0) { renderer.info.reset(); if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
 });
 
 function update(dt) {
@@ -754,11 +755,12 @@ function startRun(li, di) {
 // Ebene laden (falls nötig), bauen und betreten. carry = true: Zauber, Tränke und Leben aus der vorigen Ebene mitnehmen
 // seed: Karte der Ebene (nur Mitspieler bekommen ihn vom Host; der Host würfelt für jede Ebene neu)
 async function beginLevel(lvl, diff, carry, seed) {
-  const slots = carry ? G.slots : null;
+  const slots = carry ? G.slots : null, tok = ++loadTok;
   announce([{ t: `${lvl.name} …`, c: '#d8cce8' }], 60);
   // Laden mit Zeitgrenze: schlägt es fehl, geht es zurück ins Schloss statt im Schwarzen zu hängen
   try { await Promise.race([loadLevel(lvl.id), new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), 60000))]); }
-  catch (e) { levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
+  catch (e) { if (tok !== loadTok) return; levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
+  if (tok !== loadTok) return;   // inzwischen zurück im Menü oder Schloss
   if (MP.role !== 'client') seed = newSeed();
   if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log = []; }
   clearRun();
@@ -770,6 +772,9 @@ async function beginLevel(lvl, diff, carry, seed) {
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
+  // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
+  await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ready: G.view.runeFX.ready });
+  if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
   G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: { ...profile.shop }, fogStart: FOG_START });
@@ -796,8 +801,9 @@ function endRun(ev, silent = false) {
   const lines = [{ t: `${G.level.name} · ${G.diff.name} · Zeit ${mm}:${ss} · ${ev.kills} besiegt` }, { t: `+${gain} Münzen (gesamt ${profile.coins})`, c: '#ffc83a' }];
   if (!ev.win) lines.push({ t: 'Münzen aus Truhen bleiben dir zur Hälfte.', c: '#b8acc8' });
   for (const n of news.slice(0, 4)) lines.push({ t: `Erfolg: ${achLine(n)} – ${n.reward}`, c: '#9aff9a' });
-  // Nach einem Sieg geht es auf Wunsch gleich in die nächste Ebene (Zauber, Tränke und Leben bleiben)
+  // Nach einem Sieg geht es auf Wunsch gleich in die nächste Ebene (Zauber, Tränke und Leben bleiben); sie wird schon jetzt geladen
   const next = ev.win ? LEVELS.find(l => l.id === G.level.id + 1 && l.built) : null, diff = G.diff;
+  if (next) loadLevel(next.id).catch(() => { /* beim Betreten wird es erneut versucht */ });
   const options = [];
   if (MP.role === 'client') { lines.push({ t: 'Der Host entscheidet, wie es weitergeht …', c: '#d8cce8' }); openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === LEVELS.at(-1).id ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options: [{ key: '9', label: 'Lobby verlassen', fn: () => leaveLobby('Du hast die Lobby verlassen.') }] }); return; }
   if (next) options.push({ key: '1', label: `Weiter: ${next.name}`, c: '#9aff9a', fn: () => transition(() => beginLevel(next, diff, true)) });
@@ -897,7 +903,10 @@ $('erase').addEventListener('click', () => {
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
 applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
+setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false });
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
+// Ebene 1 und die Zaubereffekte laden im Hintergrund, während man im Menü oder Schloss ist
+setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { get layout() { return WORLDS[1].layout; }, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

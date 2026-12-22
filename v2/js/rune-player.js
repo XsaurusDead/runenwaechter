@@ -31,6 +31,22 @@ export function registerRune(id, gltf) {
   }
   library.set(id,effects);
 }
+// Vorlagen aller geladenen Effekte (Stoffe und Formen sind dieselben, die später gespielt werden)
+export function* runeSamples(){
+  for(const e of library.values())for(const {group} of e.values())yield group;
+  // Schutzzauber um den eigenen Kopf tragen eine durchsichtige Fassung
+  for(const id of ['frostschild','steinhaut','nachtschleier']){
+    const src=library.get(id)?.get('area');if(!src)continue;
+    if(!ownSamples.has(id)){const g=clone(src.group);sheer(g);ownSamples.set(id,g)}
+    yield ownSamples.get(id);
+  }
+}
+const ownSamples=new Map();
+const sheer=root=>root.traverse(o=>{
+  if(!o.isMesh)return;
+  o.material=o.material.clone();o.userData.privateMaterial=true;
+  o.material.transparent=true;o.material.depthWrite=false;o.material.opacity*=.19;
+});
 export function loadRune(id) {
   if(library.has(id)) return Promise.resolve();
   if(pending.has(id)) return pending.get(id);
@@ -83,11 +99,7 @@ export class RunePlayer {
     if(opts.rise!==false) root.traverse(o=>{
       if(o.isBone&&o.userData.rise!=null)grow.push({bone:o,delay:o.userData.rise,scale:o.scale.clone()});
     });
-    if(opts.local)root.traverse(o=>{
-      if(!o.isMesh)return;
-      o.material=o.material.clone();o.userData.privateMaterial=true;
-      o.material.transparent=true;o.material.depthWrite=false;o.material.opacity*=.19;
-    });
+    if(opts.local)sheer(root);
     this.live.add(state);
     this.grow(state);
     return state;

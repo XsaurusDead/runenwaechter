@@ -1,4 +1,5 @@
 // Ebene 5 – Der Höllenschlund: Endboss in der Lavahalle. Gegner, Boss-KI, Ablauf und Anbindung (Form siehe levels.js).
+import { lib } from './assets.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout5, PLAT_R } from './layout5.js';
@@ -179,7 +180,7 @@ const script5 = {
 };
 
 // ================================================================ Anbindung
-export const meta = { fixed: true, id: 5, ambient: 'lava' };
+export const meta = { id: 5, ambient: 'lava' };
 
 export function register() {
   registerEnemies({
@@ -206,7 +207,7 @@ export function register() {
 
 const FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellHound', brute: 'MagmaBrute', watcher: 'SolarWatcher' };
 export async function load({ loadCreature, loadKit, light }) {
-  await Promise.all([loadKit("assets/glutkrone.glb"), loadFauna(5), loadAzgor({ loadCreature }, preloadRunes, { light }), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+  await Promise.all([lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'), loadFauna(5), loadAzgor({ loadCreature }, preloadRunes, { light }), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
 }
 
 export function build(scene, Q) {
