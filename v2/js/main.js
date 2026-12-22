@@ -783,7 +783,7 @@ function update(dt) {
 // ================================================================ Schloss betreten, Run starten und beenden
 function resetPlayer() { Object.assign(LP, { hp: 100, mana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
 const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
-function clearRun() { G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = false; caster.reset(); }
+function clearRun() { if (settings.open) settings.close(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = false; caster.reset(); }
 
 function enterHub(mode) {
   initAudio(); setAmbient('kristall'); unlockMusic(); setMusic('hub');
@@ -839,7 +839,7 @@ async function beginLevel(lvl, diff, carry, seed) {
 }
 
 function endRun(ev, silent = false) {
-  G.state = 'end'; casting.cancel(); if (!silent) setMusic('ende', { restart: true });
+  G.state = 'end'; casting.cancel(); if (settings.open) settings.close(); if (!silent) setMusic('ende', { restart: true });
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
   recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run

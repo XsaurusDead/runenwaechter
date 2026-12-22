@@ -380,6 +380,11 @@ export class Sim {
     if (boss || this.rng() < 0.35) this.spawnPickup('mana', c.x, y, c.z, { dir });
   }
 
+  // Beute, die in einer Spalte, Schlucht oder im Fels gelandet ist, liegt stattdessen auf dem nächsten begehbaren Fleck
+  bergen(p) {
+    const L = this.L, geh = L.walkAt || L.walk, ok = (x, z) => (!geh || geh(x, z)) && !L.pitAt?.(x, z); if (ok(p.x, p.z)) return;
+    for (let d = 0.6; d < 7; d += 0.6) for (let i = 0; i < 16; i++) { const q = { x: p.x + Math.cos(i * 0.3927) * d, z: p.z + Math.sin(i * 0.3927) * d }; if (!ok(q.x, q.z)) continue; this.col.resolve(q, 0.15); if (!ok(q.x, q.z)) continue; p.x = q.x; p.z = q.z; p.y = this.H(p.x, p.z) + 0.35; return; }
+  }
   updatePickups(dt) {
     const players = this.alive();
     for (const p of this.pickups) {
@@ -388,7 +393,7 @@ export class Sim {
         p.vy -= 11 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         const pos = { x: p.x, z: p.z }; if (this.col.resolve(pos, 0.15)) { p.x = pos.x; p.z = pos.z; p.vx *= -0.3; p.vz *= -0.3; }
         const fl = this.H(p.x, p.z) + 0.35;
-        if (p.y < fl) { p.y = fl; p.vx *= 0.35; p.vz *= 0.35; p.vy = Math.abs(p.vy) * 0.25; if (p.vy < 0.5) { p.rest = true; p.vx = p.vy = p.vz = 0; } }
+        if (p.y < fl) { p.y = fl; p.vx *= 0.35; p.vz *= 0.35; p.vy = Math.abs(p.vy) * 0.25; if (p.vy < 0.5) { this.bergen(p); p.rest = true; p.vx = p.vy = p.vz = 0; } }
       }
       if (p.age < 0.7) continue;
       for (const pl of players) {
