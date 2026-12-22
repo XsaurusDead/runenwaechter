@@ -75,12 +75,13 @@ export function dissolvable(m, geo) {
   m.customProgramCacheKey = () => 'aufloesen';
 }
 
-// Truhen bekommen die Holztextur des Dorf-Pakets (die Modelle bringen dafür passende Koordinaten mit)
+// Truhen bekommen die Holztextur des Dorf-Pakets (die Modelle bringen dafür passende Koordinaten mit). In Ebene 1 stehen
+// die Morgenhain-Truhen an ihrer Stelle in lib (eigene Stoffe): dann erst in der nächsten Ebene, die diese Truhen braucht
 let chestWoodDone = false;
 function chestWood() {
-  if (chestWoodDone) return; chestWoodDone = true;
+  if (chestWoodDone || !lib.Truhe_Korpus || lib.Truhe_Korpus.hd) return;
   let wood = null; for (const e of Object.values(lib)) for (const p of e.parts) if (p.mat.name === 'MI_WoodTrim') wood = p.mat;
-  if (!wood) return; const m = wood.clone(); m.color.set(0xd8b890); m.name = 'Truhe_Holz_Textur';
+  if (!wood) return; chestWoodDone = true; const m = wood.clone(); m.color.set(0xd8b890); m.name = 'Truhe_Holz_Textur';
   m.side = THREE.DoubleSide; m.userData.shared = true;
   for (const k of ['Truhe_Korpus', 'Truhe_Deckel']) for (const p of lib[k]?.parts || []) { if (p.mat.name === 'Truhe_Holz') p.mat = m; else { p.mat.side = THREE.DoubleSide; if (p.mat.name === 'Truhe_Gold') { p.mat.color.set(0xf0b030); p.mat.emissive.set(0x6a4208); p.mat.emissiveIntensity = 1; } } }
 }

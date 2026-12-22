@@ -6,7 +6,7 @@
 //   Ab der dritten Grenze (nur leichte Kits, tools/assets/weitstufe.mjs) gilt die Weitstufe geo.userData.weit: die Fernfassung mit noch weniger Dreiecken.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lib } from './assets.js';
+import { lib, verdraengt } from './assets.js';
 import { fernstufen } from './mondschloss.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -49,7 +49,7 @@ function stufen(e, mittel, fern) {
 }
 // ---- Einsetzen: je Ebene. main.js ruft vor jedem Weltbau setzeHD(id): erst kommt überall wieder der alte Bausatz in lib, dann treten die Kits
 // dieser Ebene an dessen Stelle (sonst stünden z. B. in der Frostebene die Sommerbäume der Wiese). Eine Ebene meldet sich mit fuerEbene(id, fn) an.
-const EBENEN = {}, ALT = new Map();   // ALT: Name in lib -> { alt, neu }
+const EBENEN = {}, ALT = verdraengt;   // Name in lib -> { alt, neu }
 export const fuerEbene = (id, fn) => { (EBENEN[id] ||= []).push(fn); };
 export function setzeHD(id) {
   for (const [n, o] of ALT) if (lib[n] === o.neu) { if (o.alt) lib[n] = o.alt; else delete lib[n]; }

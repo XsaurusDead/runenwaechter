@@ -550,11 +550,12 @@ export function disposeGroup(group) {
 // 180 MB noch im Höllenschlund bereit). gruppen: weitere Vorlagen (Effekte). Im Arbeitsspeicher bleiben sie; wird etwas wieder gebraucht, lädt three es von selbst neu hoch.
 // ruht: Gruppe, die gerade nicht zu sehen ist (das Schloss während einer Ebene): ihre Texturen gehen mit (240 MB), die Formen bleiben oben,
 // weil ihre Felder nach dem Hochladen freigegeben sind (siehe schlank() in cells.js)
+export const verdraengt = new Map();   // von hd.js je Ebene ersetzte Bausteine: Name in lib -> { alt, neu }
 export function grafikFrei(scene, gruppen = [], ruht = null) {
   const da = new Set(), merke = (m, f) => { for (const k in m) if (m[k]?.isTexture) f(m[k]); for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) f(m.uniforms[k].value); };
   const sammle = (o) => { if (o === ruht) return; if (o.geometry) da.add(o.geometry); for (const m of [].concat(o.material || [])) if (m) merke(m, t => da.add(t)); for (const c of o.children) sammle(c); }; sammle(scene);
   const weg = new Set(), nimm = (geo, m) => { if (geo && !da.has(geo)) weg.add(geo); if (m) merke(m, t => { if (!da.has(t)) weg.add(t); }); };
-  for (const e of Object.values(lib)) for (const p of e.parts) { nimm(p.geo, p.mat); nimm(null, p.still); }
+  for (const e of [...Object.values(lib), ...[...verdraengt.values()].map(o => o.alt)]) if (e) for (const p of e.parts) { nimm(p.geo, p.mat); nimm(null, p.still); }
   for (const s of [...Object.values(creatures), ...Object.values(animated)]) s.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) nimm(o.geometry, m); });
   for (const g of gruppen) g.traverse(o => { if (o.isMesh) nimm(o.geometry, o.material); });
   ruht?.traverse(o => { for (const m of [].concat(o.material || [])) if (m) merke(m, t => { if (!da.has(t) && !t.isRenderTargetTexture && t.image) weg.add(t); }); });
