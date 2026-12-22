@@ -2,6 +2,7 @@
 // Aufbau: 7 × 6 Streckenkreuze im Abstand von 9,6 m. Aus dem Seed entstehen Lage von Eingang und Wächterhalle, der Verlauf der Strecken,
 // Ringschlüsse, eingestürzte Stummel, der alte Teil, eine abgerissene Gleisbrücke mit Umweg, Schluchten, Fallen und alle Requisiten.
 // Gleicher Seed = gleiche Mine auf jedem Gerät: hier wird ausschließlich makeRng(seed) benutzt.
+import { Footprints } from './placing.js';
 import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
@@ -85,6 +86,17 @@ export function makeMaze(seed = 49) {
 }
 
 // ---------------------------------------------------------------- Layout
+// Grundflächen der Minen-Bauteile [x0, x1, z0, z1] in Metern (Bausatz „Erzlicht“, Größe 1), für das Aufräumen am Ende des Layouts
+const FOOT3 = {
+  Balkenschutt: [-1.1, 1.0, -1.05, 0.75], Barrel: [-0.39, 0.39, -0.39, 0.39], Bohrer: [-0.85, 0.85, -2.3, 0.87], BucketWooden_1: [-0.25, 0.25, -0.25, 0.25], CrateWooden: [-0.47, 0.47, -0.51, 0.51],
+  Dampfrohr: [-1.29, 1.29, -0.62, 0.03], Dampfwinde: [-1.32, 1.54, -0.66, 0.82], Drehplatte: [-0.95, 0.95, -0.95, 0.95], Druckplatte: [-0.87, 0.87, -0.87, 0.87], Fels_1: [-0.45, 0.55, -0.4, 0.45], Fels_2: [-0.9, 0.8, -0.65, 0.85],
+  Fels_3: [-0.34, 0.32, -0.34, 0.34], Felssaeule: [-1.14, 1.08, -1.12, 1.06], Felswand: [-2.17, 2.24, -0.49, 0.47], Feuerkorb: [-0.47, 0.5, -0.49, 0.49], Foerderkorb: [-1.12, 1.12, -1, 1.06], Geode: [-1, 1.03, -0.75, 0.87],
+  Geroell: [-2.4, 2.5, -1.5, 1.4], Gleis_Bruch: [-0.55, 0.56, -1.17, 1.2], Helm: [-0.24, 0.24, -0.24, 0.27], Holzstapel: [-1.24, 1.31, -0.58, 0.58], Knochen: [-0.34, 0.38, -0.55, 0.45], Kohlehaufen: [-0.65, 0.75, -0.7, 0.7],
+  Kerzen: [-0.16, 0.19, -0.19, 0.16], Lore_Kipp: [-1.1, 0.12, -0.84, 0.84], Kristall: [-0.52, 0.5, -0.56, 0.52], Leiter: [-0.28, 0.28, -0.05, 0.6], Leuchtpilz: [-0.32, 0.28, -0.34, 0.27], Lore: [-0.54, 0.54, -0.84, 0.84], Marken: [-0.33, 0.33, -0.05, 0.12],
+  Prellbock: [-0.65, 0.65, -0.2, 0.92], Proben: [-0.31, 0.31, -0.21, 0.21], Schubkarre: [-0.39, 0.39, -0.7, 0.85], Seilrolle: [-0.3, 0.56, -0.31, 0.32], Skull: [-0.22, 0.22, -0.31, 0.28], Stalagmit: [-0.45, 0.42, -0.43, 0.38],
+  Vesper: [-0.23, 0.29, -0.13, 0.15], Warnschild: [-0.77, 0.77, -0.28, 0.28], Werkzeug: [-0.63, 0.68, -0.38, 0.05], Erzader: [-0.8, 0.8, -0.28, 0.2], Stalaktit: [-0.46, 0.42, -0.44, 0.4], Kette: [-0.1, 0.1, -0.1, 0.1],
+};
+
 export function makeLayout3(seed = 49) {
   seed = (seed >>> 0) || 49;
   const r = makeRng((seed * 7919 + 5) >>> 0);
@@ -242,7 +254,7 @@ export function makeLayout3(seed = 49) {
 
   // ---- Ausstattung
   const frames = [], rails = [], props = [], lamps = [], webs = [], signs = [], planks = [], seams = [], decals = [];
-  const prop = (n, x, z, rot = 0, s = 1, y = 0, solid = 0) => { props.push({ n, x, y, z, rot, s }); if (solid) circle(x, z, solid, 'ding'); };
+  const prop = (n, x, z, rot = 0, s = 1, y = 0, solid = 0) => { const p = { n, x, y, z, rot, s, solid }; props.push(p); return p; };   // solid: Radius der Kollision, wird am Ende angelegt
   const lamp = (x, z, y, green, k = 1) => lamps.push({ x, y, z, c: green ? [0.55, 1.0, 0.5] : [1.0, 0.72, 0.42], k, green });   // warmes Öllicht, grün an alten Strecken
   const glowAt = (x, y, z, c, k, R = 5) => lamps.push({ x, y, z, c, k, R, soft: 2.2, hidden: true });
   // Abschnitte einer Strecke, die frei bleiben müssen (Schlucht, Falle, Dampf): [von, bis] in Metern hinter A
@@ -303,8 +315,8 @@ export function makeLayout3(seed = 49) {
   { const e = edges.find(q => !q.main && !q.old && !q.use && !q.broken && (onPath.has(q.a) || onPath.has(q.b)) && nodes[q.a].deg + nodes[q.b].deg > 3);
     if (e) { const A = nodes[onPath.has(e.a) ? e.a : e.b], B = nodes[onPath.has(e.a) ? e.b : e.a], ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), rot = ux ? Math.PI / 2 : 0; for (let t = 2.6; t < 7.5; t += 2.4) rails.push({ x: A.x + ux * t, z: A.z + uz * t, rot }); prop('Lore', A.x + ux * 5.6, A.z + uz * 5.6, rot, 1, 0.1, 0.6); props.push({ n: 'Prellbock', x: A.x + ux * 8.3, y: 0, z: A.z + uz * 8.3, rot, s: 1 }); } }
   // Stummel: Geröll bis unter die Firste, davor ein gebrochener Türstock
-  for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); seg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1 }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); props.push({ n: 'Balkenschutt', x: s.x - s.dx * 2.0 + s.dz * 0.6, y: 0, z: s.z - s.dz * 2.0 + s.dx * 0.6, rot: rot + 0.6, s: 0.8 }); }
-  for (const q of squeezes) { props.push({ n: 'Geroell', x: q.x, y: 0, z: q.z, rot: q.rot + Math.PI / 2, s: 0.5, k: 2 }); prop('Fels_2', q.x + 0.9, q.z + 0.6, 1, 0.8, 0); frames.push({ x: q.x, z: q.z, rot: q.rot ? 0 : Math.PI / 2, w: 2.4, kind: 'bruch', tilt: 0.2 }); }
+  for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); seg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1 }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); props.push({ n: 'Balkenschutt', x: s.x - s.dx * 2.0 + s.dz * 0.6, y: 0, z: s.z - s.dz * 2.0 + s.dx * 0.6, rot: rot + 0.6, s: 0.8, fest: 1 }); }
+  for (const q of squeezes) { props.push({ n: 'Geroell', x: q.x, y: 0, z: q.z, rot: q.rot + Math.PI / 2, s: 0.5, k: 2 }); prop('Fels_2', q.x + 0.9, q.z + 0.6, 1, 0.8, 0).fest = 1; frames.push({ x: q.x, z: q.z, rot: q.rot ? 0 : Math.PI / 2, w: 2.4, kind: 'bruch', tilt: 0.2 }); }
   // Schluchten: Warnlampen an beiden Kanten, abgerissene Gleise, Geröll am Rand
   for (const p of pits) {
     for (const [a, s] of [[p.a0, -1], [p.a1, 1]]) {
@@ -413,7 +425,7 @@ export function makeLayout3(seed = 49) {
             if (art === 'w') props.push({ n: n2, x: p.x, y: n2 === 'Erzader' ? qr(1.0, 1.7) : 0, z: p.z, rot: wallRot(sd), s: sc, ...(n2 === 'Erzader' ? { wall: true } : { flat: true }) });
             else if (art === 't') props.push({ n: n2, x: p.x, y: 3.12, z: p.z, rot: qr(0, 6.28), s: sc, top: true });
             else if (art === 'f') fire(p.x, p.z);
-            else { props.push({ n: n2, x: p.x, y: 0, z: p.z, rot: n2 === 'Schubkarre' || n2 === 'Holzstapel' ? (horiz ? 0 : Math.PI / 2) + qr(-0.2, 0.2) : qr(0, 6.28), s: sc * qr(0.92, 1.08) }); if (art === 's') circle(p.x, p.z, n2 === 'Holzstapel' ? 0.55 : 0.42, 'ding'); }
+            else { props.push({ n: n2, x: p.x, y: 0, z: p.z, rot: n2 === 'Schubkarre' || n2 === 'Holzstapel' ? (horiz ? 0 : Math.PI / 2) + qr(-0.2, 0.2) : qr(0, 6.28), s: sc * qr(0.92, 1.08), solid: art === 's' ? (n2 === 'Holzstapel' ? 0.55 : 0.42) : 0 }); }
           }
           const gl = GLOW[kind]; if (gl) glowAt(c.x, kind === 'kristall' || kind === 'pilz' ? 0.5 : 0.35, c.z, gl[0], gl[1], gl[2]);
           if (kind === 'tropf') decals.push({ k: 'pfuetze', x: c.x, z: c.z, s: qr(0.6, 1.1), rot: qr(0, 6.28) });
@@ -457,7 +469,7 @@ export function makeLayout3(seed = 49) {
       for (let k = frames.length - 1; k >= 0; k--) if (Math.abs((e.horiz ? frames[k].x : frames[k].z) - along) < 0.9 && Math.abs((e.horiz ? frames[k].z : frames[k].x) - e.lat) < 1) frames.splice(k, 1);
       pendels.push({ id: 'pendel' + pendels.length, edge: e, x: c.x, z: c.z, horiz: e.horiz, lat: e.lat, along, w: e.wM, per: 2.2 + q() * 0.8, ph: q() * 6.283, len: 2.5 });
       lamp(c.x + (e.horiz ? 1.6 : 0), c.z + (e.horiz ? 0 : 1.6), 2.6, false, 0.7); }
-    for (let i = 0; i < 80 && drops.length < 6; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e) continue; const t = 2 + q() * (e.len - 4), c = e.at(t, (q() - 0.5) * 0.8);
+    for (let i = 0; i < 80 && drops.length < 6; i++) { const e = cand[Math.floor(q() * cand.length)]; if (!e) continue; const t = 1.2 + 2.4 * Math.max(1, Math.round((0.8 + q() * (e.len - 4)) / 2.4)), c = e.at(t, (q() - 0.5) * 0.8);   // zwischen zwei Türstöcken
       if (pendels.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 5) || drops.some(d => Math.hypot(d.x - c.x, d.z - c.z) < 10) || Math.hypot(c.x - entry.x, c.z - entry.z) < 10 || !walkAt(c.x, c.z)) continue;
       drops.push({ id: 'tropf' + drops.length, x: c.x, z: c.z, y: ceilAt(c.x, c.z) - 0.05, s: 0.9 + q() * 0.5 }); }
   }
@@ -481,11 +493,11 @@ export function makeLayout3(seed = 49) {
       for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (l.hidden || l.crystal) continue; if (q() < 0.35) lamps.splice(i, 1); else { l.c = [1.0, 0.6, 0.3]; l.k *= 0.8; l.flicker = true; } }
       // Einstürze: Geröllhalden und quer liegende Balken (lassen eine Gasse frei), umgekippte Loren, Gerippe, überall Spinnweben
       for (const e of edges) { if (e.broken) continue; const ko = keepOut(e), free = (t) => !ko.some(([a, b]) => t > a - 1.2 && t < b + 1.2), wallRot = (sd) => e.horiz ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI / 2 : -Math.PI / 2);
-        if (q() < 0.55) { const t = 2 + q() * (e.len - 4); if (free(t)) { const sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.8)); props.push({ n: 'Geroell', x: p.x, y: 0, z: p.z, rot: wallRot(sd) + Math.PI / 2, s: 0.3 + q() * 0.1, k: 1.6 }); circle(p.x, p.z, 0.85, 'ding');   // kleine Halde am Stoß: sichtbare Größe passt zur Kollision
+        if (q() < 0.55) { const t = 2 + q() * (e.len - 4); if (free(t)) { const sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.8)); props.push({ n: 'Geroell', x: p.x, y: 0, z: p.z, rot: wallRot(sd) + Math.PI / 2, s: 0.3 + q() * 0.1, k: 1.6, solid: 0.85 });   // kleine Halde am Stoß: sichtbare Größe passt zur Kollision
           const b = e.at(t + 0.9, sd * (e.wM / 2 - 0.9)); props.push({ n: 'Balkenschutt', x: b.x, y: 0, z: b.z, rot: (e.horiz ? 0 : Math.PI / 2) + (q() - 0.5) * 0.6, s: 0.9 }); } }
         if (q() < 0.3) { const t = 2 + q() * (e.len - 4); if (free(t)) { const p = e.at(t, (q() < 0.5 ? -1 : 1) * (e.wM / 2 - 0.5)); props.push({ n: q() < 0.5 ? 'Knochen' : 'Skull', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1 + q() * 0.3 }); } }
         for (let t = 2.4; t < e.len - 1.2; t += 2.4) if (q() < 0.4) { const c = e.at(t); webs.push({ x: c.x, z: c.z, rot: e.horiz ? Math.PI / 2 : 0, w: e.wM, side: q() < 0.5 ? -1 : 1 }); } }
-      for (const c of chambers) { const nd = nodes[c.n]; props.push({ n: 'Lore', x: nd.x - 1.4, y: 0.25, z: nd.z + 1.6, rot: 0.6, s: 1, lean: 1.3 }); circle(nd.x - 1.4, nd.z + 1.6, 0.7, 'ding'); }
+      for (const c of chambers) { const nd = nodes[c.n]; props.push({ n: 'Lore', x: nd.x - 1.4, y: 0.45, z: nd.z + 1.6, rot: 0.6, s: 1, roll: 1.45, kipp: 1 }); }   // liegt auf der Seite
       // Tageslicht fällt durch Risse in der Firste: helle Schächte mit Staub, darunter ein warmer Lichtfleck
       for (let i = 0; i < 160 && shafts.length < 9; i++) { const e = edges[Math.floor(q() * edges.length)]; if (!e || e.broken || e.len < 6) continue; const c = e.at(2 + q() * (e.len - 4), (q() - 0.5) * 0.6);
         if (!walkAt(c.x, c.z) || shafts.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 14) || Math.hypot(c.x - entry.x, c.z - entry.z) < 8 || pendels.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 4)) continue;
@@ -500,12 +512,60 @@ export function makeLayout3(seed = 49) {
         if (q() < 0.18) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.45)); props.push({ n: 'Kerzen', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1.3 }); props.push({ n: 'Skull', x: p.x + 0.35, y: 0, z: p.z - 0.2, rot: q() * 6.28, s: 1 }); lamps.push({ x: p.x, y: 0.5, z: p.z, c: [1.0, 0.7, 0.35], k: 0.6, R: 3.4, soft: 2, hidden: true }); } }
     }
   }
+  // ---- Aufräumen: Was lose am Stoß oder an der Firste steht, weicht Stempeln, Gleisen, Fallen und den anderen Dingen aus (ohne Würfel).
+  // Die festen Zusammenstellungen (Einstürze, Maschinen, Säulen, Gleisenden) bleiben, wo sie sind. Findet sich kein Platz, entfällt das Teil.
+  const taken = new Footprints(FOOT3, 4), high = new Footprints(FOOT3, 4), stoss = new Footprints(FOOT3, 4);   // Boden, Firste, Wandfläche
+  { const at = (f, lx, lz) => { const c = Math.cos(f.rot), s = Math.sin(f.rot); return [f.x + lx * c + lz * s, f.z - lx * s + lz * c]; };
+    const box = (F, f, lx, lz, hx, hz, tag) => { const [x, z] = at(f, lx, lz); F.add(F.rect(x, z, hx, hz, f.rot), tag); };
+    for (const f of frames) { const h = f.w / 2;
+      if (f.kind === 'bruch') { box(taken, f, -h + 0.22, 0.04, 0.2, 0.18, 'stempel'); box(taken, f, h * 0.15, 0.36, h * 0.3, 0.24, 'stempel'); box(taken, f, h - 0.35, 0.45, 0.27, 1.12, 'stempel'); box(stoss, f, 0, 0, h + 0.1, 0.2, 'stempel'); box(high, f, -h * 0.4, 0.1, h * 0.6, 0.25, 'stempel'); }
+      else { for (const sd of [-1, 1]) box(taken, f, sd * (h - 0.24), 0, 0.23, 0.17, 'stempel'); box(stoss, f, 0, 0, h + 0.1, 0.17, 'stempel'); box(high, f, 0, 0, h, 0.2, 'kappe'); } }
+    for (const p of planks) box(high, p, 0, 0, p.w / 2 - 0.3, 1.28, 'verzug');
+    for (const l of lamps) if (!l.hidden && !l.crystal) high.add(high.rect(l.x, l.z, 0.18, 0.18), 'lampe');
+    for (const q of rails) box(taken, q, 0, 0, 0.56, 1.2, 'gleis');
+    for (const s of signs) taken.add(taken.rect(s.x, s.z, 0.3, 0.3), 'schild');
+    for (const c of chests) taken.add(taken.rect(c.x, c.z, 0.65, 0.65), 'truhe');
+    taken.add(taken.rect(bossChest.x, bossChest.z, 0.8, 0.8), 'truhe'); taken.add(taken.rect(portal.x, portal.z, 3.0, 0.9), 'portal');
+    for (const b of lavaStrips) taken.add(taken.rect((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2), 'lava');
+    for (const p of pits) taken.add(taken.rect(p.cx, p.cz, (p.x1 - p.x0) / 2 + 0.25, (p.z1 - p.z0) / 2 + 0.25), 'schlucht');
+    for (const p of pendels) taken.add(p.horiz ? taken.rect(p.x, p.z, 1.0, p.w / 2) : taken.rect(p.x, p.z, p.w / 2, 1.0), 'pendel');
+    for (const s of seams) { const o = s.side * (s.w / 2); stoss.add(s.horiz ? stoss.rect(s.x, s.z + o, s.len / 2, 0.3) : stoss.rect(s.x + o, s.z, 0.3, s.len / 2), 'floez'); taken.add(s.horiz ? taken.rect(s.x, s.z + o, s.len / 2, 0.2) : taken.rect(s.x + o, s.z, 0.2, s.len / 2), 'floez'); }
+    for (const d of drops) high.add(high.rect(d.x, d.z, 0.4 * d.s, 0.4 * d.s), 'tropf');
+    const LOSE = /^(Balkenschutt|Barrel|BucketWooden_1|CrateWooden|Fels_[123]|Helm|Holzstapel|Knochen|Kohlehaufen|Kerzen|Kristall|Leiter|Leuchtpilz|Marken|Proben|Schubkarre|Seilrolle|Skull|Stalagmit|Vesper|Warnschild|Werkzeug)$/;
+    const ROH = /^(Fels_|Stalagmit|Kohlehaufen|Kristall|Leuchtpilz|Balkenschutt)/;   // Gestein und Schutt dürfen ein Stück im Stoß stecken
+    const fest = (p) => p.fest || !LOSE.test(p.n) && !p.top && !p.wall;
+    const wandnah = (x, z) => { for (let d = 0.1; d < 2.4; d += 0.1) if (!walkAt(x + d, z) || !walkAt(x - d, z) || !walkAt(x, z + d) || !walkAt(x, z - d)) return d; return 2.4; };
+    const inside = (q, m) => { if (!q) return true; const hx = Math.max(0.05, q.hx - m), hz = Math.max(0.05, q.hz - m); for (const [a, b] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q.x + a * hx * q.c + b * hz * q.s, z = q.z - a * hx * q.s + b * hz * q.c; if (!walkAt(x, z) || pitAt(x, z)) return false; } return true; };
+    for (const p of props) if (fest(p) && !p.kipp && p.n !== 'Lore_Ladung' && p.n !== 'Stalaktit') { const q = taken.add(taken.of(p.n, p.x, p.z, p.rot, p.s), p.n); if (q && /^(Dampfrohr|Dampfwinde|Bohrer|Felswand|Geode)$/.test(p.n)) stoss.add({ ...q }, p.n); }
+    for (const p of props) if (p.kipp) { const e = { n: 'Lore_Kipp', x: p.x, z: p.z, rot: p.rot, s: 1 };   // umgekippte Loren: freier Fleck in der Kammer
+      if (taken.fit(e, 3, 0.1, (x, z) => inside(taken.of(e.n, x, z, e.rot, 1), 0))) { p.x = e.x; p.z = e.z; const q = taken.add(taken.of(e.n, e.x, e.z, e.rot, 1), 'Lore'); circle(q.x, q.z, 0.75, 'ding'); } else p.n = ''; }
+    const weg = new Set(props.filter(p => !p.n)), slide = (p, F, reach, room) => {   // entlang des Stoßes verschieben: Wandteile
+      const c = Math.cos(p.rot), s = Math.sin(p.rot), x0 = p.x, z0 = p.z, tief = p.n === 'Leiter' ? 1.3 : 0.9, wall = (x, z) => { for (let d = 0; d < tief; d += 0.1) if (!walkAt(x + s * (d - 0.3), z + c * (d - 0.3))) return true; return false; };
+      for (let d = 0; d <= reach; d += 0.2) for (const sd of d ? [1, -1] : [1]) { const x = x0 + c * d * sd, z = z0 - s * d * sd, q = F[0].of(p.n, x, z, p.rot, p.s); if (!q) return true;
+        if (F.some(f => f.hit(q, 0.03)) || room && (!wall(x, z) || !wall(x + c * q.hx, z - s * q.hx) || !wall(x - c * q.hx, z + s * q.hx))) continue;
+        p.x = x; p.z = z; for (const f of F) f.add({ ...q }, p.n); return true; }
+      return false; };
+    // erst die Wand (Erzadern, Werkzeug, Leitern), dann die Firste, dann alles Lose am Boden: Großes vor Kleinem
+    for (const p of props) if (!p.fest && p.wall) { const s0 = p.s; if (!slide(p, [stoss], 3.4, true)) { p.s = s0 * 0.75; if (!slide(p, [stoss], 3.4, true)) weg.add(p); } }
+    for (const p of props) if (!p.fest && (p.n === 'Werkzeug' || p.n === 'Leiter')) { if (!slide(p, [taken, stoss], 3.4, true)) weg.add(p); }
+    for (const p of props) if (!p.fest && p.top) { const q0 = wandnah(p.x, p.z); if (!high.fit(p, 1.5, 0.02, (x, z) => walkAt(x, z) && wandnah(x, z) > Math.min(0.5, q0))) weg.add(p); else high.add(high.of(p.n, p.x, p.z, p.rot, p.s), p.n); }
+    const area = (p) => { const f = FOOT3[p.n]; return f ? (f[1] - f[0]) * (f[3] - f[2]) * p.s * p.s : 0; };
+    const lose = props.filter(p => LOSE.test(p.n) && !p.fest && p.n !== 'Werkzeug' && p.n !== 'Leiter').map((p, i) => [p, i]).sort((a, b) => area(b[0]) - area(a[0]) || a[1] - b[1]).map(a => a[0]);
+    for (const p of lose) { const m = ROH.test(p.n) ? 0.22 : 0.05, w0 = wandnah(p.x, p.z) + 0.35, s0 = p.s; let ok = false;
+      for (const k of [1, 0.8, 0.62]) { p.s = s0 * k; if (k < 1 && !/^(Holzstapel|Balkenschutt|Kohlehaufen|Fels_|Stalagmit|Kristall|Leuchtpilz|Knochen)/.test(p.n)) break;
+        if (taken.fit(p, area(p) < 0.6 ? 2.4 : 1.8, 0.03, (x, z) => wandnah(x, z) < w0 && inside(taken.of(p.n, x, z, p.rot, p.s), m)) ) { ok = true; break; } }
+      if (ok && !inside(taken.of(p.n, p.x, p.z, p.rot, p.s), m + 0.12)) { const x0 = p.x, z0 = p.z; ok = false;   // steckt im Fels: vom Stoß abrücken
+        for (let d = 0.1; d < 0.9 && !ok; d += 0.1) for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = taken.of(p.n, x0 + ax * d, z0 + az * d, p.rot, p.s); if (inside(q, m + 0.06) && !taken.hit(q, 0.02)) { p.x = x0 + ax * d; p.z = z0 + az * d; ok = true; break; } } }
+      if (ok) taken.add(taken.of(p.n, p.x, p.z, p.rot, p.s), p.n); else weg.add(p); }
+    for (let i = props.length - 1; i >= 0; i--) if (weg.has(props[i])) props.splice(i, 1);
+    // Kollision erst jetzt: sie gehört zu dem, was wirklich dasteht
+    for (const p of props) if (p.solid) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); }
   return {
     name: 'Die verlassene Kohlemine', variant: VAR.id, variantName: VAR.name, level: 3, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
-    frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
+    taken, frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
     chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, shafts, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },

@@ -359,7 +359,7 @@ export function buildWorld3(L, scene, Q = 1) {
     flatInto(b, geo, mat, m, tmpC, k, emis, kTri);
   }
   // Baustein setzen. o: { k Helligkeit, lean Neigung, lx/ly/lz Messpunkt des Lichts, emis Leuchtfarbe }
-  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
+  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
 
   // ---- Holz: Stämme und Bretter mit der Holztextur des Dorf-Pakets (Maserung längs)
   const woodSrc = findMat('MI_WoodTrim', 0x6a4a2c);
@@ -402,7 +402,7 @@ export function buildWorld3(L, scene, Q = 1) {
   for (const f of L.frames) {
     const key = f.w.toFixed(1) + f.kind + (f.kind === 'neu' ? Math.floor(r() * 2) : Math.floor(r() * 3));
     let g = frameCache.get(key); if (!g) { g = frameGeo(f.w, f.kind); frameCache.set(key, g); }
-    const m = M4().compose(V(f.x, 0, f.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.rot, f.tilt)), V(1, 1, 1));
+    const m = M4().compose(V(f.x, -Math.abs(Math.sin(f.tilt)) * (f.w / 2 - 0.16), f.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.rot, f.tilt)), V(1, 1, 1));   // schiefer Türstock: beide Stempel stehen auf der Sohle, keiner hängt
     if (f.kind === 'neu' && ++freshFrame % 4 === 1) {
       m.scale(V(f.w / 4, 1, 1));
       for (const p of lib.Strecke.parts) putFlat(p.geo, p.mat, m, f.x, 2.2, f.z, 1.24);
@@ -468,7 +468,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (p.n === 'Kette') suspend(px,p.y,pz);
     // Keep parked vehicles on the floor when there is no track underneath.
     let y = p.y;
-    if (p.n === 'Lore' || p.n === 'Lore_Ladung') {
+    if (p.roll) o.roll = p.roll; else if (p.n === 'Lore' || p.n === 'Lore_Ladung') {
       y = L.rails.some(q => Math.hypot(q.x-px,q.z-pz)<1.25) ? .15 : .006;
     }
     model(p.n, px, y, pz, p.rot, p.s, p.k || 1, o);
@@ -483,7 +483,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (!walk(i, j) || pitCell(i, j) || hash(i, j, 91) > 0.075) continue;
     const dx = (walk(i - 1, j) ? 0 : -1) + (walk(i + 1, j) ? 0 : 1), dz = (walk(i, j - 1) ? 0 : -1) + (walk(i, j + 1) ? 0 : 1); if (!dx && !dz) continue;
     const x = X0 + (i + 0.5 + dx * (0.2 + hash(i, j, 92) * 0.2)) * GS, z = Z0 + (j + 0.5 + dz * (0.2 + hash(j, i, 93) * 0.2)) * GS, big = hash(i, j, 94) < 0.3, name = big ? 'Fels_1' : 'Fels_3', s = big ? 0.5 + hash(i, j, 95) * 0.4 : 0.7 + hash(i, j, 95) * 0.9;
-    if (L.pitAt(x, z, -1.2) || L.props.some(p => Math.abs(p.x - x) < 0.7 && Math.abs(p.z - z) < 0.7)) continue;
+    if (L.pitAt(x, z, -1.2) || L.taken.hit(L.taken.rect(x, z, 0.42 * s, 0.36 * s), 0.02)) continue;
     model(name, x, -(lib[name]?.box.min.y ?? 0) * s - 0.04, z, hash(i, j, 96) * 6.28, s, 1, { ly: 0.6 });
   }
   // Lampen: Modell am Haken, Leuchtpunkt als Sprite
