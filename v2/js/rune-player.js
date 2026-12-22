@@ -1,9 +1,9 @@
 // Runenwächter 2 · visual layer only. All positions are in metres, all times in seconds.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lader } from './lader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
-const loader = new GLTFLoader();
+const loader = lader;
 const library = new Map(), pending = new Map();
 const forward = new T.Vector3(0,0,-1), up = new T.Vector3(0,1,0);
 const vec = (v) => v?.isVector3 ? v.clone() : Array.isArray(v) ? new T.Vector3(...v) : new T.Vector3(v.x,v.y,v.z);

@@ -1,5 +1,5 @@
 /* Sternensiegel • Start, Lobby und Bildschirm-Overlays */
-:root{--ink:#f7f3e8;--gold:#ffdf9c;--dim:#c2d6e5;--panel:#08182ee8;--ice:#7cf5eb;--trim:#b79661;--sky:url("Nacht.png")}
+:root{--ink:#f7f3e8;--gold:#ffdf9c;--dim:#c2d6e5;--panel:#08182ee8;--ice:#7cf5eb;--trim:#b79661;--sky:url("Nacht.webp")}
 body{font-family:"Segoe UI",sans-serif;font-size:16px;background:#061322}
 #menu,#loading{background:linear-gradient(90deg,#030f21bc,#07172c66 42%,transparent 72%),var(--sky) 75% center/cover no-repeat,#061322}
 #loading{background-image:linear-gradient(#041325a6,#061427e8),var(--sky);align-content:center;gap:26px}

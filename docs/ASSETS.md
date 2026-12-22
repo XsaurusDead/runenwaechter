@@ -196,5 +196,19 @@ aus `sternhof.glb`; das Skript gibt auch Breite und Länge der Wappen für die M
 
 ## Sternensiegel
 
-`sternensiegel/` (Oberflächen-Paket mit Titelmotiv `Nacht.png`, Zeichen und Zeichencode samt Einbau-Patch für V1 und V2):
+`sternensiegel/` (Oberflächen-Paket mit Titelmotiv `Nacht.webp`, Zeichen und Zeichencode samt Einbau-Patch für V1 und V2):
 vom Projektinhaber bereitgestellt.
+
+## Gepackte Modelle
+
+Alle GLB-Dateien unter `v2/assets/` sind mit der freien Erweiterung `EXT_meshopt_compression` gepackt (201 → 61 MB, Bilder
+unverändert). `v2/js/lader.js` ist der gemeinsame Lader mit dem passenden Decoder. Neue Modelle werden so eingebaut:
+
+- `node tools/assets/glb_pack.mjs datei.glb …` (braucht `npm i meshoptimizer@0.22`, Ordner in der Umgebungsvariable `MESHOPT`).
+  `--flach` lässt bei flach schattierten Modellen die Normalen weg (Kreaturen, Magier, Raureif, Sonnengrab, Nordlicht,
+  Sonnenfeuer), `--ordnung` erhält die Reihenfolge der Ecken (nötig, wo der Code Teile nach ihr einfärbt, etwa Buchrücken).
+  Ungepackte Dateien lädt das Spiel genauso.
+- `stage1.glb` ist in zwei Dateien geteilt (`tools/assets/glb_teilen.mjs`): `stage1_schloss.glb` mit den 20 Bausteinen, die das
+  Schloss braucht (auch die Wände holen dort ihr Material: `MI_Brick`, `MI_UnevenBrick`, `MI_Plaster`), lädt vor dem Hauptmenü,
+  der Rest danach im Hintergrund. Nutzt das Schloss einen weiteren Baustein des Grasland-Kits, gehört er in `stage1_schloss.glb`.
+- Blender kann die gepackten Dateien nicht öffnen. Die ungepackten Fassungen liegen in der Git-Geschichte (Stand `97ce436`).

@@ -1,13 +1,15 @@
 // Magier-Figuren aus den fertigen Modellen (assets/mages): Abbild im Spiegel, Puppe im Skin-Laden, Mitspieler.
 // Jedes Modell bringt die Bewegungen Idle, Move und Attack mit. Geladen wird nur der gerade gebrauchte Skin.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { flacheFigur } from './assets.js';
 
-const loader = new GLTFLoader(), cache = new Map();
+const loader = lader, cache = new Map();
 export function loadMage(file) {
   if (!cache.has(file)) cache.set(file, loader.loadAsync(file).then(g => {
-    g.scene.traverse(o => { if (o.isMesh) { const s = o.material, m = new THREE.MeshLambertMaterial({ color: s.color?.clone() ?? 0xffffff, map: s.map || null, vertexColors: !!(s.vertexColors || o.geometry.attributes.color) }); if (s.emissiveMap) { m.emissiveMap = s.emissiveMap; m.emissive.set(0xffffff); } o.material = m; o.frustumCulled = false; } });
+    g.scene.traverse(o => { if (o.isMesh) { const s = o.material, m = new THREE.MeshLambertMaterial({ color: s.color?.clone() ?? 0xffffff, map: s.map || null, vertexColors: !!(s.vertexColors || o.geometry.attributes.color), flatShading: !o.geometry.attributes.normal }); if (s.emissiveMap) { m.emissiveMap = s.emissiveMap; m.emissive.set(0xffffff); } o.material = m; o.frustumCulled = false; } });
+    flacheFigur(g.scene);
     return { scene: g.scene, clips: Object.fromEntries(g.animations.map(c => [c.name, c])) };
   }).catch(e => { cache.delete(file); throw e; }));
   return cache.get(file);

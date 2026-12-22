@@ -654,7 +654,7 @@ Norden bleibt Norden) und hat eine eigene Tiefe, sodass die Welt sie nie verdeck
 
 Gemeinsamer Ordner `sternensiegel/` im Stamm (für V1 und V2): `atelier.js` (Rahmen, Farben, Schrift, Siegel und 33 Zeichen
 für die Canvas-Tafeln), `control.js` (Knöpfe, Runenmedaillons, Roben, Balken, Hinweise), `combat.js` (Gegnerleisten,
-Zeiger), `skin.css` (HTML-Ansichten), `Nacht.png` (Titelmotiv), `zeichen/*.svg`.
+Zeiger), `skin.css` (HTML-Ansichten), `Nacht.webp` (Titelmotiv), `zeichen/*.svg`.
 Neu gestaltet: Startseite mit Titelbild, Ladeanzeige, Mehrspieler-Fenster, Löschdialog, Pause, Fadenkreuz; Einstellungen
 (Ton, Stimmen, Grafik, Steuerung); alle Stationen im Schloss (Zauberladen, Skin-Laden und Spiegel, Weltenglobus,
 Stabständer, Lesepult, Trophäenwand); im Abenteuer Armschiene, Zauberliste, Schriftrollen, Menüs, Ansagen, Gegner- und

@@ -3,7 +3,7 @@
 // Mana. Im Spiel klappt der linke Abzug das Buch auf und wieder zu (Umschalten). Mitspieler sehen das Buch an der linken Hand
 // des Besitzers auf- und zuklappen (remoteBook: eigene Kopie mit eigenen Balken, Werten und Zauberliste).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lader } from './lader.js';
 
 export function initHerzblatt(gltf) {
   const root = gltf.scene;
@@ -108,7 +108,7 @@ export function initHerzblatt(gltf) {
 export function mountHerzblatt(rig,equipped,spells,runes) {
   let slotTimer = 0;
   let book = null;
-  const ready = new GLTFLoader().loadAsync(new URL('../assets/Herzblatt.glb', import.meta.url).href)
+  const ready = lader.loadAsync(new URL('../assets/Herzblatt.glb', import.meta.url).href)
     .then(g => {
       SRC = { scene: g.scene.clone(true), animations: g.animations };
       SRC.scene.traverse(o => { if (o.isMesh && /^Fuellung_|^Zauberplaetze$|^Wert_/.test(o.name)) { o.material = o.material.clone(); if (o.material.map) o.material.map = o.material.map.clone(); } });

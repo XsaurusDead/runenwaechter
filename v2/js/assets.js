@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { Zellwerk, Streuwerk } from './cells.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { moveInfo, moveGeo, moveMaterial } from './rfmove.js';
 
 export const lib = {};        // Name -> { parts: [{ geo, mat }], box }
 export const creatures = {};  // Schlüssel -> { scene, clips }
-const loader = new GLTFLoader();
+const loader = lader;
 const matCache = new Map();
 
 const TINT = {};
@@ -20,12 +20,13 @@ const gleiche = new Map();
 // Kit-Materialien gehören allen Bausteinen gemeinsam. Wer eines umfärben will, nimmt eine eigene Kopie (samt Shader-Zusätzen).
 export function eigenesMat(mat) { const m = mat.clone(); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; m.userData = { ...mat.userData, shared: false }; return m; }
 export function toLambert(m, geo) {
-  const key = m.uuid + (geo?.attributes.color ? 'c' : '');
+  const key = m.uuid + (geo?.attributes.color ? 'c' : '') + (geo && !geo.attributes.normal ? 'f' : '');
   if (matCache.has(key)) return matCache.get(key);
   const p = { color: m.color?.clone() ?? new THREE.Color(0xffffff), map: m.map || null, name: m.name };
   if (m.map) { m.map.anisotropy = 8; }
   if (TINT[m.name]) p.color.set(TINT[m.name]);
   if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = new THREE.Vector2(0.9, 0.9); m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
+  if (m.flatShading || (geo && !geo.attributes.normal)) p.flatShading = true;
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }
   if (m.map && (m.transparent || m.alphaTest > 0 || ALPHA.test(m.name))) { out.alphaTest = 0.45; out.side = THREE.DoubleSide; }
@@ -35,7 +36,7 @@ export function toLambert(m, geo) {
   if (m.name === 'MI_WindowGlass') { out.color.set(0x9fc4d8); out.emissive.set(0x1a2a34); }
   out.userData.shared = true; // gehört zum Kit, wird beim Entsorgen einer Welt nicht freigegeben
   // Viele Einzeldateien bringen denselben Stoff mit (z. B. 14-mal „SG_Stein“): einer genügt, dann landen alle im selben Netz
-  const sig = [out.name, out.color.getHexString(), out.map?.uuid, out.normalMap?.uuid, out.emissive.getHexString(), out.emissiveIntensity, out.alphaTest, out.side, out.transparent, out.opacity, out.vertexColors].join('|');
+  const sig = [out.name, out.color.getHexString(), out.map?.uuid, out.normalMap?.uuid, out.emissive.getHexString(), out.emissiveIntensity, out.alphaTest, out.side, out.transparent, out.opacity, out.vertexColors, out.flatShading].join('|');
   if (!gleiche.has(sig)) gleiche.set(sig, out);
   matCache.set(key, gleiche.get(sig));
   return gleiche.get(sig);
@@ -97,8 +98,14 @@ function tintModel(name, e) {
   }
 }
 
+// Dasselbe Bild in mehreren Kits (Prüfsumme im Namen, siehe glb_teilen.mjs) nur einmal auf der Grafikkarte halten
+const bilder = new Map();
+function gleicheBilder(root) {
+  root.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'aoMap']) { const t = o.material[k]; if (!t || !/#\w{10}$/.test(t.name)) continue; const s = [t.name, t.wrapS, t.wrapT, t.minFilter, t.magFilter, t.colorSpace, t.channel].join('|'), a = bilder.get(s); if (!a) bilder.set(s, t); else if (a !== t) o.material[k] = a; } });
+}
+
 export async function loadKit(url) {
-  const gltf = await loader.loadAsync(url);
+  const gltf = await loader.loadAsync(url); gleicheBilder(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
   for (const top of gltf.scene.children) {
     const parts = [];
@@ -126,7 +133,7 @@ export async function loadCreature(key, url) {
   gltf.scene.traverse(o => {
     if (o.isMesh) {
       const src = o.material;
-      const m = new THREE.MeshLambertMaterial({ color: src.color?.clone() ?? 0xffffff, map: src.map || null, name: src.name });
+      const m = new THREE.MeshLambertMaterial({ color: src.color?.clone() ?? 0xffffff, map: src.map || null, name: src.name, flatShading: !o.geometry.attributes.normal });
       if (src.emissiveMap) { m.emissiveMap = src.emissiveMap; m.emissive.set(0xffffff); } // leuchtende Runen und Augen
       if (src.vertexColors) m.vertexColors = true;
       o.material = m; o.frustumCulled = false;
@@ -146,12 +153,13 @@ export async function loadCreature(key, url) {
     const merged = mergeGeometries(geos, false);
     if (merged) {
       const first = skinned[0];
-      const mesh = new THREE.SkinnedMesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const mesh = new THREE.SkinnedMesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !merged.attributes.normal }));
       mesh.position.copy(first.position); mesh.quaternion.copy(first.quaternion); mesh.scale.copy(first.scale);
       first.parent.add(mesh); mesh.bind(first.skeleton, first.bindMatrix); mesh.frustumCulled = false;
       for (const m of skinned) m.parent.remove(m);
     }
   }
+  flacheFigur(gltf.scene);
   const clips = {};
   for (const c of gltf.animations) clips[c.name.replace(/^.*\|/, '').replace(/^(Spider|Rat|Wasp|Snake|Frog)_/, '')] = c;
   const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -305,27 +313,38 @@ export function lodMaterial(mat, mode, dist, instanced) {
 // halb so viele Daten je Ecke. schlicht(geo, mat) liefert diese Fassung (einmal je Baustein berechnet) oder unverändert, was nicht passt.
 const flachMats = new Map();
 function flachMat(mat) { let m = flachMats.get(mat.uuid); if (!m) { m = eigenesMat(mat); m.flatShading = true; m.userData.shared = true; flachMats.set(mat.uuid, m); } return m; }
+// Rohdaten eines Merkmals: [Feld, Schrittweite, Versatz]
+const roh = (a) => a.isInterleavedBufferAttribute ? [a.data.array, a.data.stride, a.offset] : [a.array, a.itemSize, 0];
 function istFlach(geo) {
-  const P = geo.attributes.position.array, N = geo.attributes.normal?.array, I = geo.index?.array, n = I ? I.length : P.length / 3; if (!(N instanceof Float32Array)) return false;
+  const G = geo.attributes, I = geo.index?.array; if (!G.normal || !(roh(G.position)[0] instanceof Float32Array)) return false; const [P, ps, po] = roh(G.position), N = G.normal, n = I ? I.length : G.position.count;
   for (let t = 0; t < n; t += 3) {
-    const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, c = (I ? I[t + 2] : t + 2) * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) * 0.995; if (l < 1e-9) continue;
-    if (x * N[a] + y * N[a + 1] + z * N[a + 2] < l || x * N[b] + y * N[b + 1] + z * N[b + 2] < l || x * N[c] + y * N[c + 1] + z * N[c + 2] < l) return false;
+    const i = I ? I[t] : t, j = I ? I[t + 1] : t + 1, k = I ? I[t + 2] : t + 2, a = i * ps + po, b = j * ps + po, c = k * ps + po, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) * 0.99; if (l < 1e-9) continue;
+    if (x * N.getX(i) + y * N.getY(i) + z * N.getZ(i) < l || x * N.getX(j) + y * N.getY(j) + z * N.getZ(j) < l || x * N.getX(k) + y * N.getY(k) + z * N.getZ(k) < l) return false;
   }
   return true;
 }
-function geteilt(geo) {
-  const G = geo.attributes, P = G.position.array, C = G.color, n = G.position.count, w = C ? 6 : 3, W = new Float32Array(n * w); for (let i = 0; i < n; i++) { const o = i * w; W[o] = P[i * 3] + 0; W[o + 1] = P[i * 3 + 1] + 0; W[o + 2] = P[i * 3 + 2] + 0; if (C) { W[o + 3] = C.getX(i); W[o + 4] = C.getY(i); W[o + 5] = C.getZ(i); } }
+// Gleiche Ecken (in allen Merkmalen außer den weggelassenen) nur einmal speichern. Bewegungsdaten (rf…) sind je Teil gleich, sie zählen nicht mit
+function geteilt(geo, ohne) {
+  const G = geo.attributes, n = G.position.count, keys = Object.keys(G).filter(k => !ohne.includes(k)), hk = keys.filter(k => !k.startsWith('rf')).map(k => [...roh(G[k]), G[k].itemSize]), w = hk.reduce((s, q) => s + q[3], 0), W = new Float32Array(n * w);
+  { let o = 0; for (const [A, st, of, sz] of hk) { for (let i = 0; i < n; i++) for (let e = 0; e < sz; e++) W[i * w + o + e] = A[i * st + of + e] + 0; o += sz; } }
   const U = new Uint32Array(W.buffer); let g = 16; while (g < n * 2) g *= 2; const T = new Int32Array(g).fill(-1), neu = new Uint32Array(n), alt = [];
   for (let i = 0; i < n; i++) { const o = i * w; let h = 0x9e3779b9; for (let k = 0; k < w; k++) { h = Math.imul(h ^ U[o + k], 0x85ebca6b); h ^= h >>> 15; } h &= g - 1;
     for (;;) { const j = T[h]; if (j < 0) { T[h] = alt.length; neu[i] = alt.length; alt.push(i); break; } const q = alt[j] * w; let gl = true; for (let k = 0; k < w; k++) if (U[o + k] !== U[q + k]) { gl = false; break; } if (gl) { neu[i] = j; break; } h = (h + 1) & (g - 1); } }
-  const out = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(G)) { if (k === 'normal' || k === 'uv') continue; const s = a.itemSize, A = new a.array.constructor(alt.length * s); for (let i = 0; i < alt.length; i++) for (let e = 0; e < s; e++) A[i * s + e] = a.array[alt[i] * s + e]; out.setAttribute(k, new THREE.BufferAttribute(A, s, a.normalized)); }
+  const out = new THREE.BufferGeometry(); for (const k of keys) { const a = G[k], [R, st, of] = roh(a), s = a.itemSize, A = new R.constructor(alt.length * s); for (let i = 0; i < alt.length; i++) for (let e = 0; e < s; e++) A[i * s + e] = R[alt[i] * st + of + e]; out.setAttribute(k, new THREE.BufferAttribute(A, s, a.normalized)); }
   const I = geo.index?.array, m = I ? I.length : n, J = new (alt.length > 65535 ? Uint32Array : Uint16Array)(m); for (let i = 0; i < m; i++) J[i] = neu[I ? I[i] : i]; out.setIndex(new THREE.BufferAttribute(J, 1));
-  out.boundingBox = geo.boundingBox?.clone() || null; out.userData.shared = true; return out;
+  out.boundingBox = geo.boundingBox?.clone() || null; out.userData = { ...geo.userData }; delete out.userData.flach; return out;
+}
+// Figuren (Gegner, Tiere, Magier): Jede Ecke wird im Shader über die Knochen bewegt, geteilte Ecken sparen dort am meisten
+export function flacheFigur(root) {
+  const da = new Map(); root.traverse(o => {
+    const g = o.geometry, m = o.material; if (!o.isMesh || Array.isArray(m) || !m.isMeshLambertMaterial || m.normalMap || Object.keys(g.morphAttributes).length) return;
+    if (!da.has(g)) da.set(g, istFlach(g) ? geteilt(g, m.map || m.emissiveMap ? ['normal', 'tangent'] : ['normal', 'tangent', 'uv']) : null); if (da.get(g)) { o.geometry = da.get(g); m.flatShading = true; }
+  });
 }
 export function schlicht(geo, mat) {
   if (!geo.userData.shared || !mat.isMeshLambertMaterial || mat.map || mat.normalMap || mat.flatShading) return [geo, mat];
-  const v = geo.attributes.color?.version ?? 0; let f = geo.userData.flach; if (!f || f.v !== v) f = geo.userData.flach = { v, geo: istFlach(geo) ? geteilt(geo) : null };
+  const v = geo.attributes.color?.version ?? 0; let f = geo.userData.flach; if (!f || f.v !== v) f = geo.userData.flach = { v, geo: istFlach(geo) ? geteilt(geo, ['normal', 'uv']) : null };
   return f.geo ? [f.geo, flachMat(mat)] : [geo, mat];
 }
 

@@ -14,13 +14,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
 import { mineSfx } from './mine_sfx.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lader } from './lader.js';
 
 // Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
 // Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
 const LIVE = {};
 export async function loadErzLive() {
-  const ld = new GLTFLoader();
+  const ld = lader;
   await Promise.all(['Dampfwinde', 'Bohrer', 'Geode', 'Feuerkorb'].map(async (n) => {
     if (LIVE[n]) return;
     try { const g = await ld.loadAsync(`assets/erzlicht/EL_${n}.glb`); g.scene.traverse(o => { if (o.geometry) o.geometry.userData.shared = true; }); LIVE[n] = { scene: g.scene, clip: g.animations[0] }; }
