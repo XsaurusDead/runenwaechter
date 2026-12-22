@@ -1,0 +1,75 @@
+// Morgenhain: hochaufgelöste Modelle für das Offene Grasland (Kits morgenhain.glb und morgenhain_mobil.glb, dazu assets/morgenhain/ mit den Kreaturen
+// und dem Wiesenboden). Jeder Baustein MH_<Name> hat Ursprung, Maße und Blickrichtung des bisherigen und tritt in lib an dessen Stelle: Layout,
+// Kollision und alle Aufrufe bleiben, wie sie sind. Fehlt das Kit, bleibt alles beim alten Bausatz.
+//   <Name>          nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten. Bausteine ohne eigene Fernfassung bringen gröbere
+//   Dreieckslisten auf denselben Ecken mit (morgenhain_fern.bin, siehe tools/assets/stufen.mjs). StaticBatch wechselt je Zelle, Scatter je Pflanze.
+import * as THREE from 'three';
+import { lib, StaticBatch, werte } from './assets.js';
+import { kitHD, hatHD, ladeHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
+export { lage, schwarm } from './hd.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+// an: Kit geladen und eingesetzt · leicht: Quest-Fassung · boden, relief: Feinstruktur der Wiese
+export const MH = { boden: null, relief: null, get an() { return kitHD('MH').an; }, get leicht() { return kitHD('MH').leicht; } };
+export const hatMH = (name) => hatHD('MH', name);
+// Umschaltgrenzen in Metern: feste Dinge, Pflanzen und Kleinkram, Bäume, Gras
+export const GRENZEN = () => MH.leicht ? { fest: [8, 22], klein: [6, 14], baum: 10, gras: 18, feld: 14 } : { fest: [18, 46], klein: [12, 28], baum: 20, gras: 28, feld: 18 };
+
+// Trankinhalt: Farbton gehört ins Material (der Manatrank färbt es um), die Ecken behalten nur hell und dunkel
+function inhalt(p) {
+  const C = p.geo.attributes.color; if (!C) return; const c = new THREE.Color(), s = [0, 0, 0]; let g = 0;
+  for (let i = 0; i < C.count; i++) { s[0] += C.getX(i); s[1] += C.getY(i); s[2] += C.getZ(i); } g = Math.max(...s); c.setRGB(s[0] / g, s[1] / g, s[2] / g);
+  const F = new Float32Array(C.count * 3); for (let i = 0; i < C.count; i++) F.fill(Math.min(1, Math.max(C.getX(i), C.getY(i), C.getZ(i)) * 1.15), i * 3, i * 3 + 3);
+  p.geo.setAttribute('color', new THREE.BufferAttribute(F, 3)); p.mat.color.copy(c); p.mat.emissive.copy(c).multiplyScalar(0.25);
+}
+export async function ladeMorgenhain(loadKit, leicht) {
+  if (!await ladeHD(loadKit, 'morgenhain', 'MH', leicht) || MH.boden) return;
+  await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
+}
+export function tauscheMorgenhain() {
+  if (!tauscheHD('MH', (kurz) => lib['RW_' + kurz] ? 'RW_' + kurz : kurz)) return;
+  for (const p of lib.MH_Trank?.parts || []) if (/Inhalt/.test(p.mat.name) && !p.bereit) { p.bereit = true; inhalt(p); }
+  // Möbel in Häusern und Türmen: dieselben Stücke wie im Magierschloss
+  for (const n of ['BedTwin1', 'NightstandShelf', 'Cabinet', 'Stool', 'TableLarge', 'Chair_1', 'BookStand', 'Barrel', 'CrateWooden', 'Cauldron', 'CageSmall', 'CandleStick', 'ColumnRound', 'ArchGothic', 'Banner_1', 'Banner_2', 'BookStack_1', 'Mug', 'Bottle_1']) if (lib['MO_' + n]) ersetze(n, lib['MO_' + n]);
+  for (const n of ['Bookcase_2', 'CandleStickTriple']) if (lib['MO_' + n + '_hub']) ersetze(n, lib['MO_' + n + '_hub']);
+}
+fuerEbene(1, tauscheMorgenhain);
+
+// ---- Bodenstruktur: Halme, Klee und Kiesel statt gemalter Krümel, auf dem PC mit Relief
+export function wiesenboden(sh) {
+  sh.uniforms.uDetail = { value: MH.boden }; if (MH.relief) sh.uniforms.uRelief = { value: MH.relief };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;' + (MH.relief ? ' uniform sampler2D uRelief;' : ''))
+    .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.72 + 0.28 * texture2D(uDetail, vMapUv * 7.3).g * 1.9);');
+  if (MH.relief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { float nah = 1.0 - smoothstep(6.0, 26.0, length(vViewPosition)); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 85.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.55 * nah); } }`);
+}
+
+// ---- Wolken: ein Netz, Licht und Schatten der Haufen stecken in den Ecken (der Himmel ist unbeleuchtet)
+export function wolken(liste, sonne) {
+  const L = liste.map(({ x, y, z, s, rot, art }) => ({ g: lib['MH_Wolke_' + (art % 4 + 1)].parts[0].geo, m: lage(x, y, z, rot, s) })); let n = 0, ni = 0; for (const { g } of L) { n += g.attributes.position.count; ni += g.index.count; }
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint32Array(ni), v = V(), q = V(), so = sonne.clone().normalize(); let o = 0, k = 0;
+  for (const { g, m } of L) { const p = werte(g.attributes.position), N = werte(g.attributes.normal), ns = g.attributes.normal.itemSize, F = g.attributes.color ? werte(g.attributes.color) : null, fs = g.attributes.color?.itemSize, c = g.attributes.position.count, J = g.index.array;
+    for (let i = 0; i < c; i++) { v.fromArray(p, i * 3).applyMatrix4(m).toArray(P, (o + i) * 3); q.fromArray(N, i * ns).transformDirection(m); const ao = F ? F[i * fs] : 1, l = 0.5 + 0.5 * q.dot(so), h = 0.5 + 0.5 * q.y, w = (0.66 + 0.24 * l + 0.14 * h) * (0.6 + 0.4 * ao); C[(o + i) * 3] = Math.min(1, w * 1.01); C[(o + i) * 3 + 1] = Math.min(1, w); C[(o + i) * 3 + 2] = Math.min(1, w * 0.985 + 0.02); }
+    for (let i = 0; i < J.length; i++) I[k++] = J[i] + o; o += c; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+}
+
+// ---- Wäscheleine: Pfosten, Leine und Wäsche nach Platz verteilt; die Stücke schwingen im Vertex-Shader. ln: { ax, az, bx, bz }
+const STUECKE = ['Hemd', 'Tuch_1', 'Hose', 'Socken', 'Kleid', 'Tuch_2', 'Decke', 'Tuch_3'];
+export function waescheleinen(group, lines, H) {
+  const B = new StaticBatch({ stufen: GRENZEN().fest });
+  lines.forEach((ln, nr) => {
+    const ya = H(ln.ax, ln.az), yb = H(ln.bx, ln.bz), a = V(ln.ax, ya + 2.05, ln.az), b = V(ln.bx, yb + 2.05, ln.bz), len = a.distanceTo(b), rot = Math.atan2(-(b.z - a.z), b.x - a.x), key = 'w' + nr;
+    for (const [x, y, z] of [[ln.ax, ya, ln.az], [ln.bx, yb, ln.bz]]) B.add('MH_Waeschepfosten', lage(x, y - 0.05, z, rot), key);
+    const mitte = a.clone().add(b).multiplyScalar(0.5), kipp = Math.asin((b.y - a.y) / len), q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), kipp));
+    B.add('MH_Leine', new THREE.Matrix4().compose(mitte, q, V(len / 4.2, 1, 1)), key);
+    let t = 0.42, i = Math.floor(Math.abs(ln.ax * 7 + ln.az * 3)); const n0 = i;
+    while (i < n0 + 8) { const name = 'MH_Waesche_' + STUECKE[i * 3 % 8], e = lib[name], w = e.box.max.x - e.box.min.x; i++; if (t + w > len - 0.35) continue; const k = (t + w / 2) / len; t += w + 0.1 + (i * 37 % 5) * 0.03; const p = a.clone().lerp(b, k); p.y -= Math.sin(k * Math.PI) * 0.12; B.add(name, lage(p.x, p.y, p.z, rot + (i % 2 ? 0 : Math.PI)), key); }
+  });
+  B.build(group);
+}
+export function kuerbisfeld(group, liste, H) {
+  const B = new StaticBatch({ stufen: GRENZEN().klein, cell: 12 });
+  liste.forEach((p, i) => B.add('MH_Kuerbis_' + (i * 5 % 3 + 1), lage(p.x, H(p.x, p.z) - 0.04, p.z, p.rot, V(p.s, p.s * (0.9 + (i % 3) * 0.08), p.s)))); B.build(group);
+}

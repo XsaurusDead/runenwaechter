@@ -8,6 +8,8 @@ import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
 import { sfx } from './audio.js';
 import { FLOOR2 } from './layout1.js';
+import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgenhain.js';
+import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 
@@ -88,10 +90,12 @@ export function buildWorld1(source, scene, Q = 1) {
   const sky = skyDome(MD.sky); sky.renderOrder = -10; group.add(sky);
 
   // ---- Wolken (ein Mesh)
-  { const parts = []; const base = new THREE.IcosahedronGeometry(1, 1);
+  const GZ = GRENZEN(), HD = MH.an;
+  { const parts = []; const base = new THREE.IcosahedronGeometry(1, 1), neu = [];
     for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 150 + r() * 240, cx = Math.cos(a) * d, cy = 70 + r() * 50, cz = Math.sin(a) * d, sc = 6 + r() * 8, n = 4 + Math.floor(r() * 5);
+      if (HD) { neu.push({ x: cx, y: cy, z: cz, s: new THREE.Vector3(1, 1.1, 1.55).multiplyScalar(sc * (1.0 + n * 0.1)), rot: r() * 6.283, art: i }); continue; }
       for (let k = 0; k < n; k++) { const g = base.clone().scale((1.6 + r() * 1.6) * sc, (0.8 + r() * 0.6) * sc, (1.3 + r()) * sc).translate(cx + ((k - n / 2) * 1.5 + r()) * sc, cy + r() * 0.8 * sc, cz + (r() * 2 - 1) * sc); parts.push(colored(g, 0xffffff, 0.22)); } }
-    var clouds = new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(clouds); }
+    var clouds = HD ? wolken(neu, new THREE.Vector3(L.sun.x, L.sun.y, L.sun.z)) : new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(clouds); }
 
   // ---- Licht
   const hemi = new THREE.HemisphereLight(0xd8e8ff, 0x6f7f4a, 1.55); group.add(hemi);
@@ -131,7 +135,7 @@ export function buildWorld1(source, scene, Q = 1) {
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
   { const det = DETAIL || (DETAIL = detailTexture(makeRng(4711)));   // Feinstruktur aus der Nähe (einmal erzeugt, bleibt über alle Runs erhalten)
-    groundMat.onBeforeCompile = (sh) => { sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
+    groundMat.onBeforeCompile = (sh) => { if (HD && MH.boden) { wiesenboden(sh); return; } sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
   const ground = kacheln(group, geo, groundMat, 26);
   const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
@@ -151,20 +155,21 @@ export function buildWorld1(source, scene, Q = 1) {
   water.position.set(L.pond.x, H(L.pond.x, L.pond.z) + 1.05, L.pond.z); group.add(water);
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
-  const cell = (v, size) => Math.floor(v / size), ck = (x, z) => `s${cell(x, 22)},${cell(z, 22)}`;
-  const fixed = new StaticBatch(), houses = fixed, marks = fixed, inside = new StaticBatch({ range: 40 });   // Häuser, Türme, Findlinge: alles in denselben Netzen
+  const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
+  const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: 40 });   // Häuser, Türme, Findlinge: alles in denselben Netzen
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
-    const grp = Math.hypot(h.x - L.hamlet.x, h.z - L.hamlet.z) < 30 ? 'weiler' : h.id; // die drei Häuser des Weilers als ein Gebiet
-    for (const p of h.pieces) { const m = new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)); if (/^RW_House/.test(p.n)) { for (const q of houseParts(p.n)) houses.addGeo(q.geo, q.mat, m, grp); } else houses.add(p.n, m, grp); }
+    const grp = !HD && Math.hypot(h.x - L.hamlet.x, h.z - L.hamlet.z) < 30 ? 'weiler' : h.id; // die drei Häuser des Weilers als ein Gebiet
+    for (const p of h.pieces) { const m = new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)); if (/^RW_House/.test(p.n)) { for (const q of houseParts(p.n)) houses.addGeo(q.geo, q.mat, m, grp, q.stufen); } else houses.add(p.n, m, grp); }
     for (const p of h.furniture) inside.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), h.id);
-    houses.addGeo(new THREE.BoxGeometry(h.w + 0.5, 1.6, h.l + 0.5), foundMat, new THREE.Matrix4().multiplyMatrices(base, mtx(0, -0.82, 0)), grp);
+    if (hatMH('Sockel_' + h.type)) houses.add('MH_Sockel_' + h.type, base, grp); else houses.addGeo(new THREE.BoxGeometry(h.w + 0.5, 1.6, h.l + 0.5), foundMat, new THREE.Matrix4().multiplyMatrices(base, mtx(0, -0.82, 0)), grp);
   }
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
   const baseY = new Map(), low = (x, z, e) => Math.min(H(x, z), H(x + e, z), H(x - e, z), H(x, z + e), H(x, z - e));   // tiefster Punkt der Grundfläche
   for (const s of L.statics) {
     if (s.on) { fixed.add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
+    if (s.n === '_pole' && hatMH('Stange')) { fixed.add('MH_Stange', mtx(s.x, H(s.x, s.z) + s.dy, s.z, s.x * 3), ck(s.x, s.z)); continue; }
     if (s.n === '_pole') { fixed.addGeo(poleGeo, poleMat, mtx(s.x, H(s.x, s.z) + s.dy, s.z), ck(s.x, s.z)); continue; }
     // Größe der Grundfläche: flache Dinge folgen dem Hang, stehende Dinge sitzen auf dem tiefsten Punkt ihrer Grundfläche (schweben nie)
     const bx = (lib['RW_' + s.n] || lib[s.n])?.box, rad = bx && !bx.isEmpty() ? Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 * s.s : 0.5;
@@ -180,6 +185,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const T of L.towers) {
     const base = mtx(T.x, T.y, T.z, T.rot), at = (m) => new THREE.Matrix4().multiplyMatrices(base, m);
     for (const p of T.pieces) marks.add(p.n, at(mtx(p.x, p.y, p.z, p.r, p.s || 1)), T.id);
+    if (hatMH('Turmausbau')) { marks.add('MH_Sockel_Turm', at(I), T.id); marks.add('MH_Turmausbau', at(I), T.id); } else {
     marks.addGeo(new THREE.BoxGeometry(4.5, 1.6, 4.5), foundMat, at(mtx(0, -0.82, 0)), T.id);
     { const fl = new THREE.BoxGeometry(3.9, 0.06, 3.9).translate(0, 0.0, 0), uv = fl.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.6, uv.getY(i) * 1.6); marks.addGeo(fl, stone, at(I), T.id); }
     // Dielen des Obergeschosses, die Luke (hinten links) bleibt offen
@@ -188,10 +194,11 @@ export function buildWorld1(source, scene, Q = 1) {
     // Leiter durch die Luke
     for (const lx of [-1.56, -1.0]) marks.addGeo(beam(new THREE.Vector3(lx, 0, -0.95), new THREE.Vector3(lx, FLOOR2 + 0.75, -1.72), 0.07), wood, at(I), T.id);
     for (let k = 1; k <= 11; k++) { const t = k / 12.2; marks.addGeo(beam(new THREE.Vector3(-1.56, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), new THREE.Vector3(-1.0, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), 0.05), wood, at(I), T.id); }
+    }
     for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
     { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
   }
-  for (const l of L.lanterns) for (const q of lib.RW_Lantern?.parts || []) fixed.addGeo(q.geo, winMat(q.mat), mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
+  for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) fixed.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
 
   // ---- Laternenlicht, Fackeln und Schreinfeuer als Leuchtpunkte
@@ -206,28 +213,33 @@ export function buildWorld1(source, scene, Q = 1) {
   // Bäume in zwei Detailstufen, je Baum umgeschaltet: bis TREE Meter das volle Modell (als Instanz, Laub wiegt sich im Wind),
   // dahinter derselbe Baum als Fern-Variante ('<Name>_fern', zu wenigen großen Netzen zusammengefasst). Nichts blendet aus.
   const TREE = Math.round(38 + 20 * Q);
-  const trees = new Scatter(TREE), treesFar = new StaticBatch({ lod: ['far', TREE] }), rim = fixed;
+  const TN = HD ? GZ.baum : TREE, trees = new Scatter(TN), treesMid = HD ? new Scatter(TREE, TN) : null, treesFar = new StaticBatch({ lod: ['far', TREE] }), rim = fixed;
   const big = (o) => `${cell(o.x, 24)},${cell(o.z, 24)}`;
   for (const t of L.trees) {
     const y = H(t.x, t.z) - 0.32;
     if (!lib[t.n + '_fern']) { rim.add(t.n, mtx(t.x, y, t.z, t.rot, t.s), big(t)); continue; }   // Waldrand: schon stark vereinfacht
-    trees.add(t.n, t.x, y, t.z, t.rot, t.s); treesFar.add(t.n + '_fern', mtx(t.x, y, t.z, t.rot, t.s), big(t));
+    trees.add(t.n, t.x, y, t.z, t.rot, t.s); treesMid?.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); treesFar.add(t.n + '_fern', mtx(t.x, y, t.z, t.rot, t.s), big(t));
   }
   // Gras ebenso: nah jeder Halm, bis GRASS Meter eine leichtere, ausgedünnte Fernstufe; Blumen und Getreide bis GRASS, Kleinpflanzen bis 44 m
-  const GRASS = Math.round(40 + 50 * Q), GN = 28;
-  const gNear = new StaticBatch({ lod: ['near', GN], range: GN }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS });
-  const deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15 }), klein = new StaticBatch({ lod: ['near', 44], range: 44 }), mid = fixed;
+  const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD && !MH.leicht;   // halme: nahes Gras als Instanzen (viele Dreiecke je Büschel)
+  const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS });
+  const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
-  for (const o of L.grass) { if (!keep()) continue; const y = H(o.x, o.z) - 0.03; gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
+  for (const o of L.grass) { if (!keep()) continue; const y = H(o.x, o.z) - 0.03; if (halme) gNear.add(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
+    if (HD) for (let k = 0; k < (halme ? 2 : 1); k++) {   // junge, kurze Büschel dazwischen: nur nah, damit die Wiese dicht wirkt
+      const w = o.rot * 7.3 + k * 2.4 + o.x, d = 0.75 + 0.7 * Math.abs(Math.sin(o.z * 3.1 + k)), x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, yy = H(x, z) - 0.03, sk = o.s * (0.5 + 0.22 * Math.abs(Math.sin(w * 5)));
+      if (L.pathDist(x, z) < 1.6 || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.2)) continue;
+      if (halme) gNear.add(o.n, x, yy, z, w, sk); else gNear.add(o.n, mtx(x, yy, z, w, sk), c24(o));
+    }
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
-  for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep()) deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), c64(o));
-  for (const o of L.small) if (keep()) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), c36(o));
+  for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep()) deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), (HD ? c24 : c64)(o));
+  for (const o of L.small) if (keep()) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
-  const windBushes = new StaticBatch({ lod: ['near', 512] });
-  for (const o of L.bushes) (o.n.startsWith('RW_') ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), big(o));
-  for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), big(o));
-  for (const b of [fixed, inside, trees, treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
+  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1]] : undefined }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
+  for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
+  for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
+  for (const b of [fixed, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };
@@ -246,7 +258,8 @@ export function buildWorld1(source, scene, Q = 1) {
         gl_FragColor = vec4(c * open, arch * open * 0.92); }` }));
   { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6, L.fire.z); group.add(fireLight);
-  { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
+  if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); }
+  else { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
   // Rauchsäule über dem Lager: weithin sichtbarer Wegweiser zum Waldriesen
   const SMOKE = 16, smokePos = new Float32Array(SMOKE * 3), smokeGeo = new THREE.BufferGeometry(); smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3).setUsage(THREE.DynamicDrawUsage));
   const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: 0x4a4a52, size: 7, map: GLOW, transparent: true, opacity: 0.4, depthWrite: false, fog: true })); smoke.frustumCulled = false; group.add(smoke);
@@ -258,16 +271,17 @@ export function buildWorld1(source, scene, Q = 1) {
   for (let f = 0; f < 3; f++) { const cx = (r() - 0.5) * 120, cz = (r() - 0.5) * 120, rad = 30 + r() * 30, hgt = 26 + r() * 14, n = 4 + Math.floor(r() * 4);
     for (let i = 0; i < n; i++) birds.push({ cx, cz, rad: rad + i * 1.8, hgt: hgt + (i % 3) * 1.2, ph: i * 0.22 + f * 2, sp: 0.16 + f * 0.03 }); }
   // alle Flügel in einem Zeichenaufruf (zwei Instanzen je Vogel)
-  const birdMesh = new THREE.InstancedMesh(wing, birdMat, birds.length * 2); birdMesh.frustumCulled = false; birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(birdMesh);
+  const vogel = hatMH('Vogel') ? schwarm('MH_Vogel', birds.length, { beidseitig: true }) : null; if (vogel) group.add(vogel.gruppe);
+  const birdMesh = vogel ? null : new THREE.InstancedMesh(wing, birdMat, birds.length * 2); if (birdMesh) { birdMesh.frustumCulled = false; birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(birdMesh); }
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 
   // ---- Fallen: Fangeisen (offen, schnappen zu), Trittplatten der Pfeilfallen, Wespennester, Sumpflöcher
   const trapM = (L.traps || []).map(t => onSlope(H, t.x, t.z, t.rot || 0, 1.35, 0.6, -0.01)), trapAuf = instanzen(group, 'BearTrapOpen', trapM), trapZu = instanzen(group, 'BearTrapClosed', trapM, false), schnapp = (i, zu) => { trapAuf.zeige(i, !zu); trapZu.zeige(i, zu); };
   const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab);
-    const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); rune.position.y = 0.105; g.add(rune); group.add(g);
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
+    const slab = hatMH('Trittplatte') ? instantiate('MH_Trittplatte') : new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab); if (hatMH('Trittplatte')) g.add(instantiate('MH_Trittplatte_Rahmen'));
+    const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); if (HD) { rune.position.y = 0.108; slab.add(rune); } else { rune.position.y = 0.105; g.add(rune); } group.add(g);
+    const slit = hatMH('Pfeilschlitz') ? instantiate('MH_Pfeilschlitz') : new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
     return { g, slab, t: -1 }; });
   // Aufhängung eines Wespennests: ein Ast seines Baums seitlich vom Stamm, unter dem das Nest frei hängt (das Seil endet 1 m über der Mitte)
   const ast = (n) => {
@@ -281,7 +295,7 @@ export function buildWorld1(source, scene, Q = 1) {
   };
   const nestMat = new THREE.MeshLambertMaterial({ vertexColors: true }), nests = (L.nests || []).map((n) => { const geo = new THREE.SphereGeometry(0.34, 10, 10).scale(1, 1.45, 1), P = geo.attributes.position, col = [];
       for (let i = 0; i < P.count; i++) { const k = 0.5 + 0.5 * Math.sin(P.getY(i) * 26); col.push(0.42 + 0.28 * k, 0.3 + 0.2 * k, 0.12 + 0.06 * k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const g = new THREE.Group(), a = ast(n), y0 = a ? a[1] - 1 : H(n.x, n.z) + n.y; g.position.set(a ? a[0] : n.x, y0, a ? a[2] : n.z); const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
+      const g = new THREE.Group(), a = ast(n), hd = hatMH('Wespennest'), y0 = a ? a[1] - 1 : H(n.x, n.z) + n.y; g.position.set(a ? a[0] : n.x, y0, a ? a[2] : n.z); if (hd) { g.add(instantiate('MH_Wespennest')); group.add(g); return { g, y0, n, st: 0, v: 0 }; } const body = new THREE.Mesh(geo, nestMat); g.add(body); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0x120c06 })); hole.position.set(0, -0.15, 0.33); g.add(hole);
       const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), lam(0x3a2a18)); rope.position.y = 0.75; g.add(rope); group.add(g); return { g, y0, n, st: 0, v: 0 }; });
   const bogMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -2,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -290,7 +304,7 @@ export function buildWorld1(source, scene, Q = 1) {
       c += vec3(0.4, 0.35, 0.2) * bub; gl_FragColor = vec4(c, smoothstep(1.0, 0.8, d) * 0.92); }` });
   for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
   const resetTraps = () => { trapM.forEach((m, i) => schnapp(i, false)); for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
-  const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: birdMesh, hemi, sun, ground, groundMat, lanternGlow });
+  const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: vogel?.gruppe || birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
   const lampK = cozyPrep.C.lamp; lanternGlow.material.opacity = 0.35 + 0.65 * lampK;
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
@@ -305,7 +319,7 @@ export function buildWorld1(source, scene, Q = 1) {
     onObj(ev) { if (ev.k === 'fangeisen') { if (trapM[ev.i]) schnapp(ev.i, true); return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
     reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
-      WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
+      RFT.value = t; WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t;
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
@@ -313,9 +327,10 @@ export function buildWorld1(source, scene, Q = 1) {
       sky.position.copy(camPos).setY(0);
       for (let i = 0; i < birds.length; i++) { const o = birds[i], a = t * o.sp + o.ph, fl = Math.sin(t * 7 + o.ph * 9) * 0.7;
         bB.makeRotationY(-a).multiply(bS).setPosition(o.cx + Math.cos(a) * o.rad, o.hgt + Math.sin(a * 3) * 1.5, o.cz + Math.sin(a) * o.rad);
+        if (vogel) { vogel.setze(i, bB, fl * 0.8 + 0.12); continue; }
         birdMesh.setMatrixAt(i * 2, bW.multiplyMatrices(bB, bR.makeRotationZ(fl)));
         birdMesh.setMatrixAt(i * 2 + 1, bW.multiplyMatrices(bB, bR.makeRotationZ(-fl)).multiply(bFlip)); }
-      birdMesh.instanceMatrix.needsUpdate = true;
+      if (vogel) vogel.fertig(); else birdMesh.instanceMatrix.needsUpdate = true;
       // Tor
       gateOpen += (gateTarget - gateOpen) * Math.min(1, dt * 1.2);
       gate.position.y = gateY - gateOpen * 5.2; lock.material.opacity = (1 - gateOpen) * (0.7 + Math.sin(t * 3) * 0.3); portalU.open.value = gateOpen; portalU.t.value = t; if (fx && gateOpen > 0.5 && Math.random() < dt * 14) { const [qx, qz] = G.toW((Math.random() - 0.5) * 2.8, -0.8); fx.emit(tmp.set(qx, H(G.x, G.z) + 0.4 + Math.random() * 3.6, qz), 1, 0xd8f4ff, { speed: 0.6, life: 1.6, gravity: 0.4, jitter: 0.3 }); }

@@ -3,6 +3,7 @@ import { dress, texture } from '../../sternensiegel/combat.js';
 import * as THREE from 'three';
 import { RuneBridge } from './rune-bridge.js';
 import { GLOW, makeTextSprite } from './fx.js';
+import { hatMH } from './morgenhain.js';
 import { PROJ_STYLE, spellFx, boomFx } from './spellfx.js';
 import { spawnCreature, instantiate, lib } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -19,12 +20,12 @@ const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + 
 
 // Größe und Animationen je Kreatur. clips: idle, walk, run, attack, death
 const LOOK = {
-  wolf: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.3, runSpeed: 1.7 },
-  spider: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.0, runSpeed: 1.6 },
-  wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.6 },
-  snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.55 },
-  rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, bar: 1.25, runSpeed: 1.5 },
-  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: null, attacks: ['Attack', 'Attack', 'Attack', 'Attack'], bar: 0, bossBar: 4.3 },
+  wolf: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.3, runSpeed: 1.7 },
+  spider: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.0, runSpeed: 1.6 },
+  wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.6 },
+  snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.55 },
+  rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.25, runSpeed: 1.5 },
+  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei'], bar: 0, bossBar: 4.3 },
   deer: { s: 0.34, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 1.6 },
   stag: { s: 0.44, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 2.0 },
   fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.7 },
@@ -189,7 +190,7 @@ export class View {
   // Ablauf: Treffer (heller Blitz, Ruck nach hinten) -> Zusammenbruch (kippt, sackt ab) -> Auflösen in Glut der Zauberfarbe.
   // Bosse brauchen länger und beben dabei. Tiere mit eigener Sterbebewegung spielen erst diese ab.
   startDeath(v) {
-    const B = !!v.def.boss, clip = !!v.look.death;
+    const B = !!v.def.boss, clip = !!v.actions[v.look.death];
     v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: B ? 1.5 : clip ? 0.9 : 0.36, dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
       col: new THREE.Color(ELEMENT[v.killEl]?.color ?? 0xffd080) };
     if (v.bar) v.bar.visible = false; if (v.bossBar) v.bossBar.visible = false; if (v.marker) v.marker.visible = false;
@@ -237,7 +238,7 @@ export class View {
   }
 
   play(v, name, fade = 0.18, once = false, speed = 1) {
-    const a = v.actions[name]; if (!a || v.cur === a && !once) return;
+    const a = v.actions[name] || (/^(Attack_|Attack2|Schrei)/.test(name) ? v.actions.Attack : null); if (!a || v.cur === a && !once) return;
     a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = speed;
     if (v.cur && v.cur !== a) a.crossFadeFrom(v.cur, fade, false);
     a.play(); v.cur = a;
@@ -251,7 +252,9 @@ export class View {
     const st = PROJ_STYLE[kind];
     if (st) { const mesh = st.make(); mesh.userData.orient = st.orient; mesh.position.set(x, y, z); this.scene.add(mesh); return { mesh, kind, col, trail: 0, st, t: Math.random() * 3, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }
     const mesh = new THREE.Group();
-    if (kind === 'fels') mesh.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: 0x7a6a60, flatShading: true })));
+    if (kind === 'fels' && hatMH('Felsbrocken')) mesh.add(instantiate('MH_Felsbrocken'));
+    else if ((kind === 'pfeil' && hatMH('Fallenpfeil')) || (kind === 'gift' && hatMH('Giftdorn'))) { mesh.add(instantiate(kind === 'pfeil' ? 'MH_Fallenpfeil' : 'MH_Giftdorn')); mesh.userData.orient = true; if (kind === 'gift') mesh.add(glow(col, size, 0.7)); }
+    else if (kind === 'fels') mesh.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: 0x7a6a60, flatShading: true })));
     else if (kind === 'lanze' || kind === 'speer' || kind === 'dorn') { const k = kind === 'speer' ? 1.9 : kind === 'dorn' ? 0.55 : 1; const m = new THREE.Mesh(new THREE.ConeGeometry(0.06 * k, 0.7 * k, 5).rotateX(Math.PI / 2), basic(kind === 'dorn' ? 0x9adf6a : 0xd8f6ff)); mesh.add(m); mesh.userData.orient = true; mesh.add(glow(col, size)); }
     else if (kind === 'klinge') { const m = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 4, 14, Math.PI).rotateZ(0).rotateX(Math.PI / 2).translate(0, 0, -0.5), basic(0xe8f6ff, { transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); m.scale.set(1, 2.2, 1); mesh.add(m); mesh.userData.orient = true; mesh.add(glow(col, size, 0.6)); }
     else if (kind === 'kugel') { mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), basic(0xeaf6ff))); mesh.add(glow(col, size)); }

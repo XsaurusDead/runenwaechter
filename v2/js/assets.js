@@ -135,6 +135,7 @@ export async function loadCreature(key, url) {
     if (o.isMesh) {
       const src = o.material;
       const m = new THREE.MeshLambertMaterial({ color: src.color?.clone() ?? 0xffffff, map: src.map || null, name: src.name, flatShading: !o.geometry.attributes.normal });
+      if (src.normalMap) { m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); }   // Fell, Rinde, Schuppen
       if (src.emissiveMap) { m.emissiveMap = src.emissiveMap; m.emissive.set(0xffffff); } // leuchtende Runen und Augen
       if (src.vertexColors) m.vertexColors = true;
       o.material = m; o.frustumCulled = false;
@@ -291,7 +292,7 @@ const lodCache = new Map();
 export function lodMaterial(mat, mode, dist, instanced) {
   const key = mat.uuid + mode + dist + (instanced ? 'i' : 'm');
   if (lodCache.has(key)) return lodCache.get(key);
-  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^RF_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
+  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band' || mode === 'zone', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^RF_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
   m.onBeforeCompile = (sh, r) => {
     if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r);
     sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;
@@ -303,8 +304,9 @@ export function lodMaterial(mat, mode, dist, instanced) {
           ? 'vec3 lodC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;'
           : 'vec3 lodC = (modelMatrix * vec4(center, 1.0)).xyz;'}
         float lodD = distance(lodC.xz, cameraPosition.xz);${sway ? ' vFolH = fract(sin(dot(lodC.xz, vec2(12.9898, 78.233))) * 43758.5453);' : ''}
-        float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : mode === 'cut' ? 'step(lodD, uLod)' : band ? 'smoothstep(uLod0 - 6.0, uLod0, lodD) * (1.0 - smoothstep(uLod - 8.0, uLod, lodD))' : 'step(uLod, lodD)'};
-        ${instanced && sway ? 'float wH = max(0.0, transformed.y - 0.8), wP = lodC.x * 0.35 + lodC.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;' : ''}
+        float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : mode === 'cut' ? 'step(lodD, uLod)' : mode === 'zone' ? '(1.0 - step(lodD, uLod0)) * step(lodD, uLod)' : band ? 'smoothstep(uLod0 - 6.0, uLod0, lodD) * (1.0 - smoothstep(uLod - 8.0, uLod, lodD))' : 'step(uLod, lodD)'};
+        ${instanced && sway && !tree ? 'float wH = max(0.0, transformed.y), wP = lodC.x * 0.6 + lodC.z * 0.5; transformed.x += sin(uWind * 1.7 + wP) * 0.07 * wH; transformed.z += cos(uWind * 1.4 + wP * 1.2) * 0.05 * wH;' : ''}
+        ${instanced && tree ? 'float wH = max(0.0, transformed.y - 0.8), wP = lodC.x * 0.35 + lodC.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;' : ''}
         ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}
         ${!instanced && sway && !tree ? 'float wH = max(0.0, transformed.y - center.y), wP = center.x * 0.6 + center.z * 0.5; transformed.x += sin(uWind * 1.7 + wP) * 0.07 * wH; transformed.z += cos(uWind * 1.4 + wP * 1.2) * 0.05 * wH;' : ''}
         ${!instanced && tree ? 'float wY = transformed.y - center.y, wH = max(0.0, wY - 0.8), wP = center.x * 0.35 + center.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + wY * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + wY * 0.4) * 0.016 * wH;' : ''}`);
@@ -378,16 +380,16 @@ function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { con
 const WEISS = [1, 1, 1];
 function concat(list, mat, withCenter) {
   let nv = 0, ni = 0, hatN = false, hatU = false, okC = true; const withColor = !!mat.vertexColors;
-  for (const { geo, ohneFarbe } of list) { const G = geo.attributes; nv += G.position.count; ni += geo.index ? geo.index.count : G.position.count; if (G.normal) hatN = true; if (G.uv) hatU = true; if (withColor && G.color && !ohneFarbe && okC) okC = farbeOk(G.color); }
+  for (const { geo, ohneFarbe, st } of list) { const G = geo.attributes; nv += G.position.count; if ((st ?? 7) & 1) ni += geo.index ? geo.index.count : G.position.count; if (G.normal) hatN = true; if (G.uv) hatU = true; if (withColor && G.color && !ohneFarbe && okC) okC = farbeOk(G.color); }
   const pos = new Float32Array(nv * 3), nor = hatN ? new Int8Array(nv * 4) : null, uv = hatU && !ohneTextur(mat) ? new Float32Array(nv * 2) : null, cs = okC ? 4 : 3;
   const col = !withColor ? null : okC ? new Uint16Array(nv * 4) : new Float32Array(nv * 3), cen = withCenter ? new Float32Array(nv * 3) : null;
   const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Uint16Array(nv * 4), rfB: new Uint16Array(nv * 4), rfC: new Uint16Array(nv * 4), rfD: new Uint16Array(nv * 4) } : null;
   const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3(), halb = THREE.DataUtils.toHalfFloat;
-  const nf = [0, 0]; if (list.fern) for (const { geo, fern } of list) for (let k = 0; k < 2; k++) nf[k] += fern ? fern[k].length : geo.index ? geo.index.count : geo.attributes.position.count;   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
+  const nf = [0, 0]; if (list.fern) for (const { geo, fern, st } of list) for (let k = 0; k < 2; k++) if ((st ?? 7) & 2 << k) nf[k] += fern ? fern[k].length : geo.index ? geo.index.count : geo.attributes.position.count;   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
   const idx = nv > 65535 ? new Uint32Array(ni + nf[0] + nf[1]) : new Uint16Array(ni + nf[0] + nf[1]);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3(), alle = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   let vo = 0, io = 0; const fo = [ni, ni + nf[0]];
-  for (const { geo, matrix, teil, farbe, ohneFarbe, fern } of list) {
+  for (const { geo, matrix, teil, farbe, ohneFarbe, fern, st = 7 } of list) {
     const G = geo.attributes, c = G.position.count, P = werte(G.position), ps = G.position.itemSize, N = nor && G.normal ? werte(G.normal) : null, ns = G.normal?.itemSize, U = uv && G.uv ? werte(G.uv) : null, us = G.uv?.itemSize, C = col && G.color && !ohneFarbe ? werte(G.color) : null, fs = G.color?.itemSize, e = matrix.elements;
     if (mv) {
       // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen. Die Werte sind je Teil gleich: nur bei einem Wechsel neu rechnen
@@ -406,7 +408,8 @@ function concat(list, mat, withCenter) {
     if (col) { const w = okC ? 65535 : 1, r = okC ? 0.5 : 0; const [fr, fg, fb] = farbe || WEISS; if (!C && !farbe) col.fill(w, vo * cs, (vo + c) * cs); else if (!C) { const R = fr * w + r, S = fg * w + r, T = fb * w + r; for (let i = 0, o = vo * cs; i < c; i++, o += cs) { col[o] = R; col[o + 1] = S; col[o + 2] = T; if (cs === 4) col[o + 3] = 65535; } } else for (let i = 0, p = 0, o = vo * cs; i < c; i++, p += fs, o += cs) { col[o] = C[p] * fr * w + r; col[o + 1] = C[p + 1] * fg * w + r; col[o + 2] = C[p + 2] * fb * w + r; if (cs === 4) col[o + 3] = 65535; } }
     if (cen) { for (let i = 0, o = vo * 3; i < c; i++, o += 3) { cen[o] = e[12]; cen[o + 1] = e[13]; cen[o + 2] = e[14]; } x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); }
     if (c) for (const B of [alle, teil?.box]) if (B) { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.min(B[2], z0); B[3] = Math.max(B[3], x1); B[4] = Math.max(B[4], y1); B[5] = Math.max(B[5], z1); }
-    if (nf[0]) for (let k = 0; k < 2; k++) { const I = fern ? fern[k] : geo.index?.array, l = I ? I.length : c, o = fo[k]; for (let i = 0; i < l; i++) idx[o + i] = (I ? I[i] : i) + vo; fo[k] += l; }
+    if (list.fern) for (let k = 0; k < 2; k++) { if (!(st & 2 << k)) continue; const I = fern ? fern[k] : geo.index?.array, l = I ? I.length : c, o = fo[k]; for (let i = 0; i < l; i++) idx[o + i] = (I ? I[i] : i) + vo; fo[k] += l; }
+    if (!(st & 1)) { vo += c; continue; }
     if (geo.index) { const I = geo.index.array; for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo; io += I.length; }
     else { for (let i = 0; i < c; i++) idx[io + i] = vo + i; io += c; }
     vo += c;
@@ -441,18 +444,20 @@ export class StaticBatch {
   add(name, matrix, chunk = '') {
     const e = lib[name];
     if (!e) { console.warn('Baustein fehlt:', name); return; }
-    for (const p of e.parts) this.addGeo(p.geo, p.mat, matrix, chunk);
+    for (const p of e.parts) this.addGeo(p.geo, p.mat, matrix, chunk, p.stufen);
   }
-  addGeo(geo, mat, matrix, chunk = '') {
+  // stufen: [Netz ab der ersten, Netz ab der zweiten Grenze] mit demselben Stoff (null = dort nichts): eigene Fernfassungen eines Bausteins, je Zelle umgeschaltet
+  addGeo(geo, mat, matrix, chunk = '', stufen = null) {
     const roh = geo; [geo, mat] = schlicht(geo, mat); const fern = geo === roh ? geo.userData.fern : null;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
     const frei = this.opts.frei?.test(chunk), g = this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}`; }
     const key = (frei ? chunk : '') + '|' + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
     const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
-    z.get(chunk).push({ geo, matrix: matrix.clone(), fern });
+    const M = matrix.clone(); if (!stufen) { z.get(chunk).push({ geo, matrix: M, fern }); return; }
+    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 4 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 4 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 4 });
   }
   build(parent) {
-    const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
+    const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
     const mats = (mat) => lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat;
     parent.add(werk.parent);
     if (!lod && !this.opts.frost) {
@@ -467,8 +472,8 @@ export class StaticBatch {
     }
     for (const { mat, frei, zellen } of this.buckets.values()) {
       const list = [], teile = []; let start = 0;
-      for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
-      if (frei === null && !lod && list.some(q => q.fern)) { list.fern = true; for (const t of teile) t.fern = [0, 0, 0, 0]; for (const q of list) for (let k = 0; k < 2; k++) q.teil.fern[k * 2 + 1] += q.fern ? q.fern[k].length : q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; for (let k = 0; k < 2; k++) for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } }
+      for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); if (!((q.st ?? 7) & 1)) continue; count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
+      if (frei === null && (!lod || this.opts.stufen) && list.some(q => q.fern || q.st)) { list.fern = true; for (const t of teile) t.fern = [0, 0, 0, 0]; for (const q of list) for (let k = 0; k < 2; k++) if ((q.st ?? 7) & 2 << k) q.teil.fern[k * 2 + 1] += q.fern ? q.fern[k].length : q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; for (let k = 0; k < 2; k++) for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } }
       const fm = mats(mat), geo = concat(list, fm, !!lod);
       if (frei === null) { werk.netz(geo, fm, teile); continue; }
       let c = eigene.get(frei); if (!c) { c = { key: frei, group: still(new THREE.Group()) }; parent.add(c.group); eigene.set(frei, c); }
@@ -488,15 +493,15 @@ export function buendeln(gruppe) {
 // Gleiche Bausteine als Instanzen (volle Bäume) bis zu dist Metern: Der Shader blendet jede Instanz dort hart aus (Wechsel auf eine
 // Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Gezeichnet wird nur, was im Blickfeld steht.
 export class Scatter {
-  constructor(dist) { this.dist = dist; this.map = new Map(); }
+  constructor(dist, ab = 0, art = ab ? 'zone' : 'cut') { this.dist = dist; this.ab = ab; this.art = art; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras)
   add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); }
   build(parent) {
-    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
+    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
     for (const [name, l] of this.map) {
       const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); continue; }
       const n = l.length / 5, mats = new Float32Array(n * 16), kugel = new Float32Array(n * 2), B = e.box, h = (B.min.y + B.max.y) / 2, r = Math.hypot(Math.max(-B.min.x, B.max.x), (B.max.y - B.min.y) / 2, Math.max(-B.min.z, B.max.z));
       for (let i = 0; i < n; i++) { const o = i * 5, sc = l[o + 4]; m.compose(p.set(l[o], l[o + 1], l[o + 2]), q.setFromAxisAngle(up, l[o + 3]), s.setScalar(sc)).toArray(mats, i * 16); kugel[i * 2] = h * sc; kugel[i * 2 + 1] = r * sc + 0.5; }
-      werk.art(e.parts.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, 'cut', this.dist, true)]; }), mats, kugel);
+      werk.art(e.parts.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.art === 'zone' ? [this.ab, this.dist] : this.dist, true)]; }), mats, kugel);
     }
     this.map.clear(); return [];
   }

@@ -1,0 +1,77 @@
+// Hochaufgelöste Kits der Ebenen: gemeinsames Laden, Einsetzen und Umschalten nach Entfernung.
+// Jede Ebene hat ein Kit <datei>.glb (PC) und <datei>_mobil.glb (Quest) mit Bausteinen <PFX>_<Name>, dazu <datei>_fern.bin / <datei>_mobil_fern.bin
+// (tools/assets/stufen.mjs). Ein Baustein hat Ursprung, Maße und Blickrichtung dessen, den er ersetzt, und tritt in lib an dessen Stelle.
+//   <Name>  nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten (eigene, gröbere Netze). Ohne eigene Fernfassung gibt es
+//   gröbere Dreieckslisten auf denselben Ecken (die .bin-Datei). StaticBatch({ stufen: [m1, m2] }) wechselt je Zelle, Scatter je Pflanze.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lib } from './assets.js';
+import { fernstufen } from './mondschloss.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const KITS = {};   // Vorsatz -> { geladen, an, leicht }
+export const kitHD = (pfx) => KITS[pfx] ||= { geladen: false, an: false, leicht: false };
+export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];
+
+// Geschlossenes Laub und Halme sind echte Formen: keine Lochmaske, aber beidseitig sichtbar. Die Rückseite behält die Lichtrichtung der Vorderseite,
+// sonst wären Blätter von unten schwarz.
+export function blattstoff(m) {
+  m.alphaTest = 0; m.side = THREE.DoubleSide; if (m.userData.hdBlatt) return; m.userData.hdBlatt = true;
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); };
+  m.customProgramCacheKey = () => 'hdblatt'; m.needsUpdate = true;
+}
+export const bild = (url) => new Promise((ok) => new THREE.TextureLoader().load(url, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; ok(t); }, undefined, () => ok(null)));
+
+// Kit laden; false, wenn es fehlt (dann bleibt alles beim alten Bausatz)
+export async function ladeHD(loadKit, datei, pfx, leicht) {
+  const k = kitHD(pfx); if (k.geladen) return true; const u = 'assets/' + datei + (leicht ? '_mobil' : '');
+  try { await loadKit(u + '.glb'); } catch (e) { console.warn('HD-Kit fehlt, es bleibt beim alten Bausatz:', u, e); return false; }
+  k.geladen = true; k.leicht = leicht; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', u, e)); return true;
+}
+
+// Alle Teile einer Fernfassung mit demselben Stoff als ein Netz
+const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true; return g; };
+function stufen(e, mittel, fern) {
+  const da = new Set();
+  for (const p of e.parts) { if (da.has(p.mat)) { p.stufen = [mittel ? null : p.geo, null]; continue; } da.add(p.mat); p.stufen = [mittel ? einNetz(mittel, p.mat) : p.geo, einNetz(fern || mittel, p.mat)]; }
+  for (const x of [mittel, fern]) for (const p of x?.parts || []) if (!da.has(p.mat)) console.warn('Fernfassung mit eigenem Stoff', p.mat.name);
+}
+// ---- Einsetzen: je Ebene. main.js ruft vor jedem Weltbau setzeHD(id): erst kommt überall wieder der alte Bausatz in lib, dann treten die Kits
+// dieser Ebene an dessen Stelle (sonst stünden z. B. in der Frostebene die Sommerbäume der Wiese). Eine Ebene meldet sich mit fuerEbene(id, fn) an.
+const EBENEN = {}, ALT = new Map();   // ALT: Name in lib -> { alt, neu }
+export const fuerEbene = (id, fn) => { (EBENEN[id] ||= []).push(fn); };
+export function setzeHD(id) {
+  for (const [n, o] of ALT) if (lib[n] === o.neu) { if (o.alt) lib[n] = o.alt; else delete lib[n]; }
+  ALT.clear(); for (const k of Object.values(KITS)) k.an = false; for (const fn of EBENEN[id] || []) fn();
+}
+export const ersetze = (name, eintrag) => { const o = ALT.get(name); ALT.set(name, { alt: o ? o.alt : lib[name], neu: eintrag }); lib[name] = eintrag; };
+// ziel(kurz) -> Name in lib, den der Baustein ersetzt (oder Liste von Namen, oder nichts)
+export function tauscheHD(pfx, ziel = (kurz) => kurz) {
+  const k = kitHD(pfx); if (!k.geladen || k.an) return false; k.an = true; const p0 = pfx + '_', alle = Object.keys(lib).filter(n => n.startsWith(p0));
+  if (!k.fertig) {   // einmal je Kit: Laub-Shader und Fernstufen
+    k.fertig = true; const stoffe = new Set(); for (const n of alle) { lib[n].hd = pfx; for (const p of lib[n].parts) { stoffe.add(p.mat); if (p.still) stoffe.add(p.still); } }
+    for (const m of stoffe) if (/Leaves|Grass/.test(m.name)) blattstoff(m);
+    for (const n of alle) if (!/_(mittel|fern)$/.test(n)) { const m = lib[n + '_mittel'], f = lib[n + '_fern']; if (m || f) stufen(lib[n], m, f); }
+  }
+  for (const n of alle) {
+    const kurz = n.slice(p0.length); if (/_(mittel|fern)$/.test(kurz)) continue; const m = lib[n + '_mittel'], f = lib[n + '_fern'];
+    for (const alt of [].concat(ziel(kurz) || [])) { ersetze(alt, lib[n]); if (f) ersetze(alt + '_fern', f); if (m) ersetze(alt + '_mittel', m); }
+  }
+  return true;
+}
+
+const up = V(0, 1, 0);
+export const lage = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), typeof s === 'number' ? V(s, s, s) : s);
+
+// ---- Geflügeltes in Schwärmen (Vögel, Schmetterlinge): Leib je Tier, Flügel zweimal, gemeinsam gezeichnet
+// setze(i, lage, schlag): lage = Matrix4 des Tiers, schlag = Winkel der Flügel; weg(i) blendet es aus
+export function schwarm(baustein, n, { farben = null, beidseitig = false } = {}) {
+  const T = lib[baustein].parts, leib = T.find(p => !p.mov), f1 = T.find(p => /^Fluegel1(_|$)/.test(p.node)), g = new THREE.Group(), stoff = (p, tint) => { const m = (p.still || p.mat).clone(); m.userData = { shared: false }; if (beidseitig || tint) m.side = THREE.DoubleSide; return m; };
+  const netz = (p, zahl, tint) => { const im = new THREE.InstancedMesh(p.geo, stoff(p, tint), zahl); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); return im; };
+  const L = netz(leib, n), F = netz(f1, n * 2, !!farben), pv = f1.mov.piv, A = new THREE.Matrix4(), B = new THREE.Matrix4(), hin = new THREE.Matrix4().makeTranslation(pv.x, pv.y, pv.z), zur = new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z), spiegel = new THREE.Matrix4().makeScale(-1, 1, 1), NULL = new THREE.Matrix4().makeScale(0, 0, 0);
+  if (farben) { const c = new THREE.Color(); for (let i = 0; i < n; i++) { c.set(farben[i % farben.length]); F.setColorAt(i * 2, c); F.setColorAt(i * 2 + 1, c); } }
+  F.material.side = THREE.DoubleSide;   // der zweite Flügel ist gespiegelt
+  return { gruppe: g, setze(i, m, schlag) { L.setMatrixAt(i, m); A.multiplyMatrices(hin, B.makeRotationZ(schlag)).multiply(zur); F.setMatrixAt(i * 2, B.multiplyMatrices(m, A)); F.setMatrixAt(i * 2 + 1, B.multiplyMatrices(m, spiegel).multiply(A)); },
+    weg(i) { L.setMatrixAt(i, NULL); F.setMatrixAt(i * 2, NULL); F.setMatrixAt(i * 2 + 1, NULL); }, fertig() { L.instanceMatrix.needsUpdate = F.instanceMatrix.needsUpdate = true; } };
+}
+

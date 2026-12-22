@@ -17,6 +17,7 @@ import { SPELLS, RARITY, UPGRADES, CHARACTERS, spellStats, wirkung } from './spe
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub } from './hub.js';
 import { ladeMondschloss } from './mondschloss.js';
+import { setzeHD } from './hd.js';
 import { makeStations } from './hubui.js';
 import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
@@ -86,7 +87,7 @@ const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, ski
 const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
   const cur = WORLDS[id]; if (cur && (seed == null || cur.seed === seed)) return cur;
-  dropWorlds();
+  dropWorlds(); setzeHD(id);
   const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); werteWeg(); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.

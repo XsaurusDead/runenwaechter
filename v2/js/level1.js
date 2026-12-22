@@ -1,4 +1,5 @@
 // Ebene 1 – Offenes Grasland: Ablauf (Schlüssel-Boss im Lager, Tor bei der Turmruine, Schrein-Prüfung, Hinterhalte) und Anbindung an das Spiel.
+import { ladeMorgenhain } from './morgenhain.js';
 import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
 import { disposeGroup, lib } from './assets.js';
@@ -109,8 +110,9 @@ export const script1 = {
 export const meta = { id: 1, ambient: 'wiese' };
 export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); }   // Gegner und Aussehen der Ebene 1 stehen direkt in sim.js und view.js
 const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };   // Schlüssel in der Simulation -> Modelldatei
-export async function load({ loadKit, loadCreature }) {
-  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), loadFauna(1), ...Object.entries(FILES).map(([k, f]) => loadCreature(k, `assets/creatures/${f}.glb`))]);
+export async function load({ loadKit, loadCreature, light }) {
+  const hd = (k, f) => loadCreature(k, `assets/morgenhain/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Morgenhain-Fassung, sonst die bisherige
+  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), ladeMorgenhain(loadKit, light), loadFauna(1, light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
 }
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);

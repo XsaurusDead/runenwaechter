@@ -41,7 +41,7 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 // opts.range: Sichtweite in Metern; opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
 // Shader Ecken verschiebt; opts.verdeckt(cx, cy, cz, B, b): true, wenn die Zelle hinter einer Mauer liegt (das Schloss: Blick durch den Türbogen). parent darf verschoben sein (nicht gedreht).
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.grenzen = opts.stufen ? [(opts.stufen[0] - 1.5) ** 2, opts.stufen[0] ** 2, (opts.stufen[1] - 2) ** 2, opts.stufen[1] ** 2] : [FERN0, FERN1, FERN2, FERN3]; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
@@ -60,14 +60,14 @@ export class Zellwerk {
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
   sichten(cx, cz, cy) {
-    const B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
+    const [F0, F1, F2, F3] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
       if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
       if (!da || zu?.(cx, cy, cz, B, b)) continue;
-      if (W) W[i] = d > (W[i] > 1 ? FERN2 : FERN3) ? 2 : d > (W[i] ? FERN0 : FERN1) ? 1 : 0;   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
+      if (W) W[i] = d > (W[i] > 1 ? F2 : F3) ? 2 : d > (W[i] ? F0 : F1) ? 1 : 0;   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
       // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
       D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
     }
@@ -92,7 +92,7 @@ export function kacheln(parent, geo, mat, feld) {
 
 // Einzelne Bäume (oder andere Instanzen) bis zu einer Entfernung: ein Aufruf je Baumart und Teil, gefüllt nur mit dem, was zu sehen ist
 export class Streuwerk {
-  constructor(parent, dist) { this.parent = parent; this.dist = dist; this.arten = []; WERKE.add(this); }
+  constructor(parent, dist, ab = 0) { this.parent = parent; this.dist = dist; this.ab = ab; this.arten = []; WERKE.add(this); }   // ab: nähere Instanzen entfallen (die feinere Stufe zeichnet sie)
   // mats: Float32Array mit 16 Werten je Instanz, kugel: [Höhe der Mitte, Radius] je Instanz
   art(teile, mats, kugel) {
     const n = mats.length / 16, attr = new THREE.InstancedBufferAttribute(new Float32Array(mats), 16).setUsage(THREE.DynamicDrawUsage), netze = teile.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return im; });
@@ -100,11 +100,11 @@ export class Streuwerk {
   }
   fertig() { return this; }
   sichten(cx, cz) {
-    const R2 = (this.dist + 0.5) ** 2;
+    const R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0;
     for (const a of this.arten) {
       const Q = a.mats, L = a.liste; let n = 0, neu = false;
       for (let i = 0; i < a.n; i++) {
-        const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz; if (dx * dx + dz * dz > R2) continue;
+        const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; if (d2 > R2 || d2 < A2) continue;
         const y = Q[i * 16 + 13] + a.kugel[i * 2], r = a.kugel[i * 2 + 1]; let da = true;
         for (let p = 0; p < 24; p += 4) if (P[p] * x + P[p + 1] * y + P[p + 2] * z + P[p + 3] < -r) { da = false; break; }
         if (!da) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;

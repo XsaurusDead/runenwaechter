@@ -40,7 +40,7 @@ for (const flower of ['Star','Flax','Poppy']) {
 export function fitWindhain() {
   // toLambert() only restores DoubleSide automatically for textured foliage.
   for (const [name, entry] of Object.entries(lib)) if (name.startsWith('RW_')) {
-    if (fitted.has(entry)) continue;
+    if (fitted.has(entry) || entry.hd) continue;   // hochaufgelöste Kits (hd.js) sind schon in den fertigen Maßen gebaut
     const fit = sizes[name.slice(3).replace(/_fern$/, '')];
     entry.box.makeEmpty();
     for (const {geo,mat} of entry.parts) {

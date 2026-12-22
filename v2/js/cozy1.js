@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { lib } from './assets.js';
 import { GLOW } from './fx.js';
+import { hatMH, waescheleinen, kuerbisfeld, schwarm } from './morgenhain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -34,6 +35,7 @@ function markInside(geo) {
 const winCache = new Map();
 // Material mit leuchtenden Scheiben (gleiches Aussehen, nur zusätzliches Eigenleuchten über der Scheibenfarbe)
 export function winMat(mat) {
+  if (/^[A-Z]{2}_(?!Fenster)/.test(mat.name) && lib.MH_HouseA) return mat;   // HD-Kits: Scheiben haben einen eigenen Stoff, der Rest leuchtet nie
   if (winCache.has(mat.uuid)) return winCache.get(mat.uuid);
   const m = mat.clone(); m.name = mat.name + '_win';
   m.onBeforeCompile = (sh) => { sh.uniforms.uWin = WIN;
@@ -47,7 +49,7 @@ export function winMat(mat) {
   winCache.set(mat.uuid, m); return m;
 }
 // Hausmodell vorbereiten und seine Teile mit Fenster-Material zurückgeben
-export function houseParts(name) { const e = lib[name]; if (!e) return []; return e.parts.map(p => { markInside(p.geo); return { geo: p.geo, mat: winMat(p.mat) }; }); }
+export function houseParts(name) { const e = lib[name]; if (!e) return []; return e.parts.map(p => { for (const g of [p.geo, ...(p.stufen || [])]) if (g) markInside(g); return { geo: p.geo, mat: winMat(p.mat), stufen: p.stufen }; }); }
 
 // Mitten der Fenster (nach außen zeigende Scheiben) eines Hausmodells, lokal: { x, y, z, nx, nz }
 const spotCache = new Map();
@@ -171,7 +173,8 @@ export function buildCozy1(L, prep, ctx) {
   if (smoke) { smoke.renderOrder = 2; group.add(smoke); }
   // Wäscheleinen: zwei Pfosten, Leine, bunte Tücher, die im Wind schaukeln
   const cloths = [];
-  if (prep.lines.length) {
+  if (prep.lines.length && hatMH('Leine')) waescheleinen(group, prep.lines, H);
+  else if (prep.lines.length) {
     const post = new THREE.CylinderGeometry(0.06, 0.08, 2.25, 6).translate(0, 1.12, 0), postMat = new THREE.MeshLambertMaterial({ color: 0x5a4028 });
     const cols = [0xf4efe4, 0xa8c8e8, 0xe8a0a0, 0xf0d890, 0xb8dca0, 0xf4efe4, 0xd8b8e8];
     for (const ln of prep.lines) {
@@ -191,7 +194,8 @@ export function buildCozy1(L, prep, ctx) {
       }
     }
   }
-  if (prep.pumpkins?.length) {
+  if (prep.pumpkins?.length && hatMH('Kuerbis_1')) kuerbisfeld(group, prep.pumpkins, H);
+  else if (prep.pumpkins?.length) {
     const im = new THREE.InstancedMesh(pumpkinGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), prep.pumpkins.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
     prep.pumpkins.forEach((p, i) => { q.setFromAxisAngle(V(0, 1, 0), p.rot); im.setMatrixAt(i, m.compose(V(p.x, H(p.x, p.z) - 0.04, p.z), q, V(p.s, p.s * (0.9 + (i % 3) * 0.08), p.s))); });
     im.computeBoundingSphere(); group.add(im);
@@ -203,12 +207,13 @@ export function buildCozy1(L, prep, ctx) {
     group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffa850, size: 1.9, map: GLOW, transparent: true, opacity: Math.min(0.75, C.win * 0.45), blending: THREE.AdditiveBlending, depthWrite: false })));
   }
   // Schmetterlinge am Tag: ein Vorrat, der sich die Blumen in der Nähe des Spielers sucht (ein Zeichenaufruf)
-  let falter = null; const FN = 22, fl = [];
-  if (C.falter && L.flowers.length) {
+  let falter = null, falterHD = null; const FN = 22, fl = [], FARBEN = [0xfff6e0, 0xffe066, 0xffa040, 0x9ccaff, 0xf6b0d8, 0xffffff];
+  if (C.falter && L.flowers.length && hatMH('Falter')) { falterHD = schwarm('MH_Falter', FN, { farben: FARBEN }); group.add(falterHD.gruppe); for (let i = 0; i < FN; i++) fl.push({ home: null, ph: i * 1.7, sp: 0.7 + (i % 5) * 0.12 }); }
+  else if (C.falter && L.flowers.length) {
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0, 0, -0.06, 0.11, 0.0, 0.07, 0, 0, -0.06, 0.11, 0.0, 0.07, 0.09, 0, -0.05], 3)); wing.computeVertexNormals();
     falter = new THREE.InstancedMesh(wing, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), FN * 2); falter.frustumCulled = false; falter.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const fc = [0xfff6e0, 0xffe066, 0xffa040, 0x9ccaff, 0xf6b0d8, 0xffffff], col = new THREE.Color();
-    for (let i = 0; i < FN; i++) { col.set(fc[i % fc.length]); falter.setColorAt(i * 2, col); falter.setColorAt(i * 2 + 1, col); fl.push({ home: null, ph: i * 1.7, sp: 0.7 + (i % 5) * 0.12 }); }
+    const col = new THREE.Color();
+    for (let i = 0; i < FN; i++) { col.set(FARBEN[i % FARBEN.length]); falter.setColorAt(i * 2, col); falter.setColorAt(i * 2 + 1, col); fl.push({ home: null, ph: i * 1.7, sp: 0.7 + (i % 5) * 0.12 }); }
     group.add(falter);
   }
   const fB = new THREE.Matrix4(), fR = new THREE.Matrix4(), fW = new THREE.Matrix4(), fFlip = new THREE.Matrix4().makeScale(-1, 1, 1), fQ = new THREE.Quaternion(), fS = V(1, 1, 1), fP = V();
@@ -227,17 +232,18 @@ export function buildCozy1(L, prep, ctx) {
         P.needsUpdate = A.needsUpdate = S.needsUpdate = true;
       }
       for (const c of cloths) { c.pv.rotation.x = Math.sin(t * 1.6 + c.ph) * 0.14 * wind + Math.sin(t * 3.7 + c.ph * 2) * 0.04 * wind - 0.05; c.pv.rotation.z = Math.sin(t * 1.1 + c.ph) * 0.03; }
-      if (falter) {
+      if (falter || falterHD) {
         homeT -= dt;
         if (homeT <= 0) { homeT = 1.5; const near = []; for (const f of L.flowers) { const d = (f.x - camPos.x) ** 2 + (f.z - camPos.z) ** 2; if (d < 26 * 26 && d > 2.5 * 2.5) near.push(f); }
           for (const b of fl) if (!b.home || (b.home.x - camPos.x) ** 2 + (b.home.z - camPos.z) ** 2 > 30 * 30) b.home = near.length ? near[Math.floor(Math.random() * near.length)] : null; }
-        for (let i = 0; i < FN; i++) { const b = fl[i]; if (!b.home) { falter.setMatrixAt(i * 2, fW.makeScale(0, 0, 0)); falter.setMatrixAt(i * 2 + 1, fW); continue; }
+        for (let i = 0; i < FN; i++) { const b = fl[i]; if (!b.home) { if (falterHD) { falterHD.weg(i); continue; } falter.setMatrixAt(i * 2, fW.makeScale(0, 0, 0)); falter.setMatrixAt(i * 2 + 1, fW); continue; }
           const a = t * b.sp + b.ph, x = b.home.x + Math.sin(a) * 1.3 + Math.sin(a * 2.3) * 0.5, z = b.home.z + Math.cos(a * 0.8) * 1.2, y = H(x, z) + 0.75 + Math.sin(a * 3.1) * 0.35 + Math.sin(t * 7 + b.ph) * 0.05;
           const dx = Math.cos(a) * 1.3 + Math.cos(a * 2.3) * 1.15, dz = -Math.sin(a * 0.8) * 0.96, fla = Math.sin(t * 22 + b.ph * 5) * 1.1;
           fQ.setFromAxisAngle(tmp.set(0, 1, 0), Math.atan2(dx, dz)); fB.compose(fP.set(x, y, z), fQ, fS);
+          if (falterHD) { falterHD.setze(i, fB, fla); continue; }
           falter.setMatrixAt(i * 2, fW.multiplyMatrices(fB, fR.makeRotationZ(fla)));
           falter.setMatrixAt(i * 2 + 1, fW.multiplyMatrices(fB, fR.makeRotationZ(-fla)).multiply(fFlip)); }
-        falter.instanceMatrix.needsUpdate = true;
+        if (falterHD) falterHD.fertig(); else falter.instanceMatrix.needsUpdate = true;
       }
     },
   };

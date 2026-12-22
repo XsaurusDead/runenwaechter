@@ -13,7 +13,8 @@ export const FAUNA = {
   3: ['mine_mouse', 'pit_rat', 'geode_snail', 'lamp_louse'],
   5: ['fire_wing', 'ember_newt', 'cinder_crab', 'ash_kite'],
 };
-export const loadFauna = (level) => Promise.all((FAUNA[level] || []).map(id => creatures[id] ? null : loadCreature(id, `assets/creatures/${id}.glb`)));
+const HD = { 1: 'morgenhain' };   // Ebenen, deren Tiere es hochaufgelöst gibt (assets/<Ordner>/<Tier>.glb, …_mobil.glb für die Quest)
+export const loadFauna = (level, light = false) => Promise.all((FAUNA[level] || []).map(id => creatures[id] ? null : HD[level] ? loadCreature(id, `assets/${HD[level]}/${id}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(id, `assets/creatures/${id}.glb`)) : loadCreature(id, `assets/creatures/${id}.glb`)));
 
 // Art: m = Bewegung (walk = läuft am Boden, fly = flattert um den Platz, glide = kreist hoch oben), v = Geschwindigkeit (m/s),
 // r = Umkreis um den Platz, h = Flughöhe [von, bis], near = Sichtweite, pause = Rast [von, bis] in s, flee = Abstand, ab dem es flieht,
