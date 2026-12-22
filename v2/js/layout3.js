@@ -559,12 +559,14 @@ export function makeLayout3(seed = 49) {
       if (ok) taken.add(taken.of(p.n, p.x, p.z, p.rot, p.s), p.n); else weg.add(p); }
     for (let i = props.length - 1; i >= 0; i--) if (weg.has(props[i])) props.splice(i, 1);
     // Gasse: Jede begehbare Strecke behält überall 1,2 m Durchgang, sonst bleiben Verfolger an Fässern hängen. Was zu eng steht, kommt
-    // weg, so wenig wie möglich und Kleines zuerst.
-    { const RR = 0.6, CC = 0.2, rad = (p) => p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1);
-      for (const e of edges) { if (maze.hop[e.a][e.b] !== e.b) continue;
-        const A = nodes[e.a], B = nodes[e.b], bx = Math.min(A.x, B.x) - 2.4, bz = Math.min(A.z, B.z) - 2.4, nx = Math.ceil((Math.abs(A.x - B.x) + 4.8) / CC) + 1, nz = Math.ceil((Math.abs(A.z - B.z) + 4.8) / CC) + 1, X1 = bx + nx * CC, Z1 = bz + nz * CC;
+    // weg, so wenig wie möglich und Kleines zuerst. Ebenso der Weg in jede Sackgasse bis vor die Truhe; ist dort schon der Fels zu eng,
+    // genügen 0,84 m.
+    { const CC = 0.2, rad = (p) => p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1);
+      const strecken = edges.filter(e => maze.hop[e.a][e.b] === e.b).map(e => [nodes[e.a], nodes[e.b]]); dead.forEach((n, k) => { const nb = [...adj[n]][0]; if (nb != null) strecken.push([nodes[nb], chests[k]]); });
+      for (const [A, B] of strecken) for (const RR of [0.6, 0.42]) {
+        const bx = Math.min(A.x, B.x) - 2.4, bz = Math.min(A.z, B.z) - 2.4, nx = Math.ceil((Math.abs(A.x - B.x) + 4.8) / CC) + 1, nz = Math.ceil((Math.abs(A.z - B.z) + 4.8) / CC) + 1, X1 = bx + nx * CC, Z1 = bz + nz * CC;
         const near = col.all.filter(c => !c.off && (c.t === 0 ? c.x > bx - 2 && c.x < X1 + 2 && c.z > bz - 2 && c.z < Z1 + 2 : Math.max(c.ax, c.bx) > bx - 1 && Math.min(c.ax, c.bx) < X1 + 1 && Math.max(c.az, c.bz) > bz - 1 && Math.min(c.az, c.bz) < Z1 + 1));
-        const lose2 = props.filter(p => p.solid && p.x > bx - 1 && p.x < X1 + 1 && p.z > bz - 1 && p.z < Z1 + 1); if (!lose2.length) continue;
+        const lose2 = props.filter(p => p.solid && p.x > bx - 1 && p.x < X1 + 1 && p.z > bz - 1 && p.z < Z1 + 1); if (!lose2.length) break;
         const fuell = (g, x0, z0, x1, z1, hit) => { for (let i = Math.max(0, Math.floor((x0 - bx) / CC)); i <= Math.min(nx - 1, Math.ceil((x1 - bx) / CC)); i++) for (let j = Math.max(0, Math.floor((z0 - bz) / CC)); j <= Math.min(nz - 1, Math.ceil((z1 - bz) / CC)); j++) if (hit(bx + i * CC, bz + j * CC)) g[i + j * nx] = 1; };
         const rund = (g, x, z, r) => fuell(g, x - r, z - r, x + r, z + r, (u, v) => (u - x) ** 2 + (v - z) ** 2 < r * r);
         const base = new Uint8Array(nx * nz);
@@ -574,10 +576,10 @@ export function makeLayout3(seed = 49) {
           const geh = (m) => { if (g[m] === 3) return true; if (!g[m]) { g[m] = 2; q.push(m); } return false; };   // 1 = zu, 2 = besucht, 3 = Ziel
           while (q.length) { const k = q.pop(), i = k % nx; if (i > 0 && geh(k - 1) || i < nx - 1 && geh(k + 1) || k >= nx && geh(k - nx) || k + nx < g.length && geh(k + nx)) return true; }
           return false; };
-        if (offen(lose2) || !offen([])) continue;
+        if (offen(lose2)) break; if (!offen([])) continue;
         let da = lose2.slice().sort((p, q) => area(q) - area(p)); const raus = []; while (!offen(da)) raus.push(da.pop());
         for (const p of raus.slice().reverse()) if (offen([...da, p])) da.push(p);
-        for (const p of raus) if (!da.includes(p)) props.splice(props.indexOf(p), 1); } }
+        for (const p of raus) if (!da.includes(p)) props.splice(props.indexOf(p), 1); break; } }
     // Kollision erst jetzt: sie gehört zu dem, was wirklich dasteht
     for (const p of props) if (p.solid) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); }
   return {
