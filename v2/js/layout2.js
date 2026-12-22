@@ -224,10 +224,10 @@ export function makeLayout2(seed = 4711) {
     S('RF_Mauer', mx, mz, yawOut(am), 1, 0, 0, 'ding', { ...Y(0), sx: chord / 7.75 });
     col.addSeg(x0, z0, x1, z1, 0.8, 'wall');
     S('RF_Tuermchen', mx + ox * 0.55, mz + oz * 0.55, yawOut(am), 1, 0, 0, 'ding', Y(5.2));
-    // Innenseite (Mauer 1,65 m tief): Fackeln, Wappen, Runenräder
+    // Innenseite (Mauer 1,65 m tief): Fackeln, Wappen, Runenräder. In der Mitte steht ein Wandpfeiler vor, neben dem Wappen liegt die Wand 15 cm weiter hinten
     const ix = mx - ox * 0.86, iz = mz - oz * 0.86, yin = yawOut(am) + Math.PI;
     if (i === 4 || i === 9) S('RF_Frostrad', ix, iz, yin, 1, 0, 0, 'ding', Y(1.6));
-    else if (i === 3 || i === 10) { S('RF_Wappen', ix, iz, yin, 1.1, 0, 0, 'ding', Y(2.6)); for (const sd of [-1, 1]) { const tx = ix + Math.cos(yin) * sd * 1.9, tz = iz - Math.sin(yin) * sd * 1.9; S('RF_Frostfackel', tx, tz, yin, 1.2, 0, 0, 'ding', Y(2.0)); light(tx - ox * 0.45, C.h + 2.7, tz - oz * 0.45, 'torch', 0.8, { abs: 1 }); } }
+    else if (i === 3 || i === 10) { S('RF_Wappen', ix, iz, yin, 1.1, 0, 0, 'ding', Y(2.6)); for (const sd of [-1, 1]) { const tx = ix + ox * 0.15 + Math.cos(yin) * sd * 1.9, tz = iz + oz * 0.15 - Math.sin(yin) * sd * 1.9; S('RF_Frostfackel', tx, tz, yin, 1.2, 0, 0, 'ding', Y(2.0)); light(tx - ox * 0.45, C.h + 2.7, tz - oz * 0.45, 'torch', 0.8, { abs: 1 }); } }
     else { S('RF_Frostfackel', ix, iz, yin, 1.2, 0, 0, 'ding', Y(2.0)); light(ix - ox * 0.45, C.h + 2.7, iz - oz * 0.45, 'torch', 0.8, { abs: 1 }); }
   }
   for (let i = 1; i < N; i++) { if (i === 7) continue; const [x, z] = P(i), big = i % 2 === 1; S(big ? 'RF_Mauerturm' : 'RF_Turm', x, z, yawOut(ang(i)), 1, 0, 0, 'ding', Y(-0.1)); col.addCircle(x, z, big ? 2.5 : 1.85, 'wall'); C.towers.push({ x, z, big }); }
@@ -236,8 +236,8 @@ export function makeLayout2(seed = 4711) {
   const gx = C.gate.w / 2 + 0.4;
   for (const sd of [-1, 1]) { col.addSeg(cx + sd * gx, C.gate.z + 0.25, cx + sd * 6.1, C.gate.z + 0.25, 1.45, 'wall'); const [px, pz] = P(sd < 0 ? 1 : N - 1); col.addSeg(cx + sd * 6.3, C.gate.z - 0.4, px, pz, 0.8, 'wall'); }
   L.gateCol = col.addSeg(cx - C.gate.w / 2 - 0.3, C.gate.z, cx + C.gate.w / 2 + 0.3, C.gate.z, 0.45, 'frosttor');
-  S('RF_Rosette', cx, C.gate.z - 1.24, Math.PI, 0.8, 0, 0, 'ding', Y(4.95)); light(cx, C.h + 6.1, C.gate.z - 1.6, 'rune', 0.9, { abs: 1 });
-  for (const sd of [-1, 1]) S('RF_Banner', cx + sd * 3.5, C.gate.z - 1.13, Math.PI, 1, 0, 0, 'ding', Y(3.4));
+  S('RF_Rosette', cx, C.gate.z - 1.0, Math.PI, 0.8, 0, 0, 'ding', Y(4.95)); light(cx, C.h + 6.1, C.gate.z - 1.6, 'rune', 0.9, { abs: 1 });
+  for (const sd of [-1, 1]) S('RF_Banner', cx + sd * 3.5, C.gate.z - 1.06, Math.PI, 1, 0, 0, 'ding', Y(3.4));
   S('RF_Kronleuchter', cx, C.gate.z + 0.2, 0, 0.8, 0, 0, 'ding', { ...Y(4.85), hang: 1 }); light(cx, C.h + 3.0, C.gate.z + 0.2, 'rune', 0.8, { abs: 1 });
   for (const sd of [-1, 1]) S('RF_Kette', cx + sd * 2.7, C.gate.z + 0.92, 0, 1, 0, 0, 'ding', { ...Y(5.6), hang: 1 });
   // Bergfried (sieben Türme) im Norden, Vorderseite zum Hof
@@ -317,8 +317,10 @@ export function makeLayout2(seed = 4711) {
   // Eis am Talrand: Gletscherwände, Eisnadeln und Eisnadel-Gruppen; im Tal vereinzelt, dazu ein, zwei Eisbögen über dem Weg
   for (let i = 0, n = 0; i < 1500 && n < 46; i++) { const a = r() * 6.283, rim = n < 30, d = rim ? rnd(WALK3 - 4, R3 + 10) : Math.sqrt(r()) * (WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (d < WALK3 - 4 && !clear(x, z, 2)) continue; if (L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
     const k = rim ? (r() < 0.35 ? 'RF_Eisklippe' : r() < 0.6 ? 'RF_Eisnadel' : 'RF_Eisnadeln') : (r() < 0.5 ? 'RF_Eisnadel' : r() < 0.7 ? 'RF_Gletscherfels' : 'RF_Eisnadeln');
-    const s = rim ? rnd(1.0, 1.7) : rnd(0.6, 1.0), RQ = { RF_Eisnadel: 1.0, RF_Eisnadeln: 1.5, RF_Gletscherfels: 2.4, RF_Eisklippe: 3.5 }[k] * s; if (!rim && !freeAt(x, z, RQ + 0.8)) continue;
-    const rot = k === 'RF_Eisklippe' ? Math.atan2(-x, -z) + rnd(-0.3, 0.3) : r() * 6.283;
+    const s = rim ? rnd(1.0, 1.7) : rnd(0.6, 1.0), RQ = { RF_Eisnadel: 1.0, RF_Eisnadeln: 1.5, RF_Gletscherfels: 2.4, RF_Eisklippe: 3.5 }[k] * s; if (rim ? L.trees.some(t => t.col && Math.hypot(t.x - x, t.z - z) < RQ + 0.9) : !freeAt(x, z, RQ + 0.8)) continue;
+    // Gletscherwände blicken hangabwärts; wo es zu steil ist oder ins Freie abfällt, versänken sie im Schnee
+    const gx = heightAt(x - 3, z) - heightAt(x + 3, z), gz = heightAt(x, z - 3) - heightAt(x, z + 3), rot = k === 'RF_Eisklippe' ? Math.atan2(gx, gz) + rnd(-0.1, 0.1) : r() * 6.283;
+    if (k === 'RF_Eisklippe' && (gx * x + gz * z > 0 || Math.hypot(gx, gz) > 7)) continue;
     L.spires.push({ n: k, x, z, s, rot }); L.trees = L.trees.filter(t => t.col || Math.hypot(t.x - x, t.z - z) > RQ + 0.8); if (d < WALK3 + 1) col.addCircle(x, z, RQ, 'eis'); n++; }   // außerhalb des Tals weichen die Bäume dem Eis
   for (let i = 0, n = 0; i < 200 && n < 2; i++) { const sg = pick(segs), t = rnd(0.3, 0.7), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 30 || Math.hypot(x - cx, z - cz) < C.P + 25 || inCrev(x, z, 8) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8) || L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 12)) continue;
     const rot = Math.atan2(sg[2] - sg[0], sg[3] - sg[1]) + Math.PI / 2; if ([-1, 1].some(sd => { const fx = x + Math.cos(rot) * sd * 4.2, fz = z - Math.sin(rot) * sd * 4.2; return !freeAt(fx, fz, 1.9) || pathDist(fx, fz) < 2.6; })) continue; S('RF_Eisbogen', x, z, rot, 1, -0.15); for (const sd of [-1, 1]) col.addCircle(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.3, 'eis'); L.spires.push({ n: 'arch', x, z, s: 1, rot, skip: 1 }); n++; }
@@ -328,8 +330,8 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0, n = 0; i < 3000 && n < 230; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 2), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, -0.4)) continue; const nm = SMALL[Math.floor(r() * SMALL.length)]; if (!freeAt(x, z, UMK[nm] || 0.45)) continue; L.small.push({ n: nm, x, z, rot: r() * 6.283, s: (nm === 'RF_Schneewehe' ? 0.8 : 0.7) + r() * 0.5 }); n++; }
   for (const c of L.crystals) for (let k = 0; k < 3; k++) { const a = r() * 6.283, d = c.rad + 0.6 + r() * 1.2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (!freeAt(x, z, 0.5)) continue; L.small.push({ n: k ? 'RF_Leuchtpilze' : 'RF_Eisblume', x, z, rot: r() * 6, s: 0.8 + r() * 0.5, glow: 1 }); }
   for (let i = 0, n = 0; i < 600 && n < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 0.3) || forest(x, z) < 0.45 || !freeAt(x, z, 0.5)) continue; L.small.push({ n: r() < 0.5 ? 'RF_Leuchtpilze' : 'RF_Eisblume', x, z, rot: r() * 6, s: 0.8 + r() * 0.5, glow: 1 }); n++; }
-  for (let i = 0, n = 0; i < 400 && n < 16; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.2) || forest(x, z) < 0.3) continue; const log = r() >= 0.55, rot = r() * 6, s = log ? 0.9 + r() * 0.2 : 0.9 + r() * 0.4, ux = Math.cos(rot), uz = -Math.sin(rot);
-    if (log ? [-2.2, -1.1, 0, 1.1, 2.2].some(q => !freeAt(x + ux * q * s, z + uz * q * s, 0.9)) : !freeAt(x, z, 1.2)) continue;
+  for (let i = 0, n = 0; i < 900 && n < 16; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.2) || forest(x, z) < 0.3) continue; const log = r() >= 0.55, rot = r() * 6, s = log ? 0.9 + r() * 0.2 : 0.9 + r() * 0.4, ux = Math.cos(rot), uz = -Math.sin(rot);
+    if (log ? [-2.2, -1.1, 0, 1.1, 2.2].some(q => !freeAt(x + ux * q * s, z + uz * q * s, 1.6)) : !freeAt(x, z, 1.9)) continue;   // auch die unteren Zweige der Tannen bleiben frei
     if (log) S('RF_Baumstamm', x, z, rot, s, -0.1, 0, 'ding', { seg: [2.2, 0.45] }); else S('RF_Stumpf', x, z, rot, s, -0.05, 0.6); n++; }
   // Laternen am Hauptweg (alle ~22 m), warm leuchtend; Trittsteine am Start
   L.lanterns = [];
@@ -352,8 +354,8 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0; i < 300; i++) { const a = r() * 6.283, d = rnd(30, WALK3 - 12), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.5) || forest(x, z) < 0.5) continue; chest('c_wald', x, z, r() * 6); break; }
 
   // Was ganz im Berghang steckt, sieht niemand: weglassen (Höhe des Modells gegen den Hang über seinem tiefsten Punkt)
-  { const HI = { RF_Eisnadel: 9.1, RF_Eisnadeln: 5.7, RF_Gletscherfels: 3.8, RF_Eisklippe: 7.1 }, UM = { RF_Eisnadel: 1.3, RF_Eisnadeln: 1.45, RF_Gletscherfels: 2.6, RF_Eisklippe: 4.7 };
-    L.spires = L.spires.filter(q => { if (q.skip || Math.hypot(q.x, q.z) < WALK3) return true; const e = UM[q.n] * q.s, h = heightAt(q.x, q.z), lo = Math.min(h, heightAt(q.x + e, q.z), heightAt(q.x - e, q.z), heightAt(q.x, q.z + e), heightAt(q.x, q.z - e)); return h - lo < HI[q.n] * q.s * 0.7; }); }
+  { const HI = { RF_Eisnadel: 9.1, RF_Eisnadeln: 5.7, RF_Gletscherfels: 3.8 }, UM = { RF_Eisnadel: 1.3, RF_Eisnadeln: 1.45, RF_Gletscherfels: 2.6 };
+    L.spires = L.spires.filter(q => { if (q.skip || q.n === 'RF_Eisklippe' || Math.hypot(q.x, q.z) < WALK3) return true; const e = UM[q.n] * q.s, h = heightAt(q.x, q.z), lo = Math.min(h, heightAt(q.x + e, q.z), heightAt(q.x - e, q.z), heightAt(q.x, q.z + e), heightAt(q.x, q.z - e)); return h - lo < HI[q.n] * q.s * 0.7; }); }
 
   L.fog = { x: cx, z: cz, r0: 210, r1: 16 };
   L.bossSpot = { x: cx, z: cz };   // Ziel auf der Holo-Karte

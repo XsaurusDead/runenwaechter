@@ -40,6 +40,17 @@ function moverGroup(model, bew) {
   return g;
 }
 
+// Fuß eines Randgebirges (offene Kanten unten) tiefer in den Hang ziehen: einzelne Ecken standen sonst bis zu 8 m in der Luft
+function fussTief(e, t) {
+  if (e.tief) return; e.tief = true;
+  for (const { geo } of e.parts) {
+    const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, id = (k) => `${P.getX(k).toFixed(2)},${P.getY(k).toFixed(2)},${P.getZ(k).toFixed(2)}`, zahl = new Map(), rand = new Set();
+    for (let k = 0; k < n; k += 3) { const v = [0, 1, 2].map(i => id(I ? I.getX(k + i) : k + i)); for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3], q = a < b ? a + '|' + b : b + '|' + a; zahl.set(q, (zahl.get(q) || 0) + 1); } }
+    for (const [q, z] of zahl) if (z === 1) for (const v of q.split('|')) rand.add(v);
+    for (let k = 0; k < P.count; k++) if (rand.has(id(k))) P.setY(k, P.getY(k) - t);
+    P.needsUpdate = true; geo.computeBoundingBox(); geo.computeBoundingSphere();
+  }
+}
 export function buildWorld2(L, scene, Q = 1) {
   FOLIAGE.value = 0; FROST.value = 1;
   const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
@@ -170,7 +181,9 @@ export function buildWorld2(L, scene, Q = 1) {
   // Felsen und Eis setzen am Hang tief genug ein (niedrigster Punkt unter dem Umriss)
   const sink = (n, x, z, s) => { const b = lib[n]?.box, w = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.4 * s : 1; return low(x, z, w); };
   for (const k of L.rocks) if (lib[k.n]) fixed.add(k.n, mtx(k.x, sink(k.n, k.x, k.z, k.s) - (k.flat ? 0.02 : 0.12 * k.s), k.z, k.rot, k.s), ck(k.x, k.z));
-  for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, sink(q.n, q.x, q.z, q.s) - 0.25 * q.s, q.z, q.rot, q.s), ck(q.x, q.z));
+  // Gletscherwand: die Vorderkante (+Z, zur Talmitte) steht auf dem Boden, der Rücken steckt im Hang
+  const vorn = (q) => { const b = lib[q.n].box, c = Math.cos(q.rot), sn = Math.sin(q.rot), w = b.max.z * 0.8 * q.s; return Math.min(...[b.min.x * 0.8, 0, b.max.x * 0.8].map(lx => H(q.x + lx * q.s * c + w * sn, q.z - lx * q.s * sn + w * c))); };
+  for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, (q.n === 'RF_Eisklippe' ? vorn(q) : sink(q.n, q.x, q.z, q.s)) - 0.25 * q.s, q.z, q.rot, q.s), ck(q.x, q.z));
   for (const c of L.crystals) fixed.add(c.n, mtx(c.x, low(c.x, c.z, c.rad * 0.8) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
@@ -191,6 +204,7 @@ export function buildWorld2(L, scene, Q = 1) {
   // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
   // Gipfel krönen die Bergkette rundum
   // (78 × 33 m groß; der Fuß fällt von links +1,3 nach rechts −5,2 m ab): so tief gesetzt, dass er überall im Hang steckt
+  if (L.peaks?.length && lib.NZ_Gipfel) fussTief(lib.NZ_Gipfel, 8.5);
   for (const q of L.peaks || []) if (lib.NZ_Gipfel) { let y = H(q.x, q.z); const co = Math.cos(q.rot), si = Math.sin(q.rot);
     for (let i = 0; i <= 6; i++) for (const lz of [-10, 0, 9, 16.6]) { const lx = -36 + i * 13, wx = q.x + (co * lx + si * lz) * q.s, wz = q.z + (-si * lx + co * lz) * q.s; if (Math.max(Math.abs(wx), Math.abs(wz)) < SIZE / 2) y = Math.min(y, HM(wx, wz) - (1.3 - i * 1.083) * q.s); }
     fixed.add('NZ_Gipfel', mtx(q.x, y - 1.5, q.z, q.rot, q.s), 'gipfel'); }
