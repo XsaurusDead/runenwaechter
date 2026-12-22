@@ -1038,3 +1038,16 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
 
 - **Vorladen:** 15 Sekunden nach dem Start einer Ebene holt `v2/js/vorladen.js` die Dateien der nächsten in den Zwischenspeicher des Browsers, gedrosselt und ohne sie auszupacken. Dasselbe passiert mit der am Globus gewählten Ebene. Welche Dateien das sind, steht in `v2/js/vorrat.js`; nach jedem neuen Modellpaket `node tools/vorladen.cjs` laufen lassen, danach `node tools/fassung.mjs`.
 - **Grafikspeicher:** Beim Weltwechsel nimmt `grafikFrei()` alles von der Grafikkarte, was nicht in der Szene ist. Bilder, die nur in Shader-Zusätzen stecken (Boden, Fels, Wasser), findet es dort nicht; sie melden sich über `weltbilder` in `assets.js` an (`bild()` in `hd.js` tut das von selbst).
+
+## Bosskämpfe in zwei Phasen (Ebenen 1 bis 4)
+
+Eichbart, Hrimgar, Morl und Kheret kämpfen nach einem gemeinsamen System (`bosskampf.js`, Pläne in `bosse.js`): 51 Angriffe, davon je
+Boss 4 oder 5 in Phase 1 und 8 neue ab halbem Leben. Der Strich im Lebensbalken sitzt bei 50 %; beim Durchbrechen folgt die Wende
+(kurz unverwundbar, Ausbruch um den Boss herum). Jeder Flächenangriff kündigt sich am Boden an und füllt sich bis zum Einschlag,
+Bodenwellen kann man überspringen, Wände haben markierte Gassen. Die Auswahl richtet sich nach Abstand und Abklingzeit.
+
+Es rechnet nur der Gastgeber; Mitspieler bekommen jeden Angriff als Ereignis (`fx`, `k: 'bw'`), den Wechsel als `boss` mit
+`st: 'phase'`. Alle Spieler einer Runde brauchen dieselbe Fassung. Zum Prüfen: `sim.boss.kampf.nur = 'sonne'` legt einen Boss auf
+einen Angriff fest, `sim.bwLog = (id) => …` meldet jeden Angriff.
+
+Lange Hinweise auf der Tafel vor dem Spieler brechen in mehrere Zeilen um (`banner` in `sternensiegel/control.js`).

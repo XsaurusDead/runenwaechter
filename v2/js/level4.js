@@ -6,6 +6,8 @@
 // Unterwegs: Treibsand, Pfeilfallen im Gang der großen Pyramide, Speerfallen in der Gruft, Hinterhalte aus dem Sand,
 // Schakalrudel; die Oase und das Lagerfeuer der Karawane heilen. Gegner, Boss und Angriffseffekte stammen aus dem
 // Wüsten-Paket „Sonnengrab“ (sonnengrab.js): zehn Kreaturen mit eigenen Clips und 20 Effekte im RuneFX-Format.
+import { kampfAI } from './bosskampf.js';
+import { kheretPlan } from './bosse.js';
 import { ladeWasser, ladeWasserleben } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
@@ -73,64 +75,6 @@ function golemAI(sim, e, T, d, ux, uz, dt, sp) {
   else if (e.stompT <= 0 && d < 10) { e.atk = 1; e.stompT = 6.5 + sim.rng() * 2; sim.setWind(e, 0.9, () => { blast(sim, e.x, e.z, 5.2, 0.7, def.dmg * 0.8, def.name, 'f4stampf'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3 }); }); }
   else if (d > 2.8) sim.move(e, ux, uz, sp, dt, d > 6 ? 1 : 0);
 }
-// Zufälliger Punkt in der Halle der großen Pyramide (nicht im Loch)
-function inHall(sim, x, z, spread) {
-  const G = sim.L.great;
-  for (let i = 0; i < 10; i++) { const a = sim.rng() * 6.283, d = Math.sqrt(sim.rng()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, [lx, lz] = G.toL(px, pz); if (Math.abs(lx) < G.hi - 1.5 && Math.abs(lz) < G.hi - 1.5) return [px, pz]; }
-  return [G.x, G.z + 6];
-}
-
-// Endboss der Ebene. Angriffe (atk): 0 Scherenhieb, 1 Eingraben und Hervorbrechen, 2 Giftsalve, 3 Sandwirbel, 4 Skarabäenschwarm
-function bossAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def, players = sim.alive(), G = sim.L.great;
-  if (e.burrow) return;   // eingegraben: unsichtbar unter dem Sand
-  sim.face(e, T.head.x, T.head.z, dt, 4);
-  for (const k of ['digT', 'spitT', 'stormT', 'swarmT', 'rainT']) e[k] = (e[k] ?? { digT: 6, spitT: 3, stormT: 9, swarmT: 12, rainT: 7 }[k]) - dt; e.gcd = (e.gcd ?? 0) - dt;
-  const frac = e.hp / e.maxHp, phase = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
-  if (phase > (e.phase || 0)) {
-    // Phasenwechsel (66 % und 33 %): Kheret brüllt (Clip Roar); erst bröckelt die Decke, dann ruft er die Toten
-    e.phase = phase; e.atk = 5; e.gcd = 1.5;
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
-    rfx(sim, phase === 1 ? 'sandbann' : 'totenruf', 'area', e.x, e.z, { s: 9, l: 1.6 });
-    sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Die Decke der Halle bröckelt!' : 'Kheret ruft die Toten!', { t: phase === 1 ? 'Sand stürzt von oben – achtet auf die Kreise' : 'Mumien steigen aus den Sarkophagen', c: '#ffd890' }], d: 3.2 });
-    sim.setWind(e, 1.2, () => { const mobs = sim.scaleMobs(phase === 1 ? ['skarabaeus_klein', 'skarabaeus_klein', 'skarabaeus_klein'] : ['mumie', 'mumie', 'grabgeist']);
-      mobs.forEach((k, i) => { const [x, z] = inHall(sim, G.x, G.z, G.hi - 3), w = sim.spawn(k, x, z, { camp: 'boss', home: { x: G.x, z: G.z } }); arise(w, T);
-        if (phase === 2) rfx(sim, 'totenruf', 'area', w.x, w.z, { s: 1.6 }); else sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(w.x), z: r2(w.z), r: 1.4 }); }); });
-    return;
-  }
-  // Sand rieselt von der Decke (ab Phase 2)
-  if (phase >= 1 && e.rainT <= 0) { e.rainT = 6 - phase; for (let i = 0; i < 2 + phase * 2; i++) { const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : inHall(sim, tp.head.x, tp.head.z, 8); blast(sim, x, z, 2.3, 1.2 + i * 0.25, def.dmg * 0.8, 'Fallender Sand', 'f4fall'); } }
-  if (e.gcd > 0) { if (d > 3.6) sim.move(e, ux, uz, sp * 0.8, dt, 0); return; }
-  if (d < 4.4 && e.cool <= 0) {
-    e.atk = 0; e.gcd = 0.6;
-    sim.setWind(e, 0.65, () => { for (const p of players) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 5 && (px * Math.sin(e.rot) + pz * Math.cos(e.rot)) > 0.2) { sim.hurtPlayer(p, def.dmg, BOSS, { melee: true }); rfx(sim, 'scherenhieb', 'impact', p.head.x, p.head.z, { y: r2(p.head.y - 0.6) }); } }
-      rfx(sim, 'scherenhieb', 'area', e.x + Math.sin(e.rot) * 2.4, e.z + Math.cos(e.rot) * 2.4, { s: 3, a: yawOf(e.rot) });
-      sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 2.6), y: r2(e.y + 1.4), z: r2(e.z + Math.cos(e.rot) * 2.6) }); e.cool = 1.2; });
-  } else if (e.digT <= 0 && d > 5) {
-    // Eingraben, unter einem Spieler wieder hervorbrechen
-    e.atk = 1; e.digT = 8 - phase * 1.5; e.gcd = 1.0;
-    rfx(sim, 'eingraben', 'area', e.x, e.z, { s: 3.4, l: 1.4 });
-    sim.setWind(e, 0.9, () => { e.burrow = true; e.jump = -5.5; sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 3 });
-      const tx = T.head.x, tz = T.head.z; blast(sim, tx, tz, 4.2, 1.5, def.dmg * 1.1, BOSS, 'f4ausbruch');
-      sim.later(1.5, () => { if (e.st === 5) return; const [lx, lz] = G.toL(tx, tz), ok = !sim.L.holeOpen && Math.abs(lx) < G.hi - 2 && Math.abs(lz) < G.hi - 2; e.x = ok ? tx : G.x; e.z = ok ? tz : G.z + 8; e.burrow = false; e.jump = 0; e.cool = 0.8; }); });
-  } else if (d > 4 && e.spitT <= 0) {
-    e.atk = 2; e.spitT = 4.2 - phase * 0.5; e.gcd = 1.0;
-    rfx(sim, 'giftsalve', 'cast', e.x + Math.sin(e.rot) * 2.2, e.z + Math.cos(e.rot) * 2.2, { y: r2(e.y + 2.4), s: 1.6 });
-    sim.setWind(e, 0.7, () => { const n = 5 + phase * 2; for (let i = 0; i < n; i++) lob(sim, e, T, 'w4salve', (i - (n - 1) / 2) * 0.16, 0.95 + sim.rng() * 0.3, def.dmg * 0.5, 2.2, { slow: 0.8 }); });
-  } else if (e.stormT <= 0) {
-    // Sandwirbel um die Spieler: bremsen und schleifen
-    e.atk = 3; e.stormT = 10 - phase * 2; e.gcd = 1.2;
-    sim.setWind(e, 0.9, () => { for (const p of players) { const x = p.head.x, z = p.head.z; sim.io.emit({ t: 'fx', k: 'f4wirbel', x: r2(x), z: r2(z), r: 3, d: 4 }); let n = 0; const tick = () => { if (sim.done || sim.over || ++n > 8) return; for (const q of sim.alive()) if (Math.hypot(q.head.x - x, q.head.z - z) < 3) sim.hurtPlayer(q, def.dmg * 0.14, 'Sandwirbel', { slow: 1.0 }); sim.later(0.5, tick); }; sim.later(0.4, tick); } });
-  } else if (e.swarmT <= 0) {
-    // Skarabäenschwarm: eine Käferwolke fliegt zum Ziel und fällt dort über es her
-    e.atk = 4; e.swarmT = 14; e.gcd = 1.2;
-    sim.setWind(e, 0.8, () => { const [tx, tz] = inHall(sim, T.head.x, T.head.z, 1.5), fly = 0.8;
-      sim.io.emit({ t: 'fx', k: 'f4schwarm', x: r2(e.x + Math.sin(e.rot) * 2), y: r2(e.y + 2.2), z: r2(e.z + Math.cos(e.rot) * 2), tx: r2(tx), tz: r2(tz), d: fly });
-      sim.later(fly, () => { if (e.st === 5 || sim.done) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - tx, p.head.z - tz) < 2.4) sim.hurtPlayer(p, def.dmg * 0.35, 'Skarabäenschwarm', { slow: 0.6 });
-        sim.scaleMobs(['skarabaeus_klein', 'skarabaeus_klein', 'skarabaeus_klein']).forEach((k, i) => { const a = i * 2.1, w = sim.spawn(k, tx + Math.cos(a) * 1.6, tz + Math.sin(a) * 1.6, { camp: 'boss', home: { x: G.x, z: G.z } }); arise(w, T); }); }); });
-  } else if (d > 3.6) sim.move(e, ux, uz, sp * (d > 8 ? 1 : 0.7), dt, d > 8 ? 1 : 0);
-}
-
 // ================================================================ Ablauf der Ebene
 const RELIC_TIME = 16;
 export const script4 = {
@@ -290,7 +234,7 @@ export function register() {
     sandgolem: { name: 'Sandgolem', hp: 440, speed: 2.5, walk: 0.9, radius: 1.2, hc: 2.0, dmg: 22, ai: golemAI, aggro: 16 },
     skarabaeus_klein: { name: 'Skarabäus', hp: 18, speed: 4.2, walk: 1.2, radius: 0.35, hc: 0.25, dmg: 6, ai: 'chaser', aggro: 20, range: 1.2, windup: 0.3 },
     fennek: { name: 'Fennek', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
-    skarabaeus: { name: BOSS, hp: 2100, speed: 3.2, walk: 1.1, radius: 1.8, hc: 2.2, dmg: 24, ai: bossAI, aggro: 26, boss: true },
+    skarabaeus: { name: BOSS, hp: 2400, speed: 3.3, walk: 1.1, radius: 1.8, hc: 2.2, dmg: 24, ai: kampfAI(kheretPlan({ blast, lob, arise, rfx })), aggro: 26, boss: true, phasen: 2, thema: 'sand' },
   });
   // Geschosse: Giftspucke der Kobra, Giftsalve des Bosses (Bogen), Fluch des Grabgeists (gerade)
   registerProj({ w4gift: { r: 0.22, g: 9.8, enemy: true }, w4salve: { r: 0.24, g: 9.8, enemy: true }, w4fluch: { r: 0.2, enemy: true } });

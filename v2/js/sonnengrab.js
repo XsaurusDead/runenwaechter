@@ -31,7 +31,7 @@ export const DESERT_LOOKS = {
                       attacks: ['Attack', 'Stomp', 'Roar'] },                                                                         // atk 0 Faust, 1 Sandstampfen, 2 Brüllen
   skarabaeus_klein: { s: 1.2, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 0.75, runSpeed: 1.6 },
   skarabaeus:       { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 0, bossBar: 5.4,
-                      attacks: ['Attack', 'Burrow', 'Volley', 'Whirl', 'Swarm', 'Roar'] },                                          // 0 Scherenhieb, 1 Eingraben/Hervorbrechen, 2 Giftsalve, 3 Sandwirbel, 4 Skarabäenschwarm, 5 Phasenwechsel
+                      attacks: ['Attack', 'Burrow', 'Volley', 'Whirl', 'Swarm', 'Roar', 'Sonnenstrahl', 'Hornsturm', 'Himmelssturz', 'Sandstoss', 'Sandwoge', 'Scherentanz'], ausklang: true },                                          // 0 Scherenhieb, 1 Eingraben/Hervorbrechen, 2 Giftsalve, 3 Sandwirbel, 4 Skarabäenschwarm, 5 Phasenwechsel
   fennek:           { s: 1, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', graze: 'Eating', bar: 0.95 },
 };
 

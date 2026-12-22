@@ -324,6 +324,18 @@ eigene Dateien. `glutkrone.glb` lädt die Ebene nur noch, wenn das Kit fehlt.
 Im Spiel: `glutthron.js` baut Halle, Lava, Licht und Funken; Fackeln, Becken, Lavafälle und Portale stehen in einer Lichtkarte, die alle
 Bausteine lesen. `glutgegner.js` meldet Gegner und Effekte an.
 
+## Bosskampf (Ebenen 1 bis 4)
+
+**Paket „Bosskampf“, vom Projektinhaber bereitgestellt** (eigener Entwurf, prozedural in Python erzeugt): die Teile der neuen
+Angriffe und neue Bewegungen für die vier Bosse.
+
+- `v2/assets/bosswerk.glb` (PC) und `bosswerk_mobil.glb` (Quest) mit Fernstufen in `…_fern.bin`: 29 Bausteine `BW_…` – Wurzeln,
+  Eicheln, Ranken und Pilze (Wald), Spieße, Zapfen und Frostkralle (Eis), Erzspitzen, Totenhand, Wurfhacke, Sprengfass und
+  Geisterlore (Mine), Sandsteinspitzen, Sonnenobelisk und Sonnenscheibe (Wüste), Obsidianspitzen und Meteor (Glut).
+- `ForestGiant`, `FrostColossus`, `SkeletonCoalMiner` und `ScarabKing` in den Ordnern ihrer Ebenen: 25 neue Clips, neue Fernstufen.
+- Code: `v2/js/bosskampf.js` (Angriffssystem, rechnet beim Gastgeber), `v2/js/bosse.js` (die vier Kampfpläne), `v2/js/bosswerk.js`
+  (alle Effekte). Fehlt `bosswerk.glb`, laufen die Kämpfe ohne Stacheln und Brocken weiter.
+
 ## Gepackte Modelle
 
 Alle GLB-Dateien unter `v2/assets/` sind mit der freien Erweiterung `EXT_meshopt_compression` gepackt (201 → 61 MB, Bilder

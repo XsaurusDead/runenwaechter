@@ -36,6 +36,7 @@ import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
 import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
+import { ladeBosswerk } from './bosswerk.js';
 import { warmRuneFX } from './rune-bridge.js';
 import { runeGroups } from './rune-player.js';
 import { vorholen } from './vorladen.js';
@@ -96,7 +97,7 @@ function buildLevel(id, seed) {
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
 let rest = null;   // Bausteine, die das Schloss nicht braucht (Grasland-Kit): laden mit der ersten Ebene im Hintergrund
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= Promise.all([LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() }), loadRest()]).catch(e => { levelLoads[id] = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeBosswerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() }), loadRest()]).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
@@ -199,7 +200,7 @@ function handleEvent(ev) {
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
     case 'ann': announce(ev.l, ev.d); break;
     case 'done': endRun(ev); break;
-    case 'boss': setMusic(ev.st === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id, { restart: ev.st === 'fight' }); G.view?.handle(ev); break; // Boss-Musik erst, wenn der Boss angreift
+    case 'boss': if (ev.st !== 'phase') setMusic(ev.st === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id, { restart: ev.st === 'fight' }); G.view?.handle(ev); break; // Boss-Musik erst, wenn der Boss angreift
     default: G.view?.handle(ev);
   }
 }
@@ -832,7 +833,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; Object.assign(LP, MP.stash.lp); } MP.stash = null;
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
-  G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
+  G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
   wasserVorbereiten(renderer);
   await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });

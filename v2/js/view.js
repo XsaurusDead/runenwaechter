@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { RARITY, ELEMENT, SPELLS } from './spells.js';
 import { sfx } from './audio.js';
+import { bosswerk } from './bosswerk.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -35,7 +36,7 @@ const LOOK = {
   wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.6, ausklang: true, dis0: 1.15, fall: [0.1, 0.75], aufprall: 0.86 },
   snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.35, ausklang: true, dis0: 1.15, aufprall: 0.72 },
   rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.05, runSpeed: 1.5, ausklang: true, tempo: { Attack: 1.49, Attack2: 1.49 }, dis0: 1.15, aufprall: 0.72 },
-  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei'], bar: 0, bossBar: 4.3, hitPause: 2.5, ausklang: true, tempo: { Attack: 1.37 }, dis0: 2.7, aufprall: 2.2, tick: felsInHand },
+  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei', 'Attack_Wurzel', 'Attack_Dreier', 'Attack_Stampf', 'Attack_Wirbel', 'Attack_Sturm', 'Attack_Ranken', 'Attack_Sporen', 'Erwachen'], bar: 0, bossBar: 4.3, hitPause: 2.5, ausklang: true, tempo: { Attack: 1.37 }, dis0: 2.7, aufprall: 2.2, tick: felsInHand },
   deer: { s: 0.34, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 1.6 },
   stag: { s: 0.44, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 2.0 },
   fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.45, runSpeed: 1.35 },
@@ -98,6 +99,13 @@ const shadowTexture = () => { const c = document.createElement('canvas'); c.widt
 // Lichtsäulen und Seelen der Beute (eine Form für alle)
 const PICK_GEO = { rolle: new THREE.CylinderGeometry(0.05, 0.16, 3.2, 6, 1, true).translate(0, 1.6, 0), schluessel: new THREE.CylinderGeometry(0.1, 0.3, 14, 6, 1, true).translate(0, 7, 0), seele: new THREE.IcosahedronGeometry(0.09, 1) };
 const SHADOW = { mat: new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }), geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) };
+// Strich im Lebensbalken der Bosse: goldene Raute mit Edelstein, im Shader gezeichnet (scharf in jeder Entfernung)
+const STRICH = { geo: new THREE.PlaneGeometry(0.42, 0.62), mat: () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, an: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec2 u; uniform float t, an; void main(){ vec2 p = abs(u); float w = fwidth(u.x) * 1.2, stab = max(p.x - 0.013, p.y - 0.165), raute = (p.x * 1.25 + abs(p.y - 0.185)) - 0.075, stein = (p.x * 1.25 + abs(p.y - 0.185)) - 0.042, g = min(stab, raute);
+    float a = smoothstep(w, -w, g), rand = smoothstep(w, -w, g - 0.013), l = 0.55 + 0.45 * smoothstep(-0.05, 0.05, u.y * sign(u.y) - 0.185 - u.x); vec3 gold = mix(vec3(0.55, 0.32, 0.08), vec3(1.0, 0.86, 0.46), l), st = mix(vec3(0.75, 0.90, 1.0), vec3(1.0, 0.32, 0.10), an) * (0.75 + 0.35 * sin(t * (3.0 + an * 5.0)) + 0.5 * smoothstep(0.02, 0.0, length(vec2(u.x + 0.012, p.y - 0.197))));
+    vec3 c = mix(vec3(0.05, 0.02, 0.02), gold, a); c = mix(c, st, smoothstep(w, -w, stein)); float schein = exp(-length(vec2(u.x, max(0.0, p.y - 0.17))) * 15.0) * (0.25 + 0.75 * an) * (0.8 + 0.2 * sin(t * 6.0)); gl_FragColor = vec4(mix(mix(vec3(1.0, 0.85, 0.5), vec3(1.0, 0.45, 0.15), an), c, rand), max(rand, schein * 0.75));
+    #include <colorspace_fragment>
+  }` }) };
 const BAR = new THREE.PlaneGeometry(1, 0.09).translate(0.5, 0, 0), RAY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1, true).translate(0, 0.5, 0);
 
 export class View {
@@ -106,6 +114,7 @@ export class View {
     this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.zones = [];
     this.time = 0; this.bossId = null; this.buffs = [];
     this.runeFX = new RuneBridge(this);
+    this.bw = bosswerk(this);   // Angriffe des Kampfsystems (bosskampf.js)
     // Schatten unter allen Gegnern in einem Aufruf
     const sch = this.schatten = new THREE.InstancedMesh(SHADOW.geo, SHADOW.mat, 160); sch.instanceMatrix.array.fill(0); sch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sch.count = 0; sch.renderOrder = 1; sch.frustumCulled = false; sch.matrixAutoUpdate = false; this.scene.add(sch);
     this.barGeo = BAR; this.rayGeo = RAY;
@@ -182,9 +191,9 @@ export class View {
     }
     if (def.boss) {
       // Großer Lebensbalken mit Namen über dem Boss (kommt wie alles aus dem Schnappschuss, also bei allen Spielern gleich)
-      const w = 3.2, h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5), { bar, fill } = this.makeBossBar(w, def.name);
+      const w = 3.2, h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5), { bar, fill, strich } = this.makeBossBar(w, def.name, def.phasen);
       bar.position.y = h; bar.visible = false; root.add(bar);
-      v.bossBar = bar; v.bossFill = fill; v.bossW = w;
+      v.bossBar = bar; v.bossFill = fill; v.bossW = w; v.bossStrich = strich;
     }
     if (def.boss) this.bossId = id;
     if (v.spawnClip) this.play(v, v.spawnClip, 0, true); else this.play(v, look.idle, 0);
@@ -269,6 +278,7 @@ export class View {
   }
 
   createProj(kind, x, y, z) {
+    const eigen = this.bw.geschoss(kind); if (eigen) { eigen.position.set(x, y, z); this.scene.add(eigen); return { mesh: eigen, kind, col: 0xffffff, trail: 0, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }   // Wurfhacke, Sprengfass
     const [col, size, trail] = PROJ_LOOK[kind] || [0xffffff, 0.5, 1];
     // Zauber der Spieler: eigenes Modell, eigener Schweif und Einschlag je Geschoss (spellfx.js)
     const animated = this.runeFX.projectile(kind, x, y, z, PROJ[kind]?.g || 0);
@@ -296,16 +306,19 @@ export class View {
     const fill = new THREE.Mesh(this.barGeo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
     dress(bg,fill); bar.add(bg, fill); return { bar, fill };
   }
-  makeBossBar(w, name) {
+  // phasen: Strich bei halbem Leben, dort beginnt die zweite Phase
+  makeBossBar(w, name, phasen = 0) {
     const bar = new THREE.Group();
     const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, 3.6, 1); bg.position.x = -w / 2 - 0.04;
     const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
     const label = makeTextSprite([name], { width: Math.max(512, name.length * 36 + 80), font: 54, color: '#ffe2a0' }, 0.42); label.position.y = 0.5;
-    dress(bg,fill,true); bar.add(bg, fill, label); bg.renderOrder = 950; fill.renderOrder = 951; return { bar, fill };
+    dress(bg,fill,true); bar.add(bg, fill, label); bg.renderOrder = 950; fill.renderOrder = 951;
+    let strich = null; if (phasen) { strich = new THREE.Mesh(STRICH.geo, STRICH.mat()); strich.position.z = 0.008; strich.renderOrder = 952; bar.add(strich); }
+    return { bar, fill, strich };
   }
 
   // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
-  samples() { return [...PICK_KEYS.map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.makeBossBar(1, 'Boss').bar]; }
+  samples() { return [...PICK_KEYS.map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.makeBossBar(1, 'Boss', 2).bar, ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
 
   createPick(kind, q, spell) {
     const mesh = new THREE.Group();
@@ -329,7 +342,7 @@ export class View {
           const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; }
         sfx('hit'); break;
       case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
-      case 'boss': this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;
+      case 'boss': if (ev.st === 'phase') break; this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;
       case 'zn': this.addZone(ev); break;
       case 'zx': { const z = this.zones.find(q => q.id === ev.id); if (z) { z.triggered = z.t > 0; z.t = 0; } break; }
       case 'obj':
@@ -337,7 +350,7 @@ export class View {
         else if (ev.k === 'unlock') { const c = this.chests[ev.id]; if (c) { c.locked = false; c.gl.material.color.set(0xffd060); } }
         else { this.world.onObj?.(ev); if (ev.k === 'gate') { this.world.setGateOpen?.(true); sfx('portal'); } }
         break;
-      case 'fx': this.fxEvent(ev); break;
+      case 'fx': if (ev.k === 'bw') this.bw.event(ev); else this.fxEvent(ev); break;
     }
   }
 
@@ -450,7 +463,7 @@ export class View {
   // ------------------------------------------------------------ Pro Frame
   update(dt, players, camQuat) {
     this.players = players;
-    this.runeFX.update(dt);
+    this.runeFX.update(dt); this.bw.update(dt);
     this.updateFog(dt);
     this.time += dt; this.frame = (this.frame || 0) + 1;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
@@ -470,7 +483,8 @@ export class View {
       // look.air { idle, walk, run }: eigene Bewegungen, solange die Figur fliegt (wechselt zwischen Luft und Boden)
       v.air = !!L.air && v.ty - this.L.heightAt(v.tx, v.tz) > 1.1; const A = L.air && v.air ? L.air : L;
       // Ebenen können an Ausholen (2), Zuschlagen (3) und Ende (4) eigene Effekte hängen (look.fx)
-      if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
+      if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (prev === 3 && v.st === 2) v.lastSt = 3;   // gleich der nächste Angriff einer Folge: Bewegung von vorn
+        if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
       else if (v.st === 2 || v.st === 3) {
         // look.rise: Auftauchen aus dem Boden (Ausholen mit Angriff 1); look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
@@ -495,8 +509,9 @@ export class View {
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
       if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) c?.setScalar(v.bossBar ? 0.16 : 0.34); else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
+      if (!want && v.glimm) for (const m of v.mats) m.userData.dis?.uTon.value.copy(v.glimm);   // zweite Phase: der Körper glimmt in der Farbe des Bosses (bosswerk.js)
       if (v.bar) { v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
-      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
+      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; if (v.bossStrich) this.strich(v, dt); v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       if (v.key === 'wasp' && Math.random() < dt * 4) sfx('buzz');
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
       const sign = v.dead || this.runeFX.live.has(v.runeMark) ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
@@ -510,7 +525,7 @@ export class View {
       const kk = Math.min(1, dt * 20); v.x += (v.sx - v.x) * kk; v.y += (v.sy - v.y) * kk; v.z += (v.sz - v.z) * kk;
       v.mesh.position.set(v.x, v.y, v.z);
       if (v.mesh.userData.orient) v.mesh.lookAt(v.x + v.vx, v.y + v.vy, v.z + v.vz);
-      if (v.kind === 'fels') v.mesh.rotation.x += dt * 6;
+      if (v.kind === 'fels') v.mesh.rotation.x += dt * 6; v.mesh.userData.bw?.(v, dt);
       if (v.st) { v.t += dt; if (Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.vz) > 0.01) v.st.tick(v, dt, fx, this.ctx.beams, v.t); }
       else if (v.trail) fx.emit(v.mesh.position, v.trail, v.kind === 'feuerball' || v.kind === 'glut' ? (Math.random() < 0.5 ? v.col : 0xffc040) : v.col, { speed: 0.4, life: 0.35, spread: 0.5, gravity: v.kind === 'feuerball' ? -1 : 0 });
     }
@@ -538,6 +553,11 @@ export class View {
     }
   }
 
+  // Strich bei halbem Leben: ruhig golden, blitzt beim Durchbrechen auf, danach glüht der Balken
+  strich(v, dt) {
+    const zwei = v.hp <= 50, s = v.bossStrich, u = s.material.uniforms; if (zwei !== !!v.strichZwei) { v.strichZwei = zwei; v.strichT = zwei ? 1 : 0; } v.strichT = Math.max(0, (v.strichT || 0) - dt * 0.7);
+    u.t.value = this.time; u.an.value += ((zwei ? 1 : 0) - u.an.value) * Math.min(1, dt * 4); s.scale.setScalar(1 + v.strichT * 0.9); const g = zwei ? 0.86 + 0.14 * Math.sin(this.time * 5) : 1; v.bossFill.material.color.setRGB(1 + (zwei ? 0.35 * v.strichT : 0), g * (zwei ? 0.72 : 1), g * (zwei ? 0.62 : 1));
+  }
   bossInfo() { if (this.bossId == null) return null; const v = this.enemies.get(this.bossId); return v && !v.dead ? { name: v.def.name, hp: v.hp } : null; }
   // Nebelring: steht am Rand des sicheren Bereichs; wer draußen ist, sieht kaum noch etwas
   updateFog(dt) {
@@ -573,7 +593,7 @@ export class View {
   }
 
   clear() {
-    this.runeFX.clear(); this.scene.remove(this.schatten); this.schatten.dispose();
+    this.runeFX.clear(); this.bw.ab(); this.scene.remove(this.schatten); this.schatten.dispose();
     if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
     for (const v of this.enemies.values()) this.dropEnemy(v);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);

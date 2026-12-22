@@ -9,6 +9,8 @@
 import { ladeWasser } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
+import { kampfAI } from './bosskampf.js';
+import { HRIMGAR } from './bosse.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { creatures, lib, animated, loadAnimated, figurStufen } from './assets.js';
 // Zusatzmodelle des Frost-Pakets „Nordlicht“ (v2/assets/nordlicht/NZ_*.glb)
@@ -98,97 +100,6 @@ function rieseAI(sim, e, T, d, ux, uz, dt, sp) {
       sim.shoot('f3brocken', ox, oy, oz, (T.head.x - ox) / T2, (ty - oy) / T2 + 0.5 * 9.8 * T2, (T.head.z - oz) / T2, { dmg: def.dmg, src: def.name, life: 3, slow: 1 }); e.cool = 1.0;
     });
   } else if (d > 2.8) sim.move(e, ux, uz, sp, dt, d > 6 ? 1 : 0);
-}
-// Zufälliger Punkt im Hof in der Nähe von (x, z)
-function nearYard(sim, x, z, spread) {
-  const C = sim.L.castle;
-  for (let i = 0; i < 8; i++) { const a = sim.rng() * 6.283, d = Math.sqrt(sim.rng()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (Math.hypot(px - C.x, pz - C.z) < C.r - 1.8) return [px, pz]; }
-  return [C.x + (x - C.x) * 0.7, C.z + (z - C.z) * 0.7];
-}
-
-// Endboss. Angriffe (atk = Bewegung des Kolosses): 0 Hieb, 1 Sprung, 2 Kristallsalve, 3 Ruf (Eisdornen, Zapfenregen),
-// 4 Frostatem, 5 Bodenstoß (Dornenlinie), 6 Phasenwechsel
-function bossAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def, players = sim.alive(), C = sim.L.castle;
-  sim.face(e, T.head.x, T.head.z, dt, 4);
-  for (const k of ['leapT', 'shardT', 'spikeT', 'breathT', 'stormT', 'slamT']) e[k] = (e[k] ?? { leapT: 5, shardT: 2.5, spikeT: 3.5, breathT: 7, stormT: 6, slamT: 4.5 }[k]) - dt; e.gcd = (e.gcd ?? 0) - dt;
-  // Phasenwechsel bei 66 % und 33 %: Brüllen mit Frostnova, Diener aus Eis, ein Ring aus Eisspießen; ab Phase 2 tobt ein Eissturm um ihn
-  const frac = e.hp / e.maxHp, phase = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
-  if (phase > (e.phase || 0)) {
-    e.phase = phase; e.atk = 6; e.gcd = 1.6;
-    sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 5), z: r2(e.z) }); sim.io.emit({ t: 'obj', k: 'f3phase', p: phase });
-    sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Frost erwacht!' : 'Hrimgar ruft den Eissturm!', { t: phase === 1 ? 'Eisspieße brechen aus dem Boden – achtet auf die Kreise' : 'Eiszapfen stürzen vom Himmel – bleibt in Bewegung', c: '#bfe8ff' }], d: 3.2 });
-    sim.setWind(e, 1.3, () => {
-      rfx(sim, 'phasensturm', 'area', e.x, e.z, { y: r2(e.y + 0.1), s: [9, 3, 9] });   // Säule 12 m hoch
-      if (phase === 2) sim.io.emit({ t: 'fx', k: 'f3sturm', r: 7.5 });
-      const mobs = sim.scaleMobs(phase === 1 ? ['frostwolf', 'frostwolf', 'schneegeist'] : ['frostritter', 'frostlaterne', 'schneegeist']);
-      mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, C.x + Math.cos(a) * (C.r - 3), C.z + Math.sin(a) * (C.r - 3), { camp: 'boss', home: { x: C.x, z: C.z } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6 + C.h, z: r2(w.z), r: 1.6, el: 'eis' }); });
-      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + sim.rng(); spikes(sim, e.x + Math.cos(a) * 6.5, e.z + Math.sin(a) * 6.5, 2.3, 1.2, def.dmg * 0.85, BOSS); }
-    });
-    return;
-  }
-  // Eissturm (ab Phase 2): wer dem Koloss zu nahe kommt, wird ausgekühlt und gebremst
-  if (phase >= 2) { e.chillT = (e.chillT ?? 1) - dt; if (e.chillT <= 0) { e.chillT = 1; for (const p of players) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 7.5) sim.hurtPlayer(p, def.dmg * 0.1, 'Eissturm', { slow: 0.7 }); } }
-  if (e.gcd > 0) { if (d > 4) sim.move(e, ux, uz, sp * 0.8, dt, 0); return; }
-  if (d < 5 && e.cool <= 0) {
-    // Hieb: weiter Rundschlag mit der Eisfaust nach vorn
-    e.atk = 0; e.gcd = 0.6;
-    sim.setWind(e, 0.7, () => {
-      for (const p of players) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 5.6 && (px * Math.sin(e.rot) + pz * Math.cos(e.rot)) > 0.2) { sim.hurtPlayer(p, def.dmg, BOSS, { melee: true, slow: 0.8 }); rfx(sim, 'kolosshieb', 'impact', p.head.x - px / Math.hypot(px, pz) * 0.9, p.head.z - pz / Math.hypot(px, pz) * 0.9, { y: r2(p.head.y - 1.0) }); } }
-      rfx(sim, 'kolosshieb', 'area', e.x, e.z, { y: r2(e.y + 1.2), s: 5.6, a: yawOf(e.rot) }); sim.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 3), y: r2(e.y + 2.2), z: r2(e.z + Math.cos(e.rot) * 3) }); e.cool = 1.3;
-    });
-  } else if (e.spikeT <= 0) {
-    // Ruf: Eisspieße unter allen Spielern (und mehr, je wütender er ist)
-    e.atk = 3; e.spikeT = 8.5 - phase * 1.5; e.gcd = 1.3;
-    sim.setWind(e, 0.9, () => { for (const p of players) spikes(sim, p.head.x, p.head.z, 2.4, 1.4, def.dmg * 0.85, BOSS); for (let i = 0; i < phase * 2; i++) { const [x, z] = nearYard(sim, T.head.x, T.head.z, 7); spikes(sim, x, z, 2.4, 1.5 + i * 0.2, def.dmg * 0.85, BOSS); } });
-  } else if (phase >= 2 && e.stormT <= 0) {
-    // Zapfenregen: Eiszapfen stürzen herab
-    e.atk = 3; e.stormT = 11; e.gcd = 1.4;
-    sim.setWind(e, 1.0, () => {
-      for (let i = 0; i < 7; i++) {
-        const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : nearYard(sim, tp.head.x, tp.head.z, 8), delay = 1.1 + i * 0.35;
-        sim.io.emit({ t: 'fx', k: 'f3zapfen', x: r2(x), z: r2(z), r: 2.6, d: delay });
-        sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 2.6) sim.hurtPlayer(p, def.dmg * 1.0, 'Eiszapfen', { slow: 1 }); });
-      }
-    });
-  } else if (d > 3.5 && d < 13 && e.breathT <= 0) {
-    // Frostatem: Kegel aus Eisnebel (bremst stark); in der letzten Phase schwenkt er langsam mit
-    e.atk = 4; e.breathT = 9 - phase; e.gcd = 1.2; e.lockFace = true;
-    const range = 12.5, half = 0.42, mouth = 5.4;
-    sim.io.emit({ t: 'fx', k: 'f3wedge', x: r2(e.x), z: r2(e.z), a: r3(e.rot), range, half, d: 1.05 });
-    rfx(sim, 'frostatem', 'cast', e.x + Math.sin(e.rot) * 1.4, e.z + Math.cos(e.rot) * 1.4, { y: r2(e.y + mouth), s: 2.2 });
-    sim.setWind(e, 1.05, () => {
-      let acc = 0;
-      sim.io.emit({ t: 'fx', k: 'f3atem', id: e.id, l: 1.7, range, mouth });
-      sim.setActive(e, 1.7, (dt2) => {
-        if (e.phase >= 2 && e.target) { const want = Math.atan2(e.target.head.x - e.x, e.target.head.z - e.z); const df = ((want - e.rot + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; e.rot += Math.max(-0.5 * dt2, Math.min(0.5 * dt2, df)); }
-        acc += dt2; if (acc < 0.22) return; acc = 0;
-        const fx = Math.sin(e.rot), fz = Math.cos(e.rot);
-        for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z, pd = Math.hypot(px, pz); if (pd < range && pd > 0.5 && (px * fx + pz * fz) / pd > Math.cos(half)) sim.hurtPlayer(p, def.dmg * 0.26, 'Frostatem', { slow: 1.5 }); }
-      }, () => { e.lockFace = false; });
-    });
-  } else if (d > 5 && d < 16 && e.slamT <= 0 && phase >= 1) {
-    // Bodenstoß: eine Reihe Eisdornen läuft auf den Spieler zu
-    e.atk = 5; e.slamT = 8 - phase; e.gcd = 1.1;
-    sim.setWind(e, 0.9, () => {
-      const fx = Math.sin(e.rot), fz = Math.cos(e.rot), len = 16, x0 = e.x + fx * 2, z0 = e.z + fz * 2;
-      rfx(sim, 'eisdornen', 'area', x0, z0, { s: [2.4, 1, len], a: yawOf(e.rot) }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(x0), z: r2(z0), r: 2.5 });
-      const hit = new Set();
-      for (let i = 1; i <= 8; i++) sim.later(i / 8 * 1.1, () => { if (sim.done || sim.over) return; const px = x0 + fx * len * i / 8, pz = z0 + fz * len * i / 8; for (const p of sim.alive()) if (!hit.has(p.id) && Math.hypot(p.head.x - px, p.head.z - pz) < 1.7) { hit.add(p.id); sim.hurtPlayer(p, def.dmg * 0.9, BOSS, { slow: 1.2 }); } });
-    });
-  } else if (d > 6 && d < 18 && e.leapT <= 0) {
-    // Sprung auf den Spieler, Einschlag mit Krater und Schockring
-    e.atk = 1; e.leapT = 7.5 - phase; e.gcd = 1.0;
-    const tx = T.head.x, tz = T.head.z, R = 4.6;
-    sim.io.emit({ t: 'fx', k: 'f3ring', x: r2(tx), z: r2(tz), r: R, d: 1.6 });
-    sim.setWind(e, 0.75, () => { const fx0 = e.x, fz0 = e.z; let t = 0; sim.setActive(e, 0.85, (dt2) => { t += dt2 / 0.85; e.x = fx0 + (tx - fx0) * t; e.z = fz0 + (tz - fz0) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 4.5; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 1.1, BOSS, { slow: 1 }); rfx(sim, 'sprungschlag', 'impact', e.x, e.z, { s: R / 1.35 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.5 }); }); });
-  } else if (d > 6 && e.shardT <= 0) {
-    // Kristallsalve: Fächer aus kreisenden Eiskristallen (ab Phase 2 eine zweite Salve)
-    e.atk = 2; e.shardT = 4.5 - phase * 0.5; e.gcd = 1.0;
-    rfx(sim, 'kristallsalve', 'cast', e.x + Math.sin(e.rot) * 1.8, e.z + Math.cos(e.rot) * 1.8, { y: r2(e.y + 3.6), s: 1.6 });
-    const volley = () => { if (e.st === 5 || !T.alive) return; const n = 4 + (e.phase || 0); for (let i = 0; i < n; i++) shoot(sim, e, T, 'f3kristall', (i - (n - 1) / 2) * 0.17, 13, def.dmg * 0.55, 3.6, 1.8); };
-    sim.setWind(e, 0.8, () => { volley(); if (e.phase >= 1) sim.later(0.55, volley); });
-  } else if (d > 3.5) sim.move(e, ux, uz, sp * (d > 7 ? 1 : 0.7), dt, d > 7 ? 1 : 0);
 }
 
 const SEAL_TIME = 20;
@@ -368,7 +279,7 @@ export function register() {
     eisskorpion: { name: 'Eisskorpion', hp: 60, speed: 3.3, walk: 1.0, radius: 0.8, hc: 0.65, dmg: 11, ai: scorpAI, aggro: 15, range: 1.6, windup: 0.45 },
     frostriese: { name: 'Frostriese', hp: 460, speed: 2.7, walk: 1.0, radius: 1.3, hc: 2.4, dmg: 22, ai: rieseAI, aggro: 18 },
     polarfuchs: { name: 'Polarfuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
-    koloss: { name: BOSS, hp: 2000, speed: 3.0, walk: 1.1, radius: 2.2, hc: 3.2, dmg: 23, ai: bossAI, aggro: 26, boss: true },
+    koloss: { name: BOSS, hp: 2300, speed: 3.0, walk: 1.1, radius: 2.2, hc: 3.2, dmg: 23, ai: kampfAI(HRIMGAR), aggro: 26, boss: true, phasen: 2, thema: 'eis' },
   });
   // Geschosse: Irrlichtflamme der Laterne, Eisdorn des Skorpions, Eisbrocken des Riesen, Kristalle des Kolosses
   registerProj({ f3funke: { r: 0.2, enemy: true }, f3stachel: { r: 0.16, enemy: true }, f3brocken: { r: 0.55, g: 9.8, enemy: true }, f3kristall: { r: 0.2, enemy: true } });

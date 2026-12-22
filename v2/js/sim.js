@@ -1,5 +1,7 @@
 // Host-Simulation der Ebene: Gegner, Geschosse, Zonen, Beute, Truhen, Boss, Tor.
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
+import { schritt as kampfSchritt, kampfAI } from './bosskampf.js';
+import { EICHBART } from './bosse.js';
 import { spellStats, rollRarity, boltVels, SPELLS, UPGRADES } from './spells.js';
 import { Nav } from './nav.js';
 
@@ -11,7 +13,7 @@ export const ENEMIES = {
   wasp: { name: 'Haingeist', hp: 28, speed: 4.2, walk: 1.6, radius: 0.45, hc: 0.85, dmg: 7, ai: 'flyer', aggro: 17, fly: 0.5, windup: 0.4 },
   snake: { name: 'Dornenspäher', hp: 36, speed: 2.2, walk: 0.8, radius: 0.4, hc: 0.8, dmg: 9, ai: 'ranged', aggro: 15, range: 10, windup: 0.75 },
   rat: { name: 'Sporenfechter', hp: 26, speed: 3.6, walk: 1.0, radius: 0.38, hc: 0.6, dmg: 6, ai: 'chaser', aggro: 12, range: 1.2, windup: 0.35 },
-  orc: { name: 'Eichbart, der Waldriese', hp: 950, speed: 3.0, walk: 1.2, radius: 1.25, hc: 2.0, dmg: 22, ai: 'boss', aggro: 22, boss: true },
+  orc: { name: 'Eichbart, der Waldriese', hp: 1200, speed: 3.2, walk: 1.2, radius: 1.25, hc: 2.0, dmg: 22, ai: kampfAI(EICHBART), aggro: 22, boss: true, phasen: 2, thema: 'natur' },
   deer: { name: 'Reh', hp: 25, speed: 6, walk: 0.9, radius: 0.5, hc: 0.9, ai: 'critter' },
   stag: { name: 'Hirsch', hp: 40, speed: 6, walk: 0.9, radius: 0.6, hc: 1.1, ai: 'critter' },
   fox: { name: 'Fuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.35, hc: 0.4, ai: 'critter' },
@@ -24,6 +26,7 @@ export const PROJ = {
   // eigene Geschosse für Zauber, die sich vorher eines teilten (gleiche Flugbahn, anderes Aussehen)
   stern: { r: 0.1 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
   pfeil: { r: 0.07, enemy: true },   // Pfeilfallen (Ebene 1)
+  bwhacke: { r: 0.42, enemy: true }, bwfass: { r: 0.4, g: 9.8, enemy: true },   // Morl: Wurfhacke, Sprengfass (gezeichnet in bosswerk.js)
 };
 export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
@@ -456,6 +459,7 @@ export class Sim {
     this.S.update?.(this, dt, players);
     this.updateFog(dt, players);
     if (this.nav && this.enemies.some(e => e.st !== 8 && e.st !== 5)) this.nav.update(dt, players);
+    if (this.bw) kampfSchritt(this, dt, players);   // laufende Flächen der Bossangriffe
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
     this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
@@ -629,7 +633,6 @@ export class Sim {
         });
         break;
       }
-      case 'boss': this.bossAI(e, T, d, ux, uz, dt, sp); break;
       default: if (typeof def.ai === 'function') def.ai(this, e, T, d, ux, uz, dt, sp); // eigene KI einer Ebene
     }
     this.physics(e, dt);
@@ -641,32 +644,6 @@ export class Sim {
     const dx = e.wx - e.x, dz = e.wz - e.z;
     if (!e.pause && Math.hypot(dx, dz) > 0.6) { this.face(e, e.wx, e.wz, dt, 3); this.move(e, dx, dz, e.def.walk, dt, 0); }
     if (e.def.fly) e.fly += (e.def.fly + Math.sin(this.time * 2 + e.id) * 0.3 - e.fly) * Math.min(1, dt * 2);
-  }
-
-  bossAI(e, T, d, ux, uz, dt, sp) {
-    const def = e.def, players = this.alive();
-    this.face(e, T.head.x, T.head.z, dt, 5);
-    e.leapT = (e.leapT ?? 3) - dt; e.rockT = (e.rockT ?? 2) - dt;
-    // Kriegsschrei bei 66 % und 33 %: ruft Wölfe
-    const frac = e.hp / e.maxHp, stage = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
-    if (stage > (e.roared || 0)) {
-      e.roared = stage;
-      this.later(0.65, () => { if (e.st === 2) this.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 2.9), z: r2(e.z) }); });   // auf dem Höhepunkt der Schrei-Bewegung
-      this.setWind(e, 1.1, () => { for (let i = 0; i < 2; i++) { const a = this.rng() * 6.28; const w = this.spawn('wolf', e.x + Math.cos(a) * 9, e.z + Math.sin(a) * 9, { camp: 'boss', home: { x: this.L.camp.x, z: this.L.camp.z } }); w.st = 1; w.target = T; } this.io.emit({ t: 'ann', l: ['Der Waldriese ruft sein Rudel!'], d: 2.2 }); });
-      e.atk = 3; return;
-    }
-    if (d < 3.1 && e.cool <= 0) {
-      e.atk = 0;
-      this.setWind(e, 0.6, () => { for (const p of players) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 3.5 && (px * Math.sin(e.rot) + pz * Math.cos(e.rot)) > 0.2) this.hurtPlayer(p, def.dmg, def.name, { melee: true }); } this.io.emit({ t: 'fx', k: 'swing', x: r2(e.x + Math.sin(e.rot) * 2), y: r2(e.y + 1.6), z: r2(e.z + Math.cos(e.rot) * 2) }); e.cool = 1.1; });
-    } else if (d > 4.5 && d < 15 && e.leapT <= 0) {
-      e.atk = 1; e.leapT = 6 + this.rng() * 2;
-      const tx = T.head.x, tz = T.head.z;
-      this.io.emit({ t: 'fx', k: 'ring', x: r2(tx), z: r2(tz), r: 3.6, d: 1.4 });
-      this.setWind(e, 0.7, () => { const fx = e.x, fz = e.z; let t = 0; this.setActive(e, 0.7, (dt2) => { t += dt2 / 0.7; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 3.2; }, () => { e.jump = 0; for (const p of players) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 3.6) this.hurtPlayer(p, def.dmg * 1.2, def.name, { melee: true }); this.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3.6 }); }); });
-    } else if (d > 7 && e.rockT <= 0) {
-      e.atk = 2; e.rockT = 4.5 + this.rng() * 2;
-      this.setWind(e, 0.8, () => { const T2 = 1.15, sx = e.x + Math.sin(e.rot) * 1.1, sz = e.z + Math.cos(e.rot) * 1.1, fy = e.y + 2.9, ty = this.H(T.head.x, T.head.z) + 0.2; this.shoot('fels', sx, fy, sz, (T.head.x - sx) / T2, (ty - fy) / T2 + 0.5 * 9.8 * T2, (T.head.z - sz) / T2, { dmg: def.dmg * 0.8, src: 'Felsbrocken', life: 4 }); });
-    } else if (d > 2.2) this.move(e, ux, uz, sp * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0);
   }
 
   // ------------------------------------------------------------ Zauber der Spieler

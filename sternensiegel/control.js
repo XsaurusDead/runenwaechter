@@ -1,4 +1,4 @@
-import {body,frame,ink,icon,seal,plate,coin,label,jewel,line} from './atelier.js';
+import {body,serif,frame,ink,icon,seal,plate,coin,label,jewel,line} from './atelier.js';
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const clamp=v=>Math.max(0,Math.min(1,v));
 export function focus(b,i){
@@ -98,8 +98,17 @@ export function bracer(g,W,H,s){
     seal(g,x,34,w*.61,['Herz','Sturm','Mana'][i],c);
   })
 }
+// Lange Sätze umbrechen statt stauchen: gleich lange Zeilen, eine zu lange Überschrift wird dabei kleiner
+function umbruch(g,t,size,titel,max){
+  const mass=(q,k)=>{g.font=`700 ${k}px ${titel?serif:body}`;return g.measureText(q).width};
+  if(mass(t,size)<=max*1.12)return[{t,size}];
+  const k=Math.min(size,titel?40:32),n=Math.ceil(mass(t,k)/max),ziel=mass(t,k)/n,aus=[''];
+  for(const w of t.split(' ')){const alt=aus[aus.length-1],neu=alt?alt+' '+w:w;if(alt&&(mass(neu,k)>max||aus.length<n&&mass(neu,k)>ziel*1.08))aus.push(w);else aus[aus.length-1]=neu}
+  return aus.map(q=>({t:q,size:k}));
+}
 export function banner(g,W,H,lines){
   if(!lines.length)return;
+  lines=lines.flatMap((v,i)=>umbruch(g,String(v.t??v),i&&!v.big?32:52,!i,W-150).map(q=>({...q,titel:!i,c:v.c||(i?'#e4f6ff':'#ffe3ac')})));
   const step=Math.min(57,(H-55)/lines.length),y=H/2-(lines.length-1)*step/2;
   const a=g.createLinearGradient(0,0,W,0);
   ['#08142100','#081421e8','#081421fa','#081421e8','#08142100'].forEach((v,i)=>a.addColorStop(i/4,v));
@@ -107,7 +116,7 @@ export function banner(g,W,H,lines){
   for(const yy of [Math.max(12,y-49),Math.min(H-12,H-y+49)]){
     line(g,[70,yy,W-70,yy],'#edc88e92',1.8);jewel(g,W/2,yy,7,'#96ede7');
   }
-  lines.forEach((v,i)=>label(g,v.t??v,W/2,y+step*i,Math.min(step*.92,i&&!v.big?32:52),v.c||(i?'#e4f6ff':'#ffe3ac'),'center',W-78,true,!i))
+  lines.forEach((v,i)=>label(g,v.t,W/2,y+step*i,Math.min(step*.92,v.size),v.c,'center',W-78,true,v.titel))
 }
 export function plaque(g,W,H,t,sub){
   g.fillStyle='#061524';g.fillRect(0,0,W,H);frame(g,W,H);

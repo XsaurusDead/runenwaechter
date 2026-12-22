@@ -1,4 +1,6 @@
 // Ebene 3 – Die verlassene Kohlemine: Gegner, Wächter-Boss, Ablauf und Anbindung an das Spiel (Form siehe levels.js).
+import { kampfAI } from './bosskampf.js';
+import { morlPlan } from './bosse.js';
 import { ladeWasser } from './wasser.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
@@ -65,73 +67,6 @@ function rise(sim, key, x, z, target, extra = {}) {
   return e;
 }
 function freeSpot(sim, cx, cz, r0, r1) { for (let i = 0; i < 14; i++) { const a = sim.rng() * 6.283, d = r0 + sim.rng() * (r1 - r0), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (sim.L.walkAt(x, z) && sim.L.walkAt(x + 0.5, z) && sim.L.walkAt(x - 0.5, z) && sim.L.walkAt(x, z + 0.5) && sim.L.walkAt(x, z - 0.5)) return [x, z]; } return [cx, cz]; }
-
-// ---------------------------------------------------------------- Morl, der Grubenwächter
-// Angriffe (Animation = Stelle in LOOK.attacks): 0 Hieb, 1 Sprung, 2 Wirbel, 3 Totenruf, 4 Steinschlag, 5 Raserei
-function steinschlag(sim, e, n) {
-  const A = sim.L.arena, pl = sim.alive(), spots = pl.map(p => [p.head.x, p.head.z]);
-  for (let i = 0; i < n; i++) { const p = pl[i % Math.max(1, pl.length)]; spots.push(p ? freeSpot(sim, p.head.x, p.head.z, 2.4, 6.5) : freeSpot(sim, A.x, A.z, 0, 8)); }
-  const D = 1.5, R = 2.1;
-  for (const [x, z] of spots) {
-    sim.io.emit({ t: 'fx', k: 'ehring', x: r2(x), z: r2(z), r: R, d: D, a: 'stein' }); sim.io.emit({ t: 'fx', k: 'ehstein', x: r2(x), z: r2(z), d: D });
-    sim.later(D, () => { for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < R) sim.hurtPlayer(p, e.def.dmg * 0.85, 'Steinschlag'); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(x), z: r2(z), r: R }); });
-  }
-}
-function aiWaechter(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def, A = sim.L.arena, rng = sim.rng;
-  const frac = e.hp / e.maxHp, rage = frac < 0.5, k = rage ? 0.72 : 1;
-  sim.face(e, T.head.x, T.head.z, dt, 5);
-  e.leapT = (e.leapT ?? 4) - dt; e.rockT = (e.rockT ?? 6) - dt; e.spinT = (e.spinT ?? 3) - dt;
-  // Phasenwechsel bei halbem Leben: Raserei, die Firste bebt
-  if (rage && !e.raged) {
-    e.raged = 1; e.atk = 5;
-    sim.io.emit({ t: 'fx', k: 'ehroar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
-    sim.io.emit({ t: 'ann', l: ['Morl gerät in Raserei!', { t: 'Die Firste bebt – achtet auf die roten Kreise', c: '#9af0e0' }], d: 3.5 });
-    sim.setWind(e, 1.4, () => steinschlag(sim, e, 7));
-    return;
-  }
-  // Totenruf bei 75 % und 30 %: Kumpel steigen aus dem Boden
-  const calls = frac < 0.3 ? 2 : frac < 0.75 ? 1 : 0;
-  if (calls > (e.called || 0)) {
-    e.called = calls; e.atk = 3;
-    sim.io.emit({ t: 'fx', k: 'ehroar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
-    sim.io.emit({ t: 'ann', l: ['Morl ruft seine Schicht!'], d: 2.4 });
-    sim.setWind(e, 1.2, () => { for (const key of sim.scaleMobs(['kumpel', 'kumpel'])) { const [x, z] = freeSpot(sim, e.x, e.z, 3, 7); rise(sim, key, x, z, T, { camp: 'boss', home: { x: A.x, z: A.z } }); } });
-    return;
-  }
-  if (e.rockT <= 0) { e.rockT = (rage ? 6.5 : 9.5) + rng() * 2; e.atk = 4; sim.setWind(e, 0.9, () => steinschlag(sim, e, rage ? 5 : 2)); return; }
-  if (d < 4.8 && e.spinT <= 0) {
-    // Wirbel: Kreis um den Wächter, in Raserei folgt eine zweite, weitere Welle
-    e.spinT = (6.5 + rng() * 2) * k; e.atk = rage ? 6 : 2;   // 6: Wirbel mit zweiter Welle
-    const x = e.x, z = e.z;
-    sim.io.emit({ t: 'fx', k: 'ehring', x: r2(x), z: r2(z), r: 5.2, d: 1.1 });
-    sim.setWind(e, 1.1, () => {
-      for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 5.2) sim.hurtPlayer(p, def.dmg * 0.9, def.name, { melee: true });
-      sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(e.x), z: r2(e.z), r: 5.2, a: 'wirbel' });
-      if (rage) { sim.io.emit({ t: 'fx', k: 'ehring', x: r2(e.x), z: r2(e.z), r: 8.4, d: 1.0 }); const ex = e.x, ez = e.z; sim.later(1.0, () => { for (const p of sim.alive()) { const pd = Math.hypot(p.head.x - ex, p.head.z - ez); if (pd < 8.4 && pd > 4.2) sim.hurtPlayer(p, def.dmg * 0.6, 'Druckwelle'); } sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(ex), z: r2(ez), r: 8.4, a: 'wirbel' }); }); }
-      e.cool = 0.9;
-    });
-    e.lockFace = true; sim.later(1.2, () => { e.lockFace = false; });
-    return;
-  }
-  if (d < 3.4 && e.cool <= 0) {
-    e.atk = 0;
-    sim.setWind(e, 0.65, () => {
-      for (const p of sim.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (Math.hypot(px, pz) < 3.8 && px * Math.sin(e.rot) + pz * Math.cos(e.rot) > 0.2) sim.hurtPlayer(p, def.dmg, def.name, { melee: true }); }
-      sim.io.emit({ t: 'fx', k: 'ehswing', x: r2(e.x + Math.sin(e.rot) * 2.2), y: r2(e.y + 1.8), z: r2(e.z + Math.cos(e.rot) * 2.2) }); e.cool = 1.25 * k;
-    });
-    return;
-  }
-  const los = sees(sim, e.x, e.z, T.head.x, T.head.z);
-  if (los && d > 5 && d < 17 && e.leapT <= 0) {
-    e.atk = 1; e.leapT = (6.5 + rng() * 2) * k;
-    const tx = T.head.x, tz = T.head.z;
-    sim.io.emit({ t: 'fx', k: 'ehring', x: r2(tx), z: r2(tz), r: 3.8, d: 1.45 });
-    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0; sim.setActive(e, 0.7, (dt2) => { t += dt2 / 0.7; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 2.6; }, () => { e.jump = 0; for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 3.8) sim.hurtPlayer(p, def.dmg * 1.15, def.name, { melee: true }); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(e.x), z: r2(e.z), r: 3.8, a: 'sprung' }); }); });
-    return;
-  }
-  if (d > 2.4) { const [sx, sz] = los ? [ux, uz] : steer(sim, e, T, ux, uz); sim.move(e, sx, sz, sp * (rage ? 1.22 : 1) * (d > 6 ? 1 : 0.7), dt, d > 6 ? 1 : 0); }
-}
 
 // ---------------------------------------------------------------- Gefahren der Mine
 // Alles rechnet der Spielleiter: Schluchten (Sturz), morscher Boden, Dampf im Takt, Steinschlag-Platten, rollende Lore.
@@ -274,7 +209,7 @@ export function register() {
     fledermaus: { name: 'Höhlenfledermaus', hp: 20, speed: 4.4, walk: 1.4, radius: 0.4, hc: 1.5, dmg: 6, ai: aiKumpel, aggro: 13, range: 1.3, windup: 0.3 },
     // Truhenschnapper: sitzt still wie eine Truhe und schnappt erst zu, wenn jemand ganz nah ist
     mimic: { name: 'Truhenschnapper', hp: 110, speed: 3.4, walk: 0, radius: 0.6, hc: 0.6, dmg: 16, ai: aiKumpel, aggro: 3.4, range: 1.6, windup: 0.4 },
-    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1500, speed: 3.1, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: aiWaechter, aggro: 17, boss: true },
+    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1800, speed: 3.2, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: kampfAI(morlPlan({ sees, steer, rise, freeSpot })), aggro: 17, boss: true, phasen: 2, thema: 'erz' },
   });
   registerProj({ irrlicht: { r: 0.22, enemy: true } });
   // Neue Kreaturen bringen Treffer, Tod und zweite Schläge mit; mit den bisherigen Modellen bleiben diese Clips einfach aus
@@ -285,7 +220,7 @@ export function register() {
     skorpion: { s: 1, ...G, alt, bar: 1.45, runSpeed: 2.2, ...KAMPF.skorpion },
     fledermaus: { s: 1, ...G, alt, bar: 2.2, lift: 1.1, ...KAMPF.fledermaus },
     mimic: { s: 0.85, ...G, alt, bar: 1.2, tarn: 'Lauern', ...KAMPF.mimic },
-    waechter: { s: 0.85, ...G, runSpeed: 1.7, hitPause: 3, attacks: ['Attack_Hieb', 'Attack_Sprung', 'Attack_Wirbel', 'Attack_Totenruf', 'Attack_Steinschlag', 'Attack_Raserei', 'Attack_Wirbel_Raserei'], bar: 0, bossBar: 3.6, ...KAMPF.waechter },
+    waechter: { s: 0.85, ...G, runSpeed: 1.7, hitPause: 3, attacks: ['Attack_Hieb', 'Attack_Sprung', 'Attack_Wirbel', 'Attack_Totenruf', 'Attack_Steinschlag', 'Attack_Raserei', 'Attack_Wirbel_Raserei', 'Attack_Hackenwurf', 'Attack_Fasswurf', 'Attack_Laterne', 'Attack_Kristallader', 'Attack_Lorenpfiff', 'Attack_Dreier'], ausklang: true, bar: 0, bossBar: 3.6, ...KAMPF.waechter },
   });
   registerProjLooks({ irrlicht: [0x5affc8, 0.8, 2] });
   // Steinschlag: Brocken fallen sichtbar von der Firste (die Welt der Mine zeichnet sie)

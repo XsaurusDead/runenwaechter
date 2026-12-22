@@ -25,7 +25,7 @@ export const FROST_LOOKS = {
   frostriese:   { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 5.3,
                   attacks: ['Attack', 'Stomp', 'Throw', 'Roar'] },                                                                          // atk 0 Keule, 1 Stampfen, 2 Wurf, 3 Brüllen
   koloss:       { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', death: null, bar: 0, bossBar: 7.4,
-                  attacks: ['Attack', 'Leap', 'Volley', 'Cast', 'Breath', 'Slam', 'Roar'] },                                                // wie beim Lavaboss: 0 Hieb, 1 Sprung, 2 Salve, 3 Ruf, 4 Atem; dazu 5 Bodenstoß, 6 Phasenwechsel
+                  attacks: ['Attack', 'Leap', 'Volley', 'Cast', 'Breath', 'Slam', 'Roar', 'Triple', 'Charge', 'Pound', 'Glacier', 'Grip'], ausklang: true },                                                // wie beim Lavaboss: 0 Hieb, 1 Sprung, 2 Salve, 3 Ruf, 4 Atem; dazu 5 Bodenstoß, 6 Phasenwechsel
   polarfuchs:   { s: 1, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', graze: 'Eating', bar: 0.95 },
 };
 
