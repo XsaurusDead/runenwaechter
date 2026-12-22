@@ -226,14 +226,14 @@ export function buildWorld1(source, scene, Q = 1) {
     trees.add(t.n, t.x, y, t.z, t.rot, t.s); treesMid?.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); treesFar.add(t.n + '_fern', mtx(t.x, y, t.z, t.rot, t.s), big(t));
   }
   // Gras ebenso: nah jeder Halm, bis GRASS Meter eine leichtere, ausgedünnte Fernstufe; Blumen und Getreide bis GRASS, Kleinpflanzen bis 44 m
-  const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD && !MH.leicht;   // halme: nahes Gras als Instanzen (viele Dreiecke je Büschel)
+  const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD;   // halme: nahes Gras als Instanzen (als ein Netz wären es 60 MB)
   const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS });
   const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
   const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 1.5 && H(o.x, o.z) < wasserY - 0.04;   // im Teich wächst nur Schilf
   for (const o of L.grass) { if (!keep() || (nass(o) && !/Reed/.test(o.n))) continue; const y = H(o.x, o.z) - 0.03; if (halme) gNear.add(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
-    if (HD) for (let k = 0; k < (halme ? 2 : 1); k++) {   // junge, kurze Büschel dazwischen: nur nah, damit die Wiese dicht wirkt
+    if (HD) for (let k = 0; k < (MH.leicht ? 1 : 2); k++) {   // junge, kurze Büschel dazwischen: nur nah, damit die Wiese dicht wirkt
       const w = o.rot * 7.3 + k * 2.4 + o.x, d = 0.75 + 0.7 * Math.abs(Math.sin(o.z * 3.1 + k)), x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, yy = H(x, z) - 0.03, sk = o.s * (0.5 + 0.22 * Math.abs(Math.sin(w * 5)));
       if (L.pathDist(x, z) < 1.6 || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.2)) continue;
       if (halme) gNear.add(o.n, x, yy, z, w, sk); else gNear.add(o.n, mtx(x, yy, z, w, sk), c24(o));
