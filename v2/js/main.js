@@ -21,7 +21,7 @@ import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure } from './mages.js';
 import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel, WANDS } from './progress.js';
-import { initAudio, sfx, setAmbient } from './audio.js';
+import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { makeTempo } from './tempo.js';
@@ -112,10 +112,12 @@ const G = {
 };
 // Mehrspieler: Der Host rechnet die Welt und verteilt Ereignisse und Schnappschüsse, alle anderen zeigen sie an.
 const net = new Net();
-const MP = { role: 'offline', remotes: new Map(), poses: [], roster: {}, h: null, seed: 0, runId: 0, myRun: null, carry: false, casts: 0, sendT: 0, log: [] };
+const MP = { role: 'offline', remotes: new Map(), poses: [], roster: {}, h: null, seed: 0, runId: 0, myRun: null, carry: false, casts: 0, sendT: 0, log: new Map(), rejoin: null, known: new Set(), stash: null };
 const online = () => MP.role !== 'offline';
+// Stand der Welt für später Beitretende: je Ding nur das letzte Ereignis (Geysire und Tropfen melden sich den ganzen Run lang)
+function merke(ev) { if (ev.t !== 'obj' && ev.t !== 'boss') return; const k = ev.t + '|' + (ev.k || '') + '|' + (ev.i ?? ev.id ?? ''); MP.log.delete(k); MP.log.set(k, ev); }
 const io = {
-  emit: (ev) => { handleEvent(ev); if (MP.role !== 'host') return; if (ev.t === 'obj' || ev.t === 'boss') MP.log.push(ev); for (const r of MP.remotes.values()) if (r.inGame) net.sendTo(r.peer, { t: 'ev', e: ev }); },
+  emit: (ev) => { handleEvent(ev); if (MP.role !== 'host') return; merke(ev); for (const r of MP.remotes.values()) if (r.inGame) net.sendTo(r.peer, { t: 'ev', e: ev }); },
   sendTo: (pid, ev) => { if (pid === me.id) handleEvent(ev); else if (MP.role === 'host') { for (const r of MP.remotes.values()) if (r.id === pid) net.sendTo(r.peer, { t: 'ev', e: ev }); } },
   players: () => MP.role === 'host' ? [me, ...MP.remotes.values()] : [me],
 };
@@ -196,6 +198,7 @@ function handleEvent(ev) {
 const runeName = (id) => RUNES[id]?.name || id;
 
 function offerSpell(ev) {
+  if (G.paused || settings.open) { G.sim.onOffer(me.id, { id: ev.id, take: false }); return; }   // im Koop bei offenem Menü: später noch einmal anbieten
   const sp = SPELLS[ev.s], R = RARITY[ev.q], st = spellStats(ev.s, ev.q);
   const lines = [{ t: `${R.name} · ${sp.mana} Mana · ${st.cd.toFixed(1)} s Abklingzeit`, c: hex(R.color) }, { t: sp.desc + (st.legendary ? ` · ${sp.legend}` : '') }, { t: `Rune: ${runeName(sp.rune)}`, c: '#b8acc8' }];
   const answer = (take, slot) => G.sim.onOffer(me.id, { id: ev.id, take, slot });
@@ -474,6 +477,7 @@ function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myL
 const lobbyDir = new LobbyDir();
 // Fenster „Mehrspieler“: Knöpfe und Kurzstatus auf der Startseite passend zum Zustand
 function mpUi() { const on = online(); $('mphostpub').disabled = $('mphost').disabled = $('mpjoin').disabled = on; $('mpleave').hidden = !on; $('mpgo').hidden = !on;
+  if (MP.rejoin) { $('mpstate').textContent = 'Verbindung unterbrochen – verbinde neu …'; return; }
   $('mpstate').textContent = MP.role === 'host' ? `${MP.pub ? 'Öffentliche' : 'Private'} Lobby ${net.code} · ${1 + MP.remotes.size} von ${MAX_PLAYERS}` : MP.role === 'client' ? `Verbunden mit Lobby ${net.code}` : 'Öffentliche Lobbys · privater Code'; }
 const lobbyMsg = (m, bad) => { const el = $('mpmsg'); el.textContent = m; el.style.color = bad ? '#ff9a7a' : ''; mpUi(); };
 async function refreshLobbies() {
@@ -492,32 +496,49 @@ async function hostLobby(pub) {
   MP.role = 'host'; MP.pub = pub; MP.remotes.clear(); MP.roster = { 0: myLook() }; me.slot = 0; me.id = 'p0'; lobbyStatus();
   if (pub) lobbyDir.publish(net.peer, () => ({ code: net.code, name: 'Lobby von ' + (myLook().name || 'Magier'), n: 1 + MP.remotes.size, wo: G.state === 'play' || G.state === 'end' ? (G.level?.name || 'unterwegs') : G.state === 'hub' ? 'im Schloss' : 'wartet auf Mitspieler' })); voiceStart(net.peer); sendVoicePeers(); $('mphost').disabled = $('mpjoin').disabled = true;
 }
+// Abgerissene Verbindung (WLAN, Brille kurz abgesetzt): eine Weile von selbst neu verbinden. Der Mitspieler bleibt so lange in seiner Welt
+// und spielt danach im selben Run weiter; der Host erkennt ihn an seiner Kennung und gibt ihm seinen Platz zurück.
+const CID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+async function hostLost() {
+  if (MP.role !== 'client' || MP.rejoin) return;
+  const code = net.code, tok = MP.rejoin = {}, ende = performance.now() + 50000;
+  MP.poses = []; MP.h = null; voiceStop(); net.close(); mpUi(); if (G.state !== 'menu') announce([{ t: 'Verbindung unterbrochen', c: '#ffe2a0' }, { t: 'verbinde neu …', c: '#d8cce8' }], 50);
+  while (performance.now() < ende) {
+    try { await net.join(code, CID); } catch (e) { if (MP.rejoin !== tok) return; net.close(); await new Promise(r => setTimeout(r, 1500)); if (MP.rejoin !== tok) return; continue; }
+    if (MP.rejoin !== tok) return;
+    MP.rejoin = null; MP.lastRx = performance.now(); voiceStart(net.peer); lobbyMsg(`Wieder verbunden mit Lobby ${code}.`); if (G.state !== 'menu') announce([{ t: 'Wieder verbunden', c: '#9aff9a' }], 2); sendLook(); return;
+  }
+  if (MP.rejoin === tok) leaveLobby('Die Verbindung zum Host ist abgerissen.');
+}
 async function joinLobby(given) {
   if (online()) return; const code = (typeof given === 'string' ? given : $('mpcode').value).trim().toUpperCase(); if (code.length < 5) { lobbyMsg('Bitte den 5-stelligen Code eingeben.', true); return; }
   lobbyMsg('Verbinde …');
-  try { await net.join(code); } catch (e) { net.close(); lobbyMsg(String(e?.message || e), true); return; }
+  try { await net.join(code, CID); } catch (e) { net.close(); lobbyMsg(String(e?.message || e), true); return; }
   MP.role = 'client'; MP.poses = []; MP.h = null; MP.lastRx = performance.now(); voiceStart(net.peer); lobbyMsg(`Verbunden mit Lobby ${code}. Starte jetzt mit VR oder Browser – du landest dort, wo der Host gerade ist.`); $('mphost').disabled = $('mpjoin').disabled = true;
   sendLook();
 }
 function leaveLobby(msg) {
-  voiceStop(); lobbyDir.stop(); MP.pub = false;
-  const was = MP.role; net.close(); MP.role = 'offline'; MP.remotes.clear(); MP.poses = []; MP.h = null; MP.roster = {}; MP.myRun = null; me.slot = 0; me.id = 'p0';
+  voiceStop(); lobbyDir.stop(); MP.pub = false; MP.rejoin = null; MP.stash = null; MP.known.clear();
+  const was = MP.role; if (was === 'host') net.broadcast({ t: 'bye' }); net.close(was === 'host' ? 300 : 0); MP.role = 'offline'; MP.remotes.clear(); MP.poses = []; MP.h = null; MP.roster = {}; MP.myRun = null; me.slot = 0; me.id = 'p0';
   $('mphost').disabled = $('mpjoin').disabled = false; lobbyMsg(msg || '');
   if (was === 'client' && (G.state === 'play' || G.state === 'end')) transition(() => enterHub());
   if (msg && G.state !== 'menu') announce([{ t: msg, c: '#ffe2a0' }], 4);
 }
-net.on('connect', (peer) => {
+net.on('connect', (peer, meta) => {
+  const cid = String(meta?.cid || ''), alt = cid && [...MP.remotes.values()].find(r => r.cid === cid); if (alt) { net.kick(alt.peer); dropRemote(alt.peer, true); }   // seine alte Verbindung war noch nicht als abgerissen erkannt
   if (MP.remotes.size >= MAX_PLAYERS - 1) { net.sendTo(peer, { t: 'full' }); setTimeout(() => net.kick(peer), 300); return; }
-  let slot = 1; while ([...MP.remotes.values()].some(r => r.slot === slot)) slot++;
-  MP.remotes.set(peer, { peer, slot, lastRx: performance.now(), id: 'p' + slot, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1, pose: null });
+  const belegt = (s) => [...MP.remotes.values()].some(r => r.slot === s); let slot = alt && !belegt(alt.slot) ? alt.slot : 1; while (belegt(slot)) slot++;
+  const wieder = cid && MP.known.has(cid); if (cid) MP.known.add(cid);
+  MP.remotes.set(peer, { peer, slot, cid, lastRx: performance.now(), id: 'p' + slot, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1, pose: null });
   net.sendTo(peer, { t: 'welcome', slot }); net.sendTo(peer, { t: 'roster', r: MP.roster }); lobbyStatus();
-  if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler ist beigetreten', c: '#9aff9a' }], 2.5);
+  if (G.state !== 'menu') announce([{ t: wieder ? 'Ein Mitspieler ist wieder da' : 'Ein Mitspieler ist beigetreten', c: '#9aff9a' }], 2.5);
 });
 // Sprachchat: der Host verteilt, wer unter welcher Kennung erreichbar ist; danach rufen sich alle gegenseitig an
 function sendVoicePeers() { if (MP.role !== 'host' || !net.peer) return; const p = { 0: net.peer.id }; for (const r of MP.remotes.values()) p[r.slot] = r.peer; net.broadcast({ t: 'vp', p }); voiceSync(p, 0); }
-function dropRemote(peer) { const r = MP.remotes.get(peer); if (!r) return; MP.remotes.delete(peer); delete MP.roster[r.slot]; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); lobbyStatus(); if (G.state !== 'menu') announce([{ t: 'Ein Mitspieler hat die Lobby verlassen', c: '#ffe2a0' }], 2.5); }
-net.on('disconnect', dropRemote);
-net.on('hostlost', () => { if (MP.role === 'client') leaveLobby('Die Verbindung zum Host ist abgerissen.'); });
+function dropRemote(peer, still) { const r = MP.remotes.get(peer); if (!r) return; MP.remotes.delete(peer); if (G.sim?.offer) delete G.sim.offer[r.id]; delete MP.roster[r.slot]; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); lobbyStatus(); if (still !== true && G.state !== 'menu') announce([{ t: 'Ein Mitspieler hat die Lobby verlassen', c: '#ffe2a0' }], 2.5); }
+net.on('disconnect', (peer) => dropRemote(peer));
+net.on('hostlost', hostLost);
+addEventListener('pagehide', () => { if (MP.role === 'host') net.broadcast({ t: 'bye' }); });   // Seite geschlossen: Mitspieler müssen nicht auf ein Wiederverbinden warten
 net.on('message', (peer, msg) => {
   if (!msg || typeof msg !== 'object') return;
   if (MP.role === 'host') {
@@ -525,7 +546,7 @@ net.on('message', (peer, msg) => {
     if (msg.t === 'pose' && Array.isArray(msg.p)) {
       const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0; r.manaPotions = p[15] || 0; r.jy = +p[14] || 0;
       const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
-      if (inGame && !r.inGame) for (const ev of MP.log) net.sendTo(peer, { t: 'ev', e: ev }); // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
+      if (inGame && !r.inGame) { const l = [...MP.log.values()]; for (let i = 0; i < l.length; i += 60) net.sendTo(peer, { t: 'evs', l: l.slice(i, i + 60) }); } // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
       r.inGame = inGame;
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
@@ -536,8 +557,10 @@ net.on('message', (peer, msg) => {
     if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); }
     else if (msg.t === 'vp' && msg.p && typeof msg.p === 'object') voiceSync(msg.p, me.slot);
     else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
+    else if (msg.t === 'bye') leaveLobby('Der Host hat die Lobby geschlossen.');
     else if (msg.t === 'roster') MP.roster = msg.r || {};
     else if (msg.t === 'snap') { MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
+    else if (msg.t === 'evs' && Array.isArray(msg.l) && (G.state === 'play' || G.state === 'end') && G.view) { stumm(true); try { for (const e of msg.l) handleEvent(e); } finally { stumm(false); } }
     else if (msg.t === 'ev' && msg.e && (G.state === 'play' || G.state === 'end') && G.view) handleEvent(msg.e);
   }
 });
@@ -549,7 +572,7 @@ let hbLast = performance.now();
 setInterval(() => {
   const now = performance.now(), stalled = now - hbLast > 6000; hbLast = now;
   if (stalled) { MP.lastRx = now; for (const r of MP.remotes.values()) r.lastRx = now; }
-  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 30000) leaveLobby('Die Verbindung zum Host ist abgerissen.'); }
+  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 22000) hostLost(); }
   else if (MP.role === 'host') { net.broadcast({ t: 'ping' }); for (const r of [...MP.remotes.values()]) if (now - r.lastRx > 25000) { net.kick(r.peer); dropRemote(r.peer); } }
 }, 2000);
 
@@ -614,12 +637,12 @@ function mpUpdate(dt) {
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
     MP.sendT = 1 / 14;
-    if (MP.role === 'client') net.send({ t: 'pose', p: myPose() });
+    if (MP.role === 'client') net.sendLive({ t: 'pose', p: myPose() });
     else if (MP.remotes.size) {
       const pl = [myPose(), ...[...MP.remotes.values()].map(r => r.pose).filter(Boolean)];
       const h = [myPhase(), G.level?.id || 1, Math.max(0, DIFFS.indexOf(G.diff)), MP.runId, MP.carry ? 1 : 0, G.state === 'end' ? 1 : 0, FOG_START, MP.seed];
       const snap = G.sim && (G.state === 'play' || G.state === 'end') ? G.sim.snapshot() : null;
-      for (const r of MP.remotes.values()) net.sendTo(r.peer, { t: 'snap', pl, h, s: r.inGame ? snap : null });
+      for (const r of MP.remotes.values()) net.sendLiveTo(r.peer, { t: 'snap', pl, h, s: r.inGame ? snap : null });
     }
   }
   // Host: Wiederbeleben – ein lebender Mitspieler steht 3 Sekunden beim Gefallenen
@@ -768,7 +791,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   catch (e) { if (tok !== loadTok) return; levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
   if (tok !== loadTok) return;   // inzwischen zurück im Menü oder Schloss
   if (MP.role !== 'client') seed = newSeed();
-  if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log = []; }
+  if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log.clear(); }
   clearRun();
   if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer();
   hudSig = ''; held = null;
@@ -776,6 +799,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   setWorld(lvl.id); setAmbient(LEVEL_MODS[lvl.id].meta.ambient); setMusic('stage' + lvl.id, { restart: true });
   const { layout: L, world: W } = WORLDS[lvl.id]; W.reset?.();
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
+  if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; Object.assign(LP, MP.stash.lp); } MP.stash = null;
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; } }, L, W);
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
@@ -784,7 +808,6 @@ async function beginLevel(lvl, diff, carry, seed) {
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
   G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: { ...profile.shop }, fogStart: FOG_START });
-  if (MP.role === 'client') MP.myRun = MP.h ? MP.h[3] : null;
   // Mitspieler starten leicht versetzt (seitlich und nach hinten), damit niemand ineinander steht
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
@@ -821,6 +844,7 @@ function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ 
 
 function backToMenu() {
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
+  if (MP.role === 'client' && G.state === 'play') MP.stash = { run: MP.myRun, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };   // wer im selben Run wieder einsteigt (VR kurz verlassen), behält seine Zauber
   clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu(); showPage('pgMain');
@@ -915,4 +939,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, enterHub, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

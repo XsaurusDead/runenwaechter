@@ -92,7 +92,9 @@ const SFX = {
   wave: () => { tone('sawtooth', 110, 110, 0.8, 0.1); tone('sawtooth', 165, 165, 0.8, 0.08, 0.05); },
 };
 
-export function sfx(name) { try { SFX[name]?.(); } catch (e) { /* stumm */ } }
+let still = false;
+export const stumm = (v) => { still = v; };   // nachgereichter Weltstand: Dinge ändern sich, ohne dass alles auf einmal klingt
+export function sfx(name) { if (still) return; try { SFX[name]?.(); } catch (e) { /* stumm */ } }
 
 // Leiser Hintergrund-Klangteppich pro Gebiet
 export function setAmbient(kind) {

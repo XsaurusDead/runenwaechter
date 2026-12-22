@@ -16,7 +16,7 @@ function silentStream() { const d = ctx.createMediaStreamDestination(); const o 
 function drop(slot) { const c = calls.get(slot); if (!c) return; calls.delete(slot); try { c.call.close(); } catch (e) { /* weg */ } try { c.gain?.disconnect(); c.src?.disconnect(); c.pan?.disconnect(); } catch (e) { /* weg */ } if (c.el) { c.el.srcObject = null; } }
 function hook(slot, call) {
   if (slot == null || slot === mySlot) { try { call.close(); } catch (e) { /* egal */ } return; }
-  drop(slot); const c = { call }; calls.set(slot, c);
+  drop(slot); const c = { call, id: call.peer }; calls.set(slot, c);
   call.on('stream', (rs) => {
     if (calls.get(slot) !== c || c.src) return;
     // Chromium spielt einen WebRTC-Strom nur über Web Audio ab, wenn er zugleich an einem (stummen) Audio-Element hängt
@@ -63,7 +63,7 @@ function level() { if (!meter) return 0; meter.getByteTimeDomainData(meterBuf); 
 export function voiceSync(map, slot) {
   mySlot = slot; if (!peer) return;
   (starting || Promise.resolve()).then(() => {
-    for (const s of [...calls.keys()]) if (!(s in map)) drop(s);
+    for (const [s, c] of [...calls]) if (map[s] !== c.id) drop(s);   // weg oder nach einem Abriss unter neuer Kennung wieder da
     for (const [k, id] of Object.entries(map)) { const s = +k; if (s === mySlot || calls.has(s) || mySlot < s || !stream) continue; try { hook(s, peer.call(id, stream, { metadata: { slot: mySlot } })); } catch (e) { /* egal */ } }
   });
 }

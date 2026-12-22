@@ -946,3 +946,8 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   (`skeleton.rast`). Die Schatten aller Gegner sind ein Aufruf (`updateSchatten` in `view.js`), Schadenszahlen kommen aus einem Schriftbogen.
 - **Bildrate der Brille (`v2/js/tempo.js`):** „auto“ misst ausgefallene Bilder und geht von 90 auf 80 oder 72 Hz, wenn 90 nicht ruhig laufen;
   in den Einstellungen lässt sich die Rate festlegen.
+- **Mehrspieler, Verbindung (`net.js`, `hostLost` in `main.js`):** Reißt die Leitung zum Host ab, verbindet sich der Mitspieler 50 Sekunden
+  lang von selbst neu. Er bleibt in seiner Welt; der Host erkennt ihn an seiner Kennung (`CID`), gibt ihm seinen Platz zurück und reicht den
+  Weltstand nach. Der Weltstand (`MP.log`) hält je Ding nur das letzte `obj`-Ereignis, Schlüssel `k` + `i`/`id`: Neue Ereignisse müssen den
+  ganzen Zustand des Dings beschreiben, nicht nur die Änderung. Schließt der Host die Lobby, sagt er vorher `bye`. Wer VR kurz verlässt und
+  im selben Run wieder einsteigt, behält seine Zauber (`MP.stash`).
