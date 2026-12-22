@@ -14,7 +14,7 @@ import { makeRng } from './rng.js';
 import { buildMood2 } from './mood2.js';
 import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
 import { sfx } from './audio.js';
-import { gridHeights } from './placing.js';
+import { makeGround } from './stand.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -79,15 +79,9 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const f of L.fires) { const gr = g.createRadialGradient(px(f.x), px(f.z), 0, px(f.x), px(f.z), 3.2 * pm); gr.addColorStop(0, 'rgba(70,64,60,0.85)'); gr.addColorStop(1, 'rgba(120,120,130,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(f.x), px(f.z), 3.2 * pm, 0, 6.3); g.fill(); }
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
   const SEG = Q >= 1 ? 230 : 180, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  const HM = gridHeights(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
+  const { HM, low, footR, onSlope } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals(); }
-  // Tiefster Punkt der Grundfläche (nichts schwebt am Hang) und Lage auf der Hangneigung (für Flaches und Liegendes)
-  const low = (x, z, e) => Math.min(HM(x, z), HM(x + e, z), HM(x - e, z), HM(x, z + e), HM(x, z - e));
-  const footR = (n, s) => { const b = lib[n]?.box; return b && !b.isEmpty() ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 * s : 0.5; };
   const LIEGT = new Set(['RF_Runenkreis', 'RF_Trittsteine', 'RF_Baumstamm', 'RF_Schlafplatz', 'RF_Schlitten', 'NZ_Gleis', 'NZ_Lore', 'RF_Schneewehe', 'RF_Schneehaufen']);
-  const onSlope = (x, z, rot, s, e, dy) => { const hx0 = HM(x - e, z), hx1 = HM(x + e, z), hz0 = HM(x, z - e), hz1 = HM(x, z + e), n = V(hx0 - hx1, 2 * e, hz0 - hz1).normalize();
-    let y = HM(x, z); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, dx = Math.cos(a) * e, dz = Math.sin(a) * e; y = Math.min(y, HM(x + dx, z + dz) + (n.x * dx + n.z * dz) / n.y); }   // nirgends Luft unter der Fläche
-    return new THREE.Matrix4().compose(V(x, y + dy, z), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot)), V(s, s, s)); };
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
   const spark = { value: MD.sparkle }, sunU = { value: sunD };
   { const det = DETAIL || (DETAIL = snowDetail(makeRng(808)));

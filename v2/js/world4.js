@@ -13,7 +13,8 @@ import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { buildMood4 } from './mood4.js';
 import { Merger, stoneBox, mtx } from './ice2.js';
-import { R4, ceilAt } from './layout4.js';
+import { R4, ceilAt, ceilY } from './layout4.js';
+import { makeGround } from './stand.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -30,7 +31,6 @@ export function buildWorld4(L, scene, Q = 1) {
   const SAND = new THREE.Color().setRGB(...MD.sand);
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
   const merge = new Merger();
-  const ceilY = (x, z) => ceilAt(x, z) + Math.sin(x * 0.11) * Math.cos(z * 0.13) * 2.2 + Math.sin(x * 0.31 + z * 0.27) * 0.9;   // wie die Deckenfläche
   const ceilB = new StaticBatch({});   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
   // Hängt ein Modell an die Decke: Drehung yaw, Neigung nach dem Gefälle der Decke unter ihm (über die Länge len)
   const hang = (n, x, z, yaw, s, len = 4, dy = 0.2, flip = false) => {
@@ -68,7 +68,8 @@ export function buildWorld4(L, scene, Q = 1) {
   for (const p of L.pyramids) { g.save(); g.translate(px(p.x), px(p.z)); g.rotate(-p.rot); const s = (p.S / 2 + 3) * pm; g.fillStyle = sc(0.9, 0.85); g.fillRect(-s, -s, s * 2, s * 2); g.strokeStyle = sc(0.62, 0.5); g.lineWidth = 2; for (let k = -s; k <= s; k += 1.6 * pm) { g.beginPath(); g.moveTo(k, -s); g.lineTo(k, s); g.stroke(); g.beginPath(); g.moveTo(-s, k); g.lineTo(s, k); g.stroke(); } g.restore(); }
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
   const SEG = Q >= 1 ? 196 : 160, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals();
+  const { HM, low, footR, onSlope } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
+  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals();
     // Über dem Schacht der großen Pyramide bleibt der Sand offen (der Hallenboden des Modells deckt den Rand ab)
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
     for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(I[t + k]) / 3; cz += p.getZ(I[t + k]) / 3; } if (Math.hypot(cx - hx, cz - hz) > G.hole.r + 1.4) keep.push(I[t], I[t + 1], I[t + 2]); }
@@ -77,13 +78,14 @@ export function buildWorld4(L, scene, Q = 1) {
 
   // ================================================================ Höhlendecke mit Tropfsteinen, Leuchten je Stimmung
   { const S2 = 420, N = Q >= 1 ? 100 : 70, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), n = Math.sin(x * 0.11) * Math.cos(z * 0.13) * 2.2 + Math.sin(x * 0.31 + z * 0.27) * 0.9; P.setY(i, ceilAt(x, z) + n); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg.computeVertexNormals();
     const cm = lam(0xffffff, { vertexColors: true, flatShading: true, side: THREE.DoubleSide });
     const ceil = new THREE.Mesh(cg, cm); ceil.matrixAutoUpdate = false; group.add(ceil);
     // Tropfsteine
     // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
     const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;
+      if ((L.zapfen || []).some(q => Math.hypot(q[0] - x, q[1] - z) < 3.4) || L.columns.some(q => Math.hypot(q.x - x, q.z - z) < q.r * 1.3 + 1.6)) continue;   // Platz ist belegt
       if (!hang('SZ_Deckenzapfen', x, z, r() * 6.283, h / 7, 1.5, 0.3)) st.push(new THREE.ConeGeometry(w, h, 6).rotateX(Math.PI).translate(x, ceilAt(x, z) - h / 2 + 1.5, z).toNonIndexed()); }
     const stm = lam(0xffffff, { color: new THREE.Color().setRGB(MD.rock[0] * 1.3, MD.rock[1] * 1.3, MD.rock[2] * 1.3), flatShading: true }); for (const c of st) merge.add(c, stm);
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * 0.3, d = R4 - 14 + r() * 16; hang('SZ_Wurzelhang', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, 1 + r() * 0.5, 1.5, 0.4); }
@@ -179,12 +181,14 @@ export function buildWorld4(L, scene, Q = 1) {
   }
 
   // ================================================================ Bausteine aus der Karte (Sonnengrab und Kiesel)
+  const LIEGT = /_(Duene|Sandhaufen|Geroell|Knochen|Treibsand|Teppich|Sonnenkreis|Wuestenrose|Riesengerippe|Oase)$/;   // Flaches und Liegendes folgt dem Hang
   for (const s2 of L.statics) {
-    const y = s2.y ?? H(s2.x, s2.z) + (s2.dy || 0), m = M4(s2.x, y, s2.z, s2.rot || 0, s2.s, s2.sy || 1, s2.rx || 0);
     if (!lib[s2.n]) continue;
+    const e = Math.min(footR(s2.n, s2.s) * 0.7, 4), y = s2.y ?? low(s2.x, s2.z, e) + (s2.dy || 0);
+    const m = s2.y == null && LIEGT.test(s2.n) ? onSlope(s2.x, s2.z, s2.rot || 0, s2.s, Math.min(e, 3), s2.dy || 0) : M4(s2.x, y, s2.z, s2.rot || 0, s2.s, s2.sy || 1, s2.rx || 0);
     if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 36)},${cell(s2.z, 36)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
   }
-  for (const o of L.small) if (lib[o.n]) deko.add(o.n, mtx(o.x, H(o.x, o.z) - 0.02, o.z, o.rot, o.s), `${cell(o.x, 36)},${cell(o.z, 36)}`);
+  for (const o of L.small) if (lib[o.n]) deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 36)},${cell(o.z, 36)}`);
   merge.build(group);
   chunks.push(...tag(ceilB.build(group), 'fest'), ...tag(fixed.build(group), 'fest'), ...tag(deko.build(group), 'gras'), ...tag(rooms.build(group), 'fest'), ...tag(hall.build(group), 'fest'));
 
