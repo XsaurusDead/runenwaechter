@@ -549,6 +549,8 @@ export function makeLayout3(seed = 49) {
     for (const p of props) if (!p.fest && p.wall) { const s0 = p.s; if (!slide(p, [stoss], 3.4, true)) { p.s = s0 * 0.75; if (!slide(p, [stoss], 3.4, true)) weg.add(p); } }
     for (const p of props) if (!p.fest && (p.n === 'Werkzeug' || p.n === 'Leiter')) { if (!slide(p, [taken, stoss], 3.4, true)) weg.add(p); }
     for (const p of props) if (!p.fest && p.top) { const q0 = wandnah(p.x, p.z); if (!high.fit(p, 1.5, 0.02, (x, z) => walkAt(x, z) && wandnah(x, z) > Math.min(0.5, q0))) weg.add(p); else high.add(high.of(p.n, p.x, p.z, p.rot, p.s), p.n); }
+    // Tropfsteine sitzen an der wirklichen Decke: über Kammern und Schluchten liegt sie höher als in den Strecken
+    for (const p of props) if (p.n === 'Stalaktit') { const q = 0.35 * p.s; p.y = Math.max(p.y, Math.min(ceilAt(p.x, p.z), ceilAt(p.x + q, p.z), ceilAt(p.x - q, p.z), ceilAt(p.x, p.z + q), ceilAt(p.x, p.z - q)) - 0.05); if (walkAt(p.x, p.z)) p.s = Math.min(p.s, Math.max(0.5, (p.y - 2.05) / 0.95)); }   // über Wegen bleibt die Spitze über Kopfhöhe
     const area = (p) => { const f = FOOT3[p.n]; return f ? (f[1] - f[0]) * (f[3] - f[2]) * p.s * p.s : 0; };
     const lose = props.filter(p => LOSE.test(p.n) && !p.fest && p.n !== 'Werkzeug' && p.n !== 'Leiter').map((p, i) => [p, i]).sort((a, b) => area(b[0]) - area(a[0]) || a[1] - b[1]).map(a => a[0]);
     for (const p of lose) { const m = ROH.test(p.n) ? 0.22 : 0.05, w0 = wandnah(p.x, p.z) + 0.35, s0 = p.s; let ok = false;

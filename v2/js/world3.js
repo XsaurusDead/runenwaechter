@@ -414,7 +414,7 @@ export function buildWorld3(L, scene, Q = 1) {
     return merge(parts);
   }
   const frameCache = new Map();
-  let freshFrame = 0;
+  let freshFrame = 0; const ecken = new Map(), ort = (q) => q.x.toFixed(1) + '|' + q.z.toFixed(1);   // freie Innenecke der alten Türstöcke (dort hängen die Spinnweben)
   for (const [nr, f] of L.frames.entries()) {
     const key = f.w.toFixed(1) + f.kind + (f.kind === 'neu' ? Math.floor(r() * 2) : Math.floor(r() * 3));
     let g = frameCache.get(key); if (!g) { g = frameGeo(f.w, f.kind); frameCache.set(key, g); }
@@ -424,7 +424,7 @@ export function buildWorld3(L, scene, Q = 1) {
       for (const p of lib.Strecke.parts) putFlat(p.geo, p.mat, m, f.x, 2.2, f.z, 1.24);
       continue;
     }
-    const hd = HD && tuerstock(f.w, f.kind, nr * 5 + (nr >> 2)); if (hd) { m.scale(V(hd.sx, 1, 1)); if (nr % 2) m.multiply(M4().makeRotationY(Math.PI)); setze(hd.name, m); continue; }
+    const hd = HD && tuerstock(f.w, f.kind, nr * 5 + (nr >> 2)); if (hd) { m.scale(V(hd.sx, 1, 1)); if (nr % 2) m.multiply(M4().makeRotationY(Math.PI)); setze(hd.name, m); if (f.kind === 'alt') ecken.set(ort(f), m.clone().multiply(mtx(f.w > 3.6 ? 1.41 : 1.01, 2.66, 0.02, Math.PI))); continue; }
     put(g, woodSrc, m, f.x, 2.2, f.z, 1, f.kind === 'neu' ? WOOD_NEW : WOOD_OLD);
   }
   // Verzug: Bretter unter der Firste zwischen zwei Türstöcken
@@ -613,11 +613,11 @@ export function buildWorld3(L, scene, Q = 1) {
 
   if (flat.size) werk.ausTeilen([...flat].map(([key, b]) => ({ key, geo: flatGeo(b) })), S.flat);
   flat.clear();   // die Sammellisten (60 MB) hingen sonst bis zum nächsten Weltbau im Speicher
+  if (L.webs.length && hatEH('Spinnweben_1')) L.webs.forEach((w, i) => { const s = 0.85 + r() * 0.35, e = ecken.get(ort(w)), n = i % 2 && hatEH('Spinnweben_3') ? 'Spinnweben_3' : 'Spinnweben_1'; if (e) setze(n, e.clone().scale(V(s, s, s))); });   // vor dem Zusammenbauen, sonst fehlen sie; ohne stehenden Türstock keine Webe, sie hinge sonst hinter dem Fels
   werk.fertig(); batch.build(group);
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
-  if (L.webs.length && hatEH('Spinnweben_1')) L.webs.forEach((w, i) => { const s = 1.0 + r() * 0.45, h = w.w / 2 - 0.35, m = mtx(w.x, 0, w.z, w.rot).multiply(mtx(w.side * h, 2.9, 0.02, w.side > 0 ? Math.PI : 0, s)), n = 'Spinnweben_' + (1 + i % 3); setze(hatEH(n) ? n : 'Spinnweben_1', m); });
-  else if (L.webs.length) {
+  if (L.webs.length && !hatEH('Spinnweben_1')) {
     const pos = [], uv = [];
     for (const w of L.webs) { const m = mtx(w.x, 0, w.z, w.rot), h = w.w / 2 - 0.35, s = 1.15 + r() * 0.5; const a = V(w.side * h, 2.9, 0).applyMatrix4(m), b = V(w.side * (h - s), 2.92, 0).applyMatrix4(m), c = V(w.side * (h - 0.12), 2.9 - s, 0).applyMatrix4(m); pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); uv.push(0, 1, 1, 1, 0, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
