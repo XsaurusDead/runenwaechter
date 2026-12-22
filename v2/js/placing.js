@@ -62,9 +62,10 @@ export class Footprints {
 export function gridHeights(exact, size, seg) {
   const N = seg + 1, st = size / seg, h0 = size / 2, H = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = exact(-h0 + i * st, -h0 + j * st);
-  return (x, z) => {
+  const at = (x, z) => {
     const u = (x + h0) / st, v = (z + h0) / st; if (!(u >= 0 && v >= 0 && u < seg && v < seg)) return exact(x, z);
     const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * N + i, a = H[k], d = H[k + 1], b = H[k + N], c = H[k + N + 1];
     return f + g <= 1 ? a + (d - a) * f + (b - a) * g : c + (b - c) * (1 - f) + (d - c) * (1 - g);
   };
+  at.data = H; return at;   // data: Höhen in der Reihenfolge der Netzpunkte
 }

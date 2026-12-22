@@ -14,6 +14,7 @@ import { makeRng } from './rng.js';
 import { buildMood2 } from './mood2.js';
 import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
 import { sfx } from './audio.js';
+import { gridHeights } from './placing.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -78,7 +79,15 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const f of L.fires) { const gr = g.createRadialGradient(px(f.x), px(f.z), 0, px(f.x), px(f.z), 3.2 * pm); gr.addColorStop(0, 'rgba(70,64,60,0.85)'); gr.addColorStop(1, 'rgba(120,120,130,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(f.x), px(f.z), 3.2 * pm, 0, 6.3); g.fill(); }
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
   const SEG = Q >= 1 ? 230 : 180, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }
+  const HM = gridHeights(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
+  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals(); }
+  // Tiefster Punkt der Grundfläche (nichts schwebt am Hang) und Lage auf der Hangneigung (für Flaches und Liegendes)
+  const low = (x, z, e) => Math.min(HM(x, z), HM(x + e, z), HM(x - e, z), HM(x, z + e), HM(x, z - e));
+  const footR = (n, s) => { const b = lib[n]?.box; return b && !b.isEmpty() ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 * s : 0.5; };
+  const LIEGT = new Set(['RF_Runenkreis', 'RF_Trittsteine', 'RF_Baumstamm', 'RF_Schlafplatz', 'RF_Schlitten', 'NZ_Gleis', 'NZ_Lore', 'RF_Schneewehe', 'RF_Schneehaufen']);
+  const onSlope = (x, z, rot, s, e, dy) => { const hx0 = HM(x - e, z), hx1 = HM(x + e, z), hz0 = HM(x, z - e), hz1 = HM(x, z + e), n = V(hx0 - hx1, 2 * e, hz0 - hz1).normalize();
+    let y = HM(x, z); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, dx = Math.cos(a) * e, dz = Math.sin(a) * e; y = Math.min(y, HM(x + dx, z + dz) + (n.x * dx + n.z * dz) / n.y); }   // nirgends Luft unter der Fläche
+    return new THREE.Matrix4().compose(V(x, y + dy, z), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot)), V(s, s, s)); };
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
   const spark = { value: MD.sparkle }, sunU = { value: sunD };
   { const det = DETAIL || (DETAIL = snowDetail(makeRng(808)));
@@ -146,15 +155,16 @@ export function buildWorld2(L, scene, Q = 1) {
     for (const p of lib[n].parts) { if (p.mat.name !== 'RF_Runen' || p.mov) continue; const P = p.geo.attributes.position, I = p.geo.index, cnt = I ? I.count : P.count;
       for (let t = 0; t < cnt; t += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k; x += P.getX(i) / 3; y += P.getY(i) / 3; z += P.getZ(i) / 3; } const key = `${Math.round(x / 1.1)},${Math.round(y / 1.1)},${Math.round(z / 1.1)}`, c = cells.get(key) || [0, 0, 0, 0]; c[0] += x; c[1] += y; c[2] += z; c[3]++; cells.set(key, c); } }
     const out = [...cells.values()].map(c => V(c[0] / c[3], c[1] / c[3], c[2] / c[3])); spots.set(n, out); return out; };
-  for (const s of L.statics) { if (!lib[s.n] || special.has(s.n)) continue; const y = s.y ?? H(s.x, s.z) + (s.dy || 0), k = s.s || 1, m = mtxS(s.x, y, s.z, s.rot || 0, (s.sx || 1) * k, (s.sy || 1) * k, (s.sz || 1) * k);
+  for (const s of L.statics) { if (!lib[s.n] || special.has(s.n)) continue; const k = s.s || 1, e = Math.min(footR(s.n, k) * 0.7, 2.2), y = s.y ?? (s.hang ? HM(s.x, s.z) : low(s.x, s.z, e)) + (s.dy || 0);
+    const m = s.y == null && LIEGT.has(s.n) ? onSlope(s.x, s.z, s.rot || 0, k, e, s.dy || 0) : mtxS(s.x, y, s.z, s.rot || 0, (s.sx || 1) * k, (s.sy || 1) * k, (s.sz || 1) * k);
     const win = WIN.has(s.n); fixed.add(s.n, m, win ? 'fenster' : s.n === 'RF_Laterne' ? 'laterne' : ck(s.x, s.z));
     if (win && dark) for (const q of winSpots(s.n)) { const w = q.clone().applyMatrix4(m); addGlowLater.push([w.x, w.y, w.z]); } }
   // Felsen und Eis setzen am Hang tief genug ein (niedrigster Punkt unter dem Umriss)
-  const sink = (n, x, z, s) => { const b = lib[n]?.box, w = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.4 * s : 1; return Math.min(H(x, z), H(x + w, z), H(x - w, z), H(x, z + w), H(x, z - w)); };
+  const sink = (n, x, z, s) => { const b = lib[n]?.box, w = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.4 * s : 1; return low(x, z, w); };
   for (const k of L.rocks) if (lib[k.n]) fixed.add(k.n, mtx(k.x, sink(k.n, k.x, k.z, k.s) - (k.flat ? 0.02 : 0.12 * k.s), k.z, k.rot, k.s), ck(k.x, k.z));
   for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, sink(q.n, q.x, q.z, q.s) - 0.25 * q.s, q.z, q.rot, q.s), ck(q.x, q.z));
-  for (const c of L.crystals) fixed.add(c.n, mtx(c.x, H(c.x, c.z) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
-  for (const o of L.small) if (lib[o.n]) deko.add(o.n, mtx(o.x, H(o.x, o.z) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 36)},${cell(o.z, 36)}`);
+  for (const c of L.crystals) fixed.add(c.n, mtx(c.x, low(c.x, c.z, c.rad * 0.8) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
+  for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 36)},${cell(o.z, 36)}`);
   for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
   // Prunktreppe, Geländer und Brüstung
   for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, 'schloss');
@@ -172,7 +182,10 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
   // Gipfel krönen die Bergkette rundum
-  for (const q of L.peaks || []) if (lib.NZ_Gipfel) fixed.add('NZ_Gipfel', mtx(q.x, H(q.x, q.z) - 5, q.z, q.rot, q.s), 'gipfel');
+  // (78 × 33 m groß; der Fuß fällt von links +1,3 nach rechts −5,2 m ab): so tief gesetzt, dass er überall im Hang steckt
+  for (const q of L.peaks || []) if (lib.NZ_Gipfel) { let y = H(q.x, q.z); const co = Math.cos(q.rot), si = Math.sin(q.rot);
+    for (let i = 0; i <= 6; i++) for (const lz of [-10, 0, 9, 16.6]) { const lx = -36 + i * 13, wx = q.x + (co * lx + si * lz) * q.s, wz = q.z + (-si * lx + co * lz) * q.s; if (Math.max(Math.abs(wx), Math.abs(wz)) < SIZE / 2) y = Math.min(y, HM(wx, wz) - (1.3 - i * 1.083) * q.s); }
+    fixed.add('NZ_Gipfel', mtx(q.x, y - 1.5, q.z, q.rot, q.s), 'gipfel'); }
   for (const o of L.pois) {
     // Tunnel der Eishöhle (Nordlicht, längs z, auf die Länge der Höhle gestaucht) und Mauerreste der Ruine (je Mauer gestreckt)
     if (o.k === 'hoehle') fixed.add('NZ_Tunnel', mtxS(o.x, H(o.x, o.z) - 0.05, o.z, o.rot, 1, 1, o.len / 17.2), ck(o.x, o.z));
@@ -251,7 +264,7 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Frostwald: Bäume je großem Gebiet zusammengefasst (wenige Zeichenaufrufe), wiegen sich im Wind (Raureif-Bewegung)
   const trees = new StaticBatch({ frost: true });
-  for (const t of L.trees) { if (!lib[t.n]) continue; trees.add(t.n, mtx(t.x, H(t.x, t.z) - 0.15, t.z, t.rot, t.s), `${cell(t.x, 130)},${cell(t.z, 130)}`); }
+  for (const t of L.trees) { if (!lib[t.n]) continue; trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 130)},${cell(t.z, 130)}`); }
   merge.build(group);
   const fixedChunks = fixed.build(group);
   chunks.push(...tag(fixedChunks, 'fest'), ...tag(deko.build(group), 'gras'), ...tag(trees.build(group), 'baum'), ...tag(rail.build(group), 'fest'));

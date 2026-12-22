@@ -92,7 +92,6 @@ export function stairParts(C) {
     out.push(['RF_Gelaender', mtxS(x, C.h, z, Math.atan2(Math.cos(a), Math.sin(a)), 2 * Math.PI * R / M / 2.4, 1, 1)]);   // lokale x-Achse entlang des Kreises
     if (i % 6 === 0) { const a0 = i / M * 2 * Math.PI; out.push(['RF_Pfosten', mtx(C.x + Math.cos(a0) * R, C.h, C.z + Math.sin(a0) * R, -a0)]); }
   }
-  for (const sd of [-1, 1]) { const x = C.x + sd * gap, z = C.z + Math.sqrt(R * R - gap * gap); out.push(['RF_Pfosten', mtx(x, C.h, z)]); }
   return out;
 }
 
