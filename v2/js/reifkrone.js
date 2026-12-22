@@ -11,6 +11,10 @@ import { kitHD, hatHD, ladeHD, tauscheHD, ersetze, fuerEbene, bild, lage } from 
 // boden, relief: Feinstruktur des Schnees · eis: Stärke der Lichtkante (die Stimmung setzt sie)
 export const RK = { boden: null, relief: null, eis: { value: 1 }, get an() { return kitHD('RK').an; }, get leicht() { return kitHD('RK').leicht; } };
 export const hatRK = (name) => hatHD('RK', name);
+// Diese Bausteine hießen im alten Spiel NZ_… (Paket Nordlicht), alle anderen RF_… (Raureif). Damit steht jeder Name auch ohne die alten Kits fest
+const NZ = ['Eissperre', 'Geroell', 'Gipfel', 'Gleis', 'Grubenlampe', 'Hof', 'Holzstapel', 'Lore', 'Minentor', 'Portalbogen', 'Ruine', 'See', 'Spalte', 'Tunnel'], OHNE = /^(Beutetrank|Zauberrolle|KeyGold|Muenze|Wolke_|Torrune|Stollen)/;
+// Kit vollständig? Dann lädt die Ebene die alten Bausätze gar nicht erst
+export const reifkroneDa = () => kitHD('RK').geladen && ['Mauer', 'Turm', 'Hof', 'See', 'Siegel', 'Tunnel'].every(n => lib['RK_' + n]);
 // Umschaltgrenzen in Metern: feste Dinge, Kleinkram und Pflanzen, Bäume
 export const GRENZEN2 = () => RK.leicht ? { fest: [9, 24], klein: [6, 14], baum: 10, wald: 34 } : { fest: [20, 50], klein: [12, 28], baum: 22, wald: 58 };
 
@@ -70,7 +74,7 @@ function einTeil(l, still, mov) {
 }
 export function tauscheReifkrone() {
   for (const n of ['Siegel', 'SiegelBruch', 'Runenkreis', 'Schluessel', 'Herzkristall', 'Portal', 'Duenneis', 'Eiszapfen']) vereine('RK_' + n);
-  const ok = tauscheHD('RK', (kurz) => { const l = ['RF_' + kurz, 'NZ_' + kurz].filter(n => lib[n]); return l.length ? l : null; }); if (!ok) return;
+  const ok = tauscheHD('RK', (kurz) => OHNE.test(kurz) ? null : kurz === 'Holzstapel' ? ['RF_Holzstapel', 'NZ_Holzstapel'] : (NZ.includes(kurz) ? 'NZ_' : 'RF_') + kurz); if (!ok) return;
   for (const n of Object.keys(lib)) if (n.startsWith('RK_')) for (const p of lib[n].parts) for (const m of [p.mat, p.still]) if (m && /_Eis$/.test(m.name)) eisstoff(m);
   // Beute: eigene Winterfassungen, sofern sie im Kit liegen
   for (const [n, neu] of [['Zauberrolle'], ['Muenze'], ['KeyGold'], ['Trank', 'Beutetrank'], ['Trank_Korken', 'Beutetrank_Korken']]) { const e = lib['RK_' + (neu || n)]; if (e && lib[n]) ersetze(n, e); }

@@ -56,8 +56,9 @@ export function dissolvable(m, geo) {
   if (!geo.boundingBox) geo.computeBoundingBox();
   const bb = geo.boundingBox, h = Math.max(1e-4, bb.max.y - bb.min.y);
   const u = m.userData.dis = { uTon: { value: new THREE.Color(0) }, uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) } };
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+  const vor = Object.hasOwn(m, 'onBeforeCompile') ? m.onBeforeCompile : null, schluessel = vor ? m.customProgramCacheKey.call(m) : '';   // vorhandene Zusätze der Ebene bleiben erhalten
+  m.onBeforeCompile = (sh, r) => {
+    vor?.call(m, sh, r); Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDisP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uDis; uniform vec3 uTon; uniform vec3 uDisCol; uniform vec3 uDisBox; varying vec3 vDisP;
@@ -72,7 +73,7 @@ export function dissolvable(m, geo) {
       .replace('#include <dithering_fragment>', `if (uDis > 0.0 && disE < 0.09) gl_FragColor.rgb = mix(gl_FragColor.rgb, uDisCol * 1.6 + 0.25, 1.0 - disE / 0.09);
       #include <dithering_fragment>`);
   };
-  m.customProgramCacheKey = () => 'aufloesen';
+  m.customProgramCacheKey = () => 'aufloesen' + schluessel;
 }
 
 // Truhen bekommen die Holztextur des Dorf-Pakets (die Modelle bringen dafür passende Koordinaten mit). In Ebene 1 stehen

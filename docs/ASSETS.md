@@ -256,6 +256,38 @@ node ../../../tools/assets/figurstufe.mjs figuren_mobil_fern.bin 0.28 0.05 *_mob
 node ../../../tools/assets/figurstufe.mjs figuren_fern.bin 0.18 0.02 $(ls *.glb | grep -v _mobil)
 ```
 
+## Reifkrone (Ebene 2)
+
+Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:
+Schloss und Türme, Frostwald, Eis und Kristalle, Gletscherspalte, Höhle, Lager, Ruine, Mineneingang, Siegel, Beute, Polarfuchs, sechs Gegner und
+der Koloss Hrimgar. `raureif` und `nordlicht/` lädt die Ebene nur noch, wenn das Kit fehlt.
+
+| Datei in `v2/assets/` | Inhalt |
+|---|---|
+| `reifkrone.glb`, `reifkrone_mobil.glb` | feste Bausteine, PC- und leichte Fassung (15 und 7 MB) |
+| `reifkrone_fern.bin`, `reifkrone_mobil_fern.bin` | Fernstufen auf denselben Ecken |
+| `reifkrone/<Kreatur>.glb`, `reifkrone/<Kreatur>_mobil.glb` | acht Figuren mit Skelett |
+| `reifkrone/Minentor*.glb`, `Eissperre*.glb`, `Grubenlampe*.glb` | Teile mit eigenem Clip oder Licht |
+| `reifkrone/figuren_fern.bin`, `reifkrone/figuren_mobil_fern.bin` | Fernstufe der Figuren |
+| `reifkrone/RK_Boden*.jpg` | Schneeboden, Relief nur am PC |
+
+## Erzherz (Ebene 3)
+
+Die Modelle der Kohlemine in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 116 Modelle: Fels, Kohle
+und Kristalle, Holzausbau, Gleise, Maschinen, Brücken, Lampen, Fallen, Truhe und Beute, vier Tiere, fünf Gegner und der Grubenwächter Morl.
+`stage2.glb` und `erzlicht.glb` lädt die Ebene nur noch, wenn das Kit fehlt.
+
+| Datei in `v2/assets/` | Inhalt |
+|---|---|
+| `erzherz.glb`, `erzherz_mobil.glb` | feste Bausteine, PC- und leichte Fassung (7 und 3 MB) |
+| `erzherz_fern.bin`, `erzherz_mobil_fern.bin` | Fernstufen auf denselben Ecken |
+| `erzherz/<Kreatur>.glb`, `erzherz/<Kreatur>_mobil.glb` | Gegner und Tiere mit Skelett |
+| `erzherz/figuren_fern.bin`, `erzherz/figuren_mobil_fern.bin` | Fernstufe dieser Figuren |
+| `erzherz/EH_Boden*.jpg`, `erzherz/EH_Fels*.jpg` | Boden und Fels mit Relief |
+
+Im Spiel: Gegner und Tiere lesen das Lampenlicht der Grube mit. Dafür trägt `level3.js` bei den Figuren `creatures[key].stoff` ein, und
+`spawnCreature` in `assets.js` ruft das für jedes neue Material auf.
+
 ## Dünenglanz (Ebene 4)
 
 Alle Modelle der Versunkenen Wüste in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 134 Modelle:

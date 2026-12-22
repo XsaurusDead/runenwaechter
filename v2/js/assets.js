@@ -189,7 +189,7 @@ export function spawnCreature(key) {
   const src = creatures[key];
   const root = SkeletonUtils.clone(src.scene);
   const mats = [];
-  root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); mats.push(o.material); if (o.geometry.userData.figur) { o.onBeforeRender = figurVor; o.onAfterRender = figurNach; } } });
+  root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); src.stoff?.(o.material); mats.push(o.material); if (o.geometry.userData.figur) { o.onBeforeRender = figurVor; o.onAfterRender = figurNach; } } });
   const mixer = new THREE.AnimationMixer(root);
   const actions = {};
   for (const [n, c] of Object.entries(src.clips)) actions[n] = mixer.clipAction(c);

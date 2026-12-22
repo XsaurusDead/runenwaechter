@@ -63,17 +63,19 @@ export function grubenlicht(m, glanz = null) {
   };
   m.customProgramCacheKey = function () { return 'erzlicht' + G + leucht + (key0 ? key0.call(this) : ''); }; m.needsUpdate = true; return m;
 }
+// Figuren lesen dasselbe Lichtfeld: Wer an einer Lampe vorbeigeht, wird von ihr beschienen (creatures[…].stoff, siehe spawnCreature)
+export const figurenlicht = (m) => { if (!EH.an) return; m.userData.ehLicht = false; grubenlicht(m, 0.22); };
 // Lampen der Grube in die 3D-Textur rechnen. AMB: Grundlicht, staerke(l), weich(l): wie in world3.js
 export function lichtfeld(L, AMB, VC, LR) {
   const { GS, X0, Z0, CW, CH, walk } = L, n = CW * CH * HOCH, A = new Uint8Array(n * 4), B = new Uint8Array(n * 4), F = new Float32Array(CW * CH * HOCH * 6), da = new Uint8Array(CW * CH), LB = 8, E = new Map(), Y = Array.from({ length: HOCH }, (_, k) => k < 4 ? (k - 4) * 1.75 : (k - 4) * 0.7);
-  const ag = (AMB[0] * 0.3 + AMB[1] * 0.59 + AMB[2] * 0.11) * 0.45, GL = AMB.map(q => (q * 0.55 + ag) * 2.2);   // Grundlicht heller und weniger rot als früher
+  const ag = (AMB[0] * 0.3 + AMB[1] * 0.59 + AMB[2] * 0.11) * 0.45, GL = AMB.map(q => (q * 0.55 + ag) * 4.2);   // Grundlicht heller und weniger rot als früher, sonst versinken Fels und Holz zwischen den Lampen im Schwarz
   for (const l of L.lamps) { const R = l.R || LR; for (let bx = Math.floor((l.x - R) / LB); bx <= Math.floor((l.x + R) / LB); bx++) for (let bz = Math.floor((l.z - R) / LB); bz <= Math.floor((l.z + R) / LB); bz++) { const k = bx * 1000 + bz; if (!E.has(k)) E.set(k, []); E.get(k).push(l); } }
   for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
     if (!walk(i, j)) continue; const c = j * CW + i, x = X0 + (i + 0.5) * GS, z = Z0 + (j + 0.5) * GS, o = c * HOCH * 6; da[c] = 1; for (let k = 0; k < HOCH; k++) for (let q = 0; q < 3; q++) F[o + k * 6 + q] = GL[q];
     for (const l of E.get(Math.floor(x / LB) * 1000 + Math.floor(z / LB)) || []) {
       const dx = x - l.x, dz = z - l.z, dh = Math.hypot(dx, dz), R = l.R || LR; if (dh > R) continue;
       if (dh > 1.2) { const m = Math.ceil(dh / 0.45); let zu = false; for (let q = 1; q < m - 1; q++) if (!L.walkAt(l.x + dx * q / m, l.z + dz * q / m)) { zu = true; break; } if (zu) continue; }
-      const kalt = l.c[2] > l.c[0] * 1.05, s = l.k * (kalt ? 2.1 : l.crystal ? 1.4 : 1.15) * (l.hidden ? 1 : VC.lk), w = l.soft || VC.soft, mix = kalt ? 0 : l.c[0] > l.c[1] ? 0.54 : 0.24, hell = (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) * mix, C = l.c.map(q => q * (1 - mix) + hell);   // etwas entsättigt, sonst wird alles Holz orange
+      const kalt = l.c[2] > l.c[0] * 1.05, s = l.k * (kalt ? 2.3 : l.crystal ? 1.6 : 1.7) * (l.hidden ? 1 : VC.lk), w = l.soft || VC.soft, mix = kalt ? 0 : l.c[0] > l.c[1] ? 0.54 : 0.24, hell = (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) * mix, C = l.c.map(q => q * (1 - mix) + hell);   // etwas entsättigt, sonst wird alles Holz orange
       for (let k = 0; k < HOCH; k++) { const dy = Y[k] - l.y, d = Math.hypot(dh, dy); if (d > R) continue; const e = s / (1 + d * d / w) * (1 - d / R) ** 2, h = e * (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) / Math.max(0.5, d), p = o + k * 6; F[p] += C[0] * e; F[p + 1] += C[1] * e; F[p + 2] += C[2] * e; F[p + 3] -= dx * h; F[p + 4] -= dy * h; F[p + 5] -= dz * h; }
     }
   }
@@ -97,7 +99,7 @@ export function sichtfeld(L, reich) {
   };
   return (cx, cy, cz, B, b) => {
     if (Math.abs(cx - ax) > 0.12 || Math.abs(cz - az) > 0.12) neu(cx, cz); if (frei) return false;
-    const i0 = Math.max(0, Math.floor((B[b] - X0) / GS - 0.4)), i1 = Math.min(CW - 1, Math.floor((B[b + 3] - X0) / GS + 0.4)), j0 = Math.max(0, Math.floor((B[b + 2] - Z0) / GS - 0.4)), j1 = Math.min(CH - 1, Math.floor((B[b + 5] - Z0) / GS + 0.4));
+    const i0 = Math.max(0, Math.floor((B[b] - X0) / GS - 1.1)), i1 = Math.min(CW - 1, Math.floor((B[b + 3] - X0) / GS + 1.1)), j0 = Math.max(0, Math.floor((B[b + 2] - Z0) / GS - 1.1)), j1 = Math.min(CH - 1, Math.floor((B[b + 5] - Z0) / GS + 1.1));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (S[j * CW + i] === m) return false; return true;
   };
 }

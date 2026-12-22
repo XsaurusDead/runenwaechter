@@ -10,16 +10,17 @@ import { ladeWasser } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
-import { creatures, lib, animated, loadAnimated } from './assets.js';
+import { creatures, lib, animated, loadAnimated, figurStufen } from './assets.js';
 // Zusatzmodelle des Frost-Pakets „Nordlicht“ (v2/assets/nordlicht/NZ_*.glb)
 const NZ_FIX = ['Tunnel', 'Ruine', 'See', 'Spalte', 'Gipfel', 'Hof', 'Portalbogen', 'Gleis', 'Lore', 'Holzstapel', 'Geroell'], NZ_ANIM = ['Eissperre', 'Minentor', 'Grubenlampe'];
 import { sfx } from './audio.js';
 import { preloadRunes } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
-import { FROST_FX_IDS, FROST_LOOKS, loadFrost } from './raureif.js';
+import { FROST_FILES, FROST_FX_IDS, FROST_LOOKS, loadFrost } from './raureif.js';
 export const fx = FROST_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout2 } from './layout2.js';
-import { ladeReifkrone, ladeFrosteffekte, ladeBewegt } from './reifkrone.js';
+import { ladeReifkrone, ladeFrosteffekte, ladeBewegt, reifkroneDa } from './reifkrone.js';
+import { gangart } from './gang.js';
 import { buildWorld2 } from './world2.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -436,10 +437,12 @@ export async function load({ loadCreature, loadKit, light }) {
   // Raureif: Bausteine, alle acht Kreaturen und die 17 Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
   // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
-  await Promise.all([kit, ladeWasser(light), loadFrost({ loadCreature, loadKit: lib.RF_Mauer ? async () => {} : loadKit, light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),
-    ...NZ_FIX.map(n => lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`)),
+  await Promise.all([kit, ladeWasser(light), loadFrost({ loadCreature, loadKit: (u) => kit.then(() => reifkroneDa() || lib.RF_Mauer ? null : loadKit(u)), light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),
+    ...NZ_FIX.map(n => kit.then(() => reifkroneDa() || lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`))),
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : bewegt(n)),
     creatures.stag ? null : loadCreature('stag', `assets/morgenhain/stag${light ? '_mobil' : ''}.glb`).catch(() => loadCreature('stag', 'assets/creatures/stag.glb'))]);   // der Hirsch lebt auch hier
+  await figurStufen(`assets/reifkrone/figuren${light ? '_mobil' : ''}_fern.bin`, FROST_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  gangart('frostwolf', { weit: 1.7 }); gangart('frostritter', { weit: 1.6 }); gangart('eisskorpion', { weit: 1.5, sprung: 0 }); gangart('frostriese', { weit: 1.5, sprung: 0 }); gangart('koloss', { weit: 1.45, sprung: 0 });
 }
 
 export function build(scene, Q, seed) {

@@ -10,7 +10,7 @@ import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './asset
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
 import { Zellwerk } from './cells.js';
-import { hatWasser, pfuetzen, lichtAus } from './wasser.js';
+import { hatWasser, pfuetzen } from './wasser.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
@@ -133,18 +133,21 @@ function paintFloor(r, S = 1024) {
 }
 // Aufleger für die Sohle, vier Felder: Pfütze | Ruß / Kalkspur | Kohlestaub
 function paintDecals(r) {
-  const c = canvas(512), g = c.getContext('2d');
+  const c = canvas(1024), g = c.getContext('2d'); g.scale(2, 2);
   const blob = (cx, cy, R, n, fill, sq = 1) => { g.fillStyle = fill; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = r() * R * 0.5, s = R * (0.3 + r() * 0.35); g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * sq, s, s * (0.6 + r() * 0.4) * sq, r() * 3, 0, 7); g.fill(); } };
   // Pfütze: nasser Rand, dunkles Wasser, darin Spiegelungen
   blob(128, 128, 104, 9, 'rgba(10,13,18,0.3)'); blob(128, 128, 84, 9, 'rgba(5,8,13,0.86)');
   g.save(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 9; i++) { const x = 60 + r() * 136, y = 60 + r() * 136, w = 12 + r() * 30; const gr = g.createRadialGradient(x, y, 0, x, y, w); gr.addColorStop(0, `rgba(150,196,214,${0.22 + r() * 0.3})`); gr.addColorStop(1, 'rgba(150,196,214,0)'); g.fillStyle = gr; g.fillRect(x - w, y - w, w * 2, w * 2); }
   g.strokeStyle = 'rgba(190,225,240,0.5)'; g.lineWidth = 1.4; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(90 + r() * 76, 90 + r() * 76, 8 + r() * 22, 3 + r() * 8, r() * 3, r() * 3, r() * 3 + 2); g.stroke(); } g.restore();
   // Ruß
-  { const gr = g.createRadialGradient(384, 128, 4, 384, 128, 112); gr.addColorStop(0, 'rgba(4,4,6,0.78)'); gr.addColorStop(0.5, 'rgba(4,4,6,0.4)'); gr.addColorStop(1, 'rgba(4,4,6,0)'); g.fillStyle = gr; g.fillRect(266, 10, 236, 236); }
+  // Ein geschlossener dunkler Kreis sieht aus wie ein Loch: Ruß und Kohlestaub liegen deshalb in vielen dünnen, unruhigen Wolken mit einzelnen Körnern
+  const wolke = (cx, cy, R, n, a, farbe) => { for (let i = 0; i < n; i++) { const w = r() * 6.283, d = Math.sqrt(r()) * R * 0.72, x = cx + Math.cos(w) * d, y = cy + Math.sin(w) * d, s = Math.min(R - d, R * (0.10 + r() * 0.24)), gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, `rgba(${farbe},${a * (0.5 + r())})`); gr.addColorStop(1, `rgba(${farbe},0)`); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); } };
+  const korn = (cx, cy, R, n) => { for (let i = 0; i < n; i++) { const w = r() * 6.283, d = Math.sqrt(r()) * R, x = cx + Math.cos(w) * d, y = cy + Math.sin(w) * d, s = 0.5 + r() * r() * 2.6; g.fillStyle = `rgba(18,17,20,${0.35 + r() * 0.4})`; g.beginPath(); for (let k = 0; k < 5; k++) { const q = k * 1.257 + r() * 0.7, l = s * (0.6 + r() * 0.6); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); } g.fill(); g.fillStyle = `rgba(120,118,126,${r() * 0.4})`; g.fillRect(x - s * 0.4, y - s * 0.6, s * 0.7, s * 0.35); } };
+  wolke(384, 128, 112, 46, 0.075, '12,10,12'); korn(384, 128, 96, 120);
   // Kalkspur: heller, streifiger Belag quer über die Sohle (hier schlägt der Dampf auf)
   for (let i = 0; i < 46; i++) { const y = 296 + r() * 176, x0 = 30 + r() * 40, x1 = 226 - r() * 40, a = 0.05 + r() * 0.12; const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(196,208,206,0)'); gr.addColorStop(0.3, `rgba(196,208,206,${a})`); gr.addColorStop(0.8, `rgba(196,208,206,${a})`); gr.addColorStop(1, 'rgba(196,208,206,0)'); g.fillStyle = gr; g.fillRect(x0, y, x1 - x0, 2 + r() * 9); }
   // Kohlestaub
-  blob(384, 384, 100, 26, 'rgba(6,6,9,0.2)'); for (let i = 0; i < 160; i++) { const a = r() * 6.283, d = r() * 96; g.fillStyle = 'rgba(5,5,8,0.7)'; g.fillRect(384 + Math.cos(a) * d, 384 + Math.sin(a) * d, 1.5 + r() * 4, 1.5 + r() * 3); }
+  wolke(384, 384, 114, 60, 0.11, '10,10,13'); korn(384, 384, 104, 420);
   return c;
 }
 function paintWeb() {
@@ -623,7 +626,7 @@ export function buildWorld3(L, scene, Q = 1) {
 
   // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
   group.add(new THREE.HemisphereLight(VC.hemi[0], VC.hemi[1], VC.hemi[2]));
-  const wasserlachen = pfuetzen(group, lachen, { licht: lichtAus(group), lichter: L.lamps.filter(l => !l.deep).map(l => ({ x: l.x, y: l.y, z: l.z, k: l.k * (l.hidden ? 0.5 : 0.8), c: new THREE.Color(...l.c).getHex() })), farben: { tief: [0.03, 0.05, 0.07], flach: [0.12, 0.16, 0.18], grund: [0.42, 0.42, 0.45], klar: 1 }, himmel: [VC.fog, VC.bg] });
+  const wasserlachen = pfuetzen(group, lachen.filter(l => !(L.moebel || []).some(q => Math.hypot(q[0] - l.x, q[1] - l.z) < l.r + 1.0)), { licht: { hemi: new THREE.HemisphereLight(0xffe6cc, 0x8a7a6a, 0.95) }, lichter: L.lamps.filter(l => !l.deep).map(l => ({ x: l.x, y: l.y, z: l.z, k: l.k * (l.hidden ? 0.7 : 1.5), c: new THREE.Color(...l.c).getHex() })), farben: { tief: [0.03, 0.05, 0.07], flach: [0.12, 0.16, 0.18], grund: [0.42, 0.42, 0.45], klar: 1 }, himmel: [VC.fog, VC.bg].map(c => new THREE.Color(c).lerp(new THREE.Color(0x9a8c7e), 0.55).getHex()) });   // im Wasser steht der beleuchtete Fels, nicht der schwarze Nebel
   const myLamp = new THREE.PointLight(VC.lamp, LAMP, 13, 1.25); group.add(myLamp);
   // Glutschacht: in jeder Schlucht brodelt tief unten Lava
   let lavaMat = null;

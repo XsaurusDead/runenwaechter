@@ -4,9 +4,10 @@ import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout3, PIT_EDGE } from './layout3.js';
 import { buildWorld3, loadErzLive } from './world3.js';
-import { loadFauna, addFauna } from './fauna.js';
-import { lib } from './assets.js';
-import { ladeErzherz } from './erzherz.js';
+import { FAUNA, loadFauna, addFauna } from './fauna.js';
+import { lib, creatures, figurStufen } from './assets.js';
+import { gangart } from './gang.js';
+import { ladeErzherz, figurenlicht } from './erzherz.js';
 import { ladeErzkampf, KAMPF, EREIGNISSE, erzsicht } from './erzkampf.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -299,6 +300,9 @@ export async function load({ loadKit, loadCreature, light }) {
   const hd = (k, f) => loadCreature(k, `assets/erzherz/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Erzherz-Fassung, sonst die bisherige
   const ganz = await ladeErzherz(loadKit, light);   // vollständig? Dann braucht die Mine die alten Bausätze nicht mehr
   await Promise.all([ladeWasser(light), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
+  await figurStufen(`assets/erzherz/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, ...Object.fromEntries(FAUNA[3].map(id => [id, id])) }, light ? 14 : 20).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  for (const k of [...Object.keys(FILES), ...FAUNA[3]]) if (creatures[k]) creatures[k].stoff = figurenlicht;
+  gangart('kumpel', { weit: 1.6 }); gangart('skorpion', { weit: 1.5, sprung: 0 }); gangart('waechter', { weit: 1.5, sprung: 0 });
 }
 
 export function build(scene, Q, seed) {
@@ -306,6 +310,7 @@ export function build(scene, Q, seed) {
   layout.script = script3;
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Geh durch den rot glühenden Durchgang in der Wächterhalle' : 'Ziel: Folge den Gleisen durch den Irrgarten zum Grubenwächter';
   const world = buildWorld3(layout, scene, Q);
+  const weg = world.dispose; world.dispose = () => { erzsicht(null); weg.call(world); };   // der letzte Blick hielte sonst die ganze Grube im Speicher
   addFauna(3, layout, world);   // Grubenmäuse, Kupferratten, Geodenschnecken, Laternenasseln
   return { layout, world };
 }
