@@ -1,0 +1,27 @@
+// Schreibt die Fassung des Spiels in v2/index.html (vor jedem Veröffentlichen laufen lassen):
+//   node tools/fassung.mjs          (--pruefen: nur nachsehen, ob sie stimmt)
+// GitHub Pages lässt Browser jede Datei zehn Minuten zwischenspeichern. Ohne Prüfsumme an der Adresse bekommt, wer kurz nach einem Update neu
+// lädt, alte und neue Skripte gemischt. Die Import-Karte hängt jedem Skript seine Prüfsumme an; modulepreload holt alle gleichzeitig.
+import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
+const wurzel = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), v2 = path.join(wurzel, 'v2'), seite = path.join(v2, 'index.html');
+const summe = (b) => createHash('sha256').update(b).digest('hex').slice(0, 10), DREI = 'https://cdn.jsdelivr.net/npm/three@0.180.0/';
+
+// Alle Skripte, die main.js direkt oder über andere lädt
+const skripte = new Map(), addons = new Set();
+(function lies(datei) {
+  if (skripte.has(datei)) return; const t = fs.readFileSync(datei, 'utf8'); skripte.set(datei, summe(t));
+  for (const m of t.matchAll(/(?:^|[\s;}])(?:import|export)\s*(?:[\w*{][^'"`;]*?\sfrom\s*)?['"]([^'"]+)['"]/g)) { if (m[1].startsWith('three/addons/')) addons.add(m[1].slice(13)); else if (m[1].startsWith('.')) lies(path.resolve(path.dirname(datei), m[1])); }
+})(path.join(v2, 'js', 'main.js'));
+const web = (d) => { const r = path.relative(v2, d).split(path.sep).join('/'); return r.startsWith('.') ? r : './' + r; };
+const liste = [...skripte].map(([d, s]) => [web(d), s]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+// Modelle, Klänge und Bilder zählen mit Name und Größe
+const dateien = []; (function geh(d) { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const p = path.join(d, e.name); if (e.isDirectory()) geh(p); else dateien.push(web(p) + ':' + fs.statSync(p).size); } })(path.join(v2, 'assets'));
+
+let html = fs.readFileSync(seite, 'utf8'); const [A, E] = ['<!-- fassung:anfang (tools/fassung.mjs) -->', '<!-- fassung:ende -->'], a = html.indexOf(A), e = html.indexOf(E); if (a < 0 || e < a) throw new Error('Marken in index.html fehlen');
+const rumpf = (html.slice(0, a) + html.slice(e)).replace(/js\/main\.js\?v=\w+/, 'js/main.js'), fassung = summe(JSON.stringify([liste, dateien, rumpf]));
+const karte = { imports: { three: DREI + 'build/three.module.min.js', 'three/addons/': DREI + 'examples/jsm/', ...Object.fromEntries(liste.map(([n, s]) => [n, `${n}?v=${s}`])) } };
+const vor = [DREI + 'build/three.module.min.js', DREI + 'build/three.core.min.js', ...[...addons].sort().map(x => DREI + 'examples/jsm/' + x), ...liste.map(([n, s]) => `${n}?v=${s}`)];
+const block = `${A}\n<meta name="fassung" content="${fassung}">\n<script type="importmap">${JSON.stringify(karte)}</script>\n${vor.map(u => `<link rel="modulepreload" href="${u}"${u.startsWith('http') ? ' crossorigin' : ''}>`).join('\n')}\n`;
+const neu = (html.slice(0, a) + block + html.slice(e)).replace(/src="js\/main\.js(\?v=\w+)?"/, `src="js/main.js?v=${skripte.get(path.join(v2, 'js', 'main.js'))}"`);
+if (process.argv.includes('--pruefen')) { console.log(neu === html ? 'Fassung stimmt: ' + fassung : 'Fassung veraltet: node tools/fassung.mjs laufen lassen'); process.exit(neu === html ? 0 : 1); }
+fs.writeFileSync(seite, neu); console.log('Fassung', fassung, '·', liste.length, 'Skripte,', addons.size, 'three-Zusätze,', dateien.length, 'Dateien');

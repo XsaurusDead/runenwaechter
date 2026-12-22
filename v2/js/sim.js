@@ -73,7 +73,7 @@ export class Sim {
   alive() { return this.players().filter(p => p.alive); }
   hidden(p) { return ((this.buffs[p.id] || {}).schleier || 0) > this.time; }
   // Nächster Spieler, den Gegner sehen können (unter dem Nachtschleier ist man unsichtbar)
-  nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.alive()) { if (this.hidden(p)) continue; const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
+  nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.io.players()) { if (!p.inGame || !p.alive || this.hidden(p)) continue; const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
   // Zauberrolle aus dem freigeschalteten Vorrat würfeln (oder null, wenn nichts freigeschaltet ist)
   rollScroll(minQ = 0) {
     if (!this.pool.length) return null;
@@ -486,7 +486,7 @@ export class Sim {
     if (Math.abs(e.kx) + Math.abs(e.kz) > 0.05) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.max(0, 1 - dt * 4); e.kx *= k; e.kz *= k; }
     if (!e.fly) {
       for (const o of this.enemies) { const ox = e.x - o.x, oz = e.z - o.z, min = e.def.radius + o.def.radius + 0.1; if (ox > min || ox < -min || oz > min || oz < -min || o === e || o.st === 5 || o.fly) continue; const od = Math.sqrt(ox * ox + oz * oz); if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
-      for (const p of this.alive()) { const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
+      for (const p of this.io.players()) { if (!p.inGame || !p.alive) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
       if (e.x !== e.qx || e.z !== e.qz || rest) { POS.x = e.x; POS.z = e.z; e.bumped = this.col.resolve(POS, e.def.radius); e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
     } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     if (e.x !== e.hx || e.z !== e.hz || rest) { e.hx = e.x; e.hz = e.z; e.hy = this.H(e.x, e.z); }

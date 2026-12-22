@@ -959,3 +959,19 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
   sie über `werte(attribut)` (einfaches Fließkommafeld, je Baustein einmal entpackt), nicht mit `getX`.
 - **Punktlichter:** `threefix.js` ergänzt den Shader um eine Abfrage: Lichter, die aus oder weiter weg als ihre Reichweite sind, werden je
   Bildpunkt übersprungen. Neue Punktlichter brauchen darum eine Reichweite (`distance` > 0).
+
+## Technik: Veröffentlichen und Fassungen
+
+**Vor jedem Commit, der Skripte, Modelle oder `index.html` ändert: `node tools/fassung.mjs`** (nachsehen: `--pruefen`).
+
+- GitHub Pages lässt Browser jede Datei zehn Minuten zwischenspeichern. Das Werkzeug hängt über die Import-Karte in `v2/index.html` jedem
+  Skript seine Prüfsumme an (`main.js?v=…`), damit nach einem Update nie alte und neue Skripte gemischt laufen, und lädt alle parallel vor.
+- Beim Öffnen fragt die Seite die Fassung auf dem Server ab. Ist sie neuer als die geladene, lädt sie einmal neu, solange noch niemand spielt.
+- Im Mehrspieler vergleichen Host und Mitspieler ihre Fassung und bekommen bei einem Unterschied einen Hinweis: Jeder baut die Karte selbst
+  aus dem Seed, verschiedene Fassungen ergeben verschiedene Karten.
+- `mathe.js` ersetzt `Math.hypot` durch die einfache Wurzel: schneller und in jedem Browser gleich.
+- **Zeichenaufrufe:** `StaticBatch` legt schlichte Stoffe zusammen, die sich nur in der Farbe unterscheiden. Stoffe, die die Welt später
+  verändert, brauchen darum ein `userData` (oder eigenen Shader) und bleiben dann für sich. `buendeln(gruppe)` fasst die Teile einer als
+  Ganzes bewegten Gruppe zusammen, `spawnAnimated()` macht das bis zum ersten Clip von selbst.
+- **Grafikspeicher:** `grafikFrei()` nimmt beim Weltwechsel Bausteine, Figuren und Effekte anderer Ebenen von der Grafikkarte. Jede Ebene mit
+  eigenen Gegnereffekten nennt sie in `export const fx`.

@@ -1,5 +1,6 @@
 import { texture as uiTexture } from '../../sternensiegel/combat.js';
 // Runenwächter 2 – Hauptmodul: Start, Spielzustand, Werte, Tränke, Anzeigen, Ereignisse.
+import './mathe.js';
 import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
 import { sichten } from './cells.js';
@@ -107,6 +108,7 @@ const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES);
 // ================================================================ Profil und Spielzustand
 const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
 const me = { id: 'p0', slot: 0, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1 };
+const ALLEIN = [me];   // Spielerliste ohne Mitspieler (nur lesen)
 const G = {
   scene, rig, fx, texts, beams, layout: hubLayout, world: hub, camera,
   state: 'menu', paused: false, char: CHARACTERS[0], slots: [null, null, null, null], cds: {}, sim: null, view: null, key: false, coins: 0, listOpen: false, diff: DIFFS[0], level: LEVELS[0],
@@ -120,7 +122,7 @@ function merke(ev) { if (ev.t !== 'obj' && ev.t !== 'boss') return; const k = ev
 const io = {
   emit: (ev) => { handleEvent(ev); if (MP.role !== 'host') return; merke(ev); for (const r of MP.remotes.values()) if (r.inGame) net.sendTo(r.peer, { t: 'ev', e: ev }); },
   sendTo: (pid, ev) => { if (pid === me.id) handleEvent(ev); else if (MP.role === 'host') { for (const r of MP.remotes.values()) if (r.id === pid) net.sendTo(r.peer, { t: 'ev', e: ev }); } },
-  players: () => MP.role === 'host' ? [me, ...MP.remotes.values()] : [me],
+  players: () => MP.role === 'host' ? [me, ...MP.remotes.values()] : ALLEIN,
 };
 // Beim Mitspieler steht statt der Simulation ein Stellvertreter: Er schickt Zauber an den Host und reicht dessen Schnappschüsse weiter.
 class RemoteSim {
@@ -477,7 +479,7 @@ function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPo
 function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0);
   return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name });
-function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
+function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyDir = new LobbyDir();
 // Fenster „Mehrspieler“: Knöpfe und Kurzstatus auf der Startseite passend zum Zustand
 function mpUi() { const on = online(); $('mphostpub').disabled = $('mphost').disabled = $('mpjoin').disabled = on; $('mpleave').hidden = !on; $('mpgo').hidden = !on;
@@ -534,7 +536,7 @@ net.on('connect', (peer, meta) => {
   const belegt = (s) => [...MP.remotes.values()].some(r => r.slot === s); let slot = alt && !belegt(alt.slot) ? alt.slot : 1; while (belegt(slot)) slot++;
   const wieder = cid && MP.known.has(cid); if (cid) MP.known.add(cid);
   MP.remotes.set(peer, { peer, slot, cid, lastRx: performance.now(), id: 'p' + slot, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1, pose: null });
-  net.sendTo(peer, { t: 'welcome', slot }); net.sendTo(peer, { t: 'roster', r: MP.roster }); lobbyStatus();
+  net.sendTo(peer, { t: 'welcome', slot, f: window.FASSUNG }); net.sendTo(peer, { t: 'roster', r: MP.roster }); lobbyStatus();
   if (G.state !== 'menu') announce([{ t: wieder ? 'Ein Mitspieler ist wieder da' : 'Ein Mitspieler ist beigetreten', c: '#9aff9a' }], 2.5);
 });
 // Sprachchat: der Host verteilt, wer unter welcher Kennung erreichbar ist; danach rufen sich alle gegenseitig an
@@ -543,6 +545,8 @@ function dropRemote(peer, still) { const r = MP.remotes.get(peer); if (!r) retur
 net.on('disconnect', (peer) => dropRemote(peer));
 net.on('hostlost', hostLost);
 addEventListener('pagehide', () => { if (MP.role === 'host') net.broadcast({ t: 'bye' }); });   // Seite geschlossen: Mitspieler müssen nicht auf ein Wiederverbinden warten
+// Die Karten entstehen bei jedem selbst: Haben zwei Spieler verschiedene Fassungen des Spiels (Seite vor einem Update geöffnet), passen sie nicht zusammen
+function andereFassung(name) { const t = name ? `${name} spielt mit einer anderen Fassung` : 'Der Host spielt mit einer anderen Fassung'; lobbyMsg(`${t}. Ladet beide die Seite neu, sonst passen eure Karten nicht zusammen.`, true); if (G.state !== 'menu') announce([{ t, c: '#ff9a7a' }, { t: 'Ladet beide die Seite neu', c: '#d8cce8' }], 7); }
 net.on('message', (peer, msg) => {
   if (!msg || typeof msg !== 'object') return;
   if (MP.role === 'host') {
@@ -555,10 +559,10 @@ net.on('message', (peer, msg) => {
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
     else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
-    else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); }
+    else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); if (msg.f !== window.FASSUNG && r.f !== msg.f) andereFassung(MP.roster[r.slot].name); r.f = msg.f; }
   } else if (MP.role === 'client') {
     MP.lastRx = performance.now();
-    if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); }
+    if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); if (msg.f !== window.FASSUNG) andereFassung(); }
     else if (msg.t === 'vp' && msg.p && typeof msg.p === 'object') voiceSync(msg.p, me.slot);
     else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
     else if (msg.t === 'bye') leaveLobby('Der Host hat die Lobby geschlossen.');
