@@ -202,17 +202,18 @@ export function makeLayout4(seed = 9101) {
     for (const sd of [-1, 1]) { inP(p, 'SZ_Schlangenfackel', sd * (p.door / 2 + 1.0), hi - 0.7, 0, 1, 0.3); const [x, z] = W2(sd * (p.door / 2 + 1.0), hi - 0.7); light(x, 2.2, z, 'fire', 0.7, { pyr: p.id }); }   // Schlangenfackeln (Sonnenfeuer) innen am Eingang
     for (const [lx, lz] of [[9 * sc, 4.7 * sc], [9 * sc, -4.7 * sc], [-9 * sc, -4.7 * sc], [-9 * sc, 4.7 * sc], [-4.7 * sc, -9 * sc], [4.7 * sc, -9 * sc]]) { const [x, z] = W2(lx, lz); light(x, 2.0, z, 'torch', 0.8, { wall: 1, pyr: p.id }); }
     if (p.kind === 'relikt') {
-      // Sonnenstein auf dem Altar, ringsum Lotussäulen, Särge, Opfergaben; wer ihn berührt, weckt die Wächter der Gruft
-      const [ax, az] = W2(0, -hi * 0.25); L.relics.push({ id: 'sonne' + L.relics.length, x: ax, z: az, pyr: p.id, r: 5.5 }); inP(p, 'SG_Sonnenstein', 0, -hi * 0.25, 0, 1, 1.35);
+      // Sonnenstein auf dem Altar genau unter der Spitze (dort schießt der Lichtstrahl hinaus), ringsum Lotussäulen, Särge, Opfergaben;
+      // wer ihn berührt, weckt die Wächter der Gruft
+      L.relics.push({ id: 'sonne' + L.relics.length, x: p.x, z: p.z, pyr: p.id, r: 5.5 }); inP(p, 'SG_Sonnenstein', 0, 0, 0, 1, 1.35);
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) inP(p, 'SG_Saeule', sx * hi * 0.6, sz * hi * 0.6, 0, 1, 0.8);
       inP(p, 'SG_Sarkophag', -(hi - 1.1), -hi * 0.55, Math.PI / 2, 1, 0, { seg: [1.3, 0.7] });
       inP(p, 'SG_SarkophagOffen', hi - 1.4, -hi * 0.55, -Math.PI / 2, 1, 0, { seg: [1.5, 0.9] });
       for (const sd of [-1, 1]) inP(p, 'SG_Goldsarg', sd * (hi - 0.7), -hi + 0.6, 0, 1, 0.45);
-      for (const sd of [-1, 1]) inP(p, 'SG_Weihrauch', sd * 1.9, -hi * 0.25 - 1.2, 0, 1, 0.3);
+      for (const sd of [-1, 1]) inP(p, 'SG_Weihrauch', sd * 1.9, -1.2, 0, 1, 0.3);
       inP(p, 'SG_Opfertisch', -2.6, -hi + 0.7, 0, 1, 0, { seg: [0.8, 0.45] }); inP(p, 'SG_Oellampe', 2.6, -hi + 0.5, 0, 1);
       inP(p, 'SG_Mumie', -(hi - 0.7), hi * 0.3, Math.PI / 2, 1, 0, { seg: [1.3, 0.5] }); inP(p, 'SG_Kanopen', hi - 0.5, hi * 0.3, -Math.PI / 2, 1, 0.5);
       onWall(p, 'SG_Wandrelief', 'n', 0, 0.15, 0.75);
-      camp('l4_' + p.id, ...W2(0, hi * 0.4), L.relics.length === 3 ? ['sandgolem'] : ['mumie', 'mumie'], { wake: 18, tight: 1.5 });
+      camp('l4_' + p.id, ...W2(0, hi * 0.52), L.relics.length === 3 ? ['sandgolem'] : ['mumie', 'mumie'], { wake: 18, tight: 1.5 });
     } else if (p.kind === 'schatz') {
       // Schatzkammer: Truhe vor der Rückwand, Gold, Grabbeigaben und Wächterfiguren
       chest('c_' + p.id, ...W2(0, -hi + 1.4), p.rot);
