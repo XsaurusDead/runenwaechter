@@ -73,9 +73,29 @@ function rinde(geo) {
   }
   if (neu) geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
 }
+// Moospolster auf Felsen sind eigene Schalen; nach dem Vereinfachen standen ihre Ränder wie Papier vom Stein ab (bei den großen Torfelsen handbreit).
+// Alle Randecken wandern auf die nächste Steinfläche, einen Hauch darunter: das Polster schließt ab.
+const MOOS = [0.4844, 0.5469];   // Textur-Lage des Moosstreifens
+function moosrand(geo) {
+  const I = geo.index?.array, A = geo.attributes.position; if (!I || !geo.attributes.uv) return; const P = Float32Array.from(werte(A)), U = werte(geo.attributes.uv), n = P.length / 3, moos = (v) => U[v * 2 + 1] > MOOS[0] && U[v * 2 + 1] < MOOS[1];
+  const ort = new Map(), id = new Int32Array(n); for (let v = 0; v < n; v++) { const k = `${Math.round(P[v * 3] * 4000)},${Math.round(P[v * 3 + 1] * 4000)},${Math.round(P[v * 3 + 2] * 4000)}`; let o = ort.get(k); if (o === undefined) ort.set(k, o = ort.size); id[v] = o; }
+  const kante = new Map(), stein = [], polster = [], q = V(), c = V(), b = V(), eck = (d) => new THREE.Triangle(...d.map(v => V().fromArray(P, v * 3)));
+  for (let t = 0; t < I.length; t += 3) { const d = [I[t], I[t + 1], I[t + 2]]; if (!d.every(moos)) { stein.push(eck(d)); continue; } polster.push([eck(d), d.map(v => id[v])]); for (let e = 0; e < 3; e++) { const v = d[e], w = d[(e + 1) % 3], k = id[v] < id[w] ? id[v] * n + id[w] : id[w] * n + id[v]; if (kante.has(k)) kante.get(k).zahl++; else kante.set(k, { zahl: 1, v, w }); } }
+  // Ecken benachbarter Stücke, die beim Vereinfachen auseinandergerutscht sind, wieder zusammenlegen (sonst reißt die Naht auf, sobald der Rand sinkt)
+  const lose = new Map(); for (const { zahl, v, w } of kante.values()) if (zahl === 1) for (const x of [v, w]) lose.set(id[x], x); const L = [...lose], um = new Map(), D = 0.05 ** 2;
+  L.forEach(([k, v], i) => { if (um.has(k)) return; q.fromArray(P, v * 3); for (let j = i + 1; j < L.length; j++) if (!um.has(L[j][0]) && b.fromArray(P, L[j][1] * 3).distanceToSquared(q) < D && !kante.has(k < L[j][0] ? k * n + L[j][0] : L[j][0] * n + k)) um.set(L[j][0], v); });
+  if (um.size) { for (let v = 0; v < n; v++) { const z = um.get(id[v]); if (z === undefined || !moos(v)) continue; P.copyWithin(v * 3, z * 3, z * 3 + 3); id[v] = id[z]; }
+    kante.clear(); polster.length = 0; for (let t = 0; t < I.length; t += 3) { const d = [I[t], I[t + 1], I[t + 2]]; if (!d.every(moos)) continue; polster.push([eck(d), d.map(v => id[v])]); for (let e = 0; e < 3; e++) { const v = d[e], w = d[(e + 1) % 3], k = id[v] < id[w] ? id[v] * n + id[w] : id[w] * n + id[v]; if (id[v] === id[w]) continue; if (kante.has(k)) kante.get(k).zahl++; else kante.set(k, { zahl: 1, v, w }); } } }
+  // Naht zwischen zwei Moosstücken oder echter Rand? An einer Naht liegt neben der Kantenmitte gleich das nächste Stück
+  const rand = new Set(); for (const { zahl, v, w } of kante.values()) { if (zahl > 1) continue; q.fromArray(P, v * 3); b.fromArray(P, w * 3); const nah = Math.min(0.03, q.distanceTo(b) * 0.3) ** 2; q.add(b).multiplyScalar(0.5); if (!polster.some(([T, e]) => !(e.includes(id[v]) && e.includes(id[w])) && T.closestPointToPoint(q, c).distanceToSquared(q) < nah)) { rand.add(id[v]); rand.add(id[w]); } }
+  if (!rand.size || !stein.length) return;
+  const ziel = new Map(); for (let v = 0; v < n; v++) { if (!rand.has(id[v]) || !moos(v)) continue; let z = ziel.get(id[v]); if (!z) { q.fromArray(P, v * 3); let w = Infinity; for (const T of stein) { const d = T.closestPointToPoint(q, c).distanceToSquared(q); if (d < w) { w = d; b.copy(c); } } w = Math.sqrt(w); z = w < 0.3 ? b.clone().addScaledVector(c.subVectors(b, q), w > 0.002 ? 0.008 / w : 0) : q.clone(); ziel.set(id[v], z); } z.toArray(P, v * 3); }
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.computeBoundingBox(); geo.computeBoundingSphere();
+}
 export function tauscheMorgenhain() {
   if (!tauscheHD('MH', (kurz) => lib['RW_' + kurz] ? 'RW_' + kurz : kurz)) return;
   const rinden = new Set(); for (const [n, e] of Object.entries(lib)) if (n.startsWith('MH_') && !e.rinde) { e.rinde = true; for (const p of e.parts) if (p.mat.name === 'MH_Rinde') rinden.add(p.geo); } for (const g of rinden) rinde(g);
+  for (const n of ['Crag', 'Flint', 'Moss', 'Slate', 'Rock_Medium_2', 'Rock_Medium_4', 'Felsbrocken']) { const e = lib['MH_' + n]; if (!e || e.moos) continue; e.moos = true; for (const p of e.parts) if (p.mat.name === 'MH_Atlas') moosrand(p.geo); }
   for (const p of lib.MH_Trank?.parts || []) if (/Inhalt/.test(p.mat.name) && !p.bereit) { p.bereit = true; inhalt(p); }
   // Möbel in Häusern und Türmen: dieselben Stücke wie im Magierschloss
   for (const n of ['BedTwin1', 'NightstandShelf', 'Cabinet', 'Stool', 'TableLarge', 'Chair_1', 'BookStand', 'Barrel', 'CrateWooden', 'Cauldron', 'CageSmall', 'CandleStick', 'ColumnRound', 'ArchGothic', 'Banner_1', 'Banner_2', 'BookStack_1', 'Mug', 'Bottle_1']) if (lib['MO_' + n]) ersetze(n, lib['MO_' + n]);

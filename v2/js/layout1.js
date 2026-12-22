@@ -273,7 +273,7 @@ export function makeLayout1(seed = 1337) {
   }
   { const c = L.camp;
     S('Banner_1', c.x - 2, c.z - 9, 0.5, 1.6, 3.8); S('Banner_2', c.x + 7, c.z - 5, -1.2, 1.6, 3.8); hold('Cauldron', c.x - 1, c.z + 1, 2.2); hold('Stool', c.x + 3, c.z - 3, 2.6); S('WeaponStand', c.x + 6, c.z + 4, -2, 1.2, 0, 0.7); S('Cauldron', c.x - 5, c.z + 3, 0, 1.3, 0, 0.6);
-    S('CrateWooden', c.x + 8.5, c.z - 1, 0.3, 1.2, 0, 0.6); S('Barrel', c.x + 8.2, c.z + 0.6, 0, 1.2, 0, 0.45); S('Skull', c.x - 1.5, c.z + 6, 1, 2); S('Skull', c.x + 3, c.z - 7, 2, 2.4); S('Cart', c.x - 8, c.z - 4, 1, 1, 0, 1.2); S('CageSmall', c.x - 6.5, c.z + 7, 0.6, 1.5, 0, 0.7); S('ChainCoil', c.x + 5, c.z + 7.5, 0, 1.5); S('Pot3Broken', c.x + 1, c.z + 8.5, 1, 1.2);
+    S('CrateWooden', c.x + 8.5, c.z - 1, 0.3, 1.2, 0, 0.6); S('Barrel', c.x + 8.2, c.z + 0.6, 0, 1.2, 0, 0.45); const ein = [c.x + Math.cos(open) * c.r, c.z + Math.sin(open) * c.r]; S('Skull', c.x - 1.5, c.z + 6, face(c.x - 1.5, c.z + 6, ...ein) + 0.35, 2); S('Skull', c.x + 3, c.z - 7, face(c.x + 3, c.z - 7, ...ein) - 0.3, 2.4); S('Cart', c.x - 8, c.z - 4, 1, 1, 0, 1.2); S('CageSmall', c.x - 6.5, c.z + 7, 0.6, 1.5, 0, 0.7); S('ChainCoil', c.x + 5, c.z + 7.5, 0, 1.5); S('Pot3Broken', c.x + 1, c.z + 8.5, 1, 1.2);
     for (const [dx, dz] of [[-2, -9], [7, -5]]) { L.statics.push({ n: '_pole', x: c.x + dx, z: c.z + dz, rot: 0, s: 1, dy: 0 }); L.col.addCircle(c.x + dx, c.z + dz, 0.2, 'prop'); }
     L.fire = { x: c.x - 1, z: c.z + 1 }; L.col.addCircle(L.fire.x, L.fire.z, 0.9, 'fire');
     L.bossChest = { id: 'c_boss', x: c.x + 3, z: c.z - 3, rot: face(c.x + 3, c.z - 3, c.x, c.z) }; L.col.addCircle(L.bossChest.x, L.bossChest.z, 0.45, 'chest'); }
@@ -297,7 +297,7 @@ export function makeLayout1(seed = 1337) {
   // Turmruine neben dem Tor (drei Stockwerke Bruchstein mit Dach, weithin sichtbar)
   { const sh = towerShell(3, true); L.towerPieces = sh.pieces; L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });
     for (const [ax, az, bx, bz] of sh.segs) { const [x0, z0] = L.tower.toW(ax, az), [x1, z1] = L.tower.toW(bx, bz); L.col.addSeg(x0, z0, x1, z1, 0.25, 'wall'); }
-    SL(L.tower, 'Bricks', 2.8, 3, 1, 1.2); SL(L.tower, 'Pot1Broken', -0.6, 0.4, 2, 1); SL(L.tower, 'Skull', 0.5, -0.8, 1, 1.6); }
+    SL(L.tower, 'Bricks', 2.8, 3, 1, 1.2); SL(L.tower, 'Pot1Broken', -0.6, 0.4, 2, 1); SL(L.tower, 'Skull', 0.5, -0.8, -0.35, 1.6); }
   // Wachtürme: begehbar, unten Lager, oben über die Leiter eine Truhe. Lokal: Tür vorn (+z) rechts, Leiter hinten links.
   for (const T of L.towers) {
     const sh = towerShell(2, true); T.pieces = sh.pieces; T.pieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 6.24, z: 0, r: 0, s: 0.92 });
@@ -319,7 +319,7 @@ export function makeLayout1(seed = 1337) {
     const W = (n, lx, lz, rot, s = 1.5, dy = -0.05) => { SL(R, n, lx, lz, rot, s, dy); const c = Math.cos(rot), sn = Math.sin(rot), [x0, z0] = R.toW(lx - c * s, lz + sn * s), [x1, z1] = R.toW(lx + c * s, lz - sn * s); L.col.addSeg(x0, z0, x1, z1, 0.3, 'wall'); };
     W(pick(['Wall', 'WallHole', 'WallBroken']), -1.5, -4.5, 0); W(pick(['WallBroken', 'WallDoubleBroken']), 1.5, -4.5, 0); W(pick(['Wall', 'WallDoubleHole']), -4.5, -1.5, Math.PI / 2); W('WallBroken', 4.5, -1.5, -Math.PI / 2); W(pick(['WallHalf', 'WallBroken']), -4.5, 1.5, Math.PI / 2);
     SL(R, 'WallArchRoundOvergrown', 0, 4.5, 0, 1.5, -0.05); SL(R, 'ColumnRound', -3, 4.5, 0, 1, -0.2, 0.45); SL(R, 'ColumnRoundShort', 3, 4.5, 0, 1, -0.1, 0.45); SL(R, 'Bricks', 2.5, 1.5, r() * 6, 1.3); SL(R, 'Brick', -1, 2.6, r() * 6, 1.5); SL(R, 'Pot3Broken', -3.2, -3.2, 1, 1.2); SL(R, 'Pot2', 3.2, -3.4, 0, 1.2, 0, 0.4);
-    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, 2, 1.8); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -0.9, -3.1, 0, 1.4, 0.02);
+    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, -0.35, 1.8); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -0.9, -3.1, 0, 1.4, 0.02);
     const [cx, cz] = R.toW(0, -3.2); L.chests.push({ id: 'c_' + R.id, x: cx, z: cz, rot: R.rot }); L.col.addCircle(cx, cz, 0.45, 'chest');
   }
   // Schrein der Waldgeister: Prüfung in zwei Wellen, danach öffnet sich die Schreintruhe
