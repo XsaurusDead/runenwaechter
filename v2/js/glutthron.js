@@ -7,34 +7,38 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { lib, FOLIAGE, FROST, StaticBatch, disposeGroup } from './assets.js';
 import { kitHD, ladeHD, tauscheHD, fuerEbene, bild, lage } from './hd.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { LAVA_Y, PLAT_R, WALL_R } from './layout5.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get leicht() { return kitHD('GT').leicht; } };
+export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
 const U = { t: RFT, heat: { value: 1 }, licht: { value: null }, richt: { value: null }, feld: { value: null }, fels: { value: null } };
 // Umschaltgrenzen in Metern: Kleinteile und Ränder, große Bauten, Hallenwand
-const GRENZEN = () => GT.leicht ? { fest: [7, 20], gross: [14, 38], wand: [10, 45] } : { fest: [10, 27], gross: [22, 56], wand: [14, 60] };
+const GRENZEN = () => GT.leicht ? { fest: [5.5, 17], gross: [13, 34], wand: [10, 45] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
 
 export async function ladeGlutthron(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'glutthron', 'GT', leicht) || GT.feld) return;
   await Promise.all([['boden', 'Boden'], ['fels', 'Fels'], ['feld', 'Lavafeld'], leicht ? null : ['relief', 'Boden_Relief'], leicht ? ['relief', 'Boden_Relief'] : null].filter(Boolean).map(([k, n]) => bild(`assets/glutthron/GT_${n}.jpg`).then(t => { if (t && (k === 'boden' || k === 'fels')) t.colorSpace = THREE.SRGBColorSpace; GT[k] = t; })));
   U.feld.value = GT.feld; U.fels.value = GT.fels;
 }
+// Stoffe, die ein Baustein nur in der Ferne (oder nah nur als bewegtes Teil) hat: hd.js ordnet die Fernfassungen je Stoff zu und ließe sie sonst weg.
+// Ein Dreieck ohne Fläche hält ihnen nah den Platz frei. Einmal, bevor tauscheHD die Stufen zuordnet
+const leer = (geo) => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, new THREE.BufferAttribute(new a.array.constructor(a.itemSize * 3), a.itemSize, a.normalized)); g.setIndex([0, 1, 2]); g.userData.shared = true; return g; };
+function ergaenze() {
+  if (GT.ergaenzt || !kitHD('GT').geladen) return; GT.ergaenzt = true;
+  for (const n of Object.keys(lib)) {
+    if (!n.startsWith('GT_') || /_(mittel|fern)$/.test(n)) continue; const e = lib[n], da = new Set(e.parts.map(p => p.mat));
+    for (const x of ['_mittel', '_fern']) for (const p of lib[n + x]?.parts || []) if (!da.has(p.mat)) { da.add(p.mat); e.parts.push({ ...p, geo: leer(p.geo) }); }
+  }
+}
 // Truhe und Beute gelten nur in dieser Ebene
 export function tauscheGlutthron() {
+  ergaenze();
   if (!tauscheHD('GT', (kurz) => /^(Truhe_Korpus|Truhe_Deckel|Trank|Trank_Korken|Zauberrolle|KeyGold|Muenze)$/.test(kurz) ? kurz : null)) return;
   const M = new Set(); for (const n in lib) if (n.startsWith('GT_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); }
   for (const m of M) stoff(m);
-  if (GT.ergaenzt) return; GT.ergaenzt = true;   // Stoffe, die ein Baustein nur in der Ferne (oder nah nur als bewegtes Teil) hat: hd.js ordnet je Stoff zu und ließe sie weg. Ein Netz ohne Fläche hält ihnen nah den Platz frei
-  for (const n in lib) {
-    const e = lib[n], mittel = lib[n + '_mittel'], fern = lib[n + '_fern']; if (!n.startsWith('GT_') || /_(mittel|fern)$/.test(n) || !(mittel || fern)) continue;
-    const da = new Set(e.parts.map(p => p.mat)), netz = (x, mat) => { const l = (x?.parts || []).filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true; return g; };
-    for (const p of [...(mittel?.parts || []), ...(fern?.parts || [])]) { if (da.has(p.mat)) continue; da.add(p.mat); const geo = p.geo.clone(); geo.setIndex([0, 0, 0]); geo.userData = { shared: true }; const f = netz(fern || mittel, p.mat); e.parts.push({ ...p, geo, stufen: [mittel ? netz(mittel, p.mat) : null, f] }); }
-  }
 }
 fuerEbene(5, tauscheGlutthron);
 
@@ -52,9 +56,11 @@ function lichtkarte(quellen) {
 }
 const KOPF = `varying vec3 vGW; uniform sampler2D uLicht, uRicht, uFeld, uFels; uniform float uGt, uHeiss;
   vec3 gtLicht(vec3 w, vec3 n){ vec2 kq = vec2((w.x - ${KX}.0) / ${KW}.0, (w.z - ${KZ}.0) / ${KH}.0); vec4 L = texture2D(uLicht, kq); vec2 R = (texture2D(uRicht, kq).xy * 2.0 - 1.0) * 9.0; vec3 c = L.rgb * L.rgb * 2.0; float hy = L.a * 36.0 - 4.0;
-    float fl = 0.93 + 0.05 * sin(uGt * 9.0 + w.x * 0.7) + 0.04 * sin(uGt * 23.0 + w.z), nd = dot(n, normalize(vec3(R.x, clamp(hy - w.y, -3.0, 3.0) + 0.35, R.y) + n * 0.4)); c *= exp(-abs(w.y - hy) * 0.22) * fl * (0.16 + 1.25 * max(nd, 0.0) + 0.10 * (1.0 + nd));
+    float fl = 0.93 + 0.05 * sin(uGt * 9.0 + w.x * 0.7) + 0.04 * sin(uGt * 23.0 + w.z), nd = dot(n, normalize(vec3(R.x, clamp(hy - w.y, -3.0, 3.0) + 0.35, R.y) + n * 0.4)); c *= exp(-abs(w.y - hy) * mix(0.22, 0.085, smoothstep(80.0, 70.0, w.z))) * fl * (0.16 + 1.25 * max(nd, 0.0) + 0.10 * (1.0 + nd));
     float tief = exp(-max(w.y + 2.6, 0.0) * 0.21) * smoothstep(82.0, 70.0, w.z); float g = (max(-n.y, 0.0) * 1.15 + (1.0 - abs(n.y)) * (0.34 + 0.24 * sin(atan(n.x, n.z) * 2.0 + 0.6)) + 0.04) * tief;
-    return c * 1.9 + vec3(1.0, 0.27, 0.05) * g * (1.9 + 0.25 * sin(uGt * 0.9 + w.x * 0.11 + w.z * 0.07)) * (0.55 + 0.45 * uHeiss); }
+    float halle = smoothstep(82.0, 68.0, w.z), hoch = clamp((w.y + 3.0) / 50.0, 0.0, 1.0);
+    vec3 fuell = mix(mix(vec3(0.62, 0.40, 0.34), vec3(1.70, 0.86, 0.48), halle) * mix(1.0, 0.50, hoch), mix(vec3(0.50, 0.46, 0.60), vec3(0.74, 0.66, 0.80), halle) * mix(1.0, 0.72, hoch), 0.5 + 0.5 * n.y);
+    return fuell + c * 1.9 + vec3(1.0, 0.27, 0.05) * g * (1.9 + 0.25 * sin(uGt * 0.9 + w.x * 0.11 + w.z * 0.07)) * (0.55 + 0.45 * uHeiss); }
   vec3 gtUmgebung(vec3 r){ float n = 0.5 + 0.28 * sin(r.x * 2.3 + uGt * 0.31) * cos(r.z * 1.9 - uGt * 0.23) + 0.14 * sin(r.x * 4.1 - r.z * 3.3 + uGt * 0.47); vec3 lava = mix(vec3(1.30, 0.44, 0.10), vec3(0.36, 0.06, 0.018), n); vec3 oben = vec3(0.085, 0.036, 0.034) + vec3(0.10, 0.03, 0.015) * (0.5 + 0.4 * sin(r.x * 3.1 + 1.0) * sin(r.z * 2.7));
     return mix(lava, oben, smoothstep(-0.30, 0.16, r.y)) + vec3(1.5, 0.55, 0.14) * pow(max(0.0, 1.0 - abs(r.y - 0.05) * 1.7), 14.0); }`;
 const ATLAS = `#ifdef USE_MAP
@@ -98,7 +104,7 @@ export function stoff(m, art = null) {
 function felsstoff(farbe, mass = 0.11) {
   const m = stoff(new THREE.MeshLambertMaterial({ color: farbe, side: THREE.DoubleSide }), 'fels'), vor = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { vor.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
-    { vec3 a = abs(normalize(cross(dFdx(vGW), dFdy(vGW)))); vec2 q = a.x > a.y && a.x > a.z ? vGW.zy : a.y > a.z ? vGW.xz : vGW.xy; diffuseColor.rgb *= texture2D(uFels, q * ${mass.toFixed(3)}).rgb * (0.55 + 0.9 * texture2D(uFels, q * ${(mass * 0.23).toFixed(3)} + 0.3).g / 0.25); }`); };
+    { vec3 a = abs(normalize(cross(dFdx(vGW), dFdy(vGW)))); vec2 q = a.x > a.y && a.x > a.z ? vGW.zy : a.y > a.z ? vGW.xz : vGW.xy; vec3 fels = texture2D(uFels, q * ${mass.toFixed(3)}).rgb; fels = mix(max(fels, vec3(0.034, 0.030, 0.031)), texture2D(uFels, q * ${(mass * 2.7).toFixed(3)} + 0.41).rgb, 0.28); diffuseColor.rgb *= fels * (0.55 + 0.9 * texture2D(uFels, q * ${(mass * 0.23).toFixed(3)} + 0.3).g / 0.25); }`); };
   m.customProgramCacheKey = () => 'gtwelt' + mass; return m;
 }
 
@@ -112,7 +118,7 @@ const seeStoff = (fog, fein) => new THREE.ShaderMaterial({
       vec2 rot = vec2(-p.y, p.x) / (length(p) + 14.0), fl = rot * 0.8 + vec2(sin(p.y * 0.07 + 1.0), cos(p.x * 0.06)) * 0.55; float g1 = fract(t * 0.045), g2 = fract(t * 0.045 + 0.5), w = abs(g1 * 2.0 - 1.0);
       float mass = mix(0.062, 0.17, vU); vec2 q1 = p * mass - fl * (g1 - 0.5) * 0.19, q2 = p * mass + vec2(0.37, 0.61) - fl * (g2 - 0.5) * 0.19;
       vec3 A = texture2D(uFeld, q1).rgb, B = texture2D(uFeld, q2).rgb, m = mix(A, B, smoothstep(0.25, 0.75, w)); float gross = texture2D(uFeld, p * 0.013 + vec2(t * 0.0022, t * 0.0016)).g;
-      float h = clamp(smoothstep(0.30, 0.78, gross) * 0.75 + dot(L.rgb, vec3(0.5)) * 0.75 + vU * 0.34 + (heat - 1.0) * 0.5, 0.0, 1.35), br = mix(0.16, 0.92, h), hz = 1.0 - smoothstep(0.0, br, m.r);
+      float h = clamp(smoothstep(0.22, 0.70, gross) * 0.85 + dot(L.rgb, vec3(0.5)) * 0.75 + vU * 0.62 + (heat - 1.0) * 0.5, 0.0, 1.35), br = mix(0.16, 0.92, h), hz = 1.0 - smoothstep(0.0, br, m.r);
       float puls = 0.88 + 0.12 * sin(t * 1.3 + m.g * 14.0); vec3 kruste = vec3(0.060, 0.026, 0.024) * (0.45 + 1.25 * m.b); 
       ${fein ? `vec2 e = vec2(0.006, 0.0); float dx = texture2D(uFeld, q1 + e.xy).b - A.b + (texture2D(uFeld, q1 + e.xy).r - A.r) * 0.8, dy = texture2D(uFeld, q1 + e.yx).b - A.b + (texture2D(uFeld, q1 + e.yx).r - A.r) * 0.8; vec3 n = normalize(vec3(-dx, 0.55, -dy)); vec3 v = normalize(cameraPosition - vW); kruste *= 0.55 + 1.5 * max(dot(n, normalize(vec3(0.4, 0.8, 0.45))), 0.0); kruste += vec3(0.55, 0.15, 0.04) * pow(max(dot(n, normalize(v + vec3(0.0, 0.35, -0.9))), 0.0), 24.0) * 0.5 + vec3(0.30, 0.06, 0.015) * pow(1.0 - max(v.y, 0.0), 5.0) * 0.35;` : ''}
       kruste += vec3(0.50, 0.045, 0.005) * exp(-max(m.r - br, 0.0) * 5.0) * (0.35 + 0.65 * h); vec3 col = mix(kruste, glutfarbe(hz * 1.12 + (h - 0.4) * 0.30) * puls * 1.18, smoothstep(0.0, 0.16, hz));
@@ -156,8 +162,8 @@ function punkte(n, farbe, groesse, setze, bahn, normal = false) {
 // ================================================================ Aufbau
 export function baueGlutthron(L, scene, Q = 1) {
   FOLIAGE.value = 0; const r = makeRng(L.seed ^ 0x51f3), z_ = makeRng(L.seed ^ 0x6a17), fein = !GT.leicht, reich = Q >= 0.7 || GT.leicht;
-  const group = still(new THREE.Group()); group.name = 'glutthron'; scene.add(group); const fogColor = new THREE.Color(0x2a0c06), y0 = L.ledge.y;
-  const G = GRENZEN(), F = new StaticBatch({ stufen: G.fest, cell: 11 }), A = new StaticBatch({ stufen: G.gross, cell: 26, frei: /^exit$/ }), W = new StaticBatch({ stufen: G.wand, cell: 40 });
+  const group = still(new THREE.Group()); group.name = 'glutthron'; scene.add(group); const fogColor = new THREE.Color(0x4a1b10), y0 = L.ledge.y;
+  const G = GRENZEN(), F = new StaticBatch({ stufen: G.fest, cell: 6 }), A = new StaticBatch({ stufen: G.gross, cell: 20, frei: /^exit$/ }), W = new StaticBatch({ stufen: G.wand, cell: 40 });
   const vermisst = new Set();
   function setze(B, key, x, y, z, yaw = 0, s = 1, zelle = '') { if (!lib['GT_' + key]) { if (!vermisst.has(key)) { vermisst.add(key); console.warn('Glutthron: Baustein fehlt', key); } return; } B.add('GT_' + key, lage(x, y, z, yaw, s), zelle); }
   const fest = (...a) => setze(F, ...a), gross = (...a) => setze(A, ...a);
@@ -176,7 +182,7 @@ export function baueGlutthron(L, scene, Q = 1) {
   for (const [x, z] of torches) { const y = L.heightAt(x * 0.8, z); fest('Fackel', x, y, z, Math.atan2(-x, 2)); flamme(x, y + 2.2, z); }
   for (const [x, z, yaw] of gangLights) { fest('Fackel', x, y0, z, yaw, 0.9); flamme(x, y0 + 2.0, z, 7.5, 0.95); }
   for (const p of L.pools) licht.push({ x: p.x, y: 0.2, z: p.z, r: p.r + 4.2, c: [1.0, 0.34, 0.07] });
-  for (const f of falls) { const p = polar(f.a, f.rad - 1); licht.push({ x: p.x, y: LAVA_Y + 5, z: p.z, r: 6 + f.w * 1.6, c: f.w > 4 ? [1.25, 0.42, 0.09] : [0.7, 0.22, 0.05] }); }
+  for (const f of falls) { const p = polar(f.a, f.rad - 1); licht.push({ x: p.x, y: LAVA_Y + 7, z: p.z, r: 11 + f.w * 2.2, c: f.w > 4 ? [2.1, 0.86, 0.26] : [1.0, 0.38, 0.10] }); }
 
   // ---- Hallenwand: Säulenwände, darüber die Kuppel
   {
@@ -206,7 +212,11 @@ export function baueGlutthron(L, scene, Q = 1) {
   // Unterbauten
   const bau = felsstoff(0x8a7e7c, 0.16), koerper = (g) => { const m = new THREE.Mesh(g, bau); m.matrixAutoUpdate = false; group.add(m); };
   koerper(new THREE.CylinderGeometry(PLAT_R - 0.1, PLAT_R - 0.6, -LAVA_Y + 0.4, 48, 1, true).translate(0, LAVA_Y / 2 - 0.25, 0)); for (const c of [L.island, L.ledge]) koerper(new THREE.CylinderGeometry(c.r - 0.1, c.r - 0.5, c.y - LAVA_Y + 0.4, 28, 1, true).translate(c.x, (c.y + LAVA_Y) / 2 - 0.25, c.z));
-  for (const d of L.dams) { const len = d.z1 - d.z0 + 1.2, ym = (d.y0 + d.y1) / 2; koerper(new THREE.BoxGeometry(L.HW * 2 - 0.3, ym - LAVA_Y + 1.2, len).translate(0, (ym + LAVA_Y) / 2 - 0.7, (d.z0 + d.z1) / 2)); }
+  for (const d of L.dams) {   // Unterbau folgt dem Gefälle des Wegs
+    const S = 14, pos = [], idx = [], b = L.HW - 0.15, u = LAVA_Y - 0.5, za = d.z0 - 0.6, zb = d.z1 + 0.6;
+    for (let j = 0; j <= S; j++) { const z = za + (zb - za) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) - 0.09; pos.push(-b, u, z, -b, y, z, b, y, z, b, u, z); if (j) for (let k = 0; k < 3; k++) { const o = (j - 1) * 4 + k; idx.push(o, o + 4, o + 1, o + 1, o + 4, o + 5); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const e = g.toNonIndexed(); e.computeVertexNormals(); koerper(e);
+  }
   // Deckung auf der Plattform, Säuleninseln im See
   for (const c of L.cover) { const g = c.r > 1.3, k = g ? 1.5 : 1.15; fest(g ? 'Deckung1' : 'Deckung2', c.x, 0, c.z, c.seed * 0.01, V(c.r / k, c.h / (g ? 3.7 : 3.4), c.r / k)); }
   for (let i = 0; i < 11; i++) { const a = 0.5 + i * 0.55 + r() * 0.3, d = 36 + r() * 18, x = Math.sin(a) * d, z = Math.cos(a) * d; if ((Math.abs(x) < 9 && z > 20) || (z < -20 && Math.abs(x) < 14) || imFall(x, z, 5)) continue; const s = 0.9 + r() * 0.6; gross('Buendel' + (1 + i % 3), x, LAVA_Y, z, r() * 6, s); if (r() < 0.7) gross('Buendel3', x + 5.5 * s * Math.sin(a * 5), LAVA_Y, z + 5.5 * s * Math.cos(a * 5), r() * 6, 0.8 + r() * 0.4); }
@@ -230,8 +240,8 @@ export function baueGlutthron(L, scene, Q = 1) {
   // ---- Begehbarer Boden
   {
     const pos = [], glut = [], uv = [], idx = []; let n = 0;
-    const heiss = (x, z) => { let k = 0; for (const p of L.pools) k += Math.max(0, 1 - (Math.hypot(x - p.x, z - p.z) - p.r) / 3.4) ** 2; return Math.min(1, k); };
-    const vert = (x, y, z, rand) => { pos.push(x, y, z); uv.push(x / 4.8, z / 4.8); glut.push(Math.min(1, heiss(x, z) + rand * 0.45)); return n++; };
+    const heiss = (x, z) => { let k = 0; for (const p of L.pools) k += Math.max(0, 1 - (Math.hypot(x - p.x, z - p.z) - p.r) / 2.0) ** 2 * 0.8; return Math.min(1, k); };
+    const vert = (x, y, z, rand) => { pos.push(x, y, z); uv.push(x / 4.8, z / 4.8); glut.push(Math.min(1, heiss(x, z) + rand * 0.24)); return n++; };
     const scheibe = (cx, cz, rad, y, ringe, seg) => { const b = n; vert(cx, y, cz, 0); for (let j = 1; j <= ringe; j++) for (let i = 0; i < seg; i++) { const a = i / seg * 6.283, rr = rad * j / ringe; vert(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, j === ringe ? 1 : j === ringe - 1 ? 0.3 : 0); } for (let i = 0; i < seg; i++) idx.push(b, b + 1 + (i + 1) % seg, b + 1 + i); for (let j = 1; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = b + 1 + (j - 1) * seg + i, c = b + 1 + (j - 1) * seg + (i + 1) % seg; idx.push(a, c, a + seg, c, c + seg, a + seg); } };
     scheibe(0, 0, PLAT_R + 0.3, 0, 22, 96); scheibe(L.island.x, L.island.z, L.island.r + 0.3, L.island.y + 0.005, 6, 36); scheibe(L.ledge.x, L.ledge.z, L.ledge.r + 0.3, L.ledge.y + 0.005, 7, 40);
     if (L.gang) { const C = 0.75; for (let z = 69.5; z < 138; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 72 ? 0.75 : 0.2)) continue; const y = y0 + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); } scheibe(L.room.x, L.room.z, L.room.r + 0.3, y0 + 0.008, 7, 44); }
@@ -240,10 +250,10 @@ export function baueGlutthron(L, scene, Q = 1) {
     const m = stoff(new THREE.MeshLambertMaterial({ map: GT.boden, side: THREE.DoubleSide }), 'fels'), vor = m.onBeforeCompile;
     m.onBeforeCompile = (sh, rr) => { vor.call(m, sh, rr); sh.uniforms.uRel = { value: GT.relief }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glut; varying float vGlut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlut = glut;');
       sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vGW;', 'varying vec3 vGW; varying float vGlut; uniform sampler2D uRel; vec3 gtRel;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  gtRel = texture2D(uRel, vMapUv).rgb; diffuseColor.rgb *= 0.78 + 0.95 * texture2D(uFels, vMapUv * 0.31).g;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  gtRel = texture2D(uRel, vMapUv).rgb; diffuseColor.rgb *= 0.78 + 0.95 * texture2D(uFels, vMapUv * 0.31).g; diffuseColor.rgb += vec3(0.030, 0.021, 0.019) * smoothstep(0.15, 0.9, gtRel.b);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  { float nah = 1.0 - smoothstep(14.0, 60.0, length(vViewPosition)); vec2 q = (gtRel.xy * 2.0 - 1.0) * nah; normal = normalize((viewMatrix * vec4(q.x * 1.1, 0.75, -q.y * 1.1, 0.0)).xyz); }')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          { float welle = 0.5 + 0.5 * sin(length(vGW.xz) * 0.55 - uGt * 1.6), flack = texture2D(uFeld, vGW.xz * 0.045 + uGt * 0.008).g, k = clamp(vGlut * 1.25 + smoothstep(0.52, 0.86, flack) * (0.16 + 0.40 * welle) * smoothstep(80.0, 68.0, vGW.z) + (uHeiss - 1.0) * 0.55 * flack, 0.0, 1.4); float gl = smoothstep(0.15, 1.0, gtRel.b) * min(k, 1.15); totalEmissiveRadiance += vec3(0.95, 0.10, 0.012) * gl + vec3(0.75, 0.36, 0.03) * gl * gl * gl + vec3(0.10, 0.22, 0.10) * smoothstep(0.75, 1.1, gl); }`); };
+          { float welle = 0.5 + 0.5 * sin(length(vGW.xz) * 0.55 - uGt * 1.6), flack = texture2D(uFeld, vGW.xz * 0.045 + uGt * 0.008).g, k = clamp(vGlut * 1.25 + smoothstep(0.52, 0.86, flack) * (0.10 + 0.26 * welle) * smoothstep(80.0, 68.0, vGW.z) + (uHeiss - 1.0) * 0.55 * flack, 0.0, 1.4); float gl = smoothstep(0.15, 1.0, gtRel.b) * min(k, 1.15); totalEmissiveRadiance += vec3(0.95, 0.10, 0.012) * gl + vec3(0.75, 0.36, 0.03) * gl * gl * gl + vec3(0.10, 0.22, 0.10) * smoothstep(0.75, 1.1, gl); }`); };
     m.customProgramCacheKey = () => 'gtboden'; const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; group.add(mesh);
     for (let i = 0; i < 12; i++) { fest('Ringstueck', 0, 0, 0, i / 12 * 6.283, 1, 'ring' + i); fest('Ringstueck', 0, 0.002, 0, i / 12 * 6.283, V(0.21, 1, 0.21), 'ring'); }
   }
@@ -260,8 +270,8 @@ export function baueGlutthron(L, scene, Q = 1) {
   }
   // Risse vom Rand und von den Becken zur Mitte: ein Netz, Glut wandert als Welle hindurch
   {
-    const pos = [], uv = [], band = (pts, w) => { let l = 0; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, q = Math.hypot(dx, dz) || 1, nx = -dz / q, nz = dx / q, wa = w * (1 - i / pts.length * 0.8), wb = w * (1 - (i + 1) / pts.length * 0.8), P = [[ax + nx * wa, az + nz * wa, 1, l], [ax - nx * wa, az - nz * wa, -1, l], [bx + nx * wb, bz + nz * wb, 1, l + q], [bx - nx * wb, bz - nz * wb, -1, l + q]]; for (const k of [0, 2, 1, 1, 2, 3]) { pos.push(P[k][0], 0, P[k][1]); uv.push(P[k][2], P[k][3]); } l += q; } };
-    const riss = (x, z, dir, len, w = 0.42) => { const pts = [[x, z]]; let a = dir; for (let s = 0; s < len; s += 0.55) { a += (r() - 0.5) * 1.25; x += Math.sin(a) * 0.55; z += Math.cos(a) * 0.55; if (Math.hypot(x, z) > PLAT_R - 0.6) break; pts.push([x, z]); if (r() < 0.10 && len > 4) riss(x, z, a + (r() < 0.5 ? 0.9 : -0.9), len * 0.4, w * 0.7); } if (pts.length > 2) band(pts, w); };
+    const pos = [], uv = [], band = (pts, w) => { let l = 0; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, q = Math.hypot(dx, dz) || 1, nx = -dz / q, nz = dx / q, spitz = (k) => w * Math.min(1, (k + 0.25) / 2.5) * (1 - k / pts.length * 0.85), wa = spitz(i), wb = spitz(i + 1), P = [[ax + nx * wa, az + nz * wa, 1, l], [ax - nx * wa, az - nz * wa, -1, l], [bx + nx * wb, bz + nz * wb, 1, l + q], [bx - nx * wb, bz - nz * wb, -1, l + q]]; for (const k of [0, 2, 1, 1, 2, 3]) { pos.push(P[k][0], 0, P[k][1]); uv.push(P[k][2], P[k][3]); } l += q; } };
+    const riss = (x, z, dir, len, w = 0.27) => { const pts = [[x, z]]; let a = dir; for (let s = 0; s < len; s += 0.55) { a += (r() - 0.5) * 1.25; x += Math.sin(a) * 0.55; z += Math.cos(a) * 0.55; if (Math.hypot(x, z) > PLAT_R - 0.6) break; pts.push([x, z]); if (r() < 0.10 && len > 4) riss(x, z, a + (r() < 0.5 ? 0.9 : -0.9), len * 0.4, w * 0.7); } if (pts.length > 2) band(pts, w); };
     for (const p of L.pools) for (let k = 0; k < 3; k++) { const a = Math.atan2(-p.x, -p.z) + (r() - 0.5) * 3.0; riss(p.x + Math.sin(a) * p.r, p.z + Math.cos(a) * p.r, a, 6 + r() * 7); } for (let i = 0; i < 11; i++) { const a = r() * 6.283; riss(Math.sin(a) * (PLAT_R - 0.9), Math.cos(a) * (PLAT_R - 0.9), a + Math.PI + (r() - 0.5), 5 + r() * 8); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, side: THREE.DoubleSide, uniforms: { t: U.t, heat: U.heat, uFeld: U.feld }, vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
       fragmentShader: `uniform float t, heat; uniform sampler2D uFeld; varying vec2 vU; varying vec3 vW; ${RAMPE} void main(){ vec3 m = texture2D(uFeld, vW.xz * 0.31).rgb, f = texture2D(uFeld, vW.xz * 0.12 + vec2(t * 0.03, 0.0)).rgb; float px = fwidth(vU.x), x = abs(vU.x) + (m.g - 0.5) * 0.35, welle = 0.55 + 0.45 * sin(vU.y * 0.9 - t * 1.8); float k = 1.0 - smoothstep(0.06, 0.30, x); vec3 c = glutfarbe(k * (0.5 + 0.30 * welle + 0.25 * f.g) * (0.75 + 0.25 * heat)) * 1.1 + vec3(0.8, 0.14, 0.01) * (1.0 - smoothstep(0.2, 0.95, x)) * 0.30 * welle; float rand = (1.0 - smoothstep(0.30, 0.62, x)); gl_FragColor = vec4(mix(c, c + vec3(0.02), 0.5), max(rand * 0.92, (1.0 - smoothstep(0.35, 1.0, abs(vU.x))) * 0.34) / (1.0 + px * px * 2.0)); }` })); m.position.y = 0.03; m.matrixAutoUpdate = false; m.updateMatrix(); m.renderOrder = 1; group.add(m);
@@ -318,12 +328,12 @@ export function baueGlutthron(L, scene, Q = 1) {
     const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(al, 4)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.matrixAutoUpdate = false; m.renderOrder = 2; group.add(m);
   }
   // ---- Licht für Kreaturen und Bausteine
-  const hemi = new THREE.HemisphereLight(0x74708e, 0xff6a2c, 1.65), sun = new THREE.DirectionalLight(0xffcfae, 1.25), core = new THREE.PointLight(0xff5a20, 9, 60, 1.1); sun.position.set(10, 40, 25); core.position.set(0, 9, 0); group.add(hemi, sun, core);
+  const hemi = new THREE.HemisphereLight(0x9a90ae, 0xff7c40, 2.5), sun = new THREE.DirectionalLight(0xffcfae, 1.25), core = new THREE.PointLight(0xff5a20, 9, 60, 1.1); sun.position.set(10, 40, 25); core.position.set(0, 9, 0); group.add(hemi, sun, core);
 
   // ---- Laufzeit
   let heatT = 1, exitOn = 0, exitTarget = 0, emit = 0; const tmp = V(), zeige = (an) => { exit.visible = an; if (eigen) eigen.visible = an; };
   const world = {
-    group, fog: new THREE.Fog(fogColor.getHex(), 38, 185), background: new THREE.Color(0x160604), falls,
+    group, fog: new THREE.Fog(fogColor.getHex(), 34, 190), background: new THREE.Color(0x2a0d07), falls,
     reset() { heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; zeige(false); },
     dispose() { disposeGroup(group); },
     onObj(ev) { if (ev.k === 'l3portal') { exitTarget = 1; zeige(true); } else if (ev.k === 'l3phase') heatT = 1 + ev.p * 0.55; },

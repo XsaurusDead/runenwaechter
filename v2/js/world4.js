@@ -112,7 +112,7 @@ export function buildWorld4(L, scene, Q = 1) {
     // Lavaadern in Decke und Wand: glühende Risse
     const lm = new THREE.MeshBasicMaterial({ color: 0xff5a18, fog: false });
     // Glutadern aus „Sonnenfeuer“ (SZ_Glutader, 29 m) an der Decke; ohne das Modell gezogene Röhren
-    const nV = Q >= 1 ? 30 : 20; let placed = 0; if (lib.SZ_Glutader) for (let i = 0; i < nV; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6); if (hang('SZ_Glutader', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, 0.7 + r() * 0.5, 12, 0.1)) placed++; }
+    const nV = Q >= 1 ? 30 : 20; let placed = 0; if (lib.SZ_Glutader) for (let i = 0; i < nV; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6); if (hang('SZ_Glutader', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, (0.7 + r() * 0.5) * (HD ? 1.5 : 1), 12, HD ? -0.5 : 0.1, HD)) placed++; }
     if (!placed) for (let i = 0; i < 40; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 10), x = Math.cos(a) * d, z = Math.sin(a) * d; const pts = []; for (let k = 0; k < 8; k++) { pts.push(V(x, ceilAt(x, z) - 0.4, z)); a += (r() - 0.5) * 0.8; x += Math.cos(a) * 4; z += Math.sin(a) * 4; }
       group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.25 + r() * 0.3, 4), lm)); }
   }
@@ -199,9 +199,15 @@ export function buildWorld4(L, scene, Q = 1) {
     if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 14)},${cell(s2.z, 14)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
   }
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 14)},${cell(o.z, 14)}`);
-  // Ufer der Oase (Steine, Schilf, Seerosen) um die Wasserfläche; vom alten See bleibt dann nur das Wasser
-  if (hatDG('Oasenufer')) { const alt = group.children.find(c => c.name === 'SZ_Oasensee'), k = (oasis.r + 0.5) / 10; if (alt) for (const m of [...alt.children]) if (!/Wasser/.test(m.material.name)) alt.remove(m);
-    fixed.add('DG_Oasenufer', new THREE.Matrix4().compose(V(oasis.x, oasis.y + (alt ? 0.08 : 0.16), oasis.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), oasis.x), V(k, 1, k)), ck(oasis.x, oasis.z)); }
+  // Ufer der Oase: Steine und Kies einzeln an der wirklichen Wasserlinie, dazwischen offener Strand; Schilf im flachen Wasser
+  if (hatDG('Uferstein1')) {
+    const ru = makeRng((L.seed ^ 0x51a7) >>> 0), linie = (a) => { let d = oasis.r * 0.5; while (d < oasis.r && HM(oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d) < oasenY) d += 0.12; return d; };
+    const steht = (n, a, d, s, y) => { const x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; fixed.add(n, y == null ? onSlope(x, z, Math.atan2(-Math.cos(a), -Math.sin(a)) + (ru() - 0.5) * 0.7 + (ru() < 0.5 ? Math.PI : 0), s, 0.5, -0.05) : M4(x, y, z, ru() * 6.283, s), ck(oasis.x, oasis.z)); };
+    for (let a = ru() * 0.4, ende = a + 6.283, strand = 0; a < ende; ) { const d = linie(a), k = ru();
+      if (strand > 0) { strand--; if (ru() < 0.5) steht('DG_Uferstein3', a, d + 0.3 + ru() * 0.7, 0.6 + ru() * 0.4); a += 1.7 / d; continue; }   // Strand: nur vereinzelt Kies
+      const n = k < 0.36 ? 'DG_Uferstein1' : k < 0.66 ? 'DG_Uferstein2' : 'DG_Uferstein3', s = 0.7 + ru() * 0.5; steht(n, a, d + 0.05 + ru() * 0.35, s); a += (n === 'DG_Uferstein3' ? 1.3 : 2.0) * s / d; if (ru() < 0.16) strand = 2 + Math.floor(ru() * 2); }
+    for (let i = 0; i < 9; i++) { const a = i * 0.698 + ru() * 0.4; for (let j = 0, m = 2 + Math.floor(ru() * 2); j < m; j++) { const b = a + j * 0.11 + ru() * 0.04, d = linie(b); let e = d - 0.25; while (e > d - 2.2 && oasenY - HM(oasis.x + Math.cos(b) * e, oasis.z + Math.sin(b) * e) < 0.16) e -= 0.12; steht('DG_Schilfguertel', b, e - ru() * 0.3, 0.8 + ru() * 0.4, oasenY); } }
+  }
   merge.build(group);
   for (const b of [ceilB, fixed, deko, rooms, hall]) b.build(group);
 

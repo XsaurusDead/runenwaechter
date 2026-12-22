@@ -5,20 +5,27 @@
 //   auf denselben Ecken mit (duenenglanz_fern.bin). Angriffseffekte liegen unter denselben Namen wie bisher in assets/spells/.
 import { lib } from './assets.js';
 import { kitHD, hatHD, ladeHD, tauscheHD, fuerEbene, bild } from './hd.js';
+import { RFT } from './rfmove.js';
 
 // an: Kit geladen und eingesetzt · leicht: Quest-Fassung · sand, fels: Feinstruktur · sandR, felsR: Relief dazu (nur PC)
-export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get leicht() { return kitHD('DG').leicht; } };
+export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
 export const hatDG = (name) => hatHD('DG', name);
 // Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke
-export const GRENZEN = () => DG.leicht ? { fest: [12, 32], klein: [8, 19], raum: [8, 20], decke: [20, 42] } : { fest: [28, 70], klein: [18, 40], raum: [18, 38], decke: [42, 85] };
+export const GRENZEN = () => DG.leicht ? { fest: [24, 60], klein: [14, 30], raum: [16, 38], decke: [30, 60] } : { fest: [28, 70], klein: [18, 40], raum: [18, 38], decke: [42, 85] };
 
 export async function ladeDuenenglanz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'duenenglanz', 'DG', leicht) || DG.sand) return;
   const b = (n) => bild('assets/duenenglanz/DG_' + n + '.jpg');
   [DG.sand, DG.fels, DG.sandR, DG.felsR] = await Promise.all([b('Boden'), b('Fels'), leicht ? null : b('Boden_Relief'), leicht ? null : b('Fels_Relief')]);
 }
-// Welcher bisherige Baustein ersetzt wird: gleicher Name mit SG_ oder SZ_, sonst (Beute) ohne Vorsatz
-fuerEbene(4, () => { if (tauscheHD('DG', (kurz) => kurz === 'Oasenufer' ? null : ['SG_' + kurz, 'SZ_' + kurz, BEUTE[kurz]].filter(n => n && lib[n]))) for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) for (const m of [p.mat, p.still]) if (m && /^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); });
+// Welcher bisherige Baustein ersetzt wird: gleicher Name mit SZ_ (Teile aus „Sonnenfeuer“) oder SG_, Beute ohne Vorsatz. Der alte Bausatz muss dafür nicht geladen sein
+export const SZ = ['Zwischenwand', 'Oasensee', 'Deckenzapfen', 'Wurzelhang', 'Sternenhimmel', 'Sonnenkristall', 'Glutader', 'Sonnenzeichen', 'Wuestenrose', 'Sonnenuhr', 'Schreiberpult', 'Lotuslaterne', 'Schlangenfackel', 'Glutbecken'];
+const NEU = /^(Uferstein|Schilfguertel|Warnkreis|Pfeil$)/;   // hat kein Vorbild
+fuerEbene(4, () => {
+  if (!tauscheHD('DG', (kurz) => NEU.test(kurz) ? null : [(SZ.includes(kurz) || kurz === 'Sonnentor' ? 'SZ_' : 'SG_') + kurz, lib[BEUTE[kurz]] ? BEUTE[kurz] : null].filter(Boolean))) return;
+  const M = new Set(); for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); }
+  for (const m of M) if (/^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); else if (m.name === 'DG_Himmel') eckenlicht(m, 0.30, 0.27, 0.30); else if (m.name === 'DG_Stern') eckenlicht(m, 1.25, 1.0, 0.62, true);
+});
 const BEUTE = { Schriftrolle: 'Zauberrolle', Muenze: 'Muenze', Trank: 'Trank', Trank_Korken: 'Trank_Korken', KeyGold: 'KeyGold' };
 // Flammen, Glut und Sonnen leuchten in ihren Eckfarben (roter Saum, gelber Kern) und nehmen kaum fremdes Licht an: mit einer einzigen Leuchtfarbe und den
 // Lichtern der Feuer dicht daneben liefen sie in der Tonkurve zu Creme aus.
@@ -29,6 +36,17 @@ function glutstoff(m) {
   totalEmissiveRadiance *= vColor.rgb;
 #endif`); };
   m.customProgramCacheKey = () => 'dgglut'; m.needsUpdate = true;
+}
+// Gemalte Sternendecke der Grabhallen: leuchtet schwach in ihren Eckfarben, damit sie auch ohne Fackel daneben nachtblau bleibt; die Sterne funkeln einzeln
+function eckenlicht(m, r, g, b, funkeln = false) {
+  if (m.userData.dgGlut) return; m.userData.dgGlut = true; m.emissive.setRGB(r, g, b); const vor = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, re) => { vor.call(m, sh, re); if (funkeln) { sh.uniforms.uFunkel = RFT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFunkel;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFunkel = position;'); }
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + (funkeln ? '\nvarying vec3 vFunkel; uniform float uFunkel;' : '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+  totalEmissiveRadiance *= vColor.rgb;
+#endif
+  ${funkeln ? 'totalEmissiveRadiance *= 0.62 + 0.38 * sin(uFunkel * 1.6 + dot(vFunkel, vec3(1.9, 2.7, 1.3))) + 0.35 * pow(max(0.0, sin(uFunkel * 0.7 + dot(vFunkel, vec3(0.8, 1.1, 2.1)))), 12.0);' : ''}`); };
+  m.customProgramCacheKey = () => 'dgecken' + funkeln; m.needsUpdate = true;
 }
 // Kreaturen: Fassung dieses Pakets, sonst die bisherige
 export const kreaturDG = (loadCreature, leicht) => (k, url) => loadCreature(k, url.replace('assets/creatures/', 'assets/duenenglanz/').replace('.glb', leicht ? '_mobil.glb' : '.glb')).catch(() => loadCreature(k, url));

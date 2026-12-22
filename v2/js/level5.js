@@ -1,16 +1,17 @@
 // Ebene 5 – Der Höllenschlund: Endboss in der Lavahalle. Gegner, Boss-KI, Ablauf und Anbindung (Form siehe levels.js).
-import { lib } from './assets.js';
+import { figurStufen, lib } from './assets.js';
+import { gangart } from './gang.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout5, PLAT_R } from './layout5.js';
 import { buildWorld5 } from './world5.js';
-import { loadFauna, addFauna } from './fauna.js';
+import { FAUNA, loadFauna, addFauna } from './fauna.js';
 import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, updateFire, rebirth, PHOENIX, registerBossFx } from './feuerkampf.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { preloadRunes } from './rune-player.js';
 import { AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
 import { GT, ladeGlutthron, baueGlutthron } from './glutthron.js';
-import { GT_FX_IDS, ladeGegner, gegnerAnmelden } from './glutgegner.js';
+import { GT_FILES, GT_FX_IDS, ladeGegner, gegnerAnmelden } from './glutgegner.js';
 export const fx = [...AZGOR_FX_IDS, ...GT_FX_IDS];   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -203,7 +204,10 @@ export function register() {
 }
 
 export async function load({ loadCreature, loadKit, light }) {
-  await Promise.all([lib.GK_Becken ? null : loadKit('assets/glutkrone.glb'), ladeGlutthron(loadKit, light), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]);
+  const alt = () => GT.da || lib.GK_Becken ? null : loadKit('assets/glutkrone.glb');   // die bisherige Halle nur, wenn das Kit fehlt
+  await Promise.all([ladeGlutthron(loadKit, light).then(alt), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]);
+  await figurStufen(`assets/glutthron/figuren${light ? '_mobil' : ''}_fern.bin`, { ...GT_FILES, ...Object.fromEntries(FAUNA[5].map(id => [id, id])) }, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  gangart('imp', { weit: 1.8 }); gangart('hound', { weit: 1.8 }); gangart('brute', { weit: 1.55, sprung: 0.15 });
 }
 
 export function build(scene, Q) {

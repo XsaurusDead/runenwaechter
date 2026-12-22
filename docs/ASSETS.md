@@ -256,6 +256,42 @@ node ../../../tools/assets/figurstufe.mjs figuren_mobil_fern.bin 0.28 0.05 *_mob
 node ../../../tools/assets/figurstufe.mjs figuren_fern.bin 0.18 0.02 $(ls *.glb | grep -v _mobil)
 ```
 
+## Dünenglanz (Ebene 4)
+
+Alle Modelle der Versunkenen Wüste in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 134 Modelle:
+Pyramiden mit Gruft und Thronhalle, Tempel, Standbilder, Grabbeigaben, Leuchten, Fallen, Truhe und Beute, Oasenufer, Höhlenschmuck, Tiere,
+Gegner und Kheret, der Skarabäuskönig, dazu 20 Angriffseffekte. Sie ersetzen in Ebene 4 die Bausteine aus `sonnengrab` und `sonnenfeuer`;
+diese Dateien und `glutkrone.glb` lädt die Ebene nur noch, wenn das Kit fehlt.
+
+| Datei in `v2/assets/` | Inhalt |
+|---|---|
+| `duenenglanz.glb`, `duenenglanz_mobil.glb` | feste Bausteine, PC- und leichte Fassung (20 und 7 MB) |
+| `duenenglanz_fern.bin`, `duenenglanz_mobil_fern.bin` | Fernstufen auf denselben Ecken |
+| `duenenglanz/<Kreatur>.glb`, `duenenglanz/<Kreatur>_mobil.glb` | zehn Kreaturen mit Skelett |
+| `duenenglanz/figuren_fern.bin`, `duenenglanz/figuren_mobil_fern.bin` | Fernstufe dieser Figuren |
+| `spells/…` | Angriffseffekte der Gegner und des Königs (gleiche Namen wie bisher) |
+
+Im Spiel: `duenenglanz.js` meldet das Paket über `hd.js` an, die Entfernungen stehen dort in `GRENZEN`. Die Wasserfläche der Oase kommt aus
+`wasser.js`, Ufersteine, Kies und Schilf setzt `world4.js` einzeln an die Wasserlinie.
+
+## Glutthron (Ebene 5)
+
+Alle Modelle des Höllenschlunds in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 80 Modelle:
+Drachenthron, Tore, Säulengänge, Dämme, Schmiede, Lavafälle, Truhe und Beute, vier Tiere und fünf Gegner. Azgoroth und der Phönix sind
+eigene Dateien. `glutkrone.glb` lädt die Ebene nur noch, wenn das Kit fehlt.
+
+| Datei in `v2/assets/` | Inhalt |
+|---|---|
+| `glutthron.glb`, `glutthron_mobil.glb` | feste Bausteine, PC- und leichte Fassung |
+| `glutthron_fern.bin`, `glutthron_mobil_fern.bin` | Fernstufen auf denselben Ecken |
+| `glutthron/<Kreatur>.glb`, `glutthron/<Kreatur>_mobil.glb` | Gegner und Tiere mit Skelett |
+| `glutthron/figuren_fern.bin`, `glutthron/figuren_mobil_fern.bin` | Fernstufe dieser Figuren |
+| `glutthron/GT_*.jpg` | Boden, Relief und Lavafeld |
+| `spells/gt_…` | sechs Angriffseffekte der Gegner |
+
+Im Spiel: `glutthron.js` baut Halle, Lava, Licht und Funken; Fackeln, Becken, Lavafälle und Portale stehen in einer Lichtkarte, die alle
+Bausteine lesen. `glutgegner.js` meldet Gegner und Effekte an.
+
 ## Gepackte Modelle
 
 Alle GLB-Dateien unter `v2/assets/` sind mit der freien Erweiterung `EXT_meshopt_compression` gepackt (201 → 61 MB, Bilder

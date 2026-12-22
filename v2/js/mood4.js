@@ -9,13 +9,13 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // rock: Grundton der Höhlendecke · deco: Leuchten an der Decke (sonne = Sonnenkristall, sterne = Glühwürmchen, glut = Lavaadern)
 // lamp/torch/rune: Leuchtfarben · lights: Stärke der Punktlichter · sand: Ton des Sandes
 export const MOOD4 = {
-  sonnengrotte: { fog: [0xc8a880, 60, 290], hemi: [0xffe6c0, 0x8a6a48, 1.35], sun: [0xfff0d0, 2.2, [0.25, 1, 0.18]], dust: [500, 0xffe8c0, 0.05, 0.3], rock: [0.42, 0.33, 0.26], deco: 'sonne',
+  sonnengrotte: { fog: [0xc8a880, 60, 290], hemi: [0xffe6c0, 0xb48c62, 1.45], sun: [0xfff0d0, 2.0, [0.25, 1, 0.18]], dust: [500, 0xffe8c0, 0.05, 0.3], rock: [0.74, 0.58, 0.44], deco: 'sonne',
     lamp: 0xffb060, torch: 0xffa040, rune: 0xffd860, lights: 0.7, sand: [1.0, 0.86, 0.62], glow: 0.9 },
-  sternenhoehle: { fog: [0x181e3c, 45, 230], hemi: [0x7a8cd0, 0x3a3048, 1.3], sun: [0xaac4ff, 0.95, [-0.3, 1, -0.4]], dust: [300, 0x9ad8ff, 0.04, 0.1], rock: [0.12, 0.12, 0.17], deco: 'sterne', night: true,
+  sternenhoehle: { fog: [0x222c5c, 50, 250], hemi: [0x9fb2f4, 0x5a5488, 1.75], sun: [0xbcd2ff, 1.25, [-0.3, 1, -0.4]], dust: [300, 0x9ad8ff, 0.04, 0.1], rock: [0.34, 0.36, 0.56], deco: 'sterne', night: true,
     lamp: 0xffa850, torch: 0xff9a40, rune: 0x7ae8ff, lights: 1.2, sand: [0.78, 0.75, 0.86], glow: 1.5 },
-  sandsturm: { fog: [0xb08a5c, 8, 85], hemi: [0xe8c89a, 0x7a5a3a, 1.1], sun: [0xffe0b0, 0.9, [0.4, 1, 0.3]], dust: [2400, 0xd8b080, 0.07, 4.5], rock: [0.4, 0.3, 0.22], deco: 'sonne', storm: true,
+  sandsturm: { fog: [0xb08a5c, 8, 85], hemi: [0xe8c89a, 0xa07a50, 1.25], sun: [0xffe0b0, 0.9, [0.4, 1, 0.3]], dust: [2400, 0xd8b080, 0.07, 4.5], rock: [0.62, 0.47, 0.34], deco: 'sonne', storm: true,
     lamp: 0xffb060, torch: 0xffa040, rune: 0xffd070, lights: 1.0, sand: [0.95, 0.8, 0.58], glow: 1.0 },
-  glutsand: { fog: [0x2c1008, 38, 215], hemi: [0xe0a080, 0x3a1810, 0.95], sun: [0xffa070, 0.85, [0.2, 1, 0.3]], dust: [700, 0xff8a30, 0.05, 0.4], rock: [0.2, 0.1, 0.08], deco: 'glut', ember: true,
+  glutsand: { fog: [0x5a2414, 45, 250], hemi: [0xffd0a8, 0x9a5238, 1.6], sun: [0xffc090, 1.35, [0.2, 1, 0.3]], dust: [700, 0xff8a30, 0.05, 0.4], rock: [0.56, 0.32, 0.23], deco: 'glut', ember: true,
     lamp: 0xff9040, torch: 0xff7a30, rune: 0xff6a30, lights: 1.1, sand: [0.86, 0.68, 0.55], glow: 1.3 },
 };
 export const moodOf4 = (L) => MOOD4[L.variant] || MOOD4.sonnengrotte;
