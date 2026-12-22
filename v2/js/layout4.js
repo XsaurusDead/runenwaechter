@@ -260,7 +260,7 @@ export function makeLayout4(seed = 9101) {
       onWall(G, 'SG_Banner', sd > 0 ? 'o' : 'w', 0, 0.35, 0.9); onWall(G, 'SG_Banner', 'n', sd * 9, 0.35, 0.9); onWall(G, 'SG_Banner', 's', sd * 9, 0.35, 0.9);
     }
     for (const sd of [-1, 1]) { inP(G, 'SZ_Glutbecken', sd * 5.5, 21.5, 0, 1.1, 1.0); const [x, z] = W2(sd * 5.5, 21.5); light(x, 2.6, z, 'fire', 1.2); }   // Glutbecken (Sonnenfeuer) am Halleneingang
-    onWall(G, 'SG_Sternkarte', 's', -16, 0.4, 1); onWall(G, 'SG_Wandrelief', 'n', -16, 0.15, 1.1); onWall(G, 'SG_Wandrelief', 'n', 16, 0.15, 1.1);
+    onWall(G, 'SG_Sternkarte', 's', 16, 0.4, 1); onWall(G, 'SG_Wandrelief', 'n', -16, 0.15, 1.1); onWall(G, 'SG_Wandrelief', 'n', 16, 0.15, 1.1);
     // Geflügelte Sonne an der Schräge über dem Thron (zur Halle geneigt)
     inP(G, 'SG_Sonnenscheibe', 0, -17.6, 0, 1.4, 0, { dy: 14.6, rx: 0.6435 });
     inP(G, 'SG_Sonnenbarke', -17.5, 15.5, Math.PI / 2, 1, 0, { seg: [2.7, 0.7] }); inP(G, 'SG_Gong', 17.5, 16.5, -Math.PI * 0.75, 1, 0.9); inP(G, 'SG_Seelenwaage', 18, -6, -Math.PI / 2, 1, 0.9);
