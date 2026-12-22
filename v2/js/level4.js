@@ -135,7 +135,7 @@ export const script4 = {
   start(sim) {
     const L = sim.L;
     sim.w4 = { relics: L.relics.map(() => ({ st: 0, p: 0, wave: 0, sendT: 0 })), claimed: 0, quick: {}, plates: L.plates.map(() => ({ cd: 0 })), fall: {}, tick: 0, hintT: {} };
-    const first = sim.rollScroll(1);
+    const first = sim.rollScroll();
     if (first) sim.spawnPickup('rolle', L.start.x - Math.sin(L.start.yaw) * 3, L.heightAt(L.start.x, L.start.z) + 1.1, L.start.z - Math.cos(L.start.yaw) * 3, { ...first, still: true });
     sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Erwecke die drei Sonnensteine in den Pyramiden', c: '#ffd890' }, { t: 'Sie öffnen das Tor der großen Pyramide im Norden', c: '#e8d0b0' }], d: 7 });
   },

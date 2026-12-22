@@ -51,7 +51,7 @@ export function button(g,x,y,w,h,t,{sel=false,off=false,lock=false,sub='',color=
     if(price)coin(g,ix,cy-h*.145,10);else icon(g,t,ix,cy,25,ink(color));
   }
   label(g,t,tx,sub?y+h*.336:cy,Math.min(size,h*(sub?.44:.68)),off?'#99afbf':sel&&(color==='#ffffff'||color==='#fff')?'#ffe5a8':color,align,tw);
-  if(sub)label(g,sub,tx,y+h*.727,Math.min(Math.round(size*.73),h*.32),off?'#8597ac':sel?'#fce4b8':'#bfd2e3',align,tw,false);
+  if(sub)label(g,sub,price&&!left?cx:tx,y+h*.727,Math.min(Math.round(size*.73),h*.32),off?'#8597ac':sel?'#fce4b8':'#bfd2e3',align,tw,false);
   g.restore();
 }
 export function bar(g,x,y,w,h,v,c){

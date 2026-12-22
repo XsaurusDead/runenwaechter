@@ -1,14 +1,15 @@
 // Spielstand, Schwierigkeitsgrade, Ebenen, Kosmetik und Erfolge.
 // Alles außer den drei Start-Magiern und ihren Basiszaubern ist am Anfang gesperrt:
 // Zauber kauft man im Laden mit Münzen, alles andere schalten Erfolge frei.
-import { SPELLS, RARITY, CHARACTERS } from './spells.js';
+import { SPELLS, UPGRADES, CHARACTERS } from './spells.js';
 
 // ================================================================ Schwierigkeit und Ebenen
+// loot = Faktor auf die Chancen für seltene, epische und legendäre Zauber
 export const DIFFS = [
-  { id: 'leicht', name: 'Leicht', color: 0x7ae06a, hp: 0.75, dmg: 0.7, spawn: 0.8, coins: 1, loot: 0, lootText: 'meist gewöhnlich' },
-  { id: 'mittel', name: 'Mittel', color: 0xffd23a, hp: 1, dmg: 1, spawn: 1, coins: 1.5, loot: 0.05, lootText: 'öfter selten' },
-  { id: 'schwer', name: 'Schwer', color: 0xff8a3a, hp: 1.5, dmg: 1.4, spawn: 1.3, coins: 2.2, loot: 0.11, lootText: 'öfter episch' },
-  { id: 'experte', name: 'Experte', color: 0xff4a5a, hp: 2.2, dmg: 1.9, spawn: 1.6, coins: 3.5, loot: 0.18, lootText: 'beste Chance auf legendär' },
+  { id: 'leicht', name: 'Leicht', color: 0x7ae06a, hp: 0.75, dmg: 0.7, spawn: 0.8, coins: 1, loot: 1, lootText: 'Grundchance' },
+  { id: 'mittel', name: 'Mittel', color: 0xffd23a, hp: 1, dmg: 1, spawn: 1, coins: 1.5, loot: 1.25, lootText: 'Chance ×1,25' },
+  { id: 'schwer', name: 'Schwer', color: 0xff8a3a, hp: 1.5, dmg: 1.4, spawn: 1.3, coins: 2.2, loot: 1.5, lootText: 'Chance ×1,5' },
+  { id: 'experte', name: 'Experte', color: 0xff4a5a, hp: 2.2, dmg: 1.9, spawn: 1.6, coins: 3.5, loot: 2, lootText: 'Chance ×2' },
 ];
 export const LEVELS = [
   { id: 1, name: 'Offenes Grasland', sub: 'Finde den Schlüssel zum Portal', built: true, need: null, lat: 0.5, lon: 0.6 },
@@ -164,8 +165,8 @@ export const ACHIEVEMENTS = [
   A('ueberleben', 'Überlebenskünstler', 'Eine Ebene mit höchstens 10 % Leben abgeschlossen', 'survivor', [1]),
   A('sammler', 'Sammler', 'Zauber im Laden freigeschaltet', 'shopSpells', [5, 15, 30], { perks: ['5 % Rabatt im Laden', '10 % Rabatt im Laden', '15 % Rabatt im Laden'] }),
   A('goldrausch', 'Goldrausch', 'Münzen insgesamt verdient', 'coinsEarned', [1000, 5000, 20000, 50000]),
-  A('legendaer', 'Legendär', 'Legendäre Zauber gefunden', 'legendFound', [1, 10, 25]),
-  A('vollesbuch', 'Volles Buch', 'Eine Ebene mit 4 legendären Zaubern abgeschlossen', 'fullBook', [1]),
+  A('legendaer', 'Legendär', 'Legendäre Zauber gefunden', 'legendFound', [1, 5, 12]),
+  A('vollesbuch', 'Volles Buch', 'Eine Ebene mit 4 Zaubern in Episch oder besser abgeschlossen', 'fullBook', [1]),
   ...ELS.map(([el, n]) => A('el_' + el, `Meister: ${n}`, `Gegner mit ${n}zaubern besiegt`, 'el_' + el, [250, 1000, 3000])),
   ...CHARACTERS.map(c => c.id).map(c => A('treue_' + c, `Treue: ${c[0].toUpperCase() + c.slice(1)}`, `Ebenen als ${c[0].toUpperCase() + c.slice(1)} abgeschlossen`, 'char_' + c, [5, 20, 50])),
   A('lebensretter', 'Lebensretter', 'Mitspieler wiederbelebt', 'revives', [5, 25, 100]),
@@ -203,8 +204,10 @@ let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.
 // Beschädigte oder fremde Angaben (abgebrochenes Speichern, umbenannter Zauber) auf gültige Werte bringen, damit kein Spielstand das Spiel blockiert
 const istObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), ganz = (v, von, bis, sonst) => Number.isInteger(v) && v >= von && v <= bis ? v : sonst;
 function saubern(p) {
-  for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(p[k])) p[k] = {};
-  for (const [id, r] of Object.entries(p.shop)) if (!SPELLS[id] || ganz(r, 0, 3, -1) < 0) delete p.shop[id];
+  for (const k of ['costume', 'skins', 'shop', 'up', 'stats', 'ach', 'best']) if (!istObj(p[k])) p[k] = {};
+  for (const id of Object.keys(p.shop)) if (!Object.hasOwn(SPELLS, id) || SPELLS[id].base) delete p.shop[id]; else p.shop[id] = 1;
+  for (const [id, u] of Object.entries(p.up)) { const v = UPGRADES.map((g, i) => Math.min(g.max, ganz(u?.[i], 0, 99, 0))); if (p.shop[id] && v.some(n => n)) p.up[id] = v; else delete p.up[id]; }
+  if (!(p.erstattet > 0)) delete p.erstattet;
   for (const k of ['stats', 'ach', 'best']) for (const [id, v] of Object.entries(p[k])) if (typeof v === 'number' ? !Number.isFinite(v) : v == null) delete p[k][id];
   p.coins = Number.isFinite(p.coins) ? Math.max(0, Math.round(p.coins)) : 0; if (!Array.isArray(p.start)) p.start = [null, null]; p.start = [p.start[0], p.start[1]].map(id => SPELLS[id] ? id : null);
   p.level = ganz(p.level, 1, LEVELS.length, 1); p.diff = ganz(p.diff, 0, DIFFS.length - 1, 0); return p;
@@ -213,7 +216,7 @@ function load(n = slot) {
   let p = {};
   try { p = JSON.parse(read(keyOf(n)) || '{}'); } catch (e) { p = {}; }
   if (!istObj(p)) p = {};
-  const out = { v: 5, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p }; for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(out[k])) out[k] = {};
+  const out = { v: 6, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, up: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p }; for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(out[k])) out[k] = {};
   // Stand aus der Vorschau von Phase 1 übernehmen
   if (!p.v && Object.keys(p).length) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
   // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
@@ -241,6 +244,13 @@ function load(n = slot) {
     const best = {}; for (const [k, v] of Object.entries(out.best || {})) { const [lv, rest] = [k.split(':')[0], k.slice(k.indexOf(':'))]; best[(MOVE[lv] ?? lv) + rest] = v; } out.best = best;
     if (MOVE[out.level]) out.level = MOVE[out.level];
     out.v = 5;
+  }
+  // Stand vor den Verbesserungen (v5): Seltenheiten kaufte man einzeln (shop[id] = 0 bis 3). Jetzt zählt nur noch „freigeschaltet“ und die
+  // Seltenheit ist Fundglück; was für Selten, Episch und Legendär bezahlt wurde, kommt als Münzen zurück.
+  if ((out.v || 0) < 6) {
+    let zurueck = 0; for (const [id, r] of Object.entries(out.shop)) if (Object.hasOwn(SPELLS, id) && !SPELLS[id].base) zurueck += [0, 400, 1300, 3300][ganz(r, 0, 3, 0)];
+    if (zurueck) { out.coins = (Number.isFinite(out.coins) ? out.coins : 0) + zurueck; out.erstattet = zurueck; }
+    out.v = 6;
   }
   return saubern(out);
 }
@@ -293,17 +303,28 @@ export function collectAchievements() {
 
 // ---- Laden
 export const discount = () => [0, 0.05, 0.1, 0.15][tierOf(ACH.sammler)];
-export const shopLevel = (id) => profile.shop[id] ?? -1;                 // höchste gekaufte Seltenheit, -1 = gesperrt
-export const shopPrice = (id) => { const n = shopLevel(id) + 1; return n > 3 ? null : Math.round(RARITY[n].price * (1 - discount()) / 5) * 5; };
+const rabatt = (p) => Math.round(p * (1 - discount()) / 5) * 5, NULL3 = [0, 0, 0];
+export const spellOwned = (id) => !!profile.shop[id];
+export const spellPrice = () => rabatt(150);
+const bezahlt = (price) => { profile.coins -= price; delete profile.erstattet; };
 export function buySpell(id) {
-  const price = shopPrice(id); if (price == null || profile.coins < price) return false;
-  profile.coins -= price; profile.shop[id] = shopLevel(id) + 1;
-  profile.stats.shopSpells = Object.keys(profile.shop).length;
+  const price = spellPrice(); if (spellOwned(id) || profile.coins < price) return false;
+  bezahlt(price); profile.shop[id] = 1; profile.stats.shopSpells = Object.keys(profile.shop).length;
   saveProfile(); return true;
 }
-// Startzauber aus dem Zimmer: höchstens zwei, in der gekauften Seltenheit, höchstens Episch (Legendäres gibt es nur als Fund)
-export const startRarity = (id) => Math.min(2, shopLevel(id));
-export function startSlots() { return profile.start.map(id => (id && SPELLS[id] && shopLevel(id) >= 0) ? { id, rarity: startRarity(id) } : null); }
+// Verbesserungen eines Zaubers [Fundchance, Schaden, Zauberzeit]; k = Platz in UPGRADES
+export const upOf = (id) => profile.up[id] || NULL3;
+export const upSum = (id) => upOf(id).reduce((a, b) => a + b, 0);
+export const upPrice = (id, k) => { const g = UPGRADES[k], n = upOf(id)[k]; return n >= g.max ? null : rabatt(g.p0 + n * g.p1); };
+export function buyUpgrade(id, k) {
+  const price = upPrice(id, k); if (!spellOwned(id) || price == null || profile.coins < price) return false;
+  bezahlt(price); const u = [...upOf(id)]; u[k]++; profile.up[id] = u;
+  saveProfile(); return true;
+}
+// Was aus Truhen fallen kann: { Zauber: Stufe der Fundchance }
+export const lootPool = () => Object.fromEntries(Object.keys(profile.shop).map(id => [id, upOf(id)[0]]));
+// Startzauber aus dem Zimmer: höchstens zwei, gewöhnlich (mit den eigenen Verbesserungen); bessere Seltenheiten gibt es nur als Fund
+export function startSlots() { return profile.start.map(id => (id && SPELLS[id] && spellOwned(id)) ? { id, rarity: 0 } : null); }
 
 // ---- Ausrüstung
 // Skins: der Grundlook gehört jedem, die anderen kauft man im Skin-Laden
@@ -315,7 +336,7 @@ export const currentWand = () => { const w = WANDS.find(x => x.id === profile.wa
 export const currentCharm = () => { const c = CHARMS.find(x => x.id === profile.charm); return c && hasTier(c.need) ? c : null; };
 export const currentTrail = () => { const t = TRAILS.find(x => x.id === profile.trail); return t && hasTier(t.need) ? t : TRAILS[0]; };
 
-// ---- Abschluss einer Ebene: Statistik fortschreiben. r = { level, diff, time, win, coins, noDamage, potions, onlyBase, hpFrac, legendSlots, players, fogBoss }
+// ---- Abschluss einer Ebene: Statistik fortschreiben. r = { level, diff, time, win, coins, noDamage, potions, onlyBase, hpFrac, epicSlots, players, fogBoss }
 export function recordRun(r) {
   addStat('runs');
   if (r.coins > 0) { profile.coins += r.coins; addStat('coinsEarned', r.coins); }
@@ -327,7 +348,7 @@ export function recordRun(r) {
   if (r.onlyBase && r.diff >= 1) maxStat('purist', r.diff);
   if (r.level === LEVELS.at(-1).id && r.potions === 0) maxStat('noPotion' + r.level, 1);
   if (r.hpFrac <= 0.1) maxStat('survivor', 1);
-  if (r.legendSlots >= 4) maxStat('fullBook', 1);
+  if (r.epicSlots >= 4) maxStat('fullBook', 1);   // Zauberplätze in Episch oder Legendär
   if (r.players >= 4) addStat('coop4');
   if (r.fogBoss) maxStat('nebel', 1);
   const key = r.level + ':' + r.diff; if (!profile.best[key] || r.time < profile.best[key]) profile.best[key] = r.time;

@@ -1,11 +1,19 @@
 // Zauber, Seltenheiten und Charaktere als Daten.
 // kind bestimmt die Wirkung (siehe sim.js): bolt, cone, chain, nova, strike, zone, buff, pulse, wall, field,
 // barrier, channel, teleport, curse, trap, turret.
+// chance: Grundchance, dass ein Zauber in dieser Seltenheit aus einer Truhe fällt (der Rest ist gewöhnlich)
 export const RARITY = [
-  { id: 0, name: 'Gewöhnlich', color: 0xb8b8c4, dmg: 1.0, cd: 1.0, price: 150 },
-  { id: 1, name: 'Selten', color: 0x4a9aff, dmg: 1.25, cd: 0.9, price: 400 },
-  { id: 2, name: 'Episch', color: 0xb060ff, dmg: 1.55, cd: 0.8, price: 900 },
-  { id: 3, name: 'Legendär', color: 0xffc030, dmg: 1.9, cd: 0.7, price: 2000 },
+  { id: 0, name: 'Gewöhnlich', color: 0xb8b8c4, dmg: 1.0, cd: 1.0 },
+  { id: 1, name: 'Selten', color: 0x4a9aff, dmg: 1.25, cd: 0.9, chance: 0.08 },
+  { id: 2, name: 'Episch', color: 0xb060ff, dmg: 1.55, cd: 0.8, chance: 0.03 },
+  { id: 3, name: 'Legendär', color: 0xffc030, dmg: 1.9, cd: 0.7, chance: 0.01 },
+];
+// Verbesserungen im Zauberladen, je Zauber einzeln. Reihenfolge = Platz im Spielstand (profile.up[id] = [Fundchance, Schaden, Zauberzeit]).
+// step je Stufe: +20 % der Grundchance, +5 % Schaden, -6 % Zauberzeit. Preis der nächsten Stufe: p0 + Stufe * p1
+export const UPGRADES = [
+  { id: 'chance', name: 'Fundchance', max: 10, step: 0.2, p0: 50, p1: 25 },
+  { id: 'schaden', name: 'Schaden', max: 10, step: 0.05, p0: 50, p1: 25 },
+  { id: 'zeit', name: 'Zauberzeit', max: 5, step: 0.06, p0: 100, p1: 50 },
 ];
 export const ELEMENT = {
   feuer: { name: 'Feuer', color: 0xff7a20 }, eis: { name: 'Eis', color: 0x8fe4ff }, sturm: { name: 'Sturm', color: 0x7ab8ff },
@@ -41,8 +49,8 @@ export const SPELLS = {
   frostnova: { name: 'Frostnova', el: 'eis', rune: 'raute', kind: 'nova', mana: 22, cd: 8, dmg: 24, radius: 6, slow: 3.5, desc: 'Eisring um dich', legend: 'Gegner zerspringen in Splitter', L: { shatter: 1 } },
   kettenblitz: { name: 'Kettenblitz', el: 'sturm', rune: 'zickzack', kind: 'chain', mana: 20, cd: 4.5, dmg: 28, jumps: 3, range: 30, desc: 'Springt auf 3 Gegner', legend: '+3 Sprünge', L: { jumps: 6 } },
   donnerschlag: { name: 'Donnerschlag', el: 'sturm', rune: 'nblitz', kind: 'strike', mana: 20, cd: 5, dmg: 48, radius: 2.6, delay: 0.4, fx: 'donner', desc: 'Blitz vom Himmel', legend: 'betäubt 1,5 s', L: { stun: 1.5 } },
-  heilquell: { name: 'Heilquell', el: 'natur', rune: 'herz', kind: 'zone', zone: 'heil', mana: 30, cd: 16, heal: 9, radius: 3.2, dur: 5, self: true, desc: 'Heilzone für die Gruppe', legend: 'belebt Gefallene in der Zone', L: { revive: 1 } },
-  steinhaut: { name: 'Steinhaut', el: 'natur', rune: 'haus', kind: 'buff', buff: 'stein', dur: 6, mana: 22, cd: 14, desc: '50 % weniger Schaden', legend: 'wirft Nahkampfschaden zurück', L: { thorns: 25 } },
+  heilquell: { name: 'Heilquell', el: 'natur', rune: 'herz', kind: 'zone', zone: 'heil', mana: 30, cd: 16, heal: 10, radius: 3.2, dur: 5, self: true, desc: 'Heilzone für die Gruppe', legend: 'belebt Gefallene in der Zone', L: { revive: 1 } },
+  steinhaut: { name: 'Steinhaut', el: 'natur', rune: 'haus', kind: 'buff', buff: 'stein', dur: 6, mana: 22, cd: 14, schutz: 0.5, desc: '50 % weniger Schaden', legend: 'wirft Nahkampfschaden zurück', L: { thorns: 25 } },
   schattenpfeil: { name: 'Schattenpfeil', el: 'schatten', rune: 'v', kind: 'bolt', mana: 12, cd: 2.2, dmg: 24, speed: 28, leech: 0.25, proj: 'schatten', desc: 'Geschoss mit Lebensraub', legend: 'durchbohrt und heilt pro Treffer', L: { pierce: 2 } },
   arkanesalve: { name: 'Arkane Salve', el: 'arkan', rune: 'stern', kind: 'bolt', mana: 18, cd: 4, dmg: 9, count: 5, spread: 0.11, speed: 22, homing: 4, proj: 'arkan', desc: 'Fünf zielsuchende Pfeile', legend: '9 Pfeile', L: { count: 9 } },
   // Feuer
@@ -90,16 +98,34 @@ export const CHARACTERS = [
 ];
 for (const c of CHARACTERS) c.model = c.name;
 
-// Werte eines Zaubers in einer Seltenheit (Legendär überschreibt einzelne Parameter)
-export function spellStats(id, rarity = 0) {
-  const s = SPELLS[id], R = RARITY[rarity];
-  const out = { ...s, rarity, dmg: (s.dmg || 0) * R.dmg, heal: (s.heal || 0) * R.dmg, cd: s.cd * R.cd };
+// Werte eines Zaubers in einer Seltenheit (Legendär überschreibt einzelne Parameter) mit den Verbesserungen up = [Fundchance, Schaden, Zauberzeit]
+// aus dem Laden. Zauber ohne Schaden bekommen für „Schaden“ ihre eigene Wirkung stärker: Heilung, Schutz (Steinhaut), Bremsen (Zeitblase).
+export function spellStats(id, rarity = 0, up = null) {
+  const s = SPELLS[id], R = RARITY[rarity], n = up?.[1] || 0, k = 1 + UPGRADES[1].step * n;
+  const out = { ...s, rarity, dmg: (s.dmg || 0) * R.dmg * k, heal: (s.heal || 0) * R.dmg * k, cd: s.cd * R.cd * zeitK(up) };
   if (rarity === 3 && s.L) Object.assign(out, s.L, { legendary: true });
+  if (n) { if (s.dot) out.dot = { ...s.dot, dps: s.dot.dps * k }; if (s.schutz) out.schutz = s.schutz + 0.015 * n; if (s.tslow) out.tslow = s.tslow - 0.01 * n; if (out.thorns) out.thorns *= k; }
   return out;
 }
-export function rollRarity(rng = Math.random, bonus = 0) {
-  const x = rng() - bonus;
-  return x < 0.03 ? 3 : x < 0.13 ? 2 : x < 0.40 ? 1 : 0;
+// Zauberzeit: Anteil an Abklingzeit und Haltezeit beim Einrasten, der nach den Verbesserungen übrig bleibt
+export const zeitK = (up) => 1 - UPGRADES[2].step * (up?.[2] || 0);
+// Was die Verbesserung „Schaden“ bei diesem Zauber stärkt: [Name, Wert, Einheit]
+const zahl = (v) => (v < 20 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString('de-DE');
+export function wirkung(id, up = null, rarity = 0) {
+  const S = spellStats(id, rarity, up);
+  if (S.heal) return ['Heilung', zahl(S.heal), 'Leben je Sekunde'];
+  if (S.schutz) return ['Schutz', (S.schutz * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' %', 'weniger Schaden'];
+  if (S.tslow) return ['Bremsen', zahl(100 - S.tslow * 100) + ' %', 'langsamer'];
+  return ['Schaden', (S.count ? S.count + ' × ' : '') + zahl(S.dmg), 'Schaden'];
+}
+// Chancen [gewöhnlich, selten, episch, legendär] bei lvl Stufen „Fundchance“; k = Faktor aus Schwierigkeit und Boss-Truhe
+export function rarityChances(lvl = 0, k = 1) {
+  const f = (1 + UPGRADES[0].step * lvl) * k, l = Math.min(1, RARITY[3].chance * f), e = Math.min(1 - l, RARITY[2].chance * f), s = Math.min(1 - l - e, RARITY[1].chance * f);
+  return [1 - l - e - s, s, e, l];
+}
+export function rollRarity(rng = Math.random, lvl = 0, k = 1) {
+  const [, s, e, l] = rarityChances(lvl, k), x = rng();
+  return x < l ? 3 : x < l + e ? 2 : x < l + e + s ? 1 : 0;
 }
 
 // Startgeschwindigkeiten der Geschosse eines Zaubers (Fächer um die Hochachse, optional mit Bogen).

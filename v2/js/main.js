@@ -13,7 +13,7 @@ import { Casting } from './casting.js';
 import { Caster } from './cast.js';
 import { Sim } from './sim.js';
 import { View } from './view.js';
-import { SPELLS, RARITY, CHARACTERS, spellStats } from './spells.js';
+import { SPELLS, RARITY, UPGRADES, CHARACTERS, spellStats, wirkung } from './spells.js';
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub } from './hub.js';
 import { ladeMondschloss } from './mondschloss.js';
@@ -22,7 +22,7 @@ import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure } from './mages.js';
-import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel, WANDS } from './progress.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel, WANDS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
@@ -203,12 +203,16 @@ const runeName = (id) => RUNES[id]?.name || id;
 
 function offerSpell(ev) {
   if (G.paused || settings.open) { G.sim.onOffer(me.id, { id: ev.id, take: false }); return; }   // im Koop bei offenem Menü: später noch einmal anbieten
-  const sp = SPELLS[ev.s], R = RARITY[ev.q], st = spellStats(ev.s, ev.q);
-  const lines = [{ t: `${R.name} · ${sp.mana} Mana · ${st.cd.toFixed(1)} s Abklingzeit`, c: hex(R.color) }, { t: sp.desc + (st.legendary ? ` · ${sp.legend}` : '') }, { t: `Rune: ${runeName(sp.rune)}`, c: '#b8acc8' }];
+  const sp = SPELLS[ev.s], R = RARITY[ev.q], up = upOf(ev.s), st = spellStats(ev.s, ev.q, up);
+  const hat = G.slots.findIndex(s => s?.id === ev.s), alt = G.slots[hat];
+  // Schon im Buch und mindestens so gut: nicht fragen (die Rolle wird zu Münzen oder bleibt für die Mitspieler liegen)
+  if (alt && alt.rarity >= ev.q) { G.floatText(`${sp.name} hast du schon`, '#d8cce8'); G.sim.onOffer(me.id, { id: ev.id, take: false, alt: true }); return; }
+  const lines = [{ t: `${R.name} · ${wirkung(ev.s, up, ev.q).slice(1).join(' ')}`, c: hex(R.color) }, { t: `${sp.mana} Mana · lädt ${st.cd.toFixed(1).replace('.', ',')} s`, c: '#b8acc8' }, { t: sp.desc + (st.legendary ? ` · ${sp.legend}` : '') }, { t: `Rune: ${runeName(sp.rune)}`, c: '#b8acc8' }];
   const answer = (take, slot) => G.sim.onOffer(me.id, { id: ev.id, take, slot });
   const free = G.slots.findIndex(s => !s);
   const options = [];
-  if (free >= 0) options.push({ key: '1', label: 'Aufnehmen', c: '#9aff9a', fn: () => answer(true, free) });
+  if (alt) options.push({ key: '1', label: `Verbessern: ${RARITY[alt.rarity].name} → ${R.name}`, c: '#9aff9a', fn: () => answer(true, hat) });
+  else if (free >= 0) options.push({ key: '1', label: 'Aufnehmen', c: '#9aff9a', fn: () => answer(true, free) });
   else G.slots.forEach((s, i) => options.push({ key: String(i + 1), label: `Ersetzt: ${SPELLS[s.id].name}`, c: hex(RARITY[s.rarity].color), fn: () => answer(true, i) }));
   options.push({ key: '0', label: 'Liegen lassen', fn: () => answer(false) });
   openMenu({ title: sp.name, color: R.color, rune: sp.rune, runeColor: sp.color, lines, options, offerId: ev.id });
@@ -481,7 +485,7 @@ function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPo
 function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0);
   return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name });
-function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
+function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG, sp: lootPool() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyDir = new LobbyDir();
 // Fenster „Mehrspieler“: Knöpfe und Kurzstatus auf der Startseite passend zum Zustand
 function mpUi() { const on = online(); $('mphostpub').disabled = $('mphost').disabled = $('mpjoin').disabled = on; $('mpleave').hidden = !on; $('mpgo').hidden = !on;
@@ -561,7 +565,7 @@ net.on('message', (peer, msg) => {
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
     else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
-    else if (msg.t === 'hello' && msg.look) { MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); if (msg.f !== window.FASSUNG && r.f !== msg.f) andereFassung(MP.roster[r.slot].name); r.f = msg.f; }
+    else if (msg.t === 'hello' && msg.look) { r.sp = Object.fromEntries(Object.entries(msg.sp || {}).filter(([id]) => Object.hasOwn(SPELLS, id)).map(([id, n]) => [id, Math.max(0, Math.min(UPGRADES[0].max, n | 0))])); MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); if (msg.f !== window.FASSUNG && r.f !== msg.f) andereFassung(MP.roster[r.slot].name); r.f = msg.f; }
   } else if (MP.role === 'client') {
     MP.lastRx = performance.now();
     if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); if (msg.f !== window.FASSUNG) andereFassung(); }
@@ -830,7 +834,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
-  G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: { ...profile.shop }, fogStart: FOG_START });
+  G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: lootPool(), poolOf: (pid) => [...MP.remotes.values()].find(r => r.id === pid)?.sp, fogStart: FOG_START });
   // Mitspieler starten leicht versetzt (seitlich und nach hinten), damit niemand ineinander steht
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
@@ -842,7 +846,7 @@ async function beginLevel(lvl, diff, carry, seed) {
 function endRun(ev, silent = false) {
   G.state = 'end'; casting.cancel(); if (settings.open) settings.close(); if (!silent) setMusic('ende', { restart: true });
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
-  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, legendSlots: G.slots.filter(s => s && s.rarity === 3).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
+  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, epicSlots: G.slots.filter(s => s && s.rarity >= 2).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run
   if (ev.win) { CHAIN.push(G.level.id); if (G.level.id === LEVELS.at(-1).id && LEVELS.every(l => CHAIN.includes(l.id))) maxStat('marathon', DIFFS.indexOf(G.diff) + 1); } else CHAIN = [];
   const news = checkAchievements(false); saveProfile();

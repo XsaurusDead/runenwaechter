@@ -1,6 +1,6 @@
 // Host-Simulation der Ebene: Gegner, Geschosse, Zonen, Beute, Truhen, Boss, Tor.
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
-import { spellStats, rollRarity, boltVels, SPELLS } from './spells.js';
+import { spellStats, rollRarity, boltVels, SPELLS, UPGRADES } from './spells.js';
 import { Nav } from './nav.js';
 
 const POS = { x: 0, z: 0 };
@@ -26,6 +26,8 @@ export const PROJ = {
   pfeil: { r: 0.07, enemy: true },   // Pfeilfallen (Ebene 1)
 };
 export const PROJ_KEYS = Object.keys(PROJ);
+// Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
+const castStats = (msg) => spellStats(msg.s, msg.r || 0, [0, Math.max(0, Math.min(UPGRADES[1].max, msg.u | 0)), 0]);
 export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana'];
 // Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
 // deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
@@ -44,10 +46,10 @@ export class Sim {
     this.kills = 0; this.coins = 0; this.hasKey = false; this.gateOpen = false; this.done = false; this.over = false; this.overT = 0;
     this.boss = null; this.bossState = 'sleep'; this.roamT = 70;
     this.rng = opts.rng || Math.random;
-    // Schwierigkeit: Faktoren für Gegner-Leben, Schaden, Gruppengröße, Münzen und Bonus auf die Seltenheit
-    this.diff = { hp: 1, dmg: 1, spawn: 1, coins: 1, loot: 0, ...(opts.diff || {}) };
-    // Im Laden freigeschaltete Zauber: { id: höchste Seltenheit }. Ohne Pool fallen keine Zauberrollen.
-    this.pool = Object.entries(opts.pool || {}).filter(([id, q]) => SPELLS[id] && !SPELLS[id].base && q >= 0);
+    // Schwierigkeit: Faktoren für Gegner-Leben, Schaden, Gruppengröße, Münzen und die Chance auf bessere Seltenheiten
+    this.diff = { hp: 1, dmg: 1, spawn: 1, coins: 1, loot: 1, ...(opts.diff || {}) };
+    // Im Laden freigeschaltete Zauber: { id: Stufe der Fundchance }. poolOf(pid) gibt den Vorrat eines Mitspielers. Ohne Vorrat fallen keine Zauberrollen.
+    this.pool = opts.pool || {}; this.poolOf = opts.poolOf || (() => null);
     this.chan = {}; this.ice = [];
     // Ablauf der Ebene (Ziele, Boss, Ausgang) steckt im Skript des Layouts: start, update, onBossDead, chestLocked
     this.S = layout.script || {};
@@ -74,11 +76,13 @@ export class Sim {
   hidden(p) { return ((this.buffs[p.id] || {}).schleier || 0) > this.time; }
   // Nächster Spieler, den Gegner sehen können (unter dem Nachtschleier ist man unsichtbar)
   nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.io.players()) { if (!p.inGame || !p.alive || this.hidden(p)) continue; const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
-  // Zauberrolle aus dem freigeschalteten Vorrat würfeln (oder null, wenn nichts freigeschaltet ist)
-  rollScroll(minQ = 0) {
-    if (!this.pool.length) return null;
-    const [s, max] = this.pool[Math.floor(this.rng() * this.pool.length)];
-    return { s, q: Math.min(max, Math.max(minQ, rollRarity(this.rng, this.diff.loot))) };
+  // Zauberrolle würfeln: Vorrat und Fundchancen dessen, der die Truhe öffnet (hat er nichts freigeschaltet: die des Hosts, dann die eines
+  // Mitspielers), oder null, wenn niemand etwas freigeschaltet hat. k = Faktor auf die Chancen (Boss-Truhe)
+  vorrat(pid) { for (const p of [this.poolOf(pid), this.pool, ...this.players().map(q => this.poolOf(q.id))]) { const l = Object.entries(p || {}).filter(([id]) => SPELLS[id] && !SPELLS[id].base); if (l.length) return l; } return []; }
+  rollScroll(pid = null, k = 1) {
+    const l = this.vorrat(pid); if (!l.length) return null;
+    const [s, lvl] = l[Math.floor(this.rng() * l.length)];
+    return { s, q: rollRarity(this.rng, lvl, this.diff.loot * k) };
   }
   scaleMobs(list) { const n = Math.max(1, Math.round(list.length * this.diff.spawn)), out = []; for (let i = 0; i < n; i++) out.push(list[i % list.length]); return out; }
   nearestEnemy(x, z, maxD, skip) { let b = null, bd = maxD; for (const e of this.enemies) { if (e.st === 5 || e.def.ai === 'critter' || e === skip || (skip && skip.has?.(e))) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < bd) { bd = d; b = e; } } return b; }
@@ -112,7 +116,7 @@ export class Sim {
     const b = this.buffs[p.id] || {};
     amount *= this.diff.dmg;
     if (o.melee && b.schild > this.time) amount *= 0.5;
-    if (b.stein > this.time) amount *= 0.5;
+    if (b.stein > this.time) amount *= 1 - (b.schutz ?? 0.5);
     this.io.sendTo(p.id, { t: 'hurt', a: Math.round(amount), src, slow: o.slow || 0 });
     return true;
   }
@@ -123,15 +127,15 @@ export class Sim {
     if (e.curseT > 0) amount *= e.curseK;
     if (e.markT > 0) amount *= 1.25;
     if (o.vsSlow && e.slowT > 0) amount *= o.vsSlow;
-    amount = Math.max(1, Math.round(amount));
-    e.hp -= amount;
+    // Bruchteile zählen mit (sonst bliebe +5 % bei kleinen Treffern ohne Wirkung), angezeigt wird gerundet
+    amount = Math.max(1, amount); e.hp -= amount; if (e.hp < 0.5 && e.hp > 0) e.hp = 0;
     if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
     if (o.stun && !e.def.boss) e.stunT = Math.max(e.stunT, o.stun);
     if (o.stun && e.def.boss) e.slowT = Math.max(e.slowT, o.stun);
     if (o.root) { if (e.def.boss) e.slowT = Math.max(e.slowT, o.root); else e.rootT = Math.max(e.rootT, o.root); }
     if (o.mark) e.markT = Math.max(e.markT, o.mark);
     if (o.dot && e.hp > 0) this.addDot(e, { ...o.dot, el: o.el, by, c: color, cid: o.cid });
-    this.dmg.push([e.id, amount, color]);
+    this.dmg.push([e.id, Math.round(amount), color]);
     if (e.def.ai === 'critter') { e.st = 9; e.stT = 6; }
     else if (e.st === 8 || e.st === 9) this.aggro(e, by ? this.io.players().find(p => p.id === by) : null);
     // def.lethal(sim, e): eine Ebene kann den tödlichen Treffer abfangen (gibt true zurück, z. B. Wiedergeburt als Phönix)
@@ -347,7 +351,7 @@ export class Sim {
         zn.tick -= dt; if (zn.tick > 0) continue; zn.tick = 0.5;
         for (const p of this.players()) {
           if (Math.hypot(p.head.x - zn.x, p.head.z - zn.z) > zn.r) continue;
-          if (zn.kind === 'heil') { if (p.alive) this.io.sendTo(p.id, { t: 'heal', a: Math.round(zn.heal * 0.5), quiet: 1 }); else if (zn.revive) this.io.sendTo(p.id, { t: 'revive', hp: 0.4 }); }
+          if (zn.kind === 'heil') { if (p.alive) this.io.sendTo(p.id, { t: 'heal', a: Math.round(zn.heal * 5) / 10, quiet: 1 }); else if (zn.revive) this.io.sendTo(p.id, { t: 'revive', hp: 0.4 }); }
           else if (p.alive) this.hurtPlayer(p, zn.dps * 0.5, 'Gift');
         }
       }
@@ -371,9 +375,9 @@ export class Sim {
     const boss = c.id === this.L.bossChest?.id, y = 0.9;
     const near = pl || this.nearest(c.x, c.z, 12), dir = near ? Math.atan2(near.head.z - c.z, near.head.x - c.x) : null;
     const opener = pl?.id || by || near?.id; if (opener) this.io.sendTo(opener, { t: 'st', k: 'chest' });
-    const scroll = boss || this.rng() < 0.75 ? this.rollScroll(boss ? 2 : 0) : null;
+    const scroll = boss || this.rng() < 0.75 ? this.rollScroll(opener, boss ? 3 : 1) : null;
     // Ohne freigeschaltete Zauber gibt es statt der Rolle mehr Münzen
-    const base = boss ? 60 : 8 + Math.floor(this.rng() * 14), bonus = this.pool.length ? 0 : boss ? 40 : 10;
+    const base = boss ? 60 : 8 + Math.floor(this.rng() * 14), bonus = this.vorrat(opener).length ? 0 : boss ? 40 : 10;
     this.spawnPickup('muenzen', c.x, y, c.z, { v: Math.round((base + bonus) * this.diff.coins), dir });
     if (scroll) this.spawnPickup('rolle', c.x, y, c.z, { ...scroll, dir });
     if (boss || this.rng() < 0.5) this.spawnPickup('trank', c.x, y, c.z, { dir });
@@ -427,7 +431,11 @@ export class Sim {
     if (!p || id !== msg.id) return;
     if (msg.take) { p.dead = true; this.pickups = this.pickups.filter(q => !q.dead); for (const k of Object.keys(this.offer)) if (this.offer[k] === p.id) this.offer[k] = null;   // das Angebot der anderen erlischt
       this.io.emit({ t: 'pk', k: 'rolle', by: pid, s: p.s, q: p.q, slot: msg.slot, id: p.id }); }
-    else this.offer[pid + p.id] = this.time + 5;
+    else if (msg.alt) {
+      // Diesen Zauber hat der Spieler schon mindestens so gut. Gilt das für alle, wird die Rolle zu Münzen, sonst bleibt sie für die anderen liegen
+      this.offer[pid + p.id] = this.time + 20; (p.alt ||= new Set()).add(pid); if (!this.alive().every(q => p.alt.has(q.id))) return;
+      p.dead = true; this.pickups = this.pickups.filter(q => !q.dead); this.spawnPickup('muenzen', p.x, p.y, p.z, { v: Math.round([10, 25, 60, 150][p.q] * this.diff.coins) });
+    } else { p.alt?.delete(pid); this.offer[pid + p.id] = this.time + 5; }
   }
 
   // ------------------------------------------------------------ Hauptupdate
@@ -672,7 +680,7 @@ export class Sim {
 
   // Zauber ohne Geschoss (Kegel, Ring, Kette, Strahl, Fluch) öffnen Truhen, auf die sie zeigen oder die in ihrem Bereich liegen
   castChests(pid, msg) {
-    const S = spellStats(msg.s, msg.r || 0), [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
+    const S = castStats(msg), [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
     if (!['cone', 'nova', 'pulse', 'chain', 'curse', 'channel'].includes(S.kind)) return;
     for (const c of this.allChests()) {
       if (this.chests[c.id]) continue;
@@ -684,7 +692,7 @@ export class Sim {
 
   onCast(pid, slot, msg) {
     this.castChests(pid, msg);
-    const S = spellStats(msg.s, msg.r || 0);
+    const S = castStats(msg);
     const [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
     const el = S.el, c = EL_C[el] ?? 0, cid = msg.cid;
     const o = { slow: S.slow, stun: S.stun, el, cid };
@@ -801,7 +809,7 @@ export class Sim {
       }
       case 'buff': {
         const b = this.buffs[pid] ||= {}; b[S.buff] = this.time + S.dur;
-        if (S.thorns) b.thorns = S.thorns; else if (S.buff === 'stein') b.thorns = 0;
+        if (S.thorns) b.thorns = S.thorns; else if (S.buff === 'stein') b.thorns = 0; if (S.schutz) b.schutz = S.schutz;
         // Nachtschleier: wer diesen Spieler jagt, verliert ihn
         if (S.buff === 'schleier') for (const e of this.enemies) if (e.target && e.target.id === pid) { e.target = null; e.tgtT = 0; }
         this.io.emit({ t: 'fx', k: 'buff', pid, b: S.buff, d: S.dur, s: S.id });

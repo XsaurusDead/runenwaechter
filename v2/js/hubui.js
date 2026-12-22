@@ -3,11 +3,11 @@ import * as ss from '../../sternensiegel/control.js';
 // Stationen im Schloss: Globus (Ebene, Schwierigkeit), Zauberladen, Spiegel (Magier, Kostüm),
 // Stabständer (Stab, Anhänger, Leuchtspur), Lesepult (Startzauber), Trophäenwand (Erfolge).
 import { Board, hex } from './board.js';
-import { SPELLS, RARITY, ELEMENT, CHARACTERS, FINDABLE, spellStats } from './spells.js';
+import { SPELLS, RARITY, UPGRADES, ELEMENT, CHARACTERS, FINDABLE, spellStats, rarityChances, wirkung } from './spells.js';
 import { RUNES } from './runes.js';
 import {
   profile, saveProfile, DIFFS, LEVELS, ACHIEVEMENTS, WANDS, CHARMS, TRAILS, CHAR_NEED,
-  stat, tierOf, hasTier, needText, tierLabel, tierReward, charUnlocked, levelUnlocked, shopLevel, shopPrice, buySpell, startRarity,
+  stat, tierOf, hasTier, needText, tierLabel, tierReward, charUnlocked, levelUnlocked, spellOwned, spellPrice, buySpell, upOf, upSum, upPrice, buyUpgrade,
   costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount, skinOwned, buySkin,
 } from './progress.js';
 
@@ -16,12 +16,14 @@ const elColors = EL.map(e => hex(ELEMENT[e].color));
 const runeName = (id) => RUNES[id]?.name || id;
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const pct = (v) => Math.round(v * 100) + ' %';
+const dez = (v, n = 1) => v.toLocaleString('de-DE', { maximumFractionDigits: n }), pct1 = (v) => dez(v * 100) + ' %';
+const UP_MAX = UPGRADES.reduce((n, g) => n + g.max, 0);
 
 // ctx: { sfx(name), startRun(levelIndex, diffIndex), onEquip() }
 export function makeStations(hub, ctx) {
   const st = hub.stations, boards = {}, list = [];
   for (const [k, s] of Object.entries(st)) { const b = new Board(s.w); b.mesh.position.set(s.x, s.y, s.z); b.mesh.rotation.y = s.ry; hub.group.add(b.mesh); boards[k] = b; list.push(b); }
-  const S = { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopEl: 0, lookPage: 0, skinChar: Math.max(0, CHARACTERS.findIndex(c => c.id === profile.char)), skinSel: null, gearTab: 0, gearPage: 0, slot: 0, pultEl: 0, achPage: 0, msg: {} };
+  const S = { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopEl: 0, shopSel: null, lookPage: 0, skinChar: Math.max(0, CHARACTERS.findIndex(c => c.id === profile.char)), skinSel: null, gearTab: 0, gearPage: 0, slot: 0, pultEl: 0, achPage: 0, msg: {} };
   const say = (k, m, c = '#ffb060') => { S.msg[k] = { m, c }; };
   const ok = () => ctx.sfx('rune'), no = () => ctx.sfx('locked'), tick = () => ctx.sfx('draw');
   const all = () => { for (const b of list) b.invalidate(); };
@@ -37,7 +39,7 @@ export function makeStations(hub, ctx) {
       const sub = !l.built ? 'folgt in der nächsten Bauphase' : !open ? 'gesperrt' : best ? `Bestzeit ${fmtTime(best)} · ${l.sub}` : l.sub;
       ui.button(36, 148 + i * 66, 500, 60, `${l.id}  ${l.name}`, () => { S.level = i; hub.setLevel(i); tick(); if (!l.built) say('globus', `${l.name} wird in der nächsten Bauphase gebaut.`); else if (!open) say('globus', 'Gesperrt. ' + needText(l.need)); else S.msg.globus = null; }, { sel: S.level === i, off: false, align: 'left', lock: !open || !l.built, sub, color: open && l.built ? '#ffffff' : '#9a90a8', size: 25 });
     });
-    DIFFS.forEach((d, i) => ui.button(556, 150 + i * 78, 432, 68, d.name, () => { S.diff = i; profile.diff = i; saveProfile(); tick(); }, { sel: S.diff === i, align: 'left', color: hex(d.color), sub: `Münzen ×${String(d.coins).replace('.', ',')} · Beute: ${d.lootText}`, size: 27 }));
+    DIFFS.forEach((d, i) => ui.button(556, 150 + i * 78, 432, 68, d.name, () => { S.diff = i; profile.diff = i; saveProfile(); tick(); }, { sel: S.diff === i, align: 'left', color: hex(d.color), sub: `Münzen ×${String(d.coins).replace('.', ',')} · Seltene Zauber: ${d.lootText}`, size: 27 }));
     const d = DIFFS[S.diff], l = LEVELS[S.level], can = l.built && levelUnlocked(l);
     ui.text(`Gegner: Leben ${pct(d.hp)} · Schaden ${pct(d.dmg)} · Anzahl ${pct(d.spawn)}`, W / 2, 492, { size: 25, align: 'center', color: '#d8cce8' });
     const c = CHARACTERS.find(x => x.id === profile.char) || CHARACTERS[0];
@@ -46,27 +48,48 @@ export function makeStations(hub, ctx) {
     ui.button(W / 2 - 250, 626, 500, 96, 'Abenteuer beginnen', () => { profile.level = l.id; saveProfile(); ctx.startRun(S.level, S.diff); }, { off: !can, color: '#9aff9a', size: 36, fill: can ? 'rgba(90,200,110,0.22)' : null });
   });
 
-  // ---------------------------------------------------------------- Zauberladen
+  // ---------------------------------------------------------------- Zauberladen: links die Zauber des Elements, rechts der gewählte
+  // (freischalten, danach drei Verbesserungen: Fundchance, Schaden, Zauberzeit)
+  const kaufen = (ui, x, y, w, h, price, sub, fn) => {
+    const can = profile.coins >= price;
+    ui.button(x, y, w, h, dez(price), () => { if (fn()) { ok(); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${dez(price - profile.coins)} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', price: true, sub, size: 27 });
+  };
   boards.laden.set((ui) => {
-    const { W } = ui, disc = discount();
-    ui.frame('Zauberladen', `${profile.coins} Münzen`);
-    ui.tabs(EL.map(e => ELEMENT[e].name), S.shopEl, 108, (i) => { S.shopEl = i; tick(); }, { colors: elColors });
-    const ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]);
-    const rowH = Math.min(92, 500 / Math.max(1, ids.length));
-    ids.forEach((id, i) => {
-      const sp = SPELLS[id], y = 172 + i * rowH, lvl = shopLevel(id), price = shopPrice(id);
-      ss.row(ui.g,36,y+3,W-72,rowH-6,hex(sp.color));
-      ui.rune(sp.rune, 46, y + 8, rowH - 16, hex(sp.color));
-      ui.text(sp.name, 46 + rowH, y + rowH * 0.23, { size: 28, bold: true, title: true, color: lvl >= 0 ? hex(RARITY[lvl].color) : '#d8cce8' });
-      ui.text(`${sp.desc} · ${sp.mana} Mana · Rune: ${runeName(sp.rune)}`, 46 + rowH, y + rowH * 0.55, { size: 19, color: '#b8acc8', maxW: 520 });
-      ui.text(`Legendär: ${sp.legend || '–'}`, 46 + rowH, y + rowH * 0.81, { size: 18, color: '#a8905a', maxW: 520 });
-      ui.pips(700, y + rowH / 2, 4, lvl + 1, RARITY.map(r => hex(r.color)), 8, 22);
-      if (price == null) ui.text('vollständig', W - 46, y + rowH / 2, { size: 22, align: 'right', color: '#7dff9a', bold: true });
-      else { const R = RARITY[lvl + 1], can = profile.coins >= price; ui.button(W - 236, y + 10, 196, rowH - 20, `${price}`, () => { if (buySpell(id)) { ok(); say('laden', `${sp.name} ist jetzt bis ${RARITY[shopLevel(id)].name} in Truhen zu finden.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${price - profile.coins} Münzen.`); } }, { color: can ? hex(R.color) : '#8a809a', price: true, sub: lvl < 0 ? 'freischalten' : R.name, size: 26 }); }
+    const { W } = ui, disc = discount(), ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]), id = ids.includes(S.shopSel) ? S.shopSel : ids[0];
+    ui.frame('Zauberladen', `${dez(profile.coins)} Münzen`);
+    ui.tabs(EL.map(e => ELEMENT[e].name), S.shopEl, 108, (i) => { S.shopEl = i; S.shopSel = null; S.msg.laden = null; tick(); }, { colors: elColors });
+    const rowH = Math.min(100, 512 / ids.length);
+    ids.forEach((k, i) => {
+      const sp = SPELLS[k], own = spellOwned(k), y = 174 + i * rowH, h = rowH - 9;
+      ui.button(36, y, 300, h, sp.name, () => { S.shopSel = k; S.msg.laden = null; tick(); }, { sel: k === id, lock: !own, align: 'left', reserve: 62, sub: own ? `Verbessert ${upSum(k)} / ${UP_MAX}` : `${spellPrice()} Münzen`, color: own ? '#ffffff' : '#9a90a8', size: 25 });
+      ui.rune(sp.rune, 276, y + h / 2 - 26, 52, hex(sp.color));
     });
-    const y0 = 172 + ids.length * rowH + 14;
-    note(ui, 'laden', y0 + 7);
-    ui.wrap(`Freigeschaltete Zauber findest du als Schriftrollen in Truhen – höchstens in der gekauften Seltenheit.${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 727, W - 100, { maxLines: 1, size: 19, color: '#8a809a', align: 'center' });
+    // Rechte Seite: der gewählte Zauber
+    const sp = SPELLS[id], own = spellOwned(id), up = upOf(id), x = 352, w = W - 36 - x, ch = rarityChances(up[0]);
+    ss.row(ui.g, x, 174, w, 118, hex(sp.color)); ui.rune(sp.rune, x + 12, 184, 98, hex(sp.color));
+    ui.text(sp.name, x + 124, 200, { size: 31, bold: true, title: true, color: '#fff3d4', maxW: w - 140 });
+    ui.text(`${sp.desc} · ${sp.mana} Mana · Rune: ${runeName(sp.rune)}`, x + 124, 235, { size: 20, color: '#cfe0ee', maxW: w - 140 });
+    ui.text(`Legendär: ${sp.legend || '–'}`, x + 124, 266, { size: 19, color: hex(RARITY[3].color), maxW: w - 140 });
+    // Chancen, in welcher Seltenheit der Zauber aus Truhen fällt
+    RARITY.forEach((R, i) => ui.text(`${R.name} ${pct1(ch[i])}`, x + w * (i + 0.5) / 4, 313, { size: 20, bold: true, align: 'center', color: hex(R.color), maxW: w / 4 - 10 }));
+    if (!own) {
+      ui.wrap('Freigeschaltet liegt der Zauber als Schriftrolle in Truhen, mit etwas Glück direkt in einer besseren Seltenheit.', x + w / 2, 372, w - 70, { size: 22, align: 'center', color: '#cfe0ee', maxLines: 3 });
+      ui.wrap('Danach verbesserst du hier Fundchance, Schaden und Zauberzeit.', x + w / 2, 474, w - 70, { size: 21, align: 'center', color: '#a8bccd', maxLines: 1 });
+      kaufen(ui, x + w / 2 - 150, 524, 300, 92, spellPrice(), 'freischalten', () => { if (!buySpell(id)) return false; say('laden', `${sp.name} liegt ab jetzt in Truhen.`, '#9aff9a'); return true; });
+    } else UPGRADES.forEach((g, k) => {
+      const n = up[k], y = 338 + k * 116, h = 107, voll = n >= g.max, neu = up.map((v, i) => i === k && !voll ? v + 1 : v), pfeil = (f) => voll ? f(up) : `${f(up)} → ${f(neu)}`;
+      const [name, farbe, text] = k === 0 ? [g.name, hex(RARITY[3].color), `Legendär ${pfeil(u => pct1(rarityChances(u[0])[3]))}`]
+        : k === 1 ? [wirkung(id)[0], '#ff9a6a', `${pfeil(u => wirkung(id, u)[1])} ${wirkung(id)[2]}`]
+        : [g.name, '#8fe4ff', `Lädt in ${pfeil(u => dez(spellStats(id, 0, u).cd, 2) + ' s')}, Rune rastet schneller ein`];
+      ss.row(ui.g, x, y, w, h, farbe);
+      ui.text(name, x + 20, y + 25, { size: 26, bold: true, title: true, color: '#fff3d4' }); ui.text(`${n} / ${g.max}`, x + w - 196, y + 25, { size: 22, bold: true, align: 'right', color: '#b8acc8' });
+      ui.pips(x + 30, y + 56, g.max, n, farbe, 8, 27);
+      ui.text(text, x + 20, y + 86, { size: 20, color: '#cfe0ee', maxW: w - 210 });
+      if (voll) ui.text('ausgebaut', x + w - 94, y + h / 2, { size: 23, align: 'center', color: '#7dff9a', bold: true });
+      else kaufen(ui, x + w - 178, y + 14, 162, h - 28, upPrice(id, k), 'verbessern', () => { if (!buyUpgrade(id, k)) return false; say('laden', `${sp.name}: ${name} jetzt Stufe ${upOf(id)[k]}.`, '#9aff9a'); return true; });
+    });
+    if (profile.erstattet && !S.msg.laden) ui.text(`Deine früher gekauften Seltenheiten wurden erstattet: ${dez(profile.erstattet)} Münzen.`, W / 2, 703, { size: 22, align: 'center', color: '#9aff9a' }); else note(ui, 'laden', 703);
+    ui.wrap(`Die Chancen gelten für Leicht. Höhere Schwierigkeiten und Boss-Truhen sind besser.${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 730, W - 100, { maxLines: 1, size: 19, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Spiegel: Magier und Skin
@@ -130,24 +153,24 @@ export function makeStations(hub, ctx) {
   boards.pult.set((ui) => {
     const { W } = ui; ui.frame('Lesepult', 'Startzauber');
     profile.start.forEach((id, i) => {
-      const x = 36 + i * 480, sp = id && SPELLS[id] && shopLevel(id) >= 0 ? SPELLS[id] : null;
-      ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? `${RARITY[startRarity(id)].name} · ${sp.desc}` : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? hex(RARITY[startRarity(id)].color) : '#9a90a8', size: 28 });
+      const x = 36 + i * 480, sp = id && SPELLS[id] && spellOwned(id) ? SPELLS[id] : null;
+      ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? sp.desc : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? '#ffffff' : '#9a90a8', size: 28 });
       if (sp) ui.rune(sp.rune, x + 386, 122, 78, hex(sp.color));
     });
     ui.tabs(EL.map(e => ELEMENT[e].name), S.pultEl, 228, (i) => { S.pultEl = i; tick(); }, { colors: elColors, h: 48 });
     const ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.pultEl]);
     ids.forEach((id, i) => {
-      const sp = SPELLS[id], own = shopLevel(id) >= 0, x = 36 + (i % 2) * 480, y = 290 + Math.floor(i / 2) * 84, inSlot = profile.start.indexOf(id);
+      const sp = SPELLS[id], own = spellOwned(id), x = 36 + (i % 2) * 480, y = 290 + Math.floor(i / 2) * 84, inSlot = profile.start.indexOf(id);
       ui.button(x, y, 472, 74, sp.name, () => {
         if (!own) { no(); say('pult', `${sp.name} musst du erst im Zauberladen freischalten.`); return; }
         if (inSlot === S.slot) profile.start[S.slot] = null; else { if (inSlot >= 0) profile.start[inSlot] = profile.start[S.slot]; profile.start[S.slot] = id; }
         S.msg.pult = null; ok(); equip();
-      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${RARITY[startRarity(id)].name} · ${sp.mana} Mana · ${spellStats(id, startRarity(id)).cd.toFixed(1)} s` : 'im Laden freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
+      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${wirkung(id, upOf(id)).slice(1).join(' ')} · ${sp.mana} Mana · ${dez(spellStats(id, 0, upOf(id)).cd)} s` : 'im Laden freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
       if (own) ui.rune(sp.rune, x + 404, y + 8, 58, hex(sp.color));
     });
     note(ui, 'pult', 560);
     ui.button(W / 2 - 150, 606, 300, 54, 'Startplatz leeren', () => { profile.start[S.slot] = null; tick(); equip(); }, { size: 23, off: !profile.start[S.slot] });
-    ui.wrap('Zwei deiner vier Zauberplätze kannst du schon hier füllen: in der gekauften Seltenheit, höchstens Episch. Legendäre Zauber gibt es nur als Fund.', W / 2, 692, W - 100, { size: 20, color: '#8a809a', align: 'center' });
+    ui.wrap('Zwei deiner vier Zauberplätze kannst du schon hier füllen. Startzauber sind gewöhnlich, mit deinen Verbesserungen aus dem Laden. Bessere Seltenheiten findest du in Truhen.', W / 2, 692, W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Trophäenwand

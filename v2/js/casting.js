@@ -3,7 +3,8 @@ import * as art from '../../sternensiegel/atelier.js';
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
 import { matchRunes, prefixScore, RUNES } from './runes.js';
-import { SPELLS } from './spells.js';
+import { SPELLS, zeitK } from './spells.js';
+import { upOf } from './progress.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -73,16 +74,15 @@ export class Casting {
     // Je eindeutiger (großer Abstand zur zweitbesten Rune), desto weniger Formtreue wird verlangt – höchstens 0,07 weniger
     const ease = Math.min(0.07, Math.max(0, res.margin - 0.2) * 0.35);
     if (res.score < (isBase ? BASE_SCORE : LOCK_SCORE) - ease || res.margin < (isBase ? BASE_MARGIN : LOCK_MARGIN)) return null;
-    const rune = RUNES[res.id];
+    const rune = RUNES[res.id], entry = eq.find(e => SPELLS[e.id].rune === res.id);
     if (!final) {
       // Noch am Zeichnen? Passt die Zeichnung fast so gut zum Anfang einer anderen ausgerüsteten Rune (z. B. die erste Windung
       // einer Spirale zum Kreis), wird weitergezeichnet statt eingerastet
       const longer = ids.some(id => id !== res.id && prefixScore(this.pts2, id) > res.score - 0.05);
       const need = longer ? (rune.line != null ? DWELL.waitLine : DWELL.wait)
-        : rune.closed && res.closed && res.score > 0.88 ? DWELL.closed : isBase ? DWELL.base : rune.line != null ? DWELL.line : DWELL.rune;
+        : (rune.closed && res.closed && res.score > 0.88 ? DWELL.closed : isBase ? DWELL.base : rune.line != null ? DWELL.line : DWELL.rune) * zeitK(upOf(entry.id));   // Verbesserung „Zauberzeit“
       if (this.still < need) return null;
     }
-    const entry = eq.find(e => SPELLS[e.id].rune === res.id);
     return { entry, res };
   }
 

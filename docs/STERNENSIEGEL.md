@@ -28,7 +28,7 @@ Der Patch enthält die Änderungen für V1 und V2 einschließlich der neuen Date
 | --- | --- |
 | Browser | Titelmotiv mit Magierschloss, Ladeanzeige, Startauswahl, Hilfen, Grafikqualität, Löschdialog, Lobbyliste, Codeeingabe, Spielerstatus, Pause, Mauszeigerhilfe und Fadenkreuz |
 | Einstellungen | Ton, Stimmen, Mikrofonpegel und Geräte, Grafik, Bildrate, Steuerung für Maus und VR, Zehnerschritte, Plus und Minus, Auswahltasten, Schließen |
-| Zauberladen | Alle sechs Elemente, Preise, Rabatte, Upgrade-Stufen, Legendärtexte, Rückmeldungen und Freischaltungen |
+| Zauberladen | Alle sechs Elemente, Preise, Rabatte, Fundchancen, drei Verbesserungen je Zauber mit Stufenanzeige, Legendärtexte, Rückmeldungen und Freischaltungen |
 | Skin-Laden und Spiegel | Zehn Magier, je sechs Roben mit den Originalfarben, Sperren, Kauf, Ausrüsten und Basiszauber |
 | Weitere Stationen | Weltenglobus, Schwierigkeiten, Stabständer mit Zubehör, Lesepult mit zwei Startplätzen, Trophäenwand mit Fortschritt und Seitennavigation |
 | Abenteuer | Armschiene, Zauberliste mit Tränken, Münzen, Schlüssel und Abklingzeiten, Schriftrollen und Slotwechsel, Pause, Koop-Menü, Sieg, Niederlage und Ansagen |

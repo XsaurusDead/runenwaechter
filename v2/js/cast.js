@@ -2,6 +2,7 @@
 // Teleport, Meldung an die Simulation.
 import * as THREE from 'three';
 import { SPELLS, spellStats, boltVels } from './spells.js';
+import { upOf } from './progress.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -41,7 +42,7 @@ export class Caster {
   cast(entry, origin, dir) {
     const { G, LP, me, rig, fx } = this.c;
     const why = this.blocked(entry); if (why) { G.floatText(why, '#ffb060'); sfx('locked'); return false; }
-    const S = spellStats(entry.id, entry.rarity);
+    const up = upOf(entry.id), S = spellStats(entry.id, entry.rarity, up);
     let to = null;
     if (S.kind === 'teleport') { to = this.stepTarget(S.range, dir); if (!to) { G.floatText('Kein Platz zum Springen', '#ffb060'); sfx('locked'); return false; } }
     LP.mana -= S.mana; LP.manaPause = 1.0; G.cds[entry.key] = S.cd;
@@ -54,7 +55,7 @@ export class Caster {
     let o = origin;
     const h = rig.headPos();
     if (S.kind === 'nova' || S.self || to) o = V(h.x, G.layout.heightAt(h.x, h.z) + 1, h.z);
-    const msg = { s: entry.id, r: entry.rarity, o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(dir.x), r3(dir.y), r3(dir.z)], cid };
+    const msg = { s: entry.id, r: entry.rarity, u: up[1], o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(dir.x), r3(dir.y), r3(dir.z)], cid };
     if (to) {
       // Der Spieler versetzt sich selbst; die Simulation erfährt Start und Ziel
       msg.to = [r2(to.x), r2(to.z)];
@@ -80,7 +81,7 @@ export class Caster {
     if (ch.next <= 0) {
       ch.next += ch.S.iv;
       const o = rig.tip, d = rig.aimDir;
-      G.sim.onCast(me.id, 0, { s: ch.entry.id, r: ch.entry.rarity, o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(d.x), r3(d.y), r3(d.z)], cid: ch.cid, ch: ch.n++ });
+      G.sim.onCast(me.id, 0, { s: ch.entry.id, r: ch.entry.rarity, u: upOf(ch.entry.id)[1], o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(d.x), r3(d.y), r3(d.z)], cid: ch.cid, ch: ch.n++ });
       rig.pulse('right', 0.35, 50);
     }
   }

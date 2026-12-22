@@ -193,7 +193,7 @@ export const script2 = {
   start(sim) {
     const L = sim.L;
     sim.f3 = { seals: L.seals.map(() => ({ st: 0, p: 0, wave: 0, sendT: 0 })), broken: 0, thin: L.thin.map(() => ({ st: 0, t: 0 })), gey: L.geysers.map(g => ({ t: g.ph, st: 0 })), drops: (L.drops || []).map(() => ({ st: 0, t: 0 })), tick: 0, hintT: {} };
-    const first = sim.rollScroll(1);
+    const first = sim.rollScroll();
     if (first) sim.spawnPickup('rolle', L.start.x - Math.sin(L.start.yaw) * 3, L.heightAt(L.start.x, L.start.z) + 1.1, L.start.z - Math.cos(L.start.yaw) * 3, { ...first, still: true });
     sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Brich die drei Frostsiegel im Tal', c: '#bfe8ff' }, { t: 'Sie halten das Tor des Frostschlosses im Norden versiegelt', c: '#d8cce8' }], d: 7 });
   },

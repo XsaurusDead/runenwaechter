@@ -79,18 +79,38 @@ Strich, Dach, Winkel, Schild, Gamma (Γ), Keil (<) und Sieben (7).
 
 ## 5. Die 30 findbaren Zauber
 
-Ein Zauber kann in Runs nur auftauchen, wenn er im Zauberladen freigeschaltet wurde. Jeder Zauber hat 4 Seltenheiten:
+Ein Zauber kann in Runs nur auftauchen, wenn er im Zauberladen freigeschaltet wurde (150 Münzen). In welcher der
+4 Seltenheiten er aus der Truhe kommt, ist Fundglück:
 
-| Seltenheit | Farbe | Schaden | Abklingzeit | Ladenpreis | Besonderheit |
-|---|---|---|---|---|---|
-| Gewöhnlich | Grau | 100 % | 100 % | 150 Münzen | – |
-| Selten | Blau | 125 % | 90 % | 400 | – |
-| Episch | Lila | 155 % | 80 % | 900 | – |
-| Legendär | Gold | 190 % | 70 % | 2.000 | Spezialeffekt (siehe Tabelle) |
+| Seltenheit | Farbe | Grundchance | mit Fundchance 10 | Schaden | Abklingzeit | Besonderheit |
+|---|---|---|---|---|---|---|
+| Gewöhnlich | Grau | 88 % | 64 % | 100 % | 100 % | – |
+| Selten | Blau | 8 % | 24 % | 125 % | 90 % | – |
+| Episch | Lila | 3 % | 9 % | 155 % | 80 % | – |
+| Legendär | Gold | 1 % | 3 % | 190 % | 70 % | Spezialeffekt (siehe Tabelle) |
+
+Die Schwierigkeit vervielfacht die Chancen für Selten, Episch und Legendär (×1 / ×1,25 / ×1,5 / ×2), die Boss-Truhe
+noch einmal ×3. Garantierte Seltenheiten gibt es nicht, auch nicht bei der Startrolle einer Ebene.
+
+**Verbesserungen im Zauberladen**, je freigeschaltetem Zauber einzeln (`UPGRADES` in `v2/js/spells.js`):
+
+| Verbesserung | Stufen | je Stufe | Preis je Stufe | alle Stufen |
+|---|---|---|---|---|
+| Fundchance | 10 | +20 % der Grundchance (Legendär 1 % → 1,2 % … 3 %) | 50, dann je +25 | 1.625 |
+| Schaden | 10 | +5 % Schaden (höchstens +50 %) | 50, dann je +25 | 1.625 |
+| Zauberzeit | 5 | −6 % Abklingzeit und Haltezeit beim Einrasten (höchstens −30 %) | 100, dann je +50 | 1.000 |
+
+Zauber ohne Schaden verbessern an derselben Stelle ihre eigene Wirkung: Heilquell heilt mehr, Steinhaut schützt mehr
+(50 % → 65 %), Zeitblase bremst stärker (70 % → 80 %). Die Verbesserungen gehören dem Spieler und gelten für jede
+Seltenheit des Zaubers. Basiszauber lassen sich nicht verbessern.
+
+Findet man einen Zauber, den man schon trägt, in besserer Seltenheit, ersetzt er den alten auf demselben Platz. Ist er
+nicht besser, wird die Rolle zu Münzen (10 / 25 / 60 / 150); im Koop bleibt sie liegen, solange ein Mitspieler sie
+gebrauchen kann.
 
 Man trägt 4 Slots. Findet man einen fünften Zauber, wählt man, welchen man tauscht (oder lässt ihn liegen).
-Zwei der vier Slots kann man am Lesepult im eigenen Zimmer schon vor dem Run füllen: in der gekauften Seltenheit,
-höchstens Episch. Legendäre Zauber gibt es nur als Fund.
+Zwei der vier Slots kann man am Lesepult im eigenen Zimmer schon vor dem Run füllen: gewöhnlich, mit den
+eigenen Verbesserungen. Bessere Seltenheiten gibt es nur als Fund.
 
 | # | Zauber | Element | Wirkung | Rune | Legendär-Effekt |
 |---|---|---|---|---|---|
@@ -169,10 +189,10 @@ Eine einzige große Halle über Lava, an den Außenwänden rundum **Lavafälle**
 
 | Schwierigkeit | Gegner-Leben | Gegner-Schaden | Spawnrate | Münzen | Beute |
 |---|---|---|---|---|---|
-| Leicht | 75 % | 70 % | 80 % | ×1 | meist gewöhnlich |
-| Mittel | 100 % | 100 % | 100 % | ×1,5 | öfter selten |
-| Schwer | 150 % | 140 % | 130 % | ×2,2 | öfter episch |
-| Experte | 220 % | 190 % | 160 % | ×3,5 | beste Chance auf legendär |
+| Leicht | 75 % | 70 % | 80 % | ×1 | Grundchance |
+| Mittel | 100 % | 100 % | 100 % | ×1,5 | Chance ×1,25 |
+| Schwer | 150 % | 140 % | 130 % | ×2,2 | Chance ×1,5 |
+| Experte | 220 % | 190 % | 160 % | ×3,5 | Chance ×2 |
 
 ## 9. Erfolge und Freischaltungen
 
@@ -195,8 +215,8 @@ Am Anfang ist alles außer den drei Start-Charakteren und ihren Basiszaubern ges
 | Überlebenskünstler (Run mit höchstens 10 % Leben beendet) | einmalig | Kostüm |
 | Sammler (Zauber im Laden freigeschaltet) | 5 / 15 / 30 | Rabatt im Laden |
 | Goldrausch (Münzen insgesamt verdient) | 1.000 / 5.000 / 20.000 / 50.000 | Kostüme |
-| Legendär (legendäre Zauber gefunden) | 1 / 10 / 25 | Stab-Leuchtspuren |
-| Volles Buch (Run mit 4 legendären Zaubern beendet) | einmalig | Zauberstab „Sternenholz“ |
+| Legendär (legendäre Zauber gefunden) | 1 / 5 / 12 | Stab-Leuchtspuren |
+| Volles Buch (Run mit 4 Zaubern in Episch oder besser beendet) | einmalig | Zauberstab „Sternenholz“ |
 | Elementarmeister (je Element eigener Eintrag, 6 Stück: Kills mit dem Element) | 250 / 1.000 / 3.000 | Element-Kostüme und -Anhänger |
 | Charaktertreue (je Charakter eigener Eintrag, 5 Stück: Ebenen abgeschlossen) | 5 / 20 / 50 | Kostüme des Charakters |
 | Lebensretter (Mitspieler wiederbelebt) | 5 / 25 / 100 | Anhänger |
@@ -233,8 +253,8 @@ mitten in einer Ebene). Die Verbindung läuft direkt zwischen den Geräten (WebR
 - Spieler können einander nicht verletzen: Zauber und Zonen der Spieler treffen nur Gegner.
 - Gefallene werden wiederbelebt, wenn ein lebender Mitspieler 3 Sekunden bei ihnen steht. Liegen alle, ist der
   Run verloren. Gegner haben je weiterem Spieler 40 % mehr Leben.
-- Jeder hat eigenes Leben, Mana, Tränke, Zauberplätze, Münzen und Erfolge. Zauberrollen fallen aus dem Vorrat des
-  Hosts.
+- Jeder hat eigenes Leben, Mana, Tränke, Zauberplätze, Münzen und Erfolge. Zauberrollen fallen aus dem Vorrat und mit den
+  Fundchancen dessen, der die Truhe öffnet; Schaden und Zauberzeit gelten für den, der zaubert.
 - Mitspieler erscheinen als ihre Magier-Figur mit Namen; ein Lichtpunkt zeigt die Stabhand.
 
 **Zehn Magier** (Modelle vom Projektinhaber, je 6 Skins):
@@ -470,14 +490,14 @@ Stab zeigt (Abzug wählt aus), im Browser mit der Maus.
 | Station | Ort | Funktion |
 |---|---|---|
 | Globus | Bibliothek | Ebene und Schwierigkeit wählen, Run starten |
-| Zauberladen | Ostflügel | Zauber und ihre Seltenheiten mit Münzen freischalten (150 / 400 / 900 / 2.000) |
+| Zauberladen | Ostflügel | Zauber freischalten (150) und je Zauber Fundchance, Schaden und Zauberzeit verbessern |
 | Spiegel | Zimmer | Magier und Kostüm wählen, das Abbild zeigt die Wahl |
 | Stabständer | Zimmer | Zauberstab (9), Anhänger (23), Leuchtspur (9) |
-| Lesepult | Zimmer | zwei Startzauber aus dem gekauften Vorrat |
+| Lesepult | Zimmer | zwei Startzauber aus den freigeschalteten Zaubern (gewöhnlich, mit Verbesserungen) |
 | Trophäenwand | Zimmer | alle Erfolge mit Stufen, Fortschritt und nächster Belohnung |
 
 **Zauber.** Alle 30 findbaren Zauber und 10 Basiszauber sind gebaut, jeder mit eigener Rune und Legendär-Effekt.
-In Runs fallen nur Zauber, die im Laden freigeschaltet sind, höchstens in der gekauften Seltenheit. Ohne
+In Runs fallen nur Zauber, die im Laden freigeschaltet sind, mit den Chancen aus Abschnitt 5. Ohne
 freigeschaltete Zauber geben Altar und Truhen stattdessen mehr Münzen.
 
 **Erfolge.** 35 Einträge mit zusammen 101 Stufen (`v2/js/progress.js`). Stufen ohne Gegenstand geben Münzen
