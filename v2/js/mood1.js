@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { NOISE, makeNightSky } from './hubsky.js';
 import { GLOW } from './fx.js';
 import { sfx } from './audio.js';
+import { Footprints } from './placing.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -72,13 +73,17 @@ function rainMesh(n = 2200) {
 // Gibt die Lichtquellen zurück: [{ x, y, z, c, k }]  (y = Höhe über dem Boden)
 export function prepareMood1(L, H, r) {
   const M = moodOf(L), src = [];
+  // Zusätzliche Dinge nur auf freie Plätze stellen (eigene Liste, damit ein erneuter Aufbau derselben Karte dasselbe ergibt)
+  const T = L.taken, own = T && new Footprints(T.table); T?.sync(L.col, /prop/);
+  for (const t of L.traps || []) own?.add(own.rect(t.x, t.z, 0.85, 0.85));
+  const place = (e, reach = 1.2) => { if (T && !T.fit(e, reach, 0.04, (x, z) => L.pathDist(x, z) > 1.5, own)) return null; own?.add(T.of(e.n, e.x, e.z, e.rot, e.s)); L.statics.push(e); return e; };
   // Laternen und Fackeln: Lichtpfützen am Abend, in der Nacht und im Gewitter
   if (M.pool) { for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 }); for (const t of L.torches || []) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 }); }
   if (L.variant === 'herbst') {
     // Erntezeit: Apfelkisten, Fässer und Garbenhaufen an den Häusern, Vogelscheuchen auf der Wiese, mehr Pilze im Wald
-    for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); L.statics.push({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); } }
+    for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); place({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); } }
     for (let i = 0, n = 0; i < 300 && n < 7; i++) { const a = r() * 6.283, d = 20 + r() * 80, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) > 0.2 || L.pathDist(x, z) < 3) continue;
-      L.statics.push({ n: 'Dummy', x, z, rot: r() * 6, s: 1.1, dy: 0 }); for (let k = 0; k < 5; k++) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, rot: r() * 6, s: 1.2 + r() * 0.4 }); n++; }
+      place({ n: 'Dummy', x, z, rot: r() * 6, s: 1.1, dy: 0 }); for (let k = 0; k < 5; k++) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, rot: r() * 6, s: 1.2 + r() * 0.4 }); n++; }
     for (let i = 0, n = 0; i < 1200 && n < 160; i++) { const a = r() * 6.283, d = 10 + Math.sqrt(r()) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.4 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: ['Mushroom_Laetiporus', 'Mushroom_RedCap', 'Mushroom_Oyster', 'Mushroom_Common'][Math.floor(r() * 4)], x, z, rot: r() * 6, s: 0.9 + r() * 0.9 }); n++; }
     // Laub auf dem Boden: unter Bäumen dicht, auf der Wiese verstreut
     const leaves = L.trees.filter(t => Math.hypot(t.x, t.z) < L.R + 4);
@@ -97,7 +102,7 @@ export function prepareMood1(L, H, r) {
   if (L.variant !== 'nacht') return { M, src };
   const doorOf = (h) => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 1.35);   // vor der Tür, vor der Bank unter dem Fenster
   // Kerzen an jeder Haustür, an den Türmen und am Steinkreis
-  const candle = (x, z, rot, big) => { L.statics.push({ n: big ? 'Candles_2' : 'Candles_1', x, z, rot, s: big ? 1.2 : 1.0, dy: 0.02 }); src.push({ x, z, y: 0.7, c: 0xffa848, k: 0.7 }); };
+  const candle = (x, z, rot, big) => { const e = place({ n: big ? 'Candles_2' : 'Candles_1', x, z, rot, s: big ? 1.2 : 1.0, dy: 0 }); if (e) src.push({ x: e.x, z: e.z, y: 0.7, c: 0xffa848, k: 0.7 }); };
   for (const h of L.houses) { const [dx, dz] = doorOf(h); const c = Math.cos(h.rot), s = Math.sin(h.rot); for (const sd of [-1, 1]) candle(dx + sd * 0.95 * c, dz - sd * 0.95 * s, r() * 6, sd > 0); }
   for (const T of L.towers) { const [x, z] = T.toW(2.4, 3.4); candle(x, z, r() * 6, true); }
   if (L.grove) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5; candle(L.grove.x + Math.cos(a) * 4.6, L.grove.z + Math.sin(a) * 4.6, r() * 6, i % 2 === 0); }

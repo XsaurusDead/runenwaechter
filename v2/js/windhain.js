@@ -67,17 +67,6 @@ export function meadowView(L) {
   view.houses = L.houses.map(h => ({ ...h, pieces: [
     { n:'RW_House' + h.type, x:0, y:0, z:0, r:0 }
   ] }));
-  // This decorative, non-colliding trap uses a world-space offset in layout1.
-  // Some rotations put it directly in the door. Only adjust its rendered copy.
-  const hut = L.houses.find(h => h.type === 'C');
-  if (hut) {
-    const [dx,dz] = hut.toW(1, hut.l / 2);
-    view.statics = view.statics.map(o => {
-      if (o.n !== 'BearTrapClosed' || Math.hypot(o.x-dx,o.z-dz) >= 1.65) return o;
-      const [x,z] = hut.toW(3.2,-.55);
-      return { ...o, x, z };
-    });
-  }
   return view;
 }
 

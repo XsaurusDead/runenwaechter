@@ -161,12 +161,16 @@ export function buildWorld1(source, scene, Q = 1) {
     houses.addGeo(new THREE.BoxGeometry(h.w + 0.5, 1.6, h.l + 0.5), foundMat, new THREE.Matrix4().multiplyMatrices(base, mtx(0, -0.82, 0)), grp);
   }
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
+  const baseY = new Map(), low = (x, z, e) => Math.min(H(x, z), H(x + e, z), H(x - e, z), H(x, z + e), H(x, z - e));   // tiefster Punkt der Grundfläche
   for (const s of L.statics) {
+    if (s.on) { fixed.add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
     if (s.n === '_pole') { fixed.addGeo(poleGeo, poleMat, mtx(s.x, H(s.x, s.z) + s.dy, s.z), ck(s.x, s.z)); continue; }
     // Größe der Grundfläche: flache Dinge folgen dem Hang, stehende Dinge sitzen auf dem tiefsten Punkt ihrer Grundfläche (schweben nie)
     const bx = (lib['RW_' + s.n] || lib[s.n])?.box, rad = bx && !bx.isEmpty() ? Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 * s.s : 0.5;
+    if (s.n === 'AxeBronze') { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, 0.4, -0.015).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ck(s.x, s.z)); continue; }   // liegt auf der Seite
+    if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); fixed.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
     if (FLAT.test(s.n)) { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
-    const e = Math.min(rad * 0.7, 2), y = Math.min(H(s.x, s.z), H(s.x + e, s.z), H(s.x - e, s.z), H(s.x, s.z + e), H(s.x, s.z - e)) + s.dy;
+    const y = low(s.x, s.z, Math.min(rad * 0.7, 2)) + s.dy; baseY.set(s, y);
     fixed.add(s.n, mtx(s.x, y, s.z, s.rot, s.s), ck(s.x, s.z));
   }
   { const base = mtx(L.tower.x, H(L.tower.x, L.tower.z) - 0.1, L.tower.z, L.tower.rot); for (const p of L.towerPieces) marks.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), 'ruine'); }
@@ -184,7 +188,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (const lx of [-1.56, -1.0]) marks.addGeo(beam(new THREE.Vector3(lx, 0, -0.95), new THREE.Vector3(lx, FLOOR2 + 0.75, -1.72), 0.07), wood, at(I), T.id);
     for (let k = 1; k <= 11; k++) { const t = k / 12.2; marks.addGeo(beam(new THREE.Vector3(-1.56, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), new THREE.Vector3(-1.0, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), 0.05), wood, at(I), T.id); }
     for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
-    { const [gx, gz] = T.toW(1.7, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
+    { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.35, gz); }
   }
   for (const l of L.lanterns) for (const q of lib.RW_Lantern?.parts || []) fixed.addGeo(q.geo, winMat(q.mat), mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z));
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
@@ -218,12 +222,12 @@ export function buildWorld1(source, scene, Q = 1) {
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
   for (const o of L.grass) { if (!keep()) continue; const y = H(o.x, o.z) - 0.03; gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
-  for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep()) deko.add(o.n, mtx(o.x, H(o.x, o.z) - 0.03, o.z, o.rot, o.s), c64(o));
-  for (const o of L.small) if (keep()) klein.add(o.n, mtx(o.x, H(o.x, o.z) - 0.03, o.z, o.rot, o.s), c36(o));
+  for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep()) deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), c64(o));
+  for (const o of L.small) if (keep()) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), c36(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
   const windBushes = new StaticBatch({ lod: ['near', 512] });
   for (const o of L.bushes) (o.n.startsWith('RW_') ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), big(o));
-  for (const o of L.rocks) mid.add(o.n, mtx(o.x, H(o.x, o.z) - 0.25 * o.s, o.z, o.rot, o.s), big(o));
+  for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), big(o));
   chunks.push(...tag(trees.build(group), 'baum'), ...tag(treesFar.build(group), 'baum'), ...tag(rim.build(group), 'baum'), ...tag(gNear.build(group), 'gras'), ...tag(gFar.build(group), 'gras'), ...tag(deko.build(group), 'gras'), ...tag(klein.build(group), 'gras'), ...tag(windBushes.build(group), 'busch'), ...tag(mid.build(group), 'busch'));
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
@@ -259,12 +263,12 @@ export function buildWorld1(source, scene, Q = 1) {
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 
   // ---- Fallen: Fangeisen (offen, schnappen zu), Trittplatten der Pfeilfallen, Wespennester, Sumpflöcher
-  const trapObjs = (L.traps || []).map((t) => { const y = H(t.x, t.z) + 0.02, o = instantiate('BearTrapOpen'), c = instantiate('BearTrapClosed'); for (const m of [o, c]) { m.position.set(t.x, y, t.z); m.rotation.y = t.rot || 0; m.scale.setScalar(1.35); group.add(m); } c.visible = false; return { o, c }; });
+  const trapObjs = (L.traps || []).map((t) => { const o = instantiate('BearTrapOpen'), c = instantiate('BearTrapClosed'), M = onSlope(H, t.x, t.z, t.rot || 0, 1.35, 0.6, -0.01); for (const m of [o, c]) { M.decompose(m.position, m.quaternion, m.scale); group.add(m); } c.visible = false; return { o, c }; });
   const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab);
     const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); rune.position.y = 0.105; g.add(rune); group.add(g);
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.27, sy, a.sz + dz / l * 0.27); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(slit);
     return { g, slab, t: -1 }; });
   const nestMat = new THREE.MeshLambertMaterial({ vertexColors: true }), nests = (L.nests || []).map((n) => { const geo = new THREE.SphereGeometry(0.34, 10, 10).scale(1, 1.45, 1), P = geo.attributes.position, col = [];
       for (let i = 0; i < P.count; i++) { const k = 0.5 + 0.5 * Math.sin(P.getY(i) * 26); col.push(0.42 + 0.28 * k, 0.3 + 0.2 * k, 0.12 + 0.06 * k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

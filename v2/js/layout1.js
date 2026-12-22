@@ -3,8 +3,21 @@
 import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
+import { Footprints, gridHeights } from './placing.js';
 
 export const R1 = 112; // begehbarer Radius
+// Grundflächen der Bausteine (lokal x0, x1, z0, z1 in Metern, aus den Modellen gemessen): damit steht nichts ineinander
+const FOOT1 = {
+  AnvilLog: [-0.41, 0.52, -0.35, 0.47], AxeBronze: [-0.2, 0.1, -0.45, 0.45], Barrel: [-0.35, 0.35, -0.35, 0.35], BarrelApples: [-0.35, 0.35, -0.35, 0.35], BarrelHolder: [-0.68, 0.68, -0.35, 0.39],
+  BearTrapClosed: [-0.56, 0.56, -0.59, 0.82], Bench: [-1.39, 1.39, -0.27, 0.27], BookStand: [-0.31, 0.31, -0.26, 0.26], Brick: [-0.25, 0.28, -0.16, 0.13], Bricks: [-1.06, 0.74, -0.79, 0.82], BucketMetal: [-0.24, 0.24, -0.21, 0.24], BucketWooden_1: [-0.22, 0.22, -0.2, 0.18],
+  CageSmall: [-0.43, 0.42, -0.42, 0.46], Candles_1: [-0.38, 0.5, -0.47, 0.37], Candles_2: [-0.48, 0.5, -0.43, 0.56], Cart: [-1.35, 1.93, -1.79, 1.03], Cauldron: [-0.49, 0.49, -0.47, 0.47], ChainCoil: [-0.58, 0.49, -0.41, 0.5], ColumnRound: [-0.33, 0.33, -0.33, 0.33], ColumnRoundShort: [-0.25, 0.25, -0.25, 0.25],
+  CrateWooden: [-0.43, 0.42, -0.45, 0.45], Dummy: [-0.4, 0.4, -0.29, 0.29], FarmCrateApple: [-0.36, 0.36, -0.21, 0.21], FarmCrateCarrot: [-0.36, 0.36, -0.36, 0.21], FarmCrateEmpty: [-0.36, 0.36, -0.21, 0.21], Pot1Broken: [-0.38, 0.37, -0.39, 0.39], Pot2: [-0.23, 0.23, -0.23, 0.23], Pot2Broken: [-0.23, 0.23, -0.23, 0.23], Pot3Broken: [-0.23, 0.23, -0.23, 0.23],
+  PropWagon: [-0.98, 0.97, -3.15, 0.87], RW_Menhir: [-1.26, 1.25, -1.21, 1.18], RW_Sign: [-1.04, 1.05, -0.27, 0.3], RW_Stump: [-0.83, 0.92, -0.81, 0.81], RW_Well: [-1.73, 1.73, -1.16, 1.16], Rope_2: [-0.38, 0.42, -0.45, 0.4], Skull: [-0.22, 0.22, -0.31, 0.28], StallCartEmpty: [-2.11, 0.91, -0.53, 0.53], StallEmpty: [-0.92, 0.92, -0.46, 0.47],
+  StatueFox: [-0.6, 0.75, -0.9, 0.77], StatueStag: [-1.71, 0.6, -0.6, 0.67], Stool: [-0.24, 0.24, -0.24, 0.24], TorchMetal: [-0.11, 0.11, 0, 0.39], WeaponStand: [-0.69, 0.69, -0.49, 0.49], Whetstone: [-0.56, 0.58, -0.37, 0.53],
+};
+const FLOORS1 = { FloorSquareLarge: [-0.99, 0.99, -0.99, 0.99], FloorSquares: [-1, 1, -1, 1], FloorDiamond: [-1, 1, -1, 1] };
+// Bewegliche Dinge weichen aus, wenn der gewürfelte Platz schon belegt ist; Säulen, Mauern, Statuen und Platten bleiben, wo sie sind
+const MOVABLE = /^(Barrel|Crate|FarmCrate|Stall|PropWagon|Bench|Cart|WeaponStand|Cauldron|CageSmall|AnvilLog|AxeBronze|Bucket|Whetstone|Dummy|Candles|Skull|Pot|Brick|Rope|ChainCoil|BearTrap|Stool|TorchMetal)/;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- Häuser aus Bausteinen
@@ -58,12 +71,15 @@ export function housePieces(type, r) {
   // Einrichtung (eigene Liste: wird nur aus der Nähe gezeichnet)
   const nOuter = P.length;
   const inner = [];
+  // Innenmaße der Häuser: Wand 8 cm vor der Rasterlinie, Pfosten weitere 8 cm davor (A: x ±1 und z 0/±2, B: ±1, C: hinten 0, Seiten ±1)
   if (type === 'C') {
-    add('BedTwin1', -0.95, 0.03, -1.7, 0); add('Barrel', 1.4, 0.03, -2.4, r() * 3); add('Stool', 1.2, 0.03, 0.8, r() * 3); add('ShelfSimple', -1.86, 1.6, 0.6, Math.PI / 2);
+    add('BedTwin1', -0.88, 0.03, -1.6, 0); add('Barrel', 1.4, 0.03, -2.4, r() * 3); add('Stool', 1.2, 0.03, 0.8, r() * 3); add('ShelfSimple', -1.96, 1.6, 0.1, Math.PI / 2);
     inner.push({ x: 1.1, z: -1.2, rot: -Math.PI / 2 });
   } else {
-    add('BedTwin1', -1.95, 0.03, -hl + 1.35, 0); add('Bookcase_2', 1.6, 0.03, -hl + 0.42, 0); add('TableLarge', 1.5, 0.03, 0.6, Math.PI / 2); add('Chair_1', 0.6, 0.03, 0.2, -Math.PI / 2); add('Chair_1', 0.6, 0.03, 1.2, -Math.PI / 2 + 0.5);
-    add('Cabinet', -2.72, 0.03, 1.2, Math.PI / 2); add('Barrel', 2.4, 0.03, hl - 0.7, 0.7); add('CandleStickTriple', 1.5, 0.85, 0.5, 0); add('Mug', 1.3, 0.85, 1.0, 1); add('Pot1Broken', -1.2, 0.03, hl - 1.0, 2); add('BookStack_1', 1.7, 0.85, -0.1, 0.4);
+    // Stühle mit dem Sitz zum Tisch; Schrank zwischen den Wandpfosten (im kleineren Haus näher an der Tür, dort steht sonst das Bett)
+    const small = type === 'B';
+    add('BedTwin1', -1.88, 0.03, -hl + 1.4, 0); add('Bookcase_2', 1.7, 0.03, -hl + 0.38, 0); add('TableLarge', 1.5, 0.03, 0.6, Math.PI / 2); add('Chair_1', 0.62, 0.03, 0.0, Math.PI / 2); add('Chair_1', 0.5, 0.03, 1.15, Math.PI / 2 + 0.35);
+    add('Cabinet', -2.72, 0.03, small ? 2.0 : 1.0, Math.PI / 2); add('Barrel', 2.45, 0.03, hl - 0.5, 0.7); add('CandleStickTriple', 1.5, 0.843, 0.5, 0); add('Mug', 1.3, 0.843, 1.0, 1); add('Pot1Broken', small ? -1.75 : -1.2, 0.03, small ? 1.0 : hl - 1.0, 2); add('BookStack_1', 1.7, 0.843, -0.1, 0.4);
     inner.push({ x: -0.2, z: -hl + 1.0, rot: 0 });
   }
   return { pieces: P.slice(0, nOuter), furniture: P.slice(nOuter), segs, inner, w: T.w, l: T.l };
@@ -190,17 +206,30 @@ export function makeLayout1(seed = 1337) {
   pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); pad(L.camp.x, L.camp.z, L.camp.r + 1); pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
   for (const T of L.towers) T.y = pad(T.x, T.z, 5).h; for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
 
+  // ab hier stehen alle ebenen Plätze fest: Höhen ab jetzt genau auf dem sichtbaren Geländenetz (300 m, 2-m-Raster, siehe world1.js)
+  L.heightAt = gridHeights(L.heightAt, 300, 150);
+
   // ---- Feste Objekte (Name, Position, Drehung, Größe, Höhenversatz); col = Kollisionsradius
   L.statics = []; L.inner = [];
   // Längliche Dinge bekommen eine Kapsel entlang ihrer Achse statt eines Kreises (sonst stößt man seitlich an Luft und läuft an den Enden hindurch):
-  // [halbe Länge der Mittellinie, Radius, Achse]  – Maße aus den Modellen
-  const LONG = { PropWagon: [1.2, 0.8, 'z'], Bench: [1.1, 0.3, 'x'], StallEmpty: [0.55, 0.45, 'x'], StallCartEmpty: [1.05, 0.5, 'x'], StatueStag: [0.5, 0.55, 'x'], RW_Well: [0.6, 1.0, 'x'], BarrelHolder: [0.35, 0.38, 'x'], WeaponStand: [0.3, 0.5, 'x'], Whetstone: [0.15, 0.45, 'x'] };
-  const S = (n, x, z, rot = 0, s = 1, dy = 0, col = 0) => { L.statics.push({ n, x, z, rot, s, dy }); if (!col) return; const g = LONG[n];
-    if (g) { const c = Math.cos(rot), sn = Math.sin(rot), ax = g[2] === 'x' ? c : sn, az = g[2] === 'x' ? -sn : c, h = g[0] * s; L.col.addSeg(x - ax * h, z - az * h, x + ax * h, z + az * h, g[1] * s, 'prop'); }
-    else L.col.addCircle(x, z, col, 'prop'); };
-  const SL = (o, n, lx, lz, rot = 0, s = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); S(n, x, z, o.rot + rot, s, dy, col); };   // in lokalen Koordinaten eines Ortes
+  // [halbe Länge der Mittellinie, Radius, Achse, Mitte auf der Achse]  – Maße aus den Modellen
+  const LONG = { PropWagon: [0.75, 0.8, 'z', -1.95], Bench: [1.1, 0.3, 'x', 0], StallEmpty: [0.55, 0.45, 'x', 0], StallCartEmpty: [1.0, 0.5, 'x', -0.6], StatueStag: [0.5, 0.55, 'x', 0], RW_Well: [0.6, 1.0, 'x', 0], BarrelHolder: [0.35, 0.38, 'x', 0], WeaponStand: [0.3, 0.5, 'x', 0], Whetstone: [0.15, 0.45, 'x', 0], Cart: [0.35, 1.0, 'x', 0.3] };
+  const taken = new Footprints(FOOT1); L.taken = taken;
+  for (const h of L.houses) taken.add(taken.rect(h.x, h.z, h.w / 2, h.l / 2, h.rot), 'haus');   // auch das Innere der Häuser ist belegt (dort stehen die Möbel)
+  const hold = (n, x, z, s = 1) => taken.add(taken.of(n, x, z, 0, s), 'frei');   // Platz vorab freihalten
+  // on = Baustein, auf dem dieser steht (Höhe und Lage richten sich nach ihm). Gibt den Eintrag zurück, null = kein Platz gefunden.
+  const S = (n, x, z, rot = 0, s = 1, dy = 0, col = 0, on = null) => {
+    const e = { n, x, z, rot, s, dy }; if (on) e.on = on;
+    else if (MOVABLE.test(n)) { taken.sync(L.col, /prop/); const pd = Math.min(L.pathDist(x, z), 1.9) - 0.05; if (!taken.fit(e, 3, 0.05, (px, pz) => L.pathDist(px, pz) > pd)) return null; }
+    L.statics.push(e); if (on) return e;
+    ({ x, z } = e); taken.add(taken.of(n, x, z, rot, s), 'ding'); if (!col) return e;
+    const g = LONG[n], c = Math.cos(rot), sn = Math.sin(rot); let k;
+    if (g) { const ax = g[2] === 'x' ? c : sn, az = g[2] === 'x' ? -sn : c, h = g[0] * s, m = g[3] * s; k = L.col.addSeg(x + ax * (m - h), z + az * (m - h), x + ax * (m + h), z + az * (m + h), g[1] * s, 'prop'); }
+    else k = L.col.addCircle(x, z, col, 'prop');
+    k.of = e; return e; };
+  const SL = (o, n, lx, lz, rot = 0, s = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); return S(n, x, z, o.rot + rot, s, dy, col); };   // in lokalen Koordinaten eines Ortes
   // Weiler: Dorfplatz mit Marktstand, Wagen, Fässern
-  { const h = L.hamlet;
+  { const h = L.hamlet; hold('RW_Well', h.x + 0.6, h.z - 1.3, 1.25);   // der Ziehbrunnen kommt später dazu
     S('PropWagon', h.x + 1.5, h.z + 2, r() * 6, 1, 0, 1.2); S('Barrel', h.x - 3, h.z - 1, 0, 1, 0, 0.4); S('CrateWooden', h.x - 3.6, h.z + 0.2, 0.4, 1, 0, 0.5); S('BarrelApples', h.x - 2.4, h.z - 2.2, 1, 1, 0, 0.4);
     S('StallEmpty', h.x + 4.4, h.z - 3.6, r() * 6, 1, 0, 1.0); S('StallCartEmpty', h.x - 1.5, h.z + 5.2, r() * 6, 1, 0, 1.0); S('BarrelHolder', h.x + 2.6, h.z + 5.4, 1.2, 1, 0, 0.6); S('BucketMetal', h.x - 4.2, h.z - 2.6, 0, 1.2); S('FarmCrateCarrot', h.x + 5.4, h.z + 1.2, 0.4, 1.3, 0, 0.4); S('Bench', h.x - 0.5, h.z - 4.6, r() * 0.6, 1, 0, 0.6); }
   // Hof: Feld mit Zaun, Vogelscheuche, Kisten
@@ -212,7 +241,7 @@ export function makeLayout1(seed = 1337) {
     S('FarmCrateApple', dx, dz, 0.3, 1.4); S('FarmCrateEmpty', dx + 1.1, dz - 0.8, 1.1, 1.4); S('BucketWooden_1', ex, ez, 0, 1.2); S('Barrel', ex - 0.9, ez + 0.6, 0, 1, 0, 0.4); S('PropWagon', L.farm.x + 2, L.farm.z + 1.5, r() * 6, 1, 0, 1.2); S('AnvilLog', dx - 4.5, dz + 0.5, 1, 1, 0, 0.5); }
   // Steinkreis mit Altar
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; const short = i % 3 === 1; S(short ? 'ColumnRoundShort' : 'ColumnRound', L.grove.x + Math.cos(a) * 6.2, L.grove.z + Math.sin(a) * 6.2, r() * 6, 1, short ? -0.1 : -0.3, 0.45); }
-  S('FloorSquareLarge', L.grove.x, L.grove.z, 0.4, 1.5, 0.06); S('BookStand', L.grove.x, L.grove.z, Math.PI, 1, 0.08, 0.4); S('StatueStag', L.grove.x - 9.5, L.grove.z - 3, 1.2, 1, -0.1, 0.9); S('Bricks', L.grove.x + 4, L.grove.z + 2.5, 1, 1); S('Pot2Broken', L.grove.x - 3.2, L.grove.z + 3.4, 2, 1); S('Candles_1', L.grove.x + 1.4, L.grove.z - 1.2, 0, 1.4, 0.08); S('Candles_2', L.grove.x - 1.5, L.grove.z + 1.1, 1, 1.4, 0.08);
+  S('FloorSquareLarge', L.grove.x, L.grove.z, 0.4, 1.5, 0.06); S('BookStand', L.grove.x, L.grove.z, Math.PI, 1, 0.08, 0.4); S('StatueStag', L.grove.x - 9.5, L.grove.z - 3, 1.2, 1, -0.1, 0.9); S('Bricks', L.grove.x + 4, L.grove.z + 2.5, 1, 1); S('Pot2Broken', L.grove.x - 3.2, L.grove.z + 3.4, 2, 1); S('Candles_1', L.grove.x + 1.4, L.grove.z - 1.2, 0, 1.4, 0.03); S('Candles_2', L.grove.x - 1.5, L.grove.z + 1.1, 1, 1.4, 0.03);
   L.altar = { id: 'altar', x: L.grove.x, z: L.grove.z + 0.15 };
   // Lager des Waldriesen: Ruinenring, offen zum Weg hin
   const open = Math.atan2(campDoor.z - L.camp.z, campDoor.x - L.camp.x);
@@ -226,7 +255,7 @@ export function makeLayout1(seed = 1337) {
     L.col.addSeg(x - Math.cos(rot) * 1.85, z + Math.sin(rot) * 1.85, x + Math.cos(rot) * 1.85, z - Math.sin(rot) * 1.85, 0.3, 'wall');
   }
   { const c = L.camp;
-    S('Banner_1', c.x - 2, c.z - 9, 0.5, 1.6, 4.2); S('Banner_2', c.x + 7, c.z - 5, -1.2, 1.6, 4.2); S('WeaponStand', c.x + 6, c.z + 4, -2, 1.2, 0, 0.7); S('Cauldron', c.x - 5, c.z + 3, 0, 1.3, 0, 0.6);
+    S('Banner_1', c.x - 2, c.z - 9, 0.5, 1.6, 3.8); S('Banner_2', c.x + 7, c.z - 5, -1.2, 1.6, 3.8); hold('Cauldron', c.x - 1, c.z + 1, 2.2); hold('Stool', c.x + 3, c.z - 3, 2.6); S('WeaponStand', c.x + 6, c.z + 4, -2, 1.2, 0, 0.7); S('Cauldron', c.x - 5, c.z + 3, 0, 1.3, 0, 0.6);
     S('CrateWooden', c.x + 8.5, c.z - 1, 0.3, 1.2, 0, 0.6); S('Barrel', c.x + 8.2, c.z + 0.6, 0, 1.2, 0, 0.45); S('Skull', c.x - 1.5, c.z + 6, 1, 2); S('Skull', c.x + 3, c.z - 7, 2, 2.4); S('Cart', c.x - 8, c.z - 4, 1, 1, 0, 1.2); S('CageSmall', c.x - 6.5, c.z + 7, 0.6, 1.5, 0, 0.7); S('ChainCoil', c.x + 5, c.z + 7.5, 0, 1.5); S('Pot3Broken', c.x + 1, c.z + 8.5, 1, 1.2);
     for (const [dx, dz] of [[-2, -9], [7, -5]]) { L.statics.push({ n: '_pole', x: c.x + dx, z: c.z + dz, rot: 0, s: 1, dy: 0 }); L.col.addCircle(c.x + dx, c.z + dz, 0.2, 'prop'); }
     L.fire = { x: c.x - 1, z: c.z + 1 }; L.col.addCircle(L.fire.x, L.fire.z, 0.9, 'fire');
@@ -241,9 +270,9 @@ export function makeLayout1(seed = 1337) {
   L.gateDoorCol = gseg(-1.7, -0.2, 1.7, -0.2, 0.35, 'gate');
   gseg(-2.2, -4.5, 2.2, -4.5, 0.6, 'wall');
   for (let x = -2; x <= 2; x += 2) for (let z = 2; z <= 6; z += 2) GS('FloorSquareLarge', x, z, 0, 1.0, 0.05);
-  GS('Stairs', 0, 8, Math.PI, 1.0, -0.75); GS('ColumnRound', -3.6, 3, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 3, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
-  GS('FlagWall2', -2.9, 0.5, 0, 1.4, 3.2); GS('FlagWall2', 2.9, 0.5, 0, 1.4, 3.2); GS('Candles_1', -1.4, 1.2, 0, 1.5, 0.08); GS('Candles_2', 1.5, 1.3, 0, 1.5, 0.08);
-  L.torches = [[-3.6, 3], [3.6, 3]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });
+  GS('ColumnRound', -3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('ColumnRound', 3.6, 4.6, 0, 1.1, -0.2, 0.45); GS('StatueFox', -6.5, 5.5, 0.4, 1.1, -0.1, 0.8); GS('StatueFox', 6.5, 5.5, -0.4, 1.1, -0.1, 0.8);
+  GS('FlagWall2', -3.6, 5.0, 0, 0.9, 3.5); GS('FlagWall2', 3.6, 5.0, 0, 0.9, 3.5);   // hängen vorn an den beiden Säulen GS('Candles_1', -1.4, 1.2, 0, 1.5, 0.04); GS('Candles_2', 1.5, 1.3, 0, 1.5, 0.04);
+  L.torches = [[-3.6, 4.6], [3.6, 4.6]].map(([lx, lz]) => { const [x, z] = G.toW(lx, lz); return { x, z, y: 4.6 }; });
   // Turmruine neben dem Tor (drei Stockwerke Bruchstein mit Dach, weithin sichtbar)
   { const sh = towerShell(3, true); L.towerPieces = sh.pieces; L.towerPieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 9.36, z: 0, r: 0, s: 0.92 });
     for (const [ax, az, bx, bz] of sh.segs) { const [x0, z0] = L.tower.toW(ax, az), [x1, z1] = L.tower.toW(bx, bz); L.col.addSeg(x0, z0, x1, z1, 0.25, 'wall'); }
@@ -255,10 +284,10 @@ export function makeLayout1(seed = 1337) {
     for (const [ax, az, bx, bz] of [[-2, -2, 2, -2], [2, -2, 2, 2], [2, 2, -2, 2], [-2, 2, -2, -2]]) { const [x0, z0] = T.toW(ax, az), [x1, z1] = T.toW(bx, bz); L.colUp.addSeg(x0, z0, x1, z1, 0.22, 'wall'); }
     // Einrichtung: [Name, lx, Höhe, lz, Drehung, Größe]
     T.furniture = [
-      ['Barrel', 1.3, 0.03, -1.35, 0, 1], ['CrateWooden', 0.3, 0.03, -1.4, 0.3, 0.9], ['NightstandShelf', -1.55, 0.03, 0.95, Math.PI / 2, 1], ['Stool', -0.8, 0.03, 0.4, 1, 1], ['Mug', -1.5, 1.24, 0.9, 0, 1], ['TorchMetal', 1.9, 2.0, -0.2, -Math.PI / 2, 1], ['Rope_2', 1.5, 0.03, 0.7, 0, 1.2], ['Whetstone', 0.9, 0.03, -0.6, 1, 1.2],
-      ['Bookcase_2', 1.66, FLOOR2, 0.3, -Math.PI / 2, 0.92], ['NightstandShelf', -1.55, FLOOR2, 1.1, Math.PI / 2, 1], ['CandleStick', -1.5, FLOOR2 + 1.21, 1.1, 0, 1], ['BookStack_1', -1.45, FLOOR2 + 0.62, 1.05, 0.5, 1], ['Stool', -0.2, FLOOR2, 1.2, 0.4, 1], ['Banner_2', 0, FLOOR2 + 2.4, -1.9, 0, 1], ['Bottle_1', 0.2, FLOOR2, -1.5, 0, 1.2], ['SmallBottle', 0.45, FLOOR2, -1.6, 0, 1.4],
+      ['Barrel', 1.32, 0.03, -1.35, 0, 1], ['CrateWooden', 0.35, 0.03, -1.3, 0.1, 0.9], ['NightstandShelf', -1.59, 0.03, 0.95, Math.PI / 2, 1], ['Stool', -0.8, 0.03, 0.4, 1, 1], ['Mug', -1.57, 1.24, 0.9, 0, 1], ['TorchMetal', 1.8, 2.0, -0.2, -Math.PI / 2, 1], ['Rope_2', -0.6, 0.03, 1.25, 0, 1], ['Whetstone', 1.22, 0.03, -0.3, Math.PI / 2, 1],
+      ['Bookcase_2', 1.58, FLOOR2, 0.3, -Math.PI / 2, 0.92], ['NightstandShelf', -1.59, FLOOR2, 1.0, Math.PI / 2, 1], ['CandleStick', -1.57, FLOOR2 + 1.21, 1.0, 0, 1], ['BookStack_1', -1.6, FLOOR2 + 0.705, 1.0, Math.PI / 2, 0.95], ['Stool', -0.2, FLOOR2, 1.2, 0.4, 1], ['FlagWall2', -0.7, FLOOR2 + 2.3, 1.6, Math.PI, 0.75], ['Bottle_1', 0.15, FLOOR2, -1.5, 0, 1.2], ['SmallBottle', 0.32, FLOOR2, -1.3, 0, 1.4],
     ];
-    { const [x, z] = T.toW(1.3, -1.35); L.col.addCircle(x, z, 0.4, 'prop'); } { const [x, z] = T.toW(0.3, -1.4); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(-1.55, 0.95); L.col.addCircle(x, z, 0.35, 'prop'); }
+    { const [x, z] = T.toW(1.32, -1.35); L.col.addCircle(x, z, 0.4, 'prop'); } { const [x, z] = T.toW(1.25, -0.3); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(0.35, -1.3); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(-1.55, 0.95); L.col.addCircle(x, z, 0.35, 'prop'); }
     { const [x0, z0] = T.toW(1.6, -0.4), [x1, z1] = T.toW(1.6, 1.0); L.colUp.addSeg(x0, z0, x1, z1, 0.25, 'prop'); }
     const [cx, cz] = T.toW(0.9, -1.2); L.chests.push({ id: 'c_' + T.id, x: cx, z: cz, y: T.y + FLOOR2 + 0.02, rot: T.rot, tower: T.id }); L.colUp.addCircle(cx, cz, 0.45, 'chest');
     // außen: Feuerstelle, Holz, Karren
@@ -269,22 +298,22 @@ export function makeLayout1(seed = 1337) {
     const W = (n, lx, lz, rot, s = 1.5, dy = -0.05) => { SL(R, n, lx, lz, rot, s, dy); const c = Math.cos(rot), sn = Math.sin(rot), [x0, z0] = R.toW(lx - c * s, lz + sn * s), [x1, z1] = R.toW(lx + c * s, lz - sn * s); L.col.addSeg(x0, z0, x1, z1, 0.3, 'wall'); };
     W(pick(['Wall', 'WallHole', 'WallBroken']), -1.5, -4.5, 0); W(pick(['WallBroken', 'WallDoubleBroken']), 1.5, -4.5, 0); W(pick(['Wall', 'WallDoubleHole']), -4.5, -1.5, Math.PI / 2); W('WallBroken', 4.5, -1.5, -Math.PI / 2); W(pick(['WallHalf', 'WallBroken']), -4.5, 1.5, Math.PI / 2);
     SL(R, 'WallArchRoundOvergrown', 0, 4.5, 0, 1.5, -0.05); SL(R, 'ColumnRound', -3, 4.5, 0, 1, -0.2, 0.45); SL(R, 'ColumnRoundShort', 3, 4.5, 0, 1, -0.1, 0.45); SL(R, 'Bricks', 2.5, 1.5, r() * 6, 1.3); SL(R, 'Brick', -1, 2.6, r() * 6, 1.5); SL(R, 'Pot3Broken', -3.2, -3.2, 1, 1.2); SL(R, 'Pot2', 3.2, -3.4, 0, 1.2, 0, 0.4);
-    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, 2, 1.8); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -0.9, -3.1, 0, 1.4, 0.06);
+    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, 2, 1.8); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -0.9, -3.1, 0, 1.4, 0.02);
     const [cx, cz] = R.toW(0, -3.2); L.chests.push({ id: 'c_' + R.id, x: cx, z: cz, rot: R.rot }); L.col.addCircle(cx, cz, 0.45, 'chest');
   }
   // Schrein der Waldgeister: Prüfung in zwei Wellen, danach öffnet sich die Schreintruhe
   { const Z = L.shrine;
     SL(Z, 'FloorSquareLarge', 0, 0, 0, 2.2, 0.05); SL(Z, 'StatueStag', 0, -4.2, Math.PI / 2 + 0.35, 0.9, -0.1, 1.0); SL(Z, 'StatueFox', -4.4, -1.2, 0.6, 1.0, -0.1, 0.8); SL(Z, 'StatueFox', 4.4, -1.2, -0.6, 1.0, -0.1, 0.8);
     for (const [lx, lz] of [[-3, 3], [3, 3], [-3, -3], [3, -3]]) SL(Z, 'ColumnRoundShort', lx, lz, 0, 1, -0.1, 0.4);
-    SL(Z, 'Candles_1', -1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'Candles_2', 1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'FlagWall2', -3, -3, 0, 1.3, 2.4); SL(Z, 'FlagWall2', 3, -3, 0, 1.3, 2.4);
+    SL(Z, 'Candles_1', -1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'Candles_2', 1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'FlagWall2', -3, -2.6, 0, 0.68, 1.62); SL(Z, 'FlagWall2', 3, -2.6, 0, 0.68, 1.62);
     const [cx, cz] = Z.toW(0, -1.7); L.shrineChest = { id: 'c_schrein', x: cx, z: cz, rot: Z.rot }; L.chests.push(L.shrineChest); L.col.addCircle(cx, cz, 0.45, 'chest');
     L.shrineLights = [[-3, 3], [3, 3], [-3, -3], [3, -3]].map(([lx, lz]) => { const [x, z] = Z.toW(lx, lz); return { x, z, y: 2.3 }; }); }
   // Jägerhütte: Holz und Werkzeug
   // (alles relativ zur Hütte und mit mindestens 1 m Abstand zu Wand und Ecken: keine Kerben, in denen man hängen bleibt)
   { const h = L.houses[4], [ax, az] = h.toW(3.2, 1.5), [bx, bz] = h.toW(-3.65, 2.2), [cx, cz] = h.toW(4.1, 2.4), [kx, kz] = h.toW(-3.5, 4.4);
-    S('AxeBronze', ax, az, 1, 1.2); S('CrateWooden', cx, cz, 0.5, 1, 0, 0.5); S('Barrel', bx, bz, 0, 1, 0, 0.4); S('AnvilLog', kx, kz, 2, 1, 0, 0.5); S('BearTrapClosed', ax + 2.2, az - 1.5, 1, 1.2); }
+    S('AxeBronze', ax, az, 1, 1.2); S('CrateWooden', cx, cz, 0.5, 1, 0, 0.5); S('Barrel', bx, bz, 0, 1, 0, 0.4); S('AnvilLog', kx, kz, 2, 1, 0, 0.5); { const [tx, tz] = h.toW(3.4, -0.6); S('BearTrapClosed', tx, tz, h.rot + 1, 1.2); } }
   // Start: zwei Säulen am Weg
-  { const st = frame({ x: L.start.x, z: L.start.z, rot: face(L.start.x, L.start.z, L.cross.x, L.cross.z) }); SL(st, 'ColumnRoundShort', -2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'ColumnRoundShort', 2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'FlagWall2', -2.6, 5, 0, 1.2, 1.9); SL(st, 'Candles_1', 2.2, 4.2, 0, 1.4); }
+  { const st = frame({ x: L.start.x, z: L.start.z, rot: face(L.start.x, L.start.z, L.cross.x, L.cross.z) }); SL(st, 'ColumnRoundShort', -2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'ColumnRoundShort', 2.6, 5, 0, 1, -0.1, 0.35); SL(st, 'FlagWall2', -2.6, 4.6, Math.PI, 0.68, 1.62); SL(st, 'Candles_1', 2.2, 4.2, 0, 1.4); }
 
   // ---- Mehrere Stockwerke in den Wachtürmen
   // groundAt gilt für den eigenen Spieler (merkt sich, ob er gerade die Leiter hoch- oder hinuntersteigt), floorNear für Mitspieler-Figuren
@@ -302,6 +331,8 @@ export function makeLayout1(seed = 1337) {
   L.colFor = () => L.upper ? L.colUp : L.col;
   L.floorNear = (x, z, headY) => { for (const T of L.towers) if (inTower(T, x, z)) return T.y + (headY - T.y > 3.7 ? FLOOR2 : 0.02); return L.heightAt(x, z); };
 
+  // Freier Platz: kein Hindernis im Umkreis rad
+  const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
   // ---- Laternen entlang der Wege
   L.lanterns = [];
   for (const p of L.paths) {
@@ -311,7 +342,7 @@ export function makeLayout1(seed = 1337) {
       let t = acc;
       while (t < len) {
         const x = ax + ux * t - uz * 2.4 * sd, z = az + uz * t + ux * 2.4 * sd;
-        if (Math.hypot(x, z) < R1 - 6 && dist({ x, z }, L.hamlet) > 4 && dist({ x, z }, L.camp) > L.camp.r + 3 && dist({ x, z }, L.gate) > 12 && L.towers.every(T => dist({ x, z }, T) > 5) && L.pathDist(x, z) > 2) { L.lanterns.push({ x, z, rot: Math.atan2(-uz * sd, ux * sd) + Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); }
+        if (Math.hypot(x, z) < R1 - 6 && dist({ x, z }, L.hamlet) > 4 && dist({ x, z }, L.camp) > L.camp.r + 3 && dist({ x, z }, L.gate) > 12 && L.towers.every(T => dist({ x, z }, T) > 5) && L.pathDist(x, z) > 2 && clear(x, z, 0.25)) { L.lanterns.push({ x, z, rot: Math.atan2(-uz * sd, ux * sd) + Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); }
         sd = -sd; t += 22;
       }
       acc = t - len;
@@ -334,6 +365,7 @@ export function makeLayout1(seed = 1337) {
   const tg = new Map(), tkey = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
   const tryTree = (n, x, z, s, minD = 3.4) => {
     for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++) { const a = tg.get(tkey(x + ix * 4, z + iz * 4)); if (a) for (const t of a) if (Math.hypot(t.x - x, t.z - z) < minD) return false; }
+    if (Math.max(Math.abs(x), Math.abs(z)) > 147 || (Math.hypot(x, z) < R1 - 3 && !clear(x, z, 0.5 * s + 0.35))) { r(); return false; }   // nicht neben das Geländenetz und nicht in Mauern, Zäune oder Dinge
     const t = { n, x, z, rot: r() * 6.283, s };
     L.trees.push(t);
     const k = tkey(x, z); if (!tg.has(k)) tg.set(k, []); tg.get(k).push(t);
@@ -384,7 +416,7 @@ export function makeLayout1(seed = 1337) {
     if (L.pathDist(x, z) < 2.6 || !free(x, z, 1.2)) continue;
     const f = forest(x, z), k = i % 7;
     if (k < 3) { const n = pick(['Bush_Common', 'Bush_Common_Flowers', 'Bush_Large', 'Bush_Long_1', 'Bush_Large_Flowers', 'Bush_Long_2', 'Bush_Common']), s = 0.7 + r() * 0.5; L.bushes.push({ n, x, z, rot: r() * 6.283, s }); if (n.startsWith('Bush_Large')) L.col.addCircle(x, z, 0.9 * s, 'bush'); }
-    else if (k < 5) { const big = r() < 0.14; const n = big ? (r() < 0.5 ? 'Rock_Big_1' : 'Rock_Big_2') : pick(['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Rock_Medium_4']), s = big ? 0.6 + r() * 0.4 : 0.5 + r() * 0.6; L.rocks.push({ n, x, z, rot: r() * 6.283, s }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * s, 'rock'); }
+    else if (k < 5) { const big = r() < 0.14; const n = big ? (r() < 0.5 ? 'Rock_Big_1' : 'Rock_Big_2') : pick(['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Rock_Medium_4']), s = big ? 0.6 + r() * 0.4 : 0.5 + r() * 0.6, rot = r() * 6.283; if (d < R1 - 4 && !clear(x, z, (big ? 2.5 : 1.35) * s)) continue; L.rocks.push({ n, x, z, rot, s }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * s, 'rock'); }
     else if (f > 0.3) L.small.push({ n: pick(['Mushroom_Common', 'Mushroom_RedCap', 'Mushroom_Laetiporus', 'Mushroom_Oyster']), x, z, rot: r() * 6.283, s: 0.7 + r() * 0.8 });
     else L.small.push({ n: pick(['Pebble_Round_2', 'Pebble_Square_1']), x, z, rot: r() * 6.283, s: 1 + r() * 1.5 });
   }
@@ -429,7 +461,6 @@ export function makeLayout1(seed = 1337) {
   // ---- Windhain-Ergänzungen: Ziehbrunnen im Weiler, Sonnenmale als Landmarken, Wegweiser an den Gabelungen, Wurzelstöcke im Wald.
   // Eigener Würfel, damit die übrige Karte je Seed gleich bleibt. Alles bekommt eine Kollision und hält Abstand zu Wegen und Orten.
   { const q = makeRng((seed ^ 0x57a9e1) >>> 0), qr = (a, b) => a + q() * (b - a);
-    const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
     L.landmarks = [];
     const nearPath = (x, z) => { let best = 1e9, bx = 0, bz = 0; for (const [ax, az, cx, cz] of segs) { const dx = cx - ax, dz = cz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; bx = px; bz = pz; } } return [bx, bz]; };
     { const h = L.hamlet, x = h.x + 0.6, z = h.z - 1.3; S('RW_Well', x, z, qr(0, 6.283), 1, -0.03, 1.3); L.landmarks.push({ k: 'brunnen', x, z }); }
@@ -447,27 +478,29 @@ export function makeLayout1(seed = 1337) {
 
     // ---- Bauten und Gruppen: jede ist eine feste Zusammenstellung von Bausteinen, die der Seed über die Karte verteilt.
     // o = Ort mit eigenem Koordinatensystem; P stellt ein Teil lokal auf (mit Kollision nur, wenn der Platz frei ist).
-    const P = (o, n, lx, lz, rot = 0, sc = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); if (col && !clear(x, z, col * 0.8)) return false; S(n, x, z, o.rot + rot, sc, dy, col); return true; };
+    const P = (o, n, lx, lz, rot = 0, sc = 1, dy = 0, col = 0) => { const [x, z] = o.toW(lx, lz); if (col && !MOVABLE.test(n) && !clear(x, z, col * 0.8)) return null; return S(n, x, z, o.rot + rot, sc, dy, col); };
+    // Baustein auf einem anderen (b = Eintrag oder null, wenn der nicht aufgestellt wurde)
+    const onTop = (b, n, y, rot = 0, sc = 1) => { if (b) S(n, b.x, b.z, b.rot + rot, sc, y, 0, b); };
     const lantern = (o, lx, lz) => { const [x, z] = o.toW(lx, lz); if (!clear(x, z, 0.3)) return; L.lanterns.push({ x, z, rot: o.rot }); L.col.addCircle(x, z, 0.22, 'lantern'); };
     const bloom = (o, lx, lz, rad, n, kinds) => { for (let i = 0; i < n; i++) { const a = qr(0, 6.283), d = Math.sqrt(q()) * rad, [x, z] = o.toW(lx + Math.cos(a) * d, lz + Math.sin(a) * d); if (L.pathDist(x, z) > 1.3) L.flowers.push({ n: kinds[Math.floor(q() * kinds.length)], x, z, rot: qr(0, 6.283), s: qr(0.4, 0.7) }); } };
-    const rock = (o, n, lx, lz, sc) => { const [x, z] = o.toW(lx, lz), big = n.startsWith('Rock_Big'); if (!clear(x, z, (big ? 2.0 : 0.9) * sc)) return; L.rocks.push({ n, x, z, rot: qr(0, 6.283), s: sc }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * sc, 'rock'); };
+    const rock = (o, n, lx, lz, sc) => { const [x, z] = o.toW(lx, lz), big = n.startsWith('Rock_Big'); if (!clear(x, z, (big ? 2.5 : 1.35) * sc)) return; L.rocks.push({ n, x, z, rot: qr(0, 6.283), s: sc }); L.col.addCircle(x, z, (big ? 2.3 : 1.1) * sc, 'rock'); };
     const small = (o, n, lx, lz, sc) => { const [x, z] = o.toW(lx, lz); L.small.push({ n, x, z, rot: qr(0, 6.283), s: sc }); };
     const ring = (n, rad, fn, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283; fn(Math.cos(a) * rad, Math.sin(a) * rad, a, i); } };
     const SETS = {
       // Rastplatz am Weg: zwei Bänke, Laterne, Fass und Kiste
-      rast: { road: 1, r: 3.5, make: (o) => { P(o, 'Bench', -1.5, 0.2, 0.25, 1, 0, 0.6); P(o, 'Bench', 1.5, 0.4, -0.3 + Math.PI, 1, 0, 0.6); lantern(o, 0, -1.6); P(o, 'Barrel', 0.9, -1.5, 0, 1, 0, 0.4); P(o, 'CrateWooden', -0.9, -1.7, 0.5, 1, 0, 0.5); P(o, 'Mug', 0.9, -1.5, 0, 1.3, 0.92); bloom(o, 0, 0, 3.4, 8, ['Flower_1_Single', 'Flower_2_Single', 'Flower_2_Group']); } },
+      rast: { road: 1, r: 3.5, make: (o) => { P(o, 'Bench', -1.5, 0.2, 0.25, 1, 0, 0.6); P(o, 'Bench', 1.5, 0.4, -0.3 + Math.PI, 1, 0, 0.6); lantern(o, 0, -1.6); onTop(P(o, 'Barrel', 0.9, -1.5, 0, 1, 0, 0.4), 'Mug', 0.865, 0, 1.3); P(o, 'CrateWooden', -0.9, -1.7, 0.5, 1, 0, 0.5); bloom(o, 0, 0, 3.4, 8, ['Flower_1_Single', 'Flower_2_Single', 'Flower_2_Group']); } },
       // Wanderhändler: Marktstand, Handkarren, Obst- und Gemüsekisten
-      markt: { road: 1, r: 4.5, make: (o) => { P(o, 'StallEmpty', 0, -0.6, 0, 1, 0, 1.0); P(o, 'StallCartEmpty', 3.0, 0.3, 0.5, 1, 0, 1.0); P(o, 'BarrelApples', -1.9, -0.2, 0, 1, 0, 0.4); P(o, 'FarmCrateCarrot', -1.6, 0.9, 0.3, 1.3, 0, 0.4); P(o, 'FarmCrateApple', 1.5, 1.0, -0.4, 1.3, 0, 0.4); P(o, 'FarmCrateEmpty', 1.7, 1.0, 0.8, 1.3, 0.42); P(o, 'Barrel', -2.8, -0.8, 0, 1, 0, 0.4); lantern(o, -3.2, 0.8); P(o, 'BucketWooden_1', 0.6, 1.3, 0, 1.2); } },
+      markt: { road: 1, r: 4.5, make: (o) => { P(o, 'StallEmpty', 0, -0.6, 0, 1, 0, 1.0); P(o, 'StallCartEmpty', 3.0, 0.3, 0.5, 1, 0, 1.0); P(o, 'BarrelApples', -1.9, -0.2, 0, 1, 0, 0.4); P(o, 'FarmCrateCarrot', -1.6, 0.9, 0.3, 1.3, 0, 0.4); onTop(P(o, 'FarmCrateApple', 1.5, 1.0, -0.4, 1.3, 0, 0.4), 'FarmCrateEmpty', 0.315, 0.12, 1.3); P(o, 'Barrel', -2.8, -0.8, 0, 1, 0, 0.4); lantern(o, -3.2, 0.8); P(o, 'BucketWooden_1', 0.6, 1.3, 0, 1.2); } },
       // Brunnenrast: zweiter Ziehbrunnen mit Bank und Eimern
       quell: { road: 1, r: 4, make: (o) => { P(o, 'RW_Well', 0, 0, qr(0, 3), 0.9, -0.03, 1.2); P(o, 'Bench', 2.6, 0.6, -1.2, 1, 0, 0.6); P(o, 'BucketMetal', -1.6, 0.9, 0, 1.2); P(o, 'BucketWooden_1', -1.9, 0.3, 1, 1.2); lantern(o, 1.9, -1.9); bloom(o, 0, 0, 4, 12, ['Flower_7_Single', 'Flower_7_Group', 'Flower_1_Single']); } },
       // Wegschrein: Sockel mit Kerzen, Krügen und Blumenteppich
-      schrein: { road: 1, r: 3, make: (o) => { P(o, 'FloorSquareLarge', 0, 0, 0.78, 0.7, 0.04); P(o, 'ColumnRoundShort', 0, 0, 0, 0.8, -0.35, 0.4); P(o, 'Candles_1', 0.6, 0.4, 0, 1.3, 0.06); P(o, 'Candles_2', -0.6, 0.3, 1, 1.3, 0.06); P(o, 'Pot2', 0.7, -0.6, 0, 1); P(o, 'Pot3Broken', -0.8, -0.5, 2, 1); ring(4, 1.9, (x, z) => small(o, 'Pebble_Round_2', x, z, 2)); bloom(o, 0, 0, 3, 16, ['Flower_3_Single', 'Flower_3_Group', 'Flower_4_Single']); } },
+      schrein: { road: 1, r: 3, make: (o) => { P(o, 'FloorSquareLarge', 0, 0, 0.78, 0.7, 0.04); P(o, 'ColumnRoundShort', 0, 0, 0, 0.8, -0.35, 0.4); P(o, 'Candles_1', 0.6, 0.4, 0, 1.3, 0.03); P(o, 'Candles_2', -0.6, 0.3, 1, 1.3, 0.03); P(o, 'Pot2', 0.7, -0.6, 0, 1); P(o, 'Pot3Broken', -0.8, -0.5, 2, 1); ring(4, 1.9, (x, z) => small(o, 'Pebble_Round_2', x, z, 2)); bloom(o, 0, 0, 3, 16, ['Flower_3_Single', 'Flower_3_Group', 'Flower_4_Single']); } },
       // Holzfällerlager: Wurzelstöcke, Stammstück, Wagen, Kisten
-      holz: { wood: 1, r: 5, make: (o) => { for (const [x, z, k] of [[-2.4, 1.2, 1.1], [2.1, 2.0, 0.9], [0.3, -2.6, 1.0], [3.2, -1.4, 0.8]]) P(o, 'RW_Stump', x, z, qr(0, 6), k, -0.04, 0.72 * k); P(o, 'PropWagon', -0.6, 0.4, qr(0, 6), 1, 0, 1.2); P(o, 'AnvilLog', 1.9, -0.3, 1, 1, 0, 0.5); P(o, 'CrateWooden', -2.6, -1.4, 0.3, 1, 0, 0.5); P(o, 'FarmCrateEmpty', -2.5, -1.3, 1, 1.3, 0.78); P(o, 'Whetstone', 2.9, 0.6, 0.4, 1, 0, 0.5); P(o, 'BucketWooden_1', 1.0, 1.6, 0, 1.2); } },
+      holz: { wood: 1, r: 5, make: (o) => { for (const [x, z, k] of [[-2.4, 1.2, 1.1], [2.1, 2.0, 0.9], [0.3, -2.6, 1.0], [3.2, -1.4, 0.8]]) P(o, 'RW_Stump', x, z, qr(0, 6), k, -0.04, 0.72 * k); P(o, 'PropWagon', -0.6, 0.4, qr(0, 6), 1, 0, 1.2); P(o, 'AnvilLog', 1.9, -0.3, 1, 1, 0, 0.5); onTop(P(o, 'CrateWooden', -2.6, -1.4, 0.3, 1, 0, 0.5), 'FarmCrateEmpty', 0.89, 0.2, 1.1); P(o, 'Whetstone', 2.9, 0.6, 0.4, 1, 0, 0.5); P(o, 'BucketWooden_1', 1.0, 1.6, 0, 1.2); } },
       // Hexenring: Fliegenpilze im Kreis, Farn und ein Schädel in der Mitte
       hexen: { wood: 1, r: 3.5, make: (o) => { ring(11, 2.5, (x, z, a, i) => small(o, i % 4 === 3 ? 'Mushroom_Common' : 'Mushroom_RedCap', x + qr(-0.2, 0.2), z + qr(-0.2, 0.2), qr(1.1, 1.9))); small(o, 'Fern_1', 0.3, 0.2, 1.2); small(o, 'Fern_2', -0.6, -0.4, 1.0); P(o, 'Skull', 0, 0, qr(0, 6), 1.2, 0.02); P(o, 'Candles_1', 0.5, -0.5, 0, 1.2, 0.02); } },
       // Lagerplatz der Jäger: Kessel, Hocker, Fackel, Käfig und Falle
-      lager: { wood: 0.5, r: 4, make: (o) => { P(o, 'Cauldron', 0, 0, 0, 1.1, 0, 0.5); ring(3, 1.7, (x, z) => P(o, 'Stool', x, z, qr(0, 6), 1.1, 0, 0.3), 0.5); P(o, 'TorchMetal', -2.2, -1.2, 0, 1.2, 0, 0.2); P(o, 'CageSmall', 2.6, -1.0, 0.6, 1.2, 0, 0.5); P(o, 'BearTrapClosed', 2.9, 1.3, 1, 1); P(o, 'Barrel', -2.5, 1.0, 0, 1, 0, 0.4); P(o, 'CrateWooden', -1.7, 2.1, 0.7, 1, 0, 0.5); P(o, 'Rope_2', -1.7, 2.1, 0.2, 1, 0.8); } },
+      lager: { wood: 0.5, r: 4, make: (o) => { P(o, 'Cauldron', 0, 0, 0, 1.1, 0, 0.5); ring(3, 1.7, (x, z) => P(o, 'Stool', x, z, qr(0, 6), 1.1, 0, 0.3), 0.5); P(o, 'TorchMetal', -2.2, -1.2, 0, 1.2, 0, 0.2); P(o, 'CageSmall', 2.6, -1.0, 0.6, 1.2, 0, 0.5); P(o, 'BearTrapClosed', 2.9, 1.3, 1, 1); P(o, 'Barrel', -2.5, 1.0, 0, 1, 0, 0.4); onTop(P(o, 'CrateWooden', -1.7, 2.1, 0.7, 1, 0, 0.5), 'Rope_2', 0.86, 0.2, 0.9); } },
       // Säulenruine: umgestürzte Halle mit Bodenplatten, Scherben und Fuchsstatue
       saeulen: { open: 1, r: 6, make: (o) => { P(o, 'FloorSquares', 0, 0, 0, 1.6, 0.04); ring(6, 4.2, (x, z, a, i) => P(o, i % 3 === 2 ? 'ColumnRoundShort' : 'ColumnRound', x, z, qr(0, 6), 1, i % 3 === 2 ? -0.1 : -0.3, 0.45), 0.3); P(o, 'StatueFox', 0, -0.4, Math.PI, 1, 0.04, 0.6); P(o, 'Bricks', 2.2, 1.4, 1, 1); P(o, 'Bricks', -2.6, -1.0, 2.2, 1); P(o, 'Pot1Broken', -1.4, 1.9, 0, 1); P(o, 'Pot2Broken', 1.8, -2.0, 1, 1); P(o, 'Brick', 0.9, 2.6, 0.4, 1.4); small(o, 'Fern_1', -3.0, 2.2, 1.1); small(o, 'Plant_7_Big', 3.1, -2.4, 1.0); } },
       // Koppel: eingezäunte Weide mit wildem Weizen, Tränke und Übungspuppe
@@ -533,13 +566,18 @@ export function makeLayout1(seed = 1337) {
   // ---- Eingänge frei halten: vor jeder Haustür und jeder Turmtür bleibt eine Gasse (3,2 m breit, 5 m tief) ohne Dinge und ohne Kollision
   { const gates = [...L.houses.map(h => ({ o: h, dx: h.type === 'C' ? 1 : 0, z0: h.l / 2 - 0.3, z1: h.l / 2 + 5 })), ...L.towers.map(T => ({ o: T, dx: 1, z0: 1.7, z1: 6.5 }))];
     const inGate = (x, z, m = 0) => gates.some(g => { const c = Math.cos(g.o.rot), sn = Math.sin(g.o.rot), dx = x - g.o.x, dz = z - g.o.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx - g.dx) < 1.6 + m && lz > g.z0 - m && lz < g.z1 + m; });
-    const gone = [];
-    for (const c of L.col.all) { if (c.off || !['prop', 'rock', 'bush', 'tree', 'lantern', 'fence'].includes(c.tag)) continue; const x = c.t === 0 ? c.x : (c.ax + c.bx) / 2, z = c.t === 0 ? c.z : (c.az + c.bz) / 2, m = Math.min(c.r, 2.5) + 0.3; if (inGate(x, z, m) || (c.t === 1 && (inGate(c.ax, c.az, m) || inGate(c.bx, c.bz, m)))) { c.off = true; c.gone = true; gone.push([x, z]); } }
-    const drop = (o) => inGate(o.x, o.z, 0.3) || gone.some(([x, z]) => Math.abs(o.x - x) < 0.05 && Math.abs(o.z - z) < 0.05);
+    const gone = [], out = new Set();
+    for (const c of L.col.all) { if (c.off || !['prop', 'rock', 'bush', 'tree', 'lantern', 'fence'].includes(c.tag)) continue; const x = c.t === 0 ? c.x : (c.ax + c.bx) / 2, z = c.t === 0 ? c.z : (c.az + c.bz) / 2, m = Math.min(c.r, 2.5) + 0.3; if (inGate(x, z, m) || (c.t === 1 && (inGate(c.ax, c.az, m) || inGate(c.bx, c.bz, m)))) { c.off = true; c.gone = true; gone.push([x, z]); if (c.of) out.add(c.of); } }
+    const drop = (o) => out.has(o) || (o.on && out.has(o.on)) || inGate(o.x, o.z, 0.3) || gone.some(([x, z]) => Math.abs(o.x - x) < 0.05 && Math.abs(o.z - z) < 0.05);
     const flat = /^(Floor|RockPath)/;
     L.statics = L.statics.filter(o => flat.test(o.n) || !drop(o)); L.rocks = L.rocks.filter(o => !drop(o)); L.bushes = L.bushes.filter(o => !drop(o)); L.lanterns = L.lanterns.filter(o => !drop(o));
     L.trees = L.trees.filter(o => !drop(o)); if (L.traps) L.traps = L.traps.filter(o => !inGate(o.x, o.z, 1)); L.small = L.small.filter(o => !/Mushroom|Fern|Plant/.test(o.n) || !inGate(o.x, o.z, 0));
   }
+  // ---- Aufräumen: kein Gras, keine Blumen und Büsche mitten in Kisten, Wagen, Bänken, Säulen oder durch Bodenplatten
+  { const F = new Footprints({ ...FOOT1, ...FLOORS1 }, 4); for (const o of L.statics) if (!o.on) F.add(F.of(o.n, o.x, o.z, o.rot, o.s), o.n);
+    const solid = (q) => q.tag !== 'RW_Stump';
+    L.grass = L.grass.filter(o => !F.at(o.x, o.z, 0.08)); L.flowers = L.flowers.filter(o => !F.at(o.x, o.z, 0.1)); L.wheat = L.wheat.filter(o => !F.at(o.x, o.z, 0.15));
+    L.small = L.small.filter(o => !F.at(o.x, o.z, 0.12, solid)); L.bushes = L.bushes.filter(o => !F.at(o.x, o.z, 0.55 * o.s)); }
   L.sites = sites;
   return L;
 }
