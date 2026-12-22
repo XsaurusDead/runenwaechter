@@ -568,7 +568,7 @@ net.on('message', (peer, msg) => {
     else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
     else if (msg.t === 'bye') leaveLobby('Der Host hat die Lobby geschlossen.');
     else if (msg.t === 'roster') MP.roster = msg.r || {};
-    else if (msg.t === 'snap') { MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
+    else if (msg.t === 'snap') { MP.snapT = MP.lastRx; if (MP.hostWeg) { MP.hostWeg = false; if (G.state === 'play') announce([{ t: 'Es geht weiter', c: '#9aff9a' }], 2); } MP.poses = msg.pl || []; MP.h = msg.h; if (msg.s && G.sim instanceof RemoteSim && (G.state === 'play' || G.state === 'end')) G.sim.push(msg.s, msg.h[6]); }
     else if (msg.t === 'evs' && Array.isArray(msg.l) && (G.state === 'play' || G.state === 'end') && G.view) { stumm(true); try { for (const e of msg.l) handleEvent(e); } finally { stumm(false); } }
     else if (msg.t === 'ev' && msg.e && (G.state === 'play' || G.state === 'end') && G.view) handleEvent(msg.e);
   }
@@ -580,8 +580,10 @@ net.on('message', (peer, msg) => {
 let hbLast = performance.now();
 setInterval(() => {
   const now = performance.now(), stalled = now - hbLast > 6000; hbLast = now;
-  if (stalled) { MP.lastRx = now; for (const r of MP.remotes.values()) r.lastRx = now; }
-  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 22000) hostLost(); }
+  if (stalled) { MP.lastRx = MP.snapT = now; for (const r of MP.remotes.values()) r.lastRx = now; }
+  if (MP.role === 'client') { net.send({ t: 'ping' }); if (now - (MP.lastRx || now) > 22000) hostLost();
+    // Lebenszeichen kommen, aber keine Bilder: beim Host liegt das Spiel im Hintergrund
+    else if (G.state === 'play' && MP.h && !stalled && !MP.hostWeg && !MP.rejoin && now - MP.lastRx < 5000 && now - MP.snapT > 5000) { MP.hostWeg = true; announce([{ t: 'Der Host ist gerade abwesend', c: '#ffe2a0' }, { t: 'Die Gegner stehen still, bis es weitergeht.', c: '#d8cce8' }], 4); } }
   else if (MP.role === 'host') { net.broadcast({ t: 'ping' }); for (const r of [...MP.remotes.values()]) if (now - r.lastRx > 25000) { net.kick(r.peer); dropRemote(r.peer); } }
 }, 2000);
 
