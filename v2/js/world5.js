@@ -150,7 +150,7 @@ export function buildWorld5(L, scene, Q = 1) {
   const litGK = { Magma:[1,.089,.002], Glut:[.65,.023,.004], Kern:[1,.53,.04], Aqua:[.03,.87,.61], Geist:[.41,.084,.88] };
   function model(key,x,y,z,yaw=0,s=1,sy=s,parent=group) {
     const id = 'GK_'+key+(!rich && lib['GK_'+key+'_fern'] ? '_fern':'');
-    const sector = parent === group ? (z > 20 ? 'Damm' : Math.hypot(x,z)<29 ? 'Arena' : 'See'+Math.min(3,Math.floor((Math.atan2(x,z)+Math.PI)*2/Math.PI))) : parent.name === "GK_exit" ? 'Heimkehr':'Ankunft';
+    const sector = parent === group ? (z > 20 ? 'Damm' + Math.floor((z - 20) / 24) : Math.hypot(x,z)<29 ? 'Arena' : 'See'+Math.min(3,Math.floor((Math.atan2(x,z)+Math.PI)*2/Math.PI))) : parent.name === "GK_exit" ? 'Heimkehr':'Ankunft';
     if (!batches.has(sector)) batches.set(sector,{parent,pos:[],col:[],joint:[],axle:[],phase:[],indices:[]});
     const b = batches.get(sector), phase = deco()*6.283, offset = V(x,y,z);
     const rot = new THREE.Quaternion().setFromAxisAngle(V(0,1,0),yaw), size = V(s,sy,s);
