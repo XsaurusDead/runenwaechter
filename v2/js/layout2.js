@@ -147,7 +147,7 @@ export function makeLayout2(seed = 4711) {
       const [chx, chz] = o.toW(0, -o.len / 2 + 1.6); chest('c_hoehle', chx, chz, o.rot + Math.PI);
       S('RF_Eisgrab', ...o.toW(1.6, -3.5), o.rot - 0.7, 0.7, -0.1, 0.6);
       for (const [lx, lz] of [[-1.6, -1.4], [1.55, 0.5], [-1.5, 3.4], [1.5, -6.3]]) S('RF_Tropfeis', ...o.toW(lx, lz), r() * 6, 0.55 + r() * 0.2, -0.1, 0.45);
-      for (const [lx, lz] of [[-1.6, -5.8], [1.6, -2.4], [-1.65, 1.2], [1.65, 4.6]]) { const [x, z] = o.toW(lx, lz); S('RF_KristallMittel', x, z, r() * 6, 0.6 + r() * 0.3, -0.05); col.addCircle(x, z, 0.38, 'kristall').niedrig = 2; light(x, 0.9, z, 'crystal', 0.7); }
+      for (const [lx, lz] of [[-1.6, -5.8], [1.6, -2.4], [-1.65, 1.2], [1.65, 4.6]]) { const [x, z] = o.toW(lx, lz); S('RF_KristallMittel', x, z, r() * 6, 0.6 + r() * 0.3, -0.05); col.addCircle(x, z, 0.38, 'kristall').niedrig = 2; light(x, 0.6, z, 'crystal', 0.55, { hoch: 1.1 }); }
       for (let lz = -5.5; lz <= 6; lz += 2.9) S('RF_Zapfenreihe', ...o.toW((r() - 0.5) * 1.2, lz), o.rot + Math.PI / 2, 1, 4.35, 0, 'ding', { hang: 1 });
       for (const t of [-3.5, 1.5]) { const [x, z] = o.toW((r() - 0.5) * 1.2, t); L.drops.push({ id: 'zapfen' + L.drops.length, x, z, y: 4.4, s: 0.7 + r() * 0.3 }); }
       camp('l3_hoehle', ...o.toW(0, o.len / 2 + 4), ['eisskorpion', 'eisskorpion']);
