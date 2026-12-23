@@ -88,6 +88,7 @@ export function prepareCozy1(L, H, r) {
   const busy = (x, z, d) => L.pathDist(x, z) < 1.3 || L.statics.some(s => Math.hypot(s.x - x, s.z - z) < (/^Candles/.test(s.n) ? Math.min(d, 0.28) : d)) || L.chests?.some(c => Math.hypot(c.x - x, c.z - z) < d + 0.5);
   const benchBox = lib.Bench?.box, benchLong = benchBox && !benchBox.isEmpty() ? (benchBox.max.x - benchBox.min.x >= benchBox.max.z - benchBox.min.z ? 'x' : 'z') : 'x';
   pilzhausLicht(C.win);
+  for (const T of L.towers) { const [x, z] = T.toW(-0.55, 2.5); out.lampen.push({ x, y: T.y + 2.3, z }); }   // Fackeln der Wachtürme
   for (const o of L.statics) if (/(^|_)Pilzhaus$/.test(o.n)) { const k = o.s || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), wo = (x, z) => [o.x + (x * c + z * s) * k, o.z + (z * c - x * s) * k], y = H(o.x, o.z);   // Laterne neben der Tür, Schein der Fenster
     const [lx, lz] = wo(0.9, 1.05); out.lampen.push({ x: lx, y: y + 1.52 * k, z: lz });
     for (const w of windowSpots('MH_Pilzhaus').filter((w, i, W) => !W.slice(0, i).some(q => Math.hypot(q.x - w.x, q.y - w.y, q.z - w.z) < 0.9))) { const [x, z] = wo(w.x, w.z); out.windows.push({ x, y: y + w.y * k, z, nx: w.nx * c + w.nz * s, nz: w.nz * c - w.nx * s }); } }

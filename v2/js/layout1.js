@@ -295,7 +295,7 @@ export function makeLayout1(seed = 1337) {
     SL(L.tower, 'Bricks', 2.8, 3, 1, 1.2); SL(L.tower, 'Pot1Broken', -0.6, 0.4, 2, 1); SL(L.tower, 'Skull', 0.5, -0.8, -0.35, 1.6); }
   // Wachtürme: begehbar, unten Lager, oben über die Leiter eine Truhe. Lokal: Tür vorn (+z) rechts, Leiter hinten links.
   for (const T of L.towers) {
-    const sh = towerShell(2, true); T.pieces = sh.pieces; T.pieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 6.24, z: 0, r: 0, s: 0.92 });
+    const sh = towerShell(2, true); T.pieces = sh.pieces; T.pieces.push({ n: 'RoofTowerRoundTiles', x: 0, y: 6.24, z: 0, r: 0, s: 0.92 }, { n: 'TorchMetal', x: -0.55, y: 1.75, z: 2.16, r: 0, s: 1.15 });   // dazu eine Fackel neben der Tür
     for (const [ax, az, bx, bz] of sh.segs) { const [x0, z0] = T.toW(ax, az), [x1, z1] = T.toW(bx, bz); L.col.addSeg(x0, z0, x1, z1, 0.22, 'wall'); }
     for (const [ax, az, bx, bz] of [[-2, -2, 2, -2], [2, -2, 2, 2], [2, 2, -2, 2], [-2, 2, -2, -2]]) { const [x0, z0] = T.toW(ax, az), [x1, z1] = T.toW(bx, bz); L.colUp.addSeg(x0, z0, x1, z1, 0.22, 'wall'); }
     // Einrichtung: [Name, lx, Höhe, lz, Drehung, Größe]
