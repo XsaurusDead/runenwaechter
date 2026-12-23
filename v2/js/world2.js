@@ -22,6 +22,7 @@ import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
+let laternenglas = null;
 const WIRFT = /^(NZ_(Geroell|Holzstapel|Lore)|RF_(Baumstamm|Brunnen|Eisgrab|Eisspiegel|Frostaltar|Grabstein|Kandelaber|Kerzen|KristallMittel|Laterne|Mammutschaedel|Riesenschaedel|Runenstein|Saeule|SaeuleBruch|Sarkophag|Schatzhaufen|Statue|Steinmann|Stumpf|Thron|Wegweiser|Schwebekristall|Iglu|Blockhuette|Schneeburg|Schneemann|Eisschwan|Totempfahl|Schmucktanne|Nordlichtbaum))$/;   // steht auf dem Boden
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -192,6 +193,9 @@ export function buildWorld2(L, scene, Q = 1) {
   // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
   // je nach Stimmung warm (Nacht, Sturm) oder violett (Finsternis); bei Dunkelheit liegt um jedes Fenster ein Lichtschein
   const WIN = new Set(['RF_Bergfried', 'RF_Mauerturm', 'RF_Turm', 'RF_Tor', 'RF_Tuermchen', 'RF_Blockhuette']), dark = MD.night || MD.storm || MD.eclipse;
+  // Laternen: eigenes Glas, das bei Dunkelheit von innen leuchtet
+  for (const p of lib.RF_Laterne?.parts || []) if (p.mov && (p.mat === laternenglas || p.mat.name === 'RK_Fenster')) { if (!laternenglas) { laternenglas = eigenesMat(p.mat); laternenglas.userData.shared = true; laternenglas.name = 'RK_Laternenglas'; } p.mat = laternenglas; }
+  laternenglas?.emissive.setRGB(1, 0.5, 0.13).multiplyScalar(dark ? 0.75 : 0.2);
   const spots = new Map(), winSpots = (n) => { if (spots.has(n)) return spots.get(n); const cells = new Map();
     for (const p of lib[n].parts) { if (!/^(RF_Runen|RK_Fenster)$/.test(p.mat.name) || p.mov) continue; const P = p.geo.attributes.position, I = p.geo.index, cnt = I ? I.count : P.count;
       for (let t = 0; t < cnt; t += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k; x += P.getX(i) / 3; y += P.getY(i) / 3; z += P.getZ(i) / 3; } const key = `${Math.round(x / 1.1)},${Math.round(y / 1.1)},${Math.round(z / 1.1)}`, c = cells.get(key) || [0, 0, 0, 0]; c[0] += x; c[1] += y; c[2] += z; c[3]++; cells.set(key, c); } }

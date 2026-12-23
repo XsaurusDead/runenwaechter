@@ -35,7 +35,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const group = still(new THREE.Group()); group.name = 'wueste'; scene.add(group);
   const mood = buildMood4(L, { group, scene, Q, r }), MD = mood.M;
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `w${cell(x, 22)},${cell(z, 22)}`;
-  const LC = { lamp: MD.lamp, torch: MD.torch, fire: 0xff8a3a, rune: MD.rune, crystal: 0xff9a3c };
+  const LC = { lamp: MD.lamp, torch: MD.torch, fire: MD.night ? 0xffb45a : 0xff8a3a, rune: MD.rune, crystal: 0xff9a3c };
   const SAND = new THREE.Color().setRGB(...MD.sand);
   SANDTON.value.setRGB(...MD.sand.map(v => v * 0.87), THREE.SRGBColorSpace);   // Verwehungen an den Modellen im Ton des Bodens
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
@@ -252,14 +252,15 @@ export function buildWorld4(L, scene, Q = 1) {
     S.build(group); }
 
   // ================================================================ Leuchtpunkte und Lichter
-  for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; addGlow(l.x, y, l.z, c, Math.min(1.4, l.glanz ?? l.k)); if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }
+  for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; if (!(l.fire && L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1))) addGlow(l.x, y, l.z, c, Math.min(1.4, l.glanz ?? l.k)); if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
   const glows = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.3, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(glows);
   const pool = []; for (let i = 0; i < (Q >= 1 ? 5 : 3); i++) { const pl = new THREE.PointLight(0xffa850, 0, 13, 1.5); group.add(pl); pool.push(pl); }
   const hand = MD.night || MD.storm ? new THREE.PointLight(0xffd8b0, MD.night ? 2.4 : 1.6, 11, 1.3) : null; if (hand) group.add(hand);
-  const fireLight = new THREE.PointLight(0xff8a3a, 0, 14, 1.4); group.add(fireLight);
+  const fireLight = new THREE.PointLight(LC.fire, 0, 14, 1.4);   // nachts goldener, sonst wird blauer Sand im Feuerschein rosa
+  group.add(fireLight);
   const fires = L.fires.map(f => ({ ...f, y: H(f.x, f.z) }));
-  for (const f of fires) addGlow(f.x, f.y + 0.7, f.z, 0xff9a40, 1.3);   // das Lagerfeuer selbst ist ein Baustein
+  for (const f of fires) addGlow(f.x, f.y + 0.5, f.z, 0xff9a40, 0.7);   // das Lagerfeuer selbst ist ein Baustein
 
   let gateK = 0, holeT = -1, assignT = 0, emitAcc = 0;
   const tmp = V(), sealY = seal.position.y;

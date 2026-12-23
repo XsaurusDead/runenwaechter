@@ -352,7 +352,7 @@ export function makeLayout2(seed = 4711) {
   // Laternen am Hauptweg (alle ~22 m), warm leuchtend; Trittsteine am Start
   L.lanterns = [];
   for (let i = 0; i < main.length - 2; i++) { const [ax, az] = main[i], [bx, bz] = main[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 10; t < len - 6; t += 20 + r() * 6) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd0 = r() < 0.5 ? -1 : 1, ok = (sd) => { const x = ax + ux * t - uz * 2.7 * sd, z = az + uz * t + ux * 2.7 * sd; return !(inCrev(x, z, 1.5) || Math.hypot(x - lake.x, z - lake.z) < lake.r + 1 || !freeAt(x, z, 1.4)); }, sd = ok(sd0) ? sd0 : -sd0, x = ax + ux * t - uz * 2.7 * sd, z = az + uz * t + ux * 2.7 * sd; if (!ok(sd)) continue;
-    const rot = Math.atan2(ux * sd, uz * sd); L.lanterns.push({ x, z, rot }); S('RF_Laterne', x, z, rot, 1, -0.05, 0.22, 'lantern'); light(x + Math.cos(rot) * 0.68, 2.6, z - Math.sin(rot) * 0.68, 'lamp', 0.9); } }   // Arm (lokal +x) zeigt zum Weg
+    const rot = Math.atan2(ux * sd, uz * sd); L.lanterns.push({ x, z, rot }); S('RF_Laterne', x, z, rot, 1, -0.05, 0.22, 'lantern'); light(x + Math.cos(rot) * 0.68, 2.2, z - Math.sin(rot) * 0.68, 'lamp', 0.9); } }   // Arm (lokal +x) zeigt zum Weg
   for (let i = 0; i < 3; i++) { const [ax, az] = main[0], [bx, bz] = main[1], len = Math.hypot(bx - ax, bz - az), t = 5 + i * 3.2, x = ax + (bx - ax) / len * t, z = az + (bz - az) / len * t; S('RF_Trittsteine', x, z, r() * 6, 1, -0.02); }
   // Wegweiser am Abzweig zu jedem Siegel, Steinmänner am Weg dorthin
   for (const sp of L.sealPaths) { const [ax, az] = sp[0], [bx, bz] = sp[1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; let x = ax + ux * 4 - uz * 2.4, z = az + uz * 4 + ux * 2.4;
