@@ -278,14 +278,14 @@ function holoFog() {
 }
 function updateHud(dt) {
   hudT -= dt;
-  if (schiene) schiene.update(dt, time, { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive });
+  if (schiene) { if (rig.bracer.visible) schiene.update(dt, time, { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive }); }
   else if (hudT <= 0 && !(rig.mode === 'vr' && herzblatt.loaded)) {
     hudT = 0.08;
     const s = { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive };
     const sig = `${Math.round(s.hp)}|${Math.round(s.mana)}|${Math.round(s.stamina)}|${s.low}`;
     if (sig !== hudSig) { hudSig = sig; bracerPanel.draw((g, W, H) => drawBracer(g, W, H, s)); }
   }
-  // In VR erscheint die ganze Armschiene (Holz und Balken) nur, solange der linke Abzug gehalten wird
+  // Armschiene: nur noch Ersatz, falls das Buchmodell fehlt; in VR erscheint sie wie das Buch erst auf Knopfdruck
   if (rig.mode === 'vr') { bracerK += ((leftHeld ? 1 : 0) - bracerK) * Math.min(1, dt * 14); bracerPanel.mesh.material.opacity = bracerK; }
   else { bracerK = 1; bracerPanel.mesh.material.opacity = 1; }
   if (G.listOpen) {
@@ -400,10 +400,13 @@ rig.on.trigger = (down) => {
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
 };
-// Linker Abzug: einmal drücken klappt das Statusbuch (Herzblatt) auf, noch einmal zu. leftHeld = Buch soll offen sein
+// Linker Abzug (Browser: Taste F): einmal drücken klappt das Statusbuch auf, noch einmal zu. leftHeld = Buch soll offen sein.
+// Leben, Ausdauer, Mana und Zauber stehen nur im offenen Buch; nach jedem Ebenenwechsel ist es wieder zu
 // (ohne Buchmodell blendet es die Armschiene mit den Balken ein; bracerK = Einblendung 0..1). Im Menü wählt der Abzug aus.
 let leftHeld = false, bracerK = 0;
-rig.on.triggerL = (down) => { if (!down) return; if (menu.open) { menu.choose(); return; } if (settings.open) return; leftHeld = !leftHeld; sfx('draw'); };
+const buchUm = () => { if (settings.open || held || G.state === 'menu') return; leftHeld = !leftHeld; sfx('draw'); };   // mit einer Flasche in der Hand bleibt es, wie es ist
+rig.on.triggerL = (down) => { if (!down) return; if (menu.open) { menu.choose(); return; } buchUm(); };
+rig.on.rad = (v) => { if (leftHeld && !menu.open && !settings.open) herzblatt.blaettern?.(v); };
 rig.on.list = toggleList;      // B rechts (Browser: Tab)
 // Springen: A rechts (Browser: Leertaste). Kostet etwas Ausdauer; in der Luft lässt sich weiter zielen und zaubern
 rig.on.jump = () => {
@@ -463,6 +466,7 @@ rig.on.menu = () => {
   else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
 };
 rig.on.key = (code, key) => {
+  if (code === 'KeyF' && !menu.open && rig.mode === 'desk') { buchUm(); return; }
   if (code === 'KeyK' && !menu.open) { toggleMap(); return; }
   if (code === 'KeyO' && !menu.open) { toggleSettings(); return; }
   if (menu.open) { const o = menu.spec.options.findIndex(o => o.key === key); if (o >= 0) menu.choose(o); return; }
@@ -480,7 +484,7 @@ const warmer = new Warmer(renderer, scene, camera); let loadTok = 0;
 // Gegnereffekte der anderen Ebenen (die eigenen Zauber gehören nie dazu)
 const fremdeFx = (id) => { const s = new Set(); for (const l of LEVELS) if (l.id !== id) for (const f of LEVEL_MODS[l.id].fx || []) s.add(f); for (const f of LEVEL_MODS[id]?.fx || []) s.delete(f); return s; };
 function setWorld(name) {
-  const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name);
+  const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name); leftHeld = false; herzblatt.zu?.();
   hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
@@ -754,7 +758,7 @@ function update(dt) {
   pauseWennWeg();
   const camQuat = camera.getWorldQuaternion(new THREE.Quaternion()); setView(rig.headPos(), camQuat);
   rig.wand.visible = G.state !== 'menu'; rig.bracer.visible = G.state !== 'menu' && !(G.state === 'hub' && rig.mode === 'desk') && (rig.mode !== 'vr' || bracerK > 0.03);
-  if (rig.mode !== 'vr' || !rig.left.active || menu.open || settings.open || G.state === 'menu') leftHeld = false;
+  if ((rig.mode === 'vr' && !rig.left.active) || menu.open || settings.open || G.state === 'menu') leftHeld = false;
   const bookVR = herzblatt.tick(dt, leftHeld, LP, G.state !== 'menu' && !held, menu.open || settings.open);
   if (bookVR) rig.bracer.visible = false;
   else if (rig.mode === 'vr') rig.bracer.scale.setScalar(schiene ? Math.max(0.02, bracerK * (1 + 0.22 * Math.sin(bracerK * Math.PI))) : 0.35 + 0.65 * bracerK);
@@ -845,7 +849,7 @@ function enterHub(mode) {
   MP.myRun = null;
   rig.teleport(hubLayout.start.x + (me.slot ? (me.slot - 1.5) * 1.4 : 0), hubLayout.start.z + (me.slot ? 0.8 : 0), hubLayout.start.yaw, hubLayout);
   applyEquip(); stations.refresh(); checkAchievements();
-  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Fadenkreuz auf eine Tafel und klicken · Tab Zauberliste · O Einstellungen · Esc Menü';
+  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Fadenkreuz auf eine Tafel und klicken · F Zauberbuch · Tab Zauberliste · O Einstellungen · Esc Menü';
 }
 
 // Vom Globus aus: neuer Run auf der gewählten Ebene
@@ -889,7 +893,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
-  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · K Karte · H/M Trank · Tab · O · Esc';
+  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · F Buch · K Karte · H/M Trank · Tab · O · Esc';
   G.sim.start();
   // Ist die Ebene in Gang, kommen die Dateien der nächsten schon in den Zwischenspeicher
   const next = LEVELS.find(l => l.id === lvl.id + 1 && l.built); if (next) setTimeout(() => { if (tok === loadTok && G.state === 'play') vorholen(next.id, lightKits()); }, 15000);

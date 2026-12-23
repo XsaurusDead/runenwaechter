@@ -16,9 +16,9 @@ export const SITZ = {
 // Flasche in der linken Hand: Neigung um x und Versatz zur Handfläche
 export const FLASCHE = { neig: -1.204, weg: (0.470 - 0.262) / 8 };
 
-// Buch in der linken Hand: Finger hinter dem Einband, Daumen vorn auf dem unteren Rand. root: Gruppe des Buchs im Raum des Griffs
-const BQ = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -1.03), BUCH = { p: V(), q: BQ };
-export function buchSitz(root) { const s = root.scale.x; BUCH.p.set(0, -0.092 * s, -0.026 * s).applyQuaternion(BQ).add(root.position).sub(v3.set(0, 0.50, 0.145).divideScalar(8).applyQuaternion(BQ)); return BUCH; }
+// Buch in der linken Hand: Finger hinter dem Einband, Daumen vorn auf dem unteren Rand. root: Gruppe des Buchs im Raum des Griffs (Browser: der Kamera)
+const BUCH = { p: V(), q: new THREE.Quaternion() };
+export function buchSitz(root) { const s = root.scale.x, BQ = BUCH.q.copy(root.quaternion); BUCH.p.set(0, -0.092 * s, -0.026 * s).applyQuaternion(BQ).add(root.position).sub(v3.set(0, 0.50, 0.145).divideScalar(8).applyQuaternion(BQ)); return BUCH; }
 
 // Stoff mit Kleiderfarben: Schlüsselfarben im Modell (Grün = 0) werden durch Stoff, Borte und Futter der Verkleidung ersetzt
 export function kleidstoff(map, rel, u) {

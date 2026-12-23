@@ -1,6 +1,6 @@
 // Herzblatt · Runenwächter II · Three.js r180
 // Statusbuch am linken Griff (Paket „Herzblatt“ vom Projektinhaber): links die sechs Zauberplätze, rechts Leben, Ausdauer und
-// Mana. Im Spiel klappt der linke Abzug das Buch auf und wieder zu (Umschalten). Mitspieler sehen das Buch an der linken Hand
+// Mana. Es ist zu, bis der linke Abzug (Browser: Taste F) es aufklappt; noch einmal drücken schließt es. Mitspieler sehen das Buch an der linken Hand
 // des Besitzers auf- und zuklappen (remoteBook: eigene Kopie mit eigenen Balken, Werten und Zauberliste).
 import * as THREE from 'three';
 import { lader } from './lader.js';
@@ -109,13 +109,18 @@ export function initHerzblatt(gltf) {
 function mountKodex(rig, equipped, spells, runes, { leicht = false, info = null, cd = null, werte = null, stats = null, klang = () => {} } = {}) {
   const book = new Kodex({ leicht }); book.root.visible = false; book.root.rotation.x = -1.03; let zeit = 0, war = false; const S = {};
   return { ready: Promise.resolve(book), loaded: true, buch: book, mehr: { cd, werte }, vergiss() { book.vergiss(); }, tick(dt, held, s, visible, blocked) {
-    const vr = rig.mode === 'vr', grip = rig.left.grip, active = vr && visible && rig.left.active && !!grip; if (active && book.root.parent !== grip) grip.add(book.root); book.root.visible = active;
-    if (!active) { if (book.progress) { book.p = 0; book.zeit = 0; } return vr; }
+    // Brille: am linken Griff · Browser: in der linken Hand unten links im Bild, aufgeschlagen hebt sie es ins Blickfeld
+    const vr = rig.mode === 'vr', ort = vr ? rig.left.grip : rig.camera, active = visible && !!ort && (!vr || rig.left.active); if (active && book.root.parent !== ort) ort.add(book.root); book.root.visible = active;
+    if (!active) { if (book.progress) { book.p = 0; book.zeit = 0; } war = false; return vr; }
     const offen = held && !blocked; if (offen !== war) { war = offen; klang(offen ? 'buchauf' : 'buchzu'); }
     Object.assign(S, s, stats?.()); if (offen || book.progress) { if ((zeit -= dt) <= 0) { zeit = 0.1; book.setSpells(equipped(), spells, runes, { cd, werte }); if (info && (book.ziel === 1 || book.kap === 1)) { book.setInfo(info()); book.texte(); } } } else zeit = 0;
-    book.update(dt, offen, S); const k = THREE.MathUtils.smoothstep(book.progress, 0.05, 0.75); book.root.scale.setScalar(0.62 + 0.32 * k); book.root.position.set(0.004, 0.072 + 0.030 * k, -0.030 - 0.034 * k);
-    const r = offen ? book.beruehre(rig.tip) : null; if (r) { klang(r === 'blatt' ? 'blatt' : 'hover'); rig.pulse?.('right', r === 'blatt' ? 0.5 : 0.18, r === 'blatt' ? 40 : 18); if (r === 'blatt') { zeit = 0; if (info && book.ziel === 1) { book.setInfo(info()); book.texte(); } } } return true;
-  } };
+    book.update(dt, offen, S); const k = THREE.MathUtils.smoothstep(book.progress, 0.05, 0.75); if (vr) { book.root.scale.setScalar(0.62 + 0.32 * k); book.root.position.set(0.004, 0.072 + 0.030 * k, -0.030 - 0.034 * k); book.root.rotation.set(-1.03, 0, 0); }
+    else { const B = Math.min(1, rig.camera.aspect / 1.5), m = (a, b) => a + (b - a) * k; book.root.scale.setScalar(m(0.80, 0.92)); book.root.position.set(m(-0.27, -0.225) * B, m(-0.17, -0.055), m(-0.47, -0.43)); book.root.rotation.set(m(-0.62, -0.20), m(0.42, 0.20), m(0.10, 0.02)); }
+    const r = offen && vr ? book.beruehre(rig.tip) : null; if (r) { klang(r === 'blatt' ? 'blatt' : 'hover'); rig.pulse?.('right', r === 'blatt' ? 0.5 : 0.18, r === 'blatt' ? 40 : 18); if (r === 'blatt') { zeit = 0; if (info && book.ziel === 1) { book.setInfo(info()); book.texte(); } } } return true;
+  },
+  zu() { book.p = 0; book.zeit = 0; war = false; },   // Ebenenwechsel hinter der Schwarzblende: sofort zu
+  // Browser: Mausrad blättert zum vorigen oder nächsten Kapitel
+  blaettern(v) { if (book.p < 0.8 || !book.waehle(Math.max(0, Math.min(2, book.ziel + v)))) return; klang('blatt'); zeit = 0; if (info && book.ziel === 1) { book.setInfo(info()); book.texte(); } } };
 }
 // Das Buch sitzt über dem linken Griff. Einheiten in Metern bzw. Radiant.
 export function mountHerzblatt(rig,equipped,spells,runes,mehr) {

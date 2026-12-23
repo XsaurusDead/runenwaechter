@@ -133,6 +133,7 @@ export class Rig {
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     addEventListener('blur', () => { this.keys = {}; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('wheel', (e) => { if (this.mode === 'desk' && Math.abs(e.deltaY) > 1) this.on.rad?.(e.deltaY > 0 ? 1 : -1); }, { passive: true });
     el.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'desk') return;
       // Erster Klick fängt nur den Zeiger, damit dabei nicht aus Versehen gezaubert wird

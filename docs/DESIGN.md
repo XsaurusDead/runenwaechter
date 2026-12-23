@@ -1104,7 +1104,8 @@ Lebensbalken und Zeigerstern.
 - Zeigen und Drücken rechnet der Shader, die Tafel wird dafür nicht neu gemalt.
 - Ansagen brechen lange Sätze um (`umbruch()` in `control.js`), auch zwischen den Schwingen.
 - Ein Musterbalken bleibt dauerhaft bestehen (`balkenMuster()` in `view.js`), damit der Shader des Namensschilds schon übersetzt ist, wenn ein Boss erscheint.
-- In der Brille zeigt weiterhin das Zauberbuch an der linken Hand die Werte, die Armschiene sieht man am PC.
+- Leben, Ausdauer, Mana und Zauber stehen nur im Zauberbuch in der linken Hand, in der Brille und am PC. Es ist zu, bis der linke Abzug (PC: Taste F) es öffnet; noch einmal drücken
+  schließt es, ein Ebenenwechsel auch. Am PC blättert das Mausrad durch die Kapitel. Die Armschiene ist nur noch Ersatz, falls das Buchmodell fehlt.
 
 **Figuren am Hang** (`gefaelle()`, `neige()` in `view.js`): Vierbeiner, Krabbler und Schlangen legen sich in die Neigung des Bodens, Aufrechte,
 Flieger und Bosse bleiben gerade. Besiegte Körper und die runden Schatten folgen immer dem Boden. `LIEGT` senkt Figuren, die am Ende ihrer
