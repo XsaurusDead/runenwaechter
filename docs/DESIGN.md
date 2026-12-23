@@ -1153,3 +1153,9 @@ wandert der Schein mit; fällt sie weg, erlischt er. Danach sucht der Aufbau Str
 **Einrichtung im Schloss** (`hub.js`, Abschnitt „Einrichtung“): Laden mit Alchemietisch, zwei Auslagetischen am Eingang (`AUSLAGE`), Vorräten hinter der Theke und hängenden Laternen;
 Zimmer mit eigenem Regal, Bank, rundem Teppich und Modell-Luftschiff. Die freistehende Tafel am Globus (`TAFEL`) steht auf einem Holzgestell und trägt hinten einen bestickten Behang.
 Im Durchgang zum Abenteuertor hängen Wandteppiche und Leuchter; `torStein` leuchtet dort schwach mit, weil die Wände quer zum Hallenlicht stehen.
+
+**Stuben im Offenen Grasland** (`stuben.js` = Daten, `stubenwerk.js` = Zeichnen): Jedes Haus hat andere Bewohner. h1 und h3: Gelehrte, Familie, Handwerk oder Schneiderei (nie zweimal dasselbe);
+h2: Kräuterkunde oder Sternkunde; h4: Hof; h5: Jägerhütte. Die Auswahl hängt am Seed, nutzt aber einen eigenen Zufall: Wege, Gegner und Truhen bleiben gleich.
+Kamin und Rauchfang führen zum Schornstein des Hausmodells. Die Fenster zeigen innen eine gemalte Aussicht passend zur Stimmung, bei Sonne oder Mond liegen Lichtflecken auf den Dielen.
+Sichtprüfung in beide Richtungen: von außen wird die Einrichtung nur gezeichnet, soweit die Tür sie freigibt; von innen (`draussen`) die Landschaft nur, soweit sie durch die Tür zu sehen ist
+(Quest im Haus: rund 180.000 bis 290.000 statt 380.000 bis 440.000 Dreiecke).

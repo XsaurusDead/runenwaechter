@@ -82,12 +82,12 @@ export class Zellwerk {
 }
 
 // Ein großes festes Netz (Gelände, Höhlendecke) in Kacheln teilen: ordnet nur die Dreiecke um. Die Lage des Netzes muss schon eingerechnet sein.
-export function kacheln(parent, geo, mat, feld) {
+export function kacheln(parent, geo, mat, feld, verdeckt) {
   const A = geo.attributes.position.array, I = geo.index?.array || Uint32Array.from({ length: A.length / 3 }, (_, i) => i), n = I.length / 3, K = new Int32Array(n), zahl = new Map();
   for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, k = (Math.floor((A[a] + A[b] + A[c]) / 3 / feld) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) / 3 / feld) + 512; K[t] = k; zahl.set(k, (zahl.get(k) || 0) + 3); }
   const J = new I.constructor(I.length), wo = new Map(), teile = []; let s = 0; for (const [key, count] of zahl) { wo.set(key, s); teile.push({ key, start: s, count }); s += count; }
   for (let t = 0; t < n; t++) { const o = wo.get(K[t]); J[o] = I[t * 3]; J[o + 1] = I[t * 3 + 1]; J[o + 2] = I[t * 3 + 2]; wo.set(K[t], o + 3); }
-  geo.setIndex(new THREE.BufferAttribute(J, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g), m = w.netz(geo, mat, teile); w.fertig(); return m;
+  geo.setIndex(new THREE.BufferAttribute(J, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g, { verdeckt }), m = w.netz(geo, mat, teile); w.fertig(); return m;
 }
 
 // Instanzen nach Feldern sortieren (an Ort und Stelle), damit je Bild nur die Felder in Reichweite durchgesehen werden. Je Feld: Mitte x, Mitte z, von, bis
@@ -104,15 +104,15 @@ function felderSortiert(mats, kugel, n) {
 
 // Einzelne Bäume (oder andere Instanzen) bis zu einer Entfernung: ein Aufruf je Baumart und Teil, gefüllt nur mit dem, was zu sehen ist
 export class Streuwerk {
-  constructor(parent, dist, ab = 0) { this.parent = parent; this.dist = dist; this.ab = ab; this.arten = []; WERKE.add(this); }   // ab: nähere Instanzen entfallen (die feinere Stufe zeichnet sie)
+  constructor(parent, dist, ab = 0, verdeckt = null) { this.parent = parent; this.dist = dist; this.ab = ab; this.verdeckt = verdeckt; this.arten = []; WERKE.add(this); }   // ab: nähere Instanzen entfallen (die feinere Stufe zeichnet sie) · verdeckt(cx, cy, cz, x, z, r): true, wenn die Instanz hinter einer Mauer liegt
   // mats: Float32Array mit 16 Werten je Instanz, kugel: [Höhe der Mitte, Radius] je Instanz
   art(teile, mats, kugel) {
     const n = mats.length / 16, felder = felderSortiert(mats, kugel, n), attr = new THREE.InstancedBufferAttribute(new Float32Array(mats), 16).setUsage(THREE.DynamicDrawUsage), netze = teile.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return im; });
     netze[0].userData.zellen = { werk: this }; this.arten.push({ n, attr, mats, kugel, netze, felder, liste: new Int32Array(n), z: -1 });
   }
   fertig() { return this; }
-  sichten(cx, cz) {
-    const R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0;
+  sichten(cx, cz, cy) {
+    const zu = this.verdeckt, R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0;
     for (const a of this.arten) {
       const Q = a.mats, L = a.liste; let n = 0, neu = false;
       const G = a.felder, W2 = (this.dist + 0.5 + FELD * 0.7072) ** 2;
@@ -120,7 +120,7 @@ export class Streuwerk {
         const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; if (d2 > R2 || d2 < A2) continue;
         const y = Q[i * 16 + 13] + a.kugel[i * 2], r = a.kugel[i * 2 + 1]; let da = true;
         for (let p = 0; p < 24; p += 4) if (P[p] * x + P[p + 1] * y + P[p + 2] * z + P[p + 3] < -r) { da = false; break; }
-        if (!da) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;
+        if (!da || zu?.(cx, cy, cz, x, z, r)) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;
       } }
       if (neu || n > a.z) { const T = a.attr.array; for (let k = 0; k < n; k++) { const o = L[k] * 16; for (let e = 0; e < 16; e++) T[k * 16 + e] = Q[o + e]; } a.attr.clearUpdateRanges(); a.attr.addUpdateRange(0, n * 16); a.attr.needsUpdate = n > 0; }
       a.z = n; for (const m of a.netze) { m.count = n; m.visible = n > 0; }

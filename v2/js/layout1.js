@@ -5,6 +5,7 @@ import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Footprints, gridHeights } from './placing.js';
 import { Wiese } from './wiese.js';
+import { stube, bewohner } from './stuben.js';
 
 export const R1 = 112; // begehbarer Radius
 // Grundflächen der Bausteine (lokal x0, x1, z0, z1 in Metern, aus den Modellen gemessen): damit steht nichts ineinander
@@ -37,7 +38,7 @@ const STAMM = {
 const FELS = { Rock_Medium_1: [1.16, -0.15, -0.03], Rock_Medium_2: [1.22, -0.25, 0.14], Rock_Medium_3: [1.16, -0.06, -0.09], Rock_Medium_4: [1.35, 0.3, 0.07], Rock_Big_1: [2.36, -0.04, 0.03], Rock_Big_2: [2.24, 0.08, 0.02] };
 const felsKreis = (col, o, tag) => { const [rad, mx, mz] = FELS[o.n], c = Math.cos(o.rot), s = Math.sin(o.rot); return col.addCircle(o.x + (mx * c + mz * s) * o.s, o.z + (mz * c - mx * s) * o.s, rad * o.s, tag); };
 
-export function housePieces(type, r) {
+export function housePieces(type, r, art) {
   const T = HOUSE[type], hw = T.w / 2, hl = T.l / 2;
   const P = [], segs = [];
   const add = (n, x, y, z, rot = 0) => P.push({ n, x, y, z, r: rot });
@@ -78,24 +79,10 @@ export function housePieces(type, r) {
   if (r() < 0.8) add('PropVine2', -hw - 0.12, 2.4, 1 - r() * 2, -Math.PI / 2);
   if (r() < 0.8) add('PropVine1', hw + 0.12, 2.4, -1 + r() * 2, Math.PI / 2);
   if (r() < 0.6) add('PropVine1', hw - 1.1, 2.4, hl + 0.12, 0);
-  // Einrichtung (eigene Liste: wird nur aus der Nähe gezeichnet)
-  const nOuter = P.length;
-  const inner = [];
-  // Innenmaße der Häuser: Wand 8 cm vor der Rasterlinie, Pfosten weitere 8 cm davor (A: x ±1 und z 0/±2, B: ±1, C: hinten 0, Seiten ±1)
-  if (type === 'C') {
-    add('BedTwin1', -0.88, 0.03, -1.6, 0); add('Barrel', 1.4, 0.03, -2.4, r() * 3); add('Stool', 1.2, 0.03, 0.8, r() * 3); add('ShelfSimple', -2.0, 1.6, 2.0, Math.PI / 2);
-    inner.push({ x: 1.1, z: -1.2, rot: -Math.PI / 2 });
-  } else {
-    // Stühle mit dem Sitz zum Tisch; Schrank zwischen den Wandpfosten (im kleineren Haus näher an der Tür, dort steht sonst das Bett)
-    const small = type === 'B';
-    add('BedTwin1', -1.88, 0.03, -hl + 1.4, 0); add('Bookcase_2', 1.7, 0.03, -hl + 0.38, 0); add('TableLarge', 1.5, 0.03, 0.6, Math.PI / 2); add('Chair_1', 0.62, 0.03, 0.0, Math.PI / 2); add('Chair_1', 0.5, 0.03, 1.15, Math.PI / 2 + 0.35);
-    add('Cabinet', -2.72, 0.03, small ? 2.0 : 1.0, Math.PI / 2); add('Barrel', 2.45, 0.03, hl - 0.5, 0.7); add('CandleStickTriple', 1.5, 0.843, 0.5, 0); add('Mug', 1.3, 0.843, 1.0, 1); add('Pot1Broken', small ? -1.75 : -1.2, 0.03, small ? 1.0 : hl - 1.0, 2); add('BookStack_1', 1.7, 0.843, -0.1, 0.4);
-    inner.push({ x: -0.2, z: -hl + 1.0, rot: 0 });
-  }
-  // Stellfläche der großen Möbel (Strecke + Halbmesser): man läuft nicht mehr durch Bett, Tisch und Schrank
-  const moebel = type === 'C' ? [[-0.88, -2.06, -0.88, -1.14, 0.72], [1.4, -2.4, 1.4, -2.4, 0.3]]
-    : [[-1.88, -hl + 0.94, -1.88, -hl + 1.86, 0.72], [1.5, -0.32, 1.5, 1.52, 0.48], [1.2, -hl + 0.38, 2.2, -hl + 0.38, 0.2], [-2.72, type === 'B' ? 1.55 : 0.55, -2.72, type === 'B' ? 2.45 : 1.45, 0.18], [2.45, hl - 0.5, 2.45, hl - 0.5, 0.3]];
-  return { pieces: P.slice(0, nOuter), furniture: P.slice(nOuter), moebel, segs, inner, w: T.w, l: T.l };
+  // Einrichtung und Stellflächen (stuben.js): eigene Liste, wird nur aus der Nähe und durch die Tür gezeichnet; die Truhe steht hinten in der Mitte
+  if (type === 'C') { r(); r(); }   // zwei Würfe der früheren Einrichtung: ohne sie würde jede Karte anders ausfallen
+  const inner = [type === 'C' ? { x: 1.1, z: -1.2, rot: -Math.PI / 2 } : { x: -0.2, z: -hl + 1.0, rot: 0 }], { furniture, moebel, rauchfang } = stube(type, art);
+  return { pieces: P, furniture, moebel, rauchfang, segs, inner, w: T.w, l: T.l };
 }
 
 // ---------------------------------------------------------------- Layout
@@ -211,15 +198,16 @@ export function makeLayout1(seed = 1337) {
   houseSpecs.push({ id: 'h5', type: 'C', x: L.hut.x, z: L.hut.z, to: [L.hamlet.x, L.hamlet.z] });
   L.col = new Colliders(8, R1); L.colUp = new Colliders(8, R1);
   L.houses = []; L.chests = []; L.tueren = [];   // tueren: schmale Durchgänge für die Wegsuche der Gegner { x, z, ux, uz } mit Achse
+  const wer = bewohner(seed);
   for (const s of houseSpecs) {
     const rot = face(s.x, s.z, s.to[0], s.to[1]);
-    const hp = housePieces(s.type, r);
+    const hp = housePieces(s.type, r, wer[s.id]);
     const p = pad(s.x, s.z, Math.max(hp.w, hp.l) / 2 + 1.2); p.fest = true;
     const cos = Math.cos(rot), sin = Math.sin(rot);
     const toW = (lx, lz) => [s.x + lx * cos + lz * sin, s.z - lx * sin + lz * cos];
     for (const [ax, az, bx, bz] of hp.segs) { const [wx, wz] = toW(ax, az), [vx, vz] = toW(bx, bz); L.col.addSeg(wx, wz, vx, vz, 0.2, 'wall'); }
     for (const [ax, az, bx, bz, rad] of hp.moebel) L.col.addSeg(...toW(ax, az), ...toW(bx, bz), rad, 'moebel').niedrig = 2;
-    const H = { ...s, rot, y: p.h + 0.04, pieces: hp.pieces, furniture: hp.furniture, w: hp.w, l: hp.l, toW };
+    const H = { ...s, rot, y: p.h + 0.04, pieces: hp.pieces, furniture: hp.furniture, rauchfang: hp.rauchfang, bewohner: wer[s.id], w: hp.w, l: hp.l, toW };
     L.houses.push(H);
     { const [tx, tz] = toW(-hp.w / 2 + 1 + Math.floor(hp.w / 4) * 2, hp.l / 2); L.tueren.push({ x: tx, z: tz, ux: sin, uz: cos }); }
     const c = hp.inner[0]; const [cx, cz] = toW(c.x, c.z);
@@ -314,9 +302,10 @@ export function makeLayout1(seed = 1337) {
     T.furniture = [
       ['Barrel', 1.32, 0.03, -1.35, 0, 1], ['CrateWooden', 0.35, 0.03, -1.3, 0.1, 0.9], ['NightstandShelf', -1.59, 0.03, 0.95, Math.PI / 2, 1], ['Stool', -0.8, 0.03, 0.4, 1, 1], ['Mug', -1.57, 1.24, 0.9, 0, 1], ['TorchMetal', 1.8, 2.0, -0.2, -Math.PI / 2, 1], ['Rope_2', -0.6, 0.03, 1.25, 0, 1], ['Whetstone', 1.22, 0.03, -0.3, Math.PI / 2, 1],
       ['Bookcase_2', 1.58, FLOOR2, 0.3, -Math.PI / 2, 0.92], ['NightstandShelf', -1.59, FLOOR2, 1.0, Math.PI / 2, 1], ['CandleStick', -1.57, FLOOR2 + 1.21, 1.0, 0, 1], ['BookStack_1', -1.6, FLOOR2 + 0.705, 1.0, Math.PI / 2, 0.95], ['Stool', -0.2, FLOOR2, 1.2, 0.4, 1], ['FlagWall2', -0.7, FLOOR2 + 2.3, 1.6, Math.PI, 0.75], ['Bottle_1', 0.15, FLOOR2, -1.5, 0, 1.2], ['SmallBottle', 0.32, FLOOR2, -1.3, 0, 1.4],
+      ['MO_Teppich_Rund', 0.15, FLOOR2 + 0.01, 0.25, 0.4, 0.62], ['MO_Fernrohr', 0.75, FLOOR2, 1.35, 0.5, 0.78], ['MO_BookGroupSmall_1', -1.6, FLOOR2 + 0.36, 1.0, Math.PI / 2, 0.95], ['MO_Schilderkette', -0.2, FLOOR2 - 0.44, 0.55, 0, 1], ['MO_Laterne', -0.2, FLOOR2 - 0.92, 0.55, 0.5, 0.42], ['FlagWall2', -1.62, 2.75, -0.3, Math.PI / 2, 0.75],
     ];
     { const [x, z] = T.toW(1.32, -1.35); L.col.addCircle(x, z, 0.4, 'prop'); } { const [x, z] = T.toW(1.25, -0.3); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(0.35, -1.3); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(-1.55, 0.95); L.col.addCircle(x, z, 0.35, 'prop'); }
-    { const [x0, z0] = T.toW(1.6, -0.4), [x1, z1] = T.toW(1.6, 1.0); L.colUp.addSeg(x0, z0, x1, z1, 0.25, 'prop'); }
+    { const [x, z] = T.toW(0.75, 1.4); L.colUp.addCircle(x, z, 0.32, 'prop'); } { const [x0, z0] = T.toW(1.6, -0.4), [x1, z1] = T.toW(1.6, 1.0); L.colUp.addSeg(x0, z0, x1, z1, 0.25, 'prop'); }
     const [cx, cz] = T.toW(0.9, -1.2); L.chests.push({ id: 'c_' + T.id, x: cx, z: cz, y: T.y + FLOOR2 + 0.02, rot: T.rot, tower: T.id }); L.colUp.addCircle(cx, cz, 0.45, 'chest');
     // außen: Feuerstelle, Holz, Karren
     SL(T, 'Cart', -4.2, 2.5, 0.7, 1, 0, 1.1); SL(T, 'CrateWooden', 3.2, 1.2, 0.2, 1, 0, 0.5); SL(T, 'Barrel', 3.1, 2.2, 0, 1, 0, 0.4); SL(T, 'WeaponStand', -3.4, -1.2, 1.4, 1, 0, 0.7);

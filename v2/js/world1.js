@@ -11,6 +11,7 @@ import { sfx } from './audio.js';
 import { FLOOR2, imHaus } from './layout1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
+import { baueStuben, draussen } from './stubenwerk.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 
@@ -153,7 +154,7 @@ export function buildWorld1(source, scene, Q = 1) {
   { const det = DETAIL || (DETAIL = detailTexture(makeRng(4711)));   // Feinstruktur aus der Nähe (einmal erzeugt, bleibt über alle Runs erhalten)
     groundMat.onBeforeCompile = (sh) => { if (HD && MH.boden) { wiesenboden(sh); return; } sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
-  const ground = kacheln(group, geo, groundMat, 26);
+  const ausHaus = draussen(L), verdeckt = ausHaus.zelle, ground = kacheln(group, geo, groundMat, 26, verdeckt);   // im Haus: nur zeichnen, was durch die Tür zu sehen ist
   const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
   { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
 
@@ -180,13 +181,12 @@ export function buildWorld1(source, scene, Q = 1) {
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
-  const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: 40 });   // Häuser, Türme, Findlinge: alles in denselben Netzen
+  const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
     const grp = !HD && Math.hypot(h.x - L.hamlet.x, h.z - L.hamlet.z) < 30 ? 'weiler' : h.id; // die drei Häuser des Weilers als ein Gebiet
     for (const p of h.pieces) { const m = new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)); if (/^RW_House/.test(p.n)) { merke(p.n, m, houseParts(p.n)); for (const q of houseParts(p.n)) houses.addGeo(q.geo, q.mat, m, grp, q.stufen); } else houses.add(p.n, m, grp); }
-    for (const p of h.furniture) inside.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), h.id);
     if (hatMH('Sockel_' + h.type)) houses.add('MH_Sockel_' + h.type, base, grp); else houses.addGeo(new THREE.BoxGeometry(h.w + 0.5, 1.6, h.l + 0.5), foundMat, new THREE.Matrix4().multiplyMatrices(base, mtx(0, -0.82, 0)), grp);
   }
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
@@ -219,7 +219,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (const lx of [-1.56, -1.0]) marks.addGeo(beam(new THREE.Vector3(lx, 0, -0.95), new THREE.Vector3(lx, FLOOR2 + 0.75, -1.72), 0.07), wood, at(I), T.id);
     for (let k = 1; k <= 11; k++) { const t = k / 12.2; marks.addGeo(beam(new THREE.Vector3(-1.56, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), new THREE.Vector3(-1.0, (FLOOR2 + 0.75) * t, -0.95 - 0.77 * t), 0.05), wood, at(I), T.id); }
     }
-    for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
+    for (const [n, lx, y, lz, rot, sc] of T.furniture) if (lib[n]) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
     { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.24, gz); }
   }
   for (const l of L.lanterns) merke('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), houseParts('RW_Lantern'));
@@ -239,7 +239,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Bäume in zwei Detailstufen, je Baum umgeschaltet: bis TREE Meter das volle Modell (als Instanz, Laub wiegt sich im Wind),
   // dahinter derselbe Baum als Fern-Variante ('<Name>_fern', zu wenigen großen Netzen zusammengefasst). Nichts blendet aus.
   const TREE = Math.round(38 + 20 * Q);
-  const TN = HD ? GZ.baum : TREE, trees = new Scatter(TN), treesMid = HD ? new Scatter(TREE, TN) : null, treesFar = new StaticBatch({ lod: ['far', TREE], stufen: HD ? GZ.weit : undefined }), rim = fixed;
+  const TN = HD ? GZ.baum : TREE, trees = new Scatter(TN), treesMid = HD ? new Scatter(TREE, TN) : null, treesFar = new StaticBatch({ lod: ['far', TREE], stufen: HD ? GZ.weit : undefined, verdeckt }), rim = fixed;
   const big = (o) => `${cell(o.x, 24)},${cell(o.z, 24)}`;
   for (const t of L.trees) {
     const y = H(t.x, t.z) - 0.32;
@@ -248,8 +248,9 @@ export function buildWorld1(source, scene, Q = 1) {
   }
   // Gras ebenso: nah jeder Halm, bis GRASS Meter eine leichtere, ausgedünnte Fernstufe; Blumen und Getreide bis GRASS, Kleinpflanzen bis 44 m
   const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD;   // halme: nahes Gras als Instanzen (als ein Netz wären es 60 MB)
-  const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS });
-  const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS }), mid = fixed;
+  const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN, verdeckt }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS, verdeckt });
+  for (const b of [trees, treesMid, gNear]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
+  const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS, verdeckt }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS, verdeckt }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   const JUNG = MH.leicht ? 4 : 5, HALME = [...new Set(L.grass.map(o => o.n))].filter(n => lib[n] && !/Reed|Wheat/.test(n));
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
@@ -274,7 +275,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (let k = 0; k < 13; k++) { const a = S.a + 0.42 + k * 0.42 + rs() * 0.16; if (a > S.a + 5.85) break; const w = rs(); if (w < 0.34) am('WA_Ufersteine_2', a, 0.05, teichY - 0.02, (rs() - 0.5) * 0.3, 0.9 + rs() * 0.4); else if (w < 0.55) am('WA_Ufersteine_1', a, 0.1, teichY - 0.02, rs() * 6.283, 0.9 + rs() * 0.5); else if (w < 0.86) am('WA_Rohrkolben_Gruppe', a, -0.45, teichY - 0.12, rs() * 6.283, 0.75 + rs() * 0.3); else if (!holz) { holz = 1; am('WA_Treibholz', a, -0.1, teichY, 1.2 + rs() * 0.6); } } }
   for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
-  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2]] : undefined }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
+  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
   for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
   for (const b of [fixed, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
@@ -364,7 +365,7 @@ export function buildWorld1(source, scene, Q = 1) {
     onObj(ev) { if (ev.k === 'fangeisen') { if (trapM[ev.i]) schnapp(ev.i, true); return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
     reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
-      RFT.value = t; WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
+      RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); sumpf?.update(t);
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
