@@ -1,3 +1,4 @@
+import { setzeKampf } from './arenen.js';
 import { texture as uiTexture } from '../../sternensiegel/combat.js';
 // Runenwächter 2 – Hauptmodul: Start, Spielzustand, Werte, Tränke, Anzeigen, Ereignisse.
 import { wegmale } from './wegmale.js';
@@ -881,7 +882,7 @@ function update(dt) {
     settings.update(dt);
     if ((G.state !== 'play' && G.state !== 'hub') || settings.mesh.position.distanceTo(rig.headPos()) > 3.2) settings.close();   // weggelaufen oder Ebene vorbei
   }
-  G.world.update(dt, time, rig.headPos(), fx);
+  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); G.world.update(dt, time, rig.headPos(), fx);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   werkTakt(dt, time, rig.headPos()); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);

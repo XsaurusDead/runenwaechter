@@ -984,6 +984,26 @@ bleibt frei, Einrichtung steht am Rand, Säulen und Felsen als Deckung liegen au
   Verschiebung der Gänge.
 - Mine: In der Wächterhalle sieht man weiter als in den Strecken. `world3.js` meldet dafür `mehr.v` (Sichtweite der Bausteine) und `mehr.nebel`.
 
+## Kampfarenen der Bosse (`arenen.js`, `arenaplan.js`, `tools/arena/`)
+
+Jede Boss-Arena ist ein eigener Ort mit eigenem Baukasten. Alle Bausteine einer Arena teilen sich **einen** Stoff (Farb-, Relief- und
+Glutbild 2048²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Einrichtung steht am Rand, Deckung auf etwa zwei Dritteln des Radius.
+
+| Ebene | Arena | Bausteine |
+|---|---|---|
+| 1 | Ahnenhain (Lager des Waldriesen) | Trilith, Nische mit Standbild, Bruch, Wurzeltor, hohle Ahneneiche, Runenstele, Feuerschale, Thron, Laternengirlande |
+
+- **Modelle** (`tools/arena/a<N>.py`, Werkzeug `werk.py`): Blender als Python-Modul (`pip install bpy --target <Ordner>`, `BPY=<Ordner>`). `python3 a1.py schau`
+  macht Vorschaubilder, `python3 a1.py backe` backt und schreibt das GLB. Vorderseite ist −y (im Spiel +z, zur Mitte). Gravuren kommen aus `zeichen.py`.
+- **Boden** (`boden.py <N>`): Höhenfeld in Metern, daraus Farbe, Relief und Glut. Linke Bildhälfte = ein Sektor (im Spiel abwechselnd gespiegelt), rechts
+  oben das Mittelbild. `<name>_oben.jpg` zeigt den fertigen Boden von oben.
+- **Packen** (`packe.sh <N>`, braucht `MESHOPT`): GLB für PC und Quest, Fernstufen (`stufen.mjs`: gröbere Dreieckslisten auf denselben Ecken, Efeu und Farn
+  werden ausgedünnt) und Bodenbilder nach `assets/arena/`. Kit und `_fern.bin` gehören immer zusammen.
+- **Grundriss** (`arenaplan.js`, nur Zahlen): setzt Bausteine, Feuer, Kronen, Hindernisse und Truhe in `L.arenaBau`. Winkel zählen vom Eingang aus.
+- **Im Spiel** (`arenen.js`): Runen pulsieren in Wellen von der Mitte nach außen; im Bosskampf wechseln sie die Farbe und schlagen schneller
+  (`setzeKampf`, `DATEN[N].kampf`). Feinzeichnung aus der Nähe kommt aus einem kachelbaren Rauschbild.
+- Der Stoffname muss mit `AR<N>` beginnen, nur dann behält `assets.js` das Glutbild.
+
 ## Hindernisse nach Maß (`umriss.js`)
 
 Wo es so aussieht, als käme man vorbei, kommt man auch vorbei. Beim Verteilen rechnen die Karten weiter mit einfachen Kreisen und

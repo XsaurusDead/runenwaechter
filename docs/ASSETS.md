@@ -471,3 +471,7 @@ Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Lebendige Welten“)
 Neu gebaute Bausätze `morgenhain`, `erzherz`, `duenenglanz` und `glutthron` (PC und `_mobil`, dazu die Fernstufen), Pilzfechter und Dornenschütze mit geradem Blick. Namen und Maße sind gleich geblieben. Modell und `_fern.bin` gehören immer zusammen. Die Rückseite aller Tafeln mit Rahmen zeichnet `js/sternenwerk.js` als Sternkarte.
 
 Zauberstäbe, Anhänger und Beute sind seit Paket 21 rundum geschlossen, dünne Teile (Federn, Blätter, Flügel) beidseitig. Relief aus GLB-Dateien: Eigene Materialien übernehmen `normalScale` vom geladenen Material (`m.normalScale.copy(s.normalScale)`), sonst liegt das Relief kopfüber im Licht.
+
+## Kampfarenen (`v2/assets/arena/`)
+
+Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).

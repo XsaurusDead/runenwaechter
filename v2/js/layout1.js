@@ -7,6 +7,7 @@ import { Footprints, gridHeights } from './placing.js';
 import { Wiese } from './wiese.js';
 import { stube, bewohner } from './stuben.js';
 import { passeAn } from './umriss.js';
+import { ahnenhain } from './arenaplan.js';
 
 export const R1 = 112; // begehbarer Radius
 // Grundflächen der Bausteine (lokal x0, x1, z0, z1 in Metern, aus den Modellen gemessen): damit steht nichts ineinander
@@ -215,7 +216,8 @@ export function makeLayout1(seed = 1337) {
     L.chests.push({ id: 'c_' + s.id, x: cx, z: cz, y: H.y + 0.03, rot: rot + c.rot, house: s.id });
     L.col.addCircle(cx, cz, 0.45, 'chest');
   }
-  pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); pad(L.camp.x, L.camp.z, L.camp.r + 1); pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
+  pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); { const p = pad(L.camp.x, L.camp.z, L.camp.r + 1), dx = campDoor.x - L.camp.x, dz = campDoor.z - L.camp.z, l = Math.hypot(dx, dz), q = pad(L.camp.x - dx / l * (L.camp.r + 3), L.camp.z - dz / l * (L.camp.r + 3), 7); q.h = p.h; }   // hinten auch unter der Ahneneiche eben
+  pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
   for (const T of L.towers) { const p = pad(T.x, T.z, 4); p.fest = true; T.y = p.h; } for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
 
   // ab hier stehen alle ebenen Plätze fest: Höhen ab jetzt genau auf dem sichtbaren Geländenetz (300 m, 2-m-Raster, siehe world1.js)
@@ -258,24 +260,11 @@ export function makeLayout1(seed = 1337) {
   L.altar = { id: 'altar', x: L.grove.x, z: L.grove.z + 0.15 };
   // Lager des Waldriesen: Ruinenring, offen zum Weg hin
   const open = L.campOffen = Math.atan2(campDoor.z - L.camp.z, campDoor.x - L.camp.x);
-  for (let i = 0; i < 31; i++) {
-    const a = i / 31 * Math.PI * 2;
-    const da = Math.abs(((a - open + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
-    if (da < 0.37) continue;
-    const x = L.camp.x + Math.cos(a) * L.camp.r, z = L.camp.z + Math.sin(a) * L.camp.r, rot = Math.PI / 2 - a;
-    const n = r() < 0.2 ? 'WallDoubleBroken' : r() < 0.4 ? 'WallBroken' : r() < 0.55 ? 'WallHole' : 'Wall';
-    L.statics.push({ n, x, z, rot, s: 1.85, dy: -0.05 });
-    L.col.addSeg(x - Math.cos(rot) * 1.85, z + Math.sin(rot) * 1.85, x + Math.cos(rot) * 1.85, z - Math.sin(rot) * 1.85, 0.3, 'wall');
-  }
-  { const c = L.camp;
-    // Alles steht am Rand, die Mitte bleibt frei zum Kämpfen: ab(w, d) = Punkt im Winkel w hinter dem Eingang, d Meter vor der Mauer
-    const ab = (w, d) => [c.x + Math.cos(open + w) * (c.r - d), c.z + Math.sin(open + w) * (c.r - d)], blickM = (p) => face(p[0], p[1], c.x, c.z), am = (n, w, d, dr, ...o) => { const p = ab(w, d); return S(n, p[0], p[1], blickM(p) + dr, ...o); };
-    const F = ab(Math.PI - 0.62, 6.2), T = ab(Math.PI, 5.6), stangen = [ab(Math.PI - 0.26, 2.6), ab(Math.PI + 0.26, 2.6)];
-    S('Banner_1', stangen[0][0], stangen[0][1], blickM(stangen[0]), 1.6, 3.8); S('Banner_2', stangen[1][0], stangen[1][1], blickM(stangen[1]), 1.6, 3.8); hold('Cauldron', F[0], F[1], 2.2); hold('Stool', T[0], T[1], 2.6); am('WeaponStand', 2.05, 2.6, 0, 1.2, 0, 0.7); am('Cauldron', -2.0, 3.0, 0, 1.3, 0, 0.6);
-    am('CrateWooden', -0.95, 2.3, 0.3, 1.2, 0, 0.6); am('Barrel', -0.84, 2.2, 0, 1.2, 0, 0.45); const ein = [c.x + Math.cos(open) * c.r, c.z + Math.sin(open) * c.r]; { const p = ab(1.0, 4.2), q = ab(-2.55, 4.6); S('Skull', ...p, face(...p, ...ein) + 0.35, 2); S('Skull', ...q, face(...q, ...ein) - 0.3, 2.4); } am('Cart', 0.72, 3.2, 1.2, 1, 0, 1.2); am('CageSmall', -1.62, 2.9, 0.4, 1.5, 0, 0.7); am('ChainCoil', 1.72, 2.4, 0, 1.5); am('Pot3Broken', 1.15, 2.4, 1, 1.2);
-    for (const [x, z] of stangen) { L.statics.push({ n: '_pole', x, z, rot: 0, s: 1, dy: 0 }); L.col.addCircle(x, z, 0.2, 'prop'); }
-    L.fire = { x: F[0], z: F[1] }; L.col.addCircle(L.fire.x, L.fire.z, 0.9, 'fire');
-    L.bossChest = { id: 'c_boss', x: T[0], z: T[1], rot: blickM(T) }; L.col.addCircle(L.bossChest.x, L.bossChest.z, 0.45, 'chest'); }
+  const hain = ahnenhain(L, open, makeRng((seed ^ 0xa1e1) >>> 0));
+  { const c = L.camp, mitte = (p) => face(p[0], p[1], c.x, c.z), am = (n, w, d, dr, ...o) => { const p = hain.ort(w, c.r - d); return S(n, p[0], p[1], mitte(p) + dr, ...o); };
+    // Beute des Waldriesen: an der Mauer neben dem Baum, gegenüber dem Thron, und ein paar Dinge am Rand
+    am('CageSmall', Math.PI + 0.74, 3.0, 0.4, 1.5, 0, 0.7); am('CrateWooden', Math.PI + 0.63, 2.6, 0.3, 1.2, 0, 0.6); am('Barrel', Math.PI + 0.85, 2.5, 0, 1.2, 0, 0.45); am('ChainCoil', Math.PI + 0.68, 4.2, 0, 1.5); am('WeaponStand', 1.98, 2.7, 0, 1.25, 0, 0.75); am('Cauldron', -1.98, 2.9, 0, 1.3, 0, 0.6);
+    am('Skull', 0.74, 3.6, 0.3, 2); am('Skull', -0.78, 3.4, -0.3, 2.4); am('Skull', Math.PI + 0.52, 5.0, 0.2, 2.2); }
   // Dungeon-Tor: Felswand mit gotischem Bogen (lokal: Vorderseite +z zeigt zur Kartenmitte)
   const G = L.gate, GS = (n, lx, lz, rot, s, dy, col) => SL(G, n, lx, lz, rot, s, dy, col);
   // Der Bogen steht frei: die beiden Torfelsen schließen mit der schmalen Seite bündig an, alle anderen (bis 9 m Reichweite) bleiben daneben und dahinter
@@ -385,6 +374,7 @@ export function makeLayout1(seed = 1337) {
   L.trees = [];
   const tg = new Map(), tkey = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
   const tryTree = (n, x, z, s, minD = 3.4) => {
+    if (L.ahne && Math.hypot(x - L.ahne.x, z - L.ahne.z) < L.ahne.r) { r(); return false; }   // unter der Ahneneiche wächst nichts
     const rad = (STAMM[n.replace(/_rand$/, '')] || 0.44) * s;
     for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++) { const a = tg.get(tkey(x + ix * 4, z + iz * 4)); if (a) for (const t of a) if (Math.hypot(t.x - x, t.z - z) < minD) return false; }
     if (Math.max(Math.abs(x), Math.abs(z)) > 147 || (Math.hypot(x, z) < R1 - 3 && !clear(x, z, Math.max(0.5 * s, rad) + 0.35))) { r(); return false; }   // nicht neben das Geländenetz und nicht in Mauern, Zäune oder Dinge
@@ -397,7 +387,7 @@ export function makeLayout1(seed = 1337) {
   // Besondere Bäume: Kirschblüten am Steinkreis und Schrein, knorrige Bäume am Tor, tote Bäume ums Lager, Riesen im Wald
   tryTree('CherryBlossom_1', L.grove.x + 9.5, L.grove.z + 4.5, 0.75); tryTree('CherryBlossom_2', L.grove.x - 4, L.grove.z - 10.5, 0.7); { const [x, z] = L.shrine.toW(-6.5, -5); tryTree('CherryBlossom_2', x, z, 0.8); } { const [x, z] = L.shrine.toW(6.8, -4); tryTree('CherryBlossom_1', x, z, 0.7); }
   { const [x, z] = G.toW(15 * side, 12); tryTree('TwistedTree_1', x, z, 0.6); } { const [x, z] = G.toW(-11 * side, 15); tryTree('TwistedTree_2', x, z, 0.55); } tryTree('TwistedTree_1', L.camp.x + Math.cos(open) * 24.5 - Math.sin(open) * 9, L.camp.z + Math.sin(open) * 24.5 + Math.cos(open) * 9, 0.55);
-  for (let i = 0; i < 18; i++) { const a = r() * 6.28, d = L.camp.r + 2.5 + r() * 9; const x = L.camp.x + Math.cos(a) * d, z = L.camp.z + Math.sin(a) * d; if (L.pathDist(x, z) > 3.5) tryTree(pick(['DeadTree_1', 'DeadTree_3', 'DeadTree_2']), x, z, 0.6 + r() * 0.3, 4); }
+  for (let i = 0; i < 18; i++) { const a = r() * 6.28, d = L.camp.r + 2.5 + r() * 9; const x = L.camp.x + Math.cos(a) * d, z = L.camp.z + Math.sin(a) * d; if (L.pathDist(x, z) > 3.5) tryTree(pick(['CommonTree_4', 'Birch_2', 'DeadTree_2']), x, z, 0.62 + r() * 0.3, 4); }
   for (const w of woods) if (w.k > 0.8 && Math.hypot(w.x, w.z) < 96 && free(w.x + 3, w.z + 3, 3) && L.pathDist(w.x + 3, w.z + 3) > 5) tryTree(r() < 0.5 ? 'GiantPine_1' : 'GiantPine_3', w.x + 3, w.z + 3, 0.6 + r() * 0.15, 6);
   const MEADOW = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_5', 'Birch_1', 'Birch_4', 'CommonTree_4', 'Birch_2', 'TallThick_1', 'CommonTree_3'];
   const WOOD = ['Pine_1', 'Pine_3', 'Pine_5', 'Pine_2', 'CommonTree_3', 'Pine_4', 'Pine_1', 'CommonTree_5', 'TallThick_3', 'Pine_5'];
@@ -633,17 +623,10 @@ export function makeLayout1(seed = 1337) {
     W.saum(fest.filter(c => c.t === 1 && /wall|fence/.test(c.tag)), 0.3, halm(GR, 0.45, 0.8), { ab: 0.05, breit: 0.35 }); }
   // ---- Lagerplatz des Orks: Werkecke, Vorräte, Übungspuppe und ein Sonnendach am Mauerring, Baumstümpfe um das Feuer, Laternen am Eingang.
   // Die Mitte bleibt frei für den Kampf; ohne r() und q(), damit keine Karte anders ausfällt
-  { const c = L.camp, da = L.statics.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < c.r - 1.2), eng = (x, z, d) => da.some(o => Math.hypot(o.x - x, o.z - z) < d), rund = (a, R) => [c.x + Math.cos(a) * R, c.z + Math.sin(a) * R], blick = (x, z) => Math.atan2(c.x - x, c.z - z);
-    const stelle = (ab, R, breit, teile) => { for (const d of [0, 0.14, -0.14, 0.28, -0.28, 0.42, -0.42, 0.56, -0.56]) { const a = open + ab + d, [x, z] = rund(a, R); if (Math.abs(ab + d) < 0.42 || eng(x, z, breit)) continue; const rot = blick(x, z), cs = Math.cos(rot), sn = Math.sin(rot); for (const [n, lx, lz, dr, k, col] of teile) { const e = S(n, x + lx * cs + lz * sn, z - lx * sn + lz * cs, rot + dr, k, 0, col); if (e) da.push(e); } return; } };
-    stelle(Math.PI * 1.3, c.r - 2.8, 2.6, [['StallEmpty', 0, 0, 0, 1.15, 1.0], ['Barrel', -2.1, 0.1, 0.4, 1.1, 0.45], ['CrateWooden', 2.1, -0.2, 0.5, 1.05, 0.5]]);
-    stelle(1.4, c.r - 2.5, 2.2, [['AnvilLog', 0, 0.5, 0.6, 1.1, 0.5], ['Whetstone', -1.5, 0, 0.2, 1.1, 0.45], ['BucketMetal', 0.9, 0.2, 0, 1.2, 0]]);
-    stelle(-1.25, c.r - 2.7, 2.1, [['Dummy', 0, 0.4, 0, 1.15, 0.35], ['WeaponStand', 1.9, -0.3, 0, 1.15, 0.7]]);
-    stelle(2.4, c.r - 2.3, 1.9, [['BarrelHolder', 0, 0, 0, 1.15, 0.6], ['FarmCrateApple', 1.6, 0.1, 0.4, 1.3, 0.4]]);
-    for (const w of [1.9, 2.9, 3.9]) { const x = L.fire.x + Math.cos(w) * 2.5, z = L.fire.z + Math.sin(w) * 2.5; if (!eng(x, z, 1.1)) S('RW_Stump', x, z, w * 3, 0.62, -0.03, 0.36); }
-    for (const sd of [-1, 1]) { const [x, z] = rund(open + sd * 0.2, c.r + 1.2); if (L.pathDist(x, z) > 1.7 && !L.lanterns.some(l => Math.hypot(l.x - x, l.z - z) < 5)) { L.lanterns.push({ x, z, rot: Math.PI / 2 - open + sd * Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); } } }
   // ---- Aufräumen: kein Gras, keine Blumen und Büsche mitten in Kisten, Wagen, Bänken, Säulen oder durch Bodenplatten
   { const F = new Footprints({ ...FOOT1, ...FLOORS1 }, 4); for (const o of L.statics) if (!o.on) F.add(F.of(o.n, o.x, o.z, o.rot, o.s), o.n);
     const solid = (q) => q.tag !== 'RW_Stump';
+    { const c = L.camp, weg = (o) => Math.hypot(o.x - c.x, o.z - c.z) > c.r + 0.7 && Math.hypot(o.x - L.ahne.x, o.z - L.ahne.z) > 4.6; for (const k of ['grass', 'flowers', 'wheat', 'small', 'bushes', 'rocks']) if (L[k]) L[k] = L[k].filter(weg); }   // auf dem Pflaster der Arena wächst nichts
     L.grass = L.grass.filter(o => !F.at(o.x, o.z, 0.08)); L.flowers = L.flowers.filter(o => !F.at(o.x, o.z, 0.1)); L.wheat = L.wheat.filter(o => !F.at(o.x, o.z, 0.15));
     L.small = L.small.filter(o => !F.at(o.x, o.z, 0.12, solid)); L.bushes = L.bushes.filter(o => !F.at(o.x, o.z, 0.55 * o.s)); }
   // ---- Ware auf den Marktständen: jeder Stand führt etwas anderes, der Karren Gemüse. Ganz am Ende und ohne r() und q(), damit keine Karte anders ausfällt

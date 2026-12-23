@@ -1,4 +1,5 @@
 // Ebene 1 – Offenes Grasland: Ablauf (Schlüssel-Boss im Lager, Tor bei der Turmruine, Schrein-Prüfung, Hinterhalte) und Anbindung an das Spiel.
+import { ladeArena } from './arenen.js';
 import { ladeMorgenhain } from './morgenhain.js';
 import { kitHD } from './hd.js';
 import { makeLayout1 } from './layout1.js';
@@ -120,7 +121,7 @@ const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit
 export async function load({ loadKit, loadCreature, light }) {
   LEICHT = !!light; let keiler;
   const hd = (k, f) => loadCreature(k, `assets/morgenhain/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Morgenhain-Fassung, sonst die bisherige
-  await Promise.all([ladeMorgenhain(loadKit, light).then(() => kitHD('MH').geladen || lib.RW_Dead ? null : loadKit('assets/windhain.glb')), ladeWasser(light), ladeHimmel(light, bilderFuer(1)), ladeWasserleben(loadKit, light), loadFauna(1, light), ladeMini(loadCreature, 'keiler', 'morgenhain/ThornBoar', 'wolf', light).then(f => (keiler = f)), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); keiler(); await ladeLebenswelt(1, { loadKit, light });
+  await Promise.all([ladeMorgenhain(loadKit, light).then(() => kitHD('MH').geladen || lib.RW_Dead ? null : loadKit('assets/windhain.glb')), ladeArena(1, loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(1)), ladeWasserleben(loadKit, light), loadFauna(1, light), ladeMini(loadCreature, 'keiler', 'morgenhain/ThornBoar', 'wolf', light).then(f => (keiler = f)), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); keiler(); await ladeLebenswelt(1, { loadKit, light });
   await figurStufen(`assets/morgenhain/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, keiler: 'ThornBoar', ...Object.fromEntries(FAUNA[1].map(id => [id, id])) }, light ? 16 : 30).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   gangart('wolf', { weit: 1.8 }); gangart('spider', { weit: 1.5, sprung: 0 }); gangart('snake', { weit: 1.6, sprung: 0.4 }); gangart('rat', { weit: 2 }); gangart('orc', { weit: 1.45, sprung: 0 }); gangart('keiler', { weit: 1.7, sprung: 0.3 });
 }

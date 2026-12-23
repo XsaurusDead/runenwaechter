@@ -1,4 +1,5 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
+import { baueArena } from './arenen.js';
 import * as THREE from 'three';
 import { feuer, feuerDa, feuerMesh } from './feuer.js';
 import { baueZelt } from './himmel.js';
@@ -324,17 +325,18 @@ export function buildWorld1(source, scene, Q = 1) {
   { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
   // Kleine Einzelteile (jedes ein eigener Zeichenaufruf) nur in der Nähe zeigen
   const nah = [], nurNah = (o, weit) => { nah.push([o, weit * weit]); return o; };
-  const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6, L.fire.z); group.add(fireLight);
-  if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); feuer.traverse(o => { if (o.isMesh && o.userData.mov) nurNah(o, 60); }); }
+  const arena = baueArena(L, group, { hoehe: H, grenzen: MH.leicht ? [15, 38] : [32, 75], verdeckt, hof: L.variant === 'nacht' ? 0.5 : 0.22 });
+  const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6 + (L.fire.hoch || 0), L.fire.z); group.add(fireLight);
+  if (arena); else if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); feuer.traverse(o => { if (o.isMesh && o.userData.mov) nurNah(o, 60); }); }
   else { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
   // Flammen über der Glut: die Kerzenflammen des Kits in groß (sie flackern im Vertex-Shader), außen orange, innen gelb
-  if (feuerDa()) { const m = feuerMesh(feuer({ x: 0, y: 0.10, z: 0, bx: 1.25, h: 2.05, funken: 14 })); m.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(m); nurNah(m, 90); }
+  if (arena && feuerDa()); else if (feuerDa()) { const m = feuerMesh(feuer({ x: 0, y: 0.10, z: 0, bx: 1.25, h: 2.05, funken: 14 })); m.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(m); nurNah(m, 90); }
   else if (hatMH('Lagerfeuer')) { const F = (lib.MH_Candles_1?.parts || []).filter(p => p.mov && /Flamme/.test(p.mat.name)), [aussen, innen] = FEUER ||= [['Feuer_aussen', 0xff5a10], ['Feuer_innen', 0xffa030]].map(([name, color]) => moveMaterial(new THREE.MeshBasicMaterial({ name, color, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }))), y0 = H(L.fire.x, L.fire.z) + 0.1;
     [[0, 0, 6.6, 8.6, aussen], [0.2, 0.1, 4.6, 6.0, aussen], [-0.2, 0.12, 5.0, 6.8, aussen], [0.02, -0.2, 4.6, 5.6, aussen], [0, 0.02, 3.8, 5.4, innen], [0.12, 0.1, 2.6, 3.4, innen], [-0.12, 0.08, 2.8, 3.8, innen]].forEach(([x, z, k, h, mat], i) => { const p = F[i % F.length]; if (!p) return; const v = p.mov.piv, m = new THREE.Mesh(p.geo, mat);
       m.scale.set(k, h, k); m.position.set(L.fire.x + x - v.x * k, y0 - (v.y - 0.03) * h, L.fire.z + z - v.z * k); group.add(m); }); }
   // Rauchsäule über dem Lager: weithin sichtbarer Wegweiser zum Waldriesen
   const SMOKE = MH.leicht ? 26 : 38, smoke = softPoints(SMOKE, 0x5a5a64, 7), sP = smoke.geometry.attributes.position, sA = smoke.geometry.attributes.al, sS = smoke.geometry.attributes.ps; smoke.renderOrder = 1; group.add(smoke);
-  const fireY = H(L.fire.x, L.fire.z);
+  const fireY = H(L.fire.x, L.fire.z) + (L.fire.hoch || 0);
   // Vögel: kleine Schwärme kreisen am Himmel
   const birds = [];
   const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.25, 0, 0, -0.25, 1.1, 0.0, -0.05], 3)); wing.computeVertexNormals();
@@ -392,7 +394,7 @@ export function buildWorld1(source, scene, Q = 1) {
     reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
       RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
-      mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
+      arena?.update(dt, t, camPos); mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); sumpf?.update(t);
       for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
       for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }

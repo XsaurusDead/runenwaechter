@@ -28,6 +28,7 @@ export function toLambert(m, geo) {
   if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = m.normalScale.clone().multiplyScalar(0.9);   // Vorzeichen des Laders behalten (glTF: Grün zeigt im Bild nach oben), sonst liegt das Relief kopfüber im Licht
     m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
   if (m.flatShading || (geo && !geo.attributes.normal)) p.flatShading = true;
+  if (m.emissiveMap && /^AR\d/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js)
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }
   if (m.map && (m.transparent || m.alphaTest > 0 || ALPHA.test(m.name))) { out.alphaTest = 0.45; out.side = THREE.DoubleSide; }
@@ -37,7 +38,7 @@ export function toLambert(m, geo) {
   if (m.name === 'MI_WindowGlass') { out.color.set(0x9fc4d8); out.emissive.set(0x1a2a34); }
   out.userData.shared = true; // gehört zum Kit, wird beim Entsorgen einer Welt nicht freigegeben
   // Viele Einzeldateien bringen denselben Stoff mit (z. B. 14-mal „SG_Stein“): einer genügt, dann landen alle im selben Netz
-  const sig = [out.name, out.color.getHexString(), out.map?.uuid, out.normalMap?.uuid, out.emissive.getHexString(), out.emissiveIntensity, out.alphaTest, out.side, out.transparent, out.opacity, out.vertexColors, out.flatShading].join('|');
+  const sig = [out.name, out.color.getHexString(), out.map?.uuid, out.normalMap?.uuid, out.emissiveMap?.uuid, out.emissive.getHexString(), out.emissiveIntensity, out.alphaTest, out.side, out.transparent, out.opacity, out.vertexColors, out.flatShading].join('|');
   if (!gleiche.has(sig)) gleiche.set(sig, out);
   matCache.set(key, gleiche.get(sig));
   return gleiche.get(sig);
