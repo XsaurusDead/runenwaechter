@@ -89,7 +89,11 @@ void main() {
       if (art == 2) { c *= 0.7; eigen += vec3(1.0, 0.30, 0.05) * pow(1.0 - vA.y, 2.5) * 0.9; } else if (art == 0) { eigen += vec3(1.0, 0.36, 0.08) * smoothstep(0.35, 1.0, vA.y) * 0.45; } if (art == 5) { c = vec3(0.05, 0.03, 0.035); eigen = lava(vec2(atan(vP.z, vP.x) * 0.5, vP.y * 2.0)) * smoothstep(0.2, 1.0, vA.y); } }
   #endif
   vec3 la = texture2D(uLicht, vec2(vP.x, -vP.z) / ${(RK * 2).toFixed(2)} + 0.5).rgb; if (dot(n, vec3(0.0, 1.0, 0.0)) < -0.5) n = -n;
-  c = c * (licht(n, vP, wo) + la * uLichtK * 0.9) + eigen + glanz * (uSonne * 0.8 + uHimmel * 0.6);
+  c *= licht(n, vP, wo) + la * uLichtK * 0.9;
+  #if E == 2
+    c = vec3(0.90, 0.96, 1.02) * (1.0 - exp(-1.2 * c));   // Schnee überstrahlt nicht: sonst verschwinden Weg und Gelände im Weiß
+  #endif
+  c += eigen + glanz * (uSonne * 0.8 + uHimmel * 0.6);
   c += vec3(1.0, 0.25, 0.85) * puls(vP.xz) * 0.55; c = zone(c, vP.xz);
   float rand = smoothstep(${(RK - 0.006).toFixed(4)}, ${RK.toFixed(4)}, r); c += vec3(0.30, 0.85, 1.0) * rand * 0.35 * float(art != 5);
   if (uB < 1.25) {   // Aufbau in Waben: Kante glüht, dahinter wird aus dem Hologramm das echte Land
