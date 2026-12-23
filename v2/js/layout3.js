@@ -628,7 +628,11 @@ export function makeLayout3(seed = 49) {
                 const w0 = wandnah(p.x, p.z) + 0.35, m = ROH.test(n) ? 0.22 : 0.05; if (!taken.fit(p, 0.7, 0.03, (x, z) => wandnah(x, z) < w0 && inside(taken.of(n, x, z, p.rot, p.s), m))) { if (!da) break; continue; }
                 taken.add(taken.of(n, p.x, p.z, p.rot, p.s), n); props.push(p); if (!da) lamps.push({ x: p.x, y: 0.75, z: p.z, c: farbe, k: farbe === warm ? 1.15 : 1.25, R: 7.5, soft: 4.5, hidden: true }); da = true; }
               if (da) break; } if (da) break; }
-          if (da) letzte = art; } } }
+          if (da) letzte = art; } }
+      // Truhen in finsteren Sackgassen: ein Grubenlicht aus Kerzen neben der Truhe, damit der Fund lockt
+      for (const c of chests) { if (hell(c.x, c.z) >= 0.16) continue; const co = Math.cos(c.rot || 0), si = Math.sin(c.rot || 0), sd0 = q() < 0.5 ? -1 : 1; let da = false;
+        for (const [du, dv] of [[0.95, -0.1], [-0.95, -0.1], [1.05, 0.35], [-1.05, 0.35], [0.8, 0.75], [-0.8, 0.75]]) { const u = du * sd0, p = { n: 'Kerzen', x: c.x + u * co + dv * si, y: 0, z: c.z - u * si + dv * co, rot: q() * 6.28, s: 1.25 + q() * 0.2, solid: 0 }; if (da || !walkAt(p.x, p.z) || pitAt(p.x, p.z) || !taken.fit(p, 0.15, 0.03, (x, z) => inside(taken.of('Kerzen', x, z, p.rot, p.s), 0.05))) continue;
+          taken.add(taken.of('Kerzen', p.x, p.z, p.rot, p.s), 'Kerzen'); props.push(p); lamps.push({ x: p.x, y: 0.75, z: p.z, c: warm, k: 1.2, R: 7.5, soft: 4.5, hidden: true }); da = true; } } }
     // Kollision erst jetzt: sie gehört zu dem, was wirklich dasteht
     for (const p of props) if (p.solid) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); }
   // Keine Lampe hängt im Querbalken eines Türstocks: ein Stück den Gang entlang rücken
