@@ -14,7 +14,7 @@ export const MOOD1 = {
   tag: { fog: 0xdfe3d6, near: 1, far: 1, hemi: [0xd2e2f2, 0x8a8456, 1.5], sun: [0xffe4ba, 2.55], clouds: 0xfffaf0, birds: true, fol: 0.06, pool: 0,
     sky: [[0.89, 0.90, 0.84], [0.27, 0.53, 0.87]],
     pal: { base: '#5a8c39', blot: ['rgba(80,134,48,0.35)', 'rgba(134,174,70,0.3)', 'rgba(60,110,42,0.35)', 'rgba(184,182,88,0.22)'], forest: [44, 72, 34], far: 0x5a8c3c, hills: 0x5a903e } },
-  nacht: { fog: 0x10163a, near: 0.55, far: 0.8, hemi: [0x7486c8, 0x2c2a20, 0.85], sun: [0xb4c2ff, 0.8], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46], pool: 1,
+  nacht: { fog: 0x10163a, near: 0.55, far: 0.8, hemi: [0x7f94dc, 0x3a4248, 1.5], sun: [0xb8caff, 1.9], clouds: null, birds: false, fol: 0, dir: [-0.2, 0.86, -0.46], pool: 1,
     pal: { base: '#45703a', blot: ['rgba(60,110,60,0.35)', 'rgba(90,140,80,0.3)', 'rgba(40,90,50,0.35)', 'rgba(120,150,110,0.2)'], forest: [30, 56, 40], far: 0x2c4a36, hills: 0x2a4634 } },
   herbst: { fog: 0xd8a078, near: 0.8, far: 0.9, hemi: [0xffcaa0, 0x6e4c2a, 1.3], sun: [0xffa462, 2.5], clouds: 0xffb890, birds: true, fol: 1, dir: [-0.62, 0.2, -0.76], pool: 0.6,
     pal: { base: '#7d8a36', blot: ['rgba(150,130,50,0.35)', 'rgba(176,112,40,0.3)', 'rgba(110,120,44,0.35)', 'rgba(196,150,70,0.28)'], forest: [92, 62, 30], far: 0x7c7a36, hills: 0x86783a } },
