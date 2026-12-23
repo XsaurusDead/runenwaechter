@@ -112,12 +112,12 @@ function dreiFarben(geo) {
   if (A instanceof Float32Array) { const F = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) F[i * 3 + k] = A[i * st + of + k]; geo.setAttribute('color', new THREE.BufferAttribute(F, 3)); return; }
   geo.setAttribute('color', new THREE.InterleavedBufferAttribute(C.isInterleavedBufferAttribute ? C.data : new THREE.InterleavedBuffer(A, 4), 3, of, C.normalized));
 }
-const KLEINGESCHIRR = /_(Picknick|Mug|Teeplatz|Teeservice)$/;
+const KUGELDAMPF = /_(Picknick|Mug|Teeplatz|Teeservice|Pilzhaus|Blockhuette|Koboldtuer|Kochtopf|Quelle|Weihrauch|Opfertisch|SarkophagOffen|Lagerfeuer)$/;   // ohne die festen Dampfkügelchen (dunst.js zeichnet weichen Rauch)
 export async function loadKit(url) {
   const gltf = await loader.loadAsync(url); gleicheBilder(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
   for (const top of gltf.scene.children) {
-    const parts = [];
+    const parts = [], luecken = [];   // luecken: Nummern weggelassener Teile, damit die Fernstufen weiter zum richtigen Teil finden
     const inv = new THREE.Matrix4().copy(top.matrixWorld).invert();
     // Bewegte Teile (Raureif, Sonnengrab): Knoten mit extras.bewegung; ihr Umriss gilt für alle Netze darunter
     const movers = new Map(), moverOf = (o) => { for (let q = o; q && q !== top; q = q.parent) if (q.userData?.bewegung) return q; return null; };
@@ -128,13 +128,13 @@ export async function loadKit(url) {
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true; dreiFarben(geo);
       const still = toLambert(o.material, geo), mv = moverOf(o);
       let ast = o; while (ast !== top && ast.parent !== top) ast = ast.parent;   // Name des Zweigs unter dem Baustein (Türflügel, Räder, …)
-      if (mv?.userData.bewegung === 'dampf' && KLEINGESCHIRR.test(top.name)) return;   // Dampf ist ein festes Wölkchen: über Tassen sähe es aus wie ein schwebendes Ei
+      if (mv?.userData.bewegung === 'dampf' && KUGELDAMPF.test(top.name)) { luecken.push(parts.length + luecken.length); return; }
       if (mv) { const info = moveInfo(mv.name, mv.userData.bewegung, mv.userData.drehpunkt, movers.get(mv), mv.userData.mov); moveGeo(geo, info); parts.push({ geo, mat: moveMaterial(still), still, mov: info, node: mv.name }); }
       else parts.push({ geo, mat: still, ast: ast.name });
     });
     const box = new THREE.Box3();
     for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
-    lib[top.name] = { parts, box }; if (top.userData?.licht) lib[top.name].licht = top.userData.licht;   // Kerzen und Laternen: Punkte für den Lichthof
+    lib[top.name] = { parts, box }; if (luecken.length) lib[top.name].luecken = luecken; if (top.userData?.licht) lib[top.name].licht = top.userData.licht;   // Kerzen und Laternen: Punkte für den Lichthof
     tintModel(top.name, lib[top.name]);
   }
 }

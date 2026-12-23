@@ -9,6 +9,7 @@ import { kitHD, zusatzHD, stufen } from './hd.js';
 import { zusatz, fernstufen, hat } from './mondschloss.js';
 import { planeLeben } from './lebensplan.js';
 import { makeRng } from './rng.js';
+import { raucher } from './dunst.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
 
 const PFX = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
@@ -135,6 +136,7 @@ const SITZ = { ballen: ['Heuballen', 0, null, 0], Totempfahl: ['Totempfahl', 0, 
 export function oben(e, x, z, r = 0.12) { let y = -1e9; for (const p of e.parts) { if (p.mov) continue; const P = p.geo.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i) - x) < r && Math.abs(P.getZ(i) - z) < r) y = Math.max(y, P.getY(i)); } return y; }
 
 export function belebe(ebene, L, world) {
+  raucher(ebene, L, world);   // Rauch aus Schornsteinen, Dampf über Töpfen und Quellen
   const T = L.lebensTiere; if (!T?.length || !world.group) return; const rnd = makeRng(((L.seed || 4711) ^ 0x7e11) >>> 0), H = L.heightAt, pfx = PFX[ebene], gruppe = new THREE.Group(); gruppe.name = 'lebenswelt'; const list = [], herde = [];
   const nass = (x, z) => L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 0.2 || L.lake && Math.hypot(x - L.lake.x, z - L.lake.z) < L.lake.r + 0.1;
   const frei = (rad) => (x, z) => !L.col.nah(x, z, rad) && !nass(x, z) && (!L.walkAt || L.walkAt(x, z) && !L.pitAt?.(x, z)) && (ebene !== 5 || L.walk(x, z, -0.5)) && Math.hypot(x, z) < L.R - 3;

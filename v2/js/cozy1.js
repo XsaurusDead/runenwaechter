@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { lib } from './assets.js';
 import { GLOW } from './fx.js';
+import { softPoints } from './dunst.js';
 import { MH, hatMH, waescheleinen, kuerbisfeld, schwarm } from './morgenhain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -150,21 +151,6 @@ function pumpkinGeo() {
   cc.set(gg.attributes.color.array); cc.set(st.attributes.color.array, gg.attributes.position.count * 3);
   PUMPKIN = new THREE.BufferGeometry(); PUMPKIN.setAttribute('position', new THREE.BufferAttribute(pos, 3)); PUMPKIN.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); PUMPKIN.setAttribute('color', new THREE.BufferAttribute(cc, 3));
   return PUMPKIN;
-}
-
-// ---------------------------------------------------------------- Weiche Punkte mit eigener Größe und Deckkraft je Punkt
-function softPoints(n, color, size, blending = THREE.NormalBlending) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('al', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('ps', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1).setUsage(THREE.DynamicDrawUsage));
-  const m = new THREE.PointsMaterial({ color, size, map: GLOW, transparent: true, depthWrite: false, blending });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float al; attribute float ps; varying float vAl;').replace('gl_PointSize = size;', 'gl_PointSize = size * ps; vAl = al;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAl;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\n diffuseColor.a *= vAl;');
-  };
-  m.customProgramCacheKey = () => 'softpts';
-  const p = new THREE.Points(g, m); p.frustumCulled = false; return p;
 }
 
 // ---------------------------------------------------------------- Aufbauen
