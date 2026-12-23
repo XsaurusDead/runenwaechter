@@ -83,7 +83,7 @@ export const script2 = {
     this.roam(sim, dt, players);
     // Hinterhalte
     for (const a of L.ambush || []) {
-      if (sim.camps[a.id]) continue;
+      if (sim.camps[a.id] || sim.bosskampf(a.x, a.z)) continue;
       const pl = players.find(p => Math.hypot(p.head.x - a.x, p.head.z - a.z) < a.r); if (!pl) continue;
       sim.camps[a.id] = 1;
       sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 6, a.z + Math.sin(ang) * 6, { camp: a.id, home: { x: a.x, z: a.z } }); e.st = 1; e.target = pl; e.tgtT = 4; sim.io.emit({ t: 'fx', k: 'boom', x: r2(e.x), y: r2(L.heightAt(e.x, e.z) + 0.4), z: r2(e.z), r: 1.3, el: 'eis' }); });
@@ -95,15 +95,16 @@ export const script2 = {
       const inside = players.filter(p => Math.hypot(p.head.x - s.x, p.head.z - s.z) < 5.4);
       const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, j) => { const a = j / mobs.length * 6.283 + sim.rng(), e = sim.spawn(k, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { camp: s.id, home: { x: s.x, z: s.z } }); e.st = 1; e.target = inside[0] || players[0]; e.tgtT = 4; sim.io.emit({ t: 'fx', k: 'boom', x: r2(e.x), y: r2(L.heightAt(e.x, e.z) + 0.5), z: r2(e.z), r: 1.4, el: 'eis' }); });
       if (q.st === 0) {
-        if (!players.some(p => Math.hypot(p.head.x - s.x, p.head.z - s.z) < 4)) return;
+        const am = players.filter(p => Math.hypot(p.head.x - s.x, p.head.z - s.z) < 4); if (!am.length) return;
+        if (sim.bosskampf(s.x, s.z)) { for (const p of am) if ((S.hintT['b' + p.id] || 0) < sim.time) { S.hintT['b' + p.id] = sim.time + 9; sim.io.sendTo(p.id, { t: 'hint', m: 'Das Siegel schweigt, solange der Frostriese kämpft. Besiegt ihn zuerst.' }); } return; }
         q.st = 1; q.wave = 1; wave(['frostwolf', 'schneegeist']);
         sim.io.emit({ t: 'obj', k: 'siegel', i, st: 1, p: 0 });
         sim.io.emit({ t: 'ann', l: ['Siegelprüfung', { t: 'Bleibt im Runenkreis, bis er sich gefüllt hat', c: '#bfe8ff' }], d: 3.5 });
         return;
       }
       q.p = Math.max(0, Math.min(1, q.p + (inside.length ? dt / SEAL_TIME : -dt / 45)));
-      if (q.wave === 1 && q.p > 0.4) { q.wave = 2; wave(i === 1 ? ['eisskorpion', 'eisskorpion', 'frostlaterne'] : ['frostritter', 'frostlaterne']); sim.io.emit({ t: 'ann', l: ['Zweite Welle!'], d: 1.8 }); }
-      if (q.wave === 2 && q.p > 0.75) { q.wave = 3; wave(['frostwolf', 'frostwolf', 'schneegeist']); }
+      if (q.wave === 1 && q.p > 0.4 && !sim.bosskampf(s.x, s.z)) { q.wave = 2; wave(i === 1 ? ['eisskorpion', 'eisskorpion', 'frostlaterne'] : ['frostritter', 'frostlaterne']); sim.io.emit({ t: 'ann', l: ['Zweite Welle!'], d: 1.8 }); }
+      if (q.wave === 2 && q.p > 0.75 && !sim.bosskampf(s.x, s.z)) { q.wave = 3; wave(['frostwolf', 'frostwolf', 'schneegeist']); }
       q.sendT -= dt; if (q.sendT <= 0) { q.sendT = 0.5; sim.io.emit({ t: 'obj', k: 'siegel', i, st: 1, p: r2(q.p) }); }
       if (q.p >= 1) {
         q.st = 2; S.broken++;
@@ -121,7 +122,6 @@ export const script2 = {
     // Boss erscheint, sobald jemand den Hof betritt
     if (sim.gateOpen && !sim.boss && players.some(p => Math.hypot(p.head.x - C.x, p.head.z - C.z) < C.r - 1.5)) {
       sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: C.x, z: C.z } }); sim.boss.rot = 0;
-      sim.scaleMobs(['frostlaterne', 'frostlaterne']).forEach((k, i) => sim.spawn(k, C.x + (i ? 7 : -7), C.z - 8, { camp: 'boss', home: { x: C.x, z: C.z } }));
     }
     // ---- Gefahren und Wohltaten (alle 0,5 s)
     S.tick -= dt;
@@ -166,7 +166,7 @@ export const script2 = {
     sim.roamT = (60 + sim.rng() * 30) / sim.diff.spawn;
     if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
     const pl = players[Math.floor(sim.rng() * players.length)], C = sim.L.castle;
-    if (Math.hypot(pl.head.x - C.x, pl.head.z - C.z) < C.P + 4) return;
+    if (Math.hypot(pl.head.x - C.x, pl.head.z - C.z) < C.P + 4 || sim.bosskampf(pl.head.x, pl.head.z)) return;
     for (let tries = 0; tries < 12; tries++) {
       const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
       if (Math.hypot(x, z) > sim.L.R - 14 || !sim.L.walk(x, z) || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;

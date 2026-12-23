@@ -453,13 +453,13 @@ ist ebenen-unabhängig. Ebene 2 und 3 werden erst beim Betreten geladen und geba
 eingestürzte Strecken, ein älterer Teil). Türstöcke, Gleise, Loren, Kohlehaufen und Grubenlampen mit blaugrünem
 Schein; die Gleise weisen grob den Weg. Gegner: Skelett-Kumpel, Grubengeister (schleudern Irrlichter), Spinnen und
 Ratten, zum Teil als Hinterhalt. In der Kristallhalle wartet „Morl, der Grubenwächter“ (Hieb, Sprung, Wirbel,
-Totenruf, Steinschlag, Raserei). Sein Tod öffnet das Portal zum Höllenschlund. Wer alle Sackgassen gesehen hat,
+Schichtglocke, Steinschlag, Raserei). Sein Tod öffnet das Portal zum Höllenschlund. Wer alle Sackgassen gesehen hat,
 bekommt „Kartograf“.
 
 **Ebene 3 – Der Höllenschlund.** Kuppelhöhle über einem Lavasee mit 22 Lavafällen rundum. Vom Felsvorsprung führen
 zwei Dämme über eine Insel zur großen Plattform (24 m Radius, Basaltsäulen als Deckung, Lavabecken). Gegner: Glut-
 und Schwefelkobolde. Endboss „Azgoroth, Fürst des Schlunds“ (Hieb, Sprung, Glutbälle, Feueratem, Lavaeruptionen,
-Meteorregen; bei 66 % und 33 % ruft er Diener, in der letzten Phase bricht die Plattform auf). Nach dem Sieg
+Meteorregen; bei 66 % und 33 % brechen Kränze aus Lava auf, in der letzten Phase bricht die Plattform auf). Nach dem Sieg
 öffnen sich Bosstruhe und Heimportal.
 
 **Nebel.** 15 Minuten nach Start der Ebene (Warnung eine Minute vorher) zieht ein Nebelring in 4 Minuten auf die
@@ -775,8 +775,8 @@ Frostriesen, Steinkreis. Drei **Frostsiegel** weit verteilt, Wege von der Haupts
 20 Sekunden, solange jemand darin steht (leert sich langsam, wenn niemand drin ist), dabei kommen drei Wellen Gegner. Ein
 gebrochenes Siegel wirft eine Lichtsäule und lässt eine Rune am Schlosstor aufleuchten. Nach dem dritten zerspringt die
 Eissperre im Tor. Im Hof erscheint **Hrimgar, der Frostkoloss**: Hieb mit den Eisfäusten, Eisspieße unter den Spielern
-(blaue Ringe), Splitterfächer, Frostatem (Kegel, bremst stark), Sprung mit Eisspießen; bei 66 % ruft er Wölfe und
-Schneegeister, bei 33 % den Eissturm (herabstürzende Eiszapfen). Danach Truhe am Thron und Portal in der Hofmitte.
+(blaue Ringe), Splitterfächer, Frostatem (Kegel, bremst stark), Sprung mit Eisspießen; dazu der
+Eissturm (herabstürzende Eiszapfen). Danach Truhe am Thron und Portal in der Hofmitte.
 Gegner: Frostwolf, Schneegeist, Frostlaterne (Eissplitter, bremsen), Frostritter, Eisskorpion, Frostriese (Elite am dritten
 Siegel, stampft Eisspieße), Polarfüchse und Hirsche als Tiere. Hinterhalte brechen aus dem Schnee, Rudel streifen umher.
 
@@ -865,7 +865,7 @@ Grabgeist (Fluch, kratzt aus der Nähe), Grabwächter (Chepesch-Hieb, Rundhieb, 
 dritten Sonnenstein: Faust, Sandstampfen, Brüllen bei halbem Leben), Skarabäen; Fenneks als Tiere.
 **Boss Kheret, der Skarabäuskönig:** Scherenhieb, gräbt sich ein und bricht unter einem Spieler hervor, Giftsalve,
 Sandwirbel um die Spieler, Skarabäenschwarm (die Käferwolke fliegt zum Ziel); ab zwei Dritteln stürzt Sand von der Decke
-(Sandregen), ab einem Drittel ruft er die Toten (Totenruf) und Mumien steigen auf. Jeder Angriff hat seinen Effekt aus
+(Sandregen), Hände greifen aus dem Boden. Jeder Angriff hat seinen Effekt aus
 dem Paket; die Sonnensteine laden mit einem Lichtkreis und schicken erweckt eine Lichtsäule bis an die Höhlendecke. **Vier Stimmungen:** Sonnengrotte (ein Sonnenkristall in der Decke taucht alles in warmes Licht),
 Sternenhöhle (Glühwürmchen an der Decke wie ein Sternenhimmel, Fackeln), Sandsturm (Sandböen, kaum Sicht), Glutsand
 (glühende Lavaadern in der Decke, aufsteigende Glut). Musik: Sandmeer, Grabkammer, Der Skarabäuskönig.
@@ -921,7 +921,8 @@ den Kampf nicht: Der Drache rollt sich ein, eine Magmahülle schließt sich um i
 ein Manatrank), sie platzt, und **Azgoroth, der Phönixdrache** bricht hervor (2900 Leben, eigener Balken; Schwierigkeit und
 Spielerzahl skalieren beide Formen wie bisher). Er wechselt zwischen Luft und Boden. *Luft* (kreist, schwebt am Spieler oder kreuzt
 die Arena): Feuerspucke, Salve im Bogenflug mit Vorhalt, Sturzflug entlang einer roten Bahn, Flammenbahn im Überflug, Federhagel,
-Feuerrad, Glutsaat im Kreisflug, Feuerkranz (Ringe aus Kugeln), Sonnennova (nur unter ihm ist man sicher), Feuertornados, Glutbrut.
+Feuerrad, Glutsaat im Kreisflug, Feuerkranz (Ringe aus Kugeln), Sonnennova (nur unter ihm ist man sicher), Feuertornados, Glutring (zwei Kränze aus
+Lava mit einer Lücke).
 *Landung* nach einem Sturzflug oder als Himmelssturz, jeweils mit Feuerwelle. *Boden* (11–16 s): Krallenfolge, Sturmlauf,
 schwenkender Feueratem, Flügelsturm, Schwanzfeger, Stampfer mit bis zu drei Feuerwellen; dann hebt er wieder ab. Lockt man eine der
 beiden Formen beim Sturmlauf gegen eine Basaltsäule, ist sie 2,4–3 s benommen und nimmt 25 % mehr Schaden; Säulen geben auch Deckung
@@ -1060,6 +1061,12 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
 
 ## Bosskämpfe in zwei Phasen (Ebenen 1 bis 4)
 
+**Bosse kämpfen allein.** Kein Boss und kein Miniboss hat Wachen oder ruft Gegner herbei; was früher Beschwörung war, ist jetzt ein
+Flächenangriff (Eichbarts Urschrei, Morls Schichtglocke, Veshras Kristalleier, Glutring des Phönix). Solange einer im Umkreis von 60 m
+kämpft (`sim.bosskampf(x, z)`, mit 6 s Nachlauf, etwa für die Wiedergeburt des Drachen), kommt auch sonst niemand dazu: Lager werden nicht
+besetzt, Hinterhalte, Streifen, Wespennester, der Schrein und die Prüfungen an Frostsiegel und Sonnenstein warten. Ein Lager, das deshalb
+leer blieb, füllt sich erst wieder, wenn niemand mehr davor steht. Bosse wecken keine Nachbarn und werden nicht mitgeweckt.
+
 Eichbart, Hrimgar, Morl und Kheret kämpfen nach einem gemeinsamen System (`bosskampf.js`, Pläne in `bosse.js`): 51 Angriffe, davon je
 Boss 4 oder 5 in Phase 1 und 8 neue ab halbem Leben. Der Strich im Lebensbalken sitzt bei 50 %; beim Durchbrechen folgt die Wende
 (kurz unverwundbar, Ausbruch um den Boss herum). Jeder Flächenangriff kündigt sich am Boden an und füllt sich bis zum Einschlag,
@@ -1089,7 +1096,7 @@ Jede Ebene hat einen Miniboss mit eigenem Lager und acht Angriffen (`minibosse.j
 - **Zäh wie ein Boss:** Betäuben, Fesseln und Wegstoßen wirken nicht, Verlangsamen schon. Grimmhauer ist gut zwei Sekunden benommen, wenn er im
   Sturmlauf gegen einen Baum oder Fels rennt.
 - **Leine:** Wer wegläuft, wird nur bis zu einer Grenze verfolgt; danach kehrt der Miniboss heim und heilt sich.
-- **Beute:** drei Haufen Münzen, eine Zauberrolle mit besserer Chance (sonst Münzen), Heil- und Manatrank. Gerufene Diener vergehen mit.
+- **Beute:** drei Haufen Münzen, eine Zauberrolle mit besserer Chance (sonst Münzen), Heil- und Manatrank.
 - **Karten:** Suhle und Kristallnest entstehen im Layout. Auf kurzen Wegen in der Mine liegt das Nest zwischen zwei Gruppen, damit Veshra auf
   keiner Karte fehlt.
 - **Zum Prüfen:** `sim.enemies.find(e => e.def.mini).kampf.nur = 'sturm'` legt einen Miniboss auf einen Angriff fest.

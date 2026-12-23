@@ -62,7 +62,7 @@ export const FROSTRIESE = {
 };
 
 // ================================================================ Veshra, die Kristallwitwe (Ebene 3)
-// 0 Biss, 1 Dreifachstich, 2 Sprung, 3 Netzwurf, 4 Kristallsalve, 5 Adern, 6 Brut, 7 Beintrommel, 8 Schrei
+// 0 Biss, 1 Dreifachstich, 2 Sprung, 3 Netzwurf, 4 Kristallsalve, 5 Adern, 6 Kristalleier, 7 Beintrommel, 8 Schrei
 export const veshraPlan = ({ sees, steer }) => ({
   thema: 'erz', farbe: '#9af0e0', nah: 2.2, pause: 0.7, ...platz(9, (sim, x, z) => sim.L.walkAt(x, z) && sim.L.walkAt(x + 0.7, z) && sim.L.walkAt(x - 0.7, z) && sim.L.walkAt(x, z + 0.7) && sim.L.walkAt(x, z - 0.7)),
   sicht: (sim, e, T) => sees(sim, e.x, e.z, T.head.x, T.head.z), weg: steer, auftakt: auftakt(8, 0.9),
@@ -75,7 +75,8 @@ export const veshraPlan = ({ sees, steer }) => ({
     { id: 'netz', p: 1, atk: 3, d: [2.5, 15], cd: 8, w: 1.7, fn: (K, T) => K.hol(0.8, () => { const w = (x, z, t) => { K.wurf('mbnetz', x, z, t, 0.3, { hoch: 1.5, vor: 1.0, slow: 1.8, g: 6 }); K.spaeter(t, () => K.zone(x, z, 2.1, 6.5, 0.08, { w: 'netz', slow: 1.1, src: 'Klebriges Netz' })); }; w(...K.voraus(T, 0.45), 0.75); K.spaeter(0.2, () => w(...K.nahe(T.head.x, T.head.z, 3.6, 2.2), 0.85)); K.hinweis('netz', 'Netze am Boden halten dich fest und schwächen dich: Lauf außen herum.'); }) },
     { id: 'salve', p: 1, atk: 4, d: [3, 18], cd: 6.5, w: 1.8, fn: (K) => { const f = (off, lead) => K.faecher('mbsplitter', 5, 0.75, 12.5, 0.36, { hoch: 1.1, vor: 1.3, off, lead }); folge(K, 0.7, () => f(0, 0), [[0.25, () => f(0.09, 0.25)], [0.5, () => f(-0.09, 0.45)]], { v: 0, dreh: 2.5 }); } },
     { id: 'adern', p: 1, atk: 5, d: [0, 15], cd: 9, w: 1.4, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; for (let i = 0; i < 6; i++) { const g = e.rot + i * TAU / 6, sx = Math.sin(g), sz = Math.cos(g); let l = 1.6; while (l < 11 && K.sim.L.walkAt(e.x + sx * (l + 1), e.z + sz * (l + 1))) l += 0.8; if (l > 2.6) K.linie(e.x + sx * 1.3, e.z + sz * 1.3, g, l, 1.5, 0.9, 0.85, { slow: 0.8, v: 15 }); } K.hol(0.9, () => { e.lockFace = false; }); } },
-    { id: 'brut', p: 1, atk: 6, d: [0, 18], cd: 21, w: 1.6, blind: true, wenn: (K) => K.sim.enemies.filter(o => o.herr === K.e.id && o.st !== 5).length < 2, fn: (K) => K.hol(0.9, () => { K.ruf(['witwenbrut', 'witwenbrut', 'witwenbrut'], { r0: 1.6, r1: 3.6, max: 4 }); K.sage('Veshras Brut schlüpft!'); }) },
+    // Kristalleier: sie wachsen rings um den Spieler aus dem Boden und zerspringen
+    { id: 'eier', p: 1, atk: 6, d: [0, 18], cd: 15, w: 1.5, blind: true, dauer: 1, fn: (K, T) => K.hol(0.9, () => { const a0 = K.rnd(TAU), n = 5; for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n, [x, z] = K.nahe(T.head.x + Math.cos(a) * 3.1, T.head.z + Math.sin(a) * 3.1, 0.6); K.kreis(x, z, 1.7, 1.0 + i * 0.14, 0.75, { src: 'Kristallei', slow: 0.4 }); } const [vx, vz] = K.voraus(T, 0.4); K.kreis(vx, vz, 1.7, 1.9, 0.75, { src: 'Kristallei', slow: 0.4 }); }) },
     { id: 'trommel', p: 1, atk: 7, d: [0, 18], cd: 12, w: 1.3, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; const b = () => { K.fx('kreis', { x: e.x, z: e.z, r: 2.4, i: 0, d: 0, w: 'schlag' }); K.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < 2.4, 0.5, { melee: true }); K.regen(3, { r: 1.7, d: 1.0, takt: 0.09, streu: 5, k: 0.75, src: 'Steinschlag' }); }; folge(K, 0.6, b, [[0.3, b], [0.6, b], [1.0, b]], { v: 0, dreh: 0, ende: () => { e.lockFace = false; } }); } },
   ],
 });
@@ -132,7 +133,6 @@ export const MINI_LOOKS = {
   frostriese: { ...B, bossBar: 5.5, saum: [0x7ad8ff, 0.5], attacks: ['Attack', 'Stomp', 'Throw', 'Roar', 'Attack_Dreier', 'Attack_Wirbel', 'Attack_Spalten', 'Attack_Lawine', 'Attack_Sprung'] },
   witwe: { ...B, runSpeed: 1.7, bossBar: 2.75, saum: [0x6affe6, 0.6], dis0: 2.5, aufprall: 1.2, attacks: ['Attack', 'Attack_Stich', 'Attack_Sprung', 'Attack_Netz', 'Attack_Salve', 'Attack_Adern', 'Attack_Brut', 'Attack_Trommel', 'Schrei'] },
   sandgolem: { ...B, bossBar: 4.6, saum: [0xffd070, 0.5], attacks: ['Attack', 'Stomp', 'Roar', 'Attack_Dreier', 'Attack_Faustwurf', 'Attack_Wirbel', 'Attack_Strahl', 'Attack_Sturm', 'Attack_Graben'] },
-  witwenbrut: { ...B, s: 0.34, hitPause: 1, runSpeed: 2.4, bar: 1.0 },
   glutritter: { ...B, runSpeed: 1.7, bossBar: 3.75, saum: [0xff8a30, 1.0], dis0: 3.0, aufprall: 1.9, attacks: ['Attack', 'Attack_Dreier', 'Attack_Flamme', 'Attack_Sprung', 'Attack_Wirbel', 'Attack_Sturm', 'Attack_Feuerregen', 'Attack_Faust', 'Schrei'] },
 };
 

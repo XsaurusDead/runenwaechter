@@ -26,15 +26,14 @@ export const script1 = {
 
   update(sim, dt, players) {
     const L = sim.L;
-    // Der Boss erscheint mit seinen Wachen, sobald jemand in die Nähe des Lagers kommt
+    // Der Boss erscheint allein, sobald jemand in die Nähe des Lagers kommt
     if (!sim.boss && players.some(p => Math.hypot(p.head.x - L.camp.x, p.head.z - L.camp.z) < 60)) {
       sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } });
-      sim.scaleMobs(L.boss.guards).forEach((k, i) => sim.spawn(k, L.camp.x - 5 + i * 9, L.camp.z + 5, { camp: 'boss', home: { x: L.camp.x, z: L.camp.z } }));
     }
     this.roam(sim, dt, players);
     // Hinterhalte: Gegner brechen aus den Büschen am Weg hervor, sobald jemand vorbeikommt
     for (const a of L.ambush || []) {
-      if (sim.camps[a.id]) continue;
+      if (sim.camps[a.id] || sim.bosskampf(a.x, a.z)) continue;
       const pl = players.find(p => Math.hypot(p.head.x - a.x, p.head.z - a.z) < a.r); if (!pl) continue;
       sim.camps[a.id] = 1;
       sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 5.5, a.z + Math.sin(ang) * 5.5, { camp: a.id, home: { x: a.x, z: a.z } }); e.st = 1; e.target = pl; e.tgtT = 4; });
@@ -44,7 +43,7 @@ export const script1 = {
     const Z = L.shrine;
     if (Z) {
       const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, i) => { const ang = i / mobs.length * 6.28 + sim.rng(), e = sim.spawn(k, Z.x + Math.cos(ang) * 6.5, Z.z + Math.sin(ang) * 6.5, { camp: 'schrein', home: { x: Z.x, z: Z.z } }); e.st = 1; e.target = sim.nearest(Z.x, Z.z); e.tgtT = 4; });
-      if (!sim.trial && players.some(p => Math.hypot(p.head.x - Z.x, p.head.z - Z.z) < 4.2)) {
+      if (!sim.trial && !sim.bosskampf(Z.x, Z.z) && players.some(p => Math.hypot(p.head.x - Z.x, p.head.z - Z.z) < 4.2)) {
         sim.trial = 1; wave(['wasp', 'wasp', 'wasp']);
         sim.io.emit({ t: 'obj', k: 'schrein', st: 1 }); sim.io.emit({ t: 'ann', l: ['Prüfung der Waldgeister', { t: 'Besteht zwei Wellen – dann öffnet sich die Truhe', c: '#ffe2a0' }], d: 4 });
       } else if ((sim.trial === 1 || sim.trial === 2) && !sim.enemies.some(e => e.camp === 'schrein' && e.st !== 5)) {
@@ -61,7 +60,7 @@ export const script1 = {
       for (let k = 0; k < 3; k++) sim.later(0.3 + k * 0.16, () => { const tx = p.head.x + (Math.random() - 0.5) * 0.5, tz = p.head.z + (Math.random() - 0.5) * 0.5, ty = p.head.y - 0.3 + (Math.random() - 0.5) * 0.3, dx = tx - a.sx, dy = ty - sy, dz = tz - a.sz, l = Math.hypot(dx, dy, dz) || 1;
         sim.shoot('pfeil', a.sx + dx / l * 0.75, sy + dy / l * 0.75, a.sz + dz / l * 0.75, dx / l * 22, dy / l * 22, dz / l * 22, { dmg: 9, life: 1.2, src: 'Pfeilfalle' }); }); }   // vor der Säule starten, sonst stößt der Pfeil an ihr ab
     // Wespennest: wer zu nahe kommt, scheucht den Schwarm auf
-    for (const [ni, n] of (L.nests || []).entries()) { if (n.off) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - n.x, q.head.z - n.z) < 7); if (!p) continue;
+    for (const [ni, n] of (L.nests || []).entries()) { if (n.off || sim.bosskampf(n.x, n.z)) continue; const p = sim.alive().find(q => Math.hypot(q.head.x - n.x, q.head.z - n.z) < 7); if (!p) continue;
       n.off = true; sim.io.emit({ t: 'obj', k: 'nest', i: ni }); sim.io.emit({ t: 'ann', l: ['Wespen!'], d: 1.5 });
       for (const k of sim.scaleMobs(['wasp', 'wasp', 'wasp'])) { const e = sim.spawn(k, n.x + (Math.random() - 0.5) * 1.5, n.z + (Math.random() - 0.5) * 1.5, {}); e.st = 1; e.target = p; e.tgtT = 6; } }
     // Sumpfloch: zäher Schlamm bremst und zieht etwas Leben
@@ -87,7 +86,7 @@ export const script1 = {
     if (sim.roamT > 0 || !players.length) return;
     sim.roamT = (55 + sim.rng() * 30) / sim.diff.spawn;
     if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
-    const pl = players[Math.floor(sim.rng() * players.length)];
+    const pl = players[Math.floor(sim.rng() * players.length)]; if (sim.bosskampf(pl.head.x, pl.head.z)) return;
     for (let tries = 0; tries < 12; tries++) {
       const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
       if (Math.hypot(x, z) > sim.L.R - 6 || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;

@@ -157,11 +157,6 @@ export class Kampf {
       sim.setActive(e, dauer, (dt) => { e.x += Math.sin(g) * v * dt; e.z += Math.cos(g) * v * dt; e.rot = g; e.mv = 1; e.run = 1; s += v * dt; this.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < e.def.radius + b * 0.7, k, { melee: true, einmal, ab: 2 }); if (spur && s > 1.8) { s = 0; spur(e.x, e.z); } if (halt?.()) { prall = true; e.stT = 0; } },
         () => { e.lockFace = false; if (n > 1) this.sturm({ w, v, l, b, k, n: n - 1, dann, spur, halt, atk }); else dann?.(prall); }); });
   }
-  // Diener rufen (höchstens max gleichzeitig)
-  ruf(mobs, { r0 = 5, r1 = 9, max = 4, um = null, wie = null } = {}) {
-    const { sim, e } = this, m = this.mitte(), da = sim.enemies.filter(o => o !== e && o.st !== 5 && o.herr === e.id).length, L = sim.scaleMobs(mobs).slice(0, Math.max(0, max - da));
-    for (const key of L) { const [x, z] = this.nahe(um?.x ?? e.x, um?.z ?? e.z, r1, r0), w = sim.spawn(key, x, z, { camp: e.camp, home: { x: m.x, z: m.z } }); w.herr = e.id; w.st = 1; w.target = e.target; w.tgtT = 4; wie?.(w); this.fx('ruf', { x: r2(w.x), z: r2(w.z), r: 1.3 }); }
-  }
   // Beben: n Ringe nacheinander, jeder weiter außen; dazwischen ist es sicher
   beben(n, b, k, { d = 0.9, takt = 0.55, x = this.e.x, z = this.e.z, art = 'schlag', umgekehrt = false } = {}) { for (let i = 0; i < n; i++) { const j = umgekehrt ? n - 1 - i : i; this.kreis(x, z, (j + 1) * b, d + i * takt, k, { innen: j * b, art }); } }
   // Zange um den Spieler: erst der äußere Ring, dann bricht die Mitte auf

@@ -476,7 +476,7 @@ export function makeLayout1(seed = 1337) {
   { const cand = []; L.paths.slice(2).forEach((p) => { for (let i = 1; i < p.length - 1; i++) cand.push({ x: p[i][0], z: p[i][1] }); });
     for (let i = 0; i < 60 && L.ambush.length < 3; i++) { const c = pick(cand); if (!c || dist(c, L.start) < 45 || sites.some(q => dist(q, c) < 16) || L.ambush.some(q => dist(q, c) < 40)) continue; const n = L.ambush.length; L.ambush.push({ id: 'amb' + n, x: c.x, z: c.z, r: 7.5, mobs: n % 2 ? ['wolf', 'wolf', 'snake'] : ['snake', 'snake', 'rat', 'rat'] });
       for (const s of [-1, 1]) { const bx = c.x + s * (3.6 + r()), bz = c.z + (r() - 0.5) * 3; if (L.pathDist(bx, bz) > 2.4) L.bushes.push({ n: 'Bush_Large', x: bx, z: bz, rot: r() * 6.283, s: 1.2 }); } } }
-  L.boss = { key: 'orc', x: L.camp.x + 2, z: L.camp.z - 2, guards: ['wolf', 'wolf'] };
+  L.boss = { key: 'orc', x: L.camp.x + 2, z: L.camp.z - 2 };
   L.critters = [];
   for (let i = 0, n = 0; i < 120 && n < 9; i++) { const p = pol(r() * 6.283, rnd(10, 96)); if (!free(p.x, p.z, 4) || forest(p.x, p.z) > 0.6 || dist(p, L.camp) < 30) continue; L.critters.push({ k: ['deer', 'stag', 'deer', 'fox', 'deer', 'stag', 'fox', 'deer', 'deer'][n], x: p.x, z: p.z }); n++; }
   L.critters.push({ k: 'frog', x: L.pond.x - L.pond.r + 1.2, z: L.pond.z + 2 }, { k: 'frog', x: L.pond.x + 4, z: L.pond.z + L.pond.r - 1.5 });

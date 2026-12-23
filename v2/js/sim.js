@@ -49,7 +49,7 @@ export class Sim {
     this.io = io; this.L = layout; this.H = layout.heightAt; this.col = layout.col;
     this.nid = 1; this.time = 0; this.frame = 0;
     this.enemies = []; this.projectiles = []; this.zones = []; this.pickups = []; this.timers = []; this.dmg = [];
-    this.camps = {}; this.chests = {}; this.buffs = {}; this.offer = {};
+    this.camps = {}; this.kaempfe = new Map(); this.chests = {}; this.buffs = {}; this.offer = {};
     this.kills = 0; this.coins = 0; this.hasKey = false; this.gateOpen = false; this.done = false; this.over = false; this.overT = 0;
     this.boss = null; this.bossState = 'sleep'; this.roamT = 70;
     this.rng = opts.rng || Math.random;
@@ -117,6 +117,14 @@ export class Sim {
     return e;
   }
 
+  // Kämpft in der Nähe von (x, z) gerade ein Boss oder Miniboss (oder hat bis eben gekämpft, z. B. während der Drache wiedergeboren wird)?
+  // Dann kommt niemand dazu: Lager, Hinterhalte, Streifen, Nester und Prüfungen warten so lange
+  bosskampf(x, z, r = 60) { for (const k of this.kaempfe.values()) if (Math.hypot(k.x - x, k.z - z) < r) return true; return false; }
+  merkeKaempfe() {
+    for (const e of this.enemies) if ((e.def.boss || e.def.mini) && e.st >= 1 && e.st <= 4) this.kaempfe.set(e.id, { x: e.x, z: e.z, t: this.time });
+    for (const [id, k] of this.kaempfe) if (this.time - k.t > 6) this.kaempfe.delete(id);
+  }
+
   hurtPlayer(p, amount, src, o = {}) {
     if (!p || !p.alive) return false;
     if (o.melee && p.head.y - this.H(p.head.x, p.head.z) > 3.7) return false; // steht ein Stockwerk höher: außer Reichweite
@@ -156,8 +164,8 @@ export class Sim {
     e.st = 1; e.target = target && !this.hidden(target) ? target : this.nearest(e.x, e.z); e.tgtT = 2;
     if (e.def.boss && this.bossState !== 'fight') { this.bossState = 'fight'; this.io.emit({ t: 'boss', st: 'fight', id: e.id }); this.io.emit({ t: 'ann', l: [e.def.name, { t: 'stellt sich euch in den Weg!', c: '#ff9a7a' }], d: 3.5 }); }
     if (e.def.mini && !(e.gemeldet > this.time)) { e.gemeldet = this.time + 45; this.io.emit({ t: 'ann', l: [e.def.name, { t: e.def.spruch || 'stellt sich euch in den Weg!', c: '#ffc27a' }], d: 3.2 }); }
-    // Rudel alarmieren
-    if (cascade) for (const o of this.enemies) if (o !== e && (o.st === 8 || o.st === 9) && o.def.ai !== 'critter' && Math.hypot(o.x - e.x, o.z - e.z) < 15) this.aggro(o, e.target, false);
+    // Rudel alarmieren (Bosse und Minibosse kämpfen allein: sie wecken niemanden und werden nicht mitgeweckt)
+    if (cascade && !e.def.boss && !e.def.mini) for (const o of this.enemies) if (o !== e && (o.st === 8 || o.st === 9) && o.def.ai !== 'critter' && !o.def.boss && !o.def.mini && Math.hypot(o.x - e.x, o.z - e.z) < 15) this.aggro(o, e.target, false);
   }
 
   kill(e, by, o = {}) {
@@ -178,16 +186,14 @@ export class Sim {
       this.io.emit({ t: 'boss', st: 'dead', id: e.id });
       if (this.fogR > 0) for (const p of this.players()) this.io.sendTo(p.id, { t: 'st', k: 'nebel' });
       this.S.onBossDead?.(this, e, y);
-      for (const o2 of this.enemies) if (o2 !== e && o2.st !== 5 && o2.camp === 'boss') this.damage(o2, 9999, null);
     } else if (e.def.mini) this.minibeute(e, by, y);
     else if (e.def.ai !== 'critter') { const q = this.rng(); if (q < 0.07) this.spawnPickup('trank', e.x, y, e.z, {}); else if (q < 0.14) this.spawnPickup('mana', e.x, y, e.z, {}); }   // Gegner lassen Heil- und Manatränke fallen
   }
-  // Minibosse lassen reiche Beute da: Münzen in drei Haufen, Zauberrolle, Heil- und Manatrank. Ihre gerufenen Diener vergehen mit ihnen.
+  // Minibosse lassen reiche Beute da: Münzen in drei Haufen, Zauberrolle, Heil- und Manatrank.
   minibeute(e, by, y) {
     for (let i = 0; i < 3; i++) this.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round((12 + this.rng() * 6) * this.diff.coins) });
     const who = by || this.nearest(e.x, e.z)?.id, rolle = this.rollScroll(who, 2); if (rolle) this.spawnPickup('rolle', e.x, y, e.z, { ...rolle }); else this.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(25 * this.diff.coins) });
     this.spawnPickup('trank', e.x, y, e.z, {}); this.spawnPickup('mana', e.x, y, e.z, {});
-    for (const o of this.enemies) if (o.herr === e.id && o.st !== 5) this.damage(o, 9999, null);
     this.io.emit({ t: 'ann', l: [{ t: e.def.name.split(',')[0] + ' ist besiegt!', c: '#ffe2a0' }], d: 2.6 });
   }
   curse(e, k, dur, jump, by, sid) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; e.curseS = sid || e.curseS; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z), s: e.curseS }); }
@@ -461,11 +467,13 @@ export class Sim {
     this.time += dt; this.frame++;
     for (const t of this.timers) { t.t -= dt; if (t.t <= 0 && !t.done) { t.done = true; t.fn(); } }
     this.timers = this.timers.filter(t => !t.done);
-    const L = this.L, players = this.alive();
+    const L = this.L, players = this.alive(); this.merkeKaempfe();
     // Gruppen erwachen
     for (const c of L.camps || []) {
       if (this.camps[c.id]) continue;
-      if (!players.some(p => Math.hypot(p.head.x - c.x, p.head.z - c.z) < (c.wake ?? 46))) continue;
+      const wach = c.wake ?? 46, nah = Math.min(...players.map(p => Math.hypot(p.head.x - c.x, p.head.z - c.z))); if (!(nah < wach)) continue;
+      // Im Bosskampf kommt niemand dazu. Wer dadurch neben einem noch leeren Lager steht, muss sich erst entfernen, sonst erschienen die Gegner vor seinen Augen
+      if (this.bosskampf(c.x, c.z)) { c.wartet = true; continue; } if (c.wartet && nah < Math.min(20, wach * 0.7)) continue;
       this.camps[c.id] = 1;
       const mobs = this.scaleMobs(c.mobs);
       mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4), [x, z] = this.platz(c, a, d); this.spawn(k, x, z, { camp: c.id, home: { x: c.x, z: c.z } }); });

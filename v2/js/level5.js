@@ -138,15 +138,15 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
   for (const k in e.tm) e.tm[k] -= dt;
   e.gcd = (e.gcd ?? 0) - dt * (0.75 + 0.1 * (e.phase || 0)); e.lockFace = false;
   sim.face(e, T.head.x, T.head.z, dt, 4.5);
-  // Stufenwechsel bei 66 % und 33 %: Brüllen, Diener steigen aus der Lava, die Halle heizt sich auf
+  // Stufenwechsel bei 66 % und 33 %: Brüllen, zwei Kränze aus Lava brechen auf, die Halle heizt sich auf
   const frac = e.hp / e.maxHp, phase = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;
   if (phase > (e.phase || 0)) {
     e.phase = phase; e.atk = 3; e.gcd = 1.2; roar(sim, e);
     sim.io.emit({ t: 'obj', k: 'l3phase', p: phase }); sim.io.emit({ t: 'fx', k: 'l5phase', x: r2(e.x), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: [phase === 1 ? 'Der Schlund erwacht!' : 'Azgoroth rast vor Zorn!', { t: phase === 1 ? 'Lava bricht aus dem Boden – achtet auf die Ringe' : 'Meteore fallen – bleibt in Bewegung', c: '#ffb080' }], d: 3.2 });
     sim.setWind(e, 1.3, () => {
-      const mobs = sim.scaleMobs(phase === 1 ? ['imp', 'hound'] : ['brute', 'watcher', 'imp']);
-      mobs.forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, Math.cos(a) * (PLAT_R - 2.5), Math.sin(a) * (PLAT_R - 2.5), { camp: 'boss', home: { x: 0, z: 0 } }); w.st = 1; w.target = T; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6, z: r2(w.z), r: 1.4, el: 'feuer' }); sim.io.emit({ t: 'fx', k: 'gtmal', x: r2(w.x), z: r2(w.z), r: 1.7 }); });
+      for (const p of sim.alive()) eruption(sim, p.head.x, p.head.z, 1.6, def.dmg * 0.8, 2.3);
+      if (phase === 2) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; eruption(sim, e.x + Math.cos(a) * 10.5, e.z + Math.sin(a) * 10.5, 2.1, def.dmg * 0.8, 2.3); }
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + sim.rng(); eruption(sim, e.x + Math.cos(a) * 5.5, e.z + Math.sin(a) * 5.5, 1.3, def.dmg * 0.9); }
     });
     return;

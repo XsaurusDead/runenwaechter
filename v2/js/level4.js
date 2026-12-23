@@ -79,7 +79,7 @@ export const script4 = {
     this.roam(sim, dt, players);
     // Hinterhalte aus dem Sand
     for (const a of L.ambush || []) {
-      if (sim.camps[a.id]) continue;
+      if (sim.camps[a.id] || sim.bosskampf(a.x, a.z)) continue;
       const pl = players.find(p => Math.hypot(p.head.x - a.x, p.head.z - a.z) < a.r); if (!pl) continue;
       sim.camps[a.id] = 1;
       sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 6, a.z + Math.sin(ang) * 6, { camp: a.id, home: { x: a.x, z: a.z } }); arise(e, pl); sim.io.emit({ t: 'fx', k: 'f4sand', x: r2(e.x), z: r2(e.z), r: 1.3 }); });
@@ -91,15 +91,16 @@ export const script4 = {
       const P = L.pyramids.find(p => p.id === q.pyr), inside = players.filter(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < q.r);
       const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, j) => { const [lx, lz] = [[-1, -1], [1, -1], [-1, 1], [1, 1]][j % 4], [x, z] = P.toW(lx * (P.hi - 2), lz * (P.hi - 2)), e = sim.spawn(k, x, z, { camp: q.id, home: { x: q.x, z: q.z } }); arise(e, inside[0] || players[0]); sim.io.emit({ t: 'fx', k: e.key === 'mumie' ? 'f4staub' : 'f4sand', x: r2(e.x), z: r2(e.z), r: 1.3 }); });
       if (s.st === 0) {
-        if (!players.some(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < 2.4)) return;
+        const am = players.filter(p => Math.hypot(p.head.x - q.x, p.head.z - q.z) < 2.4); if (!am.length) return;
+        if (sim.bosskampf(q.x, q.z)) { for (const p of am) if ((S.hintT['b' + p.id] || 0) < sim.time) { S.hintT['b' + p.id] = sim.time + 9; sim.io.sendTo(p.id, { t: 'hint', m: 'Der Sonnenstein schweigt, solange der Sandgolem kämpft. Besiegt ihn zuerst.' }); } return; }
         s.st = 1; s.wave = 1; wave(['mumie', 'sandskorpion']);
         sim.io.emit({ t: 'obj', k: 'w4relikt', i, st: 1, p: 0 }); sim.io.emit({ t: 'fx', k: 'f4relikt', i, st: 1, x: r2(q.x), z: r2(q.z) });
         sim.io.emit({ t: 'ann', l: ['Der Sonnenstein erwacht', { t: 'Bleibt beim Altar, bis er ganz leuchtet', c: '#ffd890' }], d: 3.5 });
         return;
       }
       s.p = Math.max(0, Math.min(1, s.p + (inside.length ? dt / RELIC_TIME : -dt / 40)));
-      if (s.wave === 1 && s.p > 0.4) { s.wave = 2; wave(i === 1 ? ['sandskorpion', 'sandskorpion', 'grabgeist'] : ['mumie', 'mumie', 'grabgeist']); sim.io.emit({ t: 'ann', l: ['Die Toten erheben sich!'], d: 1.8 }); }
-      if (s.wave === 2 && s.p > 0.75) { s.wave = 3; wave(['mumie', 'schakal', 'schakal']); }
+      if (s.wave === 1 && s.p > 0.4 && !sim.bosskampf(q.x, q.z)) { s.wave = 2; wave(i === 1 ? ['sandskorpion', 'sandskorpion', 'grabgeist'] : ['mumie', 'mumie', 'grabgeist']); sim.io.emit({ t: 'ann', l: ['Die Toten erheben sich!'], d: 1.8 }); }
+      if (s.wave === 2 && s.p > 0.75 && !sim.bosskampf(q.x, q.z)) { s.wave = 3; wave(['mumie', 'schakal', 'schakal']); }
       s.sendT -= dt; if (s.sendT <= 0) { s.sendT = 0.5; sim.io.emit({ t: 'obj', k: 'w4relikt', i, st: 1, p: r2(s.p) }); }
       if (s.p >= 1) {
         s.st = 2; S.claimed++;
@@ -116,7 +117,6 @@ export const script4 = {
     // Boss erscheint, sobald jemand die Halle betritt
     if (sim.gateOpen && !sim.boss && players.some(p => { const [lx, lz] = G.toL(p.head.x, p.head.z); return Math.abs(lx) < G.hi && lz < G.hi - 3 && lz > -G.hi; })) {
       sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: G.x, z: G.z } }); sim.boss.rot = 0;
-      sim.scaleMobs(['grabwaechter', 'grabwaechter']).forEach((k, i) => sim.spawn(k, G.x + (i ? 8 : -8), G.z - 10, { camp: 'boss', home: { x: G.x, z: G.z } }));
     }
     // ---- Gefahren und Wohltaten (alle 0,5 s)
     S.tick -= dt; const tick = S.tick <= 0; if (tick) S.tick = 0.5;
@@ -141,7 +141,7 @@ export const script4 = {
     if (sim.roamT > 0 || !players.length) return;
     sim.roamT = (60 + sim.rng() * 30) / sim.diff.spawn;
     if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
-    const pl = players[Math.floor(sim.rng() * players.length)];
+    const pl = players[Math.floor(sim.rng() * players.length)]; if (sim.bosskampf(pl.head.x, pl.head.z)) return;
     if (sim.L.pyramids.some(p => { const [lx, lz] = p.toL(pl.head.x, pl.head.z); return Math.abs(lx) < p.S / 2 && Math.abs(lz) < p.S / 2; })) return;
     for (let tries = 0; tries < 12; tries++) {
       const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;

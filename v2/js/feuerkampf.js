@@ -306,10 +306,11 @@ const AIR = {
   },
   // Feuertornados: wandernde Feuersäulen
   tornado(sim, e, T, st, f) { e.atk = 3; e.tm.tornado = (17 - st * 2) * f; e.gcd = 1.0; roar(sim, e); sim.setWind(e, 1.0, () => tornados(sim, T, 2 + st, e.def.dmg * 0.45)); },
-  // Glutbrut: ruft Kobolde und Hunde aus der Lava
-  call(sim, e, T, st) {
-    e.atk = 3; e.tm.call = 26; e.gcd = 1.2; roar(sim, e); sim.io.emit({ t: 'ann', l: [{ t: 'Der Phönix ruft seine Glutbrut!', c: '#ffb080' }], d: 2.2 });
-    sim.setWind(e, 1.0, () => { sim.scaleMobs(st >= 2 ? ['imp', 'hound', 'watcher'] : ['imp', 'hound']).forEach((k, i) => { const a = sim.rng() * 6.283 + i * 2.1, w = sim.spawn(k, Math.cos(a) * (PLAT_R - 2.5), Math.sin(a) * (PLAT_R - 2.5), { camp: 'boss', home: { x: 0, z: 0 } }); w.st = 1; w.target = sim.nearest(w.x, w.z); sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: 0.6, z: r2(w.z), r: 1.4, el: 'feuer' }); }); });
+  // Glutring: die Lava bricht in zwei Kränzen auf, erst außen, dann innen; dazwischen führt eine Lücke hindurch
+  glutring(sim, e, T, st, f) {
+    e.atk = 3; e.tm.glutring = (20 - st * 2) * f; e.gcd = 1.2; roar(sim, e); sim.io.emit({ t: 'ann', l: [{ t: 'Der Schlund bricht auf!', c: '#ffb080' }], d: 2.2 });
+    sim.setWind(e, 1.0, () => { const a0 = sim.rng() * 6.283, D = e.def.dmg * 0.8, ring = (n, r, d, l) => { for (let i = 0; i < n; i++) { if (i === l) continue; const a = a0 + i / n * 6.283; eruption(sim, Math.cos(a) * r, Math.sin(a) * r, d + (i % 2) * 0.15, D, 2.5); } };
+      ring(12, PLAT_R - 3.5, 1.3, 0); ring(8, PLAT_R - 9.5, 2.3, 4); for (const p of sim.alive()) eruption(sim, p.head.x, p.head.z, 1.4, D, 2.2); });
   },
 };
 
@@ -368,7 +369,7 @@ function airMove(sim, e, T, dt, stage) {
 
 export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const frac = e.hp / e.maxHp, stage = frac < 0.3 ? 2 : frac < 0.62 ? 1 : 0;
-  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, call: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5, geister: 5, finster: 13, sicheln: 3.5 };
+  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, glutring: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5, geister: 5, finster: 13, sicheln: 3.5 };
   if (!e.mode) { e.mode = 'luft'; e.modeT = 17; }
   for (const k in e.tm) e.tm[k] -= dt;
   e.modeT -= Math.min(6, sim.time - (e.seen ?? sim.time)); e.seen = sim.time;   // Luft/Boden wechselt nach echter Zeit, auch während der Angriffe
@@ -376,7 +377,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   if (stage > (e.stage || 0)) {
     e.stage = stage; roar(sim, e); sim.io.emit({ t: 'obj', k: 'l3phase', p: stage }); sim.io.emit({ t: 'fx', k: 'l5phase', x: r2(e.x), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: [stage === 1 ? 'Der Phönix lodert heller!' : 'Azgoroth verbrennt im eigenen Feuer!', { t: stage === 1 ? 'Seine Angriffe werden schneller' : 'Meteore fallen – haltet durch!', c: '#ffb080' }], d: 3.2 });
-    e.tm.call = 0; e.tm.met = 3; if (e.mode === 'boden') { takeOff(sim, e); return; } e.gcd = 1.2; return;
+    e.tm.glutring = 0; e.tm.met = 3; if (e.mode === 'boden') { takeOff(sim, e); return; } e.gcd = 1.2; return;
   }
   // ab 30 %: Meteore neben allem anderen
   if (stage >= 2 && e.tm.met <= 0) { e.tm.met = 9; meteors(sim, T, 3 + sim.alive().length, e.def.dmg * 0.9, 1.2, 0.4); }
@@ -406,7 +407,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   if (e.tm.sturz <= 0 && e.modeT < 6) p.push('sturz', ...(e.modeT <= 0 ? ['sturz', 'sturz'] : []));
   if (e.tm.dive <= 0 && d > 3) p.push('dive', 'dive');
   for (const k of ['salve', 'lane', 'ring', 'nova', 'sow', 'feder', 'geister', 'geister', 'finster', ...(stage >= 1 ? ['tornado'] : []), ...(d < 14 ? ['rad'] : [])]) if (e.tm[k] <= 0) p.push(k);
-  if (e.tm.call <= 0 && stage >= 1 && sim.enemies.filter(o => o.st !== 5 && o.camp === 'boss' && o !== e).length < 3) p.push('call');
+  if (e.tm.glutring <= 0 && stage >= 1) p.push('glutring');
   if (!p.length && e.tm.spit <= 0) p.push('spit');
   if (p.length) AIR[pick(sim, e, p)](sim, e, T, stage, f);
 }
