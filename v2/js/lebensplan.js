@@ -118,10 +118,14 @@ export function planeLeben(level, L, da = () => true) {
       for (const [k, f] of RAEUMEN) if (L[k] && p.art !== 'k') { const rr = p.r * f; L[k] = L[k].filter(g => hyp(g.x - q.x, g.z - q.z) > rr); }   // Gras und Kies unter dem Baustein weg
     }
   }
-  // Blockhütte: Laterne neben der Tür und Lichtschein der Fenster auf dem Schnee
-  for (const o of orte.huette || []) for (const [x, y, z, k] of [[0.98, 1.85, 2.6, 0.55], [-1.4, 1.3, 3.1, 0.55], [2.95, 1.3, 0, 0.5], [-2.95, 1.3, 0, 0.5]]) { const [a, b] = dreh(o, x, z); L.lights?.push({ x: a, y, z: b, c: 'lamp', k, nurSchein: y < 1.5 }); }
+  for (const [n, liste] of Object.entries(LEUCHTET[level] || {})) for (const o of orte[n] || []) for (const [x, y, z, k, glanz = 0, c = 'lamp'] of liste) { const [a, b] = dreh(o, x * o.s, z * o.s); L.lights?.push({ x: a, y: y * o.s, z: b, c, k, nurSchein: !glanz, glanz }); }
   TIERE[level]?.(L, r, orte, tiere, F, such); return orte;
 }
+// Lampen, Fenster und Kerzen der Bausteine: [x, y, z im Modell, Stärke, Lichtkugel (0 = nur Schein auf der Umgebung), Farbe]
+const LEUCHTET = {
+  2: { huette: [[0.98, 1.85, 2.6, 0.55, 1], [-1.4, 1.3, 3.1, 0.55], [2.95, 1.3, 0, 0.5], [-2.95, 1.3, 0, 0.5]], iglu: [[-1.05, 0.96, 2.75, 0.55, 1]], Schmucktanne: [[0.9, 1.3, 1.9, 0.4], [-1.9, 1.3, -0.6, 0.4]] },
+  4: { tee: [[0, 1.5, 0, 0.6, 0.35]], Riesenhand: [[0, 2.3, 1.0, 0.7, 0.4, 'crystal']] },
+};
 const RAEUMEN = [['grass', 1.05], ['flowers', 0.85], ['small', 0.8], ['stones', 0.7]];
 
 // ---- Tiere: { id, x, z, r = Umkreis, ... }. Jedes Rudel wohnt an einem Ort
