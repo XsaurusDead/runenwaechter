@@ -29,7 +29,8 @@ const UMWELT = `float umwelt(vec3 r){ float h = 0.10 + smoothstep(-0.30, 0.06, r
   return max(0.03, h) + 2.6 * pow(max(0.0, dot(r, vec3(0.50, 0.62, 0.604))), 54.0) + 1.4 * pow(max(0.0, dot(r, vec3(-0.75, 0.35, -0.561))), 26.0); }\n`;
 // Fläche und Leuchtendes in einem Netz. Deckung der Eckfarbe: 1 … 0.5 = matt … Metall, 0.25 = leuchtet
 export function flaeche(map, normalMap, u) {
-  const m = new THREE.MeshLambertMaterial({ map, normalMap, vertexColors: true, name: 'Stab' }); if (normalMap) m.normalScale.set(0.9, 0.9);
+  const m = new THREE.MeshLambertMaterial({ map, normalMap, vertexColors: true, name: 'Stab', side: THREE.DoubleSide });   // beidseitig: durch Öffnungen sieht man die dunkle Innenseite, nicht hindurch
+  if (normalMap) m.normalScale.set(0.9, -0.9);   // glTF-Bild: Grün zeigt nach oben, v nach unten
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHoch;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHoch = position.y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vHoch; uniform float zeit, uLade, uStoss, uMisch, uWelle; uniform vec3 uFarbe, uGrund;\n${UMWELT}`).replace('#include <opaque_fragment>', `
@@ -42,7 +43,7 @@ export function flaeche(map, normalMap, u) {
         float w1 = pow(0.5 + 0.5 * sin(vHoch * 4.6 - zeit * (2.4 + 9.0 * uLade)), 5.0), front = smoothstep(uWelle - 0.75, uWelle, vHoch) * smoothstep(uWelle + 0.18, uWelle, vHoch);
         float e = 0.62 + 0.12 * sin(zeit * 1.7 + vHoch * 2.0) + w1 * (0.16 + 0.70 * uLade) + front * 1.3 + 0.34 * uLade + 1.4 * uStoss; float lu = dot(alb, vec3(0.30, 0.45, 0.25));
         alb = max(vec3(0.0), mix(vec3(lu), alb, 1.0 + 0.45 * leu)); vec3 kern = mix(alb, zf * (0.10 + 1.15 * lu) + lu * lu * 0.22, uMisch * 0.72); float nah4 = nah * nah * nah * nah; vec3 le = kern * (e + env * env * 0.30) + vec3(0.17) * max(0.0, env - 1.5) * (1.0 - 0.5 * uLade) + zf * (0.10 * nah4 + fr * (0.34 + 0.4 * uLade) + (uLade * 0.42 + uStoss * 0.8) * nah4 * (0.35 + 0.65 * nv));
-        outgoingLight = mix(fl, le, leu); }
+        outgoingLight = mix(fl, le, leu) * (gl_FrontFacing ? 1.0 : mix(mix(0.66, 0.36, gla), 0.6, leu)); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'stab'; return m;

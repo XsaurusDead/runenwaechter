@@ -122,7 +122,7 @@ vec2 dgFels() { vec3 a = abs(vWn); return (a.y > 0.72 ? vWo.xz : a.x > a.z ? vWo
     ${decke ? '' : 'vec3 dgS = texture2D(uSand, vWo.xz / 4.0).rgb * 1.9; dgS *= 0.70 + 0.30 * texture2D(uSand, vWo.zx / 23.0).g * 1.9; dgF = mix(dgS, dgF, dgSteil);'} diffuseColor.rgb *= dgF; }`);
     if (rel) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { float nah = 1.0 - smoothstep(${decke ? '40.0, 90.0' : '8.0, 34.0'}, length(vViewPosition)); if (nah > 0.0) { vec2 q = dgFels(), rn = mix(${decke ? 'vec2(0.0)' : 'texture2D(uSandR, vWo.xz / 4.0).xy * 2.0 - 1.0'}, texture2D(uFelsR, q).xy * 2.0 - 1.0, dgSteil);
-    vec3 a = abs(vWn), d = (a.y > 0.72 || dgSteil < 0.5) ? vec3(rn.x, 0.0, -rn.y) : a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0); normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz * ${decke ? '0.8' : '0.62'} * nah); } }`);
+    vec3 a = abs(vWn), d = (a.y > 0.72 || dgSteil < 0.5) ? vec3(rn.x, 0.0, rn.y) : a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0); normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz * ${decke ? '0.8' : '0.62'} * nah); } }`);
   };
   mat.customProgramCacheKey = () => 'duenenglanz' + decke + rel; return mat;
 }

@@ -238,8 +238,8 @@ export function buildHub(L, scene) {
   const brick = findMat('MI_Brick', 0x8a8478), stone = findMat('MI_UnevenBrick', 0x7a766c), plaster = findMat('MI_Plaster', 0xd8c8a0);
   const torStein = brick.clone(); torStein.emissive = new THREE.Color(0x6e5236); torStein.emissiveMap = brick.map; if (!brick.map) torStein.emissive.set(0x1c150e);
   const plankMap = plankTexture(5), plankNor = normalFrom(plankMap, 3.0);
-  const planks = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, side: THREE.DoubleSide }); planks.normalScale.set(0.8, 0.8);
-  const planksDark = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, color: 0xa08a72, side: THREE.DoubleSide });   // Decken und Unterseiten
+  const planks = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, side: THREE.DoubleSide }); planks.normalScale.set(0.8, -0.8);
+  const planksDark = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, color: 0xa08a72, side: THREE.DoubleSide }); planksDark.normalScale.set(1, -1);   // Decken und Unterseiten
   const darkWood = new THREE.MeshLambertMaterial({ color: 0x3a2618, side: THREE.DoubleSide });
   const gold = new THREE.MeshLambertMaterial({ color: 0xc9a227, emissive: 0x3a2a08 });
   const bronze = new THREE.MeshLambertMaterial({ color: 0x7a5a30, emissive: 0x241808 });

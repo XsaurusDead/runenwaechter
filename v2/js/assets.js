@@ -25,7 +25,8 @@ export function toLambert(m, geo) {
   const p = { color: m.color?.clone() ?? new THREE.Color(0xffffff), map: m.map || null, name: m.name };
   if (m.map) { m.map.anisotropy = 8; }
   if (TINT[m.name]) p.color.set(TINT[m.name]);
-  if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = new THREE.Vector2(0.9, 0.9); m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
+  if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = m.normalScale.clone().multiplyScalar(0.9);   // Vorzeichen des Laders behalten (glTF: Grün zeigt im Bild nach oben), sonst liegt das Relief kopfüber im Licht
+    m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
   if (m.flatShading || (geo && !geo.attributes.normal)) p.flatShading = true;
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }

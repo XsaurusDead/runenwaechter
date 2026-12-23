@@ -26,7 +26,7 @@ export async function ladeMagier(name, skin, slot = 1) {
   const [g, map] = await Promise.all([form(name), farbbild(`assets/magier/${name}_${skin}${leicht ? '_mobil' : ''}.webp`)]), scene = SkeletonUtils.clone(g.scene); let m = null; const weg = [];
   scene.traverse(o => {
     if (!o.isMesh) return; if (o.name.startsWith('Schmuck') && o.name !== 'Schmuck' + slot) { weg.push(o); return; }
-    const s = o.material; m ||= new THREE.MeshLambertMaterial({ map, normalMap: s.normalMap || null, emissiveMap: s.emissiveMap || null, emissive: s.emissiveMap ? GLUT[skin] ?? 0xffffff : 0, name: 'Runes' }); m.onBeforeCompile = aufhellen; m.customProgramCacheKey = () => 'magier';
+    const s = o.material; m ||= new THREE.MeshLambertMaterial({ map, normalMap: s.normalMap || null, emissiveMap: s.emissiveMap || null, emissive: s.emissiveMap ? GLUT[skin] ?? 0xffffff : 0, name: 'Runes' }); if (s.normalScale) m.normalScale.copy(s.normalScale); m.onBeforeCompile = aufhellen; m.customProgramCacheKey = () => 'magier';
     o.material = m; o.frustumCulled = false;
   });
   for (const o of weg) o.removeFromParent(); kuerzeBeine(scene, name);
