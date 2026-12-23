@@ -64,7 +64,7 @@ const PLAN = {
     { n: 'Bienenkoerbe', zahl: 2, r: 1.8, k: [[-1.0, 0, 0.5], [0, 0, 0.55], [1.0, 0, 0.5]], weg: [2, 10], wald: -0.5, blick: 1, abst: 40 },
     { n: 'Vogelscheuche', zahl: 1, r: 1.4, k: 0.22, feld: L.field, um: { x: (L.field.x0 + L.field.x1) / 2, z: (L.field.z0 + L.field.z1) / 2, von: 0, bis: 6 }, weg: [-9, 90], hang: 1.4, blick: 1 },
     { n: 'Blumenwagen', zahl: 1, r: 2.0, k: [[-0.7, 0, 0.75], [0.6, 0, 0.75]], um: { x: dorf.x, z: dorf.z, von: 5, bis: 20 }, weg: [0.8, 8], blick: 1 },
-    { n: 'Picknick', zahl: 2, r: 1.7, weg: [2, 12], wald: -0.6, blick: 1, abst: 35, hang: 0.45, dy: 0.1 },
+    { n: 'Picknick', zahl: 2, r: 1.7, weg: [2, 12], wald: -0.6, blick: 1, abst: 35, hang: 0.45, dy: 0.04 },
     { n: 'Kaninchenbau', zahl: 3, r: 2.0, k: 1.1, weg: [3, 16], blick: 1, abst: 24, wald: -0.3, name: 'bau' },
     { n: 'Vogelhaus', zahl: 5, r: 0.7, k: 0.16, weg: [0.5, 4], blick: 1, abst: 22 },
     { n: 'Feenpilze', zahl: 5, r: 1.3, k: 0.42, weg: [2.5, 20], wald: 1, abst: 14, blick: 1 },

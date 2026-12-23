@@ -723,9 +723,9 @@ export function buildHub(L, scene) {
       put('Sanduhr', 12.72, 0.69, b - 0.1, 0.3, 0.9, ch); put('SmallBottles_1', 13.12, 0.69, b - 0.24, 0.2, 1.4, ch); put('CandleStick', 12.94, 0.69, b + 0.3, 0, 1, ch); put('CoinPile', 13.24, 0.69, b + 0.12, 0, 1, ch);
       for (const [x, z] of [[13.35, 2.1], [13.35, -2.0], [19.95, 2.6], [17.75, -2.9]]) ampel(x, SHOP.h - 0.33, z, ch); }
     { const ch = 'r';   // eigenes Regal unter der roten Fahne, Bank unter der blauen, Krimskrams auf dem Schrank
-      putM('Bookcase_2_hub_C', mtx(-19.95, 0, ROOM.z1 - 0.22, Math.PI, V(0.92, 0.88, 0.95)), ch); putM('Globusmond', mtx(-20.3, 2.2 + 0.15, ROOM.z1 - 0.26, 0.7, 0.15), ch); put('BookStack_1', -19.75, 2.2, ROOM.z1 - 0.26, 0.5, 1, ch);
+      putM('Bookcase_2_hub_C', mtx(-19.95, 0, ROOM.z1 - 0.22, Math.PI, V(0.92, 0.88, 0.95)), ch); putM('Globusmond', mtx(-20.3, 2.07 + 0.15, ROOM.z1 - 0.26, 0.7, 0.15), ch); put('BookStack_1', -19.75, 2.07, ROOM.z1 - 0.26, 0.5, 1, ch);
       put('Bench', -19.9, 0, -4.48, 0, V(0.6, 0.9, 0.9), ch); put('BookStack_2', -20.35, 0.49, -4.48, 0.9, 1.1, ch); putM('Teppich_Rund', mtx(-19.6, 0.012, 3.2, 0.3, 0.8), ch, { t: 0x5a8a5a });
-      put('Armillar', ROOM.x0 + 0.33, 1.9, -3.35, 0.4, 0.4, ch); put('BookStack_1', ROOM.x0 + 0.33, 1.9, -2.55, 1.1, 1, ch);
+      put('Armillar', ROOM.x0 + 0.33, 1.8, -3.35, 0.4, 0.4, ch); put('BookStack_1', ROOM.x0 + 0.33, 1.9, -2.55, 1.1, 1, ch);
       putM('Luftschiff', mtx(-14.4, 3.15, 0.7, 0.9, 0.62), ch); putM('Schilderkette', mtx(-14.4, 3.83, 0.7), ch); putM('Schilderkette', mtx(-14.4, 4.24, 0.7, 1.57), ch);   // Modell-Luftschiff über dem Weg zum Bett
       for (const [x, z] of [[-19.9, 2.9], [-19.9, -2.7], [-15.5, 3.0]]) ampel(x, ROOM.h - 0.33, z, ch); }
     { // Gestell der Tafel am Globus: zwei Pfosten auf Querfüßen; die Rückseite der Tafel zeigt eine Sternkarte (sternenwerk.js)
