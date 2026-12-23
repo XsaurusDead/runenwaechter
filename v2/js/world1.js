@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatWA, Wasser, Enten, Libellen, Fische, treibend, moor, rasterH } from './wasser.js';
-import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST, merke } from './assets.js';
+import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST, merke, GESETZT } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
@@ -92,7 +92,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Gemütliches: Bänke und Blumen an den Häusern, Wäscheleinen, Fenster als Lichtquellen
   const cozyPrep = prepareCozy1(L, H, makeRng(L.seed ^ 0xc02e));
   // Nichts wächst in der Stube: Pilze, Weizen, Büsche und Wegsteine, die in ein Haus oder einen Turm ragen, fallen weg (Breite des Modells zählt mit)
-  for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, B ? Math.max(0.25, Math.hypot(Math.max(-B.min.x, B.max.x), Math.max(-B.min.z, B.max.z)) * (q.s || 1) + 0.05) : 0.25); });
+  for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, B ? Math.max(0.25, Math.hypot(Math.max(-B.min.x, B.max.x), Math.max(-B.min.z, B.max.z)) * (q.s || 1) * (k === 'grass' || k === 'flowers' ? 0.62 : 1) + 0.05) : 0.25); });
   prep.src = prep.src.filter(q => !q.cold || !imHaus(L, q.x, q.z, 0.5));   // auch der Schein der Leuchtpilze
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });
@@ -251,16 +251,23 @@ export function buildWorld1(source, scene, Q = 1) {
   const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS });
   const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
+  const JUNG = MH.leicht ? 4 : 5, HALME = [...new Set(L.grass.map(o => o.n))].filter(n => lib[n] && !/Reed|Wheat/.test(n));
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
   const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 3.5 && H(o.x, o.z) < wasserY - 0.04;   // im Teich wächst nur Schilf
+  const mitschrift = GESETZT.an; GESETZT.an = false;   // Halme kommen nicht auf die Weltenkarte
   for (const o of L.grass) { if (!keep() || (nass(o) && !/Reed/.test(o.n))) continue; const y = H(o.x, o.z) - 0.03; if (halme) gNear.add(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
-    if (HD) for (let k = 0; k < (MH.leicht ? 1 : 2); k++) {   // junge, kurze Büschel dazwischen: nur nah, damit die Wiese dicht wirkt
-      const w = o.rot * 7.3 + k * 2.4 + o.x, d = 0.75 + 0.7 * Math.abs(Math.sin(o.z * 3.1 + k)), x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, yy = H(x, z) - 0.03, sk = o.s * (0.5 + 0.22 * Math.abs(Math.sin(w * 5)));
-      if (L.pathDist(x, z) < 1.6 || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.2)) continue;
-      if (halme) gNear.add(o.n, x, yy, z, w, sk); else gNear.add(o.n, mtx(x, yy, z, w, sk), c24(o));
+    if (HD) for (let k = 0; k < JUNG; k++) {   // junge Büschel dicht um jeden Halm, außen kleiner: nur nah, damit aus Einzelhalmen Grasinseln werden
+      const w = o.rot * 7.3 + k * 2.4 + o.x, h = Math.abs(Math.sin(o.z * 3.1 + k * 1.7)), d = 0.2 + 0.95 * h * Math.sqrt(h), x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, yy = H(x, z) - 0.03, sk = o.s * (0.86 - 0.4 * h) * (0.85 + 0.3 * Math.abs(Math.sin(w * 5)));
+      if (L.pathDist(x, z) < 1.6 || imHaus(L, x, z, 0.15) || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.2)) continue; const n = k % 3 === 1 && !/Reed/.test(o.n) ? HALME[Math.floor(Math.abs(w * 97)) % HALME.length] : o.n;
+      if (halme) gNear.add(n, x, yy, z, w, sk); else gNear.add(n, mtx(x, yy, z, w, sk), c24(o));
     }
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
-  for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep() && !nass(o)) deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), (HD ? c24 : c64)(o));
+  GESETZT.an = mitschrift;
+  const blume = (o) => deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), (HD ? c24 : c64)(o));
+  for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep() && !nass(o)) { blume(o);
+    if (HD && /Single/.test(o.n)) for (let k = 0; k < (MH.leicht ? 1 : 2); k++) {   // Geschwister dicht daneben, kleiner: Blumen stehen in Tuffs statt einzeln
+      const w = o.rot * 5.1 + k * 2.6, d = 0.22 + 0.4 * Math.abs(Math.sin(o.x * 5.3 + k)), q = { n: o.n, x: o.x + Math.cos(w) * d, z: o.z + Math.sin(w) * d, rot: w * 3.7, s: o.s * (0.62 + 0.24 * Math.abs(Math.sin(o.z * 7.1 + k))) };
+      if (L.pathDist(q.x, q.z) > 1.45 && !imHaus(L, q.x, q.z, 0.2) && !nass(q)) blume(q); } }
   // Ufer des Teichs: Steg mit Laterne, Steinbänder, Rohrkolben und ein Stück Treibholz (Kit wasser.glb), in den Lücken bleibt freies Ufer
   if (see && hatWA('Steg')) { const S = L.steg, rs = makeRng(L.seed ^ 0x5e1f), P = L.pond, am = (n, a, off, y, dreh, sc = 1) => { const d = S.ufer(a) + off, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; fixed.add(n, mtx(x, y, z, Math.atan2(-Math.cos(a), -Math.sin(a)) + dreh, sc), ck(x, z)); };
     fixed.add('WA_Steg', mtx(S.x, teichY, S.z, S.rot), ck(S.x, S.z)); let holz = 0;

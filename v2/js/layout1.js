@@ -4,6 +4,7 @@ import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Footprints, gridHeights } from './placing.js';
+import { Wiese } from './wiese.js';
 
 export const R1 = 112; // begehbarer Radius
 // Grundflächen der Bausteine (lokal x0, x1, z0, z1 in Metern, aus den Modellen gemessen): damit steht nichts ineinander
@@ -620,6 +621,23 @@ export function makeLayout1(seed = 1337) {
     L.statics = L.statics.filter(o => flat.test(o.n) || !drop(o)); L.rocks = L.rocks.filter(o => !drop(o)); L.bushes = L.bushes.filter(o => !drop(o)); L.lanterns = L.lanterns.filter(o => !drop(o));
     L.trees = L.trees.filter(o => !drop(o)); if (L.traps) L.traps = L.traps.filter(o => !inGate(o.x, o.z, 1)); L.small = L.small.filter(o => !/Mushroom|Fern|Plant/.test(o.n) || !inGate(o.x, o.z, 0));
   }
+  // ---- Wiese ordnen (wiese.js): Halme und Blumen in Nestern, an Stämmen, Felsen, Zäunen, Mauern und Hauswänden statt gleichmäßig verstreut
+  { const fest = L.col.all.filter(c => !c.off && /^(tree|rock|fence|wall|prop|lantern)$/.test(c.tag) && !(c.t === 1 && c.tag === 'wall' && imHaus(L, (c.ax + c.bx) / 2, (c.az + c.bz) / 2, 0.6)));
+    const wand = (o, w, l) => { const e = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, z]) => o.toW(x, z)); return e.map(([ax, az], i) => { const [bx, bz] = e[(i + 1) % 4], nx = -(bz - az), nz = bx - ax; return { ax, az, bx, bz, r: 0.12, seite: nx * ((ax + bx) / 2 - o.x) + nz * ((az + bz) / 2 - o.z) > 0 ? 1 : -1 }; }); };
+    const weg = [...L.chests.filter(c => !c.house && !c.tower), ...(L.traps || []), ...(L.arrows || [])], tor = [...L.houses.map(h => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 1)), ...L.towers.map(T => T.toW(1, 3.1))];
+    const frei = (x, z, was) => Math.hypot(x, z) < R1 + 6 && L.pathDist(x, z) > 1.55 && !imHaus(L, x, z, 0.1) && !(L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 0.4) && !(x > L.field.x0 - 0.8 && x < L.field.x1 + 0.8 && z > L.field.z0 - 0.8 && z < L.field.z1 + 0.8)
+      && (was > 0 || free(x, z, -0.6) || L.houses.some(h => Math.hypot(x - h.x, z - h.z) < h.l / 2 + 1.4)) && !weg.some(q => Math.hypot(q.x - x, q.z - z) < 1) && !tor.some(([a, b]) => Math.hypot(a - x, b - z) < 1.7) && !(L.miniOrt && Math.hypot(L.miniOrt.x - x, L.miniOrt.z - z) < 2.6);
+    const saum = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4)); return Array.from({ length: n }, (_, i) => ({ ax: ax + (bx - ax) * i / n, az: az + (bz - az) * i / n, bx: ax + (bx - ax) * (i + 1) / n, bz: az + (bz - az) * (i + 1) / n, r: 1.62 })); });   // Wegränder
+    const W = new Wiese(seed, [...fest, ...L.houses.flatMap(h => wand(h, h.w / 2, h.l / 2)), ...L.towers.flatMap(T => wand(T, 2, 2))], frei);
+    const halm = (n, a, b) => (x, z, w) => L.grass.push({ n: n[Math.floor(w() * n.length)], x, z, rot: w() * 6.283, s: a + (b - a) * w() }), bluete = (x, z, w) => L.flowers.push({ n: ['Flower_1_Single', 'Flower_3_Single', 'Flower_7_Single', 'Flower_2_Single'][Math.floor(w() * 4)], x, z, rot: w() * 6.283, s: 0.34 + 0.2 * w() });
+    W.ordne(L.grass.filter(o => o.n !== 'Grass_Wheat'), { fuss: 0.34, nest: 0.42, feld: 6, weit: 1.25 });
+    W.ordne(L.flowers, { fuss: 0.12, nest: 0.74, feld: 6, weit: 1.55, gross: 0.15 });   // dieselben Nester wie die Halme: Blumen rings um die Grasinseln
+    W.ordne(L.small.filter(o => /^(Mushroom|Fern|Plant|Clover)/.test(o.n)), { fuss: 0.4, nest: 0.3, feld: 6, weit: 1, salz: 77, gross: 0.15, ab: 0.15, breit: 0.6 });
+    // Säume: an Hauswänden, Mauern und Wegrändern wächst mehr als auf der Wiese
+    const waende = [...L.houses.flatMap(h => wand(h, h.w / 2, h.l / 2)), ...L.towers.flatMap(T => wand(T, 2, 2))];
+    W.saum(waende, 0.75, halm(['Grass_Common_Short', 'Grass_Wide_Short', 'Grass_Common_Tall'], 0.45, 0.8), { ab: 0.3, breit: 0.45 }); W.saum(waende, 0.22, bluete, { ab: 0.38, breit: 0.4 });
+    W.saum(saum, 0.26, halm(GR, 0.42, 0.8), { ab: 0, breit: 1.1, was: 0 }); W.saum(saum, 0.035, bluete, { ab: 0.1, breit: 1.2, was: 0 });
+    W.saum(fest.filter(c => c.t === 1 && /wall|fence/.test(c.tag)), 0.3, halm(GR, 0.45, 0.8), { ab: 0.05, breit: 0.35 }); }
   // ---- Aufräumen: kein Gras, keine Blumen und Büsche mitten in Kisten, Wagen, Bänken, Säulen oder durch Bodenplatten
   { const F = new Footprints({ ...FOOT1, ...FLOORS1 }, 4); for (const o of L.statics) if (!o.on) F.add(F.of(o.n, o.x, o.z, o.rot, o.s), o.n);
     const solid = (q) => q.tag !== 'RW_Stump';

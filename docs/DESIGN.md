@@ -1121,3 +1121,8 @@ auf den der Zauberstab zeigt.
 **Buch** (`kodex.js`, Anbindung in `herzblatt.js`): drei Kapitel, gewählt durch Antippen der Lesezeichen mit der Zauberstabspitze.
 Kapitel 1 Zauber und Zustand, Kapitel 2 Ziel, nahe Orte und die Miniatur der Ebene (im Schloss: Fortschritt), Kapitel 3 Zauberkunde.
 Mitspieler sehen das Buch mit Kapitel 1. Der Text für Kapitel 2 kommt aus `buchInfo()` in `main.js`.
+
+**Bewuchs in Nestern** (`wiese.js`, benutzt in `layout1.js`): Halme, Blumen und Kleinpflanzen stehen nicht gleichmäßig verstreut, sondern in Nestern
+sowie am Fuß von Stämmen, Felsen, Zäunen und Mauern; dazu Säume an Hauswänden und Wegrändern. `world1.js` setzt um jeden Halm nahe beim
+Spieler vier bis fünf junge Büschel (60 Dreiecke je Büschel auf der Quest). `Streuwerk` in `cells.js` sortiert Instanzen in Felder von 8 m,
+sodass je Bild nur die nähere Umgebung geprüft wird.
