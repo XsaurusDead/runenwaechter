@@ -227,7 +227,7 @@ export function buildWorld4(L, scene, Q = 1) {
     gateK = 0; openGate(false); gateSlab.position.y = gateY; gateSlab.visible = true; seal.position.y = sealY; seal.visible = true; for (const s of suns) sunOn(s, false); signGlow(0);
     for (const o of relics) { o.st = 0; o.p = 0; o.halo.material.opacity = 0.35; }
     holeT = -1; floorG.visible = true; for (const l of tiles) { l.g.visible = true; l.g.position.copy(l.p0); l.g.rotation.set(0, 0, 0); l.v = 0; }
-    portal.visible = false; portalLight.intensity = 0; sunPortal.visible = false; sunPortal.position.y = G.y - 5.4;
+    portal.visible = false; portalLight.intensity = 0; sunPortal.visible = false; sunPortal.position.y = G.y - 5.4; for (const c of G.portal.pfosten) c.off = true;
   };
 
   return {
@@ -253,7 +253,7 @@ export function buildWorld4(L, scene, Q = 1) {
       if (holeT >= 0) { holeT += dt; for (const l of tiles) { if (!l.g.visible || holeT < l.d) continue; l.v -= 9.8 * dt; l.g.position.y += l.v * dt; l.g.rotation.x += dt * l.w; l.g.rotation.z += dt * l.w * 0.6; if (l.g.position.y < -15) l.g.visible = false; }
         if (fx && holeT < 1.6 && Math.random() < 0.8) { const a = Math.random() * 6.283; fx.emit(tmp.set(hole.x + Math.cos(a) * hole.r, G.y + 0.2, hole.z + Math.sin(a) * hole.r), 3, 0xd0b080, { speed: 2, life: 1, gravity: 4 }); }
         portalLight.intensity = Math.min(1, holeT * 0.5) * (9 + Math.sin(t * 6) * 1.5);
-        if (holeT > 1.5) { const k = Math.min(1, (holeT - 1.5) / 4); sunPortal.position.y = G.y - 5.4 + 5.4 * (1 - (1 - k) ** 3); if (fx && k < 1 && Math.random() < 0.5) fx.emit(tmp.set(G.portal.x + (Math.random() - 0.5) * 5, G.y + 0.2, G.portal.z + (Math.random() - 0.5) * 1.5), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } }
+        if (holeT > 1.5) { for (const c of G.portal.pfosten) c.off = false; const k = Math.min(1, (holeT - 1.5) / 4); sunPortal.position.y = G.y - 5.4 + 5.4 * (1 - (1 - k) ** 3); if (fx && k < 1 && Math.random() < 0.5) fx.emit(tmp.set(G.portal.x + (Math.random() - 0.5) * 5, G.y + 0.2, G.portal.z + (Math.random() - 0.5) * 1.5), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } }
       // Lagerfeuer: Licht und Glut
       let bf = null, bd = 1e9; for (const f of fires) { const dd = Math.hypot(f.x - camPos.x, f.z - camPos.z); if (dd < bd) { bd = dd; bf = f; } }
       if (bf && bd < 45) { fireLight.position.set(bf.x, bf.y + 1.3, bf.z); fireLight.intensity = 14 + Math.sin(t * 11) * 3 + Math.sin(t * 23) * 2; if (fx) { emitAcc += dt * 18; while (emitAcc > 1) { emitAcc--; fx.emit(tmp.set(bf.x + (Math.random() - 0.5) * 0.4, bf.y + 0.5, bf.z + (Math.random() - 0.5) * 0.4), 1, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, { speed: 0.6, life: 0.8, gravity: -2.4, spread: 0.6 }); } } } else fireLight.intensity = 0;
