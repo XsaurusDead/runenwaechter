@@ -1231,3 +1231,9 @@ Baukästen und Tiere und bewegt sie. Alles ist Kulisse; der Gastgeber muss nicht
 - Grasland: Windmühle, Pilzhaus, Ballon, Obstwiese, Picknick, Bienenkörbe, Kaninchenbau. Frosttal: Iglu-Lager mit Pinguinen, Blockhütte, Schneeburg, Schmucktanne.
 - Mine: sieben Seitengrotten (`L.grotten` in `layout3.js`) mit je einem Schaustück. Wüste: Schiff, Riesenhand, Teeplatz, Töpferei, Kakteen. Höllenschlund: Drachenbrunnen, Drachennest, Basaltinseln in der Lava.
 - Was auf dem Boden steht, gehört in die Liste `WIRFT` der jeweiligen Welt, sonst fehlt der Kontaktschatten und es wirkt aufgesetzt.
+
+**Rauch und Licht der Bauten**
+- `dunst.js` zeichnet den weichen Rauch und Staub (Schornsteine, Kochtöpfe, Weihrauch, Quellen, Sandfälle): je Ebene ein Zeichenaufruf mit den fünf nächsten Quellen aus der Tabelle `QUELLEN`, je Stimmung getönt (`TOENUNG`). Die festen Dampfkügelchen der Modelle werden beim Laden übersprungen (`KUGELDAMPF` in `assets.js`).
+- `LEUCHTET` in `lebensplan.js` führt die Lampen und Fenster der Bauten im Frosttal und in der Wüste: Lage im Modell, Stärke und ob eine Lichtkugel dazugehört. `nurSchein` beleuchtet nur die Umgebung.
+- Im Grasland macht `cozy1.js` dasselbe für Pilzhäuser, Windmühle, Ballon und die Fackeln der Wachtürme. Pilzhäuser und Windmühle haben ein eigenes Scheibenglas (`warmeScheiben`), die Frostlaternen auch (`laternenglas` in `world2.js`); beide leuchten nur bei Dunkelheit kräftig.
+- Lichtpunkte immer auf die Lampe im Modell setzen, nicht auf den Fuß des Pfostens; am Lagerfeuer genügt eine Lichtkugel in der Flamme.
