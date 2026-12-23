@@ -76,6 +76,13 @@ export function buildWorld2(L, scene, Q = 1) {
     g.strokeStyle = `rgba(${v - 8},${v},${v + 18},${0.35 * k})`; g.lineWidth = (0.25 + r() * 0.5) * pm; g.beginPath(); g.moveTo(px(x), px(z)); g.lineTo(px(x) + ux * l, px(z) + uz * l); g.stroke(); }
   // Waldboden: bläuliche Schatten
   for (let i = 0; i < 7000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, f = L.forest(x, z); if (f < 0.35) continue; g.fillStyle = `rgba(150,166,196,${0.2 * f})`; g.beginPath(); g.arc(px(x), px(z), (2 + r() * 4) * pm, 0, 6.3); g.fill(); }
+  // Schneedünen: die sonnenabgewandte Seite liegt in weichem Blau, die Kämme leuchten
+  { const N = 256, m = SIZE / N, F = new Float32Array((N + 1) * (N + 1)), sl = Math.hypot(sunD.x, sunD.z) || 1, lx = sunD.x / sl, lz = sunD.z / sl;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) F[j * (N + 1) + i] = L.duenen((i + 0.5) * m - SIZE / 2, (j + 0.5) * m - SIZE / 2);
+    const c2 = document.createElement('canvas'); c2.width = c2.height = N; const g2 = c2.getContext('2d'), im = g2.createImageData(N, N), D = im.data;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * (N + 1) + i, q = (j * N + i) * 4, v = ((F[o + 1] - F[o]) * lx + (F[o + N + 1] - F[o]) * lz) / m, k = Math.max(-1, Math.min(1, v * 2.4));   // Neigung gegen die Sonne
+      if (k > 0) { D[q] = 116; D[q + 1] = 142; D[q + 2] = 200; D[q + 3] = 150 * k; } else { D[q] = 255; D[q + 1] = 253; D[q + 2] = 246; D[q + 3] = -130 * k; } }
+    g2.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c2, 0, 0, TEX, TEX); }
   // Baumschatten (fallen von der Sonne weg)
   const sx = -sunD.x / Math.max(0.3, sunD.y), sz = -sunD.z / Math.max(0.3, sunD.y);
   for (const t of L.trees) { const b = lib[t.n]?.box; if (!b) continue; const w = (b.max.x - b.min.x) * 0.38 * t.s, h = b.max.y * t.s * 0.5, cx = px(t.x + sx * h * 0.5), cz = px(t.z + sz * h * 0.5), rad = w * pm;

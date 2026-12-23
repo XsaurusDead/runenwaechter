@@ -1126,3 +1126,6 @@ Mitspieler sehen das Buch mit Kapitel 1. Der Text für Kapitel 2 kommt aus `buch
 sowie am Fuß von Stämmen, Felsen, Zäunen und Mauern; dazu Säume an Hauswänden und Wegrändern. `world1.js` setzt um jeden Halm nahe beim
 Spieler vier bis fünf junge Büschel (60 Dreiecke je Büschel auf der Quest). `Streuwerk` in `cells.js` sortiert Instanzen in Felder von 8 m,
 sodass je Bild nur die nähere Umgebung geprüft wird.
+
+**Schneedünen** (`L.duenen` in `layout2.js`): vom Wind geformte Wellen gehören im Frosttal zur Geländehöhe (`heightAt`), nicht zu den Modellen. Wege, Orte, See,
+Spalte, Startplatz und Talrand bleiben glatt. `world2.js` malt ihre Schattenseite in die Bodentextur. Gräser und Farne stehen in Inseln und am Fuß von Bäumen und Felsen.

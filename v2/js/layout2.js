@@ -6,6 +6,7 @@
 import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
+import { Wiese } from './wiese.js';
 
 export const R3 = 124;                 // Rand des Tals (dahinter steigen die Berge an)
 export const WALK3 = R3 - 9;           // begehbarer Radius
@@ -58,8 +59,10 @@ export function makeLayout2(seed = 4711) {
   C.stairs.y1 = sBot;
   // Orte mit Aufbauten (Lager, Ruine, Siegel …) liegen auf einer ebenen Fläche: sonst hängen Zelte, Platten und Kreise am Hang in der Luft
   const pads = [], pad = (x, z, r2) => pads.push({ x, z, r: r2, h: baseH(x, z) });
+  // Schneedünen: vom Wind geformte Wellen (Kamm alle ~12 m, zum Lee hin steiler) in Flecken auf den freien Schneefeldern; Wege, Orte, See, Spalte und Rand bleiben glatt
+  let duenen = null;
   const heightAt = (x, z) => {
-    let h = baseH(x, z);
+    let h = baseH(x, z); if (duenen) h += duenen(x, z);
     for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 6) h += (p.h - h) * sm(p.r + 6, p.r, d); }
     const dc = Math.hypot(x - cx, z - cz);
     h += (C.h - h) * sm(C.P + 7, C.P + 1.6, dc);   // bis über die Brüstung hinaus eben (das Geländenetz ist nur alle 1,5 m genau)
@@ -105,6 +108,12 @@ export function makeLayout2(seed = 4711) {
   for (const s of L.seals) { const a = nearMain(s), mx = (a[0] + s.x) / 2 + rnd(-8, 8), mz = (a[1] + s.z) / 2 + rnd(-8, 8), sp = [a, [mx, mz], [s.x + (a[0] - s.x) * 0.12, s.z + (a[1] - s.z) * 0.12]]; L.sealPaths.push(sp); addPath(sp); const u = cross(a[0], a[1], mx, mz) ?? cross(mx, mz, s.x, s.z); if (u != null && !crev.bridges.some(b => Math.abs(b - u) * crev.len < 8)) crev.bridges.push(u); }
 
   // ---------------------------------------------------------------- Orte (zufällige Auswahl)
+  { const w = makeRng((seed ^ 0x51ed27) >>> 0), wind = L.wind = w() * 6.283, wx = Math.cos(wind), wz = Math.sin(wind), P = Array.from({ length: 6 }, () => w() * 6.283);
+    L.duenen = duenen = (x, z) => { const d = Math.hypot(x, z); let m = 1 - sm(R3 - 18, R3 - 7, d); if (m <= 0) return 0; const u = x * wx + z * wz, v = z * wx - x * wz;
+      m *= clamp01(0.5 + 0.85 * Math.sin(u * 0.043 + P[0]) * Math.sin(v * 0.051 + P[1]) + 0.35 * Math.sin(u * 0.09 - v * 0.07 + P[2])) * sm(lake.r + 6, lake.r + 11, Math.hypot(x - lake.x, z - lake.z)) * sm(5, 11, Math.hypot(x - L.start.x, z - L.start.z)); if (m <= 0) return 0;
+      for (const q of sites) { const e = Math.hypot(x - q.x, z - q.z); if (e < q.r + 4) m *= sm(q.r - 1, q.r + 4, e); } if (m <= 0) return 0;
+      m *= sm(crev.w / 2 + 1.5, crev.w / 2 + 6.5, seg(x, z, crev.ax, crev.az, crev.bx, crev.bz)[0]) * sm(2, 6.5, pathDist(x, z)); if (m <= 0) return 0;
+      const f = (u + 1.8 * Math.sin(v * 0.11 + P[3]) + 1.1 * Math.sin(v * 0.21 + u * 0.05 + P[4])) * 0.52 + P[5]; return m * (0.5 + 0.5 * Math.sin(f + 0.6 * Math.sin(f))); }; }
   L.pois = []; L.chests = []; L.camps = []; L.ambush = []; L.critters = []; L.statics = []; L.trees = []; L.rocks = []; L.small = []; L.crystals = []; L.spires = [];
   L.thin = []; L.springs = []; L.fires = []; L.geysers = []; L.drops = []; L.tents = []; L.lights = [];
   // Feste Bausteine: n = Raureif-Baustein, dy = Höhe über dem Boden (oder y absolut), sx/sy/sz = eigener Maßstab je Achse, cr = Kollisionskreis
@@ -354,6 +363,17 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0, n = 0; i < 200 && n < 7; i++) { const a = r() * 6.283, d = rnd(15, WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3)) continue; L.critters.push({ k: n % 3 === 2 ? 'stag' : 'polarfuchs', x, z }); n++; }
   // Versteckte Truhe im Wald
   for (let i = 0; i < 300; i++) { const a = r() * 6.283, d = rnd(30, WALK3 - 12), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.5) || forest(x, z) < 0.5) continue; chest('c_wald', x, z, r() * 6); break; }
+
+  // ---- Schneefelder beleben (wiese.js, eigener Würfel): Gräser und Farne in Nestern und am Fuß von Stämmen und Felsen, Grasinseln im Windschatten der Dünen, Halme entlang der Wege
+  { const fest = col.all.filter(c => !c.off && /^(tree|rock|eis|ding|lantern)$/.test(c.tag)), frei = (x, z, was) => clear(x, z, was === 2 ? -1.15 : was ? -0.9 : -0.5) && freeAt(x, z, was ? 0.12 : 0.35) && !L.chests.some(q => Math.hypot(q.x - x, q.z - z) < 1.4) && !(L.springs || []).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.5) && !L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 2.4 * q.s);
+    const W = new Wiese(seed, fest, frei), klein = (n, x, z, rot, s) => L.small.push({ n, x, z, rot, s }), wind = L.wind, wx = Math.cos(wind), wz = Math.sin(wind);
+    W.ordne(L.small.filter(o => /Schneegras|Frostfarn|Eisblume/.test(o.n) && !o.glow), { fuss: 0.4, nest: 0.4, feld: 11, weit: 1.5, ab: 0.25, breit: 0.6, gross: 0.15 });
+    for (let gx = -WALK3; gx < WALK3; gx += 11) for (let gz = -WALK3; gz < WALK3; gz += 11) { const m = W.mitte(gx + 1, gz + 1, 11), f = forest(m.x, m.z); if (m.w < f * 0.55 || Math.hypot(m.x, m.z) > WALK3 - 3 || !frei(m.x, m.z, 0) || !freeAt(m.x, m.z, 1.5)) continue;
+      const g = 0.6 + 0.5 * W.w();
+      for (let k = 0, n = 5 + Math.floor(W.w() * 5); k < n; k++) { const v = (0.5 + 1.5 * W.w()) * g, q = W.normal() * 1.25 * g, x = m.x + wx * v - wz * q, z = m.z + wz * v + wx * q; if (frei(x, z, 1)) klein(W.w() < 0.86 ? 'RF_Schneegras' : W.w() < 0.5 ? 'RF_Eisblume' : 'RF_Frostfarn', x, z, W.w() * 6.283, 0.6 + 0.6 * W.w()); }
+      if (W.w() < 0.5) { const x = m.x - wx * 1.5 * g, z = m.z - wz * 1.5 * g; if (frei(x, z, 1) && freeAt(x, z, 0.4)) klein('RF_Eisbrocken', x, z, W.w() * 6.283, 0.35 + 0.3 * W.w()); } }
+    const halm = (x, z, w) => klein('RF_Schneegras', x, z, w() * 6.283, 0.55 + 0.5 * w()), saum = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 5)); return Array.from({ length: n }, (_, i) => ({ ax: ax + (bx - ax) * i / n, az: az + (bz - az) * i / n, bx: ax + (bx - ax) * (i + 1) / n, bz: az + (bz - az) * (i + 1) / n, r: 1.75 })); });
+    W.saum(saum, 0.2, halm, { ab: 0, breit: 1.0, was: 2 }); W.saum(fest.filter(c => c.t === 0), 0.3, halm, { ab: 0.2, breit: 0.5 }); }
 
   // Was ganz im Berghang steckt, sieht niemand: weglassen (Höhe des Modells gegen den Hang über seinem tiefsten Punkt)
   { const HI = { RF_Eisnadel: 9.1, RF_Eisnadeln: 5.7, RF_Gletscherfels: 3.8 }, UM = { RF_Eisnadel: 1.3, RF_Eisnadeln: 1.45, RF_Gletscherfels: 2.6 };
