@@ -74,7 +74,7 @@ export function makeLayout4(seed = 9101) {
   G.hi = 26;                                            // halbe Breite der Halle innen
   G.hole = { x: gx, z: gz - 4, r: 4.6 };                // hier bricht der Boden ein
   L.start = { x: rnd(-14, 14), z: 104 }; L.start.yaw = Math.atan2(L.start.x - gx, L.start.z - gz);
-  L.arrival = { x: L.start.x + Math.sin(L.start.yaw) * 3.4, z: L.start.z + Math.cos(L.start.yaw) * 3.4, rot: L.start.yaw + Math.PI };   // rot glühender Durchgang aus der Mine (Öffnung zur Höhle)
+  L.arrival = { n: 'SG_Ankunft', x: L.start.x + Math.sin(L.start.yaw) * 3.4, z: L.start.z + Math.cos(L.start.yaw) * 3.4, rot: L.start.yaw + Math.PI };   // rot glühender Durchgang aus der Mine (Öffnung zur Höhle)
   L.boss = { key: 'skarabaeus', x: gx, z: gz - 12 };
   L.exit = { x: G.hole.x, z: G.hole.z };
   L.bossSpot = { x: gx, z: gz };
@@ -391,7 +391,7 @@ export function makeLayout4(seed = 9101) {
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + r() * 0.3, d = WALK4 + 2, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.pois.some(o => o.k === 'grabtunnel' && Math.hypot(o.x - x, o.z - z) < 20) || Math.hypot(x - L.start.x, z - L.start.z) < 20) continue; put(0.3, 'SG_Hoehlenwand', x, z, Math.atan2(-x, -z), 1.2 + r() * 0.4, -0.5); }
   // Streuung: Großes zuerst, jedes Stück nur auf freiem Platz
   L.rocks = []; const rot = () => r() * 6.283;
-  scatter(3, 6.0, 40, WALK4 - 6, (x, z) => { const w = rot(), s = 1 + r() * 0.3; const fb = put(0.6, 'SG_Felsbogen', x, z, w, s, -0.2, 0, 'rock'); if (!fb) return false; for (const sd of [-1, 1]) col.addCircle(x + Math.cos(w) * 4.4 * s * sd, z - Math.sin(w) * 4.4 * s * sd, 1.3 * s, 'rock').of = fb; });
+  scatter(3, 6.0, 40, WALK4 - 6, (x, z) => { const w = rot(), s = 1 + r() * 0.3, fuss = (sd) => heightAt(x + Math.cos(w) * 4.4 * s * sd, z - Math.sin(w) * 4.4 * s * sd); if (Math.abs(fuss(1) - fuss(-1)) > 0.8 || Math.abs(fuss(1) - heightAt(x, z)) > 0.6) return false; const fb = put(0.6, 'SG_Felsbogen', x, z, w, s, -0.2, 0, 'rock'); if (!fb) return false; for (const sd of [-1, 1]) col.addCircle(x + Math.cos(w) * 4.4 * s * sd, z - Math.sin(w) * 4.4 * s * sd, 1.3 * s, 'rock').of = fb; });
   // Sandfälle aus Spalten der Decke und Lichtschächte (bis an die Decke gestreckt)
   scatter(5, 2.4, 30, WALK4 - 8, (x, z) => { const s = 1.1, y = lowAt(x, z, 1.8) - 0.05; return !!put(0.4, 'SG_Sandfall', x, z, rot(), s, 0, 1.6, 'rock', { y, sy: (ceilY(x, z) - y + 0.8) / 12.8 / s }); });
   scatter(VAR.id === 'sonnengrotte' ? 6 : 3, 1.0, 15, WALK4 - 14, (x, z) => { const s = 1.2, y = lowAt(x, z, 1.6); if (F.hit(F.rect(x, z, 2.1, 2.1), 0.3)) return false; F.add(F.rect(x, z, 1.4, 1.4), 'licht'); S('SG_Lichtschacht', x, z, rot(), s, 0, 0, 'ding', { y, sy: (ceilY(x, z) - y + 0.8) / 14.25 / s }); });

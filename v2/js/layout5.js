@@ -69,6 +69,7 @@ export function makeLayout5(seed = 9031) {
   for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
   for (const k of [-1, 1]) { col.addCircle(room.x + k * 4.2, room.z - 2.5, 1.1, 'deko'); col.addCircle(...neu(k * 6.58, 61.54), 0.9, 'deko'); }   // Feuerbecken im Spawnraum, Drusen am Vorsprung
   col.addCircle(room.x - 6.6, room.z - 1.4, 0.6, 'deko');   // Trümmer
+  for (const k of [-1, 1]) col.addCircle(k * 2.42, 135.2 + GANGZ, 0.42, 'deko');   // Säulen des Ankunftsportals
   // Fackeln in den Gängen (abwechselnd links und rechts) und rund um den Spawnraum: [x, z, Drehung], ganz auf dem Boden, mit Kollision
   const gangLights = [];
   segs.forEach(([ax, az, bx, bz]) => { const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, o = CHW - 0.42;

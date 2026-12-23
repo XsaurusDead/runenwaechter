@@ -1000,6 +1000,8 @@ und Kopf folgen (Kreise und Strecken mit Radius, bis zu sieben je Modell). Die K
   (Pyramiden, Stufentempel, Klippenfuß des Frostschlosses, Eishöhle). `null` = am Ende gar keine Wand: Die Eishöhle ist hinten offen
   und durchlaufbar.
 - Dinge unter 1,15 m blockieren Schritte, aber keine Schüsse (`niedrig`); über ihre dünnen Zacken steigt man hinweg.
+- **`FEST`**: Dinge, die beim Verteilen kein Hindernis bekommen, aber fest aussehen (große Schädel, Austernpilze ab Kniehöhe, der
+  Ankunftsbogen der Wüste), bekommen es hier. Was an der Decke hängt oder auf Regalen steht, zählt beim Zuordnen nicht mit.
 - In der Wüste hält die Bernsteingrotte immer eine Gasse zur Truhe frei, und die Prachtallee stellt keine Sphinx mehr in eine
   Pyramidentür (kam etwa auf jeder hundertsten Karte vor).
 
