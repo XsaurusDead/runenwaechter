@@ -294,6 +294,8 @@ export function makeLayout2(seed = 4711) {
   C.lamps = [];
   for (const sd of [-1, 1]) { for (let i = 0; i < 3; i++) C.lamps.push({ x: cx + sd * (C.stairs.w / 2 + 1.7), z: C.stairs.z0 + 2.0 + i * (C.stairs.z1 - C.stairs.z0 - 3) / 2 }); C.lamps.push({ x: cx + sd * 7.6, z: C.gate.z + 3.4, top: 1 }, { x: cx + sd * (C.stairs.w / 2 + 1.0), z: C.stairs.z0 - 1.0, top: 1 }); }
   for (const l of C.lamps) { if (l.top) S('RF_Kandelaber', l.x, l.z, 0, 1, 0, 0.35, 'lantern', Y(0)); else S('RF_Kandelaber', l.x, l.z, 0, 1, -0.05, 0.35, 'lantern'); light(l.x, l.top ? C.h + 2.9 : 2.9, l.z, 'lamp', 1.1, l.top ? { abs: 1 } : {}); }
+  // Im Hof brennen an der Mauer nur blaue Frostfackeln: sechs Kandelaber am Rand geben ihm Wärme, die Mitte bleibt frei für den Kampf
+  for (const sd of [-1, 1]) for (const [dx, dz] of [[13.7, 5.0], [13.7, -4.4], [8.6, -12.3]]) { const x = cx + sd * dx, z = cz + dz; S('RF_Kandelaber', x, z, sd * 0.6, 1, 0, 0.35, 'lantern', Y(0)); light(x, C.h + 2.9, z, 'lamp', 1.1, { abs: 1 }); }
   // ---------------------------------------------------------------- Gletscherspalte: Ränder sperren, Brücken mit Geländer
   { const dx = crev.bx - crev.ax, dz = crev.bz - crev.az, nx = -dz / crev.len, nz = dx / crev.len, ux = dx / crev.len, uz = dz / crev.len;
     const cuts = [...crev.bridges.map(b => [b * crev.len - 1.9, b * crev.len + 1.9])].sort((a, b) => a[0] - b[0]);
