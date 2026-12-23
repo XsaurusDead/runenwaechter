@@ -45,6 +45,8 @@ export const LOOK = {
   fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.45, runSpeed: 1.35 },
   frog: { s: 0.09, idle: 'Idle', walk: 'Walk', run: 'Jump', attack: 'Attack', death: 'Death', bar: 0.25 },
 };
+// Meter, um die der Körper am Ende seiner Sterbebewegung noch über dem Boden hinge (siehe updateDeath)
+const LIEGT = { spider: 0.03, fox: 0.14, orc: 0.1, eisskorpion: 0.16, koloss: 0.2, witwe: 0.45, witwenbrut: 0.16, kumpel: 0.06, skorpion: 0.1, mimic: 0.13, mumie: 0.14, sandskorpion: 0.13, fennek: 0.05, imp: 0.2 };
 const DMG_COLORS = ['#ffe9c0', '#ffb060', '#9fd0ff', '#c8f6ff', '#9aff7a', '#d09aff'];
 const PROJ_LOOK = { glut: [0xff7a20, 0.5, 2], eis: [0xa8ecff, 0.4, 1], feuerball: [0xff7a20, 1.0, 4], funke: [0xffa040, 0.5, 2], lanze: [0x8fe4ff, 0.6, 2], schatten: [0xa060e0, 0.6, 2], arkan: [0xd09aff, 0.45, 1], gift: [0x9aff3a, 0.9, 2], fels: [0x8a7a6a, 0, 0],
   dorn: [0x7ae06a, 0.35, 1], phoenix: [0xffa030, 0.85, 3], speer: [0xbff0ff, 0.9, 2], kugel: [0x9ad0ff, 1.7, 2], klinge: [0xcfe8ff, 0.9, 1], kaefer: [0xc8ff5a, 0.4, 1], pfeil: [0xe8d8b0, 0.18, 1] };
@@ -188,6 +190,7 @@ export class View {
     // look.spawn: wer erst während der Ebene erscheint (nicht beim Laden), spielt einmal seinen Auftritt (Mumie steigt aus dem Sarg …)
     if (look.spawn && this.time > 3 && c.actions[look.spawn]) { v.spawnClip = look.spawn; v.holdT = c.actions[look.spawn].getClip().duration; }
     const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;
+    v.hang = { r: Math.min(0.8, Math.max(0.2, Math.max(bx.x, bx.z) * look.s * 0.36)), steht: !def.boss && !v.tall && !look.lift && !def.fly, x: 0, z: 0, gx: 0, gz: 0 };
     if (look.bar) {
       const w = 0.8, { bar, fill, balken } = this.makeBar(w); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
       v.bar = bar; v.fill = fill; v.barW = w; v.balken = balken;
@@ -231,6 +234,19 @@ export class View {
     this.ctx.fx.emit(c, B ? 70 : 22, v.die.col.getHex(), { speed: B ? 5 : 3, life: 0.5, drag: 3 });
     if (B) this.ctx.shake(0.6);
   }
+  // Gefälle des Bodens unter einer Figur (Höhe je Meter nach +x und +z), neu nach jeweils 8 cm Weg. Stufen und Kanten zählen nicht.
+  gefaelle(v) {
+    const g = v.hang, { x, z } = v.root.position; if (g.px != null && Math.abs(x - g.px) + Math.abs(z - g.pz) < 0.08) return g;
+    const H = this.L.heightAt, r = g.r, steig = (d) => Math.abs(d) > r * 1.7 ? 0 : d / (2 * r);
+    g.px = x; g.pz = z; g.gx = steig(H(x + r, z) - H(x - r, z)); g.gz = steig(H(x, z + r) - H(x, z - r)); return g;
+  }
+  // Am Hang: Vierbeiner, Krabbler und Schlangen legen sich in die Neigung des Bodens, sonst stecken vorn die Pfoten in der Erde und hinten
+  // schweben sie. Aufrechte, Flieger und Bosse bleiben gerade; wer besiegt daliegt (liegt), folgt immer dem Boden.
+  neige(v, dt, liegt = false) {
+    const neu = v.hang.px == null, g = this.gefaelle(v); if (!liegt && !g.steht) return;
+    const s = Math.sin(v.root.rotation.y), c = Math.cos(v.root.rotation.y), k = neu ? 1 : Math.min(1, dt * (liegt ? 4 : 7));
+    g.x += (-Math.atan(g.gx * s + g.gz * c) - g.x) * k; g.z += (Math.atan(g.gx * c - g.gz * s) - g.z) * k; v.model.rotation.x = g.x; v.model.rotation.z = g.z;
+  }
   // Gibt true zurück, wenn die Figur entfernt werden kann
   updateDeath(v, dt) {
     const d = v.die, fx = this.ctx.fx, ease = (x) => x * x * (3 - 2 * x); d.t += dt;
@@ -240,6 +256,13 @@ export class View {
     const total = d.dis0 + d.dis;
     // Bewegung läuft aus (eigene Sterbebewegung läuft normal weiter)
     v.mixer.update(d.clip ? dt : dt * Math.max(0, 1 - d.t / d.hit));
+    if (d.clip) {
+      this.neige(v, dt, true);
+      // look.sinkt = [Beginn, Dauer]: Wer schwebt (look.lift), fällt mit seiner Sterbebewegung bis zum Boden. LIEGT: Wer sonst nur auf
+      // Schwanz, Zunge oder Schere läge, sinkt gegen Ende der Bewegung so weit ein, dass der Körper aufliegt
+      if (v.look.sinkt) { const k = Math.max(0, Math.min(1, (d.t - v.look.sinkt[0]) / v.look.sinkt[1])); v.model.position.y = d.y0 * (1 - k * k); }
+      else if (LIEGT[v.key]) { const a = v.actions[v.look.death], k = Math.max(0, Math.min(1, (a.time / a.getClip().duration - 0.45) / 0.5)); v.model.position.y = d.y0 - LIEGT[v.key] * ease(k); }
+    }
     // Treffer: Aufblitzen klingt ab
     const fl = Math.max(0, 1 - d.t / (d.hit * 1.6)); for (const m of v.mats) m.userData.dis?.uTon.value.setScalar(fl * 0.3);
     if (!d.clip) {
@@ -523,6 +546,7 @@ export class View {
       v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1); if (!v.root.visible) continue;
       const dran = !!v.bossBar || (this.frame + id) % takt(off) === 0; v.skel ??= knochenVon(v.root); for (const s of v.skel) s.rast = !dran;
       if (dran) { v.mixer.update(v.lag); v.lag = 0; }
+      this.neige(v, dt);
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
@@ -606,7 +630,7 @@ export class View {
 
   updateSchatten() {
     const sch = this.schatten, A = sch.instanceMatrix.array; let n = 0;
-    for (const v of this.enemies.values()) { if (!v.root.visible || v.shs < 0.02 || n >= 160) continue; const o = n++ * 16, p = v.root.position; A[o] = A[o + 10] = v.shs; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x; A[o + 13] = (v.shy ?? p.y) + 0.05; A[o + 14] = p.z; }
+    for (const v of this.enemies.values()) { if (!v.root.visible || v.shs < 0.02 || n >= 160) continue; const o = n++ * 16, p = v.root.position, g = this.gefaelle(v); A[o] = A[o + 10] = v.shs; A[o + 1] = g.gx * v.shs; A[o + 9] = g.gz * v.shs; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x; A[o + 13] = (v.shy ?? p.y) + 0.05; A[o + 14] = p.z; }
     sch.count = n; sch.visible = n > 0; if (n) { sch.instanceMatrix.clearUpdateRanges(); sch.instanceMatrix.addUpdateRange(0, n * 16); sch.instanceMatrix.needsUpdate = true; }
   }
 

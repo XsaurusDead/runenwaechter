@@ -206,7 +206,7 @@ const ahead = (v, dy = 0) => V(Math.sin(v.root.rotation.y), dy, Math.cos(v.root.
 
 // Feinabstimmung zu den Clips der Reifkrone. liegen: Sekunden bis zum Auflösen (Sterbeclip bis zum Ende, dann kurz still); runSpeed, walkSpeed:
 // Tempo des Laufclips. Ohne Rutschen der Füße läuft der Clip bei Tempo 1 mit 1,25 (Wolf), 1,03 (Ritter), 1,29 (Riese), 1,49 (Koloss) und 0,40/1,94 m/s (Fuchs)
-const FEIN = { frostwolf: { liegen: 1.7, runSpeed: 2.6 }, frostritter: { liegen: 1.9, runSpeed: 2.0 }, schneegeist: { liegen: 1.6, fall: [0.1, 0.7] }, frostlaterne: { liegen: 1.5 }, eisskorpion: { liegen: 1.6, runSpeed: 1.6 },
+const FEIN = { frostwolf: { liegen: 1.7, runSpeed: 2.6 }, frostritter: { liegen: 1.9, runSpeed: 2.0 }, schneegeist: { liegen: 1.6, fall: [0.1, 0.7] }, frostlaterne: { liegen: 1.5, sinkt: [0.42, 0.2] }, eisskorpion: { liegen: 1.6, runSpeed: 1.6 },
   frostriese: { liegen: 2.7, runSpeed: 1.8 }, koloss: { liegen: 3.5, runSpeed: 1.8 }, polarfuchs: { liegen: 1.4, runSpeed: 2.4, walkSpeed: 2.2 } };
 // Für die Gegner mit eingebauter KI hängen die Effekte an Ausholen, Zuschlagen und Ende (siehe view.js, look.fx)
 const LOOK_FX = {

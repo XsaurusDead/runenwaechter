@@ -1103,3 +1103,7 @@ Lebensbalken und Zeigerstern.
 - Ansagen brechen lange Sätze um (`umbruch()` in `control.js`), auch zwischen den Schwingen.
 - Ein Musterbalken bleibt dauerhaft bestehen (`balkenMuster()` in `view.js`), damit der Shader des Namensschilds schon übersetzt ist, wenn ein Boss erscheint.
 - In der Brille zeigt weiterhin das Zauberbuch an der linken Hand die Werte, die Armschiene sieht man am PC.
+
+**Figuren am Hang** (`gefaelle()`, `neige()` in `view.js`): Vierbeiner, Krabbler und Schlangen legen sich in die Neigung des Bodens, Aufrechte,
+Flieger und Bosse bleiben gerade. Besiegte Körper und die runden Schatten folgen immer dem Boden. `LIEGT` senkt Figuren, die am Ende ihrer
+Sterbebewegung nur auf Schwanz, Zunge oder Schere auflägen; `look.sinkt` lässt Schwebende wie die Frostlaterne zu Boden fallen.
