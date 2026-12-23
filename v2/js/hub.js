@@ -1,6 +1,7 @@
 // Hub: das Magierschloss. Runde Bibliothek unter einer Glaskuppel mit Nachthimmel, Kaminecke, zwei Treppen zur begehbaren Empore
 // (Ruhmeshalle mit Trophäenwand, Bestiarium, Sternwarte, Lesebalkon), östlich der Zauberladen mit Skin-Ecke, westlich das eigene Zimmer.
 import * as THREE from 'three';
+import { feuer, feuerDa, feuerMesh, KERZE } from './feuer.js';
 import { still } from './scenegraph.js';
 import { lib, creatures, StaticBatch, instantiate, buendeln } from './assets.js';
 import { Spuren } from './spuren.js';
@@ -545,7 +546,7 @@ export function buildHub(L, scene) {
     fixed.addGeo(log, darkWood, at(-0.12, 0.81, -0.13, 0.25), chunk); fixed.addGeo(log, darkWood, at(0.15, 0.81, 0.06, -0.3), chunk); fixed.addGeo(log, darkWood, at(0.02, 0.95, -0.04, 0.06, 0.85), chunk);
     }
     const f = makeFire(1.4 * s, 1.05 * s); f.group.position.set(0, 0.76, -0.05).applyMatrix4(m); f.group.rotation.y = rot; if (!feuer) group.add(f.group); fires.push(f);
-    f.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff8a30, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); f.glow.scale.setScalar(2.4 * s); f.glow.position.set(0, 1.25, 0.3).applyMatrix4(m); group.add(f.glow);
+    f.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff8a30, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); f.glow.scale.setScalar(2.4 * s); f.glow.position.set(0, 1.25, feuer && feuerDa() ? -0.28 : 0.3).applyMatrix4(m); f.schein = feuer && feuerDa() ? 0.5 : 1; group.add(f.glow);
     f.pos = V(0, 1.05, 0.05).applyMatrix4(m); f.s = s;   // Ausgangspunkt der Funken
     return f;
   };
@@ -809,7 +810,8 @@ export function buildHub(L, scene) {
     fragmentShader: `varying float vH; void main() { vec3 col = mix(vec3(1.0, 0.93, 0.62), vec3(1.0, 0.5, 0.1), smoothstep(0.25, 1.0, vH)); gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
       }` });
-  { const fgeo = new THREE.LatheGeometry([[0.0001, -0.02], [0.012, -0.012], [0.016, 0.002], [0.011, 0.022], [0.0001, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
+  if (feuerDa()) { const l = []; for (let i = 0; i < flames.length; i += 3) l.push(...feuer({ x: flames[i], y: flames[i + 1] - 0.018, z: flames[i + 2], bx: 0.03, h: 0.082, art: KERZE })); if (l.length) { const m = feuerMesh(l); m.frustumCulled = false; group.add(m); extra.push(m); } }
+  else { const fgeo = new THREE.LatheGeometry([[0.0001, -0.02], [0.012, -0.012], [0.016, 0.002], [0.011, 0.022], [0.0001, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
     const n = flames.length / 3, im = new THREE.InstancedMesh(fgeo, flameMat, n), m4 = new THREE.Matrix4();
     for (let i = 0; i < n; i++) im.setMatrixAt(i, m4.makeTranslation(flames[i * 3], flames[i * 3 + 1] + 0.005, flames[i * 3 + 2]));
     im.frustumCulled = false; group.add(im); extra.push(im); }
@@ -972,7 +974,7 @@ export function buildHub(L, scene) {
       // Feuer flackert (Kamine stärker als die Leuchter)
       const fl = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 5.3) * 0.05;
       lights[0].intensity = lights[0].userData.base * (1 + Math.sin(t * 7) * 0.012); lights[1].intensity = lights[1].userData.base * fl; lights[2].intensity = lights[2].userData.base * (1 + Math.sin(t * 9) * 0.02); lights[3].intensity = lights[3].userData.base * (0.9 + (fl - 1) * 0.6 + 0.1);
-      fires.forEach((f, i) => { f.update(t + i * 3.3); f.glow.material.opacity = 0.42 + (fl - 1) * 0.9; });
+      fires.forEach((f, i) => { f.update(t + i * 3.3); f.glow.material.opacity = (0.42 + (fl - 1) * 0.9) * f.schein; });
       flameMat.uniforms.uT.value = t; RFT.value = t; livingT.value = t; flameGlow.material.size = 0.34 * (0.94 + 0.06 * fl);
       nimmLuft(null); sky.update(dt, t, Math.min(2, window.devicePixelRatio || 1) * 1.2); for (const w of windows) w.uniforms.t.value = t;
       mirror.userData.glass.material.uniforms.t.value = t; mirror.userData.shaft.material.uniforms.t.value = t; mirror.userData.spot.material.opacity = 0.27 + Math.sin(t * 0.23) * 0.05;

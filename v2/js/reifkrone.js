@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { lib, animated, werte } from './assets.js';
 import { lader } from './lader.js';
 import { moveMaterial } from './rfmove.js';
+import { feuerImModell } from './feuer.js';
 import { registerRune } from './rune-player.js';
 import { kitHD, hatHD, ladeHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
 
@@ -41,7 +42,7 @@ export async function ladeBewegt(n, leicht, laden) {
   if (!kitHD('RK').geladen) return false; const key = 'NZ_' + n;
   try { await laden(key, `assets/reifkrone/${n}${leicht ? '_mobil' : ''}.glb`); } catch { return false; }
   const stoffe = new Map(); for (const k of Object.keys(lib)) if (k.startsWith('RK_')) for (const p of lib[k].parts) if (!p.mov && !stoffe.has(p.mat.name)) stoffe.set(p.mat.name, p.still || p.mat);
-  animated[key].scene.traverse(o => { if (o.isMesh && stoffe.has(o.material.name)) o.material = stoffe.get(o.material.name); }); return true;
+  animated[key].scene.traverse(o => { if (o.isMesh && stoffe.has(o.material.name)) o.material = stoffe.get(o.material.name); }); feuerImModell(animated[key].scene); return true;
 }
 // Angriffseffekte: Die Quest nimmt die leichte Fassung <id>_mobil.glb; was fehlt, lädt preload wie bisher als <id>.glb
 export async function ladeFrosteffekte(ids, leicht, preload) {

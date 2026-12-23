@@ -2,7 +2,9 @@
 //   MESHOPT=… node kit_schonend.mjs quelle.glb ziel.glb "Regex:Dreiecke:FehlerInMetern" …      Regex ohne das MO_ davor; danach glb_pack.mjs ziel.glb
 // So entstanden (Paket „Mondschloss“):
 //   mondschloss_mobil_plus.glb aus mondschloss.glb: Barrel:900:0.006 Flatterbuch:900:0.02 Bilderrahmen_Ecke:260:0.006 CoinPile:2600:0.008
-//     Haendler_Kopf:4600:0.004 "BookStack_[12]:900:0.005" "BookGroupSmall_[123]:800:0.005" Mug:700:0.004 Schilderkette:260:0.003
+//     Haendler_Kopf:4600:0.004 "BookStack_[12]:900:0.005" "BookGroupSmall_[123]:800:0.005" Mug:700:0.004 Schilderkette:260:0.003 Kamin:7500:0.006
+//     Laterne:1100:0.0016 Pflanze_7:2600:0.01 Pflanze_6:2600:0.0012 Pflanze_4:1500:0.004 Pflanze_8:2600:0.012 Kerzenstumpf:260:0.004
+//     Cauldron:2800:0.006 Holzscheite:700:0.004 MD_BookOpen:900:0.003 Bilderrahmen_Leiste:48:0.0001 "Banner_[12]:3000:0.0016" CageSmall:2200:0.003
 //   mondschloss_extra.glb aus dem Einzelmodell MO_Himmelsglobus.glb: Himmelsglobus:9000:0.006
 // Paket „Morgenhain“ (PFX=MH FARBE=0.03, danach glb_pack.mjs und stufen.mjs morgenhain_mobil_plus_fern.bin):
 //   morgenhain_mobil_plus.glb aus morgenhain.glb: Skull:900:0.005 Pot2:480:0.008 Pot1Broken:520:0.008 Pot2Broken:460:0.008 Pot3Broken:500:0.008

@@ -43,7 +43,7 @@ export const grubenzeit = (t) => { LF.uEhT.value = t; };
 // Stoff liest das Lichtfeld (verkettet sich mit vorhandenen Shader-Zusätzen, etwa den Bewegungen). glanz: Stärke der Spitzlichter
 // Kristalle und Pilze leuchten dazu aus sich heraus, am Rand stärker
 export function grubenlicht(m, glanz = null) {
-  if (m.userData.ehLicht) return m; m.userData.ehLicht = true; const alt = m.onBeforeCompile, key0 = m.customProgramCacheKey, leucht = /Aqua|Lila|Gruen/.test(m.name), G = (glanz ?? (/Glanz|Aqua|Lila|Gruen/.test(m.name) ? 0.55 : 0.16)).toFixed(2);
+  if (m.userData.ehLicht || m.userData.feuer) return m; m.userData.ehLicht = true; const alt = m.onBeforeCompile, key0 = m.customProgramCacheKey, leucht = /Aqua|Lila|Gruen/.test(m.name), G = (glanz ?? (/Glanz|Aqua|Lila|Gruen/.test(m.name) ? 0.55 : 0.16)).toFixed(2);
   m.onBeforeCompile = function (sh, r) {
     alt.call(this, sh, r); Object.assign(sh.uniforms, LF);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler3D uEhL; uniform sampler3D uEhR; uniform vec4 uEhO; uniform float uEhT; varying vec3 vEhL; varying vec3 vEhD;')

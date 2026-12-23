@@ -2,6 +2,8 @@
 // Jeder Baustein heißt wie der bisherige, nur mit MO_ davor, und hat denselben Ursprung, dieselbe Größe und Blickrichtung.
 // Fehlt das Kit, bleibt alles beim Alten: hub.js fragt überall mit hat(name) nach und baut sonst wie bisher.
 import * as THREE from 'three';
+import { feuerFuer } from './feuer.js';
+import { moveMaterial } from './rfmove.js';
 import { lib, buendeln, instanzMat } from './assets.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -25,7 +27,7 @@ export async function ladeMondschloss(loadKit, leicht) {
   const u = 'assets/mondschloss' + (leicht ? '_mobil' : '');
   try { await loadKit(u + '.glb'); } catch (e) { console.warn('Mondschloss-Kit fehlt, das Schloss bleibt beim alten Bausatz', e); return; }
   for (const z of leicht ? ['assets/mondschloss_extra.glb', 'assets/mondschloss_mobil_plus.glb'] : ['assets/mondschloss_extra.glb']) await zusatz(loadKit, z).catch(e => console.warn('Zusatz fehlt:', z, e));
-  await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen des Schlosses fehlen, alles bleibt fein', e));
+  await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen des Schlosses fehlen, alles bleibt fein', e)); await feuerFuer('MO', leicht);
 }
 
 // ---- Teile eines Bausteins. Einfärbbarer Stoff (Material MO_Farbstoff) bekommt den Farbton in die Ecken gerechnet: ein Material für alles.

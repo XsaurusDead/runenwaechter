@@ -20,6 +20,7 @@ import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
+import { feuerDa } from './feuer.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
 const WIRFT = /^(SG_(Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
@@ -209,7 +210,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const portalLight = new THREE.PointLight(0xff4a18, 0, 18, 1.4); portalLight.position.set(hole.x, G.y - 11, hole.z); group.add(portalLight);   // leuchtet den Schacht aus, die Halle nur schwach
   const sunPortal = instantiate('SG_Portal'); sunPortal.position.set(G.portal.x, G.y - 5.4, G.portal.z); sunPortal.rotation.y = G.portal.rot; sunPortal.visible = false; group.add(sunPortal);
   // Ankunft: rot glühender Durchgang hinter dem Start (aus der Mine kommt man hier heraus)
-  { const A = L.arrival, y = H(A.x, A.z); fixed.add('SG_Ankunft', M4(A.x, y - 0.05, A.z, A.rot), ck(A.x, A.z)); addGlow(A.x, y + 2.4, A.z, 0xff5a20, 1.2); srcL.push({ x: A.x, y: y + 2.4, z: A.z, c: 0xff5a20, k: 6 }); }
+  { const A = L.arrival, y = H(A.x, A.z); fixed.add('SG_Ankunft', M4(A.x, y - 0.05, A.z, A.rot), ck(A.x, A.z)); if (!feuerDa()) addGlow(A.x, y + 2.4, A.z, 0xff5a20, 1.2); srcL.push({ x: A.x, y: y + 2.4, z: A.z, c: 0xff5a20, k: 6 }); }
 
   // ================================================================ Sonnensteine: der Lichtkranz wächst beim Aufladen (Ladekreis und Lichtsäule sind Effekte)
   for (const q of L.relics) {
@@ -258,7 +259,8 @@ export function buildWorld4(L, scene, Q = 1) {
     S.build(group); }
 
   // ================================================================ Leuchtpunkte und Lichter
-  for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; if (!(l.fire && L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1))) addGlow(l.x, y, l.z, c, Math.min(1.4, l.glanz ?? l.k)); if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }
+  for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; if (!(l.fire && L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1))) { const f = feuerDa() && (l.fire || l.c === 'fire'); addGlow(l.x, y - (f ? 0.6 : 0), l.z, c, Math.min(1.4, l.glanz ?? l.k) * (f ? 0.4 : 1)); }   // im gerechneten Feuer nur ein sanfter Schein, keine Lichtkugel
+    if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
   const glows = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.3, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(glows);
   const pool = []; for (let i = 0; i < (Q >= 1 ? 5 : 3); i++) { const pl = new THREE.PointLight(0xffa850, 0, 13, 1.5); group.add(pl); pool.push(pl); }

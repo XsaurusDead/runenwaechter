@@ -342,7 +342,7 @@ export function makeLayout4(seed = 9101) {
     } else if (k === 'baustelle') {
       // Verlassene Baustelle: Stufenpyramide mit Feuerbecken, behauene Blöcke, Geröll und Sand
       at('SG_Stufenpyramide', 0, -1, 0, 1); { const q = 7.2; for (const [a, b, c2, d] of [[-q, -q, q, -q], [-q, q, q, q], [-q, -q, -q, q], [q, -q, q, q]]) col.addSeg(...W2(a, b - 1), ...W2(c2, d - 1), 0.4, 'wand'); }
-      light(...(() => { const [x, z] = W2(0, -1); return [x, 11, z]; })(), 'fire', 1.2);
+      light(...(() => { const [x, z] = W2(0, -1); return [x, 10.25, z]; })(), 'fire', 1.2);
       at('SG_Steinbloecke', -9.8, 5.6, 0.6, 1, 0, { seg: [1.9, 0.9] }); at('SG_Steinbloecke', 9.8, 5.2, -0.9, 1, 0, { seg: [1.9, 0.9] });
       at('SG_Geroell', 4.4, 8.4, 0, 1, 1.2); at('SG_Sandhaufen', -4.8, 8.6, 0, 1, 1.0);
       chest('c_baustelle', ...W2(0, 8.2), o.rot);

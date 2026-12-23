@@ -1,5 +1,6 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
+import { feuer, feuerDa, feuerMesh } from './feuer.js';
 import { baueZelt } from './himmel.js';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
@@ -327,7 +328,8 @@ export function buildWorld1(source, scene, Q = 1) {
   if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); feuer.traverse(o => { if (o.isMesh && o.userData.mov) nurNah(o, 60); }); }
   else { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
   // Flammen über der Glut: die Kerzenflammen des Kits in groß (sie flackern im Vertex-Shader), außen orange, innen gelb
-  if (hatMH('Lagerfeuer')) { const F = (lib.MH_Candles_1?.parts || []).filter(p => p.mov && /Flamme/.test(p.mat.name)), [aussen, innen] = FEUER ||= [['Feuer_aussen', 0xff5a10], ['Feuer_innen', 0xffa030]].map(([name, color]) => moveMaterial(new THREE.MeshBasicMaterial({ name, color, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }))), y0 = H(L.fire.x, L.fire.z) + 0.1;
+  if (feuerDa()) { const m = feuerMesh(feuer({ x: 0, y: 0.10, z: 0, bx: 1.25, h: 2.05, funken: 14 })); m.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(m); nurNah(m, 90); }
+  else if (hatMH('Lagerfeuer')) { const F = (lib.MH_Candles_1?.parts || []).filter(p => p.mov && /Flamme/.test(p.mat.name)), [aussen, innen] = FEUER ||= [['Feuer_aussen', 0xff5a10], ['Feuer_innen', 0xffa030]].map(([name, color]) => moveMaterial(new THREE.MeshBasicMaterial({ name, color, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }))), y0 = H(L.fire.x, L.fire.z) + 0.1;
     [[0, 0, 6.6, 8.6, aussen], [0.2, 0.1, 4.6, 6.0, aussen], [-0.2, 0.12, 5.0, 6.8, aussen], [0.02, -0.2, 4.6, 5.6, aussen], [0, 0.02, 3.8, 5.4, innen], [0.12, 0.1, 2.6, 3.4, innen], [-0.12, 0.08, 2.8, 3.8, innen]].forEach(([x, z, k, h, mat], i) => { const p = F[i % F.length]; if (!p) return; const v = p.mov.piv, m = new THREE.Mesh(p.geo, mat);
       m.scale.set(k, h, k); m.position.set(L.fire.x + x - v.x * k, y0 - (v.y - 0.03) * h, L.fire.z + z - v.z * k); group.add(m); }); }
   // Rauchsäule über dem Lager: weithin sichtbarer Wegweiser zum Waldriesen

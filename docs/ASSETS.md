@@ -220,11 +220,18 @@ Weltkarte auf dem Globus, Bosse, Magier, Zauberstäbe, Trophäen, Gemälde und W
 | `mondschloss.glb` | PC-Fassung (97 Bausteine), unverändert übernommen |
 | `mondschloss_mobil.glb` | leichte Fassung für Quest und niedrigere Grafikstufen, unverändert übernommen |
 | `mondschloss_extra.glb` | Himmelsglobus der Sternwarte, aus dem Einzelmodell verkleinert |
-| `mondschloss_mobil_plus.glb` | zwölf Bausteine der leichten Fassung in besserer Qualität, neu aus der PC-Fassung (Fassreifen, Bücher, Rahmenecken, Münzen, Kopf des Händlers …) |
+| `mondschloss_mobil_plus.glb` | 25 Bausteine der leichten Fassung in besserer Qualität, neu aus der PC-Fassung (Kamin, Laterne, Pflanzen, Kessel, Banner, Käfig, Fassreifen, Bücher, Rahmen, Münzen, Kopf des Händlers …) |
 | `mondschloss_fern.bin`, `mondschloss_mobil_fern.bin` | Fernstufen: zwei kürzere Dreieckslisten je Teil |
 
 Die letzten vier entstehen mit `kit_schonend.mjs` und `fernstufen.mjs` (Aufrufe stehen in den Dateien). Der fertige Gemälderahmen des
 Pakets ist im Spiel aus Leiste und Ecke zusammengesetzt, damit er zu jedem Bild passt. Fehlt das Kit, baut das Spiel das alte Schloss.
+
+## Feuer (alle Ebenen und das Schloss)
+
+`v2/assets/feuer/flammen.jpg` (PC) und `flammen_mobil.jpg` (Quest) sind Bildfolgen aus einer eigenen Strömungssimulation: Fackel, Lagerfeuer und
+Feuerwand, je 64 Bilder als nahtlose Schleife, eine Sorte je Farbkanal. `v2/js/feuer.js` ersetzt nach dem Laden der Kits alle
+Flammen aus festen Kegeln (Material `*_Flamme`) durch diese Feuer, an derselben Stelle und in derselben Größe. Fehlt eine Datei, bleiben die alten
+Flammen. Erstellt für dieses Spiel; Simulation und Packer liegen im Paket (`23-feuer/Quelle`).
 
 ## Morgenhain (Ebene 1)
 

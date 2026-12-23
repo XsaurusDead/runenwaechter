@@ -80,7 +80,7 @@ const ATLAS = `#ifdef USE_MAP
   #endif`;
 const fertig = new WeakSet();
 export function stoff(m, art = null) {
-  if (fertig.has(m)) return m; fertig.add(m); const n = m.name, vor = m.onBeforeCompile, schluessel = m.customProgramCacheKey;
+  if (fertig.has(m) || m.userData.feuer) return m; fertig.add(m); const n = m.name, vor = m.onBeforeCompile, schluessel = m.customProgramCacheKey;
   art ||= /Lava/.test(n) ? 'lava' : /Gluehen|Flamme|Glut|Aqua|Lila|Gruen/.test(n) ? 'glut' : /Obsidian/.test(n) ? 'glas' : /Glanz/.test(n) ? 'metall' : 'fels';
   m.onBeforeCompile = (sh, r) => {
     if (vor && vor !== THREE.Material.prototype.onBeforeCompile) vor.call(m, sh, r);
