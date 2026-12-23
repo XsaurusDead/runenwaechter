@@ -6,9 +6,12 @@ import * as THREE from 'three';
 import { registerFx } from './view.js';
 import { sfx } from './audio.js';
 import { PLAT_R } from './layout5.js';
+import { Kampf } from './bosskampf.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 export const PHX = 'Azgoroth, der Phönixdrache';
+// Baukasten der übrigen Bosse (Keile, Bahnen, Sicheln, Wellen; gezeichnet in bosswerk.js) für beide Formen des Drachen
+export const werk = (sim, e) => (e.werk ||= new Kampf(sim, e, { thema: 'glut', mitte: () => ({ x: 0, z: 0, r: PLAT_R - 2 }), frei: (s, x, z) => Math.hypot(x, z) < PLAT_R - 1.5 }));
 const REBIRTH = 5.4, SKY = 5.5;   // Dauer der Wiedergeburt (s), Flughöhe des Phönix (m)
 
 // Steht eine Basaltsäule im Weg, führt der Weg seitlich an ihr vorbei
@@ -129,7 +132,7 @@ export function rebirth(sim, e) {
 // ================================================================ Phönixdrache (zweite Form)
 // atk = Nummer der Animation: 0 Krallen · 1 Sturzflug · 2 Feuerspucke/Salve · 3 Ruf · 4 Flammenbahn · 5 Feuerkranz · 6 Sonnennova ·
 // 7 Glutsaat · 8 Sturmlauf · 9 Flügelsturm · 10 Schwanzfeger · 11 Feueratem (Boden) · 12 Stampfer · 13 Landung · 14 Abheben · 15 benommen ·
-// 16 Federhagel · 17 Feuerrad. Modelle, Bewegungen und Effekte dazu: azgoroth.js
+// 16 Federhagel · 17 Feuerrad · 18 Geisterschwarm · 19 Sonnenfinsternis · 20 Flammensicheln. Modelle, Bewegungen und Effekte dazu: azgoroth.js
 // Stufen bei 62 % und 30 % Leben: schneller, dichter, zuletzt mit Meteoren.
 export const arena = (x, z, R = PLAT_R - 2) => { const d = Math.hypot(x, z); return d > R ? [x * R / d, z * R / d] : [x, z]; };
 const lerpT = (cur, want, k) => cur + (want - cur) * Math.min(1, k);
@@ -160,8 +163,8 @@ function takeOff(sim, e) {
   sim.setWind(e, 0.85, () => { hitCircle(sim, e.x, e.z, 5, e.def.dmg * 0.6, 'Flügelschlag'); thud(sim, e, 5);
     flyTo(sim, e, e.x, e.z, SKY, 0.9, () => { e.lockFace = false; e.mode = 'luft'; e.modeT = 15 + sim.rng() * 7; e.style = null; }); });
 }
-// Benommen (gegen eine Säule gerannt): offen für Schaden
-function stagger(sim, e, t) { e.atk = 15; e.markT = Math.max(e.markT, t); e.gcd = 0.6; sim.io.emit({ t: 'ann', l: [{ t: 'Der Phönix ist benommen – jetzt!', c: '#ffe04a' }], d: 1.8 }); sim.setActive(e, t, () => {}, () => { e.lockFace = false; }); }
+// Benommen (gegen eine Säule gerannt oder Panzer zerschlagen, beide Formen): offen für Schaden
+export function stagger(sim, e, t) { e.atk = 15; e.markT = Math.max(e.markT, t); e.gcd = 0.6; sim.io.emit({ t: 'ann', l: [{ t: `Der ${e.key === 'phoenix' ? 'Phönix' : 'Drache'} ist benommen – jetzt!`, c: '#ffe04a' }], d: 1.8 }); sim.setActive(e, t, () => {}, () => { e.lockFace = false; }); }
 
 // Krallenfolge (beide Formen): n Hiebe, er setzt jedes Mal nach; der letzte ist ein Schlag auf den Boden
 export function combo(sim, e, atk, n) {
@@ -280,6 +283,27 @@ const AIR = {
     e.atk = 7; e.tm.rad = (13 - st) * f; e.gcd = 0.8; const [x, z] = arena(T.head.x, T.head.z, PLAT_R - 4), R = 5.6; emitRing(sim, x, z, R, 1.4);
     flyTo(sim, e, x, z, 1.6, 0.8, () => { e.atk = 17; sim.setWind(e, 0.6, () => { let acc = 0; sim.setActive(e, 0.9, (dt2) => { e.x = x; e.z = z; acc -= dt2; if (acc > 0) return; acc = 0.42; hitCircle(sim, x, z, R, e.def.dmg * 0.55, 'Feuerrad'); }, () => {}); }); });
   },
+  // Geisterschwarm: Feuergeister lösen sich aus ihm und rasen nacheinander über ihre Bahnen; ab der zweiten Stufe kehren sie um
+  geister(sim, e, T, st, f) {
+    e.atk = 18; e.tm.geister = (14 - st * 2) * f; e.gcd = 1.0; const K = werk(sim, e), n = 3 + (st > 1 ? 1 : 0), D = 1.05, TAKT = 0.62, V = 17, R = PLAT_R - 1.5;
+    const flug = (x, z, tx, tz, von, d, weiter) => { const g = Math.atan2(tx - x, tz - z), sx = Math.sin(g), sz = Math.cos(g), b = x * sx + z * sz, l = Math.max(9, -b + Math.sqrt(Math.max(0, b * b - x * x - z * z + R * R))); K.zug(x, z, g, l, { v: V, b: 1.45, d, k: 0.7, src: 'Feuergeist', von, zurueck: weiter }); if (weiter) K.spaeter(d + l / V + 0.45, () => weiter(x + sx * l, z + sz * l)); };
+    K.hinweis('geister', 'Feuergeister! Weich seitlich von ihren Bahnen.');
+    sim.setWind(e, 0.9, () => { const a0 = sim.rng() * 6.283;
+      for (let i = 0; i < n; i++) K.spaeter(i * TAKT, () => { const ps = K.spieler(), p = ps[i % Math.max(1, ps.length)]; if (!p) return; const a = a0 + i * 2.3, [tx, tz] = K.voraus(p, 0.5), [x, z] = arena(tx - Math.sin(a) * 14, tz - Math.cos(a) * 14);
+        flug(x, z, tx, tz, [e.x, e.y + 2.4, e.z], D, st >= 1 ? (ex, ez) => { const q = K.spieler().includes(p) ? p : K.spieler()[0]; if (q) flug(ex, ez, q.head.x, q.head.z, [ex, sim.H(ex, ez) + 5, ez], 0.85); } : null); });
+      const h0 = e.fly; let t = 0; sim.setActive(e, (n - 1) * TAKT + 0.6, (dt2) => { t += dt2; e.fly = h0 + Math.sin(t * 4) * 0.25; const q = e.target; if (q) sim.face(e, q.head.x, q.head.z, dt2, 3); }, () => {});
+    });
+  },
+  // Sonnenfinsternis: über der Mitte wächst eine schwarze Sonne; nur im Schatten der Basaltsäulen übersteht man den Ausbruch
+  finster(sim, e, T, st, f) {
+    e.atk = 19; e.tm.finster = (30 - st * 4) * f; e.gcd = 1.5; const K = werk(sim, e), D = 3.45;
+    sim.io.emit({ t: 'ann', l: ['Sonnenfinsternis!', { t: 'Versteckt euch hinter den Basaltsäulen', c: '#ffd070' }], d: 3 });
+    flyTo(sim, e, 0, 0, 4.4, 0.9, () => { e.lockFace = true; K.fx('finster', { x: 0, z: 0, d: r2(D), r: PLAT_R - 0.5 });
+      sim.setWind(e, D, () => { e.lockFace = false;
+        for (const p of sim.alive()) { if (Math.hypot(p.head.x, p.head.z) > PLAT_R + 1 || behind(sim, e, p)) continue; sim.hurtPlayer(p, e.def.dmg * 1.7, 'Sonnenfinsternis'); }
+        if (st >= 1) for (const p of sim.alive()) eruption(sim, p.head.x, p.head.z, 1.15, e.def.dmg * 0.7, 2.2);   // danach glüht der Boden auch im Schatten: weiterlaufen
+      }); });
+  },
   // Feuertornados: wandernde Feuersäulen
   tornado(sim, e, T, st, f) { e.atk = 3; e.tm.tornado = (17 - st * 2) * f; e.gcd = 1.0; roar(sim, e); sim.setWind(e, 1.0, () => tornados(sim, T, 2 + st, e.def.dmg * 0.45)); },
   // Glutbrut: ruft Kobolde und Hunde aus der Lava
@@ -316,6 +340,14 @@ const GROUND = {
     const go = (i) => { emitRing(sim, e.x, e.z, 3, 0.75); sim.setWind(e, i ? 0.8 : 0.75, () => { hitCircle(sim, e.x, e.z, 3, e.def.dmg * 0.7, PHX); thud(sim, e, 4); wave(sim, e.x, e.z, e.def.dmg * 0.7); if (i + 1 < n) sim.setActive(e, 0.15, () => {}, () => go(i + 1)); }); };
     go(0);
   },
+  // Flammensicheln: zwei Schwingenhiebe mit Fächern aus Feuersicheln, dann beide Schwingen über Kreuz – springen oder in die Lücke
+  sicheln(sim, e, T, st, f) {
+    e.atk = 20; e.tm.sicheln = (9.5 - st) * f; e.gcd = 0.9; const K = werk(sim, e), ziel = () => (e.target?.alive ? e.target : T).head;
+    const wurf = (L, b, v) => { const einmal = new Map(), q = ziel(), g = Math.atan2(q.x - e.x, q.z - e.z); for (const [off, seit] of L) { const x = e.x + Math.sin(g) * 2.6 + Math.cos(g) * seit, z = e.z + Math.cos(g) * 2.6 - Math.sin(g) * seit; K.sichel(x, z, (seit ? Math.atan2(q.x - x, q.z - z) : g) + off, 21, { v, b, k: 0.65, src: 'Flammensichel', einmal }); } };
+    K.hinweis('sichel', 'Flammensicheln! Spring darüber oder weich in die Lücke.');
+    sim.setWind(e, 0.65, () => { const A = st > 0 ? [-0.56, -0.19, 0.19, 0.56] : [-0.36, 0, 0.36], B = st > 0 ? [-0.38, 0, 0.38] : [-0.18, 0.18]; wurf(A.map(o => [o, 0]), 1.6, 12.5); K.spaeter(0.6, () => wurf(B.map(o => [o, 0]), 1.6, 12.5)); K.spaeter(1.3, () => { thud(sim, e, 3); wurf([[0, -4.2], [0, 4.2], ...(st > 1 ? [[0, 0.01]] : [])], 2.3, 14.5); });
+      sim.setActive(e, 1.4, (dt2) => { const q = ziel(); sim.face(e, q.x, q.z, dt2, 4); }, () => {}); });
+  },
 };
 
 // Dicht am Spieler: umkreist ihn lauernd statt stehen zu bleiben
@@ -336,7 +368,7 @@ function airMove(sim, e, T, dt, stage) {
 
 export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const frac = e.hp / e.maxHp, stage = frac < 0.3 ? 2 : frac < 0.62 ? 1 : 0;
-  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, call: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5 };
+  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, call: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5, geister: 5, finster: 13, sicheln: 3.5 };
   if (!e.mode) { e.mode = 'luft'; e.modeT = 17; }
   for (const k in e.tm) e.tm[k] -= dt;
   e.modeT -= Math.min(6, sim.time - (e.seen ?? sim.time)); e.seen = sim.time;   // Luft/Boden wechselt nach echter Zeit, auch während der Angriffe
@@ -349,6 +381,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   // ab 30 %: Meteore neben allem anderen
   if (stage >= 2 && e.tm.met <= 0) { e.tm.met = 9; meteors(sim, T, 3 + sim.alive().length, e.def.dmg * 0.9, 1.2, 0.4); }
   const f = 1 - stage * 0.16, crowd = sim.alive().filter(p => Math.hypot(p.head.x - e.x, p.head.z - e.z) < 6.2).length;
+  if (e.nur) { if (e.mode !== 'boden') airMove(sim, e, T, dt, stage); if (e.gcd <= 0) { const n = e.nur; sim.bwLog?.(n); (AIR[n] || GROUND[n])(sim, e, T, stage, f); } return; }   // nur für Prüfungen
   if (e.mode === 'boden') {
     // Bodenkampf: jagt den Spieler, bis es ihn wieder in die Luft zieht (oder der Spieler die Plattform verlässt)
     e.fly = 0; sim.face(e, T.head.x, T.head.z, dt, 5);
@@ -361,6 +394,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
     if (d > 3 && d < 13 && e.tm.breath <= 0) p.push('breath');
     if (d > 5 && e.tm.wing <= 0) p.push('wing');
     if (e.tm.stomp <= 0) p.push('stomp');
+    if (d > 4 && e.tm.sicheln <= 0) p.push('sicheln', 'sicheln');
     if (p.length) { GROUND[pick(sim, e, p)](sim, e, T, stage, f); return; }
     if (d > 4.4) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp * (d > 8 ? 1 : 0.75), dt, d > 8 ? 1 : 0); }
     else circle(sim, e, ux, uz, sp * 0.45, dt);
@@ -371,13 +405,14 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const p = [];
   if (e.tm.sturz <= 0 && e.modeT < 6) p.push('sturz', ...(e.modeT <= 0 ? ['sturz', 'sturz'] : []));
   if (e.tm.dive <= 0 && d > 3) p.push('dive', 'dive');
-  for (const k of ['salve', 'lane', 'ring', 'nova', 'sow', 'feder', ...(stage >= 1 ? ['tornado'] : []), ...(d < 14 ? ['rad'] : [])]) if (e.tm[k] <= 0) p.push(k);
+  for (const k of ['salve', 'lane', 'ring', 'nova', 'sow', 'feder', 'geister', 'geister', 'finster', ...(stage >= 1 ? ['tornado'] : []), ...(d < 14 ? ['rad'] : [])]) if (e.tm[k] <= 0) p.push(k);
   if (e.tm.call <= 0 && stage >= 1 && sim.enemies.filter(o => o.st !== 5 && o.camp === 'boss' && o !== e).length < 3) p.push('call');
   if (!p.length && e.tm.spit <= 0) p.push('spit');
   if (p.length) AIR[pick(sim, e, p)](sim, e, T, stage, f);
 }
 // Zufällige Wahl, aber nicht zweimal hintereinander dasselbe (außer es gibt nichts anderes); gezählt für Tests
-export function pick(sim, e, list) { const l = list.filter(k => k !== e.last), k = (l.length ? l : list)[Math.floor(sim.rng() * (l.length || list.length))]; e.last = k; (e.done ||= {})[k] = (e.done[k] || 0) + 1; return k; }
+// Auswahl: nie zweimal derselbe hintereinander, noch nicht gezeigte Angriffe kommen bevorzugt
+export function pick(sim, e, list) { let l = list.filter(k => k !== e.last); if (!l.length) l = list; const neu = l.filter(k => !e.done?.[k]); if (neu.length && sim.rng() < 0.55) l = neu; const k = l[Math.floor(sim.rng() * l.length)]; e.last = k; (e.done ||= {})[k] = (e.done[k] || 0) + 1; return k; }
 
 export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.9, body: 3.2, hc: 2.7, spots: [[3.3, 4.2, 1.2]], dmg: 30, ai: phoenixAI, aggro: 60, boss: true, fly: SKY };
 

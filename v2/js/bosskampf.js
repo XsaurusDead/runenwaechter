@@ -73,8 +73,8 @@ export class Kampf {
     for (let i = 0; i < n; i++) this.spaeter(d + i * l / n / v, () => { const a = i * l / n, b = a + l / n + 0.3; this.treffe((px, pz) => { const q = (px - x) * sx + (pz - z) * sz, s = (px - x) * sz - (pz - z) * sx; return q > a && q < b && Math.abs(s) < w / 2 + 0.15; }, k, { ...o, einmal, ab: 1.2 }); });
   }
   // Flammensichel: rast flach über den Boden (2·b breit), wer springt oder zur Seite geht, bleibt verschont
-  sichel(x, z, g, l, { v = 12, b = 1.5, k = 0.8, h = 0.35, src } = {}) {
-    const sx = Math.sin(g), sz = Math.cos(g), einmal = new Map(); this.fx('sichel', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), b: r2(b), v });
+  sichel(x, z, g, l, { v = 12, b = 1.5, k = 0.8, h = 0.35, src, einmal = new Map() } = {}) {
+    const sx = Math.sin(g), sz = Math.cos(g); this.fx('sichel', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), b: r2(b), v });
     this.laufe(l / v, (dt, t) => this.treffe((px, pz, p) => { const q = (px - x) * sx + (pz - z) * sz, s = (px - x) * sz - (pz - z) * sx; return Math.abs(q - v * t) < 0.55 && Math.abs(s) < b && (p.jy || 0) < h; }, k, { src, einmal, ab: 2 }));
   }
   // Bodenwelle: läuft als Ring nach außen, wer springt (oder in einer Lücke steht), bleibt verschont
@@ -106,9 +106,9 @@ export class Kampf {
     this.hinweis('wand', 'Eine Wand rollt heran! Lauf durch die Lücke.');
     this.laufe(R * 2 / v, (dt, t) => this.treffe((px, pz) => { const q = (px - x) * sx + (pz - z) * sz, s = (px - x) * sz - (pz - z) * sx; return Math.abs(q - v * t) < 0.6 && Math.abs(s) < R && !luecken.some(l => Math.abs(s - l) < lw); }, k, { src, slow, einmal, ab: 1.5 }), d);
   }
-  // Etwas rast auf einer Bahn durch die Arena (Geisterlore, Rollstein): ab (x, z) in Richtung g, l lang, 2·b breit
-  zug(x, z, g, l, { v = 12, b = 1.1, d = 1.1, k = 1, src, art = 'lore' } = {}) {
-    const sx = Math.sin(g), sz = Math.cos(g), einmal = new Map(); this.fx('bahn', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), b: r2(b * 2), d: r2(d) }); this.fx('zug', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), v, d: r2(d), w: art });
+  // Etwas rast auf einer Bahn durch die Arena (Geisterlore; mit von = [x, y, z] ein Feuergeist, der sich dort löst): ab (x, z) in Richtung g, l lang, 2·b breit
+  zug(x, z, g, l, { v = 12, b = 1.1, d = 1.1, k = 1, src, art = 'lore', von = null, zurueck = null } = {}) {
+    const sx = Math.sin(g), sz = Math.cos(g), einmal = new Map(); this.fx('bahn', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), b: r2(b * 2), d: r2(d) }); this.fx(von ? 'geist' : 'zug', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), v, d: r2(d), w: art, ...(von && { von: von.map(r2), u: zurueck ? 1 : 0 }) });
     this.laufe(l / v, (dt, t) => this.treffe((px, pz) => { const q = (px - x) * sx + (pz - z) * sz, s = (px - x) * sz - (pz - z) * sx; return Math.abs(q - v * t) < 1.3 && Math.abs(s) < b; }, k, { src, einmal, ab: 2 }), d);
   }
   // Bleibende Zone am Boden (Sporen, Glut, Frost)

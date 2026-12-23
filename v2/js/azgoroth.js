@@ -105,15 +105,17 @@ function fluss(view, v) {
 // Zugaben mit fertiger Bewegung und fertigem Effekt, noch ohne Spiellogik: 7 Biss, 8 Krallenfolge, 9 Flügelsturm, 10 Sturmlauf, 11 Feuerwalze
 // Ausholzeiten in Sekunden, bei denen Bewegung und Treffer zusammenfallen (Abspielrate 1,2):
 export const AZGOR_ZEITEN = {
-  azgor: { 0: 0.65, 1: 0.75, 2: 0.8, 3: 1.0, 4: 1.05, 5: 0.95, 6: 0.7, 7: 0.45, 8: 0.7, 9: 0.8, 10: 1.0, 11: 0.9 },
+  azgor: { 0: 0.65, 1: 0.75, 2: 0.8, 3: 1.0, 4: 1.05, 5: 0.95, 6: 0.7, 7: 0.45, 8: 0.7, 9: 0.8, 10: 1.0, 11: 0.9, 12: 1.15, 13: 0.8, 14: 0.9 },
+  // 12: weitere Schläge im Abstand von 1,0 s · 14: danach 3,6 s in der Schale, sie platzt mit 16 oder bricht vorher (15 benommen)
   // 8: im Takt von claw() (0,7 s, dann je 0,2 s nachsetzen + 0,45 s) · 9: zweiter Schlag 0,55 s später · 10: danach aktiv wie charge()
   // 11: danach 1,35 s aktiv, der Kopf schwenkt selbst von rechts nach links (±0,85 rad), e.rot bleibt stehen
-  phoenix: { 0: 0.7, 1: 1.15, 2: 0.55, 3: 1.0, 4: 1.25, 5: 0.7, 6: 2.5, 8: 1.0, 9: 0.7, 10: 0.85, 11: 1.1, 12: 0.75, 13: 0.75, 14: 0.85, 16: 0.7, 17: 0.6 },
+  phoenix: { 0: 0.7, 1: 1.15, 2: 0.55, 3: 1.0, 4: 1.25, 5: 0.7, 6: 2.5, 8: 1.0, 9: 0.7, 10: 0.85, 11: 1.1, 12: 0.75, 13: 0.75, 14: 0.85, 16: 0.7, 17: 0.6, 18: 0.9, 19: 3.45, 20: 0.65 },
+  // 18: Geister lösen sich im Abstand von 0,62 s · 19: vorher 0,9 s Anflug · 20: zweiter Hieb 0,6 s, beide Schwingen 1,3 s danach
   // Zugaben: 16 Federhagel (zweiter Schlag 0,6 s später, Projektil phfeder), 17 Feuerrad (danach 0,9 s aktiv)
 };
 // Nachlauf in Sekunden: so lange bleibt die Bewegung nach dem Treffer noch zu sehen. view.js würde sonst sofort auf Idle wechseln.
 const wechsel = (v, a) => { if (v.azAtk != null && v.azAtk !== a && v.look.attacks[a]) spiele(v, v.look.attacks[a]); };
-const nachlaufA = (v) => (v.atk === 2 && v.hp < 66 ? 0.85 : [0.5, 0.6, 0.4, 0.6, 0.4, 0.6, 0.6, 0.5, 0.45, 1.0, 0.2, 0.5][v.atk] ?? 0.3);
+const nachlaufA = (v) => (v.atk === 2 && v.hp < 66 ? 0.85 : [0.5, 0.6, 0.4, 0.6, 0.4, 0.6, 0.6, 0.5, 0.45, 1.0, 0.2, 0.5, 0.35, 1.0, 0, 0.5, 0.4][v.atk] ?? 0.3);
 
 const hieb = (view, v, sx = 1) => (sfx('fizzle'), 0) || once(view, 'drachenhieb', 'area', { at: at(v, 0, 0.6), yaw: yaw(v) + Math.PI, scale: [4.5 * sx, 4.5, 4.5] });
 const treffer = (view, v, d, y, s = 1.2) => once(view, 'drachenhieb', 'impact', { at: at(v, d, y), scale: s });
@@ -126,7 +128,7 @@ const stampfen = (view, v, r = 3) => { once(view, 'drachensturz', 'cast', { at: 
 
 export const AZGOR_LOOK = {
   s: 1, idle: 'Idle', walk: 'Walk', run: 'Move', attack: 'Attack', hit: 'Hit', hitPause: 3, fall: [0, 0.35], death: 'Rebirth', bar: 0, bossBar: 6.4,
-  attacks: ['Attack', 'Leap', 'Volley', 'Roar', 'Breath', 'TailSwipe', 'Stomp', 'Bite', 'Combo', 'WingGust', 'ChargeWind', 'BreathSweep'],
+  attacks: ['Attack', 'Leap', 'Volley', 'Roar', 'Breath', 'TailSwipe', 'Stomp', 'Bite', 'Combo', 'WingGust', 'ChargeWind', 'BreathSweep', 'Cleave', 'SpearCast', 'Shell', 'Stagger', 'ShellBurst'],
   tick(view, v, dt) { todAnpassen(view); fluss(view, v); warteschlange(v, dt); },
   fx: {
     wind(view, v) {
@@ -135,6 +137,7 @@ export const AZGOR_LOOK = {
       else if (a === 3) v.azFx = [once(view, 'drachengebruell', 'cast', { at: azgorMaul(v), follow: folgen(v, 0.75, (w) => ahead(w, 0.15)), dir: ahead(v, 0.15), scale: 1.5 })];
       else if (a === 4 || a === 11) v.azFx = [once(view, 'hoellenatem', 'cast', { at: azgorMaul(v, 0.55), follow: folgen(v, 0.55), scale: 1.4 })];
       else if (a === 5) feger(view, v, 0.66, 6.6);
+      else if (a === 14) v.azFx = [once(view, 'drachengebruell', 'cast', { at: azgorMaul(v), follow: folgen(v, 0.75, (w) => ahead(w, 0.3)), dir: ahead(v, 0.3), scale: 1.5 })];
     },
     active(view, v) {
       const a = v.atk; wechsel(v, a); v.azAtk = a;
@@ -142,6 +145,7 @@ export const AZGOR_LOOK = {
       else if (a === 4 || a === 11) { stoppen(v); v.azFx = [speien(view, v, a === 4 ? geradeaus : blick, a === 4 ? [11, 9, 8.4] : [7, 7, 9])]; }
       else if (a === 8) hieb(view, v, v.azHiebe++ % 2 ? -1 : 1);
       else if (a === 10) { spiele(v, 'Charge', 2.2, false); stoppen(v); v.azFx = [bugwelle(view, v)]; }
+      else if (a === 12) { stoppen(v); const w = (r) => () => v.atk === 12 && v.st === 3 && stampfen(view, v, r); w(3)(); spaeter(v, 1.0, w(3)); spaeter(v, 2.0, w(4)); }
     },
     end(view, v, prev) {
       stoppen(v); v.azAtk = null; v.holdT = nachlaufA(v); const a = v.atk;
@@ -162,14 +166,14 @@ export const AZGOR_LOOK = {
 // atk wie in feuerkampf.js: 0 Krallen, 1 Sturzflug, 2 Feuerspucke/Salve, 3 Ruf, 4 Flammenbahn, 5 Feuerkranz, 6 Sonnennova, 7 Glutsaat,
 // 8 Sturmlauf, 9 Flügelsturm, 10 Schwanzfeger, 11 Feueratem am Boden, 12 Stampfer, 13 Himmelssturz/Landung, 14 Abheben, 15 benommen
 const stufe = (v) => (v.hp < 30 ? 2 : v.hp < 62 ? 1 : 0);
-const nachlaufP = (v) => [0.45, 0.6, 0.45 + 0.45 * stufe(v), 0.7, 0.4, 0.4, 0.9, 0.1, 0.15, 0.4, 0.6, 0.4, 0.5, 0.6, 0.05, 0.5, 1.0, 0.35][v.atk] ?? 0.3;
+const nachlaufP = (v) => [0.45, 0.6, 0.45 + 0.45 * stufe(v), 0.7, 0.4, 0.4, 0.9, 0.1, 0.15, 0.4, 0.6, 0.4, 0.5, 0.6, 0.05, 0.5, 1.0, 0.35, 0.9, 0.9, 0.9][v.atk] ?? 0.3;
 const nachUnten = (w) => ahead(w, -2.6);
-const ANFLUG = new Set([4, 5, 6, 13]);   // diese Muster fliegen erst an (setActive), holen dann aus
+const ANFLUG = new Set([4, 5, 6, 13, 19]);   // diese Muster fliegen erst an (setActive), holen dann aus
 let inDerLuft = true;
 
 export const PHOENIX_LOOK = {
   s: 1.15, idle: 'Idle', walk: 'Walk', run: 'Move', air: { idle: 'Fly', walk: 'Fly', run: 'Glide' }, attack: 'Combo', get hit() { return inDerLuft ? 'FlyHit' : 'Hit'; }, hitPause: 3, fall: [0.85, 0.85], death: 'DeathFinal', spawn: 'Rise', bar: 0, bossBar: 8.6,
-  attacks: ['Combo', 'Dive', 'FlyVolley', 'FlyRoar', 'FlyBreath', 'FireRing', 'Nova', 'Sow', 'ChargeWind', 'WingStorm', 'TailSwipe', 'Breath', 'Quake', 'SkyFall', 'TakeOff', 'Stagger', 'FeatherStorm', 'Spin'],
+  attacks: ['Combo', 'Dive', 'FlyVolley', 'FlyRoar', 'FlyBreath', 'FireRing', 'Nova', 'Sow', 'ChargeWind', 'WingStorm', 'TailSwipe', 'Breath', 'Quake', 'SkyFall', 'TakeOff', 'Stagger', 'FeatherStorm', 'Spin', 'SpiritCall', 'Eclipse', 'WingBlades'],
   tick(view, v, dt) {
     todAnpassen(view); inDerLuft = !!v.air; fluss(view, v); warteschlange(v, dt);
     if (!v.azAura || !view.runeFX.live.has(v.azAura)) v.azAura = loop(view, 'phoenixaura', 'area', { at: ort(v, 'Spine'), follow: amRumpf(v), scale: 2.7 * groesse(v) });
@@ -181,7 +185,7 @@ export const PHOENIX_LOOK = {
   fx: {
     wind(view, v) {
       const a = v.atk; wechsel(v, a); if (v.azAtk !== a) v.azHiebe = 0; v.azAtk = a; v.azHolt = true; if (a === 12 && v.azHiebe) return; stoppen(v);
-      if (a === 1 || a === 13 || a === 14 || a === 16) v.azFx = [once(view, 'glutfeder', 'cast', { at: ort(v, 'Spine', -1.2, 0.6), dir: ahead(v), follow: amRumpf(v, 0.6, -1.2, ahead), scale: 4.2 })];
+      if (a === 1 || a === 13 || a === 14 || a === 16 || a === 18) v.azFx = [once(view, 'glutfeder', 'cast', { at: ort(v, 'Spine', -1.2, 0.6), dir: ahead(v), follow: amRumpf(v, 0.6, -1.2, ahead), scale: 4.2 })];
       else if (a === 2) v.azFx = [once(view, 'hoellenglut', 'cast', { at: azgorMaul(v, 0.45), follow: folgen(v, 0.45), scale: 1.3 })];
       else if (a === 3) v.azFx = [once(view, 'drachengebruell', 'cast', { at: azgorMaul(v), follow: folgen(v, 0.75, (w) => ahead(w)), dir: ahead(v), scale: 1.8 })];
       else if (a === 4 || a === 11) v.azFx = [once(view, 'hoellenatem', 'cast', { at: azgorMaul(v, 0.55), follow: folgen(v, 0.55), scale: 1.7 })];
@@ -189,7 +193,7 @@ export const PHOENIX_LOOK = {
       else if (a === 10) feger(view, v, 0.56, 6.6);
     },
     active(view, v) {
-      const a = v.atk; wechsel(v, a); v.azAtk = a; if (ANFLUG.has(a) && !v.azHolt) return;   // nur der Anflug
+      const a = v.atk; wechsel(v, a); v.azAtk = a; if (ANFLUG.has(a) && !v.azHolt) { if (a === 19) spiele(v, 'Glide', 1.2, false); return; }   // nur der Anflug
       stoppen(v);
       if (a === 0) hieb(view, v, v.azHiebe++ % 2 ? -1 : 1);
       else if (a === 1 || a === 13) v.azFx = [loop(view, 'sturzfeuer', 'flight', { at: ort(v, 'Chest', 0.6), dir: ahead(v, a === 13 ? -3 : -0.15), follow: (f) => { f.root.position.fromArray(ort(v, 'Chest', a === 13 ? 0 : 0.6, a === 13 ? -0.8 : 0)); f.aim?.(ahead(v, a === 13 ? -3 : -0.15)); }, scale: 2.7, life: 3 })];
@@ -200,6 +204,8 @@ export const PHOENIX_LOOK = {
       else if (a === 11) v.azFx = [speien(view, v, geradeaus, [9, 8, 9])];
       else if (a === 12) { stampfen(view, v); v.azHiebe++; }
       else if (a === 14) { once(view, 'sturzfeuer', 'impact', { at: amBoden(view, v), scale: 5 }); once(view, 'drachensturz', 'cast', { at: amBoden(view, v), scale: 4 }); }
+      else if (a === 18) { v.azFx = [once(view, 'drachengebruell', 'cast', { at: azgorMaul(v), follow: folgen(v, 0.75, (w) => ahead(w, 0.4)), dir: ahead(v, 0.4), scale: 1.8 })]; view.ctx?.shake?.(0.25); }
+      else if (a === 20) { const w = (sx) => () => { if (v.atk === 20 && v.st === 3) hieb(view, v, sx); }; w(-1)(); spaeter(v, 0.6, w(1)); spaeter(v, 1.3, () => { w(1)(); w(-1)(); }); }
       else if (a === 17) v.azFx = [loop(view, 'feuerrad', 'area', { at: ort(v, 'Spine'), follow: amRumpf(v), scale: 6.5, life: 3 })];
     },
     end(view, v, prev) {

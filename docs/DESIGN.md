@@ -909,9 +909,10 @@ noch der Anfang einer anderen ausgerüsteten Rune sein kann (z. B. die erste Win
 wird weitergezeichnet; Schwellen und Verweilzeiten sind strenger, die Spirale wird in beiden Drehrichtungen, mit 1,5 bis 2,5
 Windungen und in jeder Lage erkannt.
 
-**Endkampf in zwei Formen (Ebene 5).** Azgoroth, der Lavadrache, hat 1600 statt 2200 Leben und 14 Angriffe: Prankenhieb, Biss,
+**Endkampf in zwei Formen (Ebene 5).** Azgoroth, der Lavadrache, hat 1600 statt 2200 Leben und 17 Angriffe: Prankenhieb, Biss,
 Krallenfolge, Schwanzfeger, Flügelböe (verlangsamt), Lavaspur, Feueratem, Feuerwalze (schwenkender Atem), Sprung (ab der zweiten
-Stufe mit Feuerwelle zum Überspringen), Sturmlauf, Glutbälle, Eruptionen, Feuertornados und Meteore. Der tödliche Treffer beendet
+Stufe mit Feuerwelle zum Überspringen), Sturmlauf, Glutbälle, Eruptionen, Feuertornados, Meteore, Erdspalter, Speerbann und
+Obsidianpanzer. Der tödliche Treffer beendet
 den Kampf nicht: Der Drache rollt sich ein, eine Magmahülle schließt sich um ihn (5,4 s Verschnaufpause, je Spieler ein Heil- und
 ein Manatrank), sie platzt, und **Azgoroth, der Phönixdrache** bricht hervor (2900 Leben, eigener Balken; Schwierigkeit und
 Spielerzahl skalieren beide Formen wie bisher). Er wechselt zwischen Luft und Boden. *Luft* (kreist, schwebt am Spieler oder kreuzt
@@ -924,6 +925,20 @@ vor dem Atem. Bei 62 % und 30 % Leben wird der Phönix schneller, zuletzt fallen
 hintereinander, solange es eine andere Wahl gibt. Treffer zählen am Rumpf und am Kopf (`spots`). Code: `v2/js/level5.js` (Drache,
 Ablauf), `v2/js/feuerkampf.js` (gemeinsame Angriffe, Wiedergeburt, Phönix), `v2/js/azgoroth.js` (Modelle, Bewegungen, Effekte).
 Auf der Quest laden leichtere Modelle, und gleichzeitige Einschläge sind gedeckelt (darüber nur Funken).
+
+Sechs Angriffe des Endbosses nutzen die Bausteine der übrigen Bosse (`werk()` in `feuerkampf.js`, gezeichnet in `bosswerk.js`):
+
+| Form | Angriff | So weicht man aus |
+|---|---|---|
+| Lavadrache | **Erdspalter:** zwei bis drei Schläge, je vier Keile von 15 m brechen auf | nach jedem Schlag in den Keil daneben |
+| Lavadrache | **Speerbann:** fünf Speere spannen einen Flammenstern um den Spieler | in der Mitte bleiben oder ganz hinaus |
+| Lavadrache, ab 66 % | **Obsidianpanzer:** eine Kuppel aus Schuppen, die nach 3,6 s platzt | bei 5,5 % Schaden zerbricht sie, er ist 3,4 s benommen |
+| Phönix, Luft | **Feuergeister:** rasen nacheinander über angezeigte Bahnen, ab 62 % kehren sie um | seitlich aus der Bahn |
+| Phönix, Luft | **Sonnenfinsternis:** die Halle wird dunkel, nach 3,45 s stürzt die schwarze Sonne herab | hinter eine Basaltsäule, türkise Pfeile zeigen dorthin |
+| Phönix, Boden | **Flammensicheln:** zwei Fächer, dann zwei Sicheln über Kreuz | springen oder in die Lücke |
+
+Angriffe, die im laufenden Kampf noch nicht dran waren, kommen bevorzugt. `sim.boss.nur = 'panzer'` legt den Endboss zum Prüfen auf
+einen Angriff fest.
 
 **Nebel-Timer in der Holokarte.** Jede Ebene beginnt mit 15 Minuten bis zum Nebel. In der Holokarte läuft ein Ring außen um den
 Rahmen von Norden im Uhrzeigersinn ab (60 Striche, einer je Viertelminute; türkis, ab 5 Minuten bernstein, in der letzten Minute
