@@ -522,7 +522,7 @@ export function buildHub(L, scene) {
   rug(['#5a1a2c', '#2a1420', '#c9a240', '#8a2a3a'], 3.0, 2.7, 0, -8.3, Math.PI / 2, 2);
   sessel(CHAIRS[0][0], CHAIRS[0][1], 2.56, 0x7a2430); sessel(CHAIRS[1][0], CHAIRS[1][1], -2.56, 0x2f5a3a);
   sideTable(-3.1, -9.5); sideTable(3.1, -9.5);
-  plant(8, -2.45, -10.55, 1.25); plant(8, 2.45, -10.55, 1.25); put('Barrel', 3.15, 0, -10.55, 0, 0.75); if (hat('Holzscheite')) putM('Holzscheite', mtx(3.15, 0.695, -10.55, 0.5), 'h'); else for (let i = 0; i < 4; i++) fixed.addGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), darkWood, mtx(3.15 + (i % 2 - 0.5) * 0.16, 0.72 + Math.floor(i / 2) * 0.13, -10.55), 'h');
+  plant(8, -2.45, -10.55, 1.25); plant(8, 2.45, -10.55, 1.25); if (hat('Holzscheite')) { putM('Holzscheite', mtx(3.15, 0, -10.6, 0.12, 1.15), 'h'); putM('Holzscheite', mtx(3.14, 0.345, -10.6, 0.05, 1.1), 'h'); } else put('Barrel', 3.15, 0, -10.55, 0, 0.75); if (!hat('Holzscheite')) for (let i = 0; i < 4; i++) fixed.addGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), darkWood, mtx(3.15 + (i % 2 - 0.5) * 0.16, 0.72 + Math.floor(i / 2) * 0.13, -10.55), 'h');
 
   // ---- Lesetische
   for (const [x, z, rot] of TABLES) {
@@ -599,8 +599,8 @@ export function buildHub(L, scene) {
       flatWall(wp, ax, az, bx, bz, 1.15, R.h, 3, want); flatWall(wb, ax, az, bx, bz, 0, 1.15, 2.4, want);
       const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.4)), ang = Math.atan2(-(bz - az), bx - ax);
       if (hat('Wandpfosten')) {
-        const A = V(ax, 0, az), B = V(bx, 0, bz), P = (k, y) => A.clone().lerp(B, k).setY(y);
-        for (let i = 0; i <= n; i++) putM('Wandpfosten', new THREE.Matrix4().compose(P(i / n, 0), new THREE.Quaternion().setFromAxisAngle(UP, s > 0 ? ang : ang + Math.PI), V(1, R.h / 4.8, 1)), ch);
+        const A = V(ax, 0, az), B = V(bx, 0, bz), P = (k, y) => A.clone().lerp(B, k).setY(y);   // im Fenster des Zimmers (x = -14,5) steht kein Pfosten
+        for (let i = 0; i <= n; i++) if (s > 0 || az !== bz || az > 0 || Math.abs(ax + (bx - ax) * i / n + 14.5) > 1.1) putM('Wandpfosten', new THREE.Matrix4().compose(P(i / n, 0), new THREE.Quaternion().setFromAxisAngle(UP, s > 0 ? ang : ang + Math.PI), V(1, R.h / 4.8, 1)), ch);
         for (let i = 0; i < n; i++) { putM('Deckenbalken', zwischen(P(i / n, 1.15), P((i + 1) / n, 1.15), 2.4, 'z', 0.16 / 0.24, 0.6), ch); putM('Deckenbalken', zwischen(P(i / n, R.h - 0.1), P((i + 1) / n, R.h - 0.1), 2.4, 'z', 0.2 / 0.24, 0.8), ch); }
         continue;
       }
