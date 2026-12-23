@@ -15,6 +15,7 @@ import { baueStuben, draussen } from './stubenwerk.js';
 import { gridHeights } from './placing.js';
 import { Spuren, neigung } from './spuren.js';
 import { GLOW } from './fx.js';
+import { verwischen, fransen, wegenden } from './bodenbild.js';
 import { makeRng } from './rng.js';
 
 const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
@@ -128,6 +129,8 @@ export function buildWorld1(source, scene, Q = 1) {
   for (let i = 0; i < 24000; i++) { const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 22; g.fillStyle = PAL.blot[i % 4]; g.beginPath(); g.ellipse(x, y, rad, rad * (0.5 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
   // Waldboden dunkler
   for (let i = 0; i < 6000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE; const f = L.forest(x, z); if (f < 0.3) continue; g.fillStyle = `rgba(${PAL.forest[0]},${PAL.forest[1]},${PAL.forest[2]},${0.25 * f})`; g.beginPath(); g.arc(px(x), px(z), (3 + r() * 5) * pm, 0, 6.3); g.fill(); }
+  // Verwischen: die Farbflecken sollen ineinander laufen, aus der Nähe sah man sonst ihre Ränder als Ringe im Gras
+  verwischen(g, 5);
   // Erde um Häuser, Lager, Tor, Türme, Ruinen
   const dirt = (x, z, rad, col = 'rgba(150,128,88,0.55)') => { const gr = g.createRadialGradient(px(x), px(z), rad * pm * 0.3, px(x), px(z), rad * pm); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(150,128,88,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(x), px(z), rad * pm, 0, 6.3); g.fill(); };
   for (const h of L.houses) dirt(h.x, h.z, 8);
@@ -139,10 +142,14 @@ export function buildWorld1(source, scene, Q = 1) {
   g.strokeStyle = 'rgba(120,96,50,0.35)'; g.lineWidth = 2; for (let z = L.field.z0 + 0.8; z < L.field.z1; z += 1.7) { g.beginPath(); g.moveTo(px(L.field.x0), px(z)); g.lineTo(px(L.field.x1), px(z)); g.stroke(); }
   // Wege
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
+  // Wegenden laufen in einem Trampelfleck aus statt in einer runden Kappe
+  for (const [x, z] of wegenden(L.paths)) { dirt(x, z, 4.2, 'rgba(160,138,92,0.75)'); dirt(x, z, 2.6, 'rgba(179,154,104,0.8)'); }
   drawPaths(4.6, 'rgba(120,135,70,0.5)'); drawPaths(3.2, '#a08a5c'); drawPaths(2.4, '#b39a68');
   // Trampelpfade von den Türen zum Weg, Anschluss des Hauptwegs an den Torvorplatz
   const pfad = (P, w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](px(x), px(z))); g.stroke(); };
   for (const q of L.pfade || []) if (q.w > 2) { pfad(q.p, 4.6, 'rgba(120,135,70,0.5)'); pfad(q.p, 3.2, '#a08a5c'); pfad(q.p, 2.4, '#b39a68'); } else { pfad(q.p, q.w + 0.9, 'rgba(120,128,72,0.4)'); pfad(q.p, q.w, 'rgba(150,130,86,0.62)'); pfad(q.p, q.w * 0.55, 'rgba(176,152,104,0.6)'); }
+  // Ausgefranste Ränder: Grasbüschel ragen in den Weg, Erde tritt über den Rand (eigener Zufall)
+  { const o = { px, pm, w: makeRng(L.seed ^ 0x3f1d), boden: PAL.blot, weg: 'rgba(166,143,96,0.55)' }; for (const p of L.paths) fransen(g, p, { ...o, breit: 3.2 }); for (const q of L.pfade || []) fransen(g, q.p, { ...o, breit: q.w, dicht: 0.4 }); verwischen(g, 1.4); }
   { const c = L.camp, f = L.fire, o = L.campOffen; dirt(c.x, c.z, c.r, 'rgba(134,110,74,0.62)'); if (o != null) pfad([[c.x + Math.cos(o) * (c.r + 1.5), c.z + Math.sin(o) * (c.r + 1.5)], [f.x, f.z]], 3.4, 'rgba(158,134,92,0.42)'); dirt(f.x, f.z, 2.6, 'rgba(58,48,40,0.75)'); }   // festgetretene Erde im Lager, Asche um das Feuer
   for (let i = 0; i < 9000; i++) { const x = (r() - 0.5) * 230, z = (r() - 0.5) * 230; if (L.pathDist(x, z) > 1.5) continue; g.fillStyle = r() < 0.5 ? 'rgba(140,118,80,0.5)' : 'rgba(190,170,125,0.5)'; g.beginPath(); g.arc(px(x), px(z), 1 + r() * 2.5, 0, 6.3); g.fill(); }
   // Gemalte Schatten (fallen von der Sonne weg)

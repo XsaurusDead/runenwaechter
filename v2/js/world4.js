@@ -20,6 +20,7 @@ import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
+import { verwischen, fransen, wegenden } from './bodenbild.js';
 const WIRFT = /^(SG_(Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
 import { sfx } from './audio.js';
@@ -63,9 +64,12 @@ export function buildWorld4(L, scene, Q = 1) {
   g.lineCap = 'round';
   for (let i = 0; i < 26000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, e = 1.2, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl < 0.6) continue;
     const k = Math.min(1, (sl - 0.6) * 1.4), l = (1.2 + r() * 2.5) * pm, v = 70 + r() * 30 | 0; g.strokeStyle = `rgba(${v + 30},${v + 12},${v - 4},${(HD ? 0.07 : 0.4) * k})`; g.lineWidth = (0.3 + r() * 0.6) * pm; g.beginPath(); g.moveTo(px(x), px(z)); g.lineTo(px(x) + gx / sl * l, px(z) + gz / sl * l); g.stroke(); }
+  verwischen(g, 3);
   // Wege: festgetretener Sand mit Spuren
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
+  for (const [x, z] of wegenden(L.paths)) { const gr = g.createRadialGradient(px(x), px(z), 0, px(x), px(z), 4.4 * pm); gr.addColorStop(0, sc(0.76, 0.85)); gr.addColorStop(0.4, sc(0.77, 0.6)); gr.addColorStop(1, sc(0.8, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px(x), px(z), 4.4 * pm, 0, 6.3); g.fill(); }
   drawPaths(4.6, sc(0.8, 0.5)); drawPaths(2.8, sc(0.74, 0.8));
+  { const w = makeRng(L.seed ^ 0x3f1d); for (const p of L.paths) fransen(g, p, { px, pm, w, breit: 2.9, boden: [sc(0.88, 0.5), sc(0.84, 0.55), sc(0.95, 0.4)], weg: sc(0.76, 0.55) }); verwischen(g, 1.6); }   // verwehte Ränder
   for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
     for (let t = 0; t < len; t += 0.7 + r() * 0.4) { const sd = Math.floor(t / 0.7) % 2 ? 1 : -1, x = ax + ux * t - uz * sd * 0.22, z = az + uz * t + ux * sd * 0.22; g.fillStyle = sc(0.6, 0.35); g.beginPath(); g.ellipse(px(x), px(z), 0.13 * pm, 0.07 * pm, Math.atan2(uz, ux), 0, 6.3); g.fill(); } }
   // Treibsand: glatte, dunklere Wirbel
@@ -76,7 +80,11 @@ export function buildWorld4(L, scene, Q = 1) {
   // Oase: nasser, dunkler Sand am Ufer
   { const o = L.oasis, gr = g.createRadialGradient(px(o.x), px(o.z), o.r * pm * 0.8, px(o.x), px(o.z), (o.r + 4) * pm); gr.addColorStop(0, sc(0.5, 0.95)); gr.addColorStop(1, sc(0.86, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px(o.x), px(o.z), (o.r + 4) * pm, 0, 6.3); g.fill(); }
   // Sockel der Pyramiden: Plattenpflaster
-  for (const p of L.pyramids) { g.save(); g.translate(px(p.x), px(p.z)); g.rotate(-p.rot); const s = (p.S / 2 + 3) * pm; g.fillStyle = sc(0.9, 0.85); g.fillRect(-s, -s, s * 2, s * 2); g.strokeStyle = sc(0.62, 0.5); g.lineWidth = 2; for (let k = -s; k <= s; k += 1.6 * pm) { g.beginPath(); g.moveTo(k, -s); g.lineTo(k, s); g.stroke(); g.beginPath(); g.moveTo(-s, k); g.lineTo(s, k); g.stroke(); } g.restore(); }
+  for (const p of L.pyramids) { g.save(); g.translate(px(p.x), px(p.z)); g.rotate(-p.rot); const s = (p.S / 2 + 3) * pm; g.fillStyle = sc(0.9, 0.85); g.fillRect(-s, -s, s * 2, s * 2); g.strokeStyle = sc(0.62, 0.5); g.lineWidth = 2; for (let k = -s; k <= s; k += 1.6 * pm) { g.beginPath(); g.moveTo(k, -s); g.lineTo(k, s); g.stroke(); g.beginPath(); g.moveTo(-s, k); g.lineTo(s, k); g.stroke(); }
+    // Sand weht über den Rand des Pflasters
+    const w = makeRng((L.seed ^ 0x77a1) + Math.round(p.x * 7)); for (let i = 0, n = Math.round(s * 8 / pm / 0.35); i < n; i++) { const t = (w() * 2 - 1) * s * 1.03, d = s + (0.25 - w() * w() * 2.6) * pm, k = Math.floor(w() * 4), x = k === 0 ? t : k === 1 ? d : k === 2 ? t : -d, y = k === 0 ? d : k === 1 ? t : k === 2 ? -d : t, q = (0.35 + w() * 0.9) * pm; g.fillStyle = sc(0.82 + w() * 0.1, 0.6); g.beginPath(); g.ellipse(x, y, q * 1.3, q * 0.8, w() * 3, 0, 6.3); g.fill(); }
+    g.restore(); }
+  verwischen(g, 1.2);
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 196 : 160, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
   const { HM, low, footR, onSlope } = makeGround(L.sandAt || H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge

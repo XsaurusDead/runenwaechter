@@ -21,6 +21,7 @@ import { sfx } from './audio.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
+import { verwischen, fransen, wegenden } from './bodenbild.js';
 const WIRFT = /^(NZ_(Geroell|Holzstapel|Lore)|RF_(Baumstamm|Brunnen|Eisgrab|Eisspiegel|Frostaltar|Grabstein|Kandelaber|Kerzen|KristallMittel|Laterne|Mammutschaedel|Riesenschaedel|Runenstein|Saeule|SaeuleBruch|Sarkophag|Schatzhaufen|Statue|Steinmann|Stumpf|Thron|Wegweiser|Schwebekristall))$/;   // steht auf dem Boden
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -79,6 +80,7 @@ export function buildWorld2(L, scene, Q = 1) {
     g.strokeStyle = `rgba(${v - 8},${v},${v + 18},${0.35 * k})`; g.lineWidth = (0.25 + r() * 0.5) * pm; g.beginPath(); g.moveTo(px(x), px(z)); g.lineTo(px(x) + ux * l, px(z) + uz * l); g.stroke(); }
   // Waldboden: bläuliche Schatten
   for (let i = 0; i < 7000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, f = L.forest(x, z); if (f < 0.35) continue; g.fillStyle = `rgba(150,166,196,${0.2 * f})`; g.beginPath(); g.arc(px(x), px(z), (2 + r() * 4) * pm, 0, 6.3); g.fill(); }
+  verwischen(g, 4);   // Flecken, Felsstriche und Waldschatten laufen ineinander
   // Schneedünen: die sonnenabgewandte Seite liegt in weichem Blau, die Kämme leuchten
   { const N = 256, m = SIZE / N, F = new Float32Array((N + 1) * (N + 1)), sl = Math.hypot(sunD.x, sunD.z) || 1, lx = sunD.x / sl, lz = sunD.z / sl;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) F[j * (N + 1) + i] = L.duenen((i + 0.5) * m - SIZE / 2, (j + 0.5) * m - SIZE / 2);
@@ -92,7 +94,9 @@ export function buildWorld2(L, scene, Q = 1) {
     const gr = g.createRadialGradient(cx, cz, rad * 0.1, cx, cz, rad * 1.4); gr.addColorStop(0, 'rgba(110,130,175,0.38)'); gr.addColorStop(1, 'rgba(110,130,175,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cz, rad * 1.4, rad * (1 + h * 0.08), Math.atan2(sz, sx), 0, 6.3); g.fill(); }
   // Wege: festgetretener Schnee mit Spuren
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
+  for (const [x, z] of wegenden(L.paths)) { const gr = g.createRadialGradient(px(x), px(z), 0, px(x), px(z), 4 * pm); gr.addColorStop(0, 'rgba(203,214,229,0.9)'); gr.addColorStop(0.4, 'rgba(203,214,229,0.65)'); gr.addColorStop(1, 'rgba(203,214,229,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(x), px(z), 4 * pm, 0, 6.3); g.fill(); }
   drawPaths(4.4, 'rgba(198,210,228,0.55)'); drawPaths(2.8, '#d3dce8'); drawPaths(1.6, 'rgba(184,196,214,0.55)');
+  { const w = makeRng(L.seed ^ 0x3f1d); for (const p of L.paths) fransen(g, p, { px, pm, w, breit: 2.9, boden: ['rgba(240,245,252,0.55)', 'rgba(228,236,247,0.6)', 'rgba(250,252,255,0.5)'], weg: 'rgba(205,216,231,0.6)' }); verwischen(g, 1.6); }   // Trittränder
   for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
     for (let t = 0; t < len; t += 0.7 + r() * 0.4) { const sd = Math.floor(t / 0.7) % 2 ? 1 : -1, x = ax + ux * t - uz * sd * 0.22 + (r() - 0.5) * 0.3, z = az + uz * t + ux * sd * 0.22; g.fillStyle = 'rgba(150,165,190,0.35)'; g.beginPath(); g.ellipse(px(x), px(z), 0.13 * pm, 0.07 * pm, Math.atan2(uz, ux), 0, 6.3); g.fill(); } }
   // Plateau des Schlosses: festgetretene Terrasse

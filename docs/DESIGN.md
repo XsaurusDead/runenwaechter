@@ -1177,6 +1177,12 @@ Welt `WIRFT`). So steht alles sichtbar auf dem Boden, auch wo kein Schattenwurf 
 
 **Grasland:** Kisten, Fässer, Bänke, Karren, Laternenpfosten und Statuen auf der Wiese werfen dieselben Kontaktschatten (`WIRFT` in `world1.js`, Teil des Spuren-Netzes, kein eigener Zeichenaufruf). Das Lager des Orks hat festgetretene Erde, Asche um das Feuer, eine Werkecke, ein Sonnendach und Laternen am Eingang (Ende von `layout1.js`, ohne Kartenzufall); die Kampffläche in der Mitte bleibt frei.
 
+### Gemalte Bodenkarten (`bodenbild.js`)
+
+Wiese, Schnee und Sand sind je ein Bild von 2048 × 2048 Punkten, dazu kommt die Feinstruktur im Shader. Damit man aus der Nähe keine Pinselränder sieht, laufen die
+Farbflecken ineinander (`verwischen`), Wegränder fransen mit Büscheln in Bodenfarbe aus (`fransen`), und Wege, die nirgends einmünden, enden in einem Trampelfleck
+statt in einer runden Kappe (`wegenden`). Um die Pyramiden weht Sand über den Rand des Pflasters. Alles passiert beim Aufbau der Ebene, im Spiel kostet es nichts.
+
 ### Lichthöfe (`lichthof.js`)
 
 Echte Punktlichter beleuchten nur die nächste Umgebung des Spielers. Damit eine Laterne auch aus der Ferne ihren Platz im Schnee oder Sand
