@@ -1155,7 +1155,7 @@ wandert der Schein mit; fällt sie weg, erlischt er. Danach sucht der Aufbau Str
 (Grablichter, Rastplatz, Pilzwinkel oder Kristalle; nie zweimal dieselbe hintereinander, nur Kleinteile ohne Kollision). Die losen Tropfsteine der Falle enden über 2 m.
 
 **Einrichtung im Schloss** (`hub.js`, Abschnitt „Einrichtung“): Laden mit Alchemietisch, zwei Auslagetischen am Eingang (`AUSLAGE`), Vorräten hinter der Theke und hängenden Laternen;
-Zimmer mit eigenem Regal, Bank, rundem Teppich und Modell-Luftschiff. Die freistehende Tafel am Globus (`TAFEL`) steht auf einem Holzgestell und trägt hinten einen bestickten Behang.
+Zimmer mit eigenem Regal, Bank, rundem Teppich und Modell-Luftschiff. Die freistehende Tafel am Globus (`TAFEL`) steht auf einem Holzgestell, ihre Rückseite zeigt eine gezeichnete Sternkarte (`sternenwerk.js`).
 Im Durchgang zum Abenteuertor hängen Wandteppiche und Leuchter; `torStein` leuchtet dort schwach mit, weil die Wände quer zum Hallenlicht stehen.
 
 **Stuben im Offenen Grasland** (`stuben.js` = Daten, `stubenwerk.js` = Zeichnen): Jedes Haus hat andere Bewohner. h1 und h3: Gelehrte, Familie, Handwerk oder Schneiderei (nie zweimal dasselbe);

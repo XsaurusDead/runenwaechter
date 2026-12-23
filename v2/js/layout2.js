@@ -180,7 +180,7 @@ export function makeLayout2(seed = 4711) {
       S('RF_Schlafplatz', ...o.toW(-2.2, 1.0), o.rot + 1.2, 1, 0); S('RF_Schlafplatz', ...o.toW(1.2, -1.7), o.rot - 0.9, 1, 0);
       S('RF_Schlitten', ...o.toW(5.0, 2.0), o.rot + 1.2, 1, 0, 1.1); S('RF_Kiste', ...o.toW(-4.8, 1.6), o.rot + 0.3, 1, 0, 0.55); S('RF_Kiste', ...o.toW(-5.4, 2.6), o.rot - 0.4, 0.8, 0, 0.45);
       S('RF_Fass', ...o.toW(-5.6, 0.3), 0, 1, 0, 0.45); S('RF_Fass', ...o.toW(-6.2, 1.0), 1, 0.9, 0, 0.4); S('RF_Holzstapel', ...o.toW(3.0, 4.2), o.rot + 0.2, 1, 0, 0.8);
-      S('RF_Waffenstaender', ...o.toW(-1.2, -3.4), o.rot, 1, 0, 0.6);
+      S('RF_Waffenstaender', ...o.toW(-1.55, -3.3), o.rot, 1, 0, 0.6);
       for (const [lx, lz, rr] of [[-6.8, -3.5, 1.2], [-7.3, -0.6, 1.6], [6.9, -1.0, -1.5]]) S('RF_Zaun', ...o.toW(lx, lz), o.rot + rr, 1, 0, 0, 'ding', { seg: [1.5, 0.15] });
       S('RF_Glocke', ...o.toW(-1.0, 6.8), o.rot, 0.9, -0.05, 0.9);
       chest('c_lager', ...o.toW(0.4, -3.4), o.rot);
@@ -338,7 +338,7 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0, n = 0; i < 200 && n < 2; i++) { const sg = pick(segs), t = rnd(0.3, 0.7), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 30 || Math.hypot(x - cx, z - cz) < C.P + 25 || inCrev(x, z, 8) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8) || L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 12)) continue;
     const rot = Math.atan2(sg[2] - sg[0], sg[3] - sg[1]) + Math.PI / 2; if ([-1, 1].some(sd => { const fx = x + Math.cos(rot) * sd * 4.2, fz = z - Math.sin(rot) * sd * 4.2; return !freeAt(fx, fz, 1.9) || pathDist(fx, fz) < 2.6; })) continue; S('RF_Eisbogen', x, z, rot, 1, -0.15); for (const sd of [-1, 1]) col.addCircle(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.3, 'eis'); L.spires.push({ n: 'arch', x, z, s: 1, rot, skip: 1 }); n++; }
   // Neigung des Geländes (1 = 45 Grad). Am Steilhang stünden Schneewehen hochkant und Halme waagerecht aus der Wand
-  const steil = (x, z, e = 0.8) => Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e), HANG = { RF_Schneewehe: 0.6, RF_Schneehaufen: 0.6, RF_Busch: 0.9, RF_Eisbrocken: 1.1 };
+  const steil = (x, z, e = 0.8) => Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e), HANG = { RF_Schneewehe: 0.26, RF_Schneehaufen: 0.36, RF_Busch: 0.9, RF_Eisbrocken: 0.7 };
   // Kleinzeug: bereiftes Gras, Büsche, Farne, Frostbeeren, Schneehaufen und -wehen, Leuchtpilze und Eisblumen (an Kristallen und im Wald)
   const UMK = { RF_Busch: 0.95, RF_Schneewehe: 0.9, RF_Schneehaufen: 0.8, RF_Eisbrocken: 0.8, RF_Frostbeeren: 0.6 };
   const SMALL = ['RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Busch', 'RF_Frostfarn', 'RF_Frostbeeren', 'RF_Schneehaufen', 'RF_Schneewehe', 'RF_Eisbrocken', 'RF_Schneehaufen', 'RF_Busch', 'RF_Schneegras', 'RF_Eisbrocken', 'RF_Frostfarn', 'RF_Schneegras', 'RF_Schneewehe', 'RF_Schneegras', 'RF_Busch'];

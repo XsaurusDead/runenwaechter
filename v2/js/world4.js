@@ -35,7 +35,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const group = still(new THREE.Group()); group.name = 'wueste'; scene.add(group);
   const mood = buildMood4(L, { group, scene, Q, r }), MD = mood.M;
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `w${cell(x, 22)},${cell(z, 22)}`;
-  const LC = { lamp: MD.lamp, torch: MD.torch, fire: 0xff8a3a, rune: MD.rune, crystal: 0x6ad8ff };
+  const LC = { lamp: MD.lamp, torch: MD.torch, fire: 0xff8a3a, rune: MD.rune, crystal: 0xff9a3c };
   const SAND = new THREE.Color().setRGB(...MD.sand);
   SANDTON.value.setRGB(...MD.sand.map(v => v * 0.87), THREE.SRGBColorSpace);   // Verwehungen an den Modellen im Ton des Bodens
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
