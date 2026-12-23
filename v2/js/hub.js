@@ -85,6 +85,8 @@ export function makeHubLayout() {
   col.addSeg(-1.7, -RL + 1.25, 1.7, -RL + 1.25, 0.25);                                  // Kamin
   for (const [x, z] of CHAIRS) { col.addCircle(x, z, 0.55); col.addCircle(Math.sign(x) * 3.1, -9.5, 0.42); }   // Sessel und Beistelltische am Kamin
   for (const a of NOOK) { const [x, z] = pol(10.0, a), [tx, tz] = pol(10.15, a + 0.11); col.addCircle(x, z, 0.55); col.addCircle(tx, tz, 0.42); }     // Leseecken unter der Empore
+  // Gang hinter den Treppen: Bank und Kiste nah am Regal, der Gang bleibt frei
+  for (const s of [1, -1]) { const a = s > 0 ? 0.85 : Math.PI - 0.85, [x, z] = pol(10.42, a), tx = -Math.sin(a) * 0.55, tz = Math.cos(a) * 0.55, [cx, cz] = pol(10.4, a - s * 0.22); col.addSeg(x - tx, z - tz, x + tx, z + tz, 0.2); col.addCircle(cx, cz, 0.22); }
   // Füße der Leitern: sie gleiten bis zu 0,52 m am Regal entlang (macheLeitern), deshalb mit Spielraum eintragen
   const leiterCol = [...LADDERS.map(a => [a, col]), ...LADDERS_G.map(a => [a, colUp])].map(([a, c]) => { const [x, z] = pol(10.3, a), k = c.addCircle(x, z, 0.8); k.r = 0.22; return k; });
   // Laden
