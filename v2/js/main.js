@@ -17,6 +17,7 @@ import { SPELLS, RARITY, ELEMENT, UPGRADES, CHARACTERS, spellStats, wirkung } fr
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub } from './hub.js';
 import { ladeMondschloss } from './mondschloss.js';
+import { ladeSchlossleben } from './lebenswelt.js';
 import { ladeZauberbilder } from './zauberbilder.js';
 import { ladeSternenwerk, werkTakt, werkDa } from './sternenwerk.js';
 import { Schiene, Ansage, Zeiger } from './anzeigen.js';
@@ -84,7 +85,7 @@ let Q = QUALITY[quality];
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
 magierLeicht(lightKits()); stabLeicht(lightKits()); beuteLeicht(lightKits()); haendeLeicht(lightKits()); spurLeicht(lightKits());
 let loaded = 0; const total = 6; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(() => ladeSchlossleben(loadKit, lightKits())).then(tick), ladeZauberbilder(lightKits()), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 

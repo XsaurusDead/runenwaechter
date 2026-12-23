@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const MH = { boden: null, relief: null, get an() { return kitHD('MH').an; }, get leicht() { return kitHD('MH').leicht; } };
 export const hatMH = (name) => hatHD('MH', name);
 // Umschaltgrenzen in Metern: feste Dinge, Pflanzen und Kleinkram, Bäume, Gras
-export const GRENZEN = () => MH.leicht ? { fest: [8, 22, 45], klein: [6, 14, 26], baum: 10, gras: 18, feld: 14, weit: [1e4, 1e4, 60] } : { fest: [18, 46, 90], klein: [12, 28, 40], baum: 20, gras: 28, feld: 18, weit: [1e4, 1e4, 110] };   // weit: ferne Bäume, nur die dritte Stufe zählt
+export const GRENZEN = () => MH.leicht ? { fest: [6, 13, 25], klein: [5, 11, 19], baum: 9, gras: 16, feld: 13, weit: [1e4, 1e4, 40] } : { fest: [18, 46, 90], klein: [12, 28, 40], baum: 20, gras: 28, feld: 18, weit: [1e4, 1e4, 110] };   // weit: ferne Bäume, nur die dritte Stufe zählt
 
 // Trankinhalt: Farbton gehört ins Material (der Manatrank färbt es um), die Ecken behalten nur hell und dunkel
 function inhalt(p) {
@@ -116,7 +116,7 @@ export function wiesenboden(sh) {
 
 // ---- Wolken: ein Netz, Licht und Schatten der Haufen stecken in den Ecken (der Himmel ist unbeleuchtet)
 export function wolken(liste, sonne) {
-  const netz = (g) => g.userData.fern?.[0] || g.index.array;
+  const netz = (g) => g.userData.fern?.[MH.leicht ? 1 : 0] || g.index.array;
   const L = liste.map(({ x, y, z, s, rot, art }) => ({ g: lib['MH_Wolke_' + (art % 4 + 1)].parts[0].geo, m: lage(x, y, z, rot, s) })); let n = 0, ni = 0; for (const { g } of L) { n += g.attributes.position.count; ni += netz(g).length; }
   const P = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint32Array(ni), v = V(), q = V(), so = sonne.clone().normalize(); let o = 0, k = 0;
   for (const { g, m } of L) { const p = werte(g.attributes.position), N = werte(g.attributes.normal), ns = g.attributes.normal.itemSize, F = g.attributes.color ? werte(g.attributes.color) : null, fs = g.attributes.color?.itemSize, c = g.attributes.position.count, J = netz(g);

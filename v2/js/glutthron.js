@@ -17,7 +17,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
 const U = { t: RFT, heat: { value: 1 }, licht: { value: null }, richt: { value: null }, feld: { value: null }, fels: { value: null } };
 // Umschaltgrenzen in Metern: Kleinteile und Ränder, große Bauten, Hallenwand
-const GRENZEN = () => GT.leicht ? { fest: [5.5, 17], gross: [13, 34], wand: [10, 45] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
+const GRENZEN = () => GT.leicht ? { fest: [5, 15], gross: [11, 27], wand: [9, 34] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
 
 export async function ladeGlutthron(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'glutthron', 'GT', leicht) || GT.feld) return;
@@ -185,7 +185,7 @@ export function baueGlutthron(L, scene, Q = 1) {
   const halle = still(new THREE.Group()); group.add(halle);   // was nur zur Halle gehört (Kuppel, Lavasee, Fälle, Funken)
   const vermisst = new Set();
   function setze(B, key, x, y, z, yaw = 0, s = 1, zelle = '') { if (!lib['GT_' + key]) { if (!vermisst.has(key)) { vermisst.add(key); console.warn('Glutthron: Baustein fehlt', key); } return; } B.add('GT_' + key, lage(x, y, z, yaw, s), zelle); }
-  const steht = [], WIRFT = /^(Schaedel|Urne|Truemmer|Helm|Klinge|Glutpilz|Aschefarn|Lilie|Splitter|Druse|Stalagmit|Schild|Amboss|Altar|Becken|Banner|Fackel|Deckung\d|Ei|Pfosten|Ankunft)$/;   // was auf dem Boden steht, bekommt unten einen Kontaktschatten
+  const steht = [], WIRFT = /^(Schaedel|Urne|Truemmer|Helm|Klinge|Glutpilz|Aschefarn|Lilie|Splitter|Druse|Stalagmit|Schild|Amboss|Altar|Becken|Banner|Fackel|Deckung\d|Ei|Pfosten|Ankunft|Obsidianrose|Lavakaktus|Glutgloeckchen|Drachenbrunnen|Drachennest|Stundenglas)$/;   // was auf dem Boden steht, bekommt unten einen Kontaktschatten
   const fest = (...a) => { setze(F, ...a); if (WIRFT.test(a[0])) steht.push(a); }, gross = (...a) => setze(A, ...a);
   const wr = (a) => WALL_R + 5 * Math.sin(a * 3 + 1) + 3 * Math.sin(a * 7 + 2.2), Y0 = LAVA_Y - 2, DOME = 58;
   const wallAt = (a, y) => { const s = Math.min(0.999, Math.max(0, (y - Y0) / DOME)); return wr(a) * Math.pow(Math.sqrt(1 - s * s), 0.55); }, polar = (a, rad, y = 0) => V(Math.sin(a) * rad, y, Math.cos(a) * rad);
@@ -243,6 +243,9 @@ export function baueGlutthron(L, scene, Q = 1) {
   // Deckung auf der Plattform, Säuleninseln im See
   for (const c of L.cover) { const g = c.r > 1.3, k = g ? 1.5 : 1.15; fest(g ? 'Deckung1' : 'Deckung2', c.x, 0, c.z, c.seed * 0.01, V(c.r / k, c.h / (g ? 3.7 : 3.4), c.r / k)); }
   for (let i = 0; i < 11; i++) { const a = 0.5 + i * 0.55 + r() * 0.3, d = 36 + r() * 18, x = Math.sin(a) * d, z = Math.cos(a) * d; if ((Math.abs(x) < 9 && z > 20) || (z < -20 && Math.abs(x) < 14) || imFall(x, z, 5)) continue; const s = 0.9 + r() * 0.6; gross('Buendel' + (1 + i % 3), x, LAVA_Y, z, r() * 6, s); if (r() < 0.7) gross('Buendel3', x + 5.5 * s * Math.sin(a * 5), LAVA_Y, z + 5.5 * s * Math.cos(a * 5), r() * 6, 0.8 + r() * 0.4); }
+
+  // Neue Stücke aus „Lebendige Welten“ (lebensplan.js)
+  for (const o of L.leben || []) (o.n === 'Basaltinsel' || Math.hypot(o.x, o.z) < 45 && o.y < 1 ? gross : fest)(o.n, o.x, o.y, o.z, o.rot, o.s);
 
   // ---- Spawnraum und Gänge: Säulenwände entlang der Außenlinie, Decke aus hängenden Säulen
   if (L.gang) {

@@ -14,11 +14,11 @@ export async function fernstufen(url) {
     if (a1 >= 0) g.userData.fern = [I.subarray(a1, a1 + l1), I.subarray(a2, a2 + l2)]; if (l3) g.userData.weit = I.subarray(a3, a3 + l3); }   // weit: dritte Stufe (tools/assets/weitstufe.mjs)
 }
 // Zusatzkits kommen ohne Bilder: ihre Teile bekommen die Stoffe des Hauptkits (gleicher Name, bewegt oder fest)
-async function zusatz(loadKit, url) {
+export async function zusatz(loadKit, url) {
   const vor = new Set(Object.values(lib)), stoff = new Map(), key = (p) => (p.still || p.mat).name + '|' + !!p.mov;
   for (const [n, e] of Object.entries(lib)) if (n.startsWith('MO_')) for (const p of e.parts) if (!stoff.has(key(p))) stoff.set(key(p), p);
   await loadKit(url);
-  for (const [n, e] of Object.entries(lib)) if (n.startsWith('MO_') && !vor.has(e)) for (const p of e.parts) { const q = stoff.get(key(p)); if (q) { p.mat = q.mat; if (p.still) p.still = q.still; } }
+  for (const [n, e] of Object.entries(lib)) if (n.startsWith('MO_') && !vor.has(e)) for (const p of e.parts) { let q = stoff.get(key(p)); if (!q) { const w = stoff.get((p.still || p.mat).name + '|' + !p.mov); if (w) { const s = w.still || w.mat; q = { mat: p.mov ? moveMaterial(s) : s, still: s }; stoff.set(key(p), q); } } if (q) { p.mat = q.mat; if (p.still) p.still = q.still || q.mat; } }
 }
 // mondschloss_mobil_plus.glb: Bausteine, denen die leichte Fassung zu viel weggenommen hatte (Fassreifen, Bücher, Rahmenecken, Kopf des Händlers)
 export async function ladeMondschloss(loadKit, leicht) {
@@ -39,7 +39,7 @@ function getoent(geo, c) {
 export const teile = (name, ton = null) => lib['MO_' + name].parts.map(p => ({ ...p, geo: ton != null && /MO_Farbstoff/.test(p.mat.name) ? getoent(p.geo, ton) : p.geo }));
 export const lichter = (name) => lib['MO_' + name]?.licht || [];
 // Baustein in einen StaticBatch legen
-export const lege = (batch, name, m, chunk, ton = null) => { for (const p of teile(name, ton)) batch.addGeo(p.geo, p.mat, m, chunk); };
+export const lege = (batch, name, m, chunk, ton = null) => { for (const p of teile(name, ton)) batch.addGeo(p.geo, p.mat, m, chunk, p.stufen); };
 // Farbton aus { Materialname: Farbe }, wie ihn put() im Schloss übergibt
 export const tonAus = (tints) => tints ? Object.values(tints)[0] : null;
 

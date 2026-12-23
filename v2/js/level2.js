@@ -22,6 +22,7 @@ import { registerRuneProj } from './rune-bridge.js';
 import { FROST_FILES, FROST_FX_IDS, FROST_LOOKS, loadFrost } from './raureif.js';
 export const fx = FROST_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout2 } from './layout2.js';
+import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { ladeReifkrone, ladeFrosteffekte, ladeBewegt, reifkroneDa } from './reifkrone.js';
 import { gangart } from './gang.js';
 import { buildWorld2 } from './world2.js';
@@ -280,6 +281,7 @@ export async function load({ loadCreature, loadKit, light }) {
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : bewegt(n)),
     creatures.stag ? null : loadCreature('stag', `assets/morgenhain/stag${light ? '_mobil' : ''}.glb`).catch(() => loadCreature('stag', 'assets/creatures/stag.glb'))]);   // der Hirsch lebt auch hier
   await figurStufen(`assets/reifkrone/figuren${light ? '_mobil' : ''}_fern.bin`, FROST_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  await ladeLebenswelt(2, { loadKit, light });
   gangart('frostwolf', { weit: 1.7 }); gangart('frostritter', { weit: 1.6 }); gangart('eisskorpion', { weit: 1.5, sprung: 0 }); gangart('frostriese', { weit: 1.5, sprung: 0 }); gangart('koloss', { weit: 1.45, sprung: 0 });
 }
 
@@ -290,8 +292,9 @@ export function build(scene, Q, seed) {
   layout.sealsBroken = 0;
   // Zieltext für die Zauberliste. s = { key, boss }
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe am Thron und steig in den Mineneingang am Fuß des Schlossbergs' : s.boss === 'fight' ? 'Ziel: Besiege Hrimgar, den Frostkoloss' : layout.sealsBroken >= layout.seals.length ? 'Ziel: Das Tor ist offen – betritt den Hof des Frostschlosses im Norden' : `Ziel: Brich die Frostsiegel im Tal (${layout.sealsBroken}/${layout.seals.length}) – folge den Lichtkreisen`;
-  const world = buildWorld2(layout, scene, Q);
+  planeWelt(2, layout); const world = buildWorld2(layout, scene, Q);
   const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'siegel' && ev.st === 2) layout.sealsBroken = Math.max(layout.sealsBroken, ev.n || 0); if (ev.k === 'frosttor') { layout.sealsBroken = layout.seals.length; layout.gateCol.off = true; } if (ev.k === 'f3mine' && layout.mineCol) layout.mineCol.off = true; if (ev.k === 'f3portal' && layout.heartCol) layout.heartCol.off = true; onObj0(ev); };   // Kollision auch beim Mitspieler freigeben
   const reset0 = world.reset; world.reset = () => { layout.sealsBroken = 0; layout.gateCol.off = false; if (layout.heartCol) layout.heartCol.off = false; if (layout.mineCol) layout.mineCol.off = false; reset0(); };
+  belebe(2, layout, world);   // Pinguine, Robben, Mammuts, Schneehasen, Schneeeulen
   return { layout, world };
 }

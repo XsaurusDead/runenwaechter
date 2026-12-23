@@ -21,7 +21,7 @@ import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
-const WIRFT = /^(SG_(Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
+const WIRFT = /^(SG_(Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
 import { sfx } from './audio.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
@@ -248,7 +248,7 @@ export function buildWorld4(L, scene, Q = 1) {
     .concat(L.statics.filter(o => /^SG_(Bernstein|Glutpilze)$/.test(o.n) && o.y == null).map(o => o.n === 'SG_Bernstein' ? { x: o.x, z: o.z, r: 1.1 + 1.4 * (o.s || 1), c: 0xff9a30, k: 0.75 } : { x: o.x, z: o.z, r: 1.5, c: 0xff5a24, k: 0.55 })), { hoehe: HM, kraft: MD.night ? 0.42 : MD.storm ? 0.3 : MD.glow > 1.1 ? 0.34 : 0.2 });
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x99, ton: MD.night ? 0x5a5f92 : 0xa07c52, kraft: 0.85, rand: 0, weit: 45, frei: () => true });
     for (const o of L.statics) if (/Riesengerippe$/.test(o.n)) { const c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fl = (mx, mz, hx, hz, k, rd) => S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, k, rd); fl(1.4, 0, 6.6, 1.5, 0.5, 1.1); fl(-8.8, -0.3, 1.5, 0.75, 0.85, 0.5); }   // Schädel satt, unter den Rippen nur ein Hauch
-    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), mx = (B.min.x + B.max.x) / 2 * k, mz = (B.min.z + B.max.z) / 2 * k, hx = (B.max.x - B.min.x) / 2 * k * 0.86, hz = (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < 3.6) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
+    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Saguaro|Drachenbaum/.test(o.n) ? 0.42 : 0, mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Wuestenschiff/.test(o.n) ? 5 : 3.6)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
     S.build(group); }
 
   // ================================================================ Leuchtpunkte und Lichter

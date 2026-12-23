@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lib, verdraengt, weltbilder } from './assets.js';
 import { fernstufen } from './mondschloss.js';
+import { moveMaterial } from './rfmove.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
@@ -35,14 +36,14 @@ export async function zusatzHD(loadKit, datei, pfx) {
   if (!kitHD(pfx).geladen) return; const eigen = (n) => n.startsWith(pfx + '_'), vor = new Set(Object.values(lib)), stoff = new Map(), key = (p) => (p.still || p.mat).name + '|' + !!p.mov;
   for (const [n, e] of Object.entries(lib)) if (eigen(n)) for (const p of e.parts) if (!stoff.has(key(p))) stoff.set(key(p), p);
   await loadKit('assets/' + datei + '.glb');
-  for (const [n, e] of Object.entries(lib)) if (eigen(n) && !vor.has(e)) for (const p of e.parts) { const q = stoff.get(key(p)); if (q) { p.mat = q.mat; if (p.still) p.still = q.still; } }
+  for (const [n, e] of Object.entries(lib)) if (eigen(n) && !vor.has(e)) for (const p of e.parts) { let q = stoff.get(key(p)); if (!q) { const w = stoff.get((p.still || p.mat).name + '|' + !p.mov); if (w) { const s = w.still || w.mat; q = { mat: p.mov ? moveMaterial(s) : s, still: s }; } } if (q) { p.mat = q.mat; if (p.still) p.still = q.still || q.mat; } }
   await fernstufen('assets/' + datei + '_fern.bin').catch(e => console.warn('Fernstufen fehlen:', datei, e));
 }
 
 // Alle Teile einer Fernfassung mit demselben Stoff als ein Netz
 const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true;
   if (l.some(q => q.userData.weit)) { let v = 0; const W = []; for (const q of l) { for (const i of q.userData.weit || q.index.array) W.push(i + v); v += q.attributes.position.count; } if (v < 65536) g.userData.weit = Uint16Array.from(W); } return g; };
-function stufen(e, mittel, fern) {
+export function stufen(e, mittel, fern) {
   const da = new Set();
   for (const p of e.parts) { if (da.has(p.mat)) { p.stufen = [mittel ? null : p.geo, null]; continue; } da.add(p.mat); p.stufen = [mittel ? einNetz(mittel, p.mat) : p.geo, einNetz(fern || mittel, p.mat)]; }
   // Stoffe, die ein Baustein nur in der Ferne (oder nah nur als bewegtes Teil) hat: ein Dreieck ohne Fläche hält ihnen nah den Platz frei

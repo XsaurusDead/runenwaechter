@@ -228,6 +228,7 @@ class Bosswerk {
   }
   ab() { this.leeren(); this.zeichen.clear(); this.schwaden.update(0); for (const h of Object.values(this.h)) { h.n = 0; h.fertig(); } for (const h of [...Object.values(this.v), ...Object.values(this.st)]) { h.n = 0; h.fertig(); } this.kaemme.neu(); this.kaemme.fertig(); this.gruppe.removeFromParent(); }
   // ---- Hilfen
+  get muster() { return musterbild(LEICHT); }
   y(x, z) { return this.H(x, z); }
   fern(x, z) { const c = this.view.ctx.camera.getWorldPosition(P1); return Math.hypot(c.x - x, c.z - z); }
   ton(n, x, z, weit = 26) { if ((this.laut[n] || 0) > ZEIT.value || x != null && this.fern(x, z) > weit) return; this.laut[n] = ZEIT.value + 0.09; sfx(n); }

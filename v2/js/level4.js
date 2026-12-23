@@ -21,6 +21,7 @@ import { registerRuneProj } from './rune-bridge.js';
 import { DESERT_FILES, DESERT_FX_IDS, DESERT_LOOKS, loadDesert } from './sonnengrab.js';
 export const fx = DESERT_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 import { makeLayout4 } from './layout4.js';
+import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { buildWorld4 } from './world4.js';
 import { DG, SZ, hatDG, ladeDuenenglanz, kreaturDG } from './duenenglanz.js';   // hochaufgelöste Fassung: Kit, Kreaturen, Boden
 
@@ -302,6 +303,7 @@ export async function load({ loadCreature, loadKit, light }) {
   await Promise.all([ladeWasser(light), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, preloadRunes),
     ...SZ.map(n => alt(() => lib['SZ_' + n], () => loadKit(`assets/sonnenfeuer/SZ_${n}.glb`))), alt(() => animated.SZ_Sonnentor, () => loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb'))]);
   await figurStufen(`assets/duenenglanz/figuren${light ? '_mobil' : ''}_fern.bin`, DESERT_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  await ladeLebenswelt(4, { loadKit, light });
   gangart('mumie', { weit: 1.6 }); gangart('schakal', { weit: 1.6 }); gangart('grabwaechter', { weit: 1.6 }); gangart('sandgolem', { weit: 1.5, sprung: 0.15 });
 }
 
@@ -311,8 +313,9 @@ export function build(scene, Q, seed) {
   layout.keyHint = 'Das Tor der großen Pyramide öffnen die drei Sonnensteine';
   layout.relicsDone = 0;
   layout.goal = (s) => s.boss === 'dead' ? (layout.holeOpen ? 'Ziel: Spring in das Loch in der Halle – unten wartet das rote Portal zur Hölle' : 'Ziel: Plündere die Truhe am Thron') : s.boss === 'fight' ? 'Ziel: Besiege Kheret, den Skarabäuskönig' : layout.relicsDone >= layout.relics.length ? 'Ziel: Das Tor ist offen – betritt die große Pyramide im Norden' : `Ziel: Erwecke die Sonnensteine in den Pyramiden (${layout.relicsDone}/${layout.relics.length}) – folge den Lichtzeichen`;
-  const world = buildWorld4(layout, scene, Q);
+  planeWelt(4, layout); const world = buildWorld4(layout, scene, Q);
   const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'w4relikt' && ev.st === 2) layout.relicsDone = Math.max(layout.relicsDone, ev.n || 0); if (ev.k === 'w4tor') { layout.relicsDone = layout.relics.length; layout.gateCol.off = true; } if (ev.k === 'w4einsturz') layout.holeOpen = true; onObj0(ev); };
   const reset0 = world.reset; world.reset = () => { layout.relicsDone = 0; layout.gateCol.off = false; layout.holeOpen = false; reset0(); };
+  belebe(4, layout, world);   // Erdmännchen, Kamele, Geckos, Ibisse, Steppenroller
   return { layout, world };
 }

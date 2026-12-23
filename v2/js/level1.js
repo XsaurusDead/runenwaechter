@@ -9,6 +9,7 @@ import { registerFx, registerLooks } from './view.js';
 import { registerEnemies } from './sim.js';
 import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
+import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { gangart } from './gang.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -119,8 +120,8 @@ const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit
 export async function load({ loadKit, loadCreature, light }) {
   LEICHT = !!light; let keiler;
   const hd = (k, f) => loadCreature(k, `assets/morgenhain/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Morgenhain-Fassung, sonst die bisherige
-  await Promise.all([ladeMorgenhain(loadKit, light).then(() => kitHD('MH').geladen || lib.RW_Dead ? null : loadKit('assets/windhain.glb')), ladeWasser(light), ladeWasserleben(loadKit, light), loadFauna(1, light), ladeMini(loadCreature, 'keiler', 'morgenhain/ThornBoar', 'wolf', light).then(f => (keiler = f)), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); keiler();
-  await figurStufen(`assets/morgenhain/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, keiler: 'ThornBoar', ...Object.fromEntries(FAUNA[1].map(id => [id, id])) }, light ? 36 : 30).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  await Promise.all([ladeMorgenhain(loadKit, light).then(() => kitHD('MH').geladen || lib.RW_Dead ? null : loadKit('assets/windhain.glb')), ladeWasser(light), ladeWasserleben(loadKit, light), loadFauna(1, light), ladeMini(loadCreature, 'keiler', 'morgenhain/ThornBoar', 'wolf', light).then(f => (keiler = f)), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); keiler(); await ladeLebenswelt(1, { loadKit, light });
+  await figurStufen(`assets/morgenhain/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, keiler: 'ThornBoar', ...Object.fromEntries(FAUNA[1].map(id => [id, id])) }, light ? 16 : 30).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   gangart('wolf', { weit: 1.8 }); gangart('spider', { weit: 1.5, sprung: 0 }); gangart('snake', { weit: 1.6, sprung: 0.4 }); gangart('rat', { weit: 2 }); gangart('orc', { weit: 1.45, sprung: 0 }); gangart('keiler', { weit: 1.7, sprung: 0.3 });
 }
 export function build(scene, Q, seed) {
@@ -130,6 +131,7 @@ export function build(scene, Q, seed) {
   layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 205, r1: 20 };
   // Zieltext für die Zauberliste. s = { key, boss } (Schlüssel vorhanden, Zustand des Bosses)
   layout.goal = (s) => s.key ? 'Ziel: Öffne das Portaltor bei der hohen Turmruine und tritt durch das Portal zum Frostschloss' : 'Ziel: Hol den Schlüssel vom Waldriesen in seinem Lager (Rauchsäule)';
+  planeWelt(1, layout);   // Windmühle, Pilzhäuser, Obstgarten … (lebensplan.js)
   const world = buildWorld1(layout, scene, Q); world.fog = scene.fog; world.background = scene.background;
   // Zurücksetzen für einen neuen Run
   world.dispose = () => disposeGroup(world.group);
@@ -139,5 +141,6 @@ export function build(scene, Q, seed) {
   const setGate0 = world.setGateOpen; world.setGateOpen = (on) => { if (on && layout.gateDoorCol) layout.gateDoorCol.off = true; setGate0(on); };
   lagerDeko(layout, world, LEICHT);
   addFauna(1, layout, world);   // Marienkäfer, Bläulinge, Schwalben, Glühwürmchen
+  belebe(1, layout, world);     // Schafe, Hühner, Hasen, Igel, Waldkauz
   return { layout, world };
 }

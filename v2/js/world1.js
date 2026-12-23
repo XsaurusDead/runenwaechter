@@ -22,8 +22,8 @@ const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 const up = new THREE.Vector3(0, 1, 0);
 // Flach auf dem Gelände: kippt den Baustein in die Hangneigung und setzt ihn auf den tiefsten Punkt seiner Grundfläche,
 // damit Wegsteine, Bodenplatten und Kiesel am Hang nicht in der Luft schweben (rad = halbe Breite der Grundfläche)
-const WIRFT = /^(Barrel|Crate|FarmCrate|Stall|PropWagon|Cart|Bench|Cauldron|CageSmall|AnvilLog|Bucket|Whetstone|Dummy|Skull|Pot|ChainCoil|BearTrap|Stool|WeaponStand|Candles|Kuerbis|Column|Statue|RW_(Stump|Well|Menhir|Sign))/;   // steht auf der Wiese und bekommt einen Kontaktschatten
-const FLAT = /^(Floor|RockPath|Pebble|Bricks|Brick$|ChainCoil|Rope|BearTrap|Pot\dBroken|AxeBronze)/;
+const WIRFT = /^(Barrel|Crate|FarmCrate|Stall|PropWagon|Cart|Bench|Cauldron|CageSmall|AnvilLog|Bucket|Whetstone|Dummy|Skull|Pot|ChainCoil|BearTrap|Stool|WeaponStand|Candles|Kuerbis|Column|Statue|RW_(Stump|Well|Menhir|Sign)|Bienenkoerbe|Vogelscheuche|Blumenwagen|Heuballen|Vogelhaus)/;   // steht auf der Wiese und bekommt einen Kontaktschatten
+const FLAT = /^(Picknick|Floor|RockPath|Pebble|Bricks|Brick$|ChainCoil|Rope|BearTrap|Pot\dBroken|AxeBronze)/;
 function onSlope(H, x, z, rot = 0, s = 1, rad = 0.6, sink = 0.02) {
   const e = Math.max(0.3, rad), hx0 = H(x - e, z), hx1 = H(x + e, z), hz0 = H(x, z - e), hz1 = H(x, z + e);
   const n = new THREE.Vector3(hx0 - hx1, 2 * e, hz0 - hz1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, rot));
@@ -201,7 +201,7 @@ export function buildWorld1(source, scene, Q = 1) {
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
-  const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
+  const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: MH.leicht ? 25 : 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
@@ -270,7 +270,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD;   // halme: nahes Gras als Instanzen (als ein Netz wären es 60 MB)
   const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN, verdeckt }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS, verdeckt });
   for (const b of [trees, treesMid, gNear]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
-  const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS, verdeckt }), klein = new StaticBatch({ lod: ['near', 44], range: 44, stufen: KS, verdeckt }), mid = fixed;
+  const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS, verdeckt }), KW = HD && MH.leicht ? 36 : 44, klein = new StaticBatch({ lod: ['near', KW], range: KW, stufen: KS, verdeckt }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   const JUNG = MH.leicht ? 4 : 5, HALME = [...new Set(L.grass.map(o => o.n))].filter(n => lib[n] && !/Reed|Wheat/.test(n));
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;

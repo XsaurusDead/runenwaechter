@@ -438,3 +438,11 @@ Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Schatzkammer“): zw
 - `v2/assets/schatzkammer/`: je Modell eine Fassung für PC und eine für die Quest (`_mobil`). Farbbild und Relief kommen aus `v2/assets/zauberstaebe/`.
 - `v2/js/beute.js` (Fundstücke, Lichtsäulen, Hüllen), `v2/js/haende.js` (Hände), `v2/js/leib.js` (Robe, Gürtel, Oberarme).
 - **Neues Fundstück:** Eintrag in `FUND` und `PICK_ART` (`beute.js`) und eine Datei gleichen Namens. Fehlt eine Datei, erscheint das alte Modell aus dem Kit.
+
+## Lebendige Welten: Bauten, Pflanzen, Möbel und Tiere
+
+Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Lebendige Welten“): 68 Modelle und 21 Tiere für das Schloss und alle fünf Ebenen.
+
+- `v2/assets/lebenswelt/w0…w5`: je Welt ein Baukasten (0 Schloss, 1 Grasland, 2 Frosttal, 3 Mine, 4 Wüste, 5 Höllenschlund), für PC und Quest (`_mobil`), dazu Fernstufen (`_fern.bin`).
+- Tiere als eigene Dateien (`hase`, `huhn`, `igel`, `schaf`, `waldkauz`, `pinguin`, `robbe`, `mammut`, `kamel`, `maulwurf`, `schlosskatze` …), Fernstufen gesammelt in `figuren_fern.bin`.
+- `v2/assets/creatures/azgoroth_mobil_fern.bin`: Fernstufe des Drachen für die Quest.

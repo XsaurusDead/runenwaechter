@@ -226,6 +226,30 @@ export function makeLayout3(seed = 49) {
     if (e) { e.use = 'enge'; const A = e.A, B = e.B, mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, horiz = e.horiz, i = cx(mx), j = cz(mz); if (horiz) rect(i - 2, j - 2, i + 2, j, 0); else rect(i - 2, j - 2, i, j + 2, 0); squeezes.push({ x: mx + (horiz ? 0 : -1.2), z: mz + (horiz ? -1.2 : 0), rot: horiz ? 0 : Math.PI / 2 }); }
   }
 
+  // ---- Seitengrotten: kleine Kammern im Gestein zwischen den Strecken (Durchschlupf drei Zellen breit, dahinter fünf mal fünf Zellen). Hier findet
+  // Platz, was in den engen Stollen keinen hätte (lebensplan.js). Nur an Strecken ohne Gefahr und ohne Kammer; eigener Würfel.
+  const grotten = [];
+  { const q = makeRng((seed * 48271 + 31) >>> 0), kand = [];
+    for (const e of edges) {
+      if (e.use || e.broken || nodes[e.a].chamber || nodes[e.b].chamber || e.a === S || e.b === S || e.a === G || e.b === G) continue;
+      const m = e.horiz ? cx(e.A.x + e.ux * e.len / 2) : cz(e.A.z + e.uz * e.len / 2);
+      for (const sd of [-1, 1]) {
+        const zelle = (a, b) => { const l = sd < 0 ? e.l0 - 1 - b : e.l0 + e.w + b; return e.horiz ? [m + a, l] : [l, m + a]; };
+        const lose = []; let ok = true, tor = true; for (let b = 0; b <= 6 && ok; b++) for (let a = -3; a <= 3; a++) { const [i, j] = zelle(a, b); if (i < 2 || j < 2 || i > CW - 3 || j > CH - 3) ok = false; else if (walk(i, j)) lose.push([i, j]); }
+        for (let a = -1; a <= 1; a++) { const [i, j] = zelle(a, -1); if (!walk(i, j)) tor = false; }
+        if (!ok || !tor || lose.length > 3) continue;   // bis zu drei einzelne Nischenzellen dürfen verschwinden, mehr wäre ein Nachbarstollen
+        kand.push({ e, sd, zelle, lose, m, w: (e.main ? 1 : 0) + (onPath.has(e.a) || onPath.has(e.b) ? 0.6 : 0) + q() });
+      }
+    }
+    while (grotten.length < 7 && kand.length) {
+      let best = null, bw = -1e9; for (const k of kand) { const [i, j] = k.zelle(0, 3), x = X0 + (i + 0.5) * GS, z = Z0 + (j + 0.5) * GS, d = grotten.reduce((s, g) => Math.min(s, Math.hypot(g.x - x, g.z - z)), 24), w = k.w + d * 0.12; if (d > 7 && w > bw) { bw = w; best = { k, x, z }; } }
+      if (!best) break; const { k, x, z } = best, e = k.e; for (const [i, j] of k.lose) set(i, j, 0);
+      for (let b = 0; b <= 5; b++) for (let a = -2; a <= 2; a++) { if (b === 0 && Math.abs(a) === 2 || b === 5 && Math.abs(a) === 2) continue; const [i, j] = k.zelle(a, b); set(i, j); }
+      e.use = 'grotte'; grotten.push({ x, z, dx: e.horiz ? 0 : k.sd, dz: e.horiz ? k.sd : 0, edge: e, side: k.sd, t: Math.abs((e.horiz ? X0 : Z0) + (k.m + 0.5) * GS - (e.horiz ? e.A.x : e.A.z)) });
+      for (let i = kand.length - 1; i >= 0; i--) if (kand[i].e === e) kand.splice(i, 1);
+    }
+  }
+
   // ---- Kollision: Felskanten in Läufen zusammengefasst. col = Gegner und Geschosse (mit Sperren an den Schluchten), colP = Spieler (kann hineinfallen)
   const col = new Colliders(4, 150), colP = new Colliders(4, 150);
   const seg = (ax, az, bx, bz, rr, tag) => { col.addSeg(ax, az, bx, bz, rr, tag); colP.addSeg(ax, az, bx, bz, rr, tag); };
@@ -252,6 +276,7 @@ export function makeLayout3(seed = 49) {
   const ceilAt = (x, z) => {
     let h = 3.15;
     for (const c of chambers) { const nd = nodes[c.n], d = Math.max(Math.abs(x - nd.x), Math.abs(z - nd.z)); if (d < c.h * GS + 0.5) h = Math.max(h, 3.15 + (c.kind === 'nest' ? 2.6 : 1.5) * Math.min(1, (c.h * GS + 0.5 - d) / 2)); }
+    for (const g of grotten) { const d = Math.max(Math.abs(x - g.x), Math.abs(z - g.z)); if (d < 2.4) h = Math.max(h, 3.15 + 0.9 * Math.min(1, (2.4 - d) / 1.2)); }
     const da = Math.hypot(x - arena.x, z - arena.z); if (da < arena.r + 1) h = Math.max(h, 3.15 + 6.2 * Math.max(0, Math.cos(Math.min(1, da / (arena.r + 1)) * Math.PI / 2)));
     const de = Math.max(Math.abs(x - entry.x), Math.abs(z - entry.z - 0.8)); if (de < 4.2) h = Math.max(h, 3.15 + 1.2 * Math.min(1, (4.2 - de) / 1.5));
     for (const p of pits) { const d = Math.max(Math.abs(x - p.cx) - (p.x1 - p.x0) / 2, Math.abs(z - p.cz) - (p.z1 - p.z0) / 2); if (d < 1.6) h = Math.max(h, 3.15 + 1.1 * Math.min(1, (1.6 - d) / 1.6)); }
@@ -271,6 +296,7 @@ export function makeLayout3(seed = 49) {
     for (const p of pits) if (p.edge === e) { const a = T(p.horiz ? p.a0 : p.cx, p.horiz ? p.cz : p.a0), b = T(p.horiz ? p.a1 : p.cx, p.horiz ? p.cz : p.a1); out.push([Math.min(a, b) - 0.9, Math.max(a, b) + 0.9, p]); }
     for (const v of vents) { const t = T(v.x, v.z); if (Math.abs((e.horiz ? v.z : v.x) - e.lat) < 0.5 && t > 0 && t < e.len) out.push([t - 1.0, t + 1.0]); }
     for (const q of plates) { const t = T(q.x, q.z); if (Math.abs((e.horiz ? q.z : q.x) - e.lat) < 1.2 && t > 0 && t < e.len) out.push([t - 1.2, t + 1.2]); }
+    for (const g of grotten) if (g.edge === e) out.push([g.t - 1.5, g.t + 1.5]);   // Durchschlupf in die Grotte: davor steht und hängt nichts
     if (e.a === nest) out.push([-1, 7 * GS + 0.4]); if (e.b === nest) out.push([e.len - 7 * GS - 0.4, e.len + 1]);   // im Kristallnest kein Ausbau
     return out; };
   for (const e of edges) {
@@ -652,7 +678,7 @@ export function makeLayout3(seed = 49) {
     name: 'Die verlassene Kohlemine', variant: VAR.id, variantName: VAR.name, level: 3, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
-    maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
+    maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, grotten, squeezes, pillars, entry, arena, portal,
     taken, frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
     miniDeko, chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, shafts, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),

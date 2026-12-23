@@ -477,6 +477,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const drips = [], finds = ['Proben','Helm','Vesper','Kerzen','Vermessung','Marken'];
   let crate = 0;
   for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot, 1, 1, { lang: q.l });
+  for (const o of L.leben || []) setze(o.n, mtx(o.x, o.y, o.z, o.rot, o.s));   // Seitengrotten (lebensplan.js)
   const live = [];
   for (const p of L.props) {
     if (hatEH(p.n) && ['Dampfwinde', 'Bohrer', 'Geode', 'Feuerkorb'].includes(p.n)) { setze(p.n, mtx(p.x, p.y, p.z, p.rot, p.s)); continue; }   // Bewegung steckt im Kit
@@ -816,9 +817,13 @@ export function buildWorld3(L, scene, Q = 1) {
     const edge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 3, 24, Math.PI * 0.8).rotateZ(Math.PI * 1.1), edgeMat); edge.position.y = -q.len + 0.62; swing.add(edge);
     const beam = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.6, 0.22, 0.24), beamMat); beam.rotation.y = Math.PI / 2; pivot.add(beam);
     return { q, swing, last: 0 }; });
+  // Risse im Deckenfels rund um einen lockeren Tropfstein: gezackte, spitz auslaufende Sprünge mit Abzweigen
+  const rissGeo = (() => { const p = []; const sprung = (x, z, a, l, w, tiefe) => { const n = 5; for (let i = 0; i < n; i++) { const k0 = i / n, k1 = (i + 1) / n, b = a + Math.sin(i * 12.9 + a * 7.7) * 0.55, x1 = x + Math.cos(b) * l / n, z1 = z + Math.sin(b) * l / n, w0 = w * (1 - k0), w1 = w * (1 - k1), nx = -Math.sin(b), nz = Math.cos(b);
+      p.push(x - nx * w0, 0, z - nz * w0, x + nx * w0, 0, z + nz * w0, x1 + nx * w1, 0, z1 + nz * w1, x - nx * w0, 0, z - nz * w0, x1 + nx * w1, 0, z1 + nz * w1, x1 - nx * w1, 0, z1 - nz * w1); if (tiefe && i === 2) sprung(x1, z1, b + (Math.sin(a * 5) > 0 ? 0.8 : -0.8), l * 0.45, w * 0.55, 0); x = x1; z = z1; } };
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.sin(i * 5.3) * 0.25; sprung(Math.cos(a) * 0.24, Math.sin(a) * 0.24, a, 0.42 + 0.3 * Math.abs(Math.sin(i * 2.7)), 0.024, 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; })();
   const dropGeo = new THREE.ConeGeometry(0.3, 1.7, 7).rotateX(Math.PI).translate(0, -0.85, 0);
   const drops = (L.drops || []).map((d) => { const m = hatEH('Tropfsteinfalle') ? instantiate('EH_Tropfsteinfalle') : new THREE.Mesh(dropGeo, S.rockDyn); m.scale.set(d.s, Math.min(d.s, (d.y - 2.0) / 1.7), d.s); m.position.set(d.x, d.y, d.z); group.add(m);   // breit und gedrungen: die Spitze lauert über den Köpfen, nicht mitten im Gang
-    const crack = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 7).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a221a, transparent: true, opacity: 0.8, depthWrite: false })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
+    const crack = new THREE.Mesh(rissGeo, new THREE.MeshBasicMaterial({ color: 0x120d0a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
     return { d, m, st: 0, t: 0, v: 0 }; });
   const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } };
   const dropObj = (ev) => { const r = drops[ev.i]; if (!r) return; if (ev.st === 1 && r.st === 0) { r.st = 1; r.t = 0; mineSfx('knarren', vol(r.d.x, r.d.z, 18)); } else if (ev.st === 2) { if (r.st < 2) { r.st = 2; r.v = 0; } } };

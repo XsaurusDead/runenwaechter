@@ -1221,3 +1221,13 @@ Greifradius 0,2 m. `b.da` sagt, ob ein Trank vorhanden ist, `b.g.visible` nur, o
 
 **Schutzhüllen** haben eigene Leuchtwerte je Spieler (`Fundstueck` mit `eigen`): Die eigene Hülle leuchtet kurz auf und wird dann schwach, damit Ziel und Rune zu
 sehen bleiben. In der letzten Sekunde pulsiert sie.
+
+## Lebendige Welten (`lebensplan.js`, `lebenswelt.js`)
+
+`lebensplan.js` rechnet nur: Welche Stücke stehen wo (aus der fertigen Karte, mit eigenem Zufall, damit die Karten selbst gleich bleiben). `lebenswelt.js` lädt
+Baukästen und Tiere und bewegt sie. Alles ist Kulisse; der Gastgeber muss nichts davon verschicken, weil alle dieselbe Karte und denselben Plan rechnen.
+
+- Schloss: Standuhr mit Eule, Harfe, Zauberschach, Grammophon, Schaukelstuhl, Aquarium, Alraunen, Blumenampeln, Kater am Kamin. Möbel mit fester Lage stehen in `NEU` (`hub.js`).
+- Grasland: Windmühle, Pilzhaus, Ballon, Obstwiese, Picknick, Bienenkörbe, Kaninchenbau. Frosttal: Iglu-Lager mit Pinguinen, Blockhütte, Schneeburg, Schmucktanne.
+- Mine: sieben Seitengrotten (`L.grotten` in `layout3.js`) mit je einem Schaustück. Wüste: Schiff, Riesenhand, Teeplatz, Töpferei, Kakteen. Höllenschlund: Drachenbrunnen, Drachennest, Basaltinseln in der Lava.
+- Was auf dem Boden steht, gehört in die Liste `WIRFT` der jeweiligen Welt, sonst fehlt der Kontaktschatten und es wirkt aufgesetzt.

@@ -53,6 +53,8 @@ const PROJ_LOOK = { glut: [0xff7a20, 0.5, 2], eis: [0xa8ecff, 0.4, 1], feuerball
   dorn: [0x7ae06a, 0.35, 1], phoenix: [0xffa030, 0.85, 3], speer: [0xbff0ff, 0.9, 2], kugel: [0x9ad0ff, 1.7, 2], klinge: [0xcfe8ff, 0.9, 1], kaefer: [0xc8ff5a, 0.4, 1], pfeil: [0xe8d8b0, 0.18, 1] };
 // Zonen am Boden: Farbe, Deckkraft der Scheibe, Partikel pro Sekunde
 const ZONE_LOOK = { heil: [0x6aff8a, 0.3, 14], gift: [0x9aff3a, 0.42, 14], brand: [0xd0501a, 0.4, 14], blizzard: [0x8fc8e0, 0.22, 34], wolke: [0x3f8a34, 0.28, 11], ranken: [0x3f9a3a, 0.4, 8], zeit: [0xd09aff, 0.1, 10], falle: [0xd09aff, 0, 0], turm: [0xd09aff, 0, 4], fwall: [0xff7a20, 0, 26], eiswall: [0xbfeaff, 0, 0] };
+const NEBELFARBE = [null, 0x8fae9c, 0x9fbfd6, 0x7f9a9a, 0xc9a26c, 0x9a5a48];
+const KAMPFART = [null, 'natur', 'eis', 'erz', 'sand', 'glut'];   // Stoff der Bodenzeichen je Ebene (bosswerk.js)
 let THORNS = null, TRAP = null;
 function thornGeo() { if (THORNS) return THORNS; const parts = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + (i % 2) * 0.3, r = 0.35 + (i % 3) * 0.3, h = 0.5 + (i % 4) * 0.22; const c = new THREE.ConeGeometry(0.07, h, 4).translate(0, h / 2, 0).rotateZ(((i % 3) - 1) * 0.35).translate(Math.cos(a) * r, 0, Math.sin(a) * r); parts.push(c); } THORNS = mergeGeometries(parts); return THORNS; }
 function trapGeo() { if (TRAP) return TRAP; TRAP = mergeGeometries([new THREE.RingGeometry(0.95, 1.1, 28), new THREE.RingGeometry(0.4, 0.5, 6), new THREE.RingGeometry(0.62, 0.68, 3)]).rotateX(-Math.PI / 2); return TRAP; }
@@ -418,7 +420,7 @@ export class View {
         else { const start = target.clone().add(V(5, 24, 3)); const rock = new THREE.Group(); rock.add(new THREE.Mesh(new THREE.DodecahedronGeometry(radius * 0.18, 0), basic(0xff6a20))); rock.add(glow(color, radius * 1.3)); beams.mesh(rock, delay, (o, k) => { o.position.lerpVectors(start, target, Math.min(1, k * k * 1.05)); o.rotation.x += 0.2; fx.emit(o.position, 4, Math.random() < 0.5 ? color : 0xffc040, { speed: 1, life: 0.6, spread: 0.8 }); }); sfx('meteorCall'); }
         break;
       }
-      case 'ring': { const y = H(ev.x, ev.z) + 0.08; const ring = new THREE.Mesh(new THREE.RingGeometry(ev.r - 0.2, ev.r, 40).rotateX(-Math.PI / 2), basic(0xff4020, { transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); const disc = new THREE.Mesh(new THREE.CircleGeometry(ev.r, 40).rotateX(-Math.PI / 2), basic(0xff4020, { transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide })); const g = new THREE.Group(); g.add(ring, disc); g.position.set(ev.x, y, ev.z); beams.mesh(g, ev.d, (o, k) => { disc.scale.setScalar(Math.max(0.01, k)); }); sfx('slamWarn'); break; }
+      case 'ring': if (this.bw.boden) { this.bw.event({ a: 'kreis', x: ev.x, z: ev.z, r: ev.r, d: ev.d, w: 'nichts', s: KAMPFART[this.ctx.ebene] || 'glut' }); break; } else { const y = H(ev.x, ev.z) + 0.08; const ring = new THREE.Mesh(new THREE.RingGeometry(ev.r - 0.2, ev.r, 40).rotateX(-Math.PI / 2), basic(0xff4020, { transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); const disc = new THREE.Mesh(new THREE.CircleGeometry(ev.r, 40).rotateX(-Math.PI / 2), basic(0xff4020, { transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide })); const g = new THREE.Group(); g.add(ring, disc); g.position.set(ev.x, y, ev.z); beams.mesh(g, ev.d, (o, k) => { disc.scale.setScalar(Math.max(0.01, k)); }); sfx('slamWarn'); break; }
       case 'thud': { const p = V(ev.x, H(ev.x, ev.z) + 0.2, ev.z); fx.emit(p, Math.round(30 * ev.r), 0xa09080, { speed: 2.5 * ev.r, life: 0.7, gravity: 3, spread: 1 }); sfx('slam'); if (this.near(p, ev.r + 4)) this.ctx.shake(0.35); break; }
       case 'swing': fx.emit(V(ev.x, ev.y, ev.z), 24, 0xd8c8b0, { speed: 4, life: 0.35 }); sfx('fizzle'); break;
       case 'block': fx.emit(V(ev.x, ev.y, ev.z), 22, 0x9fe4ff, { speed: 3, life: 0.5 }); sfx('frost'); break;
@@ -450,7 +452,8 @@ export class View {
     const g = new THREE.Group(); g.position.set(ev.x, y, ev.z);
     const Z = { id: ev.id, k, g, t: ev.d, max: ev.d, x: ev.x, y, z: ev.z, r: ev.r, a: ev.a || 0, hl: ev.hl || 0, vx: ev.vx || 0, vz: ev.vz || 0, col, op, rate, fade: [] };
     const add = (geo, mat, baseOp) => { const m = new THREE.Mesh(geo, mat); g.add(m); if (baseOp) Z.fade.push([mat, baseOp]); return m; };
-    if (this.runeFX.zone(ev, Z)) { this.scene.add(g); this.zones.push(Z); }
+    if (k === 'gift' && this.bw.boden) { Z.rate = 0; Z.op = 0; this.bw.event({ a: 'zone', x: ev.x, z: ev.z, r: ev.r, d: 0, l: ev.d, s: 'natur' }); this.scene.add(g); this.zones.push(Z); }   // Giftlache der Gegner: Pilze, Schwaden, Blasen
+    else if (this.runeFX.zone(ev, Z)) { this.scene.add(g); this.zones.push(Z); }
     else {
     if (op) add(new THREE.CircleGeometry(ev.r, 28).rotateX(-Math.PI / 2), basic(col, { transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }), op);
     if (k === 'ranken') { const m = add(thornGeo(), new THREE.MeshLambertMaterial({ color: 0x4a6a2a })); m.scale.set(ev.r / 1.2, 1, ev.r / 1.2); Z.grow = m; m.scale.y = 0.01; }
@@ -612,27 +615,29 @@ export class View {
   // Nebelring: steht am Rand des sicheren Bereichs; wer draußen ist, sieht kaum noch etwas
   updateFog(dt) {
     const F = this.L.fog, scene = this.scene; if (!F) return;
+    this.schleier ||= new THREE.Color(NEBELFARBE[this.ctx.ebene] ?? 0x8a9694).multiplyScalar(0.85);
     if (!this.fogMesh) {
       if (!this.fogR) return;
-      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 } },
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, R: { value: 1 }, muster: { value: this.bw.muster }, farbe: { value: new THREE.Color(NEBELFARBE[this.ctx.ebene] ?? 0x9aa8a4) } },
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `uniform float t; varying vec3 vP;
-          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-          float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
-          void main(){ float a = atan(vP.z, vP.x); float h = vP.y;
-          // Schwaden: zwei Lagen Rauschen, die langsam um den Ring wandern
-          float n = noise(vec2(a * 9.0 + t * 0.05, h * 0.16 - t * 0.03)) * 0.6 + noise(vec2(a * 23.0 - t * 0.08, h * 0.4 + t * 0.05)) * 0.4;
-          float al = (0.5 + n * 0.45) * smoothstep(36.0, 10.0, h + n * 8.0); gl_FragColor = vec4(mix(vec3(0.50,0.57,0.56), vec3(0.72,0.78,0.76), n), al); }` });
+        fragmentShader: `uniform float t; uniform float R; uniform vec3 farbe; uniform sampler2D muster; varying vec3 vP;
+          // Schwaden in echter Größe, egal wie weit der Ring ist: das Muster wird von zwei Seiten aufgelegt und nach der Wandrichtung gemischt
+          vec3 lage(float m, vec2 zug, vec2 w){ vec2 q = vP.xz * R * m; float h = vP.y * m * 0.9; return texture2D(muster, vec2(q.x, h) + zug).rgb * w.x + texture2D(muster, vec2(q.y + 0.37, h) + zug).rgb * w.y; }
+          void main(){ vec2 w = vP.zx * vP.zx; w = w * w; w /= w.x + w.y; float h = vP.y;
+          vec3 a = lage(0.019, vec2(t * 0.005, -t * 0.006), w), b = lage(0.053, vec2(-t * 0.011 + a.g * 0.12, -t * 0.014 + a.g * 0.09), w); float n = a.g * 0.6 + b.g * 0.4, f = b.g;
+          float al = smoothstep(30.0, 8.0, h + (0.5 - n) * 40.0) * (0.72 + 0.4 * n), licht = smoothstep(0.28, 0.72, n * 0.7 + f * 0.3);
+          vec3 c = mix(farbe * 0.62, mix(farbe, vec3(1.0), 0.45), licht) + farbe * smoothstep(0.55, 0.9, f) * 0.18;   // Kämme fangen Licht
+          gl_FragColor = vec4(c, clamp(al, 0.0, 0.96)); }` });
       this.fogMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 40, 72, 1, true).translate(0, 16, 0), mat); this.fogMesh.renderOrder = 900; this.fogMesh.frustumCulled = false; scene.add(this.fogMesh);
       this.fogBase = scene.fog ? { c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far } : null; this.fogShow = 0; this.fogOut = 0;
     }
     this.fogShow += ((this.fogR || this.fogShow) - this.fogShow) * Math.min(1, dt * 3);
     this.fogMesh.visible = this.fogR > 0; if (!this.fogR) { this.fogShow = 0; }
     const cam = this.ctx.camera.getWorldPosition(V()), d = Math.hypot(cam.x - F.x, cam.z - F.z);
-    this.fogMesh.position.set(F.x, this.L.heightAt(F.x, F.z) - 4, F.z); this.fogMesh.scale.set(this.fogShow || 1, 1, this.fogShow || 1); this.fogMesh.material.uniforms.t.value = this.time;
+    this.fogMesh.position.set(F.x, this.L.heightAt(F.x, F.z) - 4, F.z); this.fogMesh.scale.set(this.fogShow || 1, 1, this.fogShow || 1); this.fogMesh.material.uniforms.t.value = this.time; this.fogMesh.material.uniforms.R.value = this.fogShow || 1;
     // draußen: dichter grauer Schleier
     const out = this.fogR > 0 && d > this.fogR ? 1 : 0; this.fogOut += (out - this.fogOut) * Math.min(1, dt * 2.5);
-    if (this.fogBase && scene.fog) { const k = this.fogOut; scene.fog.color.copy(this.fogBase.c).lerp(new THREE.Color(0x8a9694), k); scene.fog.near = this.fogBase.n + (1.5 - this.fogBase.n) * k; scene.fog.far = this.fogBase.f + (16 - this.fogBase.f) * k; if (scene.background?.isColor && this.bgBase === undefined) this.bgBase = scene.background.clone(); if (this.bgBase) scene.background.copy(this.bgBase).lerp(new THREE.Color(0x8a9694), k); }
+    if (this.fogBase && scene.fog) { const k = this.fogOut; scene.fog.color.copy(this.fogBase.c).lerp(this.schleier, k); scene.fog.near = this.fogBase.n + (1.5 - this.fogBase.n) * k; scene.fog.far = this.fogBase.f + (16 - this.fogBase.f) * k; if (scene.background?.isColor && this.bgBase === undefined) this.bgBase = scene.background.clone(); if (this.bgBase) scene.background.copy(this.bgBase).lerp(this.schleier, k); }
   }
   inFog() { return (this.fogOut || 0) > 0.5; }
 

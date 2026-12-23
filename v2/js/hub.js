@@ -2,7 +2,7 @@
 // (Ruhmeshalle mit Trophäenwand, Bestiarium, Sternwarte, Lesebalkon), östlich der Zauberladen mit Skin-Ecke, westlich das eigene Zimmer.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
-import { lib, StaticBatch, instantiate, buendeln } from './assets.js';
+import { lib, creatures, StaticBatch, instantiate, buendeln } from './assets.js';
 import { Spuren } from './spuren.js';
 import { Colliders } from './collide.js';
 import { GLOW } from './fx.js';
@@ -16,6 +16,7 @@ import { haendlerDa, macheMirko } from './haendler.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { RFT } from './rfmove.js';
 import { hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
+import { makeTier, oben } from './lebenswelt.js';
 import { zauberbilder } from './zauberbilder.js';
 import { canvasTex, normalFrom, plankTexture, mosaicTexture, rugTexture, paintingTexture, signTexture, makeFire } from './hubparts.js';
 
@@ -24,7 +25,7 @@ const UP = V(0, 1, 0);
 const mtx = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), typeof s === 'number' ? V(s, s, s) : s);
 
 // ---- Maße (Meter). Winkel a: 0 = Osten (+x), π/2 = Süden (+z), π = Westen, -π/2 = Norden
-const WIRFT = /^(Bookcase_2_hub|Sessel|Tisch_Rund|TableLarge|Chair_1|D_Chair|Pflanze_|MD_CandelabrumTall|Bench|CrateWooden|Barrel|Workbench|Cabinet|Stool|BedTwin1|NightstandShelf|BookStand|Spiegel|Cauldron|CageSmall|CandleStickStand|D_Pedestal2|Fernrohr|Wegweiser|ColumnRound|Kamin$|BookStack_2|Holzscheite)/;
+const WIRFT = /^(Bookcase_2_hub|Sessel|Tisch_Rund|TableLarge|Chair_1|D_Chair|Pflanze_|MD_CandelabrumTall|Bench|CrateWooden|Barrel|Workbench|Cabinet|Stool|BedTwin1|NightstandShelf|BookStand|Spiegel|Cauldron|CageSmall|CandleStickStand|D_Pedestal2|Fernrohr|Wegweiser|ColumnRound|Kamin$|BookStack_2|Holzscheite|Standuhr|Harfe|Zauberschach|Schaukelstuhl|Aquarium)/;
 export const RL = 11.5, HL = 9.6;           // Radius der Halle und Höhe der Wand bis zum Kuppelfuß
 const DH = 7.2;                             // Höhe der Glaskuppel
 const GY = 4.5, GR = 9.0;                   // Empore: Bodenhöhe und Innenkante (Geländer)
@@ -59,11 +60,25 @@ const CHAIRS = [[-1.95, -7.5], [1.95, -7.5]];   // Sessel am Kamin der Halle
 const TABLES = [[3.66, -3.41, 0.82], [-3.66, -3.41, -0.82], [4.07, 2.9, -0.95], [-4.07, 2.9, 0.95]];
 const NOOK = [-0.785, Math.PI + 0.785];     // Leseecken unter der Empore: genau zwischen zwei Säulen
 const LADDERS = [-0.42, Math.PI + 0.42, 2.1, 1.02];   // Rollleitern an den Regalen im Erdgeschoss
-const AUSLAGE = [2.75, -2.6];               // zwei runde Tische mit Ware im Laden
+const AUSLAGE = -2.6;               // runder Tisch mit Ware im Laden (gegenüber steht die Bank mit den Alraunen)
 const TAFEL = { x: 2.6, y: 1.5, z: 2.27, ry: -0.56, w: 1.5 };   // freistehende Tafel am Globus
 const HIMMEL = [10.62, -Math.PI / 2 - 0.19];   // Himmelsglobus in der Sternwarte (Radius, Winkel)
 const LADDERS_G = [-1.1, Math.PI + 1.1, 0.95, 2.45];  // … und auf der Empore
 const pol = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
+
+// Neue Möbel aus dem Paket „Lebendige Welten“: Name, x, z, Blickrichtung, Größe, Bereich, Halbmesser zum Dagegenlaufen
+const zurMitte = (a) => -a - Math.PI / 2;
+const NEU = [
+  ['Standuhr', ...pol(10.4, -1.09), zurMitte(-1.09), 1, 'h', 0.38],
+  ['Harfe', ...pol(8.3, -1.02), zurMitte(-1.02) + 0.5, 1, 'h', 0.4],
+  ['Zauberschach', 0, -7.95, 0, 1, 'h', 0.42],
+  ['Schaukelstuhl', ...pol(9.95, Math.PI + 1.12), zurMitte(Math.PI + 1.12) + 0.25, 1, 'h', 0.5],
+  ['Aquarium', SHOP.x1 - 0.42, 3.15, -Math.PI / 2, 1, 's', 0.5],
+  ['Besen', -15.95, ROOM.z0 + 0.5, 0, 1, 'r', 0.3],
+  ['Grammophon', -18.86, ROOM.z1 - 0.42, Math.PI, 1, 'r', 0.36],
+];
+const TEE = pol(10.15, Math.PI + 0.995), ALRAUNEN = [SHOP.x0 + 0.5, 2.7];   // Teetisch am Schaukelstuhl, Bank mit Alraunen im Laden
+const AMPELN = [[...pol(9.8, -0.93), GY - 0.3, 'h'], [...pol(9.8, Math.PI + 0.93), GY - 0.3, 'h'], [SHOP.x0 + 0.8, 3.55, SHOP.h, 's'], [ROOM.x0 + 0.85, 3.2, ROOM.h, 'r']];   // x, z, Höhe des Hakens
 
 // ================================================================ Layout: Kollision je Stockwerk, Boden, Startpunkt, Stationen
 export function makeHubLayout() {
@@ -102,10 +117,12 @@ export function makeHubLayout() {
   // Zimmer
   col.addCircle(FIG[0], FIG[1], 0.75); col.addSeg(BED[0], BED[1] - 1.0, BED[0], BED[1] + 1.0, 1.0); col.addSeg(-15.2, -4.05, -13.8, -4.05, 0.5); col.addCircle(-18.6, -4.1, 0.45); col.addCircle(-15.0, 4.0, 0.42);
   col.addSeg(HEARTH[0] - 0.1, HEARTH[1] - 1.2, HEARTH[0] - 0.1, HEARTH[1] + 1.2, 0.45); col.addCircle(-13.6, -2.2, 0.52); col.addSeg(ROOM.x0 + 0.4, -3.6, ROOM.x0 + 0.4, -2.2, 0.4);
-  // Dazu: Alchemietisch, Auslagetische und Kisten im Laden, Bücherregal und Bank im Zimmer, Gestell der freistehenden Tafel (siehe „Einrichtung“ im Aufbau)
-  col.addSeg(17.1, -4.25, 18.4, -4.25, 0.36); col.addCircle(18.0, -3.3, 0.24); for (const z of AUSLAGE) col.addCircle(12.9, z, 0.6); col.addCircle(21.15, 2.75, 0.36); col.addCircle(21.1, 3.6, 0.42);
-  col.addSeg(-20.25, 4.55, -19.15, 4.55, 0.2); col.addSeg(-20.6, -4.45, -19.2, -4.45, 0.18);
+  // Dazu: Alchemietisch und Auslagetisch im Laden, Bücherregal und Bank im Zimmer, Gestell der freistehenden Tafel (siehe „Einrichtung“ im Aufbau)
+  col.addSeg(17.1, -4.25, 18.4, -4.25, 0.36); col.addCircle(18.0, -3.3, 0.24); col.addCircle(12.9, AUSLAGE, 0.6);
+  col.addSeg(-20.5, 4.55, -19.4, 4.55, 0.2); col.addSeg(-20.6, -4.45, -19.2, -4.45, 0.18);
   { const c = Math.cos(TAFEL.ry) * 0.7, d = -Math.sin(TAFEL.ry) * 0.7; col.addSeg(TAFEL.x - c, TAFEL.z - d, TAFEL.x + c, TAFEL.z + d, 0.12); }
+  // ---- Neue Möbel
+  for (const [n, x, z, , , , rad] of NEU) if (hat(n)) col.addCircle(x, z, rad); if (hat('Teeservice')) col.addCircle(TEE[0], TEE[1], 0.36); if (hat('Alraunen')) col.addSeg(ALRAUNEN[0], ALRAUNEN[1] - 0.5, ALRAUNEN[0], ALRAUNEN[1] + 0.5, 0.3);
   // ---- Möbel auf der Empore
   for (const a of BEAST_A) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
   { const [x, z] = pol(HIMMEL[0], HIMMEL[1]); colUp.addCircle(x, z, 0.38); }                                 // Himmelsglobus
@@ -701,15 +718,12 @@ export function buildHub(L, scene) {
     { const ch = 's';   // Alchemietisch zwischen Tafel und Käfig
       put('TableLarge', 17.75, 0, -4.25, 0, V(0.62, 1, 0.75), ch); put('MD_BookOpen', 17.62, 0.81, -4.1, 0.15, 0.3, ch); put('SmallBottles_1', 18.35, 0.81, -4.42, 0, 1.5, ch); put('Potion_2', 17.08, 0.81, -4.42, 0.4, 1.3, ch); put('Potion_4', 17.3, 0.81, -4.45, 1, 1.2, ch); put('CandleStickTriple_hub', 17.85, 0.81, -4.47, 0, 0.8, ch); put('Chalice', 18.36, 0.81, -4.05, 0, 1, ch); put('Scroll_1', 17.1, 0.81, -4.08, 0.5, 1, ch);
       put('CrateWooden', 17.35, 0.03, -4.4, 0.1, 0.5, ch); put('Stool', 18.0, 0, -3.3, 0.6, 0.9, ch);
-      // Auslagetische links und rechts vom Eingang
-      const [a, b] = AUSLAGE; for (const z of AUSLAGE) put('Tisch_Rund', 12.9, 0, z, 0, 0.6, ch);
-      put('Armillar', 12.72, 0.69, a + 0.1, 0.4, 0.42, ch); put('BookStack_1', 13.2, 0.69, a - 0.18, 1.2, 1, ch); put('Potion_1', 13.16, 0.69, a + 0.24, 0, 1.2, ch); put('Scroll_2', 12.86, 0.69, a - 0.32, 1.9, 1, ch);
+      // Auslagetisch neben dem Eingang
+      const b = AUSLAGE; put('Tisch_Rund', 12.9, 0, b, 0, 0.6, ch);
       put('Sanduhr', 12.72, 0.69, b - 0.1, 0.3, 0.9, ch); put('SmallBottles_1', 13.12, 0.69, b - 0.24, 0.2, 1.4, ch); put('CandleStick', 12.94, 0.69, b + 0.3, 0, 1, ch); put('CoinPile', 13.24, 0.69, b + 0.12, 0, 1, ch);
-      // Vorräte hinter der Theke
-      put('Barrel', 21.15, 0, 2.75, 0.8, 1, ch); put('CrateWooden', 21.1, 0.04, 3.6, 0.12, 0.85, ch); put('Potion_1', 21.0, 0.8, 3.45, 0, 1.3, ch); put('Potion_4', 21.22, 0.8, 3.7, 0, 1.3, ch); put('Kerzenstumpf', 21.15, 0.9, 2.75, 0, 1, ch);
       for (const [x, z] of [[13.35, 2.1], [13.35, -2.0], [19.95, 2.6], [17.75, -2.9]]) ampel(x, SHOP.h - 0.33, z, ch); }
     { const ch = 'r';   // eigenes Regal unter der roten Fahne, Bank unter der blauen, Krimskrams auf dem Schrank
-      putM('Bookcase_2_hub_C', mtx(-19.7, 0, ROOM.z1 - 0.22, Math.PI, V(0.92, 0.88, 0.95)), ch); putM('Globusmond', mtx(-20.05, 2.2 + 0.15, ROOM.z1 - 0.26, 0.7, 0.15), ch); put('BookStack_1', -19.5, 2.2, ROOM.z1 - 0.26, 0.5, 1, ch);
+      putM('Bookcase_2_hub_C', mtx(-19.95, 0, ROOM.z1 - 0.22, Math.PI, V(0.92, 0.88, 0.95)), ch); putM('Globusmond', mtx(-20.3, 2.2 + 0.15, ROOM.z1 - 0.26, 0.7, 0.15), ch); put('BookStack_1', -19.75, 2.2, ROOM.z1 - 0.26, 0.5, 1, ch);
       put('Bench', -19.9, 0, -4.48, 0, V(0.6, 0.9, 0.9), ch); put('BookStack_2', -20.35, 0.49, -4.48, 0.9, 1.1, ch); putM('Teppich_Rund', mtx(-19.6, 0.012, 3.2, 0.3, 0.8), ch, { t: 0x5a8a5a });
       put('Armillar', ROOM.x0 + 0.33, 1.9, -3.35, 0.4, 0.4, ch); put('BookStack_1', ROOM.x0 + 0.33, 1.9, -2.55, 1.1, 1, ch);
       putM('Luftschiff', mtx(-14.4, 3.15, 0.7, 0.9, 0.62), ch); putM('Schilderkette', mtx(-14.4, 3.83, 0.7), ch); putM('Schilderkette', mtx(-14.4, 4.24, 0.7, 1.57), ch);   // Modell-Luftschiff über dem Weg zum Bett
@@ -726,6 +740,11 @@ export function buildHub(L, scene) {
   }
   put('Feder',-14.27,.815,-4.41,0,.78,'r');
   put('Sanduhr',-15.15,.815,-4.06,0,.72,'r');
+  // ---- Neue Möbel: Standuhr, Harfe, Zauberschach, Schaukelstuhl mit Tee, Aquarium, Alraunen, Besen, Grammophon, Blumenampeln
+  for (const [n, x, z, rot, s, ch] of NEU) if (hat(n)) { if (n !== 'Grammophon') { put(n, x, 0, z, rot, s, ch); continue; } put('Tisch_Rund', x, 0, z, 0, 0.56, ch); putM(n, mtx(x, boxOf('Tisch_Rund').max.y * 0.56, z, rot, s), ch); }
+  if (hat('Teeservice')) { put('Tisch_Rund', TEE[0], 0, TEE[1], 0, 0.5, 'h'); putM('Teeservice', mtx(TEE[0], boxOf('Tisch_Rund').max.y * 0.5, TEE[1], 0.6, 0.9), 'h'); }
+  if (hat('Alraunen')) { put('Bench', ALRAUNEN[0], 0, ALRAUNEN[1], Math.PI / 2, 1, 's'); putM('Alraunen', mtx(ALRAUNEN[0], boxOf('Bench').max.y, ALRAUNEN[1], Math.PI / 2), 's'); }
+  if (hat('Blumenampel')) for (const [x, z, y, ch] of AMPELN) putM('Blumenampel', mtx(x, y, z, r() * 6.28), ch);
   for (const p of lib.SH_MD_BookOpen.parts) p.mat.side = THREE.DoubleSide;
   { let y0 = 0; const S = new Spuren({ hoehe: () => y0 + 0.012, frei: () => true, seed: 11, ton: 0x6a5140, kraft: 1, rand: 0, weit: 30 }), v = V();
     for (const [n, m] of steht) {
@@ -903,6 +922,12 @@ export function buildHub(L, scene) {
   const beasts = () => { for (const b of BEASTS) { const won = (profile.stats?.['lvl' + b.lvl] || 0) >= 1; if (won === b.shown) continue; b.shown = won; b.fig.root.visible = won; if (won) b.fig.set(b.file); b.plate.material.map = signTexture(won ? b.name.split(',')[0] : '???', { sub: won ? b.name.split(', ')[1] || '' : 'noch unbesiegt' }); b.plate.material.needsUpdate = true; } };
   beasts();
 
+  // ---- Die Schlosskatze wohnt am Kamin und streift durch die Halle, die Eule sitzt auf der Standuhr
+  const tiere = [], wuerfel = makeRng(77), frei = (x, z) => Math.hypot(x, z) < 10.2 && !L.col.nah(x, z, 0.24);
+  if (creatures.schlosskatze) tiere.push(makeTier({ id: 'schlosskatze', x: 0.95, z: -8.9, r: 5.2, yaw: 0.4 }, () => 0, frei, wuerfel));
+  if (creatures.schlosseule && hat('Standuhr')) { const [x, z] = [NEU[0][1], NEU[0][2]]; tiere.push(makeTier({ id: 'schlosseule', x, z, y: oben(lib.MO_Standuhr, 0, 0) - 0.01, r: 0, yaw: NEU[0][3] }, () => 0, () => true, wuerfel)); }
+  for (const c of tiere) group.add(c.root);
+
   const tmp = V();
   // Bewegte Dinge in Laden und Zimmer: nur zeichnen, wenn man sie durch den Türbogen sehen kann (Kasten ±1 m, 2,6 m hoch)
   let ton = null; const torSchild = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Abenteuertor', { sub: 'Wähle dein Ziel am Globus' }), fog: false })); torSchild.position.set(0, 1.95, RL - 0.16); torSchild.rotation.y = Math.PI; torSchild.visible = false; if (tor) group.add(torSchild);
@@ -952,7 +977,7 @@ export function buildHub(L, scene) {
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       dollT += dt; if (dollT > 5) { dollT = 0; const n = GESTEN[geste++ % GESTEN.length]; if (n === 'Attack' || !doll.zeige(n)) doll.attack(); }
-      rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos, verdeckt);
+      if (camPos) for (const c of tiere) c.update(dt, camPos, c.sichtbar(camPos)); rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos, verdeckt);
       if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
       if (zeigen(figure.root, FIG[0], FIG[1], camPos)) { const d = camPos.distanceTo(figure.root.position), nah = d < 3.4; figT += dt; if (nah && !figNah && figT > 14 && figure.zeige('Winken')) figT = 0; else if (nah && figT > 16) { figT = 0; figure.zeige('Nicken'); } figNah = nah; figure.update(dt); figure.schau(dt, d < 8 ? camPos : null); }
       if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) { doll.update(dt); doll.schau(dt, camPos.distanceTo(doll.root.position) < 6 ? camPos : null); }
