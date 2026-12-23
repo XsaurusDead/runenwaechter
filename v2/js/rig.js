@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { instantiate } from './assets.js';
 import { GLOW } from './fx.js';
+import { Zauberstab } from './staebe.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -24,7 +25,7 @@ export class Rig {
     this._btn = {};
 
     // Zauberstab (wandert zwischen VR-Hand und Kamera)
-    this.wand = new THREE.Group(); this.wandModel = instantiate('Stab_Lehrling'); this.wand.add(this.wandModel); this.wandBase = 0xb48cff; this.charm = null;
+    this.wand = new THREE.Group(); this.stab = null; this.wandBase = 0xb48cff; this.charm = null;   // den Stab legt setWand an
     this.wandGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     this.wandGlow.scale.setScalar(0.1); this.wandGlow.position.set(0, 0, -0.3); this.wand.add(this.wandGlow);
     this.wandTipLocal = V(0, 0, -0.318);
@@ -61,13 +62,20 @@ export class Rig {
   }
   setVR() { this.mode = 'vr'; this.attachVR(); }
 
-  // Anderen Stab (Modellname), Grundleuchten und Anhänger anlegen
-  setWand(model, glow, charm) {
-    this.wand.remove(this.wandModel); this.wandModel = instantiate(model); this.wand.add(this.wandModel);
+  // Anderen Stab (Modellname, Bausatz als Ersatz), Grundleuchten und Anhänger anlegen. figur() baut den Anhänger; er bleibt hängen, solange es derselbe ist
+  setWand(model, glow, figur, kit = null, charmId = null) {
+    if (this.stab?.name_ !== model) {
+      const alt = this.stab, neu = this.stab = new Zauberstab(model, glow, { funken: this.scene, kit }); neu.name_ = model; this.wand.add(neu);
+      if (alt) { neu.visible = false; neu.bereit.then(() => { alt.dispose(); neu.visible = true; }); }   // der alte Stab bleibt in der Hand, bis der neue geladen ist
+    }
     this.wandBase = glow; this.wandGlow.material.color.set(glow);
-    if (this.charm) this.wand.remove(this.charm);
-    this.charm = charm; if (charm) { charm.position.set(0, -0.013, 0.062); this.wand.add(charm); }
+    if (charmId === (this.charm?.name_ ?? null)) return; this.charm?.dispose?.(); if (this.charm) this.wand.remove(this.charm);
+    this.charm = figur?.() || null; if (this.charm) { this.charm.name_ = charmId; this.charm.position.set(0, -0.013, 0.062); this.wand.add(this.charm); }
   }
+  // Schein an der Stabspitze: die neuen Stäbe leuchten selbst, dort reicht ein Hauch
+  glimmen(g) { this.wandGlow.scale.setScalar(g * (this.stab?.fertig ? 0.6 : 1)); }
+  // Stab und Anhänger bewegen (nach dem Umsetzen der Hände). stufe: 0 Ruhe, 1 Zeichnen, 2 eingerastet
+  belebe(dt, t, stufe, farbe) { const s = this.stab; if (!s) return; s.update(dt, t, stufe, farbe); this.charm?.update?.(dt, s.l, s.misch, s.stoss); }
 
   pulse(hand, v, ms) { if (!this.opt.vib) return; try { this[hand].source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
 

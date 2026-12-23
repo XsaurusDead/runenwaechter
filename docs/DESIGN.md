@@ -1176,3 +1176,10 @@ Seed. Schatz- und Grabkammer sowie die Thronhalle haben Läufer, Grabbeigaben un
 Schatten (`Spuren.schatten`, `Spuren.kante`), im Staub Abdrücke nackter Füße. Die Eingangsgänge haben eine bemalte Sternendecke.
 Sichtprüfung in beide Richtungen (`kammersicht`): in einer Halle wird von der Wüste nur gezeichnet, was durch das Tor zu sehen ist, und umgekehrt
 (Quest in den Kammern: im Mittel rund 140.000 bis 160.000 statt 207.000 Dreiecke).
+
+## Zauberstab in der Hand (`staebe.js`, `spur.js`)
+
+Der Stab hat vier Bewegungen: ruhen, zeichnen, geladen, wirken. Der Anhänger schwingt als Doppelpendel in Weltkoordinaten und wird nur neu gebaut, wenn er wechselt
+(`rig.setWand` läuft auch bei jedem Erfolg). Die Leuchtspur hängt von Anfang an unsichtbar in der Szene, damit `warm.js` ihre Shader hinter der Schwarzblende übersetzt.
+Rastet eine Rune ein, wird sie zum Siegel an der Stabspitze. Direkt vor den Augen gibt es nur feine Funken (`Casting.stieben`): große Glutpunkte verdeckten dort das Ziel.
+Die Erkennung der Runen ist davon unberührt, sie misst weiter allein die Bahn der Stabspitze.

@@ -27,7 +27,9 @@ import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure, magierLeicht } from './mages.js';
 import { ladeHaendler } from './haendler.js';
-import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS, WANDS } from './progress.js';
+import { Anhaenger, stabLeicht } from './staebe.js';
+import { spurLeicht } from './spur.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
@@ -77,10 +79,9 @@ if (!(quality in QUALITY)) quality = 'hoch';
 let Q = QUALITY[quality];
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
-const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
-magierLeicht(lightKits());
-let loaded = 0; const total = 6 + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null)), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+magierLeicht(lightKits()); stabLeicht(lightKits()); spurLeicht(lightKits());
+let loaded = 0; const total = 6; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
+await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -478,8 +479,9 @@ function applyEquip() {
   if (!CHARACTERS.some(c => c.id === profile.char) || !charUnlocked(profile.char)) profile.char = CHARACTERS[0].id;
   G.char = CHARACTERS.find(c => c.id === profile.char);
   const w = currentWand(), ch = currentCharm();
-  rig.setWand(w.model, w.glow, ch ? makeCharm(ch) : null);
-  hub.setWand(w.model, ch ? makeCharm(ch) : null, w.glow);
+  const figur = () => ch ? new Anhaenger(ch, { alt: makeCharm(ch) }) : null;
+  rig.setWand(w.model, w.glow, figur, w.kit, ch?.id);
+  hub.setWand(w.model, figur, w.glow, w.kit, currentTrail().id, ch?.id);
   hub.setFigure(currentCostume(G.char.id).file);
   sendLook();
   if (G.state !== 'play' && G.state !== 'end') G.slots = [...startSlots(), null, null];
@@ -783,6 +785,8 @@ function update(dt) {
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
+  // Stab, Anhänger und Leuchtspur (nach dem Umsetzen der Hände, damit nichts nachzieht)
+  rig.belebe(dt, time, casting.stufe, casting.farbe); casting.spur.update(dt, time, rig.tip, rig.aimDir);
   if (holoVorn !== holoMap.group.visible) { nachVorn(rig.wand, holoVorn = holoMap.group.visible); if (herzblatt.buch) nachVorn(herzblatt.buch.root, holoVorn); }   // Zauberstab verdeckt die Karte, solange sie offen ist
   if (holoMap.group.visible) {
     if (G.state !== 'play' || !G.view || holoFor !== G.layout) holoMap.hide(true);
@@ -995,7 +999,7 @@ $('erase').addEventListener('click', () => {
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
 applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
-setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false, more: herzblatt.buch ? [herzblatt.buch.root] : [] });
+setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false, ready: Promise.all([rig.stab?.bereit, rig.charm?.bereit, hub.auslage?.()]), more: herzblatt.buch ? [herzblatt.buch.root] : [] });
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 // Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)
 { const waehle = hub.setLevel; let uhr = 0; hub.setLevel = (i) => { waehle.call(hub, i); clearTimeout(uhr); if (LEVELS[i]?.built) uhr = setTimeout(() => vorholen(LEVELS[i].id, lightKits()), 900); }; }

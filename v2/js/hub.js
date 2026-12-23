@@ -9,6 +9,8 @@ import { makeRng } from './rng.js';
 import { LEVELS, LOOKS, profile } from './progress.js';
 import { makeWizard } from './wizard.js';
 import { MageFigure } from './mages.js';
+import { Zauberstab } from './staebe.js';
+import { Leuchtspur } from './spur.js';
 import { haendlerDa, macheMirko } from './haendler.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { RFT } from './rfmove.js';
@@ -870,7 +872,7 @@ export function buildHub(L, scene) {
   };
 
   // ================================================================ Figuren: Abbild im Spiegel, Puppe im Skin-Laden, Händler
-  let wandShow = null;
+  let wandShow = null, wandCharm = null, schauId = 'standard', schauT = 99;
   const figure = new MageFigure(0.9); figure.root.position.set(FIG[0], 0.19, FIG[1]); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
   const doll = new MageFigure(0.9); doll.root.position.set(DOLL[0], 0.19, DOLL[1]); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
   figure.kopf = 0.55; doll.kopf = 0.8;   // so weit drehen sie den Kopf zum Betrachter
@@ -878,7 +880,10 @@ export function buildHub(L, scene) {
   const merchant = haendlerDa() ? macheMirko() : hat('Haendler_Koerper') ? macheHaendler() : makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
   merchant.root.position.set(SHOP.x1 - 1.6, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
   const wandSpot = new THREE.Group(); wandSpot.position.set(-18.7, 1.02, -4.1); group.add(wandSpot);
-  const wandLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.6 })); wandLight.scale.setScalar(0.5); wandSpot.add(wandLight);
+  const wandLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.6 })); wandLight.scale.setScalar(0.5); wandSpot.add(wandLight); const wandTurn = new THREE.Group(); wandSpot.add(wandTurn);
+  // Messinghaken neben dem Stab, an dem der Anhänger groß ausgestellt ist
+  const haken = (() => { const y = 0.64 - wandSpot.position.y, x = 0.112, z = -0.122, P = [[0, 0], [0.006, 0.10], [0, 0.22], [-0.004, 0.34], [0.012, 0.405], [0.05, 0.425], [0.082, 0.40], [0.084, 0.365], [0.066, 0.352], [0.056, 0.366]].map(([r, h]) => new THREE.Vector3(x + r * 0.68, y + h, z - r * 0.73)), g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 60, 0.0052, 10), m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: 0xd8a040, specular: 0xffe0a0, shininess: 70 })); for (const [h, r] of [[0.006, 0.020], [0.10, 0.010], [0.34, 0.010]]) { const k = new THREE.Mesh(new THREE.TorusGeometry(r, 0.005, 10, 28), m.material); k.rotation.x = Math.PI / 2; k.position.set(x, y + h, z); m.add(k); } m.userData.ende = new THREE.Vector3(x + 0.073 * 0.68, y + 0.351, z - 0.073 * 0.73); m.visible = false; m.name = 'anhaengerhaken'; wandSpot.add(m); return m; })();
+  const schau = new Leuchtspur({ max: 300, schritt: 0.009, flug: () => wandShow?.flug, mitKreis: false }).an(wandSpot), SP = new THREE.Vector3(), SR = new THREE.Vector3(1, 0, 0), SU = new THREE.Vector3(0, 0, 1), SH = new THREE.Vector3(0, 1, 0);
   // Umriss mit reichlich Zugabe für die Bewegung: was hinter dem Rücken steht, zeichnet three dann nicht
   const umriss = (b) => { b.modell = b.fig.model; b.fig.root.updateMatrixWorld(true); b.fig.root.traverse(o => { if (!o.isSkinnedMesh) return; o.computeBoundingSphere(); o.boundingSphere.radius *= 1.6; o.frustumCulled = true; }); };
   // Bestiarium: Abbild erscheint, sobald der Boss der Ebene einmal besiegt wurde
@@ -899,7 +904,15 @@ export function buildHub(L, scene) {
     // Nach einem Kauf: der Händler freut sich, die Puppe jubelt
     gekauft(skin) { merchant.freue?.(); if (skin) { dollT = 0; doll.zeige('Jubel'); } },
     // Ausgestellter Stab mit Anhänger
-    setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } const wb = new THREE.Box3().setFromObject(w); wandShow.position.y = 0.64 - wandSpot.position.y - wb.min.y; wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.64 - wandSpot.position.y + (wb.max.y - wb.min.y) * 0.75; },   // steht im Halter
+    // steht im Halter: Stab, Anhänger daneben, die Leuchtspur windet sich darum. figur() baut den Anhänger
+    setWand(model, figur, glow, kit = null, spur = 'standard', charmId = null) {
+      const H = 0.64 - wandSpot.position.y;
+      if (wandShow?.name_ !== model) { wandShow?.dispose(); wandShow = new Zauberstab(model, glow, { funken: group, kit }); wandShow.name_ = model; wandShow.rotation.x = Math.PI / 2; wandShow.scale.setScalar(1.6); wandShow.position.y = H + 0.092 * 1.6; wandTurn.add(wandShow); }
+      if (wandCharm?.name_ !== charmId) { wandCharm?.dispose?.(); if (wandCharm) wandSpot.remove(wandCharm); wandCharm = figur?.() || null; if (wandCharm) { wandCharm.name_ = charmId; wandCharm.scale.setScalar(2.8); wandCharm.position.copy(haken.userData.ende); wandSpot.add(wandCharm); } haken.visible = !!wandCharm; }
+      if (schauId !== spur) { schauId = spur; schauT = 99; }
+      wandLight.material.color.set(glow); wandLight.position.y = H + 0.49;
+    },
+    auslage: () => Promise.all([wandShow?.bereit, wandCharm?.bereit]),
     setLevel(i) { if (i !== selLevel) selT = 0; selLevel = i; aimAt(LEVELS[i]); },
     update(dt, t, camPos, fx) {
       if (camPos && camPos.distanceTo(globe.position) < 7) lastCam.copy(camPos);
@@ -932,7 +945,13 @@ export function buildHub(L, scene) {
       if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) { doll.update(dt); doll.schau(dt, camPos.distanceTo(doll.root.position) < 6 ? camPos : null); }
       if (zeigen(merchant.root, merchant.root.position.x, merchant.root.position.z, camPos)) merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
       beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.y > GY - 0.5 && camPos.distanceTo(b.fig.root.position) < b.near; if (!b.fig.root.visible) continue; b.fig.update(dt); if (b.modell !== b.fig.model) umriss(b); }   // near: detailreiche Figur nur aus der Nähe und nur auf der Empore
-      if (wandShow) wandShow.rotation.y = t * 0.8;
+      // Auslage im Stabständer: der Stab dreht sich und lädt zwischendurch auf, die Leuchtspur zeichnet eine Schraube um ihn
+      if (wandShow && (!camPos || camPos.distanceTo(SP.setFromMatrixPosition(wandSpot.matrixWorld)) < 9)) {
+        schauT += dt; const z = schauT % 9, H = 0.64 - wandSpot.position.y; if (schauT > 9) { schauT = 0; schau.beginne(schauId, wandSpot, SR, SU, SH); }
+        wandTurn.rotation.y = t * 0.8; wandShow.update(dt, t, z < 3.4 ? 1 : z < 6 ? 2 : 0, wandShow.grund); if (wandCharm?.update) wandCharm.update(dt, wandShow.l, 0, 0);
+        if (schau.zustand === 'zeichnen') { if (z < 3.4) { const k = z / 3.4, w = k * 15 + 0.6, r = 0.105 + 0.03 * Math.sin(k * Math.PI); SP.set(Math.cos(w) * r, H + 0.06 + k * 0.62, Math.sin(w) * r); if (!schau.P.length || schau.P[schau.P.length - 1].distanceTo(SP) > 0.008) schau.punkt(SP); else schau.kopf(SP); } else if (z > 6) schau.verpuffe(); }
+        schau.update(dt, t);
+      }
       brew.material.opacity = 0.5 + Math.sin(t * 3) * 0.15;
       if (fx) {
         if (Math.random() < dt * 6) { const a = Math.random() * 6.28, rr = GRAD + 0.3 + Math.random() * 0.5; fx.emit(tmp.set(Math.cos(a) * rr, GYC + (Math.random() - 0.5) * 2, Math.sin(a) * rr), 1, 0xbfe0ff, { speed: 0.15, life: 1.6, gravity: -0.15 }); }

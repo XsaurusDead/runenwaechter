@@ -421,3 +421,12 @@ Neue Modelle, Effekte und Bewegungen für alle Zauber, vom Projektinhaber bereit
 - **`zauberwerk_siegel.webp` nicht neu komprimieren**: Jeder Farbkanal trägt ein eigenes Muster.
 - **Neuer Zauber:** in `zauberkunst.js` `kunst('id', { cast, flight, impact, area, beam })` ergänzen. Fehlt ein Eintrag oder das Kit, zeigt das Spiel den alten Effekt aus `v2/assets/spells/`.
 - Eigene Ergänzung: Beim Wirken entfallen die alten Funken an der Stabspitze, Flächenzauber zeigen dort ihren Zauberkreis (`RuneBridge.stab`), und am eigenen Stab leuchtet der Kern schwächer, damit das Ziel zu sehen bleibt.
+
+## Zauberstäbe, Anhänger und Leuchtspuren
+
+Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Zauberstäbe“): 19 Stäbe, 23 Anhänger, 9 Leuchtspuren und das Siegel beim Einrasten.
+
+- `v2/assets/zauberstaebe/`: je Stab (`Rosenhain.glb`) und Anhänger (`A_zahn.glb`) eine Fassung für PC und eine für die Quest (`_mobil`), gemeinsames Farb- und Reliefbild,
+  `Bilder.webp` (Tafel am Stabständer: Reihenfolge `WANDS`, `CHARMS`, `TRAILS`, 8 je Zeile, 160 px; bei neuen Einträgen neu erzeugen).
+- `v2/js/staebe.js` (Stab, Anhänger, Funken) und `v2/js/spur.js` (Leuchtspur, Siegel). Geladen wird nur, was angelegt ist, schon im Schloss (daher nicht in `vorrat.js`).
+- `v2/assets/staebe/` und die alten Stäbe in `custom.glb` bleiben als Ersatz, falls eine Datei fehlt. Funken brauchen `zauberwerk_funken.webp`.

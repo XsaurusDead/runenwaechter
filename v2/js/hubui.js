@@ -133,6 +133,9 @@ export function makeStations(hub, ctx) {
   });
 
   // ---------------------------------------------------------------- Stabständer
+  // Bilder aller Stäbe, Anhänger und Leuchtspuren (8 je Zeile), in der Reihenfolge von WANDS, CHARMS, TRAILS
+  const STABBILDER = { wo: {}, da: false, bild: new Image() }; [...WANDS.map(w => 's:' + w.id), ...CHARMS.map(w => 'a:' + w.id), ...TRAILS.map(w => 't:' + w.id)].forEach((k, i) => { STABBILDER.wo[k] = i; });
+  STABBILDER.bild.onload = () => { STABBILDER.da = true; if (boards.stab) boards.stab.dirty = true; }; STABBILDER.bild.src = 'assets/zauberstaebe/Bilder.webp';
   boards.stab.set((ui) => {
     ui.frame('Stabständer', 'Stab · Anhänger · Leuchtspur');
     ui.tabs(['Zauberstab', 'Anhänger', 'Leuchtspur'], S.gearTab, 108, (i) => { S.gearTab = i; S.gearPage = 0; tick(); });
@@ -142,8 +145,12 @@ export function makeStations(hub, ctx) {
     const per = 8, pages = Math.ceil(items.length / per); S.gearPage = Math.min(S.gearPage, pages - 1);
     items.slice(S.gearPage * per, S.gearPage * per + per).forEach((it, i) => {
       const open = hasTier(it.need), x = 36 + (i % 2) * 480, y = 178 + Math.floor(i / 2) * 96;
-      ui.button(x, y, 472, 84, it.name, () => { if (!open) { no(); say('stab', 'Gesperrt. ' + needText(it.need)); return; } profile[kind] = it.id; S.msg.stab = null; ok(); equip(); }, { sel: curId === it.id, lock: !open, align: 'left', reserve: 64, sub: open ? (it.need ? 'freigeschaltet' : 'von Anfang an') : 'gesperrt', color: open ? '#ffffff' : '#9a90a8', size: 26 });
-      const col = it.glow ?? it.color; if (it.id) { art.seal(ui.g,x+433,y+42,26,['Stabständer','Anhänger','Leuchtspur'][S.gearTab],hex(col??0xffffff)); }
+      ui.button(x, y, 472, 84, it.name, () => { if (!open) { no(); say('stab', 'Gesperrt. ' + needText(it.need)); return; } profile[kind] = it.id; S.msg.stab = null; ok(); equip(); }, { sel: curId === it.id, lock: !open, align: 'left', reserve: 88, sub: open ? (it.need ? 'freigeschaltet' : 'von Anfang an') : 'gesperrt', color: open ? '#ffffff' : '#9a90a8', size: 26 });
+      const col = it.glow ?? it.color; if (it.id) {
+        const k = STABBILDER.wo['sat'[S.gearTab] + ':' + it.id], da = STABBILDER.da && k != null, g = ui.g, cx = x + 425, cy = y + 42;
+        art.seal(g, da ? cx : x + 433, cy, da ? 37 : 26, da ? null : ['Stabständer', 'Anhänger', 'Leuchtspur'][S.gearTab], hex(col ?? 0xffffff));
+        if (da) { g.save(); g.beginPath(); g.arc(cx, cy, 35.5, 0, Math.PI * 2); g.clip(); if (!open) g.globalAlpha = 0.45; g.drawImage(STABBILDER.bild, (k % 8) * 160 + 3, Math.floor(k / 8) * 160 + 3, 154, 154, cx - 36.5, cy - 36.5, 73, 73); g.restore(); }
+      }
     });
     note(ui, 'stab', 592);
     ui.pager(S.gearPage, pages, (p) => { S.gearPage = p; tick(); });

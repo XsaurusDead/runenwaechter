@@ -1,4 +1,4 @@
-// Schreibt v2/js/vorrat.js: welche Dateien jede Ebene über das Schloss hinaus lädt (für js/vorladen.js). Nach jedem neuen Modellpaket laufen lassen:
+// Schreibt v2/js/vorrat.js: welche Dateien jede Ebene über das Schloss hinaus lädt (für js/vorladen.js; ohne den Zauberstab, den lädt das Schloss je nach Wahl). Nach jedem neuen Modellpaket laufen lassen:
 //   node tools/vorladen.cjs            (braucht playwright; DREI=<Ordner von three@0.180.0> nimmt three von der Platte statt aus dem Netz)
 const http = require('http'), fs = require('fs'), path = require('path'); const { chromium } = require('playwright');
 const wurzel = path.join(__dirname, '..'), ART = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -13,7 +13,7 @@ const srv = http.createServer((q, r) => { const f = path.join(wurzel, decodeURIC
     await p.goto(`${ort}index.html?skip=60${art === 'leicht' ? '&leicht=1' : ''}`); await p.waitForFunction(() => window.__g, null, { timeout: 120000 }); await p.waitForTimeout(500); const vor = new Set(da);
     await p.evaluate((lv) => window.__g.loadLevel(lv), lv); await p.waitForTimeout(500);
     const gr = (u) => { try { return fs.statSync(path.join(wurzel, 'v2', u)).size; } catch { return -1; } };
-    V[art][lv] = [...new Set(da)].filter(u => !vor.has(u) && !u.includes('?') && gr(u) > 0).sort((x, y) => gr(y) - gr(x) || (x < y ? -1 : 1)); console.log(art, lv, V[art][lv].length, 'Dateien', (V[art][lv].reduce((s, u) => s + gr(u), 0) / 1e6).toFixed(1), 'MB'); await p.close();
+    V[art][lv] = [...new Set(da)].filter(u => !vor.has(u) && !u.includes('?') && !u.includes('zauberstaebe/') && gr(u) > 0).sort((x, y) => gr(y) - gr(x) || (x < y ? -1 : 1)); console.log(art, lv, V[art][lv].length, 'Dateien', (V[art][lv].reduce((s, u) => s + gr(u), 0) / 1e6).toFixed(1), 'MB'); await p.close();
   }
   fs.writeFileSync(path.join(wurzel, 'v2/js/vorrat.js'), '// Erzeugt von tools/vorladen.cjs: Dateien je Ebene, die das Schloss noch nicht geladen hat (größte zuerst)\nexport const VORRAT = ' + JSON.stringify(V, null, 1).replace(/"(\w+)":/g, '$1:').replace(/"/g, "'") + ';\n');
   await b.close(); srv.close();

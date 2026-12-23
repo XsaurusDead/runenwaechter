@@ -2,6 +2,7 @@ import * as art from '../../sternensiegel/atelier.js';
 // Zaubern mit Einrasten: Abzug halten und Rune zeichnen -> erkannt = eingerastet -> zielen -> loslassen wirkt.
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
+import { Leuchtspur } from './spur.js';
 import { matchRunes, prefixScore, RUNES } from './runes.js';
 import { SPELLS, zeitK } from './spells.js';
 import { upOf } from './progress.js';
@@ -20,12 +21,8 @@ export class Casting {
     this.state = 'idle'; // idle | draw | locked
     this.pts3 = []; this.pts2 = []; this.len = 0; this.still = 0; this.evalT = 0; this.locked = null; this.guess = null;
     this.q0 = new THREE.Quaternion();
-    // Leuchtspur der Zeichnung (im Raum des Spielers, damit sie beim Laufen mitkommt)
-    const max = 700; this.max = max; this.pos = new Float32Array(max * 3); this.n = 0;
-    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setDrawRange(0, 0);
-    this.mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.03, map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    this.trail = new THREE.Points(this.geo, this.mat); this.trail.frustumCulled = false; this.rig.dolly.add(this.trail);
-    this.fade = 0;
+    // Leuchtspur der Zeichnung (im Raum des Spielers, damit sie beim Laufen mitkommt; am PC vor der Kamera)
+    this.spur = new Leuchtspur({ flug: () => this.rig.stab?.flug }).an(this.rig.dolly);   // hängt von Anfang an in der Szene, damit warm.js die Shader vorab übersetzt
     // Ziellinie und Zielpunkt
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.beam.visible = false; game.scene.add(this.beam);
@@ -40,25 +37,33 @@ export class Casting {
     const qd = this.rig.dolly.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.q0.copy(this.rig.camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(qd);
     this.right = V(1, 0, 0).applyQuaternion(this.q0); this.up = V(0, 1, 0).applyQuaternion(this.q0);
-    const tr = this.g.trail?.() || { color: 0xffffff, size: 0.03 }; this.spark = tr.spark ?? 0xd0c0ff; this.sparkRate = tr.spark != null ? 0.9 : 0.5;
-    this.n = 0; this.geo.setDrawRange(0, 0); this.mat.color.set(tr.color); this.mat.size = tr.size; this.mat.opacity = 1; this.fade = 0;
+    const vr = this.rig.mode === 'vr', spur = this.g.trail?.()?.id || 'standard';
+    if (vr) this.spur.beginne(spur, this.rig.dolly, this.right, this.up, V(0, 1, 0)); else this.spur.beginne(spur, this.rig.camera, V(1, 0, 0), V(0, 1, 0), V(0, 1, 0).applyQuaternion(this.rig.camera.getWorldQuaternion(new THREE.Quaternion()).invert()), false);
     this.rig.pulse('right', 0.15, 30); sfx('draw');
   }
 
   // Loslassen: eingerastet -> wirken, sonst verpufft
   end() {
-    if (this.state === 'locked') { const L = this.locked; this.reset(); this.g.onRune?.(L.res.score); this.g.cast(L.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
+    if (this.state === 'locked') { const L = this.locked; this.wirkt(L); this.reset(); this.g.onRune?.(L.res.score); this.g.cast(L.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
     if (this.state !== 'draw') return;
     // Letzter Versuch beim Loslassen (wer nicht stillhält, bekommt trotzdem seinen Zauber, wenn die Rune klar ist)
     const m = this.evaluate(true);
-    if (m) { this.reset(); this.g.onRune?.(m.res.score); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
+    if (m) { this.wirkt(m); this.reset(); this.g.onRune?.(m.res.score); this.g.cast(m.entry, this.rig.tip.clone(), this.rig.aimDir.clone()); return; }
     const big = this.rig.mode === 'vr' ? this.len > 0.12 : this.len > 40;
     // Kurzes Antippen des Abzugs löst nichts aus: gezaubert wird nur mit einer gezeichneten Rune (Basiszauber: ein Strich oder ein Winkel)
-    if (big) { sfx('fizzle'); this.g.fx.emit(this.rig.tip, 14, 0x777777, { speed: 1, life: 0.5 }); this.g.floatText('?', '#bbbbbb'); }
+    if (big) { sfx('fizzle'); this.stieben(14, 0x777777, 1, 0.5); this.g.floatText('?', '#bbbbbb'); }
     this.reset();
   }
+  // Funkenstoß an der Stabspitze: feine Funken des Stabs; die großen Glutpunkte der Effekte lägen dicht vor den Augen und verdeckten das Ziel (nur noch ohne neuen Stab)
+  stieben(n, farbe, tempo, leben) {
+    const f = this.rig.stab?.flug; if (!f) return this.g.fx.emit(this.rig.tip, n, farbe, { speed: tempo, life: leben });
+    const c = new THREE.Color(farbe), v = V(); for (let i = 0; i < n; i++) f.neu(this.rig.tip, v.randomDirection().multiplyScalar(tempo * (0.25 + 0.5 * Math.random())), 0.004 + 0.007 * Math.random(), leben * (0.7 + 0.8 * Math.random()), 0.1, i % 3 ? 2 : 1, c);
+    f.netz.visible = true;
+  }
+  // Der Zauber verlässt den Stab: Siegel fliegt voraus, der Stab entlädt sich
+  wirkt(m) { if (this.g.blocked(m.entry)) return; const f = SPELLS[m.entry.id].color; this.spur.wirke(f); this.rig.stab?.wirken(f); }
   cancel() { if (this.state !== 'idle') { this.reset(); sfx('fizzle'); } }
-  reset() { this.state = 'idle'; this.locked = null; this.fade = 0.5; this.beam.visible = false; this.dot.visible = false; this.rig.wandGlow.scale.setScalar(0.1); this.rig.wandGlow.material.color.set(this.rig.wandBase ?? 0xb48cff); this.drawMouse(null); }
+  reset() { this.state = 'idle'; this.locked = null; this.spur.verpuffe(); this.beam.visible = false; this.dot.visible = false; this.rig.glimmen(0.1); this.rig.wandGlow.material.color.set(this.rig.wandBase ?? 0xb48cff); this.drawMouse(null); }
 
   evaluate(final) {
     const eq = this.g.equipped().filter(e => e);
@@ -88,7 +93,6 @@ export class Casting {
 
   update(dt) {
     const rig = this.rig, vr = rig.mode === 'vr';
-    if (this.fade > 0) { this.fade -= dt; this.mat.opacity = Math.max(0, this.fade / 0.5); if (this.fade <= 0) { this.n = 0; this.geo.setDrawRange(0, 0); } }
     if (this.state === 'draw') {
       this.t += dt;
       // Punkt aufnehmen
@@ -99,9 +103,9 @@ export class Casting {
         if (!last || moved > 0.004) {
           if (last) this.len += moved;
           this.pts3.push(p); this.pts2.push({ x: p.dot(this.right), y: p.dot(this.up) });
-          if (this.n < this.max) { this.pos.set([p.x, p.y, p.z], this.n * 3); this.n++; this.geo.setDrawRange(0, this.n); this.geo.attributes.position.needsUpdate = true; }
+          this.spur.punkt(p);
           if (this.pts3.length % 6 === 0) rig.pulse('right', 0.05, 10);
-        }
+        } else this.spur.kopf(p);
         // Einrasten durch Verweilen: bleibt die Stabspitze kurz in einer kleinen Kugel (3,5 cm), gilt die Rune als fertig.
         // Gemessen wird relativ zum eigenen Körper (Laufen, Drehen und Springen zählen nicht) und unabhängig von der Bildrate;
         // leichtes Zittern der Hand in Bewegung setzt die Zeit nicht mehr zurück.
@@ -109,10 +113,9 @@ export class Casting {
       } else {
         const m = rig.mouse, last = this.pts2[this.pts2.length - 1];
         moved = last ? Math.hypot(m.x - last.x, -m.y - last.y) : 99;
-        if (!last || moved > 2) { if (last) this.len += moved; this.pts2.push({ x: m.x, y: -m.y }); if (moved > 6) this.still = 0; this.drawMouse(this.pts2, '#ffffff'); } else this.still += dt;
+        if (!last || moved > 2) { if (last) this.len += moved; this.pts2.push({ x: m.x, y: -m.y }); if (moved > 6) this.still = 0; this.spur.punkt(this.vorKamera(m)); this.drawMouse(this.pts2); } else this.still += dt;
       }
-      rig.wandGlow.scale.setScalar(0.16 + Math.sin(this.t * 30) * 0.02);
-      if (vr && Math.random() < this.sparkRate) this.g.fx.emit(rig.tip, 1, this.spark, { speed: 0.25, life: 0.45 });
+      rig.glimmen(0.16 + Math.sin(this.t * 30) * 0.02);
       this.evalT -= dt;
       if (this.evalT <= 0) {
         this.evalT = 0.05;
@@ -128,7 +131,7 @@ export class Casting {
       const dir = end.clone().sub(o), len = dir.length();
       this.beam.position.copy(o); this.beam.scale.set(1, len, 1); this.beam.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
       this.dot.position.copy(end); this.dot.scale.setScalar(0.25 + len * 0.02 + Math.sin(performance.now() / 90) * 0.04);
-      rig.wandGlow.scale.setScalar(0.26 + Math.sin(performance.now() / 60) * 0.03);
+      rig.glimmen(0.26 + Math.sin(performance.now() / 60) * 0.03);
       if (!this.g.canCast()) this.reset();
     }
   }
@@ -138,20 +141,26 @@ export class Casting {
     const why = this.g.blocked(m.entry);
     if (why) { this.g.floatText(why, '#ffb060'); sfx('locked'); this.reset(); return; }
     this.state = 'locked'; this.locked = m;
-    this.mat.color.set(sp.color); this.beam.material.color.set(sp.color); this.dot.material.color.set(sp.color); this.beam.visible = true; this.dot.visible = true;
+    this.spur.raste(sp.color); this.beam.material.color.set(sp.color); this.dot.material.color.set(sp.color); this.beam.visible = true; this.dot.visible = true;
     this.rig.wandGlow.material.color.set(sp.color);
     this.rig.pulse('right', 0.7, 60); sfx('lock');
-    this.g.fx.emit(this.rig.tip, 20, sp.color, { speed: 1.4, life: 0.4 });
+    this.stieben(18, sp.color, 1.4, 0.4);
     this.g.floatText(sp.name, '#' + new THREE.Color(sp.color).getHexString());
-    if (this.rig.mode !== 'vr') this.drawMouse(this.pts2, '#' + new THREE.Color(sp.color).getHexString());
+    this.drawMouse(null);
   }
 
-  drawMouse(pts, color) {
+  // Zustand für den Stab: 0 Ruhe, 1 Zeichnen, 2 eingerastet; dazu die Zauberfarbe
+  get stufe() { return this.state === 'locked' ? 2 : this.state === 'draw' ? 1 : 0; }
+  get farbe() { return this.locked ? SPELLS[this.locked.entry.id].color : null; }
+
+  // Mauspunkt → Punkt einen Meter vor der Kamera (im Raum der Kamera)
+  vorKamera(m) { const c = this.rig.camera, h = Math.tan(THREE.MathUtils.degToRad(c.fov / 2)) / (c.zoom || 1); return V((m.x / innerWidth * 2 - 1) * h * c.aspect, -(m.y / innerHeight * 2 - 1) * h, -1); }
+
+  // Browser: Anfang und Stift der Zeichnung (das Band selbst zeichnet spur.js im Raum)
+  drawMouse(pts) {
     const c = this.c2; if (!c) return;
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight);
     if (!pts || pts.length < 2) return;
-    c.lineCap = c.lineJoin = 'round';
     art.jewel(c,pts[0].x,-pts[0].y,7,'#ffde94'); art.icon(c,'Stern',pts.at(-1).x,-pts.at(-1).y,21,'#b4fff8');
-    for (const [w, col] of [[16, 'rgba(72,235,255,0.3)'], [5, color], [2, '#ffffff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, -p.y) : c.moveTo(p.x, -p.y)); c.stroke(); }
   }
 }
