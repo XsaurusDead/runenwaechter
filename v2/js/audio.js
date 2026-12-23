@@ -56,6 +56,9 @@ function noise(dur, vol, filterType, f0, f1, delay = 0, q = 1) {
 }
 
 const SFX = {
+  blatt: () => { noise(0.22, 0.12, 'bandpass', 700, 3400, 0, 0.8); noise(0.12, 0.07, 'highpass', 2600, 1400, 0.16); },
+  buchauf: () => { tone('triangle', 1500, 900, 0.05, 0.05); noise(0.30, 0.12, 'bandpass', 420, 2400, 0.08, 0.7); tone('sine', 520, 1040, 0.5, 0.035); },
+  buchzu: () => { noise(0.16, 0.10, 'bandpass', 2200, 420, 0, 0.8); tone('sine', 150, 70, 0.12, 0.12); },
   draw: () => tone('sine', 520, 700, 0.12, 0.05),
   jump: () => { noise(0.16, 0.1, 'bandpass', 900, 2600); tone('sine', 260, 420, 0.12, 0.05); },
   land: () => { noise(0.14, 0.16, 'lowpass', 700, 120); tone('sine', 110, 55, 0.12, 0.16); },

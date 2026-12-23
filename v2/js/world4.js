@@ -69,7 +69,7 @@ export function buildWorld4(L, scene, Q = 1) {
   { const o = L.oasis, gr = g.createRadialGradient(px(o.x), px(o.z), o.r * pm * 0.8, px(o.x), px(o.z), (o.r + 4) * pm); gr.addColorStop(0, sc(0.5, 0.95)); gr.addColorStop(1, sc(0.86, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px(o.x), px(o.z), (o.r + 4) * pm, 0, 6.3); g.fill(); }
   // Sockel der Pyramiden: Plattenpflaster
   for (const p of L.pyramids) { g.save(); g.translate(px(p.x), px(p.z)); g.rotate(-p.rot); const s = (p.S / 2 + 3) * pm; g.fillStyle = sc(0.9, 0.85); g.fillRect(-s, -s, s * 2, s * 2); g.strokeStyle = sc(0.62, 0.5); g.lineWidth = 2; for (let k = -s; k <= s; k += 1.6 * pm) { g.beginPath(); g.moveTo(k, -s); g.lineTo(k, s); g.stroke(); g.beginPath(); g.moveTo(-s, k); g.lineTo(s, k); g.stroke(); } g.restore(); }
-  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 196 : 160, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
   const { HM, low, footR, onSlope } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals();

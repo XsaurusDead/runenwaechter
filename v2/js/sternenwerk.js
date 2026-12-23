@@ -69,6 +69,9 @@ varying vec4 vF; varying vec3 vN, vE, vP; varying vec4 vX; varying float vArt; v
 float h11(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 void main() {
   vec3 p = position * uM, n = normal; int art = int(_zbt.y + 0.5); float a = _zbt.z / 255.0, b = _zbt.w / 255.0; vF = vec4(_zbf.rgb * _zbf.rgb, _zbf.a); vArt = _zbt.y; vX = vec4(a, b, 0.0, 0.0); vI = vec4(0.0);
+#ifdef KARTE
+  vec2 sz = art == 4 ? normal.xy * 1.41421 * b * 0.128 : vec2(0.0); p.xy -= sz;   // q des Lichtscheins: Halbmesser / 0.128
+#endif
 #ifdef PLATTE
   vI = vec4(aF.rgb, aZ.w);
   #if PLATTE == 1        // Knopf und Zeile: Anker auf Breite und Höhe ziehen
@@ -78,6 +81,9 @@ void main() {
     p = vec3(aR.xy + an * aR.zw * 0.5 * (1.0 + 0.010 * aZ.y - 0.012 * aZ.z) + p.xy * k * (flach < 0.5 ? 0.46 : flach < 0.9 ? 0.9 : 0.80), p.z * k * flach + aZ.x + k * (0.0060 * aZ.y - 0.0052 * aZ.z)); vX = vec4((p.xy - aR.xy) / aR.zw, aZ.y, aZ.z);
   #elif PLATTE == 2      // Siegel und Stein: Mitte und Radius
     float w = a > 0.5 ? uT * 0.16 * (1.0 + 5.0 * aZ.y) + aR.x * 40.0 : 0.0, cw = cos(w), sw = sin(w); p.xy = mat2(cw, sw, -sw, cw) * p.xy; n.xy = mat2(cw, sw, -sw, cw) * n.xy; p = vec3(aR.xy, aZ.x) + p * aR.z; vX.zw = aZ.yz;
+    #ifdef KARTE
+    sz *= aR.z; if (art == 4) vF.rgb = aF.rgb * vF.rgb;
+    #endif
   #else                  // Glasröhre: Länge über Anker
     float an = a * 2.0 - 1.0, r = aR.w * 0.5; p = vec3(aR.x + an * (aR.z * 0.5) + p.x * r, aR.y + p.y * r, aZ.x + p.z * r * 0.75); vX = vec4((p.x - aR.x) / aR.z + 0.5, position.y * uM, aZ.y, aR.z / aR.w);
   #endif
@@ -88,6 +94,9 @@ void main() {
   vec4 q = vec4(p, 1.0); p = vec3(dot(uTeil[k], q), dot(uTeil[k + 1], q), dot(uTeil[k + 2], q)); if (art != 4) n = vec3(dot(uTeil[k].xyz, n), dot(uTeil[k + 1].xyz, n), dot(uTeil[k + 2].xyz, n));
 #endif
   vP = p; vec4 w4 = modelMatrix * vec4(p, 1.0); vec3 e = cameraPosition - w4.xyz; mat3 m3 = mat3(modelMatrix);
+  #ifdef KARTE
+  if (art == 4) { w4 += vec4((sz.x * vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) + sz.y * vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * length(m3[0]), 0.0); e = cameraPosition - w4.xyz; }   // Lichtschein dreht sich zum Auge
+  #endif
   if (uWelt > 0.5) { vN = normalize(m3 * n); vE = e; } else { vN = n; vE = e * m3; }
   if (art == 4) vN = normal * 1.41421;
   gl_Position = projectionMatrix * viewMatrix * w4; if (uVorn > 0.5) gl_Position.z = gl_Position.w * (0.02 * (gl_Position.z / gl_Position.w + 1.0) - 1.0 + uTief);
@@ -149,6 +158,9 @@ void main() {
     c *= vI.rgb; float an = vI.a;
     #else
     float an = 1.0; if (vX.y > 0.5) c *= uStein;
+    #ifdef KARTE
+    if (vX.y > 0.2 && vX.y < 0.4) { float r = uStand.x * 60.0 - vX.x * 60.0 + 0.5; an = clamp(r, 0.0, 1.0); c = mix(vec3(0.10, 0.13, 0.20), uFA * (1.0 + 0.8 * uStand.y * (0.5 + 0.5 * sin(uT * 7.0))), an); an = 0.35 + 0.65 * an; }   // Nebel-Timer: Stein für Stein
+    #endif
     #endif
     vec3 t = refract(-e, n, 0.62); vec3 innen = um(normalize(t + vec3(0.0, 0.0, 0.55) * sin(uT * 0.4 + vX.x * 9.0) * 0.25), 1.2) + 0.35 * um(reflect(t, vec3(0.0, 0.0, 1.0)), 2.0); float fr = 0.06 + 0.94 * pow(1.0 - ne, 4.0), bl = pow(max(0.0, sin(dot(n, vec3(11.0, 17.0, 5.0)) * 3.0 + dot(e, vec3(23.0, 19.0, 7.0)) + uT * 0.9)), 14.0);
     c = (c * (0.22 + 1.9 * innen) + c * c * 0.5) * an + um(r, 0.0) * fr * 1.1 + mix(c, vec3(1.0), 0.65) * bl * 0.8 * an + c * (0.25 + 0.2 * sin(uT * 1.7 + vX.x * 6.28)) * an;
@@ -189,7 +201,7 @@ void main() {
 }`;
 
 const FARBE = (h) => new THREE.Color(h);
-const gemein = (bild) => ({ uM: { value: 1 }, uT: SW.uhr, uVorn: { value: 0 }, uWelt: { value: 0 }, uAuf: { value: 1 }, uTief: { value: 0 }, uBild: { value: bild || new THREE.Vector4(0.5, 0.375, 0, 0) }, uUm: { value: SW.um }, uHimmel: { value: SW.himmel }, uBlatt: { value: null }, uHell: { value: 1 }, uWach: { value: 1 }, uPuls: { value: 1 }, uStand: { value: new THREE.Vector4(1, 1, 1, 6) }, uTon: { value: new THREE.Vector3(1, 1, 1) }, uStein: { value: new THREE.Vector3(0.75, 0.95, 1) }, uFA: { value: FARBE(0xff3a52) }, uFB: { value: FARBE(0xffb638) }, uFC: { value: FARBE(0x3aa8ff) }, uNeig: { value: new THREE.Vector4() } });
+export const gemein = (bild) => ({ uM: { value: 1 }, uT: SW.uhr, uVorn: { value: 0 }, uWelt: { value: 0 }, uAuf: { value: 1 }, uTief: { value: 0 }, uBild: { value: bild || new THREE.Vector4(0.5, 0.375, 0, 0) }, uUm: { value: SW.um }, uHimmel: { value: SW.himmel }, uBlatt: { value: null }, uHell: { value: 1 }, uWach: { value: 1 }, uPuls: { value: 1 }, uStand: { value: new THREE.Vector4(1, 1, 1, 6) }, uTon: { value: new THREE.Vector3(1, 1, 1) }, uStein: { value: new THREE.Vector3(0.75, 0.95, 1) }, uFA: { value: FARBE(0xff3a52) }, uFB: { value: FARBE(0xffb638) }, uFC: { value: FARBE(0x3aa8ff) }, uNeig: { value: new THREE.Vector4() } });
 function stoff(U, def = {}, schein = false) {
   const d = { ...def }; if (SW.leicht) d.LEICHT = 1; if (schein) d.SCHEIN = 1; const vorn = !!U.uVorn.value;
   return new THREE.ShaderMaterial({ name: 'Sternenwerk', uniforms: U, defines: d, vertexShader: VERT, fragmentShader: FRAG, fog: false, toneMapped: false, transparent: schein || vorn, depthWrite: !schein, blending: schein ? THREE.AdditiveBlending : vorn ? THREE.NoBlending : THREE.NormalBlending });
@@ -203,12 +215,12 @@ function stellung(L, t) {
 }
 // Ein Stück aus dem Kit als Netz mit eigenen Teilen. teil(i, name, t): Haken, der o[] vor dem Setzen verändert
 export class WerkStueck {
-  constructor(name, { vorn = false, welt = false, order = 0, schein = true, U = null, teil = null } = {}) {
+  constructor(name, { vorn = false, welt = false, order = 0, schein = true, U = null, teil = null, karte = false } = {}) {
     const s = SW.st[name], b = new THREE.Vector4((s.w || 1) / 2, (s.h || 0.75) / 2, 0, 0); this.s = s; this.teil = teil; this.n = s.teile.length;
     this.U = { ...gemein(b), ...(U || {}), uTeil: { value: new Float32Array(MAXT * 12) } }; this.U.uM = { value: s.mass }; this.U.uVorn = { value: vorn ? 1 : 0 }; this.U.uWelt = { value: welt ? 1 : 0 }; for (let i = 0; i < MAXT; i++) { const A = this.U.uTeil.value; A[i * 12] = A[i * 12 + 5] = A[i * 12 + 10] = 1; }
     this.M = s.teile.map(() => new THREE.Matrix4()); this.idx = {}; s.teile.forEach((e, i) => { this.idx[e.n] = i; });
-    const geo = this.geo = teilGeo(s, 0, s.nah); this.mesh = new THREE.Mesh(geo, stoff(this.U)); this.mesh.name = 'Sternenwerk ' + name; this.mesh.raycast = () => {}; this.mesh.renderOrder = order; this.fern = false;
-    if (schein && s.schein) { this.schein = new THREE.Mesh(teilGeo(s, s.nah, s.schein), stoff(this.U, {}, true)); this.schein.raycast = () => {}; this.schein.renderOrder = order + 0.5; this.mesh.add(this.schein); }
+    const geo = this.geo = teilGeo(s, 0, s.nah); this.mesh = new THREE.Mesh(geo, stoff(this.U, karte ? { KARTE: 1 } : {})); this.mesh.name = 'Sternenwerk ' + name; this.mesh.raycast = () => {}; this.mesh.renderOrder = order; this.fern = false;
+    if (schein && s.schein) { this.schein = new THREE.Mesh(teilGeo(s, s.nah, s.schein), stoff(this.U, karte ? { KARTE: 1 } : {}, true)); this.schein.raycast = () => {}; this.schein.renderOrder = order + 0.5; this.mesh.add(this.schein); }
     this.stelle(0);
   }
   setzeFern(f) { if (f === this.fern || !this.s.fern) return; this.fern = f; this.geo.setDrawRange(f ? this.s.nah + this.s.schein : 0, f ? this.s.fern : this.s.nah); if (this.schein) this.schein.visible = !f; }
@@ -225,14 +237,15 @@ export class WerkStueck {
 function teilGeo(s, ab, n) { const g = new THREE.BufferGeometry(); g.setIndex(s.geo.index); for (const k in s.geo.attributes) g.setAttribute(k, s.geo.attributes[k]); g.setDrawRange(ab, n); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), s.mass * 1.45); g.boundingBox = new THREE.Box3(new THREE.Vector3(-s.mass, -s.mass, -0.1), new THREE.Vector3(s.mass, s.mass, 0.2)); return g; }
 
 // ---- Vielfach gesetzte Bausteine einer Tafel: Knöpfe, Siegel, Steine, Röhren
-class Satz {
-  constructor(name, art, max, U, vorn, order) {
+export class Satz {
+  constructor(name, art, max, U, vorn, order, karte = false) {
     const s = SW.st[name], g = this.geo = new THREE.InstancedBufferGeometry(); g.setIndex(s.geo.index); for (const k in s.geo.attributes) g.setAttribute(k, s.geo.attributes[k]); g.setDrawRange(0, s.nah); this.max = max; this.n = 0;
     const at = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }; this.R = at('aR'); this.Z = at('aZ'); this.F = at('aF'); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.7);
-    const u = { ...U, uM: { value: s.mass } }; this.mesh = new THREE.Mesh(g, stoff(u, { PLATTE: art })); this.mesh.raycast = () => {}; this.mesh.renderOrder = order; this.mesh.visible = false;
+    const u = { ...U, uM: { value: s.mass } }; this.mesh = new THREE.Mesh(g, stoff(u, karte ? { PLATTE: art, KARTE: 1 } : { PLATTE: art })); this.mesh.raycast = () => {}; this.mesh.renderOrder = order; this.mesh.visible = false;
+    if (karte && s.schein) { const q = new THREE.InstancedBufferGeometry(); q.setIndex(s.geo.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setDrawRange(s.nah, s.schein); q.instanceCount = 0; q.boundingSphere = g.boundingSphere; this.sgeo = q; const m = this.schein = new THREE.Mesh(q, stoff(u, { PLATTE: art, KARTE: 1 }, true)); m.raycast = () => {}; m.renderOrder = order + 0.5; this.mesh.add(m); }
   }
   setze(i, r, z, f) { this.R.array.set(r, i * 4); this.Z.array.set(z, i * 4); this.F.array.set(f, i * 4); }
-  fertig(n) { this.n = n; this.geo.instanceCount = n; this.mesh.visible = n > 0; for (const a of [this.R, this.Z, this.F]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
+  fertig(n) { this.n = n; this.geo.instanceCount = n; if (this.sgeo) this.sgeo.instanceCount = n; this.mesh.visible = n > 0; for (const a of [this.R, this.Z, this.F]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
   hoehen() { this.Z.clearUpdateRanges(); this.Z.addUpdateRange(0, this.n * 4); this.Z.needsUpdate = true; }
   weg() { this.geo.dispose(); this.mesh.material.dispose(); }
 }

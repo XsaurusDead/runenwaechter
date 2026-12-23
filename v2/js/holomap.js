@@ -1,233 +1,200 @@
-// Holografische 3D-Karte der gerade gespielten Ebene. Sie schwebt auf Bauchhöhe vor dem Spieler und bleibt dort, egal wohin
-// er läuft oder sich dreht; ausgerichtet ist sie wie die echte Welt (was auf der Karte links vom eigenen Pfeil liegt, liegt auch
-// in der Welt links). Gelände als leuchtendes Relief mit Gitter, darauf Bauten, Wälder, Wege und Wasser als kleine Körper.
-// Farben: du = Magenta (Pfeil mit Lichtsäule und Radarpuls), Mitspieler = Hellgrün, ungeöffnete Truhen = Gold, Ziel = Weiß.
-// Nebel-Timer: ein Ring außen um den Rahmen läuft die 15 Minuten bis zum Nebel ab (türkis, ab 5 Minuten bernstein, in der
-// letzten Minute rot pulsierend), darüber schwebt die Anzeige zum Spieler gewandt; zieht der Nebel auf, zeigt die Karte die
-// schrumpfende sichere Zone als roten Ring.
+// Weltenkarte: Eine kleine lebendige Fassung der Ebene schwebt auf einem Felssockel in einem goldenen Himmelsinstrument vor dem Spieler. Sie bleibt dort, egal wohin er
+// läuft oder sich dreht, und ist wie die echte Welt ausgerichtet (was auf der Karte links vom eigenen Pfeil liegt, liegt auch in der Welt links).
+// Beim Öffnen entfaltet sich der Ring, Licht steigt aus dem Kristall, das Land wächst in Waben von innen nach außen, dann springen Häuser und Bäume auf.
+// Du = Magenta (Pfeil mit Lichtsäule und Radarpuls), Mitspieler = Hellgrün, ungeöffnete Truhen = Gold, Ziel = weißer Stern, Boss = Schädel.
+// Nebel-Timer: 60 Edelsteine rund um den Ring erlöschen im Uhrzeigersinn (türkis, ab 5 Minuten bernstein, in der letzten Minute rot), das Schild am fernen Rand zählt mit;
+// zieht der Nebel auf, steht er als rote Wand um die sichere Zone. Auf dem Ring zeigen ein Magenta-Stein die Blickrichtung und ein weißer Stein die Richtung zum Ziel.
+// Zeigt der Zauberstab auf einen Ort, nennt das Schild Namen und Entfernung. Fehlen die Kits, zeichnet holomap_alt.js die einfache Karte.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { WerkStueck, Satz, gemein, werkDa, werkStueck } from './sternenwerk.js';
+import { RK, karteninhalt, rauschen } from './karteninhalt.js';
+import { makeHoloMap as einfach } from './holomap_alt.js';
 
-const SIZE = 0.7, N = 64, LIFT = 1.6;   // Kantenlänge der Karte (m), Rasterzellen je Seite, Überhöhung von Gelände und Bauten
-const C = { wand: 0xe9f8ff, dach: 0xffb45a, stein: 0x8fa9c4, wald: 0x2bcf96, weg: 0xf6e6b4, wasser: 0x2f7dff, feld: 0xf2d54a, boss: 0xff4a3a, ziel: 0xffffff, gleis: 0x9fc4e6, lava: 0xff6a1a, fels: 0x6f5f86, mal: 0xc9a8ff, ich: 0xff2bd6, mit: 0x8dff4a, gold: 0xffc83a };
+const TAU = Math.PI * 2, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, schwung = (x) => { x = Math.min(1, Math.max(0, x)) - 1; return 1 + 2.7 * x * x * x + 1.7 * x * x; };
+// Die Karte steht immer vor der Welt (sonst steckt sie in Wänden und Büschen): Ihre Tiefe wird in die vordersten zwei Hundertstel gedrückt, wie bei den Tafeln des Sternenwerks.
+const vor = (r) => { r.getContext().depthRange(0, 0.02); }, nach = (r) => { r.getContext().depthRange(0, 1); };
+export function nachVorn(wurzel, an) {   // auch der Zauberstab und das Buch rücken so lange nach vorn, damit sie die Karte richtig verdecken
+  wurzel?.traverse(o => { if (!o.isMesh && !o.isSprite && !o.isPoints && !o.isLine) return; const u = o.userData; if (an && !u.vorn_) { const a = o.onBeforeRender, b = o.onAfterRender; u.vorn_ = [a, b]; o.onBeforeRender = function (r, ...x) { vor(r); a.call(this, r, ...x); }; o.onAfterRender = function (r, ...x) { b.call(this, r, ...x); nach(r); }; } else if (!an && u.vorn_) { [o.onBeforeRender, o.onAfterRender] = u.vorn_; u.vorn_ = null; } });
+}
 
-export function makeHoloMap(renderer) {
-  const group = new THREE.Group(); group.visible = false;
-  const uni = { uT: { value: 0 }, uAppear: { value: 0 }, uHalf: { value: SIZE / 2 }, uMe: { value: new THREE.Vector2() }, uHmax: { value: 0.05 }, uCell: { value: SIZE / 28 }, uLo: { value: new THREE.Color(0x061a36) }, uHi: { value: new THREE.Color(0x1f86a8) } };
-  // Gelände: Höhe färbt von Tiefblau nach Türkis, darüber Gitter und Höhenlinien, ein Radarpuls geht vom Spieler aus
-  const mLand = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, side: THREE.DoubleSide, fog: false,
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT, uAppear, uHalf, uHmax, uCell; uniform vec2 uMe; uniform vec3 uLo, uHi; varying vec3 vP;
-      void main(){
-        float r = length(vP.xz), lim = uAppear * uHalf * 1.5; if (r > lim) discard;
-        float h = clamp(vP.y / uHmax, 0.0, 1.0); vec3 c = mix(uLo, uHi, h);
-        vec2 q = vP.xz / uCell, g = abs(fract(q - 0.5) - 0.5) / fwidth(q); c += vec3(0.25, 0.85, 1.0) * (1.0 - min(min(g.x, g.y), 1.0)) * 0.55;
-        float k = vP.y / (uHmax * 0.2), iso = abs(fract(k - 0.5) - 0.5) / max(fwidth(k), 1e-4); c += vec3(0.6, 0.95, 1.0) * (1.0 - min(iso, 1.0)) * 0.22 * step(0.0008, vP.y);
-        float d = distance(vP.xz, uMe), ph = fract(uT * 0.4), ring = smoothstep(0.022, 0.0, abs(d - ph * uHalf * 1.3)) * (1.0 - ph); c += vec3(1.0, 0.25, 0.85) * ring * 0.9;
-        c += vec3(0.7, 1.0, 1.0) * smoothstep(0.03, 0.0, lim - r) * step(uAppear, 0.99);
-        c *= 0.92 + 0.08 * sin(vP.z * 900.0 + uT * 6.0);
-        gl_FragColor = vec4(c, 0.93); }` });
-  // Körper (Häuser, Türme, Bäume …): einfarbig mit festem Licht von schräg oben, damit die Formen klar lesbar sind
-  const solids = new Map();
-  const solid = (color, opacity = 0.97) => { const key = color + '/' + opacity; let m = solids.get(key); if (m) return m;
-    m = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color(color) }, uOp: { value: opacity } }, transparent: true, side: THREE.DoubleSide, fog: false,
-      vertexShader: 'varying vec3 vN; \n#ifdef USE_INSTANCING\n void main(){ vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }\n#else\n void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\n#endif',
-      fragmentShader: 'uniform vec3 uColor; uniform float uOp; varying vec3 vN; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float l = 0.5 + 0.5 * max(dot(n, normalize(vec3(0.35, 0.8, 0.5))), 0.0); gl_FragColor = vec4(uColor * l + uColor * 0.12, uOp); }' });
-    solids.set(key, m); return m; };
-  const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
-  const flat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });   // Marker: deckend, damit die Farbe eindeutig bleibt
+// ---- Shader. Gemeinsames: Licht der Ebene, Lampenbild, Radarpuls, Nebelzone, Hologramm beim Aufbau
+const KOPF = `
+uniform float uT, uB, uLichtK, uWind, uBlitz, uMond; uniform vec3 uSonne, uSDir, uHimmel, uBoden; uniform vec4 uIch, uNebel; uniform sampler2D uLicht, uR;
+const vec3 HOLO = vec3(0.10, 0.62, 1.0);
+vec3 licht(vec3 n, vec3 p, float wolke) { return mix(uBoden, uHimmel, n.y * 0.5 + 0.5) + uSonne * max(0.0, dot(n, uSDir)) * wolke + uBlitz * vec3(0.5, 0.6, 0.8) * max(0.0, n.y); }
+float puls(vec2 p) { float d = distance(p, uIch.xy), r = uIch.z; return smoothstep(0.030, 0.0, abs(d - r)) * uIch.w; }`;
+const NEBEL = `
+vec3 zone(vec3 c, vec2 p) { if (uNebel.z <= 0.0) return c; float d = distance(p, uNebel.xy) - uNebel.z, k = smoothstep(-0.004, 0.02, d); return mix(c, dot(c, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 0.10, 0.22) + vec3(0.06, 0.0, 0.03), k * 0.85) + vec3(1.0, 0.16, 0.08) * smoothstep(0.007, 0.0, abs(d)) * (0.7 + 0.3 * sin(uT * 6.0)); }`;
+const mini = (U, leicht) => new THREE.ShaderMaterial({ name: 'Weltenkarte Miniaturen', uniforms: U, defines: leicht ? { LEICHT: 1 } : {}, fog: false, toneMapped: false,
+  vertexShader: `attribute vec4 aF; attribute vec4 aM; varying vec3 vC; varying vec2 vB; varying vec3 vP; uniform vec2 uSchild; ${KOPF}
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+  vec3 m = aM.xyz / 65534.0, p = position, n = normal; float art = floor(aM.w / 4000.0), ho = mod(aM.w, 4000.0) / 20000.0, h = h21(m.xz), d = length(m.xz) / ${RK}, a = 1.0;
+  if (art < 1.5) {            // Bausteine und Bäume: springen auf, sobald das Land unter ihnen steht; was höher sitzt, kommt später (Mauern zuerst, dann Dächer)
+    a = clamp((uB - 0.34 - d * 0.42 - h * 0.13 - ho * 3.0) / 0.26, 0.0, 1.0); float q = a - 1.0, g = 1.0 + 2.7 * q * q * q + 1.7 * q * q; p = m + (p - m) * vec3(mix(0.55, 1.0, min(1.0, a * 2.0)), g, mix(0.55, 1.0, min(1.0, a * 2.0))) * step(0.001, a); p.y += (1.0 - a) * ho * 0.8;
+    if (art > 0.5) { float w = (p.y - m.y) * uWind; p.x += w * (sin(uT * 1.7 + m.x * 34.0 + m.z * 21.0) + 0.5 * sin(uT * 4.3 + h * 40.0)) * 0.10; p.z += w * cos(uT * 1.3 + m.z * 30.0 + h * 9.0) * 0.07; }
+  } else if (art < 2.5) {     // Wolken ziehen um die Mitte
+    float w = uT * (0.018 + 0.012 * h), c = cos(w), s = sin(w); a = clamp((uB - 0.9 - h * 0.3) / 0.5, 0.0, 1.0); vec3 l = p - m; l *= a * (1.0 + 0.05 * sin(uT * 0.8 + h * 20.0)); vec2 wo2 = mat2(c, s, -s, c) * m.xz; float nah = smoothstep(0.05, 0.13, distance(wo2, uIch.xy)) * smoothstep(0.15, 0.24, distance(wo2, uSchild)); p = m + l * nah; p.xz = mat2(c, s, -s, c) * p.xz; n.xz = mat2(c, s, -s, c) * n.xz; p.y += 0.004 * sin(uT * 0.6 + h * 30.0);
+  } else if (art < 3.5) {     // Vogelschwarm kreist, die Flügel schlagen
+    vec3 l = (p - m) * clamp((uB - 1.0) / 0.4, 0.0, 1.0); l.y += abs(l.x) * 0.75 * sin(uT * 9.0 + h * 40.0 + 2.0 * sin(uT * 0.6 + h * 9.0)); float w = -uT * 0.24, r = 0.23 + 0.05 * sin(uT * 0.17); vec2 o = vec2(cos(w), sin(w)) * r + m.xz; float b = atan(sin(w), -cos(w)); float c = cos(b), s = sin(b); l.xz = mat2(c, s, -s, c) * l.xz; p = vec3(o.x, m.y + 0.012 * sin(uT * 0.5), o.y) + l;
+  } else { p *= clamp((uB - 0.16) / 0.50, 0.0, 1.0);   // der Sockel wächst unter dem Land mit, nie darüber hinaus
+    a = clamp((uB - 0.15 + p.y * 1.2) / 0.5, 0.0, 1.0); }
+  vec3 c = aF.rgb * aF.rgb; vec2 lu = p.xz / ${(RK * 2).toFixed(2)} + 0.5; lu.y = 1.0 - lu.y; vec3 la = texture2D(uLicht, lu).rgb; float wo = 1.0; if (uWind > 0.0) wo = 0.62 + 0.38 * smoothstep(0.36, 0.56, texture2D(uR, p.xz * 1.1 + vec2(uT * 0.012, uT * 0.006)).r); if (art > 3.5) la *= smoothstep(-0.03, 0.0, p.y);
+  float k = art > 3.5 ? 0.85 : art > 0.5 ? 1.15 : 1.0; vC = c * (licht(n, p, wo) * k + la * uLichtK * (0.45 + 0.55 * max(0.0, 0.4 + 0.6 * n.y))); vC += c * aF.a * (1.4 + 0.9 * uMond) * (0.86 + 0.14 * sin(uT * 3.1 + h * 40.0)); if (art > 1.5 && art < 2.5) vC = mix(vC, c * (uHimmel + uSonne * 0.55), 0.4);
+  vC += vec3(1.0, 0.25, 0.85) * puls(p.xz) * 0.42 * step(art, 1.5); vB = vec2(smoothstep(0.25, 1.0, a), art); vP = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`,
+  fragmentShader: `varying vec3 vC; varying vec2 vB; varying vec3 vP; ${KOPF} ${NEBEL}
+void main() { vec3 c = vC; if (vB.y < 3.5) c = zone(c, vP.xz); if (vB.x < 0.995) { float z = 0.5 + 0.5 * sin(vP.y * 2600.0 - uT * 20.0); c = mix(HOLO * (0.35 + 0.65 * z) * (0.5 + dot(c, vec3(0.6))), c, vB.x) + HOLO * 1.4 * vB.x * (1.0 - vB.x) * 2.0; } gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}` });
+const land = (U, L, leicht) => new THREE.ShaderMaterial({ name: 'Weltenkarte Land', uniforms: U, side: THREE.DoubleSide, defines: { E: L.level, ...(leicht ? { LEICHT: 1 } : {}) }, fog: false, toneMapped: false,
+  vertexShader: `attribute vec4 aA; varying vec3 vN, vP, vA; ${KOPF} uniform vec4 uSee; uniform float uSeeY;
+void main() { vec3 p = position; vA = vec3(aA.x, aA.yz / 255.0); vN = normal; float d = length(p.xz) / ${RK}; if (uSee.z > 0.0 && distance(p.xz, uSee.xy) < uSee.z) p.y = max(p.y, uSeeY); float a = clamp((uB - 0.10 - d * 0.45) / 0.42, 0.0, 1.0), q = a - 1.0; p.y = mix(-0.004, p.y, clamp(1.0 + 2.2 * q * q * q + 1.2 * q * q, 0.0, 1.2));
+  if (aA.x > 2.5 && aA.x < 3.5) p.y += 0.0011 * sin(uT * 1.1 + p.x * 40.0) * cos(uT * 0.9 + p.z * 34.0); vP = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+  fragmentShader: `varying vec3 vN, vP, vA; uniform sampler2D uGrund; uniform vec4 uWelt, uSee; uniform float uSeeY; ${KOPF} ${NEBEL}
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec3 lava(vec2 q) { vec2 f = vec2(uT * 0.010, uT * 0.006); vec4 a = texture2D(uR, q * 1.5 + f + 0.03 * vec2(sin(uT * 0.3 + q.y * 20.0), cos(uT * 0.26 + q.x * 18.0))), b = texture2D(uR, q * 4.1 - f * 1.7); float r = smoothstep(0.30, 0.02, a.b) + 0.45 * smoothstep(0.22, 0.0, b.b), g = 0.55 + 0.45 * sin(uT * 0.9 + a.r * 14.0); float h = clamp(r * 0.8 + smoothstep(0.50, 0.70, a.r) * 0.6 * g, 0.0, 1.3); return mix(vec3(0.085, 0.014, 0.012), mix(vec3(0.80, 0.115, 0.012), vec3(1.35, 0.66, 0.18), smoothstep(0.55, 1.2, h)), smoothstep(0.05, 0.75, h)); }
+void main() {
+  float r = length(vP.xz); if (r > ${(RK + 0.0005).toFixed(4)}) discard; int art = int(vA.x + 0.5); vec2 w = vP.xz / uWelt.z + uWelt.xy; vec3 n = normalize(vN); vec4 ra = texture2D(uR, vP.xz * 3.1), rb = texture2D(uR, vP.xz * 11.0 + 0.37); vec3 c; float glanz = 0.0, glut = 0.0, wo = 1.0; vec3 eigen = vec3(0.0);
+  if (uWind > 0.0) wo = 0.62 + 0.38 * smoothstep(0.36, 0.56, texture2D(uR, vP.xz * 1.1 + vec2(uT * 0.012, uT * 0.006)).r);
+  #if E == 1 || E == 2 || E == 4
+    c = texture2D(uGrund, vec2(w.x, -w.y) / uWelt.w + 0.5).rgb; c *= 0.80 + 0.34 * rb.a + 0.14 * ra.r; n = normalize(n + vec3(rb.a - 0.5, 0.0, rb.r - 0.5) * 0.35);
+    #if E == 2
+      { float st2 = smoothstep(0.90, 0.62, normalize(vN).y) * float(art == 0); vec4 wz = texture2D(uR, vec2(atan(vP.z, vP.x) * 2.4, vP.y * 7.0)), wy = texture2D(uR, vec2(vP.x + vP.z, vP.y * 2.0) * 5.0); c = mix(c, mix(vec3(0.34, 0.52, 0.76), vec3(0.80, 0.91, 1.0), smoothstep(0.35, 0.65, wy.r)) * (0.7 + 0.4 * wz.a), st2 * 0.85); }
+      float fu = step(0.985, h21(floor(vP.xz * 1500.0))); glanz = fu * max(0.0, sin(uT * 2.0 + h21(floor(vP.xz * 1500.0) + 3.0) * 60.0)) * 0.8;
+    #elif E == 4
+      float ri = sin((vP.x * 0.8 + vP.z + ra.r * 0.05) * 620.0); n = normalize(n + vec3(ri, 0.0, ri) * 0.10); c *= 1.0 + 0.05 * ri;
+    #endif
+    if (art == 5) {   // Anschnitt des Landes: Grasnarbe, Erde, Steine
+      float w5 = atan(vP.z, vP.x) * 1.4, tief = (1.0 - vA.y), nr = texture2D(uR, vec2(w5 * 3.0, vP.y * 22.0)).a, st = texture2D(uR, vec2(w5 * 1.6, vP.y * 5.0)).g, kante = 0.16 + 0.22 * texture2D(uR, vec2(w5 * 6.0, 0.3)).a;
+      #if E == 1
+        vec3 e1 = vec3(0.30, 0.185, 0.095), e2 = vec3(0.17, 0.105, 0.060), e3 = vec3(0.42, 0.36, 0.29);
+      #elif E == 2
+        vec3 e1 = vec3(0.62, 0.80, 0.96), e2 = vec3(0.26, 0.50, 0.78), e3 = vec3(0.90, 0.97, 1.0);
+      #else
+        vec3 e1 = vec3(0.80, 0.55, 0.26), e2 = vec3(0.56, 0.31, 0.13), e3 = vec3(0.92, 0.74, 0.44);
+      #endif
+      vec3 er = mix(e1, e2, smoothstep(0.30, 0.95, tief + (nr - 0.5) * 0.4)); er = mix(er, e3, smoothstep(0.26, 0.16, st) * step(0.35, tief)); c = mix(c * 0.9, er * (0.75 + 0.5 * nr), smoothstep(kante - 0.03, kante + 0.03, tief)) * (1.0 - 0.35 * tief); eigen = c * 0.30; }
+    if (uSee.z > 0.0 && art == 0 && distance(vP.xz, uSee.xy) < uSee.z && vP.y < uSeeY + 0.0004) {   // Wasser oder Eis
+      vec2 q = (vP.xz - uSee.xy) * 9.0; float ti = smoothstep(uSee.z, uSee.z * 0.45, distance(vP.xz, uSee.xy));
+      if (uSee.w > 1.5) { vec4 e = texture2D(uR, q * 0.9); c = mix(vec3(0.42, 0.68, 0.86), vec3(0.16, 0.42, 0.66), ti) + vec3(0.55) * smoothstep(0.10, 0.0, e.b); n = vec3(0.0, 1.0, 0.0); glanz = 0.10 + 0.4 * smoothstep(0.94, 1.0, sin((vP.x + vP.z) * 26.0 + uT * 0.6)); }
+      else { float a = texture2D(uR, q + uT * 0.02).b, b = texture2D(uR, q * 1.3 - uT * 0.016 + 0.4).b; c = mix(vec3(0.10, 0.44, 0.46), vec3(0.015, 0.16, 0.30), ti); glanz = pow(smoothstep(0.20, 0.0, abs(a - b)), 2.0) * 0.20 + 0.03; eigen = vec3(0.012, 0.060, 0.080); } }
+  #elif E == 3
+    if (art == 0) { c = mix(vec3(0.115, 0.088, 0.066), vec3(0.260, 0.205, 0.150), ra.r) * (0.75 + 0.5 * rb.a) * (0.62 + 0.38 * smoothstep(0.02, 0.22, rb.b)); c *= 1.0 - 0.35 * vA.y; }
+    else if (art == 4) { vec2 e = min(vA.yz, 1.0 - vA.yz); float k = smoothstep(0.0, 0.28, min(e.x, e.y)); c = mix(vec3(0.10, 0.06, 0.04), vec3(0.004), k); eigen = vec3(0.9, 0.16, 0.04) * k * (0.10 + 0.06 * sin(uT * 2.0)); }
+    else { vec4 g = texture2D(uR, vP.xz * 2.2 + 0.2); c = mix(vec3(0.040, 0.042, 0.052), vec3(0.120, 0.115, 0.120), g.r) * (0.7 + 0.6 * rb.a); float fu = smoothstep(0.12, 0.0, g.b); c *= 1.0 - 0.5 * fu; if (art == 1) { n = normalize(vec3((g.g - 0.5) * 0.5 + (rb.r - 0.5) * 0.8, 1.0, (rb.a - 0.5) * 0.7 + (ra.g - 0.5) * 0.5)); float ad = smoothstep(0.60, 0.68, texture2D(uR, vP.xz * 0.9 + 0.6).r) * smoothstep(0.07, 0.0, g.b); eigen = vec3(1.0, 0.62, 0.18) * ad * (0.45 + 0.3 * sin(uT * 1.4 + g.g * 20.0)); eigen += vec3(0.16, 0.66, 1.0) * smoothstep(0.45, 1.0, vA.y) * 0.40; }
+      else if (art == 2) { vec4 q2 = texture2D(uR, vec2(vP.x + vP.z * 0.7, vP.y * 1.3) * 6.0), q3 = texture2D(uR, vec2(vP.x + vP.z * 0.7, vP.y * 1.6) * 19.0); c = mix(vec3(0.050, 0.046, 0.050), vec3(0.150, 0.130, 0.115), q2.r) * (0.55 + 0.9 * q3.a) * (0.55 + 0.45 * smoothstep(0.0, 0.2, q2.b)); c *= 0.8 + 0.5 * vA.y; eigen = vec3(0.16, 0.66, 1.0) * smoothstep(0.86, 1.0, vA.y) * 0.45; } }
+  #else
+    if (art == 3) { eigen = lava(vP.xz * 1.3); c = vec3(0.0); } else { c = mix(vec3(0.050, 0.038, 0.044), vec3(0.185, 0.150, 0.150), ra.r) * (0.75 + 0.5 * rb.a); float fu = smoothstep(0.10, 0.0, ra.b); c *= 1.0 - 0.55 * fu; eigen = vec3(1.0, 0.24, 0.03) * fu * smoothstep(0.45, 0.65, ra.r) * (0.35 + 0.25 * sin(uT * 1.6 + ra.g * 12.0));
+      if (art == 2) { c *= 0.7; eigen += vec3(1.0, 0.30, 0.05) * pow(1.0 - vA.y, 2.5) * 0.9; } else if (art == 0) { eigen += vec3(1.0, 0.36, 0.08) * smoothstep(0.35, 1.0, vA.y) * 0.45; } if (art == 5) { c = vec3(0.05, 0.03, 0.035); eigen = lava(vec2(atan(vP.z, vP.x) * 0.5, vP.y * 2.0)) * smoothstep(0.2, 1.0, vA.y); } }
+  #endif
+  vec3 la = texture2D(uLicht, vec2(vP.x, -vP.z) / ${(RK * 2).toFixed(2)} + 0.5).rgb; if (dot(n, vec3(0.0, 1.0, 0.0)) < -0.5) n = -n;
+  c = c * (licht(n, vP, wo) + la * uLichtK * 0.9) + eigen + glanz * (uSonne * 0.8 + uHimmel * 0.6);
+  c += vec3(1.0, 0.25, 0.85) * puls(vP.xz) * 0.55; c = zone(c, vP.xz);
+  float rand = smoothstep(${(RK - 0.006).toFixed(4)}, ${RK.toFixed(4)}, r); c += vec3(0.30, 0.85, 1.0) * rand * 0.35 * float(art != 5);
+  if (uB < 1.25) {   // Aufbau in Waben: Kante glüht, dahinter wird aus dem Hologramm das echte Land
+    vec2 q = vP.xz * 46.0, s = vec2(1.0, 1.7320508), a = mod(q, s) - s * 0.5, b = mod(q - s * 0.5, s) - s * 0.5, g = dot(a, a) < dot(b, b) ? a : b, z = (q - g) / 46.0; float e = uB - 0.08 - length(z) / ${RK} * 0.50 - h21(z) * 0.09; if (e < 0.0) discard; g = abs(g); float k = max(g.x, dot(g, s * 0.5)), net = smoothstep(0.40, 0.49, k), f = smoothstep(0.03, 0.42, e); c = mix(HOLO * (0.10 + 0.55 * net + 0.30 * dot(c, vec3(0.8))), c, f) + HOLO * (net * 1.3 + 0.5) * exp(-e * 11.0); }
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}` });
+const staub = (U) => new THREE.ShaderMaterial({ name: 'Weltenkarte Teilchen', uniforms: U, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  vertexShader: `attribute vec4 aO, aV, aC, aG; varying vec2 vU; varying vec4 vC; uniform float uT, uB; uniform vec3 uHell;
+void main() { float f = fract(uT / aV.w + aO.w), z = aO.w * 97.0; vec3 v = aV.xyz, p = aO.xyz + v * f * aV.w + aG.y * vec3(sin(uT * 1.3 + z), 0.5 * sin(uT * 1.7 + z * 1.3), cos(uT * 1.1 + z * 0.7)); float r = length(p.xz), al = aC.a * smoothstep(0.0, 0.16, f) * smoothstep(1.0, 0.72, f) * smoothstep(${(RK + 0.02).toFixed(2)}, ${(RK - 0.03).toFixed(2)}, r) * smoothstep(0.9, 1.3, uB) * step(-0.002, p.y), gr = aG.x * (aG.x > 0.004 ? 0.45 + 0.9 * f : 1.0);
+  if (aG.z > 0.9 && aG.x < 0.004) al *= 0.65 + 0.35 * sin(uT * 6.0 + z); vec4 e = viewMatrix * modelMatrix * vec4(p, 1.0); vec3 ev = mat3(viewMatrix) * v; float s = length(v); vec2 a = vec2(0.0, 1.0); float l = 1.0; if (s > 0.09 && gr < 0.01) { a = normalize(ev.xy + 1e-5); l = 1.0 + s * 26.0; } e.xy += (vec2(a.y, -a.x) * position.x + a * position.y * l) * gr; vU = position.xy; vC = vec4(aC.rgb * aC.rgb * mix(uHell, vec3(1.25), aG.z) * al, al * (1.0 - aG.z)); if (al < 0.004) e = vec4(0.0, 0.0, 2.0, 1.0); gl_Position = projectionMatrix * e; }`,
+  fragmentShader: 'varying vec2 vU; varying vec4 vC; void main() { float d = dot(vU, vU); if (d > 1.0) discard; float a = (1.0 - d) * (1.0 - d); gl_FragColor = vC * a;\n #include <colorspace_fragment>\n }' });
+const strahl = (U, frag, doppelt = true) => new THREE.ShaderMaterial({ name: 'Weltenkarte Licht', uniforms: U, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: doppelt ? THREE.DoubleSide : THREE.FrontSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec3 vP, vN, vE; varying vec2 vU; void main() { vP = position; vU = uv; vN = normalMatrix * normal; vec4 e = modelViewMatrix * vec4(position, 1.0); vE = -e.xyz; gl_Position = projectionMatrix * e; }', fragmentShader: `varying vec3 vP, vN, vE; varying vec2 vU; uniform float uT, uA; uniform vec3 uC; uniform sampler2D uR; void main() { float k = abs(dot(normalize(vN), normalize(vE))); ${frag} gl_FragColor = vec4(uC * a * uA, 1.0); }` });
 
-  const land = new THREE.Group(), marks = new THREE.Group(), frame = new THREE.Group(); group.add(land, frame, marks);
-  // Rahmen: äußerer Ring mit Strichen, Nordpfeil, langsam drehender Abtastring
-  { const r0 = SIZE * 0.76, ring = new THREE.Mesh(new THREE.RingGeometry(r0, r0 + 0.006, 96).rotateX(-Math.PI / 2), glow(0x58d8ff, 0.7)); frame.add(ring);
-    const ticks = []; for (let i = 0; i < 48; i++) { const g = new THREE.PlaneGeometry(0.0025, i % 12 === 0 ? 0.03 : i % 4 === 0 ? 0.018 : 0.009).rotateX(-Math.PI / 2); g.translate(0, 0, -(r0 + 0.022)); g.rotateY(i / 48 * Math.PI * 2); ticks.push(g); }
-    frame.add(new THREE.Mesh(mergeGeometries(ticks), glow(0x9fe8ff, 0.8)));
-    const north = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 3).rotateX(-Math.PI / 2).translate(0, 0, -(r0 + 0.06)), glow(0xffffff, 0.95)); frame.add(north);
-    const sweep = new THREE.Mesh(new THREE.RingGeometry(r0 - 0.03, r0 - 0.012, 64, 1, 0, 1.1).rotateX(-Math.PI / 2), glow(0x58d8ff, 0.45)); sweep.name = 'sweep'; frame.add(sweep); frame.position.y = -0.012;
-    for (const o of frame.children) o.renderOrder = 2046; }
-
-  // ---- Nebel-Timer: Ablaufring um den Rahmen, schwebende Anzeige, sichere Zone
-  const TR = SIZE * 0.76 + 0.05, tUni = { uP: { value: 1 }, uCol: { value: new THREE.Color(0x58d8ff) }, uT: uni.uT, uPulse: { value: 0 } };
-  const timerRing = new THREE.Mesh(new THREE.RingGeometry(TR, TR + 0.014, 128, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: tUni, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uP, uT, uPulse; uniform vec3 uCol; varying vec3 vP;
-      void main(){ float a = fract(atan(vP.x, -vP.z) / 6.28318531 + 1.0);   // 0 im Norden, im Uhrzeigersinn
-        float on = step(a, uP), seg = step(0.12, fract(a * 60.0));           // 60 Striche: einer je Viertelminute
-        float head = smoothstep(0.012, 0.0, abs(a - uP)) * step(0.001, uP);  // heller Kopf am Ende des Bogens
-        float pulse = 1.0 + uPulse * (0.6 + 0.6 * sin(uT * 7.0));
-        vec3 c = uCol * (on * seg * 0.95 * pulse + 0.1) + vec3(1.0) * head * 0.9;
-        gl_FragColor = vec4(c, 1.0); }` }));
-  timerRing.renderOrder = 2046; timerRing.position.y = -0.012;
-  const tc = document.createElement('canvas'); tc.width = 512; tc.height = 176; const tg = tc.getContext('2d'), tTex = new THREE.CanvasTexture(tc); tTex.colorSpace = THREE.SRGBColorSpace;
-  const timerPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.11), new THREE.MeshBasicMaterial({ map: tTex, transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }));
-  timerPanel.renderOrder = 2050;
-  const fogRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96, 1).rotateX(-Math.PI / 2), glow(0xff3a2a, 0.9)); fogRing.renderOrder = 2047; fogRing.visible = false;
-  const fogDisc = new THREE.Mesh(new THREE.RingGeometry(1, 6, 96, 1).rotateX(-Math.PI / 2), glow(0xff2a1a, 0.12)); fogDisc.renderOrder = 2046; fogDisc.visible = false;   // außerhalb: im Nebel
-  const timer = new THREE.Group(); timer.add(timerRing, timerPanel); group.add(timer);
-  let tSig = '';
-  const drawTimer = (top, big, sub, col) => {
-    const sig = top + big + sub + col; if (sig === tSig) return; tSig = sig;
-    const W = tc.width, Hh = tc.height; tg.clearRect(0, 0, W, Hh);
-    // Holo-Rahmen: dunkler Grund, leuchtende Kante mit abgeschrägten Ecken
-    tg.beginPath(); const c = 22; tg.moveTo(c, 4); tg.lineTo(W - c, 4); tg.lineTo(W - 4, c); tg.lineTo(W - 4, Hh - c); tg.lineTo(W - c, Hh - 4); tg.lineTo(c, Hh - 4); tg.lineTo(4, Hh - c); tg.lineTo(4, c); tg.closePath();
-    tg.fillStyle = 'rgba(4,22,44,0.72)'; tg.fill(); tg.lineWidth = 3; tg.strokeStyle = col; tg.shadowColor = col; tg.shadowBlur = 14; tg.stroke();
-    tg.textAlign = 'center'; tg.fillStyle = col; tg.shadowBlur = 18;
-    tg.font = '600 30px "Segoe UI", system-ui, sans-serif'; tg.fillText(top, W / 2, 44);
-    tg.font = '700 84px "Consolas", "Courier New", monospace'; tg.fillText(big, W / 2, 124);
-    if (sub) { tg.font = '500 24px "Segoe UI", system-ui, sans-serif'; tg.shadowBlur = 8; tg.fillStyle = 'rgba(220,240,255,0.85)'; tg.fillText(sub, W / 2, 160); }
-    tg.shadowBlur = 0; tTex.needsUpdate = true; };
-
-  // Marker
-  const mk = (geo, mat, ro = 2047) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; return m; };
-  const dotGeo = new THREE.SphereGeometry(0.0085, 12, 8), ringGeo = new THREE.RingGeometry(0.013, 0.0175, 24).rotateX(-Math.PI / 2), beamGeo = new THREE.CylinderGeometry(0.0012, 0.0012, 1, 6).translate(0, 0.5, 0);
-  const me = new THREE.Group(); { const arrow = mk(new THREE.ConeGeometry(0.017, 0.05, 4).rotateX(Math.PI / 2), flat(C.ich), 2049); arrow.name = 'arrow'; const core = mk(new THREE.SphereGeometry(0.006, 8, 6), glow(0xffffff), 2049); const ring = mk(new THREE.RingGeometry(0.02, 0.026, 28).rotateX(-Math.PI / 2), flat(C.ich, 0.9), 2049); ring.name = 'ring'; const beam = mk(beamGeo, flat(C.ich, 0.8), 2049); beam.scale.set(1.6, 0.1, 1.6); me.add(arrow, core, ring, beam); marks.add(me); }
-  marks.add(fogRing, fogDisc);
-  const goal = new THREE.Group(); { const gem = mk(new THREE.OctahedronGeometry(0.013), glow(C.ziel), 2048); gem.position.y = 0.045; gem.name = 'gem'; const beam = mk(beamGeo, glow(C.ziel, 0.5), 2048); beam.scale.y = 0.04; const ring = mk(ringGeo, glow(C.ziel, 0.9), 2048); goal.add(gem, beam, ring); goal.visible = false; marks.add(goal); }
-  const mGold = flat(C.gold), mGoldSoft = flat(C.gold, 0.7), mMate = flat(C.mit), gold = [], mates = [];
-  let M = null, appear = 0, closing = false, first = true;
-
-  function build(L) {
-    for (const o of [...land.children]) { land.remove(o); o.geometry?.dispose(); }
-    const grid = L.X0 != null && L.CW; let x0 = grid ? L.X0 : -L.R, x1 = grid ? L.X0 + L.CW * L.GS : L.R, z0 = grid ? L.Z0 : -L.R, z1 = grid ? L.Z0 + L.CH * L.GS : L.R;
-    const H = (x, z) => { try { const h = L.heightAt(x, z); return Number.isFinite(h) ? h : 0; } catch (e) { return 0; } };
-    // Erst grob abtasten: tiefster Punkt (Lava) und der Ausschnitt, der wirklich begehbar ist – darauf wird die Karte zugeschnitten
-    let lo = 1e9, hi = -1e9; const CC = 64, pre = [];
-    for (let j = 0; j < CC; j++) for (let i = 0; i < CC; i++) { const x = x0 + (i + 0.5) / CC * (x1 - x0), z = z0 + (j + 0.5) / CC * (z1 - z0), h = H(x, z); pre.push([x, z]); if (h < lo) lo = h; }
-    const lavaY = lo, walk = (x, z) => L.walkAt ? L.walkAt(x, z) : Math.hypot(x, z) < L.R && (L.level !== 5 || H(x, z) > lavaY + 0.05);
-    let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (const [x, z] of pre) if (walk(x, z)) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (z < bz0) bz0 = z; if (z > bz1) bz1 = z; }
-    if (bx1 > bx0) { const pad = Math.max(bx1 - bx0, bz1 - bz0) * 0.04 + (x1 - x0) / CC; x0 = bx0 - pad; x1 = bx1 + pad; z0 = bz0 - pad; z1 = bz1 + pad; }
-    const span = Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, s = SIZE / span, step = span / N, ox = cx - span / 2, oz = cz - span / 2;
-    const hs = new Float32Array((N + 1) * (N + 1)); lo = 1e9;
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const h = H(ox + i * step, oz + j * step); hs[j * (N + 1) + i] = h; if (h < lo) lo = h; if (h > hi) hi = h; }
-    const lava = L.level === 5, base = lava || L.walkAt ? lo : Math.max(lo, hi - 14), yOf = (h) => Math.max(0, h - base) * s * LIFT;
-    const pos = new Float32Array((N + 1) * (N + 1) * 3), idx = [];
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const k = (j * (N + 1) + i) * 3; pos[k] = (ox + i * step - cx) * s; pos[k + 1] = yOf(hs[j * (N + 1) + i]); pos[k + 2] = (oz + j * step - cz) * s; }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!walk(ox + (i + 0.5) * step, oz + (j + 0.5) * step)) continue; const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
-    const surf = new THREE.Mesh(geo, mLand); surf.renderOrder = 2040; surf.frustumCulled = false;
-    // Die Karte hat eigene Tiefe: vor dem ersten Teil wird der Tiefenpuffer geleert, so verdeckt die Welt sie nie und ihre Körper verdecken sich richtig
-    surf.onBeforeRender = (r) => { r.clearDepth(); };
-    land.add(surf);
-    uni.uHmax.value = Math.max(0.012, yOf(hi)); uni.uCell.value = SIZE / (L.walkAt ? 36 : 26);
-    uni.uLo.value.set(L.walkAt ? 0x12466e : lava ? 0x3a2030 : 0x0c3158); uni.uHi.value.set(lava ? 0xa06a78 : 0x35b4d6);
-    const P = (x, z, up = 0) => new THREE.Vector3((x - cx) * s, yOf(H(x, z)) + up, (z - cz) * s);
-    M = { L, P, s };
-
-    // ---- Körper sammeln (je Farbe ein Netz)
-    const bins = new Map(), add = (color, g, opacity) => { const k = color + '/' + (opacity ?? 0.97); let b = bins.get(k); if (!b) { b = { color, opacity: opacity ?? 0.97, list: [] }; bins.set(k, b); } b.list.push(g.index ? g.toNonIndexed() : g); };
-    const place = (g, x, z, rot = 0, up = 0) => { g.rotateY(rot); const p = P(x, z, up); g.translate(p.x, p.y, p.z); return g; };
-    const box = (color, x, z, w, l, h, rot = 0, up = 0, op) => add(color, place(new THREE.BoxGeometry(w * s, h * s * LIFT, l * s).translate(0, h * s * LIFT / 2, 0), x, z, rot, up), op);
-    const cyl = (color, x, z, r0, r1, h, seg = 10, up = 0, op) => add(color, place(new THREE.CylinderGeometry(r1 * s, r0 * s, h * s * LIFT, seg).translate(0, h * s * LIFT / 2, 0), x, z, 0, up), op);
-    const disc = (color, x, z, r, op = 0.9, up = 0.0012) => add(color, place(new THREE.CircleGeometry(r * s, 28).rotateX(-Math.PI / 2), x, z, 0, up), op);
-    const ringOf = (color, x, z, r0, r1, op = 0.95, up = 0.002) => add(color, place(new THREE.RingGeometry(r0 * s, r1 * s, 40).rotateX(-Math.PI / 2), x, z, 0, up), op);
-    const roof = (color, x, z, w, l, h, rot, up) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2 * s, 0); sh.lineTo(w / 2 * s, 0); sh.lineTo(0, h * s * LIFT); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: l * s, bevelEnabled: false }).translate(0, 0, -l * s / 2); add(color, place(g, x, z, rot, up)); };
-    const safe = (fn) => { try { fn(); } catch (e) { /* dieses Merkmal hat die Ebene nicht */ } };
-
-    // Ebene 1: Wasser, Feld, Wege, Häuser mit Dach, Türme, Ruinen, Tor, Lager, Steinkreis, Schrein, Landmarken, Bauten, Wald
-    safe(() => { if (L.pond) disc(C.wasser, L.pond.x, L.pond.z, L.pond.r, 0.85, 0.0016); });
-    safe(() => { const f = L.field; if (f) box(C.feld, (f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, f.x1 - f.x0, f.z1 - f.z0, 0.5, 0, 0, 0.9); });
-    safe(() => { for (const p of L.paths || []) { const v = [], w = 1.5;   // Wege als helle Bänder, die dem Gelände folgen
-        const pts = []; for (let i = 0; i < p.length - 1; i++) { const n = Math.max(1, Math.round(Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 3)); for (let k = 0; k < n; k++) pts.push([p[i][0] + (p[i + 1][0] - p[i][0]) * k / n, p[i][1] + (p[i + 1][1] - p[i][1]) * k / n]); } pts.push(p[p.length - 1]);
-        for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * w, nz = (bx - ax) / l * w, a0 = P(ax - nx, az - nz, 0.0016), a1 = P(ax + nx, az + nz, 0.0016), b0 = P(bx - nx, bz - nz, 0.0016), b1 = P(bx + nx, bz + nz, 0.0016); v.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, a1.x, a1.y, a1.z, a1.x, a1.y, a1.z, b0.x, b0.y, b0.z, b1.x, b1.y, b1.z); }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); add(C.weg, g, 0.9); } });
-    safe(() => { for (const h of L.houses || []) { const w = h.w || 6, l = h.l || 6; const k = 1.6; box(C.wand, h.x, h.z, w * k, l * k, 4.6, h.rot || 0); roof(C.dach, h.x, h.z, (w + 0.8) * k, (l + 0.6) * k, 3.8, h.rot || 0, 4.6 * s * LIFT); } });
-    safe(() => { for (const t of L.towers || []) { cyl(C.wand, t.x, t.z, 3.6, 3.2, 10, 12); cyl(C.dach, t.x, t.z, 4.3, 0.05, 4.6, 12, 10 * s * LIFT); } });
-    safe(() => { if (L.tower) cyl(C.stein, L.tower.x, L.tower.z, 2.6, 2.0, 10, 8); });
-    safe(() => { for (const r of L.ruins || []) { for (const [dx, dz, w, l, h] of [[-2.6, 0, 0.8, 6, 2.6], [2.6, 0.6, 0.8, 4.4, 1.6], [0, -2.9, 6, 0.8, 2.2]]) { const c = Math.cos(r.rot || 0), sn = Math.sin(r.rot || 0); box(C.stein, r.x + dx * c + dz * sn, r.z - dx * sn + dz * c, w, l, h, r.rot || 0); } } });
-    safe(() => { const g = L.gate; if (g && L.level === 1) { const c = Math.cos(g.rot), sn = Math.sin(g.rot); for (const dx of [-3.2, 3.2]) box(C.mal, g.x + dx * c, g.z - dx * sn, 1.6, 1.6, 7, g.rot); box(C.mal, g.x, g.z, 8, 1.4, 1.4, g.rot, 7 * s * LIFT); } });
-    safe(() => { const c = L.camp; if (c) { ringOf(C.boss, c.x, c.z, c.r - 0.9, c.r + 0.3); cyl(C.boss, c.x, c.z, 1.0, 0.1, 2.4, 8); } });
-    safe(() => { const g = L.grove; if (g) { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.2; cyl(C.stein, g.x + Math.cos(a) * 6.2, g.z + Math.sin(a) * 6.2, 0.5, 0.5, 3.2, 6); } disc(C.mal, g.x, g.z, 2, 0.9); } });
-    safe(() => { const z = L.shrine; if (z) { box(C.mal, z.x, z.z, 3, 3, 0.6, z.rot || 0); cyl(C.mal, z.x, z.z, 0.6, 0.1, 3.4, 4, 0.6 * s * LIFT); } });
-    safe(() => { for (const m of L.landmarks || []) { if (m.k === 'brunnen') { cyl(C.stein, m.x, m.z, 1.1, 1.1, 1.0, 10); cyl(C.wasser, m.x, m.z, 1.5, 0.1, 1.4, 4, 2.6 * s * LIFT); } else cyl(C.mal, m.x, m.z, 0.9, 0.3, 3.6, 5); } });
-    safe(() => { for (const t of L.sets || []) { if (t.k === 'koppel') ringOf(C.feld, t.x, t.z, 5.6, 6.2); else if (t.k === 'saeulen' || t.k === 'stein') for (let i = 0; i < 5; i++) { const a = i * 1.257; cyl(C.stein, t.x + Math.cos(a) * 3.4, t.z + Math.sin(a) * 3.4, 0.6, 0.5, t.k === 'stein' ? 1.6 : 3, 6); } else cyl(C.wand, t.x, t.z, 1.3, 1.3, 1.1, 6); } });
-    safe(() => { const tr = (L.trees || []).filter(t => Math.hypot(t.x, t.z) < L.R - 2); if (!tr.length) return; const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3 * s, 4.2 * s * LIFT, 5).translate(0, 2.1 * s * LIFT, 0), solid(C.wald, 0.9), tr.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-      tr.forEach((t, i) => { const k = 0.8 + (t.s || 1) * 0.35; m4.compose(P(t.x, t.z), q, sc.set(k, k, k)); im.setMatrixAt(i, m4); }); im.renderOrder = 2042; im.frustumCulled = false; land.add(im); });
-    // Ebene 3 (Mine): Schluchten, Gleise, Kammern, Wächterhalle, Eingang
-    safe(() => { for (const p of L.pits || []) box(C.boss, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, p.z1 - p.z0, 0.12, 0, 0.0005, 0.85); });
-    safe(() => { if (L.level === 3) for (const q of L.rails || []) box(C.gleis, q.x, q.z, 0.7, 2.4, 0.18, q.rot || 0, 0.0008); });
-    safe(() => { if (L.level === 3) for (const c of L.chambers || []) { const nd = L.nodes[c.n], hw = c.h * L.GS; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl(c.kind === 'station' ? C.dach : C.stein, nd.x + dx * (hw - 0.8), nd.z + dz * (hw - 0.8), 0.5, 0.5, 2.2, 6); } });
-    safe(() => { if (L.level === 3 && L.arena) { ringOf(C.boss, L.arena.x, L.arena.z, L.arena.r - 1.2, L.arena.r - 0.4); for (const p of L.pillars || []) cyl(C.stein, p.x, p.z, 1.0, 0.8, 3.4, 6); } });
-    safe(() => { if (L.level === 3 && L.entry) { for (const dx of [-1.6, 1.6]) box(C.mal, L.entry.x + dx, L.entry.z + 3.6, 0.7, 0.7, 3.2); box(C.mal, L.entry.x, L.entry.z + 3.6, 4, 0.7, 0.6, 0, 3.2 * s * LIFT); } });
-    // Ebene 2 (Frostschloss): See, Gletscherspalte mit Brücken, Siegel, Schloss mit Hofmauer, Türmen und Bergfried, Treppe, Eisnadeln, Zelte
-    safe(() => { if (L.level !== 2) return; const k = L.lake; disc(C.wasser, k.x, k.z, k.r, 0.85, 0.0016);
-      const cr = L.crevasse; box(C.boss, (cr.ax + cr.bx) / 2, (cr.az + cr.bz) / 2, cr.w, cr.len, 0.1, Math.atan2(cr.bx - cr.ax, cr.bz - cr.az), 0.0005, 0.85);
-      for (const b of cr.bridges) box(C.weg, cr.ax + cr.ux * b * cr.len, cr.az + cr.uz * b * cr.len, 3.4, cr.w + 3.4, 0.3, Math.atan2(cr.nx, cr.nz), 0.001);
-      for (const q of L.seals) { cyl(C.mal, q.x, q.z, 1.0, 0.3, 4.2, 6); ringOf(C.mal, q.x, q.z, 4.6, 5.3); }
-      const Cs = L.castle; ringOf(C.stein, Cs.x, Cs.z, Cs.wallR - 0.8, Cs.wallR + 0.8, 0.95, 7.5 * s * LIFT * 0.0 + 0.002);
-      for (const t of Cs.towers || []) { const h = t.big ? 12 : 13, r = t.big ? 2.4 : 1.6; cyl(C.wand, t.x, t.z, r, r, h, 8); cyl(C.dach, t.x, t.z, r * 1.25, 0.05, t.big ? 3 : 5, 8, h * s * LIFT); }
-      box(C.wand, Cs.x, Cs.gate.z, 13, 2.6, 10); for (const sd of [-1, 1]) cyl(C.dach, Cs.x + sd * 4.6, Cs.gate.z, 1.2, 0.05, 4, 8, 10 * s * LIFT);
-      box(C.wand, Cs.keep.x, Cs.keep.z, Cs.keep.w, Cs.keep.d, 16); cyl(C.wand, Cs.keep.x, Cs.keep.z, 2.4, 2.4, 22, 8); cyl(C.dach, Cs.keep.x, Cs.keep.z, 3, 0.05, 6, 8, 22 * s * LIFT);
-      if (Cs.heart) cyl(C.mal, Cs.heart.x, Cs.heart.z, 1.2, 0.2, 4, 6);
-      box(C.weg, Cs.stairs.x, (Cs.stairs.z0 + Cs.stairs.z1) / 2, Cs.stairs.w, Cs.stairs.z1 - Cs.stairs.z0, 0.4);
-      const SP = { RF_Eisnadel: [1.2, 9], RF_Eisnadeln: [1.6, 6], RF_Gletscherfels: [2.6, 3.4], RF_Eisklippe: [3.6, 7] };
-      for (const q of L.spires || []) { const d = SP[q.n]; if (d && Math.hypot(q.x, q.z) < L.R - 6) cyl(C.wasser, q.x, q.z, d[0] * q.s, 0.05, d[1] * q.s, 6); }
-      for (const t of L.tents || []) cyl(C.dach, t.x, t.z, 1.8, 0.05, 3.2, 6); });
-    // Ebene 4 (versunkene Wüste): Oase, Treibsand, Felssäulen, Pyramiden (die große mit Tor), Sonnensteine
-    safe(() => { if (L.level !== 4) return; const o = L.oasis; disc(C.wasser, o.x, o.z, o.r, 0.85, 0.0016);
-      for (const q of L.quick || []) disc(C.boss, q.x, q.z, q.r, 0.5, 0.0012);
-      for (const c of L.columns || []) cyl(C.fels, c.x, c.z, c.r, c.r * 0.8, 14, 8);
-      for (const p of L.pyramids || []) cyl(p.kind === 'gross' ? C.dach : C.wand, p.x, p.z, p.S * 0.62, 0.05, p.H * 0.5, 4);
-      for (const q of L.relics || []) cyl(C.mal, q.x, q.z, 0.6, 0.2, 4.4, 6); });
-    // Ebene 5 (Höllenschlund): Lavasee, Deckungen, Glutbecken, Bossplatz
-    safe(() => { if (L.level === 5) { const g = new THREE.CircleGeometry(SIZE * 0.6, 48).rotateX(-Math.PI / 2).translate(0, -0.004, 0); add(C.lava, g, 0.4); } });
-    safe(() => { if (L.level === 5) { for (const c of L.cover || []) cyl(C.fels, c.x, c.z, c.r, c.r * 0.7, c.h, 7); for (const p of L.pools || []) disc(C.lava, p.x, p.z, p.r, 0.95, 0.002); if (L.bossSpot) ringOf(C.boss, L.bossSpot.x, L.bossSpot.z, 5.4, 6.2); } });
-
-    for (const b of bins.values()) { const g = mergeGeometries(b.list.map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })); if (!g) continue; const m = new THREE.Mesh(g, solid(b.color, b.opacity)); m.renderOrder = b.opacity < 0.96 ? 2041 : 2043; m.frustumCulled = false; land.add(m); }
-    // Ziel: Tor (Ebene 1), Portal bzw. Wächterhalle (Ebene 2), Schlosshof (Ebene 3), Bossplatz (Ebene 4)
-    const gp = L.level === 1 ? L.gate : L.portal || L.arena || L.bossSpot; goal.visible = !!gp; if (gp) goal.position.copy(P(gp.x, gp.z, 0.004));
+// ---- Schild: Schrift auf einer kleinen Zeichenfläche, nur neu gemalt, wenn sich der Text ändert
+class Schrift {
+  constructor() { const c = this.c = document.createElement('canvas'); c.width = 768; c.height = 270; this.g = c.getContext('2d'); this.t = new THREE.CanvasTexture(c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 4; this.sig = ''; this.m = new THREE.Mesh(new THREE.PlaneGeometry(0.232, 0.232 * 270 / 768), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); }
+  male(oben, gross, unten, farbe, name) {
+    const s = oben + '|' + gross + '|' + unten + farbe; if (s === this.sig) return; this.sig = s; const g = this.g, W = 768, H = 270; g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    const z = (t, y, f, max) => { g.font = f; let b = g.measureText(t).width; if (b > max) g.font = f.replace(/(\d+)px/, (_, p) => Math.floor(p * max / b) + 'px'); g.fillText(t, W / 2, y); };
+    g.fillStyle = '#e9cf95'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 6; z(oben, 60, '700 42px Cinzel, Georgia, serif', 690);
+    g.fillStyle = farbe; g.shadowColor = farbe; g.shadowBlur = 20; if (name) z(gross, 160, '700 78px Cinzel, Georgia, serif', 700); else { g.font = '700 118px "Alegreya Sans", system-ui, sans-serif'; const zf = gross.split(''), bz = g.measureText('0').width, bp = bz * 0.52; let b = zf.reduce((a, c) => a + (c === ':' || c === ' ' ? bp : /\d/.test(c) ? bz : g.measureText(c).width), 0), x = W / 2 - b / 2; for (const c of zf) { const q = c === ':' || c === ' ' ? bp : /\d/.test(c) ? bz : g.measureText(c).width; g.fillText(c, x + q / 2, 168); x += q; } }
+    g.shadowBlur = 5; g.shadowColor = 'rgba(0,0,0,0.7)'; g.fillStyle = '#dcecff'; if (unten) z(unten, 232, '500 48px "Alegreya Sans", system-ui, sans-serif', 690); g.shadowBlur = 0; this.t.needsUpdate = true;
   }
+  weg() { this.t.dispose(); this.m.geometry.dispose(); this.m.material.dispose(); }
+}
+const FARBE = { ich: [1, 0.05, 0.68], mit: [0.22, 1, 0.10], gold: [1, 0.62, 0.10], ziel: [0.82, 0.93, 1], boss: [1, 1, 1] }, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion();
 
-  const tmp = new THREE.Vector3();
+const kern = (I) => { const st = I.stil, F = (c, k) => new THREE.Color(c).multiplyScalar(k), U = { uT: { value: 0 }, uB: { value: 0 }, uLichtK: { value: st.licht }, uWind: { value: I.L.level === 3 || I.L.level === 5 ? 0 : /sturm|gewitter/.test(I.L.variant) ? 2.2 : 1 }, uBlitz: { value: 0 }, uMond: { value: st.licht > 1 ? 1 : 0 }, uSonne: { value: F(st.sonne, st.k) }, uSDir: { value: new THREE.Vector3(...st.dir).normalize() }, uHimmel: { value: F(st.himmel, st.hk * 1.25) }, uBoden: { value: F(st.boden, st.hk * 0.8) }, uIch: { value: new THREE.Vector4() }, uSchild: { value: new THREE.Vector2(9, 9) }, uNebel: { value: new THREE.Vector4() }, uLicht: { value: I.licht }, uR: { value: rauschen() }, uHell: { value: F(st.himmel, 1.1) } }; const g = I.karte, UL = { ...U, uGrund: { value: g?.tex || null }, uWelt: { value: new THREE.Vector4(...I.mitte, I.s, g?.size || 300) }, uSee: { value: new THREE.Vector4(I.sees[0] || 0, I.sees[1] || 0, I.sees[2] || 0, I.sees[4] || 0) }, uSeeY: { value: I.sees[3] || 0 } }; return { U, UL }; };
+
+class Karte {
+  constructor(I) {
+    this.I = I; const G = this.group = new THREE.Group(); G.name = 'Weltenkarte'; this.zeit = 0; this.zu = false; this.erst = true; this.puls = 0; this.blitz = 4; this.wort = null; this.wortZ = 0;
+    const { U, UL } = kern(I); this.U = U;
+    const netz = (geo, mat, o) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = o; m.frustumCulled = false; m.matrixAutoUpdate = true; m.raycast = () => {}; G.add(m); return m; };
+    this.mini = netz(I.mini, mini(U, I.leicht), 2040); this.land = netz(I.grund, land(UL, I.L, I.leicht), 2041); this.staub = netz(I.staub, staub(U), 2060);
+    // Goldenes Instrument: liegt in der Ebene der Karte (seine z-Achse zeigt nach oben)
+    const liegt = this.liegt = new THREE.Group(); liegt.rotation.x = -Math.PI / 2; G.add(liegt); this.blick = 0; this.zielW = 0;
+    const dreh = (o, w) => { o[5] = w; }, bahn = (o, w, an) => { const c = Math.cos(w) * 0.535, r = this.seite || 0; o[0] = c * Math.cos(r); o[1] = c * Math.sin(r); o[2] = Math.sin(w) * 0.26 + 0.02; o[5] = this.uhr * 0.4; o[6] = an * (0.6 + 0.4 * sm(-0.6, 0.2, Math.sin(w))); };
+    this.uhr = 0; this.ring = new WerkStueck('Kartenring', { welt: true, order: 2042, karte: true, teil: (i, n, t, o) => { const a = this.auf || 0; if (n === 'Gradring') { o[5] += (1 - a) * 2.4; o[2] = -(1 - a) * 0.09; } else if (n === 'Korb1') { o[6] = 0.35 + 0.65 * sm(0.0, 0.8, a); o[5] -= (1 - a) * 3; } else if (n === 'Korb2') { o[6] = 0.2 + 0.8 * sm(0.1, 1, a); o[5] += (1 - a) * 4; } else if (n === 'Kristall') o[6] = 0.4 + 0.6 * a; else if (n === 'Blick') dreh(o, this.blick + Math.PI); else if (n === 'Ziel') { dreh(o, this.zielW + Math.PI); if (!this.I.ziel && !this.I.boss) o[6] = 0; } else if (n === 'Sonne' || n === 'Mond') { const m = n === 'Mond' ? Math.PI : 0, sf = this.I.stil.stern, w = sf === 0 ? this.uhr * 0.07 + m : (sf > 0) === (n === "Sonne") ? 0.62 + Math.sin(this.uhr * 0.09) * 0.32 : Math.PI + 0.62 + Math.sin(this.uhr * 0.09) * 0.32; bahn(o, w, sm(0.5, 1, a)); } } });
+    this.ich = new WerkStueck('Kartenich', { welt: true, order: 2045, karte: true, teil: (i, n, t, o) => { if (n === 'Pfeil') o[5] = this.blick + Math.PI; else if (n === 'Kreis') o[6] = 1 + 0.10 * Math.sin(this.uhr * 3); } }); liegt.add(this.ring.mesh, this.ich.mesh);
+    const UM = this.UM = gemein(); UM.uWelt.value = 1; const satz = (n, max) => { const s = new Satz(n, 2, max, UM, false, 2044, true); liegt.add(s.mesh); return s; }; this.truhen = satz('Kartentruhe', 40); this.freunde = satz('Kartenfreund', 6); this.stern = satz('Kartenstern', 1); this.boss = satz('Kartenboss', 1);
+    // Licht: Kegel aus dem Kristall, Säule über dem eigenen Pfeil, Nebelwand um die sichere Zone
+    const licht = (geo, c, f, o) => { const u = { uT: U.uT, uA: { value: 1 }, uC: { value: new THREE.Color(...c) }, uR: U.uR }, m = netz(geo, strahl(u, f), o); m.userData.u = u; return m; };
+    this.kegel = licht(new THREE.CylinderGeometry(0.40, 0.012, 0.300, 40, 1, true).translate(0, -0.158, 0), [0.10, 0.55, 0.85], 'float s = texture2D(uR, vec2(vU.x * 3.0 + uT * 0.01, vU.y * 0.25 - uT * 0.05)).r; float a = (1.0 - vU.y) * (1.0 - vU.y) * k * (0.35 + 1.3 * smoothstep(0.35, 0.7, s)) * 0.6;', 2055);
+    this.saeule = licht(new THREE.CylinderGeometry(0.0042, 0.0042, 0.13, 10, 1, true).translate(0, 0.065, 0), FARBE.ich, 'float a = (1.0 - vU.y) * k * (0.7 + 0.3 * sin(vP.y * 220.0 - uT * 9.0)) * 1.2;', 2056);
+    this.wand = licht(new THREE.CylinderGeometry(1, 1, 0.055, 96, 1, true).translate(0, 0.0275, 0), [1.0, 0.13, 0.08], 'float s = texture2D(uR, vec2(vU.x * 6.0 + uT * 0.015, vU.y * 0.4 - uT * 0.06)).r; float a = pow(1.0 - vU.y, 1.6) * (0.35 + 1.1 * smoothstep(0.35, 0.65, s));', 2057); this.wand.visible = false;
+    if (I.L.variant === 'polarnacht') { const b = new THREE.PlaneGeometry(1, 1, 60, 1), P = b.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i) * 2.6 - 1.57, y = P.getY(i) + 0.5, r = 0.33 + 0.028 * Math.sin(u * 5.0) + 0.012 * Math.sin(u * 13.0); P.setXYZ(i, Math.cos(u) * r, 0.105 + y * 0.085 + 0.012 * Math.sin(u * 3.0), Math.sin(u) * r); } b.computeVertexNormals();
+      this.polar = licht(b, [1, 1, 1], 'float s = texture2D(uR, vec2(vU.x * 1.6 + uT * 0.012, uT * 0.008)).r, q = texture2D(uR, vec2(vU.x * 9.0 - uT * 0.03, vU.y * 0.10)).r; float a = 1.0; vec3 f = mix(vec3(0.10, 1.0, 0.45), vec3(0.42, 0.25, 1.0), smoothstep(0.15, 0.95, vU.y)); a = smoothstep(0.0, 0.10, vU.y) * pow(1.0 - vU.y, 1.3) * smoothstep(0.32, 0.66, s) * (0.35 + 1.1 * q) * smoothstep(0.0, 0.12, vU.x) * smoothstep(1.0, 0.88, vU.x) * 0.9; gl_FragColor = vec4(uC * f * a * uA, 1.0); return;', 2058); }
+    // Schild am fernen Rand
+    this.schild = new THREE.Group(); G.add(this.schild); this.tafel = new WerkStueck('Kartenschild', { welt: true, order: 2046, karte: true }); this.text = new Schrift(); this.text.m.position.z = 0.0035; this.text.m.renderOrder = 2047; this.schild.add(this.tafel.mesh, this.text.m);
+    G.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const a = o.onBeforeRender; o.onBeforeRender = a === THREE.Object3D.prototype.onBeforeRender ? vor : function (r, ...x) { vor(r); a.call(this, r, ...x); }; o.onAfterRender = nach; } }); this.stelle(0);
+  }
+  stelle(t) { this.ring.stelle(t); this.ich.stelle(t); this.tafel.stelle(t); }
+  // self = { x, y, z (Kopf), yaw, fx, fz (Blick in der Ebene), zeig: { o, d } (Zauberstab) oder null }
+  update(dt, t, self, others, chests, fog) {
+    const I = this.I, U = this.U, G = this.group; this.uhr = t % 3600; this.zeit = this.zu ? Math.min(this.zeit, 1.35) - dt * 4.6 : Math.min(9, this.zeit + dt); if (this.zu && this.zeit <= 0) return false;
+    const z = Math.max(0, this.zeit), B = Math.min(3, z * 1.12), a = this.auf = z < 0.55 ? schwung(z / 0.55) : 1; U.uT.value = this.uhr; U.uB.value = B; const o = V.set(self.x + self.fx * 0.62, self.y - 0.46 + Math.sin(t * 1.3) * 0.004, self.z + self.fz * 0.62); if (this.erst) { G.position.copy(o); this.erst = false; } else G.position.lerp(o, 1 - Math.exp(-dt * 9));
+    this.liegt.scale.setScalar(Math.max(0.001, 0.25 + 0.75 * a)); this.kegel.userData.u.uA.value = sm(0.1, 0.5, z) * (1 + 1.6 * Math.exp(-Math.pow((z - 0.5) * 4, 2))); this.blick = self.yaw; { let d = self.yaw + Math.PI - (this.seite ?? self.yaw + Math.PI); d = Math.atan2(Math.sin(d), Math.cos(d)); this.seite = (this.seite ?? self.yaw + Math.PI) + d * Math.min(1, dt * 1.5); }
+    // du: Pfeil, Säule, alle 3,2 s ein Radarpuls
+    const p = I.P(self.x, self.z, V2), rr = Math.hypot(p.x, p.z), kl = rr > RK ? RK / rr : 1; p.x *= kl; p.z *= kl; const da = sm(0.55, 0.9, z); this.ich.mesh.position.set(p.x, -p.z, p.y + 0.004); this.ich.mesh.scale.setScalar(Math.max(0.001, da)); this.saeule.position.set(p.x, p.y, p.z); this.saeule.scale.set(1, Math.max(0.001, da), 1); this.puls = (this.puls + dt / 3.2) % 1; U.uIch.value.set(p.x, p.z, this.puls * 0.62, (1 - this.puls) * da);
+    const Zp = I.ziel || I.boss; if (Zp) { const w = Math.atan2(Zp.x - self.x, Zp.z - self.z); let d = w - this.zielW; d = Math.atan2(Math.sin(d), Math.cos(d)); this.zielW += d * Math.min(1, dt * 8); }
+    // Zeichen: springen nacheinander auf
+    const zeichen = (s, i, x, zz, f, gr, hoch = 0.004) => { const q = I.P(x, zz, V2), e = Math.hypot(q.x, q.z), k = e > RK ? RK / e : 1, w = Math.max(0.001, schwung((z - 0.75 - i * 0.03) / 0.35)); s.setze(i, [q.x * k, -q.z * k, gr * w, 0], [q.y + hoch + 0.002 * Math.sin(t * 2.4 + i * 1.7), 0, 0, 1], [...f, 0]); };
+    let n = 0; for (const c of chests) if (!c.opened && n < 40) zeichen(this.truhen, n++, c.x, c.z, FARBE.gold, 0.58 + 0.04 * Math.sin(t * 3.2 + n * 1.7)); this.truhen.fertig(n); n = 0; for (const m of others) if (n < 6) zeichen(this.freunde, n++, m.x, m.z, FARBE.mit, 1); this.freunde.fertig(n);
+    if (I.ziel) { zeichen(this.stern, 0, I.ziel.x, I.ziel.z, FARBE.ziel, 0.95, 0.010); this.stern.fertig(1); } if (I.boss) { zeichen(this.boss, 0, I.boss.x, I.boss.z, FARBE.boss, 1 + 0.04 * Math.sin(t * 2), I.hoch); this.boss.fertig(1); } this.UM.uTon.value.set(1, 1, 1);
+    // Gewitter: ab und zu ein Blitz über der Karte
+    if (I.L.variant === 'gewitter') { this.blitz -= dt; if (this.blitz < 0) this.blitz = 3 + Math.random() * 6; U.uBlitz.value = this.blitz < 0.28 ? (this.blitz > 0.18 || this.blitz < 0.10 ? 1.7 : 0.3) * (globalThis.RW_FLASH ?? 1) : 0; }
+    // Nebel-Timer und Schild
+    const an = !!fog && !fog.aus, R = this.ring.U; let oben = I.L.name || 'Karte', gross = '', unten = '', farbe = '#7fe4ff', name = false; this.wand.visible = false; U.uNebel.value.z = 0; const entf = Zp ? Math.round(Math.hypot(Zp.x - self.x, Zp.z - self.z)) : 0, wohin = I.ziel ? `Ziel ${entf} m` : `Boss ${entf} m`;
+    if (an && fog.left > 0) { const l = Math.max(0, fog.left); farbe = l <= 60 ? '#ff5a4a' : l <= 300 ? '#ffc45a' : '#7fe4ff'; R.uStand.value.set(l / fog.total, l <= 60 ? 1 : 0, 0, 1); oben = 'NEBEL IN'; gross = `${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`; unten = l <= 60 ? 'Zum Boss – der Nebel kommt!' : l <= 300 ? 'Beeil dich · ' + wohin : wohin; }
+    else if (an) { farbe = '#ff5a4a'; R.uStand.value.set(1, 1, 0, 1); oben = 'NEBEL ZIEHT ZUM BOSS'; gross = fog.r > 0 ? `${Math.round(fog.r)} m` : '—'; unten = 'Bleib im roten Ring'; if (fog.r > 0 && fog.x != null) { const x = I.X(fog.x), zz = I.Z(fog.z), r = fog.r * I.s; U.uNebel.value.set(x, zz, r, 0); this.wand.visible = r < RK * 1.6; this.wand.position.set(x, 0.003, zz); this.wand.scale.set(r, 1, r); this.wand.userData.u.uA.value = sm(0.8, 1.3, z) * (0.9 + 0.2 * Math.sin(t * 5)); } }
+    else { R.uStand.value.set(1, 0, 0, 1); gross = I.L.variantName || 'Weltenkarte'; name = true; unten = wohin; } R.uFA.value.set(farbe);
+    this.zeige(self.zeig, dt); if (this.wort) { oben = this.wort.n === 'Truhe' ? 'UNGEÖFFNET' : 'ORT'; gross = this.wort.n; name = true; unten = `${Math.round(Math.hypot(this.wort.x - self.x, this.wort.z - self.z))} m entfernt`; farbe = this.wort.n === 'Truhe' ? '#ffd46a' : '#ffffff'; }
+    this.text.male(oben, gross, unten, farbe, name); const fl = Math.hypot(self.fx, self.fz) || 1, fx = self.fx / fl, fz = self.fz / fl, k = sm(0.35, 0.8, z); if (this.polar) this.polar.userData.u.uA.value = sm(1.0, 2.0, z); U.uSchild.value.set(fx * 0.43, fz * 0.43); this.schild.position.set(fx * 0.455, (I.hoch > 0.05 ? 0.212 : 0.172) + Math.sin(t * 1.7) * 0.003 - (1 - k) * 0.12, fz * 0.455); this.schild.rotation.set(0, 0, 0); this.schild.rotation.y = Math.atan2(-fx, -fz); this.schild.rotateX(-0.42 - (1 - k) * 1.2); this.schild.scale.setScalar(Math.max(0.001, k * 1.15)); this.schild.visible = k > 0.01; this.text.m.material.opacity = sm(0.6, 1, k);
+    this.stelle(t % 3600); return true;
+  }
+  // Zauberstab zeigt auf die Karte: nächster Ort unter dem Strahl
+  zeige(s, dt) {
+    let b = null; if (s && this.zeit > 1) { const h = this.group.position, k = (h.y + 0.012 - s.o.y) / s.d.y; if (k > 0 && k < 2.2) { const x = s.o.x + s.d.x * k - h.x, z = s.o.z + s.d.z * k - h.z; if (Math.hypot(x, z) < RK) { let best = 1e9; for (const o of this.I.orte) { const d = Math.hypot(this.I.X(o.x) - x, this.I.Z(o.z) - z), r = Math.max(0.018, o.r * this.I.s * 1.1); if (d < r && d / r < best) { best = d / r; b = o; } } } } }
+    if (b) { this.wort = b; this.wortZ = 0.5; } else if ((this.wortZ -= dt) < 0) this.wort = null;
+  }
+  weg() { this.group.removeFromParent(); for (const w of [this.ring, this.ich, this.tafel]) w.weg(); for (const s of [this.truhen, this.freunde, this.stern, this.boss]) { s.weg(); s.sgeo?.dispose(); s.schein?.material.dispose(); } this.text.weg(); for (const m of [this.mini, this.land, this.staub]) m.material.dispose(); for (const m of [this.kegel, this.saeule, this.wand, this.polar]) if (m) { m.geometry.dispose(); m.material.dispose(); } }
+}
+
+const kann = () => werkDa() && ['Kartenring', 'Kartenschild', 'Kartenich', 'Kartentruhe', 'Kartenfreund', 'Kartenstern', 'Kartenboss'].every(n => werkStueck(n));
+// Nur die Landschaft, ohne Instrument: klappt im Zauberbuch aus den Seiten auf (kodex.js). Teilt sich die Daten mit der großen Karte.
+export function kleineWelt(L, leicht) {
+  if (!L?.heightAt || !kann()) return null; const I = karteninhalt(L, leicht); if (!I) return null; const { U, UL } = kern(I), G = new THREE.Group(), M = [[I.mini, mini(U, I.leicht), 0], [I.grund, land(UL, I.L, I.leicht), 1], [I.staub, staub(U), 5]].map(([g, m, o]) => { const q = new THREE.Mesh(g, m); q.renderOrder = o; q.frustumCulled = false; q.raycast = () => {}; G.add(q); return m; });
+  const liegt = new THREE.Group(); liegt.rotation.x = -Math.PI / 2; G.add(liegt); const dreh = [0, 0], ich = new WerkStueck('Kartenich', { welt: true, order: 2, karte: true, teil: (i, n, t, o) => { if (n === 'Pfeil') o[5] = dreh[0] + Math.PI; else if (n === 'Kreis') o[6] = 1.2; } }), ziel = I.ziel || I.boss ? new WerkStueck(I.ziel ? 'Kartenstern' : 'Kartenboss', { welt: true, order: 2, karte: true }) : null; liegt.add(ich.mesh); if (ziel) liegt.add(ziel.mesh);
+  const an = (w, x, z, k, hoch) => { const p = I.P(x, z, V2), r = Math.hypot(p.x, p.z), q = r > RK ? RK / r : 1; w.mesh.position.set(p.x * q, -p.z * q, p.y + hoch); w.mesh.scale.setScalar(Math.max(0.001, k)); return p; };
+  return { group: G, update(t, auf, self) { U.uT.value = t % 3600; U.uB.value = Math.min(3, auf * 1.12); const k = sm(0.9, 1.3, auf); if (self?.x != null) { dreh[0] = self.yaw || 0; const p = an(ich, self.x, self.z, 1.5 * k, 0.004); U.uIch.value.set(p.x, p.z, (t / 3.2 % 1) * 0.62, (1 - t / 3.2 % 1) * k); ich.stelle(t); } if (ziel) { const q = I.ziel || I.boss; an(ziel, q.x, q.z, 1.5 * k, I.ziel ? 0.010 : I.hoch); } },
+    weg() { ich.weg(); ziel?.weg(); M.forEach(m => m.dispose()); G.removeFromParent(); } };
+}
+export function makeHoloMap(leicht) {
+  const group = new THREE.Group(); group.visible = false; let K = null, alt = null, L0 = null;
+  const hole = (L) => { if (L0 === L && (K || alt)) return; aus(); L0 = L; const I = kann() ? karteninhalt(L, typeof leicht === 'function' ? leicht() : !!leicht) : null; if (I) { K = new Karte(I); group.add(K.group); } else { alt = einfach(); group.add(alt.group); } };
+  const aus = () => { K?.weg(); K = null; if (alt) { alt.forget(); alt.group.removeFromParent(); alt = null; } L0 = null; };
   return {
-    group, get open() { return group.visible && !closing; },
-    show(L, pos, fwd) { if (!L?.heightAt) return false; if (!M || M.L !== L) build(L); appear = 0; closing = false; first = true; group.visible = true; group.position.set(pos.x + fwd.x * 0.62, pos.y - 0.46, pos.z + fwd.z * 0.62); return true; },
-    hide(now) { if (now) { group.visible = false; closing = false; } else if (group.visible) closing = true; },
-    forget() { M = null; group.visible = false; closing = false; },
-    // self = { x, y, z (Kopf), yaw, fx, fz (Blick in der Ebene) }, others = [{ x, z }], chests = [{ x, z, opened }]
-    // fog = { left (Sekunden bis zum Nebel), total, r (Radius der sicheren Zone, 0 = noch kein Nebel), x, z, aus } oder null
-    update(dt, t, self, others, chests, fog = null) {
-      if (!group.visible || !M) return;
-      // auf- und zuklappen
-      appear = Math.max(0, Math.min(1, appear + dt / (closing ? -0.22 : 0.55))); if (closing && appear <= 0) { group.visible = false; closing = false; return; }
-      const e = 1 - Math.pow(1 - appear, 3); uni.uAppear.value = e; uni.uT.value = t;
-      land.scale.set(1, Math.max(0.02, e), 1); marks.scale.setScalar(Math.max(0.001, Math.min(1, appear * 1.6 - 0.3))); frame.scale.setScalar(0.6 + 0.4 * e);
-      // bleibt vor dem Spieler: weich nachgeführt, in der Höhe am Kopf ausgerichtet, nicht mitgedreht (Norden bleibt Norden)
-      tmp.set(self.x + self.fx * 0.62, self.y - 0.46 + Math.sin(t * 1.3) * 0.004, self.z + self.fz * 0.62);
-      if (first) { group.position.copy(tmp); first = false; } else group.position.lerp(tmp, 1 - Math.exp(-dt * 9));
-      frame.getObjectByName('sweep').rotation.y = -t * 0.9;
-      // du
-      const mp = M.P(self.x, self.z, 0.006); me.position.copy(mp); uni.uMe.value.set(mp.x, mp.z);
-      me.getObjectByName('arrow').rotation.y = self.yaw; me.getObjectByName('arrow').position.y = 0.022 + Math.sin(t * 3) * 0.003;
-      const rg = me.getObjectByName('ring'), ph = (t * 0.9) % 1; rg.scale.setScalar(0.7 + ph * 1.5); rg.material.opacity = 0.95 * (1 - ph);
-      // Truhen
-      let n = 0;
-      for (const c of chests) { if (c.opened) continue; let d = gold[n]; if (!d) { d = new THREE.Group(); const s0 = mk(dotGeo, mGold); s0.name = 's'; const h = mk(ringGeo, mGold); h.name = 'h'; const b = mk(beamGeo, mGoldSoft); b.scale.y = 0.05; d.add(s0, h, b); marks.add(d); gold.push(d); }
-        d.visible = true; d.position.copy(M.P(c.x, c.z, 0.004)); const k = Math.sin(t * 3.2 + n * 1.7); d.getObjectByName('s').position.y = 0.014 + k * 0.004; d.getObjectByName('h').scale.setScalar(1 + k * 0.25); n++; }
-      for (let i = n; i < gold.length; i++) gold[i].visible = false;
-      others.forEach((o, i) => { let d = mates[i]; if (!d) { d = new THREE.Group(); const s0 = mk(dotGeo, mMate); s0.position.y = 0.014; d.add(s0, mk(ringGeo, mMate)); marks.add(d); mates.push(d); } d.visible = true; d.position.copy(M.P(o.x, o.z, 0.004)); });
-      for (let i = others.length; i < mates.length; i++) mates[i].visible = false;
-      if (goal.visible) { const g = goal.getObjectByName('gem'); g.rotation.y = t * 1.6; g.position.y = 0.05 + Math.sin(t * 2) * 0.005; }
-      // Nebel-Timer
-      timer.visible = !!fog && !fog.aus; fogRing.visible = fogDisc.visible = false;
-      if (timer.visible) {
-        timer.scale.setScalar(0.6 + 0.4 * e);
-        const left = Math.max(0, fog.left), m = Math.floor(left / 60), sec = Math.floor(left % 60), mmss = `${m}:${String(sec).padStart(2, '0')}`;
-        if (left > 0) {
-          const col = left <= 60 ? '#ff5a4a' : left <= 300 ? '#ffc45a' : '#7fe4ff';
-          tUni.uP.value = left / fog.total; tUni.uCol.value.set(col); tUni.uPulse.value = left <= 60 ? 1 : 0;
-          drawTimer('NEBEL IN', mmss, left <= 60 ? 'Zum Boss – der Nebel kommt!' : left <= 300 ? 'Beeil dich' : '', col);
-        } else {
-          tUni.uP.value = 1; tUni.uCol.value.set('#ff4a3a'); tUni.uPulse.value = 1;
-          drawTimer('NEBEL ZIEHT ZUM BOSS', fog.r > 0 ? `${Math.round(fog.r)} m` : '—', 'Bleib im roten Ring', '#ff5a4a');
-          if (fog.r > 0 && fog.x != null) { const c0 = M.P(fog.x, fog.z, 0.006), c1 = M.P(fog.x + fog.r, fog.z, 0.006), rr = Math.max(0.004, c1.distanceTo(c0));
-            fogRing.visible = fogDisc.visible = true; fogRing.position.copy(c0); fogRing.scale.setScalar(rr); fogDisc.position.copy(c0); fogDisc.position.y -= 0.001; fogDisc.scale.setScalar(rr);
-            fogRing.material.opacity = 0.7 + 0.3 * Math.sin(t * 6); }
-        }
-        // Anzeige über dem fernen Kartenrand, zum Spieler gedreht und leicht zurückgeneigt
-        const fl = Math.hypot(self.fx, self.fz) || 1, fx = self.fx / fl, fz = self.fz / fl;
-        timerPanel.position.set(fx * (SIZE * 0.5), 0.13 + Math.sin(t * 1.7) * 0.003, fz * (SIZE * 0.5));
-        timerPanel.rotation.set(0, 0, 0); timerPanel.rotation.y = Math.atan2(-fx, -fz); timerPanel.rotateX(-0.32);
-      }
-    },
+    group, get open() { return K ? group.visible && !K.zu : !!alt?.open; }, get karte() { return K; },
+    // hinter der Schwarzblende: Karte schon bauen, damit sie mit vorgewärmt wird
+    bereite(L) { if (L?.heightAt) hole(L); },
+    show(L, pos, fwd) { if (!L?.heightAt) return false; hole(L); if (alt) { const r = alt.show(L, pos, fwd); group.visible = alt.group.visible; return r; } K.zeit = Math.max(0, K.zu ? K.zeit : 0); K.zu = false; K.erst = true; K.puls = 0; group.visible = true; K.group.position.set(pos.x + fwd.x * 0.62, pos.y - 0.46, pos.z + fwd.z * 0.62); return true; },
+    hide(now) { if (alt) { alt.hide(now); group.visible = alt.group.visible; } else if (now) { group.visible = false; if (K) { K.zu = false; K.zeit = 0; } } else if (group.visible && K) K.zu = true; },
+    forget() { aus(); group.visible = false; },
+    update(dt, t, self, others, chests, fog = null) { if (!group.visible) return; if (alt) { alt.update(dt, t, self, others, chests, fog); group.visible = alt.group.visible; } else if (!K?.update(dt, t, self, others, chests, fog)) { group.visible = false; if (K) K.zu = false; } },
   };
 }

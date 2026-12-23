@@ -592,6 +592,8 @@ Mitspieler (wird im Browser gespeichert, je Spielerplatz).
 
 ## 10n. Holo-Karte
 
+(Bedienung gilt weiter; Aussehen siehe „Weltenkarte und Runenkodex“ am Ende.)
+
 `v2/js/holomap.js`. **Rechten Stick drücken** (Browser: Taste K) blendet vor dem Spieler eine holografische 3D-Karte der
 gerade gespielten Ebene ein und wieder aus. Die Karte ist wie die echte Welt ausgerichtet, zeigt das begehbare Gelände als
 leuchtendes Gitter (Hügel überhöht, in der Mine die Stollen, in der Lavahalle die Dämme), in Ebene 1 dazu Wege, Häuser und
@@ -1107,3 +1109,15 @@ Lebensbalken und Zeigerstern.
 **Figuren am Hang** (`gefaelle()`, `neige()` in `view.js`): Vierbeiner, Krabbler und Schlangen legen sich in die Neigung des Bodens, Aufrechte,
 Flieger und Bosse bleiben gerade. Besiegte Körper und die runden Schatten folgen immer dem Boden. `LIEGT` senkt Figuren, die am Ende ihrer
 Sterbebewegung nur auf Schwanz, Zunge oder Schere auflägen; `look.sinkt` lässt Schwebende wie die Frostlaterne zu Boden fallen.
+
+## Weltenkarte und Runenkodex
+
+**Karte** (`holomap.js`, `karteninhalt.js`): zeigt die gespielte Ebene als lebende Miniatur. Während des Aufbaus einer Welt merkt sich
+`GESETZT` in `assets.js` jedes gesetzte Bauteil, `karteninhalt(L)` baut daraus einmal je Karte das kleine Land. `ladeKarte(id, leicht)`
+hält immer nur die Miniaturen einer Ebene. `beginLevel` baut die Karte hinter der Schwarzblende (`holoMap.bereite(L)`), damit ihre
+Shader mit vorgewärmt werden. Im Ring laufen Himmelsrichtungen und Nebeluhr, das Schild nennt Zeit und Entfernung zum Ziel oder den Ort,
+auf den der Zauberstab zeigt.
+
+**Buch** (`kodex.js`, Anbindung in `herzblatt.js`): drei Kapitel, gewählt durch Antippen der Lesezeichen mit der Zauberstabspitze.
+Kapitel 1 Zauber und Zustand, Kapitel 2 Ziel, nahe Orte und die Miniatur der Ebene (im Schloss: Fortschritt), Kapitel 3 Zauberkunde.
+Mitspieler sehen das Buch mit Kapitel 1. Der Text für Kapitel 2 kommt aus `buchInfo()` in `main.js`.

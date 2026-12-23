@@ -143,7 +143,8 @@ Effekte; beim Einbau um Klänge, breite Atemkeile und die sparsame Darstellung f
 `bosswerk*.glb` (Obsidianspeer, zwei Panzerschuppen, Feuergeist mit linker und rechter Schwinge, Finstersonne).
 
 **Statusbuch „Herzblatt“ (vom Projektinhaber bereitgestellt):** `v2/assets/Herzblatt.glb` (Buch mit Clips Closed, Open, Opened,
-Close) und `v2/js/herzblatt.js` (Anbindung; ergänzt um Umschalten und die Bücher der Mitspieler).
+Close) und `v2/js/herzblatt.js` (Anbindung; ergänzt um Umschalten und die Bücher der Mitspieler). Seit dem Paket
+„Weltenkarte und Runenkodex“ nur noch Ersatz, falls der Bausatz `sternenwerk*.glb` fehlt.
 
 Minen-Bausatz (`tools/assets/mine_kit.py` → `v2/assets/stage2.glb`): Gleis, Drehplatte, Lore mit Ladung,
 Kohlehaufen, Geröll, Felsbrocken, Grubenlampen, Kristalle, Portalbogen, dazu abgerissenes Gleis, Druckplatte,
@@ -390,3 +391,13 @@ Plastische Oberfläche mit zwölf Bauteilen, vom Projektinhaber bereitgestellt.
 - `sternensiegel/werk/`: 13 Bilder für Startmenü, Fenster und Ladeanzeige.
 - `v2/assets/schrift/`: Cinzel und Alegreya Sans (SIL Open Font License, Lizenztexte liegen dabei). Das Spiel lädt keine Schrift mehr von Google.
 - Fehlt der Bausatz, zeichnet das Spiel die flachen Tafeln.
+
+## Weltenkarte und Runenkodex
+
+Neue Holo-Karte und neues Zauberbuch für die linke Hand, vom Projektinhaber bereitgestellt.
+
+- `v2/assets/karte_1.glb` bis `karte_5.glb`, je auch `_mobil` (Quest): die Bausteine der Ebenen als Miniaturen. Ein Baustein, den es dort noch nicht gibt, fehlt nur auf der Karte.
+- `v2/assets/sternenwerk*.glb`: enthält jetzt auch Buch, Kartenring, Schild und Zeichen der Karte (21 Stücke, ersetzt die Fassung aus „Sternenwerk“).
+- `v2/assets/buchseite.webp`: Pergament mit Blattgold.
+- **`sternenwerk*.glb` und `karte_*.glb` nicht mit Meshopt oder gltf-transform bearbeiten**, Shader und Karte lesen feste Stellen darin.
+- Fehlt eine Kartendatei, erscheint die alte Karte (`holomap_alt.js`). Fehlt der Bausatz, erscheint das alte Buch.

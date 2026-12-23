@@ -92,7 +92,7 @@ export function buildWorld2(L, scene, Q = 1) {
   // Quellen: dunkler, nasser Fels, Lagerfeuer: Asche
   for (const q of L.springs) { const gr = g.createRadialGradient(px(q.x), px(q.z), q.r * pm * 0.6, px(q.x), px(q.z), (q.r + 2.2) * pm); gr.addColorStop(0, 'rgba(80,90,100,0.9)'); gr.addColorStop(1, 'rgba(80,90,100,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(q.x), px(q.z), (q.r + 2.2) * pm, 0, 6.3); g.fill(); }
   for (const f of L.fires) { const gr = g.createRadialGradient(px(f.x), px(f.z), 0, px(f.x), px(f.z), 3.2 * pm); gr.addColorStop(0, 'rgba(70,64,60,0.85)'); gr.addColorStop(1, 'rgba(120,120,130,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(f.x), px(f.z), 3.2 * pm, 0, 6.3); g.fill(); }
-  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 230 : 180, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
   const { HM, low, footR, onSlope } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals(); }

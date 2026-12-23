@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
 import { sichten } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
-import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate } from './assets.js';
+import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
 import { mountHerzblatt, remoteBook } from './herzblatt.js';
 import { Rig } from './rig.js';
@@ -13,7 +13,7 @@ import { Casting } from './casting.js';
 import { Caster } from './cast.js';
 import { Sim } from './sim.js';
 import { View } from './view.js';
-import { SPELLS, RARITY, UPGRADES, CHARACTERS, spellStats, wirkung } from './spells.js';
+import { SPELLS, RARITY, ELEMENT, UPGRADES, CHARACTERS, spellStats, wirkung } from './spells.js';
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub } from './hub.js';
 import { ladeMondschloss } from './mondschloss.js';
@@ -26,12 +26,14 @@ import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure } from './mages.js';
-import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, tierLabel, WANDS } from './progress.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS, WANDS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { makeTempo } from './tempo.js';
-import { makeHoloMap } from './holomap.js';
+import { makeHoloMap, nachVorn } from './holomap.js';
+import { ladeKarte, inhaltWeg, orte } from './karteninhalt.js';
+import { VARIANTS } from './variant.js';
 import { makePost, TONE } from './post.js';
 import { FOLIAGE, FROST } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
@@ -87,20 +89,20 @@ applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Im Speicher liegt immer nur die Welt, in der gerade gespielt wird: Sie wird beim Betreten gebaut
 // (jeder Run würfelt eine neue Karte) und beim Verlassen wieder freigegeben.
 const WORLDS = {}, levelLoads = {}, levelMobs = {};
-function dropWorlds() { for (const id of Object.keys(WORLDS)) { const w = WORLDS[id].world; delete WORLDS[id]; w.dispose(); scene.remove(w.group); } }
+function dropWorlds() { holoMap?.forget(); herzblatt?.vergiss?.(); for (const a of avatars.values()) a.map?.forget(); inhaltWeg(); for (const id of Object.keys(WORLDS)) { const w = WORLDS[id].world; delete WORLDS[id]; w.dispose(); scene.remove(w.group); } }
 // Jeder Run würfelt eine neue Karte. Zum Testen lässt sich der Seed festlegen: ?seed=123 (oder zur Laufzeit __g.seed = 123)
 const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, skip: +new URLSearchParams(location.search).get('skip') || 0, n: 0 };   // skip=N: nur jedes N-te Bild zeichnen (automatische Tests ohne Grafikkarte)
 const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
 function buildLevel(id, seed) {
   const cur = WORLDS[id]; if (cur && (seed == null || cur.seed === seed)) return cur;
   dropWorlds(); setzeHD(id);
-  const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); werteWeg(); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
+  GESETZT.an = true; GESETZT.liste = []; let w; try { w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); } finally { GESETZT.an = false; } werteWeg(); w.seed = seed; w.layout.gesetzt = GESETZT.liste; GESETZT.liste = []; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
 // Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst
 let rest = null; const KIT = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeBosswerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
@@ -112,7 +114,8 @@ fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; 
 const flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.2); scene.add(flashLight);
 let flashT = 0, shakeT = 0;
 const rig = new Rig(renderer, scene, camera);
-const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES);
+const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES, { leicht: lightKits(), klang: (n) => sfx(n), info: () => buchInfo(), cd: (e) => G.cds[e.key] || 0, stats: () => ({ coins: G.state === 'hub' ? profile.coins : G.coins }),
+  werte: (e) => { const up = upOf(e.id), w = wirkung(e.id, up, e.rarity || 0); return { element: ELEMENT[SPELLS[e.id].el]?.name, selten: RARITY[e.rarity || 0].name, cd: spellStats(e.id, e.rarity || 0, up).cd.toFixed(1).replace('.', ','), wirkung: w[1] && w[1] !== '0' ? `${w[0]}: ${w[1]}` : '' }; } });
 
 // ================================================================ Profil und Spielzustand
 const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
@@ -250,6 +253,16 @@ function goalText() {
   if (!s || !G.layout.fog || s.bossState === 'dead') return goal;
   const left = Math.max(0, Math.round(s.fogStart - s.time));
   return `${goal}   ·   ${left > 0 ? `Nebel in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Der Nebel zieht zum Boss!'}`;
+}
+// Kapitel „Abenteuer“ im Zauberbuch: in der Ebene Ziel, Zeit und Orte zur aufgeklappten Landschaft, im Schloss dein Fortschritt
+let buchOrte = null, buchOrteL = null;
+function buchInfo() {
+  const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
+  if (G.state !== 'play' || !G.sim || !G.layout?.heightAt) { const c = G.char, st = profile.stats; return { titel: c.name, unter: c.title, ziel: 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit.', links: [['Münzen', profile.coins.toLocaleString('de-DE')], ['Ausflüge', st.runs || 0], ['Ebenen geschafft', st.wins || 0], ['Gegner besiegt', (st.kills || 0).toLocaleString('de-DE')], ['Zauber freigeschaltet', st.shopSpells || 0], ['Erfolge', ACHIEVEMENTS.reduce((a, q) => a + tierOf(q), 0)]], titel2: 'Ebenen', unter2: '', rechts: LEVELS.map(l => [l.name, levelUnlocked(l) ? 'offen' : 'verschlossen']) }; }
+  const s = G.sim, L = G.layout, h = rig.headPos(), F = holoFog(), boss = s.bossState; if (buchOrteL !== L) { buchOrteL = L; buchOrte = orte(L); }
+  const nah = buchOrte.map(o => [o.n, Math.max(5, Math.round(Math.hypot(o.x - h.x, o.z - h.z) / 5) * 5)]).sort((a, b) => a[1] - b[1]).slice(0, 8).map(([n, d]) => [n, d + ' m']);
+  return { L: lightKits() && holoMap?.open ? null : L, x: h.x, z: h.z, yaw: rig.headYaw(), titel: G.level.name, unter: [(VARIANTS[G.level.id] || []).find(v => v.id === L.variant)?.name, G.diff.name].filter(Boolean).join(' · '), ziel: (L.goal?.({ key: G.key, boss }) || '').replace(/^Ziel: /, ''),
+    links: [['Zeit', mmss(s.time)], ...(F && !F.aus ? [['Nebel', F.left > 0 ? 'in ' + mmss(F.left) : 'zieht!']] : []), ['Boss', { sleep: 'schläft', fight: 'kämpft', dead: 'besiegt' }[boss] || '–'], ['Besiegt', s.kills || 0], ['Münzen', G.coins], ...(G.key ? [['Schlüssel', 'ja']] : [])], titel2: 'In der Nähe', unter2: '', rechts: nah };
 }
 // Nebel-Timer für die Holokarte: jede Ebene beginnt mit 15 Minuten (eigene Simulation je Ebene; beim Mitspieler aus dem Schnappschuss)
 function holoFog() {
@@ -405,7 +418,7 @@ function toggleSettings() {
 }
 rig.on.settings = toggleSettings;
 // Holo-Karte der Ebene: rechter Stick drücken (Browser: K). Zeigt Gelände, Wege, Bauten, dich, Mitspieler und goldene Punkte für ungeöffnete Truhen
-const holoMap = makeHoloMap(); scene.add(holoMap.group); let holoFor = null;
+const holoMap = makeHoloMap(lightKits); scene.add(holoMap.group); let holoFor = null, holoVorn = false;
 function toggleMap() {
   if (holoMap.open) { holoMap.hide(); sfx('draw'); return; }
   if (G.state !== 'play' || !G.layout || menu.open || settings.open) return;
@@ -638,7 +651,7 @@ function updateAvatars(dt) {
 }
 // Statusbuch eines Mitspielers: an seiner linken Hand, die Seiten zu ihm gedreht; klappt mit derselben Animation auf und zu
 function mateBook(a, dt, open, stats, spells, yaw) {
-  if (!a.book) { if (!open) return; a.book = remoteBook(); if (!a.book) return; scene.add(a.book.root); }
+  if (!a.book) { if (!open) return; a.book = remoteBook(lightKits()); if (!a.book) return; scene.add(a.book.root); }
   const b = a.book; if (!open && !b.progress) { b.root.visible = false; return; }
   if (!a.l) { b.root.visible = false; return; }
   b.root.visible = true; b.update(dt, open, stats);
@@ -650,7 +663,7 @@ function mateBook(a, dt, open, stats, spells, yaw) {
 function mateMap(a, dt, open, slot, y, yaw, list) {
   if (!open) { if (a.map?.group.visible) a.map.hide(); if (a.map?.group.visible && G.layout && G.view) a.map.update(dt, time, mapSelf(a, y, yaw), [], [], null); return; }
   if (!G.layout || !G.view) return;
-  if (!a.map) { a.map = makeHoloMap(); scene.add(a.map.group); }
+  if (!a.map) { a.map = makeHoloMap(lightKits); scene.add(a.map.group); }
   if (a.mapFor !== G.layout) { a.map.forget(); a.mapFor = G.layout; }
   if (!a.map.open) a.map.show(G.layout, V(a.x, y, a.z), V(Math.sin(yaw), 0, Math.cos(yaw)));
   const h = rig.headPos(), others = [{ x: h.x, z: h.z }, ...list.filter(p => p[0] !== slot && p[8]).map(p => ({ x: p[1], z: p[3] }))];
@@ -766,11 +779,12 @@ function update(dt) {
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
+  if (holoVorn !== holoMap.group.visible) { nachVorn(rig.wand, holoVorn = holoMap.group.visible); if (herzblatt.buch) nachVorn(herzblatt.buch.root, holoVorn); }   // Zauberstab verdeckt die Karte, solange sie offen ist
   if (holoMap.group.visible) {
     if (G.state !== 'play' || !G.view || holoFor !== G.layout) holoMap.hide(true);
     else { const h = rig.headPos(), ph = myPhase(), lv = G.level?.id || 0, list = !online() ? [] : (MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot)).filter(p => p[9] === ph && p[10] === lv && p[8]);
       const fw = camera.getWorldDirection(V()); fw.y = 0; if (fw.lengthSq() < 1e-4) fw.set(0, 0, -1); fw.normalize();
-      holoMap.update(dt, time, { x: h.x, y: h.y, z: h.z, yaw: rig.headYaw(), fx: fw.x, fz: fw.z }, list.map(p => ({ x: p[1], z: p[3] })), Object.values(G.view.chests || {}).map(c => ({ x: c.g.position.x, z: c.g.position.z, opened: c.opened })), holoFog()); }
+      holoMap.update(dt, time, { x: h.x, y: h.y, z: h.z, yaw: rig.headYaw(), fx: fw.x, fz: fw.z, zeig: rig.mode === 'vr' ? { o: rig.tip, d: rig.aimDir } : { o: camera.getWorldPosition(V()), d: camera.getWorldDirection(V()) } }, list.map(p => ({ x: p[1], z: p[3] })), Object.values(G.view.chests || {}).map(c => ({ x: c.g.position.x, z: c.g.position.z, opened: c.opened })), holoFog()); }
   }
   if (settings.open) {
     const vr = rig.mode === 'vr', ray = vr ? null : rig.mouseRay(), o = vr ? rig.tip : ray.origin, d = vr ? rig.aimDir : ray.direction, hit = settings.point(o, d);
@@ -841,6 +855,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; Object.assign(LP, MP.stash.lp); } MP.stash = null;
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hell: (k = 1) => { renderer.toneMappingExposure = 1.05 * SET.hell * k; } }, L, W);   // hell(k): Belichtung, z. B. für die Sonnenfinsternis
+  await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
   wasserVorbereiten(renderer);
   await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
@@ -976,7 +991,7 @@ $('erase').addEventListener('click', () => {
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
 applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
-setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false });
+setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false, more: herzblatt.buch ? [herzblatt.buch.root] : [] });
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 // Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)
 { const waehle = hub.setLevel; let uhr = 0; hub.setLevel = (i) => { waehle.call(hub, i); clearTimeout(uhr); if (LEVELS[i]?.built) uhr = setTimeout(() => vorholen(LEVELS[i].id, lightKits()), 900); }; }
@@ -984,4 +999,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

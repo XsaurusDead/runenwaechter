@@ -467,11 +467,15 @@ function familie(m) {
   let k = FAMKEY.map(q => m[q]).join() + m.normalScale.toArray(); for (const q in m) if (m[q]?.isTexture) k += q + m[q].uuid; return k;
 }
 
+// Mitschrift beim Weltbau: welcher Baustein wo steht. Daraus baut die Holo-Karte (holomap.js) ihre Miniaturwelt. liste: { n Name, m Lage (16 Werte oder x y z Drehung Maß), t Teile, w Sichtweite des Netzes }
+export const GESETZT = { an: false, liste: [] };
+export const merke = (n, m, t, w) => { if (GESETZT.an) GESETZT.liste.push({ n, m: m.elements ? new Float32Array(m.elements) : m, t, w }); };
 export class StaticBatch {
   constructor(opts = {}) { this.buckets = new Map(); this.opts = opts; }
   add(name, matrix, chunk = '') {
     const e = lib[name];
     if (!e) { console.warn('Baustein fehlt:', name); return; }
+    merke(name, matrix, e.parts, this.opts.range);
     for (const p of e.parts) this.addGeo(p.geo, p.mat, matrix, chunk, p.stufen);
   }
   // stufen: [Netz ab der ersten, Netz ab der zweiten Grenze] mit demselben Stoff (null = dort nichts): eigene Fernfassungen eines Bausteins, je Zelle umgeschaltet
@@ -525,7 +529,7 @@ export function buendeln(gruppe) {
 // Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Gezeichnet wird nur, was im Blickfeld steht.
 export class Scatter {
   constructor(dist, ab = 0, art = ab ? 'zone' : 'cut') { this.dist = dist; this.ab = ab; this.art = art; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras)
-  add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); }
+  add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); if (GESETZT.an) merke(name, [x, y, z, rot, scale], lib[name]?.parts, 0); }
   build(parent) {
     const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
     for (const [name, l] of this.map) {

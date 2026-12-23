@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatWA, Wasser, Enten, Libellen, Fische, treibend, moor, rasterH } from './wasser.js';
-import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST } from './assets.js';
+import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST, merke } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
@@ -146,7 +146,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const b of L.bushes) shadow(b.x, b.z, 1.3 * b.s, 1.2 * b.s, 0.8, 0.26);
   shadow(L.tower.x, L.tower.z, 5, 4, 9, 0.42); shadow(L.gate.x, L.gate.z, 12, 5, 4, 0.4); for (const T of L.towers) shadow(T.x, T.z, 4.5, 4, 7, 0.42); for (const R of L.ruins) shadow(R.x, R.z, 6, 5, 2.5, 0.3);
   prep.paint?.(g, px, pm);   // Stimmung: Laub, Pfützen …
-  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+  const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; source.kartengrund = { tex: gt, size: SIZE };
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, 150, 150).rotateX(-Math.PI / 2);
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
@@ -185,7 +185,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
     const grp = !HD && Math.hypot(h.x - L.hamlet.x, h.z - L.hamlet.z) < 30 ? 'weiler' : h.id; // die drei Häuser des Weilers als ein Gebiet
-    for (const p of h.pieces) { const m = new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)); if (/^RW_House/.test(p.n)) { for (const q of houseParts(p.n)) houses.addGeo(q.geo, q.mat, m, grp, q.stufen); } else houses.add(p.n, m, grp); }
+    for (const p of h.pieces) { const m = new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)); if (/^RW_House/.test(p.n)) { merke(p.n, m, houseParts(p.n)); for (const q of houseParts(p.n)) houses.addGeo(q.geo, q.mat, m, grp, q.stufen); } else houses.add(p.n, m, grp); }
     for (const p of h.furniture) inside.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), h.id);
     if (hatMH('Sockel_' + h.type)) houses.add('MH_Sockel_' + h.type, base, grp); else houses.addGeo(new THREE.BoxGeometry(h.w + 0.5, 1.6, h.l + 0.5), foundMat, new THREE.Matrix4().multiplyMatrices(base, mtx(0, -0.82, 0)), grp);
   }
@@ -222,6 +222,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (const [n, lx, y, lz, rot, sc] of T.furniture) inside.add(n, at(mtx(lx, y, lz, rot, sc)), T.id);
     { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.24, gz); }
   }
+  for (const l of L.lanterns) merke('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), houseParts('RW_Lantern'));
   for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) fixed.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
 

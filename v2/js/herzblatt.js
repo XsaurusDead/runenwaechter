@@ -4,6 +4,7 @@
 // des Besitzers auf- und zuklappen (remoteBook: eigene Kopie mit eigenen Balken, Werten und Zauberliste).
 import * as THREE from 'three';
 import { lader } from './lader.js';
+import { Kodex, kodexDa } from './kodex.js';
 
 export function initHerzblatt(gltf) {
   const root = gltf.scene;
@@ -104,8 +105,21 @@ export function initHerzblatt(gltf) {
   return {root, update, setSpells, get progress() { return progress; }};
 }
 
+// Neues Buch (kodex.js): Lederband, blätternde Seiten, schwebende Runen, Kapitel über Lesezeichen. Fehlt sein Kit, bleibt das Buch unten.
+function mountKodex(rig, equipped, spells, runes, { leicht = false, info = null, cd = null, werte = null, stats = null, klang = () => {} } = {}) {
+  const book = new Kodex({ leicht }); book.root.visible = false; book.root.rotation.x = -1.03; let zeit = 0, war = false; const S = {};
+  return { ready: Promise.resolve(book), loaded: true, buch: book, mehr: { cd, werte }, vergiss() { book.vergiss(); }, tick(dt, held, s, visible, blocked) {
+    const vr = rig.mode === 'vr', grip = rig.left.grip, active = vr && visible && rig.left.active && !!grip; if (active && book.root.parent !== grip) grip.add(book.root); book.root.visible = active;
+    if (!active) { if (book.progress) { book.p = 0; book.zeit = 0; } return vr; }
+    const offen = held && !blocked; if (offen !== war) { war = offen; klang(offen ? 'buchauf' : 'buchzu'); }
+    Object.assign(S, s, stats?.()); if (offen || book.progress) { if ((zeit -= dt) <= 0) { zeit = 0.1; book.setSpells(equipped(), spells, runes, { cd, werte }); if (info && (book.ziel === 1 || book.kap === 1)) { book.setInfo(info()); book.texte(); } } } else zeit = 0;
+    book.update(dt, offen, S); const k = THREE.MathUtils.smoothstep(book.progress, 0.05, 0.75); book.root.scale.setScalar(0.62 + 0.32 * k); book.root.position.set(0.004, 0.072 + 0.030 * k, -0.030 - 0.034 * k);
+    const r = offen ? book.beruehre(rig.tip) : null; if (r) { klang(r === 'blatt' ? 'blatt' : 'hover'); rig.pulse?.('right', r === 'blatt' ? 0.5 : 0.18, r === 'blatt' ? 40 : 18); if (r === 'blatt') { zeit = 0; if (info && book.ziel === 1) { book.setInfo(info()); book.texte(); } } } return true;
+  } };
+}
 // Das Buch sitzt über dem linken Griff. Einheiten in Metern bzw. Radiant.
-export function mountHerzblatt(rig,equipped,spells,runes) {
+export function mountHerzblatt(rig,equipped,spells,runes,mehr) {
+  if (kodexDa()) return mountKodex(rig, equipped, spells, runes, mehr);
   let slotTimer = 0;
   let book = null;
   const ready = lader.loadAsync(new URL('../assets/Herzblatt.glb', import.meta.url).href)
@@ -148,7 +162,8 @@ export function mountHerzblatt(rig,equipped,spells,runes) {
 // Vorlage für die Bücher der Mitspieler (unberührte Kopie, bevor das eigene Buch seine Stoffe ändert)
 let SRC = null;
 // Buch eines Mitspielers: eigene Geometrie für die Balken (Zeichenbereich) und eigene Stoffe für Zauberliste und Werte
-export function remoteBook() {
+export function remoteBook(leicht) {
+  if (kodexDa()) return new Kodex({ fremd: true, leicht });
   if (!SRC) return null;
   const scene = SRC.scene.clone(true);
   scene.traverse(o => {
