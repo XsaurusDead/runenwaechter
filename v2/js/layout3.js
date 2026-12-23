@@ -607,6 +607,10 @@ export function makeLayout3(seed = 49) {
         let da = lose2.slice().sort((p, q) => area(q) - area(p)); const raus = []; while (!offen(da)) raus.push(da.pop());
         for (const p of raus.slice().reverse()) if (offen([...da, p])) da.push(p);
         for (const p of raus) if (!da.includes(p)) props.splice(props.indexOf(p), 1); break; } }
+    // Stollenmund in der Eingangshalle: zwei Türstöcke und zwei Lampen, die in jeder Stimmung brennen; sonst blickte man beim Start ins Schwarze
+    { const mitte = (z) => { let a = 0, b = 0; while (walkAt(entry.x - a, z) && a < 4) a += 0.1; while (walkAt(entry.x + b, z) && b < 4) b += 0.1; return entry.x + (b - a) / 2; }, c = VAR.id === 'lava' ? [1.0, 0.56, 0.22] : VAR.id === 'zerfall' ? [1.0, 0.6, 0.3] : [1.0, 0.72, 0.42], m = mitte(entry.z - 4), kind = VAR.id === 'zerfall' ? 'alt' : 'neu';
+      frames.push({ x: m, z: entry.z - 3.35, rot: 0, w: 4, kind, tilt: 0.01 }, { x: m, z: entry.z - 5.75, rot: 0, w: 4, kind, tilt: -0.012 });
+      lamps.push({ x: m, y: 2.95, z: entry.z - 2.35, c, k: 1.5, R: 11 }, { x: m, y: 2.5, z: entry.z - 6.6, c, k: 1.1 }); }
     // Scheine und dunkle Strecken: Hat das Aufräumen Pilze, Kerzen oder Erz versetzt, wandert ihr Schein mit; ist die Quelle weg, erlischt er.
     // Wo danach über mehr als 3,6 m kein Licht hinkommt, steht eine kleine Lichtinsel am Stoß (eigener Würfel, nur Kleinteile ohne Kollision).
     for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (!l.quelle) continue; let n = 0, x = 0, z = 0; for (const p of props) if (l.quelle.test(p.n) && Math.hypot(p.x - l.x, p.z - l.z) < 2.4) { n++; x += p.x; z += p.z; }
