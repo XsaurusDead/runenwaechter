@@ -3,7 +3,9 @@
 // tritt in lib an dessen Stelle: Layout, Kollision und alle Aufrufe bleiben, wie sie sind. Fehlt das Kit, bleibt alles beim alten Bausatz.
 //   <Name>  nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten; Bausteine ohne eigene Fernfassung bringen gröbere Dreieckslisten
 //   auf denselben Ecken mit (duenenglanz_fern.bin). Angriffseffekte liegen unter denselben Namen wie bisher in assets/spells/.
+import * as THREE from 'three';
 import { lib } from './assets.js';
+import { makeRng } from './rng.js';
 import { kitHD, hatHD, ladeHD, tauscheHD, fuerEbene, bild } from './hd.js';
 import { RFT } from './rfmove.js';
 
@@ -24,8 +26,49 @@ const NEU = /^(Uferstein|Schilfguertel|Warnkreis|Pfeil$)/;   // hat kein Vorbild
 fuerEbene(4, () => {
   if (!tauscheHD('DG', (kurz) => NEU.test(kurz) ? null : [(SZ.includes(kurz) || kurz === 'Sonnentor' ? 'SZ_' : 'SG_') + kurz, lib[BEUTE[kurz]] ? BEUTE[kurz] : null].filter(Boolean))) return;
   const M = new Set(); for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); }
+  sandstreifen(); for (const m of M) if (/^DG_(Atlas|Farbstoff|Inhalt)$/.test(m.name)) sandstoff(m);
+  if (!lib.WH_Halme1) { const g = [...M].find(m => m.name === 'DG_Grass'); if (g) { lib.WH_Halme1 = halme(g, 15, 0.98, 0.36, 71); lib.WH_Halme2 = halme(g, 15, 0.52, 0.46, 72); } }
   for (const m of M) if (/^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); else if (m.name === 'DG_Himmel') eckenlicht(m, 0.30, 0.27, 0.30); else if (m.name === 'DG_Stern') eckenlicht(m, 1.25, 1.0, 0.62, true);
 });
+// Trockenes Dünengras: Büschel aus gebogenen Halmen (je 5 Dreiecke), Stoff und Blattstreifen des Atlas wie beim Papyrus, strohfarben über die Eckfarben
+function halme(mat, zahl, hoch, weit, seed) {
+  const r = makeRng(seed), P = [], N = [], U = [], C = [], I = [];
+  for (let k = 0; k < zahl; k++) {
+    const a = r() * 6.283, d = weit * 0.32 * Math.sqrt(r()), x0 = Math.cos(a) * d, z0 = Math.sin(a) * d, w = a + (r() - 0.5) * 1.6, dx = Math.cos(w), dz = Math.sin(w), h = hoch * (0.6 + 0.4 * r()), neig = weit * (0.5 + 0.9 * r()), b = 0.013 + 0.008 * r(), u0 = 0.125 * Math.floor(r() * 8) + 0.008, v0 = 0.81 + 0.05 * r(), hell = 0.8 + 0.35 * r(), o = P.length / 3;
+    for (let i = 0; i < 3; i++) { const t = [0, 0.5, 1][i], y = h * (t - 0.18 * t * t * t), q = neig * t * t, br = b * (1 - 0.35 * t), f = [0.3, 0.66, 1][i] * hell; for (const s of i < 2 ? [-1, 1] : [0]) { P.push(x0 + dx * q - dz * br * s, y - (i ? 0 : 0.05), z0 + dz * q + dx * br * s); N.push(dx * 0.35, 0.94, dz * 0.35); U.push(u0 + 0.108 * t, v0 + 0.012 * s); C.push(Math.min(1, 0.95 * f), 0.55 * f, 0.19 * f); } }
+    I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
+  }
+  const g = new THREE.BufferGeometry(); for (const [n, v, k] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(v), k));
+  g.setIndex(I); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.shared = true; return { parts: [{ geo: g, mat }], box: g.boundingBox.clone() };
+}
+// Sand an den Modellen (Verwehungen, Haufen, Sockel) hat die Farbe des Bodens der jeweiligen Stimmung: sonst lägen in der blauen Sternenhöhle beige Flecken.
+// Im Atlas gehört ihm der Streifen v 0,342 … 0,392; ein Teil liegt auf dem grauen Streifen und ist nur über die Eckfarben sandig, der zieht einmalig um.
+export const SANDTON = { value: new THREE.Color(0.7, 0.5, 0.25) };   // Bodenfarbe (linear), setzt world4.js
+const HELL = [0.918, 0.771, 0.529], GRAU = [0.661, 0.649, 0.638], SANDIG = /^DG_(Duene|Sandhaufen|Sandfall|Sandwirbel|Riesengerippe|Uferstein\d|Oase|Fels\w+|Geroell|Stalagmit|Bernstein|Hoehlenwand|Tunnel|SaeuleBruch)(_mittel|_fern)?$/;
+let umgezogen = false;
+function sandstreifen() {
+  if (umgezogen) return; umgezogen = true; const fertig = new Set();
+  for (const n in lib) if (SANDIG.test(n) || /^DG_Treibsand/.test(n)) for (const p of lib[n].parts) {
+    const U = p.geo.attributes.uv, C = p.geo.attributes.color, I = p.geo.index; if (!U || !C || !I || fertig.has(U) || p.mat.name !== 'DG_Atlas') continue; fertig.add(U);
+    if (/Treibsand/.test(n)) { for (let i = 0; i < U.count; i++) { const v = U.getY(i); if (v < 0.3425 || v > 0.3925) continue; const q = [C.getX(i) * HELL[0] / GRAU[0], C.getY(i) * HELL[1] / GRAU[1], C.getZ(i) * HELL[2] / GRAU[2]], k = 1 / Math.max(1, ...q); U.setY(i, v + 0.21875); C.setXYZ(i, q[0] * k, q[1] * k, q[2] * k); } U.needsUpdate = C.needsUpdate = true; continue; }   // Gefahr: hebt sich vom Boden ab
+    const N = U.count, w = new Int32Array(N).map((_, i) => i), find = (i) => { while (w[i] !== i) i = w[i] = w[w[i]]; return i; }, S = new Float32Array(N * 3);
+    for (let t = 0; t < I.count; t += 3) { const a = find(I.getX(t)), b = find(I.getX(t + 1)); w[b] = a; w[find(I.getX(t + 2))] = find(a); }
+    const grau = (i) => { const v = U.getY(i); return v > 0.5615 && v < 0.6105; };
+    for (let i = 0; i < N; i++) { const o = find(i) * 3; S[o] += C.getX(i); S[o + 1] += C.getY(i); S[o + 2] += grau(i) ? C.getZ(i) : 1e6; }   // Stücke, die nur zum Teil grau sind, bleiben
+    for (let i = 0; i < N; i++) { const o = find(i) * 3, r = S[o], g = S[o + 1] / r, b = S[o + 2] / r; if (g < 0.58 || g > 0.82 || b < 0.26 || b > 0.5) continue;
+      U.setY(i, U.getY(i) - 0.21875); C.setXYZ(i, Math.min(1, C.getX(i) * GRAU[0] / HELL[0]), Math.min(1, C.getY(i) * GRAU[1] / HELL[1]), Math.min(1, C.getZ(i) * GRAU[2] / HELL[2])); }
+    U.needsUpdate = C.needsUpdate = true;
+  }
+}
+function sandstoff(m) {
+  if (m.userData.sippe || m.userData.dgSand) return; const vor = m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? m.onBeforeCompile : null, key = vor ? m.customProgramCacheKey.call(m) : '';   // bewegte Teile behalten ihren Shader
+  m.userData[vor ? 'dgSand' : 'sippe'] = 'dgsand';
+  m.onBeforeCompile = (sh, r) => { if (vor) vor.call(m, sh, r); sh.uniforms.uSandTon = SANDTON; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSandTon;').replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef USE_MAP
+  { float hell = step(0.3425, vMapUv.y) * step(vMapUv.y, 0.3925); diffuseColor.rgb = mix(diffuseColor.rgb, uSandTon * (0.35 + 0.65 * dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) / 0.40), hell); }
+#endif`); };
+  m.customProgramCacheKey = () => 'dgsand' + key; m.needsUpdate = true;
+}
 const BEUTE = { Schriftrolle: 'Zauberrolle', Muenze: 'Muenze', Trank: 'Trank', Trank_Korken: 'Trank_Korken', KeyGold: 'KeyGold' };
 // Flammen, Glut und Sonnen leuchten in ihren Eckfarben (roter Saum, gelber Kern) und nehmen kaum fremdes Licht an: mit einer einzigen Leuchtfarbe und den
 // Lichtern der Feuer dicht daneben liefen sie in der Tonkurve zu Creme aus.

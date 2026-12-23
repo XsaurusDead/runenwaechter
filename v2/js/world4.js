@@ -19,7 +19,7 @@ import { Merger, stoneBox, mtx } from './ice2.js';
 import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { sfx } from './audio.js';
-import { DG, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
+import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -32,6 +32,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const cell = (v, s) => Math.floor(v / s), ck = (x, z) => `w${cell(x, 22)},${cell(z, 22)}`;
   const LC = { lamp: MD.lamp, torch: MD.torch, fire: 0xff8a3a, rune: MD.rune, crystal: 0x6ad8ff };
   const SAND = new THREE.Color().setRGB(...MD.sand);
+  SANDTON.value.setRGB(...MD.sand.map(v => v * 0.87), THREE.SRGBColorSpace);   // Verwehungen an den Modellen im Ton des Bodens
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
   const merge = new Merger(), HD = DG.an, GZ = HD ? GRENZEN() : {};
   const ceilB = new StaticBatch({ cell: 24, stufen: GZ.decke });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)

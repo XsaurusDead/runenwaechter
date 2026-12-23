@@ -460,11 +460,12 @@ function concat(list, mat, withCenter) {
 // opts.frei: Zellen (Regex), die eigene Netze behalten sollen (build gibt sie als { key, group } zurück).
 const MITTE = new THREE.Vector3();
 // Schlichte Stoffe, die sich nur in der Farbe unterscheiden (Banner, Beschläge, einfarbige Möbel), teilen sich beim Zusammenfassen einen Stoff mit
-// weißer Grundfarbe; die Farbe wandert in die Ecken. Wer eigene Shader, Leuchten oder userData hat, bleibt für sich (die Welt ändert ihn vielleicht).
+// weißer Grundfarbe; die Farbe wandert in die Ecken. Wer eigene Shader, Leuchten oder userData hat, bleibt für sich (die Welt ändert ihn vielleicht);
+// userData.sippe erlaubt es Stoffen mit demselben Shader-Zusatz.
 const FAMILIEN = new Map(), FAMKEY = ['side', 'flatShading', 'transparent', 'opacity', 'alphaTest', 'alphaToCoverage', 'depthWrite', 'depthTest', 'blending', 'fog', 'visible', 'wireframe', 'toneMapped', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'forceSinglePass', 'reflectivity', 'normalMapType'];
 function familie(m) {
-  if (!m.isMeshLambertMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || Object.keys(m.userData).some(k => k !== 'shared') || m.emissive.getHex() || m.emissiveMap || Math.max(m.color.r, m.color.g, m.color.b) > 1) return null;
-  let k = FAMKEY.map(q => m[q]).join() + m.normalScale.toArray(); for (const q in m) if (m[q]?.isTexture) k += q + m[q].uuid; return k;
+  if (!m.isMeshLambertMaterial || (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && !m.userData.sippe) || Object.keys(m.userData).some(k => k !== 'shared' && k !== 'sippe') || m.emissive.getHex() || m.emissiveMap || Math.max(m.color.r, m.color.g, m.color.b) > 1) return null;
+  let k = FAMKEY.map(q => m[q]).join() + m.normalScale.toArray() + (m.userData.sippe || ''); for (const q in m) if (m[q]?.isTexture) k += q + m[q].uuid; return k;
 }
 
 // Mitschrift beim Weltbau: welcher Baustein wo steht. Daraus baut die Holo-Karte (holomap.js) ihre Miniaturwelt. liste: { n Name, m Lage (16 Werte oder x y z Drehung Maß), t Teile, w Sichtweite des Netzes }
@@ -496,7 +497,7 @@ export class StaticBatch {
       const F = new Map(); for (const [key, b] of this.buckets) { const k = b.frei === null && familie(b.mat); if (k) { if (!F.has(k)) F.set(k, []); F.get(k).push([key, b]); } }
       for (const [k, l] of F) {
         if (l.length < 2) continue;
-        let m = FAMILIEN.get(k); if (!m) { m = l[0][1].mat.clone(); m.color.set(0xffffff); m.vertexColors = true; m.userData = { shared: true }; FAMILIEN.set(k, m); }
+        let m = FAMILIEN.get(k); if (!m) { const v = l[0][1].mat; m = v.clone(); m.color.set(0xffffff); m.vertexColors = true; m.userData = { shared: true }; if (v.userData.sippe) { m.onBeforeCompile = v.onBeforeCompile; m.customProgramCacheKey = v.customProgramCacheKey; } FAMILIEN.set(k, m); }
         const neu = { mat: m, frei: null, zellen: new Map() };
         for (const [key, b] of l) { const c = b.mat.color, farbe = c.r === 1 && c.g === 1 && c.b === 1 ? null : [c.r, c.g, c.b], roh = !b.mat.vertexColors; for (const [ck, L] of b.zellen) { let z = neu.zellen.get(ck); if (!z) neu.zellen.set(ck, z = []); for (const q of L) { q.farbe = farbe; q.ohneFarbe = roh; z.push(q); } } this.buckets.delete(key); }
         this.buckets.set('|' + m.uuid, neu);

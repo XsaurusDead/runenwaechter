@@ -9,6 +9,7 @@ import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Footprints } from './placing.js';
+import { Wiese } from './wiese.js';
 
 export const R4 = 132;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const WALK4 = R4 - 10;          // begehbarer Radius
@@ -422,6 +423,20 @@ export function makeLayout4(seed = 9101) {
   for (const n of SG_ALL) { if (SG_LIVE.has(n) || have.has('SG_' + n)) continue;
     for (let i = 0; i < 200; i++) { const a = r() * 6.283, d = rnd(WALK4 - 26, WALK4 - 6), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3) || !put(0.3, 'SG_' + n, x, z, Math.atan2(-x, -z), 1, 0, 1.2, 'ding')) continue; pad(x, z, 2.5); sites.push({ x, z, r: 4 }); break; } }
   L.sgMissing = SG_ALL.filter(n => !SG_LIVE.has(n) && !L.statics.some(s => s.n === 'SG_' + n));
+
+  // ---- Trockenes Dünengras, Dornbüsche und Kiesel (wiese.js, eigener Würfel): am Fuß von Felsen, Säulen und Pyramiden, in Inseln und entlang der Wege
+  { const fest = col.all.filter(c => !c.off && /^(rock|fels|saeule)$/.test(c.tag)), wasser = (x, z) => Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 0.7 || L.springs.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.9);
+    const frei = (x, z, was) => Math.hypot(x, z) < WALK4 && pathDist(x, z) > (was === 2 ? 1.5 : 2.3) && !wasser(x, z) && !pyrs.some(p => inSquare(p, x, z, was === 3 ? 0.1 : 0.5)) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.7) && Math.hypot(x - L.start.x, z - L.start.z) > 5 && !L.chests.some(q => Math.hypot(q.x - x, q.z - z) < 1.3) && !sites.some(q => q.k && q.k !== 'oase' && Math.hypot(q.x - x, q.z - z) < q.r * 0.75) && !F.at(x, z, 0.02);
+    const W = new Wiese(seed, fest, frei), klein = (n, x, z, rot, s) => L.small.push({ n, x, z, rot, s }), halm = (x, z, w) => klein(w() < 0.6 ? 'WH_Halme1' : 'WH_Halme2', x, z, w() * 6.283, 0.7 + 0.7 * w()), kiesel = (x, z, w) => klein('SG_Kiesel', x, z, w() * 6.283, 0.25 + 0.4 * w());
+    const waende = pyrs.flatMap(p => { const h = p.S / 2, e = [[-h, -h], [h, -h], [h, h], [-h, h]].map(q => p.toW(...q)); return e.map(([ax, az], i) => { const [bx, bz] = e[(i + 1) % 4]; return { ax, az, bx, bz, r: 0.15, seite: -(bz - az) * ((ax + bx) / 2 - p.x) + (bx - ax) * ((az + bz) / 2 - p.z) > 0 ? 1 : -1 }; }); });
+    W.saum(fest.filter(c => c.t === 0), 0.85, halm, { ab: 0.05, breit: 0.9 }); W.saum(fest.filter(c => c.t === 0), 0.22, kiesel, { ab: 0.05, breit: 1.3 });
+    W.saum(waende, 0.55, halm, { ab: 0, breit: 0.9, was: 3 }); W.saum(waende, 0.12, kiesel, { ab: 0, breit: 1.4, was: 3 });
+    const saum = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 5)); return Array.from({ length: n }, (_, i) => ({ ax: ax + (bx - ax) * i / n, az: az + (bz - az) * i / n, bx: ax + (bx - ax) * (i + 1) / n, bz: az + (bz - az) * (i + 1) / n, r: 1.75 })); });
+    W.saum(saum, 0.2, halm, { ab: 0, breit: 1.4, was: 2 }); W.saum(saum, 0.08, kiesel, { ab: 0, breit: 1.0, was: 2 });
+    for (let gx = -WALK4; gx < WALK4; gx += 10) for (let gz = -WALK4; gz < WALK4; gz += 10) { const m = W.mitte(gx + 1, gz + 1, 10); if (m.w < 0.34 || !frei(m.x, m.z, 0)) continue;
+      const g = 0.7 + 0.8 * W.w(), busch = W.w() < 0.4; if (busch && !F.at(m.x, m.z, 0.5)) klein('SG_Wuestenbusch', m.x, m.z, W.w() * 6.283, 0.8 + 0.5 * W.w());
+      for (let k = 0, n = 6 + Math.floor(W.w() * 11 * g); k < n; k++) { const x = m.x + W.normal() * 1.3 * g, z = m.z + W.normal() * 1.3 * g; if (frei(x, z, 0) && !(busch && Math.hypot(x - m.x, z - m.z) < 0.35)) halm(x, z, W.w); }
+      for (let k = 0, n = Math.floor(W.w() * 4); k < n; k++) { const x = m.x + W.normal() * 1.8 * g, z = m.z + W.normal() * 1.8 * g; if (frei(x, z, 0)) kiesel(x, z, W.w); } } }
 
   // Truhen aus dem Paket (Deckel klappt auf); Nebel, Ende
   L.chestKit = 'SG_Truhe'; L.chestLid = 'SG_Truhe_Teil0';

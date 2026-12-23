@@ -1129,3 +1129,7 @@ sodass je Bild nur die nähere Umgebung geprüft wird.
 
 **Schneedünen** (`L.duenen` in `layout2.js`): vom Wind geformte Wellen gehören im Frosttal zur Geländehöhe (`heightAt`), nicht zu den Modellen. Wege, Orte, See,
 Spalte, Startplatz und Talrand bleiben glatt. `world2.js` malt ihre Schattenseite in die Bodentextur. Gräser und Farne stehen in Inseln und am Fuß von Bäumen und Felsen.
+
+**Sand in der Farbe des Bodens** (`SANDTON` in `duenenglanz.js`): Verwehungen, Haufen und Sockel der Wüstenmodelle liegen im Atlas auf einem eigenen Streifen. Der Shader färbt
+ihn mit dem Sandton der jeweiligen Stimmung (`world4.js`), Treibsand hebt sich als Gefahr weiterhin ab. Stoffe mit demselben Zusatz (`userData.sippe`) werden weiter
+zusammengefasst. Trockenes Dünengras (`WH_Halme1/2`, 75 Dreiecke, im Code gebaut) wächst an Felsen, Säulen, Pyramiden, Wegen und in Inseln (`wiese.js`).
