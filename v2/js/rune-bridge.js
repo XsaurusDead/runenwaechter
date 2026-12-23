@@ -2,6 +2,8 @@ import * as T from 'three';
 import { SPELLS } from './spells.js';
 import { RunePlayer,preloadRunes } from './rune-player.js';
 import { sfx } from './audio.js';
+import { zauberDa } from './zauberwerk.js';
+import { stoss } from './zauberkunst.js';
 
 const V=(...a)=>new T.Vector3(...a);
 const bolts=new Map(Object.entries(SPELLS).filter(([,s])=>s.proj).map(([id,s])=>[s.proj,id]));
@@ -12,14 +14,15 @@ export const boltCap={n:10};
 export function registerRuneProj(kind,id,impact=1,size=1,color=0x9fe0ff,lache=0){enemyBolts.set(kind,{id,impact,size,color,lache})}
 const zones={heil:'heilquell',ranken:'dornenranken',wolke:'giftwolke',zeit:'zeitblase',
   blizzard:'blizzard',fwall:'flammenwand',eiswall:'eiswall',falle:'runenfalle'};
+const vomStab=new Set(['bolt','chain','channel','cone','nova','pulse','teleport']);
 const buffs={schild:'frostschild',stein:'steinhaut',schleier:'nachtschleier'};
 export const warmRuneFX=()=>preloadRunes(['eiswall','flammenwand',...Object.keys(SPELLS).filter(id=>SPELLS[id].kind)]);
 export class RuneBridge extends RunePlayer {
   constructor(view){
-    super(view.scene);this.view=view;this.lastCast=new Map();this.channels=new Map();
+    super(view.scene);this.view=view;void this.zw;this.lastCast=new Map();this.channels=new Map();
     this.ready=warmRuneFX();
   }
-  clear(){super.clear();this.lastCast.clear();this.channels.clear()}
+  clear(){super.clear();if(zauberDa())this.zw.ab();this.lastCast.clear();this.channels.clear()}
   ground(x,z,offset=.046){return V(x,this.view.L.heightAt(x,z)+offset,z)}
   cast(id,at,dir){
     if(!at)return;
@@ -30,6 +33,13 @@ export class RuneBridge extends RunePlayer {
     this.lastCast.set(key,now);
     if(this.lastCast.size>100)this.lastCast.forEach((v,k)=>{if(v<now-.2)this.lastCast.delete(k)});
     this.play(id,'cast',{at,dir});
+  }
+  // Eigener Zauber an der Stabspitze. true: Das Zauberwerk zeichnet das Aufblitzen, die alten Funken entfallen (sonst liegen beide als heller Klecks vor dem Ziel).
+  // Arten, die ihren Kreis ohnehin über Flug, Kette, Strahl, Kegel oder Nova zeigen, spielen ihn hier nicht doppelt.
+  stab(id,at,dir){
+    if(!zauberDa()||!this.has(id,'cast'))return false;
+    if(!vomStab.has(SPELLS[id].kind))this.cast(id,at,dir);
+    return true;
   }
   towerAt(x,y,z){
     if(y==null)return null;
@@ -62,7 +72,7 @@ export class RuneBridge extends RunePlayer {
     this.play(id,'area',{at:g,scale,loop:false});
   }
   zone(ev,z){
-    const id=ev.k==='turm'?(ev.e==='feuer'?'runenturm':'arkanesgeschuetz'):zones[ev.k];
+    const id=ev.k==='turm'?(ev.e==='feuer'?'runenturm':'arkanesgeschuetz'):ev.k==='brand'&&zauberDa()?'glutregen':zones[ev.k];
     if(!this.has(id,'area'))return false;
     const wall=!!SPELLS[id].hl,r=ev.r||SPELLS[id].radius||1;
     const scale=wall?[2*(ev.hl||SPELLS[id].hl),1,1]:ev.k==='turm'?1:[r,ev.k==='zeit'?r:1,r];
@@ -79,6 +89,8 @@ export class RuneBridge extends RunePlayer {
     if(finished&&z.k==='falle'&&z.triggered)this.play('runenfalle','impact',{at:z.g.position,scale:z.r||3.2});
     z.rune.stop();z.g.removeFromParent();
   }
+  // Explosion ohne eigenen Einschlag (Anhänger, Gegner): das Zauberwerk zeichnet sie in den Farben der Schule. Kam gerade ein Einschlag an dieser Stelle, zeigt der schon alles.
+  stoss(e){if(!zauberDa())return false;stoss(this.zw,e);return true}
   channel(key,id,name,opt){
     let f=this.channels.get(key);
     if(!this.live.has(f)){

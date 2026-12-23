@@ -49,7 +49,7 @@ export class Caster {
     this.ch = null;
     const cid = `${me.id}-${++LP.castN}`;
     if (S.kind === 'bolt') boltVels(S, dir.x, dir.y, dir.z).forEach(([vx, vy, vz], i) => G.view.predict(cid + '_' + i, S.proj, origin, V(vx, vy, vz)));
-    fx.emit(origin, 16, S.color, { speed: 1.6, life: 0.35 });
+    if (!G.view.runeFX.stab(entry.id, origin, dir)) fx.emit(origin, 16, S.color, { speed: 1.6, life: 0.35 });
     sfx(S.kind === 'teleport' ? 'portal' : S.el === 'feuer' && (S.radius || S.kind === 'channel' || S.kind === 'cone') ? 'fireball' : SOUND[S.el]);
     rig.pulse('right', 0.8, 90);
     let o = origin;

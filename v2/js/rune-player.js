@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { lader } from './lader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { zauberwerk, zauberDa, kannZauber } from './zauberwerk.js';
 
 const loader = lader;
 const library = new Map(), pending = new Map();
@@ -36,7 +37,7 @@ export function registerRune(id, gltf) {
 export function* runeSamples(ohne=new Set()){
   for(const [id,e] of library)if(!ohne.has(id))for(const {group} of e.values())yield group;
   // Schutzzauber um den eigenen Kopf tragen eine durchsichtige Fassung
-  for(const id of ['frostschild','steinhaut','nachtschleier']){
+  if(!zauberDa())for(const id of ['frostschild','steinhaut','nachtschleier']){
     const src=library.get(id)?.get('area');if(!src)continue;
     if(!ownSamples.has(id)){const g=clone(src.group);sheer(g);ownSamples.set(id,g)}
     yield ownSamples.get(id);
@@ -59,7 +60,7 @@ export function loadRune(id) {
   return job;
 }
 export async function preloadRunes(ids) {
-  const queue=Array.from(new Set(ids)), failed=[];
+  const queue=Array.from(new Set(ids)).filter(id=>!(zauberDa()&&kannZauber(id))), failed=[];
   async function worker(){
     while(queue.length){
       const id=queue.shift();
@@ -73,8 +74,11 @@ export async function preloadRunes(ids) {
 // One instance contains only the requested phase. Materials and geometry stay cached.
 export class RunePlayer {
   constructor(scene){this.scene=scene;this.live=new Set();this.pool=new Map();this.spares=0}
-  has(id,part){return library.get(id)?.has(part)??false}
+  // Zauber der Spieler zeichnet das Zauberwerk (zauberwerk.js); alles andere kommt aus den GLB-Dateien
+  get zw(){return this.view?zauberwerk(this.view):null}
+  has(id,part){return (this.view&&zauberDa()&&kannZauber(id,part))||(library.get(id)?.has(part)??false)}
   play(id,part,opts={}){
+    if(this.view&&zauberDa()&&kannZauber(id,part))return this.zw.spiele(this,id,part,opts);
     const src=library.get(id)?.get(part);
     if(!src) return null;
     const key=id+'/'+part;
@@ -126,16 +130,20 @@ export class RunePlayer {
     if(f.age>=.386) f.grow.length=0;
   }
   update(dt){
+    const W=this.zw;W?.beginn(dt);
     for(const f of this.live){
       if(!f.root.parent){this.stop(f);continue}
-      f.age+=dt;f.left-=dt;f.mixer.update(dt);
+      f.age+=dt;f.left-=dt;f.mixer?.update(dt);
       if(f.grow.length)this.grow(f);
       if(f.follow)f.follow(f,dt);
+      if(f.zw&&this.live.has(f))f.bild(dt);
       if(f.left<=0){this.stop(f);f.end?.(f)}
     }
+    W?.schluss();
   }
   stop(f){
     if(!f||!this.live.delete(f))return;
+    if(f.zw){f.ab();f.root.removeFromParent();return}
     f.root.removeFromParent();f.mixer.stopAllAction();
     if(f.reuse&&this.spares<24){
       const bin=this.pool.get(f.key)||[];

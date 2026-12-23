@@ -27,6 +27,7 @@ const VORRAT = { 1: [...grund(ART.natur), ['N_Ranke', 60, 28], ['N_Pilz', 14, 8]
 const STUECKE = { 1: ['N_Brocken'], 2: ['E_Brocken'], 3: ['Z_Brocken', 'G_Brocken'], 4: ['S_Brocken'], 5: ['G_Brocken'] };
 
 let LEICHT = false, MUSTER = null; const ZEIT = { value: 0 };
+export const musterbild = (leicht) => MUSTER ||= muster(leicht ? 256 : 512);   // Rauschbild, das auch das Zauberwerk nutzt
 export async function ladeBosswerk(loadKit, leicht) { LEICHT = leicht; MUSTER ||= muster(leicht ? 256 : 512); return ladeHD(loadKit, 'bosswerk', 'BW', leicht); }
 
 // ================================================================ Muster für alle Shader: R Risse, G Wolken, B Adern, A Körnung (nahtlos)

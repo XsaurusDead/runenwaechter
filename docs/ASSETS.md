@@ -182,7 +182,8 @@ Shader; ein eigenes Kit gibt es nicht.
 ## RuneFX-Zauberpaket
 
 `v2/assets/spells/` (50 GLB-Modelle mit 126 Animationsclips, je eine JSON-Beschreibung, `manifest.json`) sowie
-`v2/js/rune-player.js` und `v2/js/rune-bridge.js`: vom Projektinhaber bereitgestellt.
+`v2/js/rune-player.js` und `v2/js/rune-bridge.js`: vom Projektinhaber bereitgestellt. Die 50 Zauber der Spieler zeichnet
+inzwischen das „Zauberwerk“ (unten); die alten Modelle bleiben als Ersatz liegen und werden sonst nicht mehr geladen.
 
 ## Windhain und Erzlicht
 
@@ -410,3 +411,13 @@ Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgeste
 - `v2/assets/magier/Haendler*`: Händler Mirko.
 - `v2/assets/mages/` bleibt als Ersatz: Spielstände speichern diese Pfade, und fehlt eine neue Datei, erscheint das alte Modell.
 - **Nicht mit gltf-transform bearbeiten**: Blick und Skins suchen Knochen und Stoffe über ihre Namen.
+
+## Zauberwerk (alle 50 Zauber der Spieler)
+
+Neue Modelle, Effekte und Bewegungen für alle Zauber, vom Projektinhaber bereitgestellt. Werte, Reichweiten und Netzwerk sind unverändert.
+
+- `v2/js/zauberwerk.js`: Effektmodul (Modelle, Hüllen, Bänder, Wogen, Siegel, Funken), sammelt alles eines Bilds in wenigen Zeichenaufrufen. `v2/js/zauberkunst.js`: die 50 Zauber.
+- `v2/assets/zauberwerk*`: Modelle für PC und Quest (`_mobil`), Fernstufen (`_fern.bin`) und zwei Bildtafeln.
+- **`zauberwerk_siegel.webp` nicht neu komprimieren**: Jeder Farbkanal trägt ein eigenes Muster.
+- **Neuer Zauber:** in `zauberkunst.js` `kunst('id', { cast, flight, impact, area, beam })` ergänzen. Fehlt ein Eintrag oder das Kit, zeigt das Spiel den alten Effekt aus `v2/assets/spells/`.
+- Eigene Ergänzung: Beim Wirken entfallen die alten Funken an der Stabspitze, Flächenzauber zeigen dort ihren Zauberkreis (`RuneBridge.stab`), und am eigenen Stab leuchtet der Kern schwächer, damit das Ziel zu sehen bleibt.
