@@ -137,7 +137,7 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
   const def = e.def;
   e.tm ||= { hieb: 0, biss: 1, folge: 4, schwanz: 5, boee: 6, spur: 7, ausbruch: 3, meteore: 5, tornado: 8, atem: 6, walze: 9, sprung: 4, sturm: 5, salve: 2.5, spalter: 6, speere: 5, panzer: 4 };
   for (const k in e.tm) e.tm[k] -= dt;
-  e.gcd = (e.gcd ?? 0) - dt * (0.75 + 0.1 * (e.phase || 0)); e.lockFace = false;
+  e.gcd = (e.gcd ?? 0) - dt * (0.75 + 0.1 * (e.phase || 0)) / sim.diff.ruhe; e.lockFace = false;
   sim.face(e, T.head.x, T.head.z, dt, 4.5);
   // Stufenwechsel bei 66 % und 33 %: Brüllen, zwei Kränze aus Lava brechen auf, die Halle heizt sich auf
   const frac = e.hp / e.maxHp, phase = frac < 0.33 ? 2 : frac < 0.66 ? 1 : 0;

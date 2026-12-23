@@ -6,11 +6,13 @@ import { PRUNK } from './prunkdaten.js';
 
 // ================================================================ Schwierigkeit und Ebenen
 // loot = Faktor auf die Chancen für seltene, epische und legendäre Zauber
+// ruhe: Pausen und Ansagen der Gegner (größer = gemächlicher), tempo: Laufgeschwindigkeit, zugleich: so viele greifen einen Spieler gleichzeitig an,
+// heil/heilPause: Lebensregeneration je Sekunde und Wartezeit nach einem Treffer, mana: Manaregeneration, traenke/manaTraenke: Vorrat zu Beginn
 export const DIFFS = [
-  { id: 'leicht', name: 'Leicht', color: 0x7ae06a, hp: 0.75, dmg: 0.7, spawn: 0.8, coins: 1, loot: 1, lootText: 'Grundchance' },
-  { id: 'mittel', name: 'Mittel', color: 0xffd23a, hp: 1, dmg: 1, spawn: 1, coins: 1.5, loot: 1.25, lootText: 'Chance ×1,25' },
-  { id: 'schwer', name: 'Schwer', color: 0xff8a3a, hp: 1.5, dmg: 1.4, spawn: 1.3, coins: 2.2, loot: 1.5, lootText: 'Chance ×1,5' },
-  { id: 'experte', name: 'Experte', color: 0xff4a5a, hp: 2.2, dmg: 1.9, spawn: 1.6, coins: 3.5, loot: 2, lootText: 'Chance ×2' },
+  { id: 'leicht', name: 'Leicht', color: 0x7ae06a, hp: 0.55, dmg: 0.45, spawn: 0.65, ruhe: 1.5, tempo: 0.88, zugleich: 2, heil: 2.6, heilPause: 3, mana: 5.5, traenke: 2, manaTraenke: 1, coins: 1, loot: 1, lootText: 'Grundchance' },
+  { id: 'mittel', name: 'Mittel', color: 0xffd23a, hp: 0.85, dmg: 0.75, spawn: 0.9, ruhe: 1.15, tempo: 0.95, zugleich: 3, heil: 1.7, heilPause: 4, mana: 4.6, traenke: 1, manaTraenke: 0, coins: 1.5, loot: 1.25, lootText: 'Chance ×1,25' },
+  { id: 'schwer', name: 'Schwer', color: 0xff8a3a, hp: 1.25, dmg: 1.15, spawn: 1.15, ruhe: 1, tempo: 1, zugleich: 5, heil: 1.2, heilPause: 5, mana: 4, traenke: 1, manaTraenke: 0, coins: 2.2, loot: 1.5, lootText: 'Chance ×1,5' },
+  { id: 'experte', name: 'Experte', color: 0xff4a5a, hp: 1.8, dmg: 1.6, spawn: 1.4, ruhe: 0.9, tempo: 1.05, zugleich: 9, heil: 1, heilPause: 6, mana: 4, traenke: 1, manaTraenke: 0, coins: 3.5, loot: 2, lootText: 'Chance ×2' },
 ];
 export const LEVELS = [
   { id: 1, name: 'Offenes Grasland', sub: 'Finde den Schlüssel zum Portal', built: true, need: null, lat: 0.5, lon: 0.6 },

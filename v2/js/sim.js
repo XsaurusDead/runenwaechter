@@ -54,7 +54,7 @@ export class Sim {
     this.boss = null; this.bossState = 'sleep'; this.roamT = 70;
     this.rng = opts.rng || Math.random;
     // Schwierigkeit: Faktoren für Gegner-Leben, Schaden, Gruppengröße, Münzen und die Chance auf bessere Seltenheiten
-    this.diff = { hp: 1, dmg: 1, spawn: 1, coins: 1, loot: 1, ...(opts.diff || {}) };
+    this.diff = { hp: 1, dmg: 1, spawn: 1, coins: 1, loot: 1, ruhe: 1, tempo: 1, zugleich: 99, ...(opts.diff || {}) };
     // Im Laden freigeschaltete Zauber: { id: Stufe der Fundchance }. poolOf(pid) gibt den Vorrat eines Mitspielers. Ohne Vorrat fallen keine Zauberrollen.
     this.pool = opts.pool || {}; this.poolOf = opts.poolOf || (() => null);
     this.chan = {}; this.ice = [];
@@ -596,16 +596,18 @@ export class Sim {
     if (!T && this.alive().some(p => this.hidden(p) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < 60)) { if (e.st !== 1) { e.st = 1; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.jump = 0; } e.rot += dt * 1.5; this.physics(e, dt); return; }
     if (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.leine ?? (def.boss ? 34 : 62)) || def.mini && Math.hypot(T.head.x - e.home.x, T.head.z - e.home.z) > def.leine + 10) { e.st = 9; e.target = null; this.physics(e, dt); return; }
     const dx = T.head.x - e.x, dz = T.head.z - e.z; let d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d;
-    e.cool -= dt;
+    // Gemächlichkeit je Schwierigkeit: längere Pausen und Ansagen (Bosse regeln ihre Pausen selbst), und nie zu viele Angreifer auf einmal
+    const ruhe = zaeh(e) ? 1 : this.diff.ruhe; e.cool -= dt / ruhe;
+    if (e.st === 1 && e.cool <= 0 && !zaeh(e)) { let n = 0; for (const o of this.enemies) if (o !== e && (o.st === 2 || o.st === 3) && o.target === e.target && !zaeh(o)) n++; if (n >= this.diff.zugleich) e.cool = 0.25 + this.rng() * 0.3; }
     if (e.st === 2) {
-      e.stT -= dt * slowK; e.wind = 1 - Math.max(0, e.stT) / e.windT;
+      e.stT -= dt * slowK / ruhe; e.wind = 1 - Math.max(0, e.stT) / e.windT;
       if (!e.lockFace) this.face(e, T.head.x, T.head.z, dt);
       if (e.stT <= 0) { e.wind = 0; const f = e.onFire; e.onFire = null; e.st = 4; e.stT = 0.55; f && f(); }
       this.physics(e, dt); return;
     }
     if (e.st === 3) { e.stT -= dt; e.onTick && e.onTick(dt); if (e.stT <= 0 && e.st === 3) { const f = e.onEnd; e.onTick = e.onEnd = null; e.st = 4; e.stT = 0.5; f && f(); } this.physics(e, dt); return; }
     if (e.st === 4) { e.stT -= dt; if (e.stT <= 0) e.st = 1; this.physics(e, dt); return; }
-    const sp = def.speed * slowK;
+    const sp = def.speed * slowK * this.diff.tempo;
     // Wand dazwischen: außen herum laufen. Für die KI ist das Ziel dann so weit weg wie der Weg (kein Angriff durch Mauern).
     if (this.nav && !e.fly && !def.boss) { const w = this.nav.umweg(T.id, e.x, e.z, d, ux, uz); if (w) { e.umweg = w; ux = w[0]; uz = w[1]; if (w[2]) d = Math.max(w[2], (def.range || 2) + 3); } }
     switch (def.ai) {

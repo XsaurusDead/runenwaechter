@@ -188,12 +188,16 @@ Eine einzige große Halle über Lava, an den Außenwänden rundum **Lavafälle**
 - **Belohnung:** Münzen für jede abgeschlossene Ebene, mehr auf höherer Schwierigkeit. Gefundene Zauber gelten nur
   für den Run.
 
-| Schwierigkeit | Gegner-Leben | Gegner-Schaden | Spawnrate | Münzen | Beute |
-|---|---|---|---|---|---|
-| Leicht | 75 % | 70 % | 80 % | ×1 | Grundchance |
-| Mittel | 100 % | 100 % | 100 % | ×1,5 | Chance ×1,25 |
-| Schwer | 150 % | 140 % | 130 % | ×2,2 | Chance ×1,5 |
-| Experte | 220 % | 190 % | 160 % | ×3,5 | Chance ×2 |
+| Schwierigkeit | Gegner-Leben | Gegner-Schaden | Spawnrate | Pausen und Ansagen | Tempo | Angreifer zugleich | Münzen | Beute |
+|---|---|---|---|---|---|---|---|---|
+| Leicht | 55 % | 45 % | 65 % | ×1,5 | 88 % | 2 | ×1 | Grundchance |
+| Mittel | 85 % | 75 % | 90 % | ×1,15 | 95 % | 3 | ×1,5 | Chance ×1,25 |
+| Schwer | 125 % | 115 % | 115 % | ×1 | 100 % | 5 | ×2,2 | Chance ×1,5 |
+| Experte | 180 % | 160 % | 140 % | ×0,9 | 105 % | 9 | ×3,5 | Chance ×2 |
+
+Auch der Spieler hängt daran: Leben regeneriert je Sekunde 2,6 / 1,7 / 1,2 / 1,0 (Wartezeit nach einem Treffer 3 / 4 / 5 / 6 s), Mana 5,5 / 4,6 / 4 / 4;
+auf Leicht beginnt man mit zwei Heiltränken und einem Manatrank. Gemessen gegen einen stehenden Spieler (Schaden je Minute, Rudel / Waldriese):
+Leicht 370 / 209, Mittel 820 / 405, Schwer 1405 / 635, Experte 2064 / 941. Die Werte stehen in `progress.js` (`DIFFS`).
 
 ## 9. Erfolge und Freischaltungen
 
@@ -424,7 +428,7 @@ Partikel; der Runenturm glüht orange, das Arkane Geschütz leuchtet violett. Ex
   Heiltrank, B für Manatrank). Er fällt zu Boden; wer ihn ablegt, hebt ihn 4 s lang nicht selbst wieder auf.
 - **Manatränke** (blau, bis zu 3): geben 60 Mana über 2 s. Gegner lassen mit je 7 % einen Heil- oder Manatrank fallen,
   Truhen enthalten zu 35 % einen Manatrank. Am Gürtel hängen Heiltränke auf der einen, Manatränke auf der anderen Seite.
-- **Grundregeneration:** 1,2 Leben pro Sekunde, sobald man 5 s lang nicht getroffen wurde.
+- **Grundregeneration:** 1,0 bis 2,6 Leben pro Sekunde, sobald man 3 bis 6 s lang nicht getroffen wurde (je Schwierigkeit, Abschnitt 8).
 - **Zauber-Angebot:** Nimmt ein Spieler die Rolle, schließt sich das Fenster bei allen anderen mit einem Hinweis.
 - **Basiszauber leichter:** Für die zwei eigenen Zauber des Magiers genügt eine ungenauere Rune (Schwelle 0,66 statt
   0,80) und ein kürzeres Innehalten (0,07 s). Kurzes Antippen des Abzugs ohne Zeichnen wirkt sofort den ersten

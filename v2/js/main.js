@@ -190,7 +190,7 @@ function handleEvent(ev) {
     case 'hurt':
       if (LP.dash > 0 && LP.alive) { if (!LP.wich) { LP.wich = 1; sfx('lock'); rig.pulse('right', 0.5, 60); texts.add('Ausgewichen!', rig.headForward(1.3).setY(rig.headPos().y - 0.15), '#9fe8ff', 0.13, 0.8); } return; }
       if (!LP.alive || LP.invuln > 0) return;
-      LP.hpPause = 5;   // nach einem Treffer setzt die Regeneration kurz aus
+      LP.hpPause = G.diff.heilPause;   // nach einem Treffer setzt die Regeneration kurz aus
       LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
       sfx('hurt'); rig.pulse('right', 1, 150); rig.pulse('left', 1, 150);
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
@@ -345,7 +345,7 @@ function healOver(amount, time) { healLeft += amount; healRate = healLeft / time
 function updatePotions(dt) {
   if (manaLeft > 0) { const a = Math.min(manaLeft, 30 * dt); manaLeft -= a; LP.mana = Math.min(LP.maxMana, LP.mana + a); }
   // Grundregeneration: 1,2 Leben pro Sekunde, sobald man 5 s lang nicht getroffen wurde
-  LP.hpPause -= dt; if (LP.hpPause <= 0 && LP.alive && LP.hp < LP.maxHp) LP.hp = Math.min(LP.maxHp, LP.hp + 1.2 * dt);
+  LP.hpPause -= dt; if (LP.hpPause <= 0 && LP.alive && LP.hp < LP.maxHp) LP.hp = Math.min(LP.maxHp, LP.hp + G.diff.heil * dt);
   if (healLeft > 0) { const a = Math.min(healLeft, healRate * dt); healLeft -= a; LP.hp = Math.min(LP.maxHp, LP.hp + a); if (Math.random() < dt * 20) fx.emit(rig.headForward(0.4).setY(rig.headPos().y - 0.5 + Math.random() * 0.5), 1, 0x7dff9a, { speed: 0.5, life: 0.8, gravity: -1 }); }
   const vr = rig.mode === 'vr', h = rig.headPos();
   belt.forEach((b, i) => {
@@ -842,7 +842,7 @@ function update(dt) {
       // Ausdauer und Mana
       if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }
       else { LP.stamPause -= dt; if (LP.stamPause <= 0) LP.stamina = Math.min(100, LP.stamina + 12 * dt); }
-      LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + 4 * dt);
+      LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + G.diff.mana * dt);
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
       const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = rig.jumpY; me.inGame = G.state === 'play';
@@ -892,7 +892,7 @@ function update(dt) {
 }
 
 // ================================================================ Schloss betreten, Run starten und beenden
-function resetPlayer() { Object.assign(LP, { dash: 0, hp: 100, mana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
+function resetPlayer(diff = G.diff) { Object.assign(LP, { dash: 0, hp: 100, mana: 100, stamina: 100, potions: diff.traenke, manaPotions: diff.manaTraenke, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
 const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
 function clearRun() { if (settings.open) settings.close(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = b.da = false; caster.reset(); }
 
@@ -926,7 +926,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   if (MP.role !== 'client') seed = newSeed();
   if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log.clear(); }
   clearRun();
-  if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer();
+  if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer(diff);
   hudSig = ''; held = null;
   buildLevel(lvl.id, seed);
   setWorld(lvl.id); setAmbient(LEVEL_MODS[lvl.id].meta.ambient); setMusic('stage' + lvl.id, { restart: true });

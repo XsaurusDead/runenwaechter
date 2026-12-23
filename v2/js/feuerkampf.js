@@ -373,7 +373,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   if (!e.mode) { e.mode = 'luft'; e.modeT = 17; }
   for (const k in e.tm) e.tm[k] -= dt;
   e.modeT -= Math.min(6, sim.time - (e.seen ?? sim.time)); e.seen = sim.time;   // Luft/Boden wechselt nach echter Zeit, auch während der Angriffe
-  e.gcd = (e.gcd ?? 1.5) - dt * (1.5 + stage * 0.35); e.lockFace = false;
+  e.gcd = (e.gcd ?? 1.5) - dt * (1.5 + stage * 0.35) / sim.diff.ruhe; e.lockFace = false;
   if (stage > (e.stage || 0)) {
     e.stage = stage; roar(sim, e); sim.io.emit({ t: 'obj', k: 'l3phase', p: stage }); sim.io.emit({ t: 'fx', k: 'l5phase', x: r2(e.x), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: [stage === 1 ? 'Der Phönix lodert heller!' : 'Azgoroth verbrennt im eigenen Feuer!', { t: stage === 1 ? 'Seine Angriffe werden schneller' : 'Meteore fallen – haltet durch!', c: '#ffb080' }], d: 3.2 });

@@ -173,7 +173,7 @@ export class Kampf {
     const neu = sim.time - this.gedacht > 6 && e.hp >= e.maxHp; this.gedacht = sim.time; if (neu && plan.auftakt) { const a = plan.auftakt; this.cd = {}; this.pause = 0.4; e.atk = a.atk; e.rot = Math.atan2(T.head.x - e.x, T.head.z - e.z); return this.hol(a.w, () => a.fn(this)); }
     if (this.starr > sim.time) return;   // benommen
     if (e.hp >= e.maxHp && this.zwei) { this.zwei = false; this.cd = {}; }   // heimgekehrt und geheilt: der Kampf beginnt von vorn
-    e.invul = false; sim.face(e, T.head.x, T.head.z, dt, this.zwei ? 5.5 : 4.5); this.pause -= dt; this.weit = d > 13 ? this.weit + dt : 0;
+    e.invul = false; sim.face(e, T.head.x, T.head.z, dt, this.zwei ? 5.5 : 4.5); this.pause -= dt / sim.diff.ruhe; this.weit = d > 13 ? this.weit + dt : 0;
     if (plan.wende && !this.zwei && e.hp <= e.maxHp * 0.5) return this.wende(T);
     const frei = plan.sicht ? plan.sicht(sim, e, T) : true;
     if (this.pause <= 0) { const a = this.waehle(d, frei, T); if (a) return this.greife(a, T, d); }
