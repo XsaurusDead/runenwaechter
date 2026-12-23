@@ -38,10 +38,11 @@ function schlank(geo, mat) {
 
 const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
 
-// opts.range: Sichtweite in Metern; opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
+// opts.range: Sichtweite in Metern; opts.mehr = { v }: Zuschlag, den die Welt laufend ändern darf (große Hallen); opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
 // Shader Ecken verschiebt; opts.verdeckt(cx, cy, cz, B, b): true, wenn die Zelle hinter einer Mauer liegt (das Schloss: Blick durch den Türbogen). parent darf verschoben sein (nicht gedreht).
+const KEIN_MEHR = { v: 0 };
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.grenzen = opts.stufen ? [(opts.stufen[0] - 1.5) ** 2, opts.stufen[0] ** 2, (opts.stufen[1] - 2) ** 2, opts.stufen[1] ** 2, ((opts.stufen[2] || 1e9) - 4) ** 2, (opts.stufen[2] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity]; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = opts.stufen ? [(opts.stufen[0] - 1.5) ** 2, opts.stufen[0] ** 2, (opts.stufen[1] - 2) ** 2, opts.stufen[1] ** 2, ((opts.stufen[2] || 1e9) - 4) ** 2, (opts.stufen[2] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity]; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
@@ -60,7 +61,7 @@ export class Zellwerk {
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
   sichten(cx, cz, cy) {
-    const [F0, F1, F2, F3, F4, F5] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = this.range * this.range, A2 = this.ab * this.ab; let n = 0;
+    const [F0, F1, F2, F3, F4, F5] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range + this.mehr.v) ** 2, A2 = this.ab * this.ab; let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;

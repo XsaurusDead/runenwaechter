@@ -78,9 +78,9 @@ export function wave(sim, x, z, dmg, rMax = 19) {
 }
 // Feuertornados: n wandernde Feuersäulen in parallelen Bahnen quer über die Plattform (1 s Ansage), eine zielt auf den Spieler
 export function tornados(sim, T, n, dmg) {
-  const a = sim.rng() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx, mid = Math.max(-14, Math.min(14, T.head.x * nx + T.head.z * nz)), R = 1.6, V0 = 5.2;
+  const a = sim.rng() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx, mid = Math.max(10 - PLAT_R, Math.min(PLAT_R - 10, T.head.x * nx + T.head.z * nz)), R = 1.6, V0 = 5.2;
   for (let i = 0; i < n; i++) {
-    const off = Math.max(-17, Math.min(17, mid + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6.5)), half = Math.sqrt(Math.max(9, (PLAT_R - 2) ** 2 - off * off)), dir = i % 2 ? -1 : 1, x = nx * off - dx * half * dir, z = nz * off - dz * half * dir, d = 2 * half / V0;
+    const off = Math.max(7 - PLAT_R, Math.min(PLAT_R - 7, mid + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6.5)), half = Math.sqrt(Math.max(9, (PLAT_R - 2) ** 2 - off * off)), dir = i % 2 ? -1 : 1, x = nx * off - dx * half * dir, z = nz * off - dz * half * dir, d = 2 * half / V0;
     sim.io.emit({ t: 'fx', k: 'l5tornado', x: r2(x), z: r2(z), r: R, d: r2(d), vx: r2(dx * V0 * dir), vz: r2(dz * V0 * dir) });
     sim.l3.tornados.push({ x, z, vx: dx * V0 * dir, vz: dz * V0 * dir, r: R + 0.2, t: -1, d, dmg, hit: {} });
   }
@@ -107,7 +107,7 @@ export function updateFire(sim, dt, players) {
 export const STURZ = { kreis: 3.4, halt: 0.8, fall: 0.42, hoehe: 24 };
 export function himmelssturz(sim) {
   const S = sim.l3, { x: mx, z: mz } = sim.L.bossSpot, a0 = -1.55, w = -3.4, D = STURZ; if (S.auftritt) return; S.auftritt = true;
-  const ort = (k) => { const s = 1 - (1 - k) * (1 - k), a = a0 + w * k, r = 30 * (1 - s) + 0.01; return [mx * s + Math.sin(a) * r, mz * s + Math.cos(a) * r, D.hoehe - 4 * k + 1.2 * Math.sin(k * 9)]; };
+  const ort = (k) => { const s = 1 - (1 - k) * (1 - k), a = a0 + w * k, r = (PLAT_R + 6) * (1 - s) + 0.01; return [mx * s + Math.sin(a) * r, mz * s + Math.cos(a) * r, D.hoehe - 4 * k + 1.2 * Math.sin(k * 9)]; };
   const e = sim.spawn('azgor', mx, mz, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss = e; [e.x, e.z, e.fly] = ort(0); e.y = sim.H(e.x, e.z) + e.fly; e.invul = true; e.lockFace = true; e.target = sim.nearest(mx, mz, 80); e.atk = 17; let k = 0; const [x1, z1] = ort(0.02); e.rot = Math.atan2(x1 - e.x, z1 - e.z);
   sim.io.emit({ t: 'fx', k: 'l5schatten', x: r2(mx), z: r2(mz), d: r2(D.kreis + D.halt + D.fall), r: 8 }); sim.later(0.5, () => roar(sim, e)); sim.later(D.kreis - 0.9, () => emitRing(sim, mx, mz, 8, 0.9 + D.halt + D.fall));
   sim.io.emit({ t: 'ann', l: ['Ein Schatten fällt über den Schlund …', { t: 'Azgoroth stürzt herab – weg aus der Mitte!', c: '#ffb080' }], d: 3.6 });
@@ -285,7 +285,7 @@ const AIR = {
   // Glutsaat: schneller Kreisflug, unter ihm reißen Eruptionen auf
   sow(sim, e, T, st, f) {
     e.atk = 7; e.tm.sow = (13 - st * 2) * f; e.gcd = 0.8;
-    let a = Math.atan2(e.z, e.x), acc = 0; const R = 13, dur = 3.2 + st * 0.6, spin = e.spin || 1;
+    let a = Math.atan2(e.z, e.x), acc = 0; const R = PLAT_R - 13, dur = 3.2 + st * 0.6, spin = e.spin || 1;
     sim.setActive(e, dur, (dt2) => {
       a += dt2 * 1.5 * spin; glide(e, Math.cos(a) * R, Math.sin(a) * R, 24, dt2); e.rot = Math.atan2(-Math.sin(a) * spin, Math.cos(a) * spin); e.fly = lerpT(e.fly, 7, dt2 * 3);
       acc += dt2; if (acc < 0.32 - st * 0.05) return; acc = 0;
@@ -379,7 +379,7 @@ function airMove(sim, e, T, dt, stage) {
   e.styleT = (e.styleT ?? 0) - dt;
   if (!e.style || e.styleT <= 0) { e.style = ['kreis', 'schwebe', 'kreuz'][Math.floor(sim.rng() * 3)]; e.styleT = 3.5 + sim.rng() * 3; if (sim.rng() < 0.4) e.spin = -(e.spin || 1); e.way = null; }
   e.spin ||= 1; const speed = 7.5 + stage * 1.5; let h = SKY, gx, gz;
-  if (e.style === 'kreis') { e.orbit = Math.atan2(e.z, e.x) + 0.45 * e.spin; const R = 13 + Math.sin(sim.time * 0.5) * 3; gx = Math.cos(e.orbit) * R; gz = Math.sin(e.orbit) * R; h = 6; }
+  if (e.style === 'kreis') { e.orbit = Math.atan2(e.z, e.x) + 0.45 * e.spin; const R = PLAT_R - 13 + Math.sin(sim.time * 0.5) * 4; gx = Math.cos(e.orbit) * R; gz = Math.sin(e.orbit) * R; h = 6; }
   else if (e.style === 'schwebe') { const a = Math.atan2(e.z - T.head.z, e.x - T.head.x) + 0.35 * e.spin; [gx, gz] = arena(T.head.x + Math.cos(a) * 9, T.head.z + Math.sin(a) * 9, PLAT_R); h = 4.4; }
   else { if (!e.way || Math.hypot(e.way[0] - e.x, e.way[1] - e.z) < 2) { const a = sim.rng() * 6.283; e.way = arena(T.head.x + Math.cos(a) * 14, T.head.z + Math.sin(a) * 14, PLAT_R + 1); } [gx, gz] = e.way; h = 5.4; }
   e.fly = lerpT(e.fly, h + Math.sin(sim.time * 1.7) * 0.6, dt * 1.6);
@@ -435,7 +435,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
 // Auswahl: nie zweimal derselbe hintereinander, noch nicht gezeigte Angriffe kommen bevorzugt
 export function pick(sim, e, list) { let l = list.filter(k => k !== e.last); if (!l.length) l = list; const neu = l.filter(k => !e.done?.[k]); if (neu.length && sim.rng() < 0.55) l = neu; const k = l[Math.floor(sim.rng() * l.length)]; e.last = k; (e.done ||= {})[k] = (e.done[k] || 0) + 1; return k; }
 
-export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.9, body: 3.2, hc: 2.7, spots: [[3.3, 4.2, 1.2]], dmg: 30, ai: phoenixAI, aggro: 60, boss: true, fly: SKY };
+export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.9, body: 3.2, hc: 2.7, spots: [[3.3, 4.2, 1.2]], dmg: 30, ai: phoenixAI, aggro: 60, boss: true, leine: 80, fly: SKY };
 
 // ================================================================ Bahn am Boden (alle anderen Effekte des Endkampfs: azgoroth.js)
 const addMat = (c, o = 0.3) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false });

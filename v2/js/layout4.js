@@ -125,7 +125,7 @@ export function makeLayout4(seed = 9101) {
   const KINDS = ['relikt', 'relikt', 'relikt', ...r.shuffle(['schatz', 'gruft', 'schatz'])];
   const areas = [() => ({ x: rnd(-100, -55), z: rnd(-45, 30) }), () => ({ x: rnd(55, 100), z: rnd(-45, 30) }), () => ({ x: rnd(-40, 40), z: rnd(30, 70) }), () => ({ x: rnd(-95, -40), z: rnd(35, 80) }), () => ({ x: rnd(40, 95), z: rnd(35, 80) }), () => ({ x: rnd(-60, 60), z: rnd(-50, 10) })];
   KINDS.forEach((kind, i) => {
-    const S = kind === 'relikt' ? rnd(25, 28) : rnd(22.5, 24.5), half = S * 0.72;
+    const S = i === 2 ? rnd(35, 37) : kind === 'relikt' ? rnd(25, 28) : rnd(22.5, 24.5), half = S * 0.72;
     const p = spot(half, areas[i]) || spot(half, () => ({ x: rnd(-100, 100), z: rnd(-50, 85) })) || spot(half, () => ({ x: rnd(-100, 100), z: rnd(-50, 85) }), 2); if (!p) return;
     const sc = S / 24, P = frame({ id: 'p' + pyrs.length, x: p.x, z: p.z, S, H: S * 0.62, door: 3 * sc, kind, sc, rot: Math.atan2(L.start.x * 0.3 - p.x, (L.start.z * 0.3 + gz * 0.7) - p.z) });
     P.rot = Math.round(P.rot / (Math.PI / 8)) * (Math.PI / 8); frame(P); P.hi = 9.4 * sc; P.y = 0.4;
@@ -253,7 +253,8 @@ export function makeLayout4(seed = 9101) {
     G.gate = { x: W2(0, G.S / 2 + 2)[0], z: W2(0, G.S / 2 + 2)[1] };
     for (let i = 0; i < 3; i++) { const [x, z] = W2(0, hi + 1.0 + i * 1.6); L.plates.push({ id: 'pfeil' + i, x, z, r: 0.9, side: i % 2 ? 1 : -1 }); S('SG_Druckplatte', x, z, G.rot, 0.9, 0.08); }
     for (const sd of [-1, 1]) inP(G, 'SG_Pfeilfalle', sd * 2.45, hi + 2.6, -sd * Math.PI / 2, 1, 0, { dy: 0.08, room: null });
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + Math.PI / 8, x = G.x + Math.cos(a) * 15, z = G.z + Math.sin(a) * 15; L.pillars.push({ x, z, r: 1.3, h: 16, pyr: 'gross' }); S('SG_Hallensaeule', x, z, -a, 1, 0, 1.4, 'saeule', { y: G.y }); }
+    // Acht Säulen (Deckung) weit außen, so weit es die 16 m hohen Schäfte unter der Schräge zulassen: die Mitte bleibt frei zum Kämpfen
+    for (const [lx, lz] of [[-5.7, -14.4], [5.7, -14.4], [-17.2, -9.2], [17.2, -9.2], [-17.2, 8.5], [17.2, 8.5], [-7, 17.2], [7, 17.2]]) { const [x, z] = W2(lx, lz), a = Math.atan2(lz, lx); L.pillars.push({ x, z, r: 1.3, h: 16, pyr: 'gross' }); S('SG_Hallensaeule', x, z, -a, 1, 0, 1.4, 'saeule', { y: G.y }); }
     const [tx, tz] = W2(0, -21); L.throne = { x: tx, z: tz }; inP(G, 'SG_Thron', 0, -21, 0, 1.25, 1.7);
     L.bossChest = { id: 'c_boss', x: W2(-5, -18.5)[0], z: W2(-5, -18.5)[1], rot: 0.5 }; col.addCircle(L.bossChest.x, L.bossChest.z, 0.55, 'chest');
     inP(G, 'SG_Sonnenkreis', 0, -14.5, 0, 1, 0, { dy: 0.04 });
@@ -268,7 +269,7 @@ export function makeLayout4(seed = 9101) {
     onWall(G, 'SG_Sternkarte', 's', 16, 0.4, 1); onWall(G, 'SG_Wandrelief', 'n', -16, 0.15, 1.1); onWall(G, 'SG_Wandrelief', 'n', 16, 0.15, 1.1);
     // Geflügelte Sonne an der Schräge über dem Thron (zur Halle geneigt)
     inP(G, 'SG_Sonnenscheibe', 0, -17.6, 0, 1.4, 0, { dy: 14.6, rx: 0.6435 });
-    inP(G, 'SG_Sonnenbarke', -17.5, 15.5, Math.PI / 2, 1, 0, { seg: [2.7, 0.7] }); inP(G, 'SG_Gong', 17.5, 16.5, -Math.PI * 0.75, 1, 0.9); inP(G, 'SG_Seelenwaage', 18, -6, -Math.PI / 2, 1, 0.9);
+    inP(G, 'SG_Sonnenbarke', -17.5, 15.5, Math.PI / 2, 1, 0, { seg: [2.7, 0.7] }); inP(G, 'SG_Gong', 17.5, 16.5, -Math.PI * 0.75, 1, 0.9); inP(G, 'SG_Seelenwaage', 22.3, -3.5, -Math.PI / 2, 1, 0.9);
     inP(G, 'SG_Schatzhaufen', -9, -21.5, 0.3, 1, 1.0); inP(G, 'SG_Opfertisch', 6.5, -21.8, 0, 1, 0, { seg: [0.8, 0.45] }); inP(G, 'SG_Weihrauch', 2.6, -18.5, 0, 1, 0.3);
     // Sonnenportal: erscheint nach dem Sieg an der Wand neben dem Eingang (Kollision der Pfosten gilt immer, dort läuft man nicht)
     { const [x, z] = W2(-15, 23.3); G.portal = { x, z, rot: G.rot + Math.PI }; G.portal.pfosten = [-1, 1].map(sd => col.addCircle(...W2(-15 + sd * 2.2, 23.3), 0.7, 'saeule')); for (const c of G.portal.pfosten) c.off = true; }   // halten erst auf, wenn das Portal aus dem Boden steigt (world4.js)

@@ -242,7 +242,7 @@ export function register() {
     hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
     brute: { name: 'Magmaschläger', hp: 170, speed: 2.5, walk: 0.9, radius: 0.85, hc: 1.2, dmg: 20, ai: impAI, aggro: 14, range: 2.1, windup: 0.7 },
     watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8, proj: 'gtsonne', mund: 1.6 },
-    azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.7, body: 2.9, hc: 2.3, spots: [[3.0, 3.8, 1.1]], dmg: 18, ai: bossAI, aggro: 23, boss: true, lethal: rebirth },
+    azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.7, body: 2.9, hc: 2.3, spots: [[3.0, 3.8, 1.1]], dmg: 18, ai: bossAI, aggro: 28, boss: true, leine: 80, lethal: rebirth },
     phoenix: PHOENIX,
     glutritter: MINI.glutritter,   // Miniboss auf dem Vorsprung (minibosse.js)
   });

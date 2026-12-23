@@ -227,7 +227,7 @@ export function buildWorld5(L, scene, Q = 1) {
     const b = polar(f.a, f.rad + 3.5, LAVA_Y); boulder(b.x, b.y + 0.2, b.z, f.w * 0.9, 1.6, 3, 2.4);
   }
   // Felsnase um die Mündung des Gangs: links, rechts und oben, dazwischen bleibt die Öffnung frei
-  boulder(-5.2, 3, 76.5, 3, 7, 6.5, 1.2); boulder(5.2, 3, 76.5, 3, 7, 6.5, 1.2); boulder(0, 9.6, 76.5, 7, 2.6, 6, 1.0); boulder(-9.5, 0, 73, 5, 4.5, 6, 1.4); boulder(9.5, -0.5, 73, 5.5, 4.5, 6, 1.4);
+  boulder(-5.2, 3, 86.5, 3, 7, 6.5, 1.2); boulder(5.2, 3, 86.5, 3, 7, 6.5, 1.2); boulder(0, 9.6, 86.5, 7, 2.6, 6, 1.0); boulder(-9.5, 0, 83, 5, 4.5, 6, 1.4); boulder(9.5, -0.5, 83, 5.5, 4.5, 6, 1.4);
 
   // ---- Basaltsäulen
   const column = (target,x,z,rad,y0,y1) => {
@@ -249,7 +249,7 @@ export function buildWorld5(L, scene, Q = 1) {
   }
   // Säulenbündel im Lavasee (Kulisse)
   for (let i = 0; i < 9; i++) {
-    const a = 0.5 + i * 0.67 + r() * 0.3, d = 36 + r() * 18, cx = Math.sin(a) * d, cz = Math.cos(a) * d, hmax = 5 + r() * 12;
+    const a = 0.5 + i * 0.67 + r() * 0.3, d = 43 + r() * 20, cx = Math.sin(a) * d, cz = Math.cos(a) * d, hmax = 5 + r() * 12;
     if (Math.abs(cx) < 9 && cz > 20) continue;
     for (let k = 0; k < 11; k++) { const b = r() * 6.283, e = Math.sqrt(r()) * 3.2; column(rock, cx + Math.cos(b) * e, cz + Math.sin(b) * e, 0.7 + r() * 0.35, LAVA_Y - 0.5, LAVA_Y + 0.6 + hmax * (1 - e / 4.2) * (0.55 + r() * 0.45), 2.2); }
   }
@@ -260,13 +260,13 @@ export function buildWorld5(L, scene, Q = 1) {
   // ---- Spawnraum und Gänge: Wände aus Felsblöcken am Rand der begehbaren Zellen, darüber eine Decke; Fackelschein ist eingebacken
   const gangLights = L.gangLights || [];
   if (L.gang) {
-    const C = 0.75, y0 = L.ledge.y, inside = (x, z) => L.walk(x, z, 0.05) && z > 69.6;
+    const C = 0.75, y0 = L.ledge.y, inside = (x, z) => L.walk(x, z, 0.05) && z > 79.6;
     const glowAt = (x, y, z) => { let k = 0; for (const [lx, lz] of gangLights) { const d2 = (x - lx) ** 2 + (y - y0 - 2.2) ** 2 + (z - lz) ** 2; if (d2 < 90) k += 0.42 / (1 + d2 / 3.5); } return Math.min(0.65, k); };
     const gr = makeRng(L.seed ^ 0x6a17);
-    for (let z = 66; z < 140; z += C) for (let x = -15; x < 18; x += C) { const cx = x + C / 2, cz = z + C / 2;
-      if (inside(cx, cz)) { if (cz > 70.5) { const g = new THREE.BoxGeometry(C * 1.25, 0.6, C * 1.25).translate(cx, y0 + 5.1 + gr() * 0.3 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r ? 1.6 : 0), cz); rock.add(g, BASALT[2], { rng: gr, jitter: 0.25, addFn: glowAt, glow: 0.6 }); } continue; }
+    for (let z = 76; z < 150; z += C) for (let x = -15; x < 18; x += C) { const cx = x + C / 2, cz = z + C / 2;
+      if (inside(cx, cz)) { if (cz > 80.5) { const g = new THREE.BoxGeometry(C * 1.25, 0.6, C * 1.25).translate(cx, y0 + 5.1 + gr() * 0.3 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r ? 1.6 : 0), cz); rock.add(g, BASALT[2], { rng: gr, jitter: 0.25, addFn: glowAt, glow: 0.6 }); } continue; }
       let edge = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (inside(cx + dx * C, cz + dz * C)) { edge = true; break; }
-      if (!edge || cz < 70.2) continue; const h = 5.4 + gr() * 0.9 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r + 1.5 ? 1.6 : 0);
+      if (!edge || cz < 80.2) continue; const h = 5.4 + gr() * 0.9 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r + 1.5 ? 1.6 : 0);
       rock.add(new THREE.BoxGeometry(C * 1.15, h, C * 1.15).translate(cx + (gr() - 0.5) * 0.12, y0 - 0.4 + h / 2, cz + (gr() - 0.5) * 0.12), BASALT[Math.floor(gr() * BASALT.length)], { rng: gr, jitter: 0.3, addFn: glowAt, glow: 0.6 }); }
   }
   group.add(rock.mesh(rockMat), near.mesh(rockMat));
@@ -282,7 +282,7 @@ export function buildWorld5(L, scene, Q = 1) {
       for (let i = 0; i < seg; i++) idx.push(base, base + 1 + (i + 1) % seg, base + 1 + i);
       for (let j = 1; j < rings; j++) for (let i = 0; i < seg; i++) { const a = base + 1 + (j - 1) * seg + i, b = base + 1 + (j - 1) * seg + (i + 1) % seg, c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); } };
     disc(0, 0, PLAT_R + 0.15, 0, 14, 72); disc(L.island.x, L.island.z, L.island.r + 0.15, L.island.y + 0.005, 4, 28); disc(L.ledge.x, L.ledge.z, L.ledge.r + 0.15, L.ledge.y + 0.005, 5, 32);
-    if (L.gang) { const C = 0.75; for (let z = 69.5; z < 138; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 72 ? 0.75 : 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
+    if (L.gang) { const C = 0.75; for (let z = 79.5; z < 148; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 82 ? 0.75 : 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
       disc(L.room.x, L.room.z, L.room.r + 0.2, L.ledge.y + 0.008, 6, 40); }
     for (const d of L.dams) { const S = 8; const base = n; for (let j = 0; j <= S; j++) { const z = d.z0 - 0.5 + (d.z1 - d.z0 + 1) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) + 0.012; for (const x of [-L.HW - 0.1, 0, L.HW + 0.1]) vert(x, y, z, x ? 1 : 0); } for (let j = 0; j < S; j++) for (let i = 0; i < 2; i++) { const a = base + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -387,7 +387,7 @@ export function buildWorld5(L, scene, Q = 1) {
   const exitDisc = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32), portalMat(0x1c6a5a, 0x9affd8)); exitDisc.scale.y = 1.2; exitDisc.position.y = 2.15; exitDisc.renderOrder = 5; exit.add(exitDisc);
   const exitGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7affd0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })); exitGlow.scale.setScalar(7); exitGlow.position.y = 2.2; exit.add(exitGlow);
   // Fackeln an Vorsprung, Insel und Dämmen
-  const torches = [[-3.6, 66], [3.6, 66], [-L.HW - 0.5, 54.6], [L.HW + 0.5, 54.6], [-L.HW - 0.5, 45], [L.HW + 0.5, 45], [-L.HW - 0.5, 34], [L.HW + 0.5, 34], [-L.HW - 0.6, 23.6], [L.HW + 0.6, 23.6]];
+  const N = L.neu, [D0, D1] = L.dams, torches = [-1, 1].flatMap(k => [N(k * 3.6, 66), [k * (L.HW + 0.5), D1.z1 + 0.4], [k * (L.HW + 0.5), D1.z0 - 0.2], [k * (L.HW + 0.5), D0.z1 + 0.2], [k * (L.HW + 0.6), D0.z0 + 0.4]]), modelN = (key, x, y, z, ...o) => { const [a, b] = N(x, z); model(key, a, y ?? L.heightAt(a, b), b, ...o); };
   const flames = [];
   for(const [x,z] of torches){
     const y=L.heightAt(x*.8,z);
@@ -401,44 +401,45 @@ export function buildWorld5(L, scene, Q = 1) {
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb050, size: 1.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
   // Knochen und Trümmer als Zeichen früherer Besucher
-  for (const [n, x, z, rot, s] of [['Skull', -4.5, 63, 0.6, 1.3], ['Skull', 2.6, 41.8, 2, 1.2], ['Bricks', 5.2, 63.9, 0.4, 1], ['Skull', -3, 20.5, 1, 1.4], ['Pot1Broken', -5.6, 64.8, 0, 1], ['Bricks', -4.3, 36.8, 2, 1], ['Skull', 9, -6, 4, 1], ['Skull', -11, 4, 2, 1]]) { model(({Skull:'Schaedel',Bricks:'Truemmer',Pot1Broken:'Urne'})[n],x,L.heightAt(x,z),z,rot,s); }
+  for (const [n, x, z, rot, s] of [['Skull', -4.5, 63, 0.6, 1.3], ['Skull', 2.6, 41.8, 2, 1.2], ['Bricks', 5.2, 63.9, 0.4, 1], ['Skull', -3, 20.5, 1, 1.4], ['Pot1Broken', -5.6, 64.8, 0, 1], ['Bricks', -4.3, 36.8, 2, 1], ['Skull', 9, -6, 4, 1], ['Skull', -11, 4, 2, 1]]) { modelN(({Skull:'Schaedel',Bricks:'Truemmer',Pot1Broken:'Urne'})[n],x,null,z,rot,s); }
   // Fest eingebaute Anker, außerhalb der begehbaren Fläche bis zum Lavasee abgestützt.
   function socket(key,x,y,z,yaw,s,r) {
     model('Saum',x,LAVA_Y-.5,z,yaw,r,y-LAVA_Y+.51);
     model(key,x,y,z,yaw,s);
   }
+  const socketN = (key,x,y,z,...o) => { const [a,b]=N(x,z); socket(key,a,y,b,...o); };   // Plätze aus der ersten Fassung, umgerechnet (layout5.js)
   const bz = (L.dams[1].z0+L.dams[1].z1)/2, by = L.pathY(bz);
   model('DammTor',0,by-.11,bz);
   for(const k of [-1,1]) {
     model('Saum',k*3.48,LAVA_Y-.5,bz,0,1.08,by-LAVA_Y+.41);
     model('Kaefig',k*2.08,by+5.786,bz,0,.836);
-    socket('Banner',k*4.76,L.ledge.y+.21,55.01,-k*.42,1.12,.76);
-    socket('Banner',k*4.12,L.island.y+.25,33.16,-k*.33,.92,.72);
-    socket('Becken',k*5.61,.66,24.76,0,1.32,1.57);
-    socket('Siegel',k*11.06,.58,-23.76,-k*.48,1.28,1.47);
-    model('Turm',k*18,LAVA_Y-.28,-30,-k*.46,1.54);
-    model('Turm',k*17,LAVA_Y-.28,34,-k*.42,1.23);
-    model('Rippen',k*11.13,LAVA_Y-.17,44,-k*.67,2.63);
-    model('Schlot',k*10.45,LAVA_Y-.24,26,k,1.91);
-    model('Druse',k*6.58,L.ledge.y-.12,61.54,k,1.31);
-    model('Lilie',k*6.1,L.ledge.y,59.3,k,.72);
+    socketN('Banner',k*4.76,L.ledge.y+.21,55.01,-k*.42,1.12,.76);
+    socketN('Banner',k*4.12,L.island.y+.25,33.16,-k*.33,.92,.72);
+    socketN('Becken',k*5.61,.66,24.76,0,1.32,1.57);
+    socketN('Siegel',k*11.06,.58,-23.76,-k*.48,1.28,1.47);
+    modelN('Turm',k*18,LAVA_Y-.28,-30,-k*.46,1.54);
+    modelN('Turm',k*17,LAVA_Y-.28,34,-k*.42,1.23);
+    modelN('Rippen',k*11.13,LAVA_Y-.17,44,-k*.67,2.63);
+    modelN('Schlot',k*10.45,LAVA_Y-.24,26,k,1.91);
+    modelN('Druse',k*6.58,L.ledge.y-.12,61.54,k,1.31);
+    modelN('Lilie',k*6.1,L.ledge.y,59.3,k,.72);
     if(rich) {
-      socket('Stalagmit',k*8.15,.42,38.85,k,1.49,1.63);
-      model('Druse',k*7.58,.46,39.58,k,.88);
-      model('Lilie',k*5.6,L.island.y,41.4,k,.84);
-      model('Rad',k*26,20.15,-29,-k*.72,1.48);
-      model('Kette',k*26,53,-29,-k*.72,2.23,8.29);
+      socketN('Stalagmit',k*8.15,.42,38.85,k,1.49,1.63);
+      modelN('Druse',k*7.58,.46,39.58,k,.88);
+      modelN('Lilie',k*5.6,L.island.y,41.4,k,.84);
+      modelN('Rad',k*26,20.15,-29,-k*.72,1.48);
+      modelN('Kette',k*26,53,-29,-k*.72,2.23,8.29);
     }
   }
-  socket('Thron',0,.32,-34,0,2.48,10);
-  model('Rad',0,27.8,-34,0,2.08);
-  model('Kette',0,54.1,-34,0,3.32,5.81);
+  socketN('Thron',0,.32,-34,0,2.48,10);
+  modelN('Rad',0,27.8,-34,0,2.08);
+  modelN('Kette',0,54.1,-34,0,3.32,5.81);
   for(const f of falls) if(f.w>4) {
     const p=polar(f.a,f.rad-f.w*.28,f.top+.53);
     model('FallMaul',p.x,p.y-.56,p.z,f.a+Math.PI,f.w*.458);
   }
   for(let i=0;i<(rich?36:14);i++){
-    const a=deco()*6.283, d=29+deco()*24, x=d*Math.sin(a),z=d*Math.cos(a);
+    const a=deco()*6.283, d=PLAT_R+5+deco()*28, x=d*Math.sin(a),z=d*Math.cos(a);
     if((z>19&&Math.abs(x)<12)||(z < -21&&Math.abs(x)<12))continue;
     model(i%4===0?'Geysir':'Scholle',x,LAVA_Y,z,a,.76+deco()*1.14);
   }
@@ -448,18 +449,18 @@ export function buildWorld5(L, scene, Q = 1) {
     ['Klinge',-5.1,59.9,.47,.86],['Lilie',-5.74,63.74,.29,.69],
     ['Splitter',4.7,61.5,.23,.7],['Schaedel',4.6,60.1,.62,.94],
     ['Lilie',-2.9,35.5,2.11,.74],['Splitter',3.5,43,.6,.75],
-  ]) model(key,x,L.heightAt(x,z),z,rot,s);
+  ]) modelN(key,x,null,z,rot,s);
   // Drachenschmiede auf einem eigenen Felssims rechts der Ankunft.
   if(rich) {
-    const y=2.8;
-    socket('Altar',9.38,y,58.74,-1.23,1.42,3.22);
-    model('Ei',9.38,y+1.649,58.74,-1.23,1.39);
-    model('Kelch',9.16,y+1.649,59.42,-.8,.73);
-    model('Amboss',8.111,y,57.22,-.8,1.16);
-    model('Hammer',8.06,y+.99,57.23,-.81,.69);
-    model('Schild',8.23,y,60.06,-1.28,.97);
-    model('Splitter',7.23,y,59.21,.21,.811);
-    model('Becken',10.47,y,57.32,0,.92);
+    const y=2.8, [ax,az]=N(9.38,58.74);
+    socket('Altar',ax+0.000,y,az+0.000,-1.23,1.42,3.22);
+    model('Ei',ax+0.000,y+1.649,az+0.000,-1.23,1.39);
+    model('Kelch',ax-0.220,y+1.649,az+0.680,-.8,.73);
+    model('Amboss',ax-1.269,y,az-1.520,-.8,1.16);
+    model('Hammer',ax-1.320,y+.99,az-1.510,-.81,.69);
+    model('Schild',ax-1.150,y,az+1.320,-1.28,.97);
+    model('Splitter',ax-2.150,y,az+0.470,.21,.811);
+    model('Becken',ax+1.090,y,az-1.420,0,.92);
   }
   // Weiche Kontaktschatten auf waagerechten Böden, ohne Schattenkarte.
   if(rich) {
@@ -474,13 +475,13 @@ export function buildWorld5(L, scene, Q = 1) {
       }
     }
     for(const c of L.cover) shade(c.x,0,c.z,c.r*1.52);
-    for(const [x,z,r] of [[-5.22,62,1.56],[-5.58,64.78,.74],[5.49,60,1.5],[-4.53,36.69,1.43],[2.65,41.8,1.08],[-3,20.5,.72],[9,-6,.62],[-11,4,.65]])shade(x,L.heightAt(x,z),z,r);
+    for(const [x,z,r] of [[-5.22,62,1.56],[-5.58,64.78,.74],[5.49,60,1.5],[-4.53,36.69,1.43],[2.65,41.8,1.08],[-3,20.5,.72],[9,-6,.62],[-11,4,.65]]) { const [a,b]=N(x,z); shade(a,L.heightAt(a,b),b,r); }
     for(const k of [-1,1]){
-      shade(k*3.6,L.ledge.y,66,.64);
+      { const [a,b]=N(k*3.6,66); shade(a,L.ledge.y,b,.64); }
       shade(k*2,L.ledge.y,L.arrival.z,1.23,.86);
-      shade(k*6.59,L.ledge.y,61.54,1.248);
+      { const [a,b]=N(k*6.59,61.54); shade(a,L.ledge.y,b,1.248); }
     }
-    shade(9.38,2.81,58.74,1.87,2.21); shade(8.11,2.81,57.22,1.04);shade(8.23,2.81,60.06,.87);
+    { const [a,b]=N(9.38,58.74); shade(a,2.81,b,1.87,2.21); shade(a-1.27,2.81,b-1.52,1.04); shade(a-1.15,2.81,b+1.32,.87); }
     const geo=new THREE.BufferGeometry(); geo.setIndex(idx);
     geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(alpha,4));

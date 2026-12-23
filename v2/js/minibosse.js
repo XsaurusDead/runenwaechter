@@ -64,7 +64,7 @@ export const FROSTRIESE = {
 // ================================================================ Veshra, die Kristallwitwe (Ebene 3)
 // 0 Biss, 1 Dreifachstich, 2 Sprung, 3 Netzwurf, 4 Kristallsalve, 5 Adern, 6 Kristalleier, 7 Beintrommel, 8 Schrei
 export const veshraPlan = ({ sees, steer }) => ({
-  thema: 'erz', farbe: '#9af0e0', nah: 2.2, pause: 0.7, ...platz(9, (sim, x, z) => sim.L.walkAt(x, z) && sim.L.walkAt(x + 0.7, z) && sim.L.walkAt(x - 0.7, z) && sim.L.walkAt(x, z + 0.7) && sim.L.walkAt(x, z - 0.7)),
+  thema: 'erz', farbe: '#9af0e0', nah: 2.2, pause: 0.7, ...platz(11, (sim, x, z) => sim.L.walkAt(x, z) && sim.L.walkAt(x + 0.7, z) && sim.L.walkAt(x - 0.7, z) && sim.L.walkAt(x, z + 0.7) && sim.L.walkAt(x, z - 0.7)),
   sicht: (sim, e, T) => sees(sim, e.x, e.z, T.head.x, T.head.z), weg: steer, auftakt: auftakt(8, 0.9),
   angriffe: [
     { id: 'biss', p: 1, atk: 0, d: [0, 3.0], cd: 1.3, w: 3, fn: (K) => K.hol(0.5, () => K.hieb(3.2, 1, { hoch: 0.8, slow: 0.4 })) },
@@ -103,7 +103,7 @@ export const SANDGOLEM = {
 // 0 Hieb, 1 Dreierhieb, 2 Flammenschnitt, 3 Sprung, 4 Schwertwirbel, 5 Glutpflug, 6 Feuerregen, 7 Glutfaust, 8 Schrei
 const aufFels = (sim, x, z) => sim.L.walk(x, z, -0.7);
 export const VHAROK = {
-  thema: 'glut', farbe: '#ffb070', nah: 2.4, pause: 0.65, ...platz(13, aufFels), sicht: offen, auftakt: auftakt(8, 0.9),
+  thema: 'glut', farbe: '#ffb070', nah: 2.4, pause: 0.65, ...platz(15, aufFels), sicht: offen, auftakt: auftakt(8, 0.9),
   angriffe: [
     { id: 'hieb', p: 1, atk: 0, d: [0, 3.4], cd: 1.4, w: 3, fn: (K) => K.hol(0.55, () => K.hieb(3.8, 1, { hoch: 1.5 })) },
     { id: 'dreier', p: 1, atk: 1, d: [0, 5], cd: 6, w: 2.2, fn: (K) => folge(K, 0.5, () => K.hieb(3.8, 0.75, { hoch: 1.5, seite: 1 }), [[0.4, () => K.hieb(3.8, 0.75, { hoch: 1.4, seite: -1 })], [0.9, () => { const [x, z] = vorn(K.e, 2.2); K.kreis(x, z, 2.8, 0.01, 1.1, { art: 'explosion' }); }]], { v: 4.2, dreh: 3.5 }) },
@@ -124,8 +124,8 @@ export const MINI = {
   keiler: wer('Grimmhauer, der Dornenkeiler', 'wittert euch und scharrt mit den Hufen!', GRIMMHAUER, { hp: 520, speed: 4.0, walk: 1.2, radius: 0.95, hc: 1.15, dmg: 17, aggro: 17, leine: 27 }),
   frostriese: wer('Hrodgrim, der Frostriese', 'erhebt sich aus dem Schnee!', FROSTRIESE, { hp: 640, speed: 2.9, walk: 1.0, radius: 1.3, hc: 2.4, dmg: 20, aggro: 18, leine: 27 }),
   witwe: (H) => wer('Veshra, die Kristallwitwe', 'lässt sich von der Firste herab!', veshraPlan(H), { hp: 620, speed: 3.4, walk: 1.1, radius: 1.05, hc: 1.05, dmg: 18, aggro: 14, leine: 16 }),
-  sandgolem: wer('Khaz-Ur, der Sandgolem', 'ist aus dem Stein erwacht!', SANDGOLEM, { hp: 680, speed: 2.7, walk: 0.9, radius: 1.2, hc: 2.0, dmg: 20, aggro: 16, leine: 20 }),
-  glutritter: wer('Vharok, der Glutritter', 'fordert euch zum Duell!', VHAROK, { hp: 760, speed: 3.1, walk: 1.1, radius: 0.85, hc: 1.7, dmg: 20, aggro: 15, leine: 19 }),
+  sandgolem: wer('Khaz-Ur, der Sandgolem', 'ist aus dem Stein erwacht!', SANDGOLEM, { hp: 680, speed: 2.7, walk: 0.9, radius: 1.2, hc: 2.0, dmg: 20, aggro: 17, leine: 24 }),
+  glutritter: wer('Vharok, der Glutritter', 'fordert euch zum Duell!', VHAROK, { hp: 760, speed: 3.1, walk: 1.1, radius: 0.85, hc: 1.7, dmg: 20, aggro: 17, leine: 23 }),
 };
 const B = { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', hitPause: 3, death: 'Death', ausklang: true, bar: 0 };
 export const MINI_LOOKS = {

@@ -963,6 +963,26 @@ BOSS“ mit dem Radius der sicheren Zone, und auf der Karte markiert ein roter R
 der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Hosts.
 
 
+## Größe der Kampfarenen
+
+Alle Kampfplätze sind so bemessen, dass man dem Boss seitlich ausweichen, mit dem Dash (4,6 m) wegkommen und zu viert Abstand halten kann. Die Mitte
+bleibt frei, Einrichtung steht am Rand, Säulen und Felsen als Deckung liegen auf etwa zwei Dritteln des Halbmessers.
+
+| Ebene | Bosskampf (Halbmesser) | vorher | Miniboss | vorher |
+|---|---|---|---|---|
+| 1 Grasland | Lager 18,5 m | 13 m | Wiese des Dornenkeilers, 12 m frei | 8 m |
+| 2 Frostschloss | Schlosshof 22 m | 17 m | Siegelplatz des Frostriesen 11,5 m eben | 8 m |
+| 3 Kohlemine | Wächterhalle 19 m, bis 11 m hoch | 11,6 m | Nest der Kristallwitwe 10 Zellen | 7 Zellen |
+| 4 Versunkene Wüste | Pyramidenhalle 52 × 52 m, Säulen am Rand | Säulenring bei 15 m | dritte Pyramide, Seitenlänge 36 m | 25–28 m |
+| 5 Höllenschlund | Plattform 30 m | 24 m | Vorsprung 11,5 m | 8 m |
+
+- Die Maße stehen in den Plänen (`layout1.js` `L.camp.r`, `layout2.js` `castle`, `layout3.js` `HALLE`/`NEST`, `layout4.js`, `layout5.js` `PLAT_R`/`VORSPRUNG`).
+  Angriffe, Flächen und Auftritte rechnen mit diesen Werten.
+- `leine` in den Werten der Bosse und Minibosse sagt, wie weit sie sich vom Startplatz entfernen dürfen, bevor sie heimlaufen. Sie muss größer sein als der
+  weiteste Punkt der Arena (beim Drachen auch als sein Anflug), sonst bricht er mitten im Kampf ab.
+- Ebene 5: `neu(x, z)` in `layout5.js` rechnet Plätze aus der ersten Fassung auf die größere Plattform, Insel, Vorsprung und Halle um; `GANGZ` ist die
+  Verschiebung der Gänge.
+- Mine: In der Wächterhalle sieht man weiter als in den Strecken. `world3.js` meldet dafür `mehr.v` (Sichtweite der Bausteine) und `mehr.nebel`.
 ## Technik: Platzierung, Speicher und Vorwärmen (22.12.2026)
 
 - **Nichts steckt ineinander, nichts schwebt:** Alle Karten prüfen beim Würfeln die Grundflächen ihrer Bauteile

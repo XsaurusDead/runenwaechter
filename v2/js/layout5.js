@@ -4,20 +4,31 @@ import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
 
 export const LAVA_Y = -2.6;      // Höhe des Lavasees
-export const PLAT_R = 24;        // Radius der Boss-Plattform
-export const WALL_R = 72;        // Radius der Halle am Lavaspiegel
+export const PLAT_R = 30;        // Radius der Boss-Plattform
+export const WALL_R = 82;        // Radius der Halle am Lavaspiegel
+export const GANGZ = 10;         // so weit sind Gänge und Spawnraum nach Süden gerückt, seit Plattform und Vorsprung größer sind
+// Plätze der Einrichtung stammen aus der ersten Fassung (Plattform 24 m, Insel bei z 39,5, Vorsprung 8 m bei z 61,5, Halle 72 m). neu(x, z) rechnet sie um:
+// Was am Rand einer Fläche stand, steht wieder am Rand, was draußen im See stand, rückt genauso weit nach außen.
+const VORSPRUNG = { x: 0, z: 68, r: 11.5 }, INSEL = { x: 0, z: 43.25, r: 6.5 };
+export function neu(x, z) {
+  if (z > 69.5) return [x, z + GANGZ];
+  if (z > 50) { const dz = z - 61.5, d = Math.hypot(x, dz), k = d ? 1 + (VORSPRUNG.r - 8) * Math.min(1, d / 8) / d : 1; return [x * k, VORSPRUNG.z + dz * k]; }
+  if (z > 36 || z > 32.5 && Math.abs(x) < 9) return [x, z + INSEL.z - 39.5];
+  if (z < -24 && Math.abs(x) < 9) return [x, z - PLAT_R + 24];
+  const d = Math.hypot(x, z), k = d ? 1 + (PLAT_R - 24) * Math.min(1, d / 24) / d : 1; return [x * k, z * k];
+}
 
 export function makeLayout5(seed = 9031) {
   const r = makeRng(seed);
-  const island = { x: 0, z: 39.5, r: 6.5, y: 1.2 }, ledge = { x: 0, z: 61.5, r: 8, y: 2.6 };
+  const island = { ...INSEL, y: 1.2 }, ledge = { ...VORSPRUNG, y: 2.6 };
   const HW = 2.3; // halbe Breite der Dämme
-  const dams = [{ z0: 23.2, z1: 33.8, y0: 0, y1: island.y }, { z0: 45.2, z1: 54.2, y0: island.y, y1: ledge.y }];
+  const dams = [{ z0: PLAT_R - 0.8, z1: island.z - 5.7, y0: 0, y1: island.y }, { z0: island.z + 5.7, z1: ledge.z - ledge.r + 0.7, y0: island.y, y1: ledge.y }];
   const inCircle = (c, x, z, pad = 0) => Math.hypot(x - c.x, z - c.z) < c.r + pad;
   const inPlat = (x, z, pad = 0) => Math.hypot(x, z) < PLAT_R + pad;
   const inDam = (x, z, pad = 0) => Math.abs(x) < HW + pad && dams.some(d => z >= d.z0 - 0.4 && z <= d.z1 + 0.4);
   // Vor der Halle: Spawnraum im Süden, dann verwinkelte Gänge durch den Fels bis auf den Vorsprung (alles auf Höhe des Vorsprungs)
-  const room = { x: 0, z: 128, r: 8.5 }, CHW = 1.9;
-  const gang = [[0, 120], [0, 110], [12, 110], [12, 96], [-9, 96], [-9, 84], [0, 84], [0, 67]];
+  const room = { x: 0, z: 128 + GANGZ, r: 8.5 }, CHW = 1.9;
+  const gang = [[0, 120], [0, 110], [12, 110], [12, 96], [-9, 96], [-9, 84], [0, 84], [0, 67]].map(([x, z]) => [x, z + GANGZ]);
   const segs = []; for (let i = 0; i < gang.length - 1; i++) segs.push([...gang[i], ...gang[i + 1]]);
   const segDist = (x, z, [ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return [Math.hypot(x - ax - dx * t, z - az - dz * t), ax + dx * t, az + dz * t]; };
   const inGang = (x, z, pad = 0) => segs.some(sg => segDist(x, z, sg)[0] < CHW + pad) || Math.hypot(x - room.x, z - room.z) < room.r + pad;
@@ -35,7 +46,7 @@ export function makeLayout5(seed = 9031) {
   for (const d of dams) for (let z = d.z0; z <= d.z1; z += 0.55) for (const s of [-1, 1]) addRim(s * HW, z, s, 0);
   // Kante: Wer (oder was) über den Fels hinausgeraten würde, wird auf den nächsten festen Punkt zurückgesetzt.
   // So bleiben Spieler, Gegner und Beute auf dem Fels (auch nach einem Teleport), Geschosse und Blicke gehen frei über die Lava.
-  const col = new Colliders(6, 150);
+  const col = new Colliders(6, 160);
   const M = 0.3; // Abstand zur Kante
   const intoCircle = (c, x, z) => { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, (c.r - M) / d); return [c.x + dx * k, c.z + dz * k]; };
   const nearestWalk = (x, z) => {
@@ -51,17 +62,17 @@ export function makeLayout5(seed = 9031) {
   };
 
   // Duellplatz auf dem Vorsprung: Stelen und Glutschwerter im Rund, der Weg in der Mitte (x = 0) bleibt frei
-  const stelen = [[-6.7, 64.6], [6.7, 64.6], [-6.9, 58.0], [6.9, 58.0]].map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-5.0, 67.2, 0.4], [5.1, 67.0, 2.1], [-7.2, 63.1, 1.2], [7.2, 63.3, 4.0], [4.0, 55.3, 5.2]].map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
+  const stelen = [[-6.7, 64.6], [6.7, 64.6], [-6.9, 58.0], [6.9, 58.0]].map(p => neu(...p)).map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-5.0, 67.2, 0.4], [5.1, 67.0, 2.1], [-7.2, 63.1, 1.2], [7.2, 63.3, 4.0], [4.0, 55.3, 5.2]].map(([x, z, rot]) => [...neu(x, z), rot]).map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
   for (const o of stelen) col.addCircle(o.x, o.z, 0.5, 'deko'); for (const o of schwerter) col.addCircle(o.x, o.z, 0.42, 'deko');
   // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
-  const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0.5], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]];
+  const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0.5], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]].map(([x, z, ...o]) => [x, z + GANGZ, ...o]);
   for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
-  for (const k of [-1, 1]) { col.addCircle(room.x + k * 4.2, room.z - 2.5, 1.1, 'deko'); col.addCircle(ledge.x + k * 6.55, ledge.z, 0.9, 'deko'); }   // Feuerbecken im Spawnraum, Drusen am Vorsprung
+  for (const k of [-1, 1]) { col.addCircle(room.x + k * 4.2, room.z - 2.5, 1.1, 'deko'); col.addCircle(...neu(k * 6.58, 61.54), 0.9, 'deko'); }   // Feuerbecken im Spawnraum, Drusen am Vorsprung
   col.addCircle(room.x - 6.6, room.z - 1.4, 0.6, 'deko');   // Trümmer
   // Fackeln in den Gängen (abwechselnd links und rechts) und rund um den Spawnraum: [x, z, Drehung], ganz auf dem Boden, mit Kollision
   const gangLights = [];
   segs.forEach(([ax, az, bx, bz]) => { const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, o = CHW - 0.42;
-    for (let t = 3, k = 0; t < len - 1; t += 7, k++) { const sd = k % 2 ? 1 : -1, x = ax + ux * t - uz * o * sd, z = az + uz * t + ux * o * sd; if (z >= 72) gangLights.push([x, z, Math.atan2(uz * sd, -ux * sd)]); } });
+    for (let t = 3, k = 0; t < len - 1; t += 7, k++) { const sd = k % 2 ? 1 : -1, x = ax + ux * t - uz * o * sd, z = az + uz * t + ux * o * sd; if (z >= 82) gangLights.push([x, z, Math.atan2(uz * sd, -ux * sd)]); } });
   for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5, x = room.x + Math.cos(a) * (room.r - 0.6), z = room.z + Math.sin(a) * (room.r - 0.6); if (Math.abs(x) > 3.4) gangLights.push([x, z, Math.atan2(-Math.cos(a), -Math.sin(a))]); }   // nicht hinter dem Ankunftsportal und nicht mitten im Gang
   for (const k of [-1, 1]) gangLights.push([room.x + k * 2.55, room.z - 7.25, Math.atan2(-k * 2.55, 7.25)]);   // beiderseits des Gangs
   for (const [x, z] of gangLights) col.addCircle(x, z, 0.26, 'deko');
@@ -96,7 +107,7 @@ export function makeLayout5(seed = 9031) {
       const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; let zuletzt = 0;
       const pos = (t, o, sd) => [ax + ux * t - uz * o * sd, az + uz * t + ux * o * sd];
       for (let t = 2.3 + g_() * 0.5; t < len - 2.0; t += 1.15 + g_() * 0.7) {
-        const sd = zuletzt = zuletzt ? -zuletzt : g_() < 0.5 ? -1 : 1, [wx, wz] = pos(t, 1.4, sd); if (wz < 71.6 || wz > 117.6 || !frei(wx, wz, 0.55)) continue;
+        const sd = zuletzt = zuletzt ? -zuletzt : g_() < 0.5 ? -1 : 1, [wx, wz] = pos(t, 1.4, sd); if (wz < 81.6 || wz > 127.6 || !frei(wx, wz, 0.55)) continue;
         if (!stapel.length) { stapel = [...ARTEN]; for (let i = stapel.length - 1; i > 0; i--) { const j = Math.floor(g_() * (i + 1)); [stapel[i], stapel[j]] = [stapel[j], stapel[i]]; } }
         const art = stapel.pop(), rot = Math.atan2(uz * sd, -ux * sd), neben = (dt, o) => pos(t + dt, o, sd); nimm(wx, wz, 0.75);
         if (art === 'pilze') { const [x, z] = neben(0, 1.38); stelle('Glutpilz', x, z, g_() * 6, 0.62 + g_() * 0.2); const [x2, z2] = neben(0.62, 1.5); stelle('Glutpilz', x2, z2, g_() * 6, 0.36 + g_() * 0.1); const [x3, z3] = neben(-0.6, 1.45); stelle('Aschefarn', x3, z3, g_() * 6, 0.55 + g_() * 0.2); }
@@ -109,7 +120,7 @@ export function makeLayout5(seed = 9031) {
       }
       // Decke: Käfige mit Seelenlicht, dazwischen Zapfen und Ketten. Alles hängt mindestens 2,5 m über dem Boden
       for (let t = 3.4, k = 0; t < len - 2.2; t += 3.1 + g_() * 0.8, k++) {
-        const o = (g_() - 0.5) * 1.3, [x, z] = pos(t, o, 1); if (z < 72.5 || z > 117) continue;
+        const o = (g_() - 0.5) * 1.3, [x, z] = pos(t, o, 1); if (z < 82.5 || z > 127) continue;
         if (k % 3 === 1) { stelle('Kaefig', x, z, g_() * 6, 0.82, 0, { hoch: 5.35 }); gangLicht.push([x, y + 3.5, z, 5.5, VIOLETT]); }
         else if (k % 3 === 0) { stelle('Zapfen1', x, z, g_() * 6, 0.30 + g_() * 0.06, 0, { hoch: 5.05 }); const [x2, z2] = pos(t + 0.9, -o * 0.9 - 0.3, 1); stelle('Zapfen2', x2, z2, g_() * 6, 0.26 + g_() * 0.08, 0, { hoch: 5.0 }); }
         else stelle('Kette', x, z, g_() * 6, 0.72, 0, { hoch: 5.3 });
@@ -118,33 +129,33 @@ export function makeLayout5(seed = 9031) {
   }
   // Basaltsäulen-Gruppen als Deckung auf der Plattform
   const cover = [];
-  for (const [a, d] of [[0.55, 13.5], [1.85, 15], [2.9, 12.5], [4.1, 14.5], [5.35, 13], [1.2, 6.8], [4.75, 7.2]]) {
-    const x = Math.sin(a) * d, z = Math.cos(a) * d, rad = d < 8 ? 1.15 : 1.5 + r() * 0.35;
+  for (const [a, d] of [[0.55, 18.5], [1.85, 20.5], [2.9, 17.5], [4.1, 20], [5.35, 18], [1.2, 10.5], [4.75, 11]]) {
+    const x = Math.sin(a) * d, z = Math.cos(a) * d, rad = d < 12 ? 1.15 : 1.5 + r() * 0.35;
     cover.push({ x, z, r: rad, h: 2.6 + r() * 2.2, seed: Math.floor(r() * 1e6) }); col.addCircle(x, z, rad, 'saeule');
   }
   // Lavabecken im Plattformboden (Gefahr, begehbar)
-  const pools = [[1.2, 18.2, 2.3], [2.45, 18.5, 2.0], [3.78, 17.8, 2.4], [4.65, 19, 2.1], [5.9, 18.2, 1.9], [0.15, 9.5, 1.5], [3.2, 6, 1.7]].map(([a, d, rad]) => ({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: rad }));
+  const pools = [[1.2, 24, 2.3], [2.45, 24, 2.0], [3.78, 23.4, 2.4], [4.65, 25, 2.1], [5.9, 24, 1.9], [0.15, 13, 1.5], [3.2, 9.5, 1.7]].map(([a, d, rad]) => ({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: rad }));
 
   return {
-    name: 'Der Höllenschlund', level: 5, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)), gangSchmuck, gangGlut, gangLicht, gangEcken,
+    name: 'Der Höllenschlund', level: 5, R: 150, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)), gangSchmuck, gangGlut, gangLicht, gangEcken,
     ceil: 30,
-    start: { x: 0, z: 129.5, yaw: 0 },
-    arrival: { x: 0, z: 135.2 },                // Ankunftsportal an der Südwand des Spawnraums
+    neu, start: { x: 0, z: 129.5 + GANGZ, yaw: 0 },
+    arrival: { x: 0, z: 135.2 + GANGZ },                // Ankunftsportal an der Südwand des Spawnraums
     wachen: [{ x: ledge.x, z: ledge.z, st: 0, p: 0 }],   // erst Vharok, dann kommt der Drache (Wegmal auf der Karte)
     bossSpot: { x: 0, z: -3 }, center: { x: 0, z: 0 },
-    exit: { x: 6.5, z: -18 },                   // Portal nach Hause (erscheint nach dem Sieg)
-    chests: [{ id: 'l3a', x: -4.4, z: 40.2, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: 38.8, rot: -Math.PI / 2 }],
-    bossChest: { id: 'l3boss', x: -6.5, z: -18, rot: 0 },
+    exit: { x: 7.5, z: -23.5 },                   // Portal nach Hause (erscheint nach dem Sieg)
+    chests: [{ id: 'l3a', x: -4.4, z: island.z + 0.7, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: island.z - 0.7, rot: -Math.PI / 2 }],
+    bossChest: { id: 'l3boss', x: -7.5, z: -23.5, rot: 0 },
     // Vharok, der Glutritter, bewacht den Vorsprung: Duellstelen und Glutschwerter säumen den Rand (minibosse.js)
     miniDeko: [...stelen, ...schwerter],
     camps: [
-      { id: 'l3ritter', x: ledge.x, z: ledge.z, mobs: ['glutritter'], tight: 0, wake: 21 },
-      { id: 'l3insel', x: 0, z: 39.5, mobs: ['imp', 'hound', 'imp'], tight: 2.6, wake: 34 },
-      { id: 'l3tor', x: 0, z: 17.5, mobs: ['brute', 'spitter', 'watcher'], tight: 3, wake: 30 },
-      { id: 'l3gang', x: 2, z: 96, mobs: ['imp', 'hound'], tight: 2, wake: 16 },
-      { id: 'l3gang2', x: -9, z: 88, mobs: ['imp', 'imp', 'spitter'], tight: 1.6, wake: 14 },
+      { id: 'l3ritter', x: ledge.x, z: ledge.z, mobs: ['glutritter'], tight: 0, wake: 23 },
+      { id: 'l3insel', x: 0, z: island.z, mobs: ['imp', 'hound', 'imp'], tight: 2.6, wake: 34 },
+      { id: 'l3tor', x: 0, z: PLAT_R - 7, mobs: ['brute', 'spitter', 'watcher'], tight: 3, wake: 30 },
+      { id: 'l3gang', x: 2, z: 96 + GANGZ, mobs: ['imp', 'hound'], tight: 2, wake: 16 },
+      { id: 'l3gang2', x: -9, z: 88 + GANGZ, mobs: ['imp', 'imp', 'spitter'], tight: 1.6, wake: 14 },
     ],
-    fog: { x: 0, z: 0, r0: 150, r1: 15 },
+    fog: { x: 0, z: 0, r0: 160, r1: 19 },
     reward: 320,
   };
 }

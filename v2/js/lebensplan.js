@@ -181,7 +181,7 @@ function planeMine(L, r, da, anlegen, orte, T) {
     if (th.tier === 'flatterer') for (const s of [-1, 1]) T.push({ id: 'hoehlenflatterer', x: g.x + qx * s * 0.9 - g.dx * (0.6 + s * 0.4), z: g.z + qz * s * 0.9 - g.dz * (0.6 + s * 0.4), r: 3, haengt: true });
   });
   // Wächterhalle: Kristalle am Rand hinter den Pfeilern, Fledermäuse unter der Kuppel
-  const A = L.arena; for (let i = 0; i < 5; i++) { const a = r() * TAU, d = 2 + r() * 5; T.push({ id: 'hoehlenflatterer', x: A.x + Math.cos(a) * d, z: A.z + Math.sin(a) * d, r: 5, haengt: true }); }
+  const A = L.arena; for (let i = 0; i < 7; i++) { const a = r() * TAU, d = 3 + r() * (A.r - 7); T.push({ id: 'hoehlenflatterer', x: A.x + Math.cos(a) * d, z: A.z + Math.sin(a) * d, r: 5, haengt: true }); }
 }
 
 // ---- Ebene 5: Spawnraum, Gänge, Insel und Vorsprung haben feste Maße, die Plätze stehen deshalb fest. Dazu Basaltinseln im Lavasee mit den großen Stücken
@@ -191,12 +191,12 @@ function planeSchlund(L, r, da, anlegen, T) {
   const setz = (n, x, z, rot, s = 1, k = 0, y = y0) => { if (!da(n)) return null; const o = { n, x, z, rot, s, y }; L.leben.push(o); if (k) anlegen(o, k); return o; };
   setz('Drachenbrunnen', R.x + 5.0, R.z + 2.6, -2.05, 0.92, 1.4); setz('Stundenglas', R.x - 5.6, R.z + 2.4, 1.95, 1, 0.8); setz('Obsidianrose', R.x - 5.4, R.z + 5.0, 2.3, 0.9, 0.35); setz('Obsidianrose', R.x + 2.9, R.z - 6.9, 0.3, 0.8, 0.3); setz('Glutgloeckchen', R.x - 2.7, R.z - 7.1, 0.5, 0.9); setz('Glutgloeckchen', R.x + 6.9, R.z - 0.4, 4.4, 0.85); setz('Lavakaktus', R.x - 6.4, R.z - 4.4, 0.9, 0.85, 0.5);
   // Gänge: Kleines am Fuß der Wände, in den Ecken Kakteen und Ranken
-  const c = L.CHW - 0.42; for (const [n, x, z, rot, s, k] of [['Glutgloeckchen', -c, 114.4, 1.57, 0.62], ['Glutgloeckchen', 5.0, 110 + c, 3.14, 0.6], ['Lavakaktus', 13.35, 111.2, -2.4, 0.62, 0.34], ['Obsidianrose', 12 - c + 0.1, 99.6, 1.57, 0.55, 0.22], ['Glutgloeckchen', 4.4, 96 - c, 0, 0.62], ['Glutgloeckchen', -3.6, 96 + c, 3.14, 0.6], ['Lavakaktus', -10.3, 97.2, 2.4, 0.6, 0.34], ['Glutgloeckchen', -9 + c, 86.4, -1.57, 0.6], ['Obsidianrose', 1.2, 82.8, -0.9, 0.55, 0.22]]) setz(n, x, z, rot, s, k || 0);
+  const c = L.CHW - 0.42; for (const [n, x, z, rot, s, k] of [['Glutgloeckchen', -c, 114.4, 1.57, 0.62], ['Glutgloeckchen', 5.0, 110 + c, 3.14, 0.6], ['Lavakaktus', 13.35, 111.2, -2.4, 0.62, 0.34], ['Obsidianrose', 12 - c + 0.1, 99.6, 1.57, 0.55, 0.22], ['Glutgloeckchen', 4.4, 96 - c, 0, 0.62], ['Glutgloeckchen', -3.6, 96 + c, 3.14, 0.6], ['Lavakaktus', -10.3, 97.2, 2.4, 0.6, 0.34], ['Glutgloeckchen', -9 + c, 86.4, -1.57, 0.6], ['Obsidianrose', 1.2, 82.8, -0.9, 0.55, 0.22]]) setz(n, x, z + R.z - 128, rot, s, k || 0);
   // Vorsprung und Insel
-  setz('Dornenranke', -7.0, 60.6, 1.5, 0.8, 0.3); setz('Dornenranke', 7.0, 60.6, -1.5, 0.8, 0.3); setz('Drachennest', I.x + 4.1, I.z + 3.0, -2.2, 0.85, 1.05, I.y); setz('Obsidianrose', I.x - 4.6, I.z - 2.6, 1.1, 0.85, 0.35, I.y); setz('Lavakaktus', I.x - 3.4, I.z + 4.6, 2.5, 0.85, 0.5, I.y);
-  T.push({ id: 'phoenixkueken', x: I.x + 2.4, z: I.z + 4.4, r: 1.2 }, { id: 'phoenixkueken', x: I.x + 4.6, z: I.z + 0.9, r: 1.2 }, { id: 'lavaschildkroete', x: R.x - 2.6, z: R.z + 5.6, r: 2.2 }, { id: 'lavaschildkroete', x: I.x - 1.8, z: I.z - 4.2, r: 1.8 }, { id: 'lavaschildkroete', x: 11.8, z: 104.4, r: 1.2 });
+  for (const k of [-1, 1]) setz('Dornenranke', ...L.neu(k * 7.0, 60.6), k * -1.5, 0.8, 0.3); setz('Drachennest', I.x + 4.1, I.z + 3.0, -2.2, 0.85, 1.05, I.y); setz('Obsidianrose', I.x - 4.6, I.z - 2.6, 1.1, 0.85, 0.35, I.y); setz('Lavakaktus', I.x - 3.4, I.z + 4.6, 2.5, 0.85, 0.5, I.y);
+  T.push({ id: 'phoenixkueken', x: I.x + 2.4, z: I.z + 4.4, r: 1.2 }, { id: 'phoenixkueken', x: I.x + 4.6, z: I.z + 0.9, r: 1.2 }, { id: 'lavaschildkroete', x: R.x - 2.6, z: R.z + 5.6, r: 2.2 }, { id: 'lavaschildkroete', x: I.x - 1.8, z: I.z - 4.2, r: 1.8 }, { id: 'lavaschildkroete', x: 11.8, z: 104.4 + R.z - 128, r: 1.2 });
   // Basaltinseln im Lavasee: gut zu sehen von Vorsprung, Dämmen und Plattform, unerreichbar
   if (da('Basaltinsel')) for (const [a, d, y, n, s, n2] of [[0.62, 33.5, -0.5, 'Seelenorgel', 1.35, 'Glutgloeckchen'], [-0.62, 33.5, -0.5, 'Hoellenglocke', 1.3, 'Glutgloeckchen'], [1.5, 34.5, 0.3, 'Knochenbaum', 1.5, 'Obsidianrose'], [-1.5, 34.5, 0.3, 'Knochenbaum', 1.4, 'Lavakaktus'], [2.45, 34, -0.2, 'Drachenbrunnen', 1.35, 'Dornenranke'], [-2.45, 34, -0.2, 'Dornenranke', 1.7, 'Obsidianrose']]) {
-    const x = Math.sin(a) * d, z = Math.cos(a) * d, rot = Math.atan2(-x, -z); setz('Basaltinsel', x, z, r() * TAU, 1, 0, y); setz(n, x, z, rot, s, 0, y - 0.04); for (const k of [-1, 1]) setz(n2, x + Math.cos(rot) * 1.75 * k + Math.sin(rot) * 0.9, z - Math.sin(rot) * 1.75 * k + Math.cos(rot) * 0.9, rot + k * 0.6, 0.72, 0, y - 0.04);
+    const [x, z] = L.neu(Math.sin(a) * d, Math.cos(a) * d), rot = Math.atan2(-x, -z); setz('Basaltinsel', x, z, r() * TAU, 1, 0, y); setz(n, x, z, rot, s, 0, y - 0.04); for (const k of [-1, 1]) setz(n2, x + Math.cos(rot) * 1.75 * k + Math.sin(rot) * 0.9, z - Math.sin(rot) * 1.75 * k + Math.cos(rot) * 0.9, rot + k * 0.6, 0.72, 0, y - 0.04);
   }
 }

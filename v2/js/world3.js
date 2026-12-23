@@ -226,6 +226,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const group = still(new THREE.Group()); group.name = 'mine'; scene.add(group);
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
   const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
+  const mehr = { v: 0, nebel: 0 }, mehrMax = Math.max(0, 2 * L.arena.r + 7 - range);   // in der Wächterhalle sieht man bis zur Wand gegenüber
   // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler
   // Alle Stimmungen mit warmem Öllicht: dunkle, warme Schatten statt kaltem Blau; jede hat dazu ihren eigenen Ton
   const VARC = { standard: { fog: 0x0e0a08, bg: 0x090706, amb: [0.046, 0.036, 0.027], near: 2.5, far: 1, lamp: 0xffd0a0, hemi: [0x8a7058, 0x1a1410, 0.32], dust: 0xd8b888, glow: 1.6, lk: 1.45, soft: 6.5, tint: 0xf4dcc4, tintF: 0xf0dcc8 },
@@ -257,7 +258,7 @@ export function buildWorld3(L, scene, Q = 1) {
   }
 
   if (HD) lichtfeld(L, AMB, VC, LR);
-  const verdeckt = HD ? sichtfeld(L, range + 4) : null;
+  const verdeckt = HD ? sichtfeld(L, range + 4, mehr) : null;
 
   // ================================================================ Fels: Sohle, Stöße, Firste und Schluchtwände aus dem Raster
   const FRAC = [0, 0.2, 0.48, 0.8, 1], LEAN = [0, -0.1, -0.2, 0.05, 0.5], AMP = [0, 0.15, 0.22, 0.2, 0.22], TOP = 4;
@@ -323,7 +324,7 @@ export function buildWorld3(L, scene, Q = 1) {
     }
   }
   const chunks = [], chunkOf = new Map();
-  const werk = new Zellwerk(still(new THREE.Group()), { range, verdeckt }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
+  const werk = new Zellwerk(still(new THREE.Group()), { range, mehr, verdeckt }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
   const shellGeo = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); return g; };
   if (HD) schale.bau(werk, VC); else {
   werk.ausTeilen([...shell].map(([key, b]) => ({ key, geo: shellGeo(b.rock) })), S.rock);
@@ -336,7 +337,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const attach = (o, x, z) => { (chunkOf.get(ckey(x, z))?.group || group).add(o); return o; }; // bewegliche Teile hängen am Gebiet (gleiche Sichtweite)
 
   // ================================================================ Ausbau und Gerät (zusammengefasst je Gebiet und Material)
-  const batch = HD ? grubenbatch(range, verdeckt) : new StaticBatch({ range }), steht = [], setze = (name, m) => { const n = lib[name]?.hd === 'EH' ? name : 'EH_' + name; if (Math.abs(m.elements[13]) < 0.3 && (WIRFT.test(name) || /^Tuerstock/.test(name))) steht.push([n, m]); return batch.add(n, m); };   // setze: Baustein aus Erzherz, Licht kommt aus dem Lichtfeld
+  const batch = HD ? grubenbatch(range, verdeckt, mehr) : new StaticBatch({ range, mehr }), steht = [], setze = (name, m) => { const n = lib[name]?.hd === 'EH' ? name : 'EH_' + name; if (Math.abs(m.elements[13]) < 0.3 && (WIRFT.test(name) || /^Tuerstock/.test(name))) steht.push([n, m]); return batch.add(n, m); };   // setze: Baustein aus Erzherz, Licht kommt aus dem Lichtfeld
   const tmpC = [0, 0, 0];
   // Geometrie mit einheitlichem gebackenem Licht am Standort versehen und einreihen
   function put(geo, mat, m, lx, ly, lz, k = 1, tint) {
@@ -848,11 +849,12 @@ export function buildWorld3(L, scene, Q = 1) {
 
   let dustAcc = 0, dripT = 0, mistAcc = 0, falling = false;
   return {
-    group, fog, background, chunks, rockfall, hazard, onObj, reset,
+    group, fog, background, mehr, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
       wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
+      { const k = Math.max(0, Math.min(1, (L.arena.r + 3 - Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z)) / 5)); const w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far; mehr.v = mehrMax * w; mehr.nebel = Math.max(0, 2 * L.arena.r + 8 - f) * w; fog.far = f + mehr.nebel; }
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);

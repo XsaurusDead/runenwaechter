@@ -88,8 +88,8 @@ export function lichtfeld(L, AMB, VC, LR) {
 }
 
 // ================================================================ Sichtfeld: verdeckt(cx, cy, cz, B, b) für Zellwerk und StaticBatch
-export function sichtfeld(L, reich) {
-  const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080, R = reich / GS; let m = 0, ax = 1e9, az = 1e9, frei = true;
+export function sichtfeld(L, reich, mehr = { v: 0 }) {
+  const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080; let m = 0, ax = 1e9, az = 1e9, av = 0, frei = true;
   // Die Felsschale weicht bis zu RAND Zellen hinter die Kante des Rasters zurück (Ecken sind rund): Ein Blick, der nur diesen Streifen streift, geht weiter
   const RAND = 0.34, fest = (i, j, gx, gz, dx, dz, t0, t1) => {
     const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9);
@@ -97,14 +97,14 @@ export function sichtfeld(L, reich) {
     a = (j + (walk(i, j - 1) ? RAND : 0) - gz) * iz; b = (j + 1 - (walk(i, j + 1) ? RAND : 0) - gz) * iz; return Math.min(t1, Math.max(a, b)) >= Math.max(t0, Math.min(a, b));
   };
   const neu = (x, z) => {
-    ax = x; az = z; const gx = (x - X0) / GS, gz = (z - Z0) / GS, i0 = Math.floor(gx), j0 = Math.floor(gz); if (!walk(i0, j0)) { frei = true; return; } frei = false; if (++m > 250) { S.fill(0); m = 1; }
+    ax = x; az = z; av = mehr.v; const R = (reich + av) / GS; const gx = (x - X0) / GS, gz = (z - Z0) / GS, i0 = Math.floor(gx), j0 = Math.floor(gz); if (!walk(i0, j0)) { frei = true; return; } frei = false; if (++m > 250) { S.fill(0); m = 1; }
     for (let k = 0; k < N; k++) {
       const a = k / N * 6.2831853, dx = Math.cos(a), dz = Math.sin(a), sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(1 / (dx || 1e-9)), tz = Math.abs(1 / (dz || 1e-9)); let i = i0, j = j0, ux = (dx > 0 ? i + 1 - gx : gx - i) * tx, uz = (dz > 0 ? j + 1 - gz : gz - j) * tz, t = 0;
       while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j) && fest(i, j, gx, gz, dx, dz, t, Math.min(ux, uz))) break; if (ux < uz) { t = ux; ux += tx; i += sx; } else { t = uz; uz += tz; j += sz; } }
     }
   };
   return (cx, cy, cz, B, b) => {
-    if (Math.abs(cx - ax) > 0.12 || Math.abs(cz - az) > 0.12) neu(cx, cz); if (frei) return false;
+    if (Math.abs(cx - ax) > 0.12 || Math.abs(cz - az) > 0.12 || Math.abs(mehr.v - av) > 0.5) neu(cx, cz); if (frei) return false;
     const i0 = Math.max(0, Math.floor((B[b] - X0) / GS - 1.1)), i1 = Math.min(CW - 1, Math.floor((B[b + 3] - X0) / GS + 1.1)), j0 = Math.max(0, Math.floor((B[b + 2] - Z0) / GS - 1.1)), j1 = Math.min(CH - 1, Math.floor((B[b + 5] - Z0) / GS + 1.1));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (S[j * CW + i] === m) return false; return true;
   };
@@ -166,7 +166,7 @@ export function tuerstock(w, art, n) {
 export function verzug(w, alt, n) { const breit = w > 3.6, name = reihe(n, alt ? breit ? ['Verzug_AltB'] : ['Verzug_Alt'] : breit ? ['Verzug_B'] : ['Verzug_1', 'Verzug_2']); return name && { name, sx: w / (breit ? 4 : 3.2) }; }
 // Rundholz zwischen zwei Punkten (Baustein 1 m lang, Halbmesser 0,1, längs y)
 export function balken(a, b, r, n) { const d = b.clone().sub(a), l = d.length(); return { name: n % 2 && hatEH('Rundholz_2') ? 'Rundholz_2' : 'Rundholz_1', m: new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), n * 1.7)), V(r * 10, l, r * 10)) }; }
-export const grubenbatch = (range, verdeckt) => new StaticBatch({ range, cell: 5.6, stufen: GRENZEN_EH(), verdeckt });
+export const grubenbatch = (range, verdeckt, mehr) => new StaticBatch({ range, mehr, cell: 5.6, stufen: GRENZEN_EH(), verdeckt });
 // Zweitformen: derselbe Platz, aber nicht jedes Stück gleich
 const ZWEIT = { Fels_1: ['Fels_4'], Fels_3: ['Fels_5'], Stalagmit: ['Stalagmit_2'], Stalaktit: ['Stalaktit_2'], Kristall: ['Kristall_2', 'Amethyst'], Leuchtpilz: ['Leuchtpilz_2'], Barrel: ['Barrel_2'], CrateWooden: ['CrateWooden_2'] };
 export function spielart(name, x, z) { const l = ZWEIT[name]; if (!l) return name; const k = Math.abs(Math.round(x * 7.3 + z * 11.7)) % (l.length + 1); return k && hatEH(l[k - 1]) ? l[k - 1] : name; }

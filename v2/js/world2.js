@@ -70,7 +70,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const LC = { lamp: MD.lamp, torch: MD.torch ?? 0x7ad8ff, rune: MD.rune, crystal: 0x6ad8ff, fire: 0xff8a3a, candle: 0x9fe0ff, gold: 0xffc850, heart: 0x8ae8ff };
 
   // ================================================================ Gelände: Schneetextur
-  const TEX = 2048, SIZE = 300, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
+  const TEX = 2048, SIZE = 316, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
   const cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
   g.fillStyle = '#e8eef6'; g.fillRect(0, 0, TEX, TEX);
   for (let i = 0; i < 9000; i++) { const x = r() * TEX, y = r() * TEX, rad = 6 + r() * 40; g.fillStyle = i % 3 ? 'rgba(196,212,234,0.18)' : 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(x, y, rad, rad * (0.4 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
@@ -339,7 +339,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const pool = []; for (let i = 0; i < (Q >= 1 ? 4 : 2); i++) { const pl = new THREE.PointLight(0xffa850, 0, 12, 1.5); group.add(pl); pool.push(pl); }
   const hand = MD.night || MD.eclipse || MD.storm ? new THREE.PointLight(MD.storm ? 0xe0e8f4 : 0xb8c8ff, MD.storm ? 2.2 : 3, 12, 1.3) : null; if (hand) group.add(hand);
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 14, 1.4); group.add(fireLight);
-  const heartLight = new THREE.PointLight(LC.heart, 0, 22, 1.3); heartLight.position.set(C.heart.x, C.h + 2.8, C.heart.z); group.add(heartLight);
+  const heartLight = new THREE.PointLight(LC.heart, 0, 28, 1.3); heartLight.position.set(C.heart.x, C.h + 2.8, C.heart.z); group.add(heartLight);
   // Fallende Eiszapfen in der Höhle (Raureif-Eiszapfen, Ursprung an der Decke)
   const drops = (L.drops || []).map((d) => { const m = instantiate('RF_Eiszapfen'); m.scale.setScalar(d.s); const y0 = H(d.x, d.z) + d.y; m.position.set(d.x, y0, d.z); group.add(m); return { d, m, y0, st: 0, v: 0 }; });
   let barrierK = 1, portalOpen = 0, shimmer = 0, assignT = 0, emitAcc = 0, heartGone = 0, keyGone = 0;

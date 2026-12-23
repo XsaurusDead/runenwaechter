@@ -224,7 +224,7 @@ export function register() {
     sandgolem: MINI.sandgolem,   // Miniboss am dritten Sonnenstein (minibosse.js)
     skarabaeus_klein: { name: 'Skarabäus', hp: 18, speed: 4.2, walk: 1.2, radius: 0.35, hc: 0.25, dmg: 6, ai: 'chaser', aggro: 20, range: 1.2, windup: 0.3 },
     fennek: { name: 'Fennek', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
-    skarabaeus: { name: BOSS, hp: 2400, speed: 3.3, walk: 1.1, radius: 1.8, hc: 2.2, dmg: 24, ai: kampfAI(kheretPlan({ blast, lob, arise, rfx })), aggro: 26, boss: true, phasen: 2, thema: 'sand' },
+    skarabaeus: { name: BOSS, hp: 2400, speed: 3.3, walk: 1.1, radius: 1.8, hc: 2.2, dmg: 24, ai: kampfAI(kheretPlan({ blast, lob, arise, rfx })), aggro: 28, boss: true, leine: 60, phasen: 2, thema: 'sand' },
   });
   // Geschosse: Giftspucke der Kobra, Giftsalve des Bosses (Bogen), Fluch des Grabgeists (gerade)
   registerProj({ w4gift: { r: 0.22, g: 9.8, enemy: true }, w4salve: { r: 0.24, g: 9.8, enemy: true }, w4fluch: { r: 0.2, enemy: true } });

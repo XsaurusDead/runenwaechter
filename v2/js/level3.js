@@ -168,7 +168,7 @@ export const script3 = {
     const L = sim.L, st = sim.m2, A = L.arena;
     hazards(sim, dt, players);
     // Wächter erscheint, sobald sich jemand der Halle nähert
-    if (!sim.boss && players.some(p => Math.hypot(p.head.x - A.x, p.head.z - A.z) < 34)) sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: A.x, z: A.z } });
+    if (!sim.boss && players.some(p => Math.hypot(p.head.x - A.x, p.head.z - A.z) < A.r + 16)) sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: A.x, z: A.z } });
     // Hinterhalte: Kumpel steigen aus dem Boden, wenn jemand das Kreuz betritt
     for (const a of L.ambush) {
       if (st.amb[a.id] || sim.bosskampf(a.x, a.z, 34)) continue;
@@ -212,7 +212,7 @@ export function register() {
     fledermaus: { name: 'Höhlenfledermaus', hp: 20, speed: 4.4, walk: 1.4, radius: 0.4, hc: 1.5, dmg: 6, ai: aiKumpel, aggro: 13, range: 1.3, windup: 0.3 },
     // Truhenschnapper: sitzt still wie eine Truhe und schnappt erst zu, wenn jemand ganz nah ist
     mimic: { name: 'Truhenschnapper', hp: 110, speed: 3.4, walk: 0, radius: 0.6, hc: 0.6, dmg: 16, ai: aiKumpel, aggro: 3.4, range: 1.6, windup: 0.4 },
-    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1800, speed: 3.2, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: kampfAI(morlPlan({ sees, steer })), aggro: 17, boss: true, phasen: 2, thema: 'erz' },
+    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1800, speed: 3.2, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: kampfAI(morlPlan({ sees, steer })), aggro: 22, boss: true, leine: 44, phasen: 2, thema: 'erz' },
     // Miniboss im Kristallnest (minibosse.js)
     witwe: MINI.witwe({ sees, steer }),
   });
