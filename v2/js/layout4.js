@@ -168,7 +168,7 @@ export function makeLayout4(seed = 9101) {
   const inP = (p, n, lx, lz, lrot = 0, s = 1, cr = 0, o = {}) => { const [x, z] = p.toW(lx, lz); return S(n, x, z, p.rot + lrot, s, 0, cr, 'ding', { y: p.y + (o.dy || 0), room: p.id, ...o }); };
   // An der Innenwand der Halle: side n (hinten), o (rechts, +x), w (links), s (Türseite); t = Lage entlang der Wand
   // VOR: so weit vor der Wand, dass Sockelsteine, Rauten und Gesims der Halle nicht durch das Stück ragen
-  const VOR = { SG_Wandrelief: 0.17, SG_Sternkarte: 0.23, SG_Banner: 0.21, SG_Schriftrollen: 0.11 };
+  const VOR = { SG_Wandrelief: 0.17, SG_Sternkarte: 0.23, SG_Banner: 0.21, SG_Schriftrollen: 0.11, SG_Wandfackel: -0.05 };
   const onWall = (p, n, side, t, y, s = 1, o = {}) => {
     const q = p.hi - 0.04 - (VOR[n] || 0), [lx, lz, lr] = { n: [t, -q, 0], s: [t, q, Math.PI], o: [q, t, -Math.PI / 2], w: [-q, t, Math.PI / 2] }[side];
     const [x, z] = p.toW(lx, lz); return S(n, x, z, p.rot + lr, s, 0, 0, 'ding', { y: p.y + y, room: p.id, ...o });

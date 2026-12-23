@@ -375,7 +375,7 @@ export function buildWorld3(L, scene, Q = 1) {
     flatInto(b, geo, mat, m, tmpC, k, emis, kTri);
   }
   // Baustein setzen. o: { k Helligkeit, lean Neigung, lx/ly/lz Messpunkt des Lichts, emis Leuchtfarbe }
-  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); if (o.lang) m.multiply(M4().makeScale(1, 1, o.lang)); if (e.hd === 'EH') { setze(spielart(name, x, z), m); return; } for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
+  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); if (o.lang) m.multiply(M4().makeScale(1, 1, o.lang)); if (e.hd === 'EH') { setze(o.eben ? name : spielart(name, x, z), m); return; } for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
 
   // ---- Holz: Stämme und Bretter mit der Holztextur des Dorf-Pakets (Maserung längs)
   const woodSrc = findMat('MI_WoodTrim', 0x6a4a2c);
@@ -497,11 +497,13 @@ export function buildWorld3(L, scene, Q = 1) {
     if (p.roll) o.roll = p.roll; else if (p.n === 'Lore' || p.n === 'Lore_Ladung') {
       y = L.rails.some(q => { const laengs = q.rot ? q.x-px : q.z-pz, quer = q.rot ? q.z-pz : q.x-px; return Math.abs(quer) < .6 && Math.abs(laengs) < 1.25 * q.l; }) ? .15 : .006;
     }
-    model(p.n, px, y, pz, p.rot, p.s, p.k || 1, o);
+    const eh = lib[p.n]?.hd === 'EH'; if (eh && (p.n === 'CrateWooden' || p.n === 'BucketWooden_1')) y -= .035;   // steht im Schotter statt knapp darüber
     if (p.n === 'CrateWooden') {
-      const find = finds[crate++ % finds.length];
-      model(find, px, p.y + .8 * p.s, pz, p.rot, p.s, 1.65);
+      // Fund auf dem Deckel. Bei der Sprengstoffkiste liegt der Deckel schräg: Der Fund liegt mit ihm schräg; Kerzen und Markentafel brauchen eine gerade Kiste.
+      const find = finds[crate++ % finds.length], schief = eh && spielart(p.n, px, pz) === 'CrateWooden_2'; o.eben = find === 'Kerzen' || find === 'Marken';
+      if (schief && !o.eben) model(find, px + .15 * p.s * Math.cos(p.rot), y + .708 * p.s, pz - .15 * p.s * Math.sin(p.rot), p.rot, p.s, 1.65, { roll: .226 }); else model(find, px, y + (eh ? .774 : .8) * p.s, pz, p.rot, p.s, 1.65);
     }
+    model(p.n, px, y, pz, p.rot, p.s, p.k || 1, o);
     if (p.n === 'Stalaktit') drips.push([p.x, p.y - 1.0 * p.s, p.z]);
   }
   // Kleine Brocken am Fuß der Stöße (aus dem Raster gestreut, überall gleich für denselben Seed)
