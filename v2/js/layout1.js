@@ -256,7 +256,7 @@ export function makeLayout1(seed = 1337) {
   S('FloorSquareLarge', L.grove.x, L.grove.z, 0.4, 1.5, 0.06); S('BookStand', L.grove.x, L.grove.z, Math.PI, 1, 0.08, 0.4); S('StatueStag', L.grove.x - 9.5, L.grove.z - 3, 1.2, 1, -0.1, 0.9); S('Bricks', L.grove.x + 4, L.grove.z + 2.5, 1, 1); S('Pot2Broken', L.grove.x - 3.2, L.grove.z + 3.4, 2, 1); S('Candles_1', L.grove.x + 1.4, L.grove.z - 1.2, 0, 1.4, 0.03); S('Candles_2', L.grove.x - 1.5, L.grove.z + 1.1, 1, 1.4, 0.03);
   L.altar = { id: 'altar', x: L.grove.x, z: L.grove.z + 0.15 };
   // Lager des Waldriesen: Ruinenring, offen zum Weg hin
-  const open = Math.atan2(campDoor.z - L.camp.z, campDoor.x - L.camp.x);
+  const open = L.campOffen = Math.atan2(campDoor.z - L.camp.z, campDoor.x - L.camp.x);
   for (let i = 0; i < 22; i++) {
     const a = i / 22 * Math.PI * 2;
     const da = Math.abs(((a - open + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
@@ -627,6 +627,16 @@ export function makeLayout1(seed = 1337) {
     W.saum(waende, 0.75, halm(['Grass_Common_Short', 'Grass_Wide_Short', 'Grass_Common_Tall'], 0.45, 0.8), { ab: 0.3, breit: 0.45 }); W.saum(waende, 0.22, bluete, { ab: 0.38, breit: 0.4 });
     W.saum(saum, 0.26, halm(GR, 0.42, 0.8), { ab: 0, breit: 1.1, was: 0 }); W.saum(saum, 0.035, bluete, { ab: 0.1, breit: 1.2, was: 0 });
     W.saum(fest.filter(c => c.t === 1 && /wall|fence/.test(c.tag)), 0.3, halm(GR, 0.45, 0.8), { ab: 0.05, breit: 0.35 }); }
+  // ---- Lagerplatz des Orks: Werkecke, Vorräte, Übungspuppe und ein Sonnendach am Mauerring, Baumstümpfe um das Feuer, Laternen am Eingang.
+  // Die Mitte bleibt frei für den Kampf; ohne r() und q(), damit keine Karte anders ausfällt
+  { const c = L.camp, da = L.statics.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < c.r - 1.2), eng = (x, z, d) => da.some(o => Math.hypot(o.x - x, o.z - z) < d), rund = (a, R) => [c.x + Math.cos(a) * R, c.z + Math.sin(a) * R], blick = (x, z) => Math.atan2(c.x - x, c.z - z);
+    const stelle = (ab, R, breit, teile) => { for (const d of [0, 0.14, -0.14, 0.28, -0.28, 0.42, -0.42, 0.56, -0.56]) { const a = open + ab + d, [x, z] = rund(a, R); if (Math.abs(ab + d) < 0.55 || eng(x, z, breit)) continue; const rot = blick(x, z), cs = Math.cos(rot), sn = Math.sin(rot); for (const [n, lx, lz, dr, k, col] of teile) { const e = S(n, x + lx * cs + lz * sn, z - lx * sn + lz * cs, rot + dr, k, 0, col); if (e) da.push(e); } return; } };
+    stelle(Math.PI * 0.94, 10.3, 2.6, [['StallEmpty', 0, 0, 0, 1.15, 1.0], ['Barrel', -2.1, 0.1, 0.4, 1.1, 0.45], ['CrateWooden', 2.1, -0.2, 0.5, 1.05, 0.5]]);
+    stelle(1.35, 10.6, 2.2, [['AnvilLog', 0, 0.5, 0.6, 1.1, 0.5], ['Whetstone', -1.5, 0, 0.2, 1.1, 0.45], ['BucketMetal', 0.9, 0.2, 0, 1.2, 0]]);
+    stelle(-1.3, 10.4, 2.1, [['Dummy', 0, 0.4, 0, 1.15, 0.35], ['WeaponStand', 1.9, -0.3, 0, 1.15, 0.7]]);
+    stelle(-2.35, 10.8, 1.9, [['BarrelHolder', 0, 0, 0, 1.15, 0.6], ['FarmCrateApple', 1.6, 0.1, 0.4, 1.3, 0.4]]);
+    for (const w of [1.9, 2.9, 3.9]) { const x = L.fire.x + Math.cos(w) * 2.5, z = L.fire.z + Math.sin(w) * 2.5; if (!eng(x, z, 1.1)) S('RW_Stump', x, z, w * 3, 0.62, -0.03, 0.36); }
+    for (const sd of [-1, 1]) { const [x, z] = rund(open + sd * 0.27, c.r + 1.2); if (L.pathDist(x, z) > 1.7 && !L.lanterns.some(l => Math.hypot(l.x - x, l.z - z) < 5)) { L.lanterns.push({ x, z, rot: Math.PI / 2 - open + sd * Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); } } }
   // ---- Aufräumen: kein Gras, keine Blumen und Büsche mitten in Kisten, Wagen, Bänken, Säulen oder durch Bodenplatten
   { const F = new Footprints({ ...FOOT1, ...FLOORS1 }, 4); for (const o of L.statics) if (!o.on) F.add(F.of(o.n, o.x, o.z, o.rot, o.s), o.n);
     const solid = (q) => q.tag !== 'RW_Stump';

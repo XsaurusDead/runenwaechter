@@ -21,6 +21,7 @@ const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 const up = new THREE.Vector3(0, 1, 0);
 // Flach auf dem Gelände: kippt den Baustein in die Hangneigung und setzt ihn auf den tiefsten Punkt seiner Grundfläche,
 // damit Wegsteine, Bodenplatten und Kiesel am Hang nicht in der Luft schweben (rad = halbe Breite der Grundfläche)
+const WIRFT = /^(Barrel|Crate|FarmCrate|Stall|PropWagon|Cart|Bench|Cauldron|CageSmall|AnvilLog|Bucket|Whetstone|Dummy|Skull|Pot|ChainCoil|BearTrap|Stool|WeaponStand|Candles|Kuerbis|Column|Statue|RW_(Stump|Well|Menhir|Sign))/;   // steht auf der Wiese und bekommt einen Kontaktschatten
 const FLAT = /^(Floor|RockPath|Pebble|Bricks|Brick$|ChainCoil|Rope|BearTrap|Pot\dBroken|AxeBronze)/;
 function onSlope(H, x, z, rot = 0, s = 1, rad = 0.6, sink = 0.02) {
   const e = Math.max(0.3, rad), hx0 = H(x - e, z), hx1 = H(x + e, z), hz0 = H(x, z - e), hz1 = H(x, z + e);
@@ -142,6 +143,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Trampelpfade von den Türen zum Weg, Anschluss des Hauptwegs an den Torvorplatz
   const pfad = (P, w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](px(x), px(z))); g.stroke(); };
   for (const q of L.pfade || []) if (q.w > 2) { pfad(q.p, 4.6, 'rgba(120,135,70,0.5)'); pfad(q.p, 3.2, '#a08a5c'); pfad(q.p, 2.4, '#b39a68'); } else { pfad(q.p, q.w + 0.9, 'rgba(120,128,72,0.4)'); pfad(q.p, q.w, 'rgba(150,130,86,0.62)'); pfad(q.p, q.w * 0.55, 'rgba(176,152,104,0.6)'); }
+  { const c = L.camp, f = L.fire, o = L.campOffen; dirt(c.x, c.z, c.r, 'rgba(134,110,74,0.62)'); if (o != null) pfad([[c.x + Math.cos(o) * (c.r + 1.5), c.z + Math.sin(o) * (c.r + 1.5)], [f.x, f.z]], 3.4, 'rgba(158,134,92,0.42)'); dirt(f.x, f.z, 2.6, 'rgba(58,48,40,0.75)'); }   // festgetretene Erde im Lager, Asche um das Feuer
   for (let i = 0; i < 9000; i++) { const x = (r() - 0.5) * 230, z = (r() - 0.5) * 230; if (L.pathDist(x, z) > 1.5) continue; g.fillStyle = r() < 0.5 ? 'rgba(140,118,80,0.5)' : 'rgba(190,170,125,0.5)'; g.beginPath(); g.arc(px(x), px(z), 1 + r() * 2.5, 0, 6.3); g.fill(); }
   // Gemalte Schatten (fallen von der Sonne weg)
   const sx = -L.sun.x / L.sun.y, sz = -L.sun.z / L.sun.y;
@@ -163,6 +165,8 @@ export function buildWorld1(source, scene, Q = 1) {
   // Wege: Wagenrillen, Stiefel und Hufe im festgetretenen Boden (eigener Zufall)
   { const S = new Spuren({ hoehe: gridHeights(H, SIZE, 150), seed: L.seed ^ 0x6ae5, ton: 0xb09a80, kraft: 0.7, rand: 0.3, weit: 20, frei: (x, z) => Math.hypot(x, z) < 116 && !L.col.resolve({ x, z }, 0.2) && Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 2 && neigung(H, x, z) < 0.6 });
     for (const p of L.paths) { S.wagen(p); S.wanderer(p, 0.45); S.wanderer(p, 0.3, 'hirsch'); }
+    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.on || o.y != null || Math.abs(o.dy || 0) > 0.3 || imHaus(L, o.x, o.z, 0.1)) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), mx = (B.min.x + B.max.x) / 2 * k, mz = (B.min.z + B.max.z) / 2 * k, hx = (B.max.x - B.min.x) / 2 * k * 0.86, hz = (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < 3.6) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, Math.min(1, 0.3 + 0.7 * B.max.y * k), 0.25 + 0.1 * Math.min(3, hx + hz)); }
+    for (const l of L.lanterns) S.schatten(l.x, l.z, l.rot, 0.2, 0.2, 0.9, 0.3);
     S.build(group); }
   const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
   { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }

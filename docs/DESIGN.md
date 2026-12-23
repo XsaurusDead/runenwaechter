@@ -1175,6 +1175,8 @@ Dasselbe Netz trägt die **Kontaktschatten**: Unter Kisten, Loren, Türstöcken,
 was am Boden steht, liegt ein weicher dunkler Fleck in der Größe der Standfläche (`Spuren.schatten`, die Liste der Modelle heißt je
 Welt `WIRFT`). So steht alles sichtbar auf dem Boden, auch wo kein Schattenwurf hinreicht: in Mine, Schloss, Frosttal, Burghof und Wüste.
 
+**Grasland:** Kisten, Fässer, Bänke, Karren, Laternenpfosten und Statuen auf der Wiese werfen dieselben Kontaktschatten (`WIRFT` in `world1.js`, Teil des Spuren-Netzes, kein eigener Zeichenaufruf). Das Lager des Orks hat festgetretene Erde, Asche um das Feuer, eine Werkecke, ein Sonnendach und Laternen am Eingang (Ende von `layout1.js`, ohne Kartenzufall); die Kampffläche in der Mitte bleibt frei.
+
 ### Lichthöfe (`lichthof.js`)
 
 Echte Punktlichter beleuchten nur die nächste Umgebung des Spielers. Damit eine Laterne auch aus der Ferne ihren Platz im Schnee oder Sand
