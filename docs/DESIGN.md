@@ -1304,3 +1304,7 @@ kommt an den Anfang der Ebene. Auf „Spiel“ klingt die Pausenmusik, auf den a
 **Wegmale (`wegmale.js`).** Die Aufgaben vor dem Bosstor stehen groß auf der Weltenkarte: die drei Frostsiegel als blaue Lichtsäulen, die drei Sonnensteine als
 orange Säulen über ihren Pyramiden. Der Ring am Fuß zeigt den Ladestand, ein Haken heißt erledigt. Solange eines offen ist, zeigen Kartenring und Schild
 dorthin („Frostsiegel 84 m · 1/3“), danach wieder zum Ziel. Alles zusammen ist ein Zeichenaufruf.
+
+**Abklingzeiten im Buch (`kodex.js`).** Lädt ein Zauber nach, wird seine Rune dunkel, der Ring füllt sich und die restlichen Sekunden stehen groß darüber (Kapitel 1
+und 3). Unter dem Namen steht neben den Kosten die volle Abklingzeit, mit allen gekauften Verbesserungen. Die Zahlen sind Instanzen aus einem Zahlenbild, es wird
+kein Bild hochgeladen, wenn sie sich ändern.
