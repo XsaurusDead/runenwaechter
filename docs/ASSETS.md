@@ -412,6 +412,12 @@ Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgeste
 - `v2/assets/mages/` bleibt als Ersatz: Spielstände speichern diese Pfade, und fehlt eine neue Datei, erscheint das alte Modell.
 - **Nicht mit gltf-transform bearbeiten**: Blick und Skins suchen Knochen und Stoffe über ihre Namen.
 
+## Prunk-Skins
+
+`v2/assets/magier/prunk/` (50 Figuren in je zwei Fassungen, dazu `Teile.webp`, `Kreise.webp`, `Karten.webp`; 102 MB): vom Projektinhaber
+bereitgestellt; die Rechte liegen beim Projektinhaber. PC 61.000–65.000 Dreiecke, Quest 15.000–19.000. Geladen wird nur der Skin, der zu sehen ist.
+Die Farbbilder `v2/assets/magier/<Figur>_<Skin>.webp` der 50 abgelösten Skins sind nur noch Ersatz, falls ein Modell fehlt.
+
 ## Zauberwerk (alle 50 Zauber der Spieler)
 
 Neue Modelle, Effekte und Bewegungen für alle Zauber, vom Projektinhaber bereitgestellt. Werte, Reichweiten und Netzwerk sind unverändert.

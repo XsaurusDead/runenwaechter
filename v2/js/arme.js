@@ -19,8 +19,8 @@ function umriss(model) {
   const netze = []; model.traverse(o => { if (o.isSkinnedMesh) netze.push(o); }); const schluessel = netze[0]?.geometry; if (!schluessel) return null; if (UMRISS.has(schluessel)) return UMRISS.get(schluessel);
   const b = new Float32Array(N), v = new Float32Array(N), h = new Float32Array(N), viele = Array.from({ length: N }, () => [[], [], []]);
   for (const o of netze) {
-    const g = o.geometry, P = g.attributes.position, I = g.attributes.skinIndex, G = g.attributes.skinWeight, namen = o.skeleton.bones.map(k => k.name), zaehlt = namen.map(n => /^(Body|Rock|Schurz|Head|Hut1|Kiefer|Bart|Ohr|Brust|Kragen)/.test(n)), B = o.bindMatrix, S = Math.max(1, Math.floor(P.count / 6000));
-    for (let i = 0; i < P.count; i += S) { let k = 0, w = -1; for (let j = 0; j < 4; j++) { const q = G.getComponent(i, j); if (q > w) { w = q; k = I.getComponent(i, j); } } if (!zaehlt[k]) continue; H1.fromBufferAttribute(P, i).applyMatrix4(B); const s = Math.floor((H1.y - Y0) / (Y1 - Y0) * N); if (s < 0 || s >= N) continue; viele[s][0].push(Math.abs(H1.x)); viele[s][1].push(H1.z); viele[s][2].push(-H1.z); }
+    const g = o.geometry, P = g.attributes.position, I = g.attributes.skinIndex, G = g.attributes.skinWeight, namen = o.skeleton.bones.map(k => k.name), zaehlt = namen.map(n => /^(Body|Rock|Schurz|Head|Hut1|Kiefer|Bart|Ohr|Brust|Kragen)/.test(n)), B = o.bindMatrix, R = o.skeleton.bones.map((k, n) => { const M = new THREE.Matrix4(), T = new THREE.Matrix4(); for (let q = k; q && q !== model; q = q.parent) M.premultiply(T.compose(q.position, q.quaternion, q.scale)); return M.multiply(o.skeleton.boneInverses[n]); }), S = Math.max(1, Math.floor(P.count / 6000));
+    for (let i = 0; i < P.count; i += S) { let k = 0, w = -1; for (let j = 0; j < 4; j++) { const q = G.getComponent(i, j); if (q > w) { w = q; k = I.getComponent(i, j); } } if (!zaehlt[k]) continue; H1.fromBufferAttribute(P, i).applyMatrix4(B).applyMatrix4(R[k]); const s = Math.floor((H1.y - Y0) / (Y1 - Y0) * N); if (s < 0 || s >= N) continue; viele[s][0].push(Math.abs(H1.x)); viele[s][1].push(H1.z); viele[s][2].push(-H1.z); }
   }
   const rand = (L) => { if (L.length < 6) return 0; L.sort((p, q) => p - q); return Math.max(0, L[Math.floor(L.length * 0.96)]); };   // einzelne Spitzen zählen nicht
   viele.forEach((L, i) => { b[i] = rand(L[0]); v[i] = rand(L[1]); h[i] = rand(L[2]); });
@@ -28,11 +28,12 @@ function umriss(model) {
 }
 
 export class Arme {
-  constructor(model) {
+  // spitze: Stabspitze gegenüber dem Knochen Staff (für Modelle ohne Knochen Stern)
+  constructor(model, spitze = null) {
     const K = this.K = {}; model.traverse(o => { if (o.isBone) K[o.name] = o; }); this.model = model; this.umriss = null;
     // nur Skelette, deren Arme in der Ruhe unverdreht sind (die bisherigen Ersatzmodelle behalten ihre fertigen Bewegungen)
     this.gut = !!(K.Body && K.Head) && ['Arm-1', 'Elbow-1', 'Arm1', 'Elbow1'].every(n => K[n] && Math.abs(K[n].quaternion.w) > 0.9999); if (!this.gut) return; this.umriss = umriss(model);
-    const griff = K.Staff ? K.Staff.position.clone() : K['Elbow-1'].position.clone(), stab = K.Stern ? K.Stern.position.clone().applyQuaternion(K.Staff.quaternion).normalize() : V(0, 1, 0);
+    const griff = K.Staff ? K.Staff.position.clone() : K['Elbow-1'].position.clone(), stab = K.Stern ? K.Stern.position.clone().applyQuaternion(K.Staff.quaternion).normalize() : spitze ? spitze.clone().normalize() : V(0, 1, 0);
     // je Seite: Länge und Ruherichtung der Knochen, Achse des Ellbogens und die Richtung, die in der Ruhe „oben“ an der Hand ist (Stab oder Leuchtkugel)
     this.arm = [-1, 1].map(s => {
       const A = K['Arm' + s], E = K['Elbow' + s], hand = s < 0 ? griff : V(-griff.x, griff.y, griff.z), va = E.position.clone(), ve = hand.clone(), n = V().crossVectors(va, ve).normalize(), auf = s < 0 ? stab : (K.Spell ? K.Spell.position.clone().sub(hand).normalize() : V(0, 1, 0));

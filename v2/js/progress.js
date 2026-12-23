@@ -2,6 +2,7 @@
 // Alles außer den drei Start-Magiern und ihren Basiszaubern ist am Anfang gesperrt:
 // Zauber kauft man im Laden mit Münzen, alles andere schalten Erfolge frei.
 import { SPELLS, UPGRADES, CHARACTERS } from './spells.js';
+import { PRUNK } from './prunkdaten.js';
 
 // ================================================================ Schwierigkeit und Ebenen
 // loot = Faktor auf die Chancen für seltene, epische und legendäre Zauber
@@ -88,8 +89,10 @@ const SKIN_ROWS = [
   ['vesper', 'Obsidian', 6, '#383043', '#ff4b14'],
 ];
 export const SKIN_PRICE = [0, 0, 300, 500, 800, 1200, 2000]; // nach Platz
+// Stufe je Platz: Name und Farbe im Skin-Laden
+export const SKIN_STUFE = [null, { name: 'Grundlook', farbe: '#b8c4d4' }, { name: 'Selten', farbe: '#4a9aff' }, { name: 'Episch', farbe: '#b868ff' }, { name: 'Mythisch', farbe: '#ff4f86' }, { name: 'Legendär', farbe: '#ffb82e' }, { name: 'Göttlich', farbe: '#7dfff0' }];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-export const SKINS = SKIN_ROWS.map(([char, name, slot, color, accent]) => ({ id: char + ':' + name, char, name, slot, color, accent, price: SKIN_PRICE[slot], file: `assets/mages/${cap(char)}/${cap(char)}_${name}.glb` }));
+export const SKINS = SKIN_ROWS.map(([char, name, slot, color, accent]) => ({ id: char + ':' + name, char, name, slot, color, accent, price: SKIN_PRICE[slot], file: `assets/mages/${cap(char)}/${cap(char)}_${name}.glb`, prunk: PRUNK[`${cap(char)}_${name}`] ? `${cap(char)}_${name}` : null, titel: PRUNK[`${cap(char)}_${name}`]?.titel || name, text: PRUNK[`${cap(char)}_${name}`]?.text || '' }));
 
 const I = (id, name, need, x = {}) => ({ id, name, need, ...x });
 export const WANDS = [

@@ -28,6 +28,7 @@ import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure, magierLeicht } from './mages.js';
 import { Verlauf } from './arme.js';
+import { Prunk, ladePrunk, prunkMuster } from './prunk.js';
 import { ladeHaendler } from './haendler.js';
 import { Anhaenger, stabLeicht } from './staebe.js';
 import { Fundstueck, beuteLeicht, ladeBeute } from './beute.js';
@@ -654,6 +655,16 @@ setInterval(() => {
 
 // Figuren der Mitspieler
 const avatars = new Map(), AUGE = V();
+// Bodenhöhe unter (x, z), gesehen von Augenhöhe y aus
+const bodenBei = (x, z, y) => G.layout.floorNear ? G.layout.floorNear(x, z, y) : G.layout.groundAt ? G.layout.groundAt(x, z, y - 1.4) : G.layout.heightAt(x, z);
+// Eigener Prunk-Skin in der Ich-Sicht: Bodenkreis, Laufspur und ein paar Teilchen auf Kniehöhe (abschaltbar: Einstellungen, Effekte)
+let pracht = null; const PO = V(), prachtBoden = (x, z) => bodenBei(x, z, PO.y + 1.6);
+function updatePracht(dt) {
+  const key = SET.aura && G.layout && (G.state === 'hub' || G.state === 'play' || G.state === 'end') ? currentCostume(G.char.id).prunk : null;
+  if (pracht && pracht.key !== key) { pracht.dispose(); pracht = null; } if (!key) return;
+  if (!pracht) { pracht = new Prunk(key, { selbst: true, mass: 1.0 }); scene.add(pracht.root); pracht.auftritt(); }
+  const h = rig.headPos(); PO.set(h.x, rig.baseY, h.z); pracht.root.position.copy(PO); pracht.root.updateMatrixWorld(true); pracht.update(dt, { boden: prachtBoden, amBoden: rig.jumpY < 0.05, lebt: LP.alive || G.state !== 'play' });
+}
 function updateAvatars(dt) {
   const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
   const seen = new Set(), ph = myPhase();
@@ -662,7 +673,7 @@ function updateAvatars(dt) {
     let a = avatars.get(slot);
     if (!a) {
       a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), verlauf: new Verlauf(18, [3]), roh: null, x: p[1], z: p[3], yaw: p[4], dreh: 0, v: 0, casts, label: null, name: '' };
-      a.fig.root.rotation.order = 'YXZ'; a.orb.scale.setScalar(0.001); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
+      a.fig.root.rotation.order = 'YXZ'; a.augen = p[2]; a.fig.boden = (bx, bz) => bodenBei(bx, bz, a.augen); a.orb.scale.setScalar(0.001); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
     }
     const look = MP.roster[slot];
     if (look?.file) a.fig.set(look.file);
@@ -679,14 +690,14 @@ function updateAvatars(dt) {
     const kurz = (w) => Math.atan2(Math.sin(w), Math.cos(w)); let seit = 0, zurueck = false; if (a.lauf) { seit = kurz(Math.atan2(a.vx, a.vz) - yaw); zurueck = Math.abs(seit) > 1.75; if (zurueck) seit = kurz(seit + Math.PI); seit = THREE.MathUtils.clamp(seit * 0.5, -0.6, 0.6); }
     const dw = kurz(yaw + seit - a.yaw); if (sprung) { a.yaw = yaw; a.dreh = 0; } if (Math.abs(dw) > 0.75 || a.lauf) a.turning = true; else if (Math.abs(dw) < 0.06) a.turning = false;
     a.dreh += ((a.turning ? dw * 6.5 : 0) - a.dreh) * Math.min(1, dt * 10); if (!sprung) a.yaw += a.dreh * dt;
-    a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
-    if (casts !== a.casts) { a.casts = casts; if (!vr) a.fig.wirf(); a.blitz = 1; } a.blitz = Math.max(0, (a.blitz || 0) - dt * 2.5);
+    a.augen = y; a.fig.root.position.set(a.x, bodenBei(a.x, a.z, y), a.z); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
+    if (casts !== a.casts) { a.casts = casts; if (!vr) a.fig.wirf(); else a.fig.prunk?.stoss(a.fig.spitze()); a.blitz = 1; } a.blitz = Math.max(0, (a.blitz || 0) - dt * 2.5);
     a.fig.tempo = THREE.MathUtils.clamp(a.v / 2.7, 0.55, 1.9) * (zurueck ? -1 : 1); a.fig.update(dt, a.lauf); a.fig.air(alive ? jy || 0 : 0, dt);
     // Kopf und Arme zeigen die echte Haltung des Mitspielers: Hände gegenüber den Augen, in den Raum der Figur gedreht
     const buch = !!vr && !!alive && !!(bits & 1), malt = bits & 16 ? 1 : 0, s = Math.sin(a.yaw), c = Math.cos(a.yaw), raum = (o, px, py, pz) => o.set(px * c - pz * s, py, px * s + pz * c);
     if (alive) a.fig.limbs(dt, { yawRel: THREE.MathUtils.clamp(kurz(yaw - a.yaw), -1.3, 1.3), pitch, r: bits & 4 ? raum(a.hr ||= V(), rx - x, ry - y, rz - z) : null, l: bits & 8 ? raum(a.hl ||= V(), lx - x, ly - y, lz - z) : null, ziel: raum(a.hz ||= V(), zx, zy, zz), daumen: raum(a.hd ||= V(), dx, dy, dz), zeichnet: malt, haelt: buch });
     // Schein an der Stabspitze: glimmt beim Zeichnen auf und blitzt beim Zaubern
-    a.glut = (a.glut || 0) + (malt - (a.glut || 0)) * Math.min(1, dt * 8); const gl = a.glut * 0.34 + a.blitz * 0.5; a.orb.visible = show && !!alive && gl > 0.02 && !!a.fig.arme?.ort('Stern', a.orb.position); a.orb.scale.setScalar(Math.max(0.001, gl));
+    a.glut = (a.glut || 0) + (malt - (a.glut || 0)) * Math.min(1, dt * 8); const gl = a.glut * 0.34 + a.blitz * 0.5; const spitze = alive && gl > 0.02 && a.fig.model ? a.fig.spitze() : null; a.orb.visible = !!spitze; if (spitze) a.orb.position.copy(spitze); a.orb.scale.setScalar(Math.max(0.001, gl));
     if (vr && alive && a.fig.arme?.gut) a.l = a.fig.arme.griff(1, a.l || V()); else a.l = vr ? (a.l || V()).set(lx, ly, lz) : null;
     mateBook(a, dt, buch, { hp: php ?? 100, maxHp: pmhp || 100, mana: pmana ?? 100, maxMana: pmmana || 100, stamina: pstam ?? 100 }, pspells, a.yaw);
     mateMap(a, dt, G.state === 'play' && (bits & 2), slot, y, yaw, list);
@@ -717,7 +728,7 @@ function mateMap(a, dt, open, slot, y, yaw, list) {
 const mapSelf = (a, y, yaw) => ({ x: a.x, y, z: a.z, yaw, fx: Math.sin(yaw), fz: Math.cos(yaw) });
 
 function mpUpdate(dt) {
-  updateAvatars(dt);
+  updateAvatars(dt); updatePracht(dt);
   if (!online()) return;
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
@@ -905,7 +916,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
   wasserVorbereiten(renderer);
-  await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: G.view.samples(), ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
+  await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: [...G.view.samples(), prunkMuster()], ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
@@ -922,6 +933,7 @@ async function beginLevel(lvl, diff, carry, seed) {
 
 function endRun(ev, silent = false) {
   G.state = 'end'; casting.cancel(); if (settings.open) settings.close(); if (!silent) setMusic('ende', { restart: true });
+  if (ev.win) for (const a of avatars.values()) a.fig.zeige('Jubel');   // Sieg: die Mitspieler jubeln
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
   recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, epicSlots: G.slots.filter(s => s && s.rarity >= 2).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run
@@ -1038,7 +1050,7 @@ $('erase').addEventListener('click', () => {
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
 applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
-setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false, ready: Promise.all([rig.stab?.bereit, rig.charm?.bereit, hub.auslage?.()]), more: herzblatt.buch ? [herzblatt.buch.root] : [] });
+setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false, ready: Promise.all([rig.stab?.bereit, rig.charm?.bereit, hub.auslage?.(), ladePrunk(lightKits())]), more: [prunkMuster(), ...(herzblatt.buch ? [herzblatt.buch.root] : [])] });
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 // Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)
 { const waehle = hub.setLevel; let uhr = 0; hub.setLevel = (i) => { waehle.call(hub, i); clearTimeout(uhr); if (LEVELS[i]?.built) uhr = setTimeout(() => vorholen(LEVELS[i].id, lightKits()), 900); }; }
@@ -1046,4 +1058,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { applyEquip, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

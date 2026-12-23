@@ -1,7 +1,8 @@
 // Magier-Figuren aus den fertigen Modellen (assets/mages): Abbild im Spiegel, Puppe im Skin-Laden, Mitspieler.
 // Runenmagier (assets/magier): je Figur ein Modell mit den Bewegungen Idle, Move, Attack, Winken, Jubel, Reden, Nicken und Fallen, dazu je Skin
 // ein Farbbild. Der Skin schaltet außerdem seinen Schmuck ein (Netze Schmuck2…Schmuck6) und färbt die Leuchtteile. Fehlt etwas, kommen die bisherigen
-// Modelle (assets/mages, nur Idle, Move, Attack). Geladen wird nur der gerade gebrauchte Skin; lange nicht gebrauchte Farbbilder werden freigegeben.
+// Modelle (assets/mages, nur Idle, Move, Attack). Die kaufbaren Skins (Platz 2 bis 6) sind eigene Prunk-Modelle (assets/magier/prunk) mit eigenen
+// Bewegungen, Auftritt, Pose und Effekten (prunk.js); fehlt eines, kommt der Runenmagier mit dem Schmuck dieses Platzes. Geladen wird nur der gerade gebrauchte Skin; lange nicht gebrauchte Farbbilder werden freigegeben.
 import * as THREE from 'three';
 import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -9,9 +10,11 @@ import { flacheFigur } from './assets.js';
 import { SKINS } from './progress.js';
 import { Blick } from './blick.js';
 import { Arme } from './arme.js';
+import { kuerzeBeine, stimmeAb } from './saum.js';
+import { Prunk, prunkVon, prunkDatei, prunkStoff, ladePrunk } from './prunk.js';
 
 const loader = lader, cache = new Map(), formen = new Map(), bilder = new THREE.TextureLoader(); let leicht = false;
-export const magierLeicht = (l) => { leicht = l; };
+export const magierLeicht = (l) => { leicht = l; ladePrunk(l); };
 // Leuchtfarbe je Skin
 const GLUT = { Saphir: 0x4ae0ff, Granat: 0xffd23a, Jade: 0x5effb8, Amethyst: 0xf08cff, Bernstein: 0x5cf0e4, Perlmutt: 0xfc60ea, Smaragd: 0x4cfcfc, Glut: 0xffc41c, Onyx: 0xbc78ff, Obsidian: 0xff5a1c, Eisblau: 0x6af4ff, Elfenbein: 0x3cfce8, Pflaume: 0xf880ff, Sakura: 0xff70c4, Grund: 0xffd070 };
 const form = (name) => { if (!formen.has(name)) formen.set(name, loader.loadAsync(`assets/magier/${name}${leicht ? '_mobil' : ''}.glb`).catch(e => { formen.delete(name); throw e; })); return formen.get(name); };
@@ -26,9 +29,21 @@ export async function ladeMagier(name, skin, slot = 1) {
     const s = o.material; m ||= new THREE.MeshLambertMaterial({ map, normalMap: s.normalMap || null, emissiveMap: s.emissiveMap || null, emissive: s.emissiveMap ? GLUT[skin] ?? 0xffffff : 0, name: 'Runes' }); m.onBeforeCompile = aufhellen; m.customProgramCacheKey = () => 'magier';
     o.material = m; o.frustumCulled = false;
   });
-  for (const o of weg) o.removeFromParent();
-  return { scene, clips: Object.fromEntries(g.animations.map(c => [c.name, c])), farbe: map, stoff: m, n: 0, neu: true };
+  for (const o of weg) o.removeFromParent(); kuerzeBeine(scene, name);
+  return { scene, clips: bewegungen(g), farbe: map, stoff: m, n: 0, neu: true };
 }
+// Prunk-Skin: ein eigenes Modell je Skin, Bilder und Bewegungen stecken darin
+export async function ladePrunkskin(name, skin) {
+  const key = prunkVon(name, skin); if (!key) throw new Error('kein Prunk-Skin'); const g = await loader.loadAsync(prunkDatei(key, leicht)); let haut = null;
+  g.scene.traverse(o => { if (!o.isMesh) return; haut = o; o.frustumCulled = false; for (const t of ['map', 'normalMap', 'emissiveMap']) if (o.material[t]) o.material[t].anisotropy = leicht ? 2 : 4; });
+  const weg = () => { for (const t of ['map', 'normalMap', 'emissiveMap']) { haut.material[t]?.dispose(); haut.material[t]?.source?.data?.close?.(); } haut.geometry.dispose(); haut.material.dispose(); };
+  // Stabspitze: höchster Punkt, der am Knochen Staff hängt, gemessen von diesem Knochen aus (in Ruhelage sind alle Knochen ungedreht)
+  const si = haut.skeleton.bones.findIndex(b => b.name === 'Staff'), J = haut.geometry.attributes.skinIndex, G = haut.geometry.attributes.skinWeight, P = haut.geometry.attributes.position, spitze = new THREE.Vector3(0, -9, 0);
+  if (si >= 0) { for (let i = 0; i < P.count; i++) if (J.getX(i) === si && G.getX(i) > 0.9 && P.getY(i) > spitze.y) spitze.fromBufferAttribute(P, i); spitze.applyMatrix4(haut.skeleton.boneInverses[si]); spitze.y -= 0.10; }
+  kuerzeBeine(g.scene, key); return { scene: g.scene, clips: bewegungen(g), prunk: key, spitze, weg, n: 0, neu: true };
+}
+// Beim Laufen kein Lidschlag aus der Bewegung: Sie dauert nur eine knappe Sekunde, die Figur würde ununterbrochen blinzeln. Das übernimmt blick.js
+const bewegungen = (g) => (stimmeAb(g.animations), Object.fromEntries(g.animations.map(c => { if (c.name === 'Move') c.tracks = c.tracks.filter(t => !t.name.startsWith('Lid')); return [c.name, c]; })));
 // Körper und Schmuck hängen an denselben Knochen: eine Knochentabelle genügt
 export const eineHaut = (m) => { let s = null; m.traverse(o => { if (!o.isSkinnedMesh) return; if (s) { if (o.skeleton !== s) o.bind(s, o.bindMatrix); } else s = o.skeleton; }); };
 const alt = (file) => loader.loadAsync(file).then(g => {
@@ -39,7 +54,7 @@ const alt = (file) => loader.loadAsync(file).then(g => {
 export function loadMage(file) {
   if (!cache.has(file)) {
     const [, name, skin] = file.match(/assets\/mages\/\w+\/(\w+?)_(\w+)\.glb$/) || [];
-    const p = (name ? ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot).catch(e => { console.warn('Runenmagier fehlt, bisheriges Modell:', file, e); return alt(file); }) : alt(file)).then(q => { q.file = file; return q; }, e => { cache.delete(file); throw e; });
+    const p = (name ? (prunkVon(name, skin) ? ladePrunkskin(name, skin).catch(e => { console.warn('Prunk-Skin fehlt, Runenmagier mit Schmuck:', file, e); return ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot); }) : ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot)).catch(e => { console.warn('Runenmagier fehlt, bisheriges Modell:', file, e); return alt(file); }) : alt(file)).then(q => { q.file = file; return q; }, e => { cache.delete(file); throw e; });
     cache.set(file, p);
   }
   return cache.get(file);
@@ -47,12 +62,13 @@ export function loadMage(file) {
 // Farbbilder, die niemand mehr trägt: die letzten vier bleiben für schnelles Zurückblättern
 let frei = [];
 const nimm = (q) => { q.n++; frei = frei.filter(f => f !== q); }, gib = (q) => { if (q?.neu && --q.n <= 0) raeume(q); };
-const raeume = (q) => { q.n = 0; frei = frei.filter(f => f !== q); frei.push(q); while (frei.length > 4) { const f = frei.shift(); cache.delete(f.file); f.farbe.dispose(); f.stoff.dispose(); } };
+const raeume = (q) => { q.n = 0; frei = frei.filter(f => f !== q); frei.push(q); while (frei.length > 4) { const f = frei.shift(); cache.delete(f.file); if (f.weg) f.weg(); else { f.farbe.dispose(); f.stoff.dispose(); } } };
 
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E1 = new THREE.Euler(), P1 = new THREE.Vector3();
+// boden(x, z): Bodenhöhe für Kreis und Spur der Prunk-Skins · sockel: Halbmesser des Bodenkreises (kleiner, wenn die Figur auf einem Sockel steht)
 // Eine Figur, die ihren Skin wechseln kann. Bis das Modell geladen ist, bleibt die Gruppe leer (oder zeigt den alten Skin).
 export class MageFigure {
-  constructor(scale = 0.88) { this.root = new THREE.Group(); this.scale = scale; this.file = null; this.model = null; this.mixer = null; this.actions = {}; this.cur = null; this.attackT = 0; this.tempo = 1; this.arme = null; }
+  constructor(scale = 0.88) { this.root = new THREE.Group(); this.scale = scale; this.file = null; this.model = null; this.mixer = null; this.actions = {}; this.cur = null; this.attackT = 0; this.tempo = 1; this.arme = null; this.prunk = null; this.boden = null; this.sockel = 1.12; }
   set(file) {
     if (file === this.file) return; this.file = file;
     loadMage(file).then(src => {
@@ -60,9 +76,11 @@ export class MageFigure {
       const t = this.cur ? this.cur.time : 0;
       if (this.model) { this.free(); this.root.remove(this.model); } this.quelle = src; if (src.neu) nimm(src);
       this.model = SkeletonUtils.clone(src.scene); eineHaut(this.model); this.model.scale.setScalar(this.scale); this.root.add(this.model);
+      this.stoff = null; if (src.prunk) { this.model.traverse(o => { if (o.isMesh) o.material = this.stoff = prunkStoff(o.material, src.prunk); }); this.prunk = new Prunk(src.prunk, { mass: this.sockel }); this.prunk.root.scale.setScalar(this.scale / 0.9); this.root.add(this.prunk.root); }
       this.mixer = new THREE.AnimationMixer(this.model); this.actions = {}; for (const [n, c] of Object.entries(src.clips)) this.actions[n] = this.mixer.clipAction(c);
-      this.blick = src.neu ? new Blick(this.model, { kopf: this.kopf ?? 0 }) : null; this.arme = new Arme(this.model); this.liegt = false; this.geste = null; this.attackT = 0;
+      this.blick = src.neu ? new Blick(this.model, { kopf: this.kopf ?? 0 }) : null; this.arme = new Arme(this.model, src.spitze); this.liegt = false; this.geste = null; this.attackT = 0;
       this.cur = null; this.play('Idle'); if (this.cur) this.cur.time = t % this.cur.getClip().duration;
+      if (this.prunk) { this.prunk.auftritt(); this.zeige('Auftritt'); }
     }).catch(() => { /* Datei fehlt: Figur bleibt, wie sie ist */ });
   }
   play(name, once = false) {
@@ -71,9 +89,12 @@ export class MageFigure {
     if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, 0.24, false);
     a.play(); this.cur = a;
   }
-  attack() { this.geste = null; this.attackT = Math.max(0.3, (this.actions.Attack?.getClip().duration ?? 0.85) - 0.24); this.play('Attack', true); }
+  attack() { this.geste = null; this.attackT = Math.max(0.3, (this.actions.Attack?.getClip().duration ?? 0.85) - 0.24); this.play('Attack', true); if (this.model) this.prunk?.stoss(this.spitze()); }
   // Zauber nur mit Armen und Oberkörper werfen (Mitspieler): die Beine laufen weiter
-  wirf() { if (this.liegt) return; if (this.arme?.gut && this.actions.Attack) this.arme.wirf(this.actions.Attack.getClip()); else this.attack(); }
+  wirf() { if (this.liegt) return; if (this.arme?.gut && this.actions.Attack) { this.arme.wirf(this.actions.Attack.getClip()); this.prunk?.stoss(this.spitze()); } else this.attack(); }
+  // Spitze des Stabs in Weltmaßen
+  spitze() { const B = this.knochen(), o = this.quelle?.spitze ? B.Staff : B.Stern || B.Staff; if (!o) return null; o.updateWorldMatrix(true, false); return this.quelle?.spitze ? P1.copy(this.quelle.spitze).applyMatrix4(o.matrixWorld) : o.getWorldPosition(P1); }
+  knochen() { if (this.bonesOf !== this.model) { this.bonesOf = this.model; this.bones = {}; this.model.traverse(o => { if (o.isBone) this.bones[o.name] = o; }); } return this.bones; }
   // Einmalige Geste (Winken, Jubel, Reden, Nicken …), danach geht es von selbst weiter. false: das Modell kennt sie nicht
   zeige(name) { const a = this.actions[name]; if (!a || this.liegt) return false; this.attackT = 0; this.geste = name; this.gesteT = a.getClip().duration - 0.24; this.play(name, true); return true; }
   // Umfallen und liegen bleiben. false: das bisherige Modell kann es nicht, dann kippt der Aufrufer die Figur
@@ -115,8 +136,9 @@ export class MageFigure {
     else if (this.attackT > 0) { this.geste = null; this.attackT -= dt; if (this.attackT <= 0) this.play(moving ? 'Move' : 'Idle'); }
     else { this.geste = null; this.play(moving ? 'Move' : 'Idle'); }
     this.mixer.update(dt); this.blick?.merke(); this.arme?.merke();
+    this.prunk?.update(dt, { boden: this.boden, stoff: this.stoff, amBoden: !(this.airH > 0.05), lebt: !this.liegt });
   }
   dispose() { this.root.removeFromParent(); this.free(); this.file = null; }
   // Knochen-Textur der bisherigen Figur freigeben
-  free() { this.model?.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); gib(this.quelle); this.quelle = null; }
+  free() { this.model?.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); this.prunk?.dispose(); this.prunk = null; this.stoff?.dispose(); this.stoff = null; gib(this.quelle); this.quelle = null; }
 }

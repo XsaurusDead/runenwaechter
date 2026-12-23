@@ -8,7 +8,7 @@ import { sfxVolume, ambientVolume, sfx } from './audio.js';
 const KEY = 'runenwaechter2.einstellungen';
 // rand: Schärfe am Bildrand (Foveation: 0 = überall scharf, 1 = am schnellsten), aufl: Auflösung in VR, drehen: Schritt in Grad (0 = weich), hz: Bildrate der Brille (0 = auto)
 import { VOX, saveVoice, setMic, listMics } from './voice.js';
-export const SET = { rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, hz: 0, maus: 1, invY: false, post: (() => { try { return /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) ? 'aus' : 'voll'; } catch (e) { return 'voll'; } })(), ton: 'film',   /* auf der Brille selbst (2D-Ansicht vor VR) ohne Nachbearbeitung */ hell: 1, sonne: true, blitz: true };
+export const SET = { aura: true, rand: 1, aufl: 1, drehen: 30, vib: true, fps: false, hz: 0, maus: 1, invY: false, post: (() => { try { return /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) ? 'aus' : 'voll'; } catch (e) { return 'voll'; } })(), ton: 'film',   /* auf der Brille selbst (2D-Ansicht vor VR) ohne Nachbearbeitung */ hell: 1, sonne: true, blitz: true };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
 
@@ -70,10 +70,11 @@ export function makeSettings(ctx) {
     } else if (S.tab === 3) {   // Bildeffekte: im Browser echte Nachbearbeitung, in VR leichte Varianten (siehe post.js)
       const vr = ctx.vr();
       choice(ui, y0, 'Nachbearbeitung', vr ? 'nur im Browser – in VR zu teuer, dort wirken Farbstil und MSAA' : 'Leuchten, Linsenreflexe, Farbgebung, Kantenglättung', [['aus', 'aus'], ['leicht', 'leicht'], ['voll', 'voll']], SET.post, (v) => set('post', v), { w: 130 });
-      choice(ui, y0 + 96, 'Farbstil', 'Tonwertkurve (wirkt auch in VR)', [['film', 'Film'], ['weich', 'Weich'], ['natur', 'Natürlich']], SET.ton, (v) => set('ton', v), { w: 150 });
-      choice(ui, y0 + 192, 'Helligkeit', 'Belichtung des Bildes', [[0.85, 'dunkler'], [1, 'normal'], [1.18, 'heller']], SET.hell, (v) => set('hell', v), { w: 140 });
-      choice(ui, y0 + 288, 'Sonnenblendung', 'Linsenreflexe der Sonne am Tag (nur Browser)', [[true, 'an'], [false, 'aus']], SET.sonne, (v) => set('sonne', v), { w: 120 });
-      choice(ui, y0 + 384, 'Blitze', 'helle Blitze beim Gewitter (aus bei Lichtempfindlichkeit)', [[true, 'an'], [false, 'gedämpft']], SET.blitz, (v) => set('blitz', v), { w: 140 });
+      choice(ui, y0 + 82, 'Farbstil', 'Tonwertkurve (wirkt auch in VR)', [['film', 'Film'], ['weich', 'Weich'], ['natur', 'Natürlich']], SET.ton, (v) => set('ton', v), { w: 150 });
+      choice(ui, y0 + 164, 'Helligkeit', 'Belichtung des Bildes', [[0.85, 'dunkler'], [1, 'normal'], [1.18, 'heller']], SET.hell, (v) => set('hell', v), { w: 140 });
+      choice(ui, y0 + 246, 'Sonnenblendung', 'Linsenreflexe der Sonne am Tag (nur Browser)', [[true, 'an'], [false, 'aus']], SET.sonne, (v) => set('sonne', v), { w: 120 });
+      choice(ui, y0 + 328, 'Blitze', 'helle Blitze beim Gewitter (aus bei Lichtempfindlichkeit)', [[true, 'an'], [false, 'gedämpft']], SET.blitz, (v) => set('blitz', v), { w: 140 });
+      choice(ui, y0 + 410, 'Skin-Aura', 'Bodenkreis und Spur deines Skins in deiner eigenen Sicht (Mitspieler sehen sie immer)', [[true, 'an'], [false, 'aus']], SET.aura, (v) => set('aura', v), { w: 120 });
     } else {
       if (ctx.vr()) {
       choice(ui, y0, 'Drehen', 'rechter Stick: in Schritten oder weich', [[30, '30°'], [45, '45°'], [90, '90°'], [0, 'weich']], SET.drehen, (v) => set('drehen', v), { w: 118 });

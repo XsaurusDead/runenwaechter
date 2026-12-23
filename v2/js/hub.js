@@ -906,8 +906,11 @@ export function buildHub(L, scene) {
   let wandShow = null, wandCharm = null, schauId = 'standard', schauT = 99;
   const figure = new MageFigure(0.9); figure.root.position.set(FIG[0], 0.19, FIG[1]); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
   const doll = new MageFigure(0.9); doll.root.position.set(DOLL[0], 0.19, DOLL[1]); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
+  figure.sockel = doll.sockel = 0.64;
   figure.kopf = 0.55; doll.kopf = 0.8;   // so weit drehen sie den Kopf zum Betrachter
   let dollT = 0, beastT = 0, figT = 0, figNah = false; const GESTEN = ['Winken', 'Attack', 'Jubel', 'Nicken', 'Attack', 'Reden']; let geste = 0;
+  // Prunk-Skins zeigen sich: große Pose, Zauber, Jubel, dazu dreht sich die Puppe einmal ganz herum (Schwingen, Schweife und Umhänge sitzen hinten)
+  const SCHAU = ['Pose', 'Attack', 'Jubel', 'Attack', 'Winken', 'Attack'], DOLLW = Math.PI + 0.5; let drehT = 0;
   const merchant = haendlerDa() ? macheMirko() : hat('Haendler_Koerper') ? macheHaendler() : makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
   merchant.root.position.set(SHOP.x1 - 1.6, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
   const wandSpot = new THREE.Group(); wandSpot.position.set(-18.7, 1.02, -4.1); group.add(wandSpot);
@@ -937,9 +940,9 @@ export function buildHub(L, scene) {
     // Abbild im Spiegel und Puppe im Skin-Laden: Datei des Skins (assets/mages/...)
     set ton(f) { ton = f; }, tor, rollen, merchant, figure, doll,
     setFigure(file) { figure.set(file); },
-    setDoll(file) { doll.set(file); dollT = 0; },
+    setDoll(file) { if (doll.file !== file) { drehT = 0; geste = 0; dollT = 1.6; } doll.set(file); },
     // Nach einem Kauf: der Händler freut sich, die Puppe jubelt
-    gekauft(skin) { merchant.freue?.(); if (skin) { dollT = 0; doll.zeige('Jubel'); } },
+    gekauft(skin) { merchant.freue?.(); if (skin) { dollT = 0; doll.prunk?.auftritt(); doll.zeige('Jubel'); } },
     // Ausgestellter Stab mit Anhänger
     // steht im Halter: Stab, Anhänger daneben, die Leuchtspur windet sich darum. figur() baut den Anhänger
     setWand(model, figur, glow, kit = null, spur = 'standard', charmId = null) {
@@ -975,10 +978,10 @@ export function buildHub(L, scene) {
       for (let i = 0; i < WISPS; i++) { const w = wisps[i], a = w.a + t * w.sp; wispPos[i * 3] = Math.cos(a) * (w.r + Math.sin(t * 0.21 + w.ph) * 0.8); wispPos[i * 3 + 1] = w.y + Math.sin(t * 0.37 + w.ph) * w.bob; wispPos[i * 3 + 2] = Math.sin(a) * (w.r + Math.cos(t * 0.17 + w.ph) * 0.8); }
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
-      dollT += dt; if (dollT > 5) { dollT = 0; const n = GESTEN[geste++ % GESTEN.length]; if (n === 'Attack' || !doll.zeige(n)) doll.attack(); }
+      dollT += dt; if (doll.model) drehT += dt; { const k = THREE.MathUtils.smootherstep(drehT % 17, 7.5, 14.5); doll.root.rotation.y = DOLLW + (doll.prunk ? Math.PI * 2 * k : 0); } if (dollT > (doll.prunk ? 4 : 5)) { dollT = 0; const G = doll.prunk ? SCHAU : GESTEN, n = G[geste++ % G.length]; if (n === 'Attack' || !doll.zeige(n)) doll.attack(); }
       if (camPos) for (const c of tiere) c.update(dt, camPos, c.sichtbar(camPos)); rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos, verdeckt);
       if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
-      if (zeigen(figure.root, FIG[0], FIG[1], camPos)) { const d = camPos.distanceTo(figure.root.position), nah = d < 3.4; figT += dt; if (nah && !figNah && figT > 14 && figure.zeige('Winken')) figT = 0; else if (nah && figT > 16) { figT = 0; figure.zeige('Nicken'); } figNah = nah; figure.update(dt); figure.schau(dt, d < 8 ? camPos : null); }
+      if (zeigen(figure.root, FIG[0], FIG[1], camPos)) { const d = camPos.distanceTo(figure.root.position), nah = d < 3.4; figT += dt; if (nah && !figNah && figT > 14 && figure.zeige('Winken')) figT = 0; else if (nah && figT > 16) { figT = 0; figure.zeige(figure.prunk ? 'Pose' : 'Nicken'); } figNah = nah; figure.update(dt); figure.schau(dt, d < 8 ? camPos : null); }
       if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) { doll.update(dt); doll.schau(dt, camPos.distanceTo(doll.root.position) < 6 ? camPos : null); }
       if (zeigen(merchant.root, merchant.root.position.x, merchant.root.position.z, camPos)) merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
       beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.y > GY - 0.5 && camPos.distanceTo(b.fig.root.position) < b.near; if (!b.fig.root.visible) continue; b.fig.update(dt); if (b.modell !== b.fig.model) umriss(b); }   // near: detailreiche Figur nur aus der Nähe und nur auf der Empore

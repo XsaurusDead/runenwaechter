@@ -8,7 +8,7 @@ import { RUNES } from './runes.js';
 import {
   profile, saveProfile, DIFFS, LEVELS, ACHIEVEMENTS, WANDS, CHARMS, TRAILS, CHAR_NEED,
   stat, tierOf, hasTier, needText, tierLabel, tierReward, charUnlocked, levelUnlocked, spellOwned, spellPrice, buySpell, upOf, upSum, upPrice, buyUpgrade,
-  costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount, skinOwned, buySkin,
+  costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount, skinOwned, buySkin, SKINS, SKIN_STUFE,
 } from './progress.js';
 
 const EL = Object.keys(ELEMENT);
@@ -97,7 +97,19 @@ export function makeStations(hub, ctx) {
     const bw = (ui.W - 72 - 4 * 8) / 5;
     CHARACTERS.forEach((c, i) => { const open = charUnlocked(c.id); ui.button(36 + (i % 5) * (bw + 8), y + Math.floor(i / 5) * (h + 8), bw, h, c.name, () => pick(c, i, open), { sel: sel === c.id, sub: c.title, lock: !open, color: open ? hex(ELEMENT[c.el].color) : '#9a90a8', size: 23, align: open ? 'center' : 'left' }); });
   };
-  const swatch = (ui,k,x,y) => ss.robe(ui.g,k,x,y);
+  // Bildkarten aller Skins (320 × 160, 5 je Zeile, Reihenfolge wie SKINS)
+  const KARTEN = { da: false, bild: new Image() }; KARTEN.bild.onload = () => { KARTEN.da = true; for (const n of ['skins', 'spiegel']) if (boards[n]) boards[n].dirty = true; }; KARTEN.bild.src = 'assets/magier/prunk/Karten.webp';
+  const rund = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  // Karte eines Skins als Knopf: Bild, Rahmen in der Farbe seiner Stufe, unten Titel und Preis
+  const karte = (ui, k, x, y, w, h, fn, { sel = false, own = false, dunkel = false, rechts = '' } = {}) => {
+    const g = ui.g, st = SKIN_STUFE[k.slot], i = SKINS.indexOf(k), auf = ui.button(x, y, w, h, '', fn, { sel }), m = 5, bx = x + m, by = y + m, bw = w - 2 * m, bh = h - 2 * m;
+    g.save(); rund(g, bx, by, bw, bh, 12); g.clip(); g.fillStyle = k.color; g.fillRect(bx, by, bw, bh); if (dunkel) g.globalAlpha = 0.55;
+    if (KARTEN.da) { const v = bw / bh, sw = Math.min(320, 160 * v), sh = sw / v, z = auf || sel ? 0.94 : 1; g.drawImage(KARTEN.bild, i % 5 * 320 + (320 - sw * z) / 2 + 0.5, Math.floor(i / 5) * 160 + (160 - sh * z) * 0.35 + 0.5, sw * z - 1, sh * z - 1, bx, by, bw, bh); }
+    g.globalAlpha = 1; const v = g.createLinearGradient(0, by + bh - 66, 0, by + bh); v.addColorStop(0, 'rgba(6,5,14,0)'); v.addColorStop(0.45, 'rgba(6,5,14,0.72)'); v.addColorStop(1, 'rgba(6,5,14,0.94)'); g.fillStyle = v; g.fillRect(bx, by + bh - 66, bw, 66); g.restore();
+    g.save(); rund(g, bx, by, bw, bh, 12); g.lineWidth = sel ? 5 : 2.5; g.strokeStyle = st.farbe; if (sel || k.slot >= 5) { g.shadowColor = st.farbe; g.shadowBlur = sel ? 20 : 11; } g.stroke(); if (sel) { g.shadowBlur = 0; g.lineWidth = 1.5; g.strokeStyle = '#ffffff'; rund(g, bx + 3, by + 3, bw - 6, bh - 6, 10); g.stroke(); } g.restore();
+    ui.text(k.titel, x + 16, y + h - 39, { size: 22, bold: true, title: true, color: '#fff6e2', maxW: w - 32 });
+    ui.text(st.name, x + 16, y + h - 17, { size: 17, bold: true, color: st.farbe, maxW: w * 0.45 }); ui.text(rechts, x + w - 16, y + h - 17, { size: 18, bold: true, align: 'right', color: own ? '#9aff9a' : '#ffe2a0', maxW: w * 0.5 });
+  };
   boards.spiegel.set((ui) => {
     ui.frame('Spiegel', 'Magier und Skin');
     charButtons(ui, 108, profile.char, (c, i, open) => { if (!open) { no(); say('spiegel', 'Gesperrt. ' + needText(CHAR_NEED[c.id])); return; } profile.char = c.id; S.msg.spiegel = null; ok(); equip(); });
@@ -105,11 +117,10 @@ export function makeStations(hub, ctx) {
     c.base.forEach((id, i) => { const sp = SPELLS[id], x = 36 + i * 480; ss.row(ui.g,x,256,472,76,hex(sp.color)); ui.rune(sp.rune, x + 8, 262, 64, hex(sp.color)); ui.text(sp.name, x + 84, 280, { size: 26, bold: true, title: true }); ui.text(`${sp.desc} · Rune: ${runeName(sp.rune)}`, x + 84, 312, { size: 19, color: '#b8acc8', maxW: 376 }); });
     const cur = currentCostume(c.id);
     costumesFor(c.id).forEach((k, i) => {
-      const own = skinOwned(k), x = 36 + (i % 2) * 480, y = 348 + Math.floor(i / 2) * 84;
-      ui.button(x, y, 472, 74, k.name, () => { if (!own) { no(); say('spiegel', `Den Skin „${k.name}“ kaufst du im Skin-Laden (im Zauberladen, ${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, lock: !own, align: 'left', reserve: 64, sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `Skin-Laden · ${k.price} Münzen`, color: own ? '#ffffff' : '#9a90a8', size: 26 });
-      swatch(ui, k, x + 410, y + 16);
+      const own = skinOwned(k), x = 36 + (i % 3) * 320, y = 344 + Math.floor(i / 3) * 142;
+      karte(ui, k, x, y, 312, 136, () => { if (!own) { no(); say('spiegel', `„${k.titel}“ kaufst du im Skin-Laden (im Zauberladen, ${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, own, dunkel: !own, rechts: cur.id === k.id ? 'angelegt' : own ? 'anlegen' : `${k.price} Münzen` });
     });
-    note(ui, 'spiegel', 636);
+    note(ui, 'spiegel', 650);
     ui.wrap('Jeder Magier hat zwei eigene Basiszauber. Weitere Magier schalten Erfolge frei, weitere Skins gibt es im Skin-Laden.', ui.W / 2, 700, ui.W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
@@ -117,19 +128,20 @@ export function makeStations(hub, ctx) {
   const showDoll = () => { const c = CHARACTERS[S.skinChar], list = costumesFor(c.id); hub.setDoll((list.find(k => k.id === S.skinSel) || currentCostume(c.id)).file); };
   boards.skins.set((ui) => {
     const { W } = ui; ui.frame('Skin-Laden', `${profile.coins} Münzen`);
-    charButtons(ui, 108, CHARACTERS[S.skinChar].id, (c, i) => { S.skinChar = i; S.skinSel = null; S.msg.skins = null; tick(); showDoll(); });
-    const c = CHARACTERS[S.skinChar], open = charUnlocked(c.id), list = costumesFor(c.id);
+    charButtons(ui, 106, CHARACTERS[S.skinChar].id, (c, i) => { S.skinChar = i; S.skinSel = null; S.msg.skins = null; tick(); showDoll(); }, 52);
+    const c = CHARACTERS[S.skinChar], open = charUnlocked(c.id), list = costumesFor(c.id), an = currentCostume(c.id);
     list.forEach((k, i) => {
-      const own = skinOwned(k), x = 36 + (i % 2) * 480, y = 262 + Math.floor(i / 2) * 88;
-      ui.button(x, y, 472, 78, k.name, () => { S.skinSel = k.id; S.msg.skins = null; tick(); showDoll(); }, { sel: S.skinSel === k.id, align: 'left', reserve: 64, sub: k.slot === 1 ? 'Grundlook' : own ? 'gekauft' : `${k.price} Münzen`, color: own ? '#ffffff' : '#ffe2a0', size: 27 });
-      swatch(ui, k, x + 410, y + 18);
+      const own = skinOwned(k), x = 36 + (i % 3) * 320, y = 226 + Math.floor(i / 3) * 164;
+      karte(ui, k, x, y, 312, 158, () => { S.skinSel = k.id; S.msg.skins = null; tick(); showDoll(); }, { sel: S.skinSel === k.id, own, rechts: an.id === k.id ? 'angelegt' : own ? 'gekauft' : `${k.price} Münzen` });
     });
     const k = list.find(x => x.id === S.skinSel);
-    note(ui, 'skins', 548);
-    if (!k) ui.text('Wähle einen Skin – die Puppe neben der Tafel zeigt ihn.', W / 2, 620, { size: 24, align: 'center', color: '#b8acc8' });
-    else if (skinOwned(k)) ui.button(W / 2 - 250, 590, 500, 80, open ? `„${k.name}“ anlegen` : 'Magier noch gesperrt', () => { profile.char = c.id; profile.costume[c.id] = k.name; ok(); say('skins', `${c.name} trägt jetzt „${k.name}“.`, '#9aff9a'); equip(); }, { off: !open, color: '#9aff9a', size: 30 });
-    else { const can = profile.coins >= k.price; ui.button(W / 2 - 250, 590, 500, 80, `„${k.name}“ kaufen · ${k.price} Münzen`, () => { if (buySkin(k)) { ok(); hub.gekauft?.(true); say('skins', `Gekauft: ${c.name} – ${k.name}.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('skins', `Dafür fehlen dir ${k.price - profile.coins} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', size: 30, fill: can ? 'rgba(255,210,122,0.2)' : null }); }
-    ui.wrap(open ? 'Skins ändern nur das Aussehen. Gekaufte Skins legst du hier oder am Spiegel in deinem Zimmer an.' : `${c.name} ist noch gesperrt (${needText(CHAR_NEED[c.id])}). Skins kannst du trotzdem schon kaufen.`, W / 2, 706, W - 100, { size: 20, color: '#8a809a', align: 'center' });
+    if (!k) { ui.text('Wähle eine Karte – die Puppe neben der Tafel führt den Skin vor.', W / 2, 588, { size: 24, align: 'center', color: '#e8dcf4' }); ui.wrap('Jeder Skin ist eine eigene Figur mit eigenen Bewegungen, Bodenkreis, Laufspur und Auftritt. Mitspieler sehen alles davon.', W / 2, 628, W - 120, { size: 20, color: '#a89cc0', align: 'center' }); }
+    else {
+      const st = SKIN_STUFE[k.slot]; if (S.msg.skins) note(ui, 'skins', 578); else ui.text(k.slot > 1 ? `„${k.text}“` : `Der Grundlook von ${c.name}.`, W / 2, 578, { size: 22, align: 'center', color: '#e8dcf4', maxW: W - 90 });
+      if (skinOwned(k)) ui.button(W / 2 - 280, 606, 560, 74, open ? (an.id === k.id && profile.char === c.id ? `„${k.titel}“ ist angelegt` : `„${k.titel}“ anlegen`) : 'Magier noch gesperrt', () => { profile.char = c.id; profile.costume[c.id] = k.name; ok(); say('skins', `${c.name} trägt jetzt „${k.titel}“.`, '#9aff9a'); equip(); }, { off: !open || (an.id === k.id && profile.char === c.id), color: '#9aff9a', size: 28 });
+      else { const can = profile.coins >= k.price; ui.button(W / 2 - 280, 606, 560, 74, `„${k.titel}“ kaufen · ${k.price} Münzen`, () => { if (buySkin(k)) { ok(); hub.gekauft?.(true); say('skins', `Gekauft: ${c.name} – ${k.titel}!`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('skins', `Dafür fehlen dir ${k.price - profile.coins} Münzen.`); } }, { color: can ? st.farbe : '#8a809a', size: 28, fill: can ? st.farbe + '33' : null }); }
+    }
+    ui.wrap(open ? 'Skins ändern nur das Aussehen. Gekaufte Skins legst du hier oder am Spiegel in deinem Zimmer an.' : `${c.name} ist noch gesperrt (${needText(CHAR_NEED[c.id])}). Skins kannst du trotzdem schon kaufen.`, W / 2, 712, W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Stabständer

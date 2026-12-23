@@ -1245,6 +1245,16 @@ Baukästen und Tiere und bewegt sie. Alles ist Kulisse; der Gastgeber muss nicht
 - Im Grasland macht `cozy1.js` dasselbe für Pilzhäuser, Windmühle, Ballon und die Fackeln der Wachtürme. Pilzhäuser und Windmühle haben ein eigenes Scheibenglas (`warmeScheiben`), die Frostlaternen auch (`laternenglas` in `world2.js`); beide leuchten nur bei Dunkelheit kräftig.
 - Lichtpunkte immer auf die Lampe im Modell setzen, nicht auf den Fuß des Pfostens; am Lagerfeuer genügt eine Lichtkugel in der Flamme.
 
+## Prunk-Skins
+
+Jeder kaufbare Skin (Platz 2 bis 6, also 50 Stück) ist eine eigene Figur mit eigenem Gewand, Stab, Flügeln, Schweifen oder Begleitern und zehn eigenen Bewegungen. Die zehn Grundlooks bleiben die Runenmagier. Preise, Schlüssel und Spielstände sind unverändert: Wer einen Skin schon hatte, bekommt die neue Figur.
+- `prunkdaten.js`: Titel, Text, Farben und Effekte je Skin (erzeugt). `prunk.js`: Stoff (Randlicht, Glut, Schillern), Auftritt in der Lichtsäule, Bodenkreis, Teilchen, Laufspur und Stoß aus der Stabspitze beim Zaubern. Zwei Zeichenaufrufe je Figur.
+- `mages.js` lädt `assets/magier/prunk/<Figur>_<Skin>.glb` (Quest: `_mobil`). Fehlt eine Datei, kommt der Runenmagier mit dem Schmuck dieses Platzes, danach das alte Modell aus `assets/mages/`.
+- Skin-Laden und Spiegel zeigen Bildkarten (`Karten.webp`, Reihenfolge wie `SKINS`, fünf je Zeile) mit Stufe (Selten, Episch, Mythisch, Legendär, Göttlich) und Preis; die Puppe führt Auftritt, Pose und Zauber vor.
+- Eigene Sicht: Bodenkreis und Laufspur des eigenen Skins, abschaltbar unter Einstellungen → Effekte → Skin-Aura. Mitspieler sehen sie immer. Kein neues Netzfeld. Beim Sieg jubeln die Mitspieler.
+- **Beine und Gewand** (`saum.js`): Beinteile, die in Ruhe rundum vom Gewand verdeckt sind, werden beim Laden weggelassen (Tabelle `SAUM`, unbekannte Modelle werden gemessen). `stimmeAb()` gleicht die Bewegungen einmal ab: Der Oberkörper neigt sich vor, die Beine hängen aber nicht an ihm, darum schwingt das Gewand jetzt weit genug mit und die Beine stehen enger. Vorher stachen beim Laufen Knie durch fast jede Robe, auch bei den alten Figuren.
+- Modelle nicht mit gltf-transform bearbeiten: Blick, Arme und Effekte suchen Knochen über ihre Namen.
+
 ## Arme und Gesten
 
 **Mitspieler** (`v2/js/arme.js`, eingebunden in `mages.js` und `updateAvatars`):
