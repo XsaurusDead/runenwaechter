@@ -98,6 +98,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const cozyPrep = prepareCozy1(L, H, makeRng(L.seed ^ 0xc02e));
   // Nichts wächst in der Stube: Pilze, Weizen, Büsche und Wegsteine, die in ein Haus oder einen Turm ragen, fallen weg (Breite des Modells zählt mit)
   for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, B ? Math.max(0.25, Math.hypot(Math.max(-B.min.x, B.max.x), Math.max(-B.min.z, B.max.z)) * (q.s || 1) * (k === 'grass' || k === 'flowers' ? 0.62 : 1) + 0.05) : 0.25); });
+  if (L.traps) { const zu = (o, d) => L.traps.some(t => Math.hypot(t.x - o.x, t.z - o.z) < d); L.small = L.small.filter(o => !zu(o, /Mushroom/.test(o.n) ? 0.8 + 0.7 * (o.s || 1) : 0.9)); L.bushes = L.bushes.filter(o => !zu(o, 1 + o.s)); }   // nichts wächst durch eine Falle oder verdeckt sie
   prep.src = prep.src.filter(q => !q.cold || !imHaus(L, q.x, q.z, 0.5));   // auch der Schein der Leuchtpilze
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });
@@ -202,6 +203,8 @@ export function buildWorld1(source, scene, Q = 1) {
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
   const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: MH.leicht ? 25 : 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
+  // Kleines Gerät (Krüge, Bücher, Ware, Kisten, Kerzen, Riesenpilze) und Wegsteine reichen nicht bis zum Horizont: von dort sieht man sie nicht, bezahlt sie aber
+  const kram = new StaticBatch({ range: MH.leicht ? 70 : 115, stufen: HD ? GZ.fest : undefined, verdeckt }), wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() && Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k < 2 ? kram : fixed; };
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
@@ -212,16 +215,16 @@ export function buildWorld1(source, scene, Q = 1) {
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
   const baseY = new Map(), low = (x, z, e) => Math.min(H(x, z), H(x + e, z), H(x - e, z), H(x, z + e), H(x, z - e));   // tiefster Punkt der Grundfläche
   for (const s of L.statics) {
-    if (s.on) { fixed.add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
+    if (s.on) { wohin(s.n, s.s).add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
     if (s.n === '_pole' && hatMH('Stange')) { fixed.add('MH_Stange', mtx(s.x, H(s.x, s.z) + s.dy, s.z, s.x * 3), ck(s.x, s.z)); continue; }
     if (s.n === '_pole') { fixed.addGeo(poleGeo, poleMat, mtx(s.x, H(s.x, s.z) + s.dy, s.z), ck(s.x, s.z)); continue; }
     // Größe der Grundfläche: flache Dinge folgen dem Hang, stehende Dinge sitzen auf dem tiefsten Punkt ihrer Grundfläche (schweben nie)
     const bx = (lib['RW_' + s.n] || lib[s.n])?.box, rad = bx && !bx.isEmpty() ? Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 * s.s : 0.5;
     if (s.n === 'AxeBronze') { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, 0.4, -0.015).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ck(s.x, s.z)); continue; }   // liegt auf der Seite
     if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); fixed.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
-    if (FLAT.test(s.n)) { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
+    if (FLAT.test(s.n)) { wohin(s.n, s.s).add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
     const y = low(s.x, s.z, Math.min(rad * 0.7, 2)) + s.dy; baseY.set(s, y);
-    fixed.add(s.n, mtx(s.x, y, s.z, s.rot, s.s), ck(s.x, s.z));
+    wohin(s.n, s.s).add(s.n, mtx(s.x, y, s.z, s.rot, s.s), ck(s.x, s.z));
   }
   { const base = mtx(L.tower.x, H(L.tower.x, L.tower.z) - 0.1, L.tower.z, L.tower.rot); for (const p of L.towerPieces) marks.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), 'ruine'); }
   // Wachtürme: Mauern, Boden, Zwischendecke aus Dielen mit Luke, Leiter, Einrichtung
@@ -244,7 +247,7 @@ export function buildWorld1(source, scene, Q = 1) {
   }
   for (const l of L.lanterns) merke('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), houseParts('RW_Lantern'));
   for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) fixed.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
-  for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
+  for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) kram.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
 
   // ---- Laternenlicht, Fackeln und Schreinfeuer als Leuchtpunkte
   for (const l of L.lanterns) glowPts.push(l.x + Math.cos(-l.rot) * 0.82, H(l.x, l.z) + 2.5, l.z + Math.sin(-l.rot) * 0.82);
@@ -298,7 +301,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
   for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
-  for (const b of [fixed, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
+  for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };
