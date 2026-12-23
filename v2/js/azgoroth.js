@@ -5,6 +5,7 @@
 // Darstellung häufiger Effekte auf der Brille (LEICHT).
 import * as THREE from 'three';
 import { RunePlayer } from './rune-player.js';
+import { creatures } from './assets.js';
 import { sfx } from './audio.js';
 import { boltCap } from './rune-bridge.js';
 
@@ -128,8 +129,12 @@ const stampfen = (view, v, r = 3) => { once(view, 'drachensturz', 'cast', { at: 
 
 export const AZGOR_LOOK = {
   s: 1, idle: 'Idle', walk: 'Walk', run: 'Move', attack: 'Attack', hit: 'Hit', hitPause: 3, fall: [0, 0.35], death: 'Rebirth', bar: 0, bossBar: 6.4,
-  attacks: ['Attack', 'Leap', 'Volley', 'Roar', 'Breath', 'TailSwipe', 'Stomp', 'Bite', 'Combo', 'WingGust', 'ChargeWind', 'BreathSweep', 'Cleave', 'SpearCast', 'Shell', 'Stagger', 'ShellBurst'],
-  tick(view, v, dt) { todAnpassen(view); fluss(view, v); warteschlange(v, dt); },
+  attacks: ['Attack', 'Leap', 'Volley', 'Roar', 'Breath', 'TailSwipe', 'Stomp', 'Bite', 'Combo', 'WingGust', 'ChargeWind', 'BreathSweep', 'Cleave', 'SpearCast', 'Shell', 'Stagger', 'ShellBurst', 'Glide', 'SkyFall'],   // 17 und 18: Auftritt (Bewegungen des Phönix, gleiches Skelett)
+  tick(view, v, dt) {
+    todAnpassen(view); fluss(view, v); warteschlange(v, dt); const m = v.model?.rotation; if (!m) return;
+    const p = v.root.position, y = yaw(v); if (v.azP && v.atk === 17 && v.st === 3) { let dy = y - v.azP; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.azN = (v.azN || 0) + (Math.max(-0.7, Math.min(0.7, -dy / Math.max(dt, 1e-3) * 0.45)) - (v.azN || 0)) * Math.min(1, dt * 3); } else v.azN = (v.azN || 0) * Math.max(0, 1 - dt * 8);
+    m.z = Math.abs(v.azN) > 0.002 ? v.azN : 0; v.azP = y;
+  },
   fx: {
     wind(view, v) {
       const a = v.atk; wechsel(v, a); if (a !== 8 || v.azAtk !== 8) v.azHiebe = 0; v.azAtk = a; stoppen(v);
@@ -142,6 +147,7 @@ export const AZGOR_LOOK = {
     active(view, v) {
       const a = v.atk; wechsel(v, a); v.azAtk = a;
       if (a === 1) once(view, 'drachensturz', 'cast', { at: amBoden(view, v), scale: 3 });
+      else if (a === 17) spiele(v, 'Glide', 1.1, false);
       else if (a === 4 || a === 11) { stoppen(v); v.azFx = [speien(view, v, a === 4 ? geradeaus : blick, a === 4 ? [11, 9, 8.4] : [7, 7, 9])]; }
       else if (a === 8) hieb(view, v, v.azHiebe++ % 2 ? -1 : 1);
       else if (a === 10) { spiele(v, 'Charge', 2.2, false); stoppen(v); v.azFx = [bugwelle(view, v)]; }
@@ -229,6 +235,15 @@ function scheibe(view, x, y, z, r, d, farbe, deck) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: deck, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); m.position.set(x, y + 0.02, z); m.renderOrder = 2;
   view.ctx.beams.mesh(m, d, (o, k) => { o.material.opacity = deck * Math.min(1, (1 - k) * 1.8); });
 }
+// Schatten des herabstürzenden Drachen: weicher dunkler Fleck, der erst mit ihm über den Boden zieht und dann in der Mitte wächst
+let SCHATTEN = null;
+function schatten(view, ev) {
+  if (!SCHATTEN) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 2, 32, 32, 32); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.55, 'rgba(0,0,0,0.75)'); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); SCHATTEN = new THREE.CanvasTexture(c); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: SCHATTEN, transparent: true, depthWrite: false, opacity: 0, fog: false })); m.renderOrder = 1; view.scene.add(m); const t0 = view.time;
+  const y = boden(view, ev.x, ev.z) + 0.03; m.position.set(ev.x, y, ev.z); m.frustumCulled = false;
+  m.onBeforeRender = () => { const k = Math.min(1, (view.time - t0) / ev.d); m.material.opacity = 0.15 + 0.6 * k * k; const s = ev.r * (0.35 + 0.65 * k); m.scale.set(s, 1, s); m.updateMatrixWorld(); };
+  setTimeout(() => { view.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }, ev.d * 1000 + 120);
+}
 export const AZGOR_EVENTS = {
   // Glutfleck nach einer Eruption: Fontäne, dann bleibt der Glutsee ev.d Sekunden stehen (ev.r = Radius)
   l3erupt(view, ev) {
@@ -252,6 +267,9 @@ export const AZGOR_EVENTS = {
   },
   // Stufenwechsel beider Formen. Zusätzlich senden: { t: 'fx', k: 'l5phase', x: e.x, z: e.z }
   l5phase(view, ev) { once(view, 'drachengebruell', 'area', { at: [ev.x, boden(view, ev.x, ev.z), ev.z], scale: ev.r || 6 }); },
+  // Auftritt des Drachen: sein Schatten wächst auf dem Boden, dann schlägt er ein
+  l5schatten(view, ev) { schatten(view, ev); sfx('meteorCall'); },
+  l5aufprall(view, ev) { const p = [ev.x, boden(view, ev.x, ev.z), ev.z]; once(view, 'drachensturz', 'cast', { at: p, scale: 5 }); once(view, 'drachensturz', 'area', { at: p, scale: 7 }); once(view, 'sturzfeuer', 'impact', { at: p, scale: 4.5 }); view.ctx?.shake?.(1); sfx('explode'); },
   // Wiedergeburt (ev.d = REBIRTH, 5,4 s): der Drache rollt sich ein und verglüht, die Hülle schließt sich um ihn und platzt
   l5rebirth(view, ev) {
     todAnpassen(view); const y = boden(view, ev.x, ev.z), p = [ev.x, y, ev.z], D = ev.d, S = 3.5; let t = 0, ei = null;
@@ -283,5 +301,7 @@ export function azgorRegister({ registerLooks, registerFx, registerRuneProj }) {
 export async function loadAzgor({ loadCreature }, preloadRunes, { light = false, base = 'assets' } = {}) {
   LEICHT = light; boltCap.n = light ? 3 : 10; const files = light ? AZGOR_FILES_LIGHT : AZGOR_FILES;
   await Promise.all([...Object.entries(files).map(([k, f]) => loadCreature(k, `${base}/creatures/${f}.glb`)), preloadRunes ? preloadRunes(AZGOR_FX_IDS) : null]);
+  // Beide Formen haben dasselbe Skelett (der Phönix trägt nur zusätzlich Federn): Gleitflug und Himmelssturz leiht sich der Lavadrache für seinen Auftritt
+  const A = creatures.azgor?.clips, P = creatures.phoenix?.clips; if (A && P) for (const n of ['Glide', 'SkyFall', 'Land']) if (P[n] && !A[n]) A[n] = new THREE.AnimationClip(n, P[n].duration, P[n].tracks.filter(t => !/^Plume/.test(t.name)));
   schuetzen();
 }

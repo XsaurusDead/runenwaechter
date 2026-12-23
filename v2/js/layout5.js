@@ -130,6 +130,7 @@ export function makeLayout5(seed = 9031) {
     ceil: 30,
     start: { x: 0, z: 129.5, yaw: 0 },
     arrival: { x: 0, z: 135.2 },                // Ankunftsportal an der Südwand des Spawnraums
+    wachen: [{ x: ledge.x, z: ledge.z, st: 0, p: 0 }],   // erst Vharok, dann kommt der Drache (Wegmal auf der Karte)
     bossSpot: { x: 0, z: -3 }, center: { x: 0, z: 0 },
     exit: { x: 6.5, z: -18 },                   // Portal nach Hause (erscheint nach dem Sieg)
     chests: [{ id: 'l3a', x: -4.4, z: 40.2, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: 38.8, rot: -Math.PI / 2 }],

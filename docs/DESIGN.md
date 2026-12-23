@@ -917,6 +917,13 @@ noch der Anfang einer anderen ausgerüsteten Rune sein kann (z. B. die erste Win
 wird weitergezeichnet; Schwellen und Verweilzeiten sind strenger, die Spirale wird in beiden Drehrichtungen, mit 1,5 bis 2,5
 Windungen und in jeder Lage erkannt.
 
+**Auftritt des Drachen (Ebene 5).** Zu Beginn ist die große Plattform leer. Erst wenn Vharok, der Glutritter, besiegt ist
+(Wegmal auf der Weltenkarte, eigener Zieltext) und jemand die Arena betritt, fällt ein Schatten über den Schlund: Azgoroth bricht
+aus den Wolken, kreist 3,4 s, steht kurz in der Luft und stürzt in 0,4 s in die Mitte (Warnkreis 8 m, Treffer im Umkreis von 7,5 m,
+danach eine Feuerwelle zum Überspringen). Die übrigen Wachen der Plattform vergehen beim Aufprall, bis zum Ende seines Gebrülls ist er
+unverwundbar. Wer zu früh kommt, erfährt, was noch fehlt. Ablauf in `himmelssturz()` (`feuerkampf.js`), der Host führt die Flugbahn;
+Gleitflug und Himmelssturz sind Bewegungen des Phönix (gleiches Skelett).
+
 **Endkampf in zwei Formen (Ebene 5).** Azgoroth, der Lavadrache, hat 1600 statt 2200 Leben und 17 Angriffe: Prankenhieb, Biss,
 Krallenfolge, Schwanzfeger, Flügelböe (verlangsamt), Lavaspur, Feueratem, Feuerwalze (schwenkender Atem), Sprung (ab der zweiten
 Stufe mit Feuerwelle zum Überspringen), Sturmlauf, Glutbälle, Eruptionen, Feuertornados, Meteore, Erdspalter, Speerbann und

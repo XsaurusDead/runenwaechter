@@ -1,10 +1,10 @@
-// Wegmale auf der Weltenkarte: die Aufgaben, die das Tor zum Boss öffnen (Frostschloss: drei Frostsiegel zum Aufladen, Wüste: drei Sonnensteine).
+// Wegmale auf der Weltenkarte: die Aufgaben, die das Tor zum Boss öffnen (Frostschloss: drei Frostsiegel zum Aufladen, Wüste: drei Sonnensteine, Schlund: der Glutritter).
 // Jedes Mal ist eine leuchtende Säule mit schwebendem Kristall auf einer dunklen Scheibe, damit es auch im hellen Schnee auffällt. Der Ring auf der Scheibe
 // füllt sich mit dem Ladestand, ein Haken heißt erledigt. Der Zustand steht am Ort selbst (st 0 offen, 1 lädt, 2 erledigt; p = Ladestand 0 … 1).
 import * as THREE from 'three';
 
-const ARTEN = { siegel: { name: 'Frostsiegel', f: [0.04, 0.62, 1.0] }, sonne: { name: 'Sonnenstein', f: [1.0, 0.40, 0.03] } };
-export function wegmale(L) { const l = L?.seals || L?.relics; return l?.length ? { ...ARTEN[L.seals ? 'siegel' : 'sonne'], liste: l, offen: l.filter(q => q.st !== 2).length } : null; }
+const ARTEN = { siegel: { name: 'Frostsiegel', f: [0.04, 0.62, 1.0] }, sonne: { name: 'Sonnenstein', f: [1.0, 0.40, 0.03] }, wache: { name: 'Vharok', f: [1.0, 0.16, 0.05] } };
+export function wegmale(L) { const l = L?.seals || L?.relics || L?.wachen; return l?.length ? { ...ARTEN[L.seals ? 'siegel' : L.relics ? 'sonne' : 'wache'], liste: l, offen: l.filter(q => q.st !== 2).length } : null; }
 export function malEreignis(l, ev) { const q = l?.[ev.i]; if (!q || q.st === 2) return; q.st = ev.st; q.p = ev.st === 2 ? 1 : ev.p || 0; }
 export function maleNeu(l) { for (const q of l || []) { q.st = 0; q.p = 0; } }
 // nächstes offenes Mal: dorthin zeigt der weiße Stein auf dem Kartenring, solange das Tor noch zu ist

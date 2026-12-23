@@ -194,7 +194,7 @@ export class Sim {
     for (let i = 0; i < 3; i++) this.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round((12 + this.rng() * 6) * this.diff.coins) });
     const who = by || this.nearest(e.x, e.z)?.id, rolle = this.rollScroll(who, 2); if (rolle) this.spawnPickup('rolle', e.x, y, e.z, { ...rolle }); else this.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(25 * this.diff.coins) });
     this.spawnPickup('trank', e.x, y, e.z, {}); this.spawnPickup('mana', e.x, y, e.z, {});
-    this.io.emit({ t: 'ann', l: [{ t: e.def.name.split(',')[0] + ' ist besiegt!', c: '#ffe2a0' }], d: 2.6 });
+    this.io.emit({ t: 'ann', l: [{ t: e.def.name.split(',')[0] + ' ist besiegt!', c: '#ffe2a0' }], d: 2.6 }); this.S.onMiniDead?.(this, e);
   }
   curse(e, k, dur, jump, by, sid) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; e.curseS = sid || e.curseS; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z), s: e.curseS }); }
 

@@ -4,12 +4,13 @@ import { figurStufen, lib } from './assets.js';
 import { gangart } from './gang.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
+import { malEreignis, maleNeu } from './wegmale.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout5, PLAT_R } from './layout5.js';
 import { buildWorld5 } from './world5.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
 import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
-import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, updateFire, rebirth, stagger, werk, arena, PHOENIX, registerBossFx } from './feuerkampf.js';
+import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, updateFire, rebirth, himmelssturz, stagger, werk, arena, PHOENIX, registerBossFx } from './feuerkampf.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { preloadRunes } from './rune-player.js';
 import { AZGOR_FILES_LIGHT, AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
@@ -181,8 +182,13 @@ const script5 = {
   start(sim) {
     const L = sim.L;
     sim.l3 = { hot: [], tick: 0, ambT: 6, waves: [], tornados: [], vel: {} };
-    sim.boss = sim.spawn('azgor', L.bossSpot.x, L.bossSpot.z, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss.rot = 0;
-    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Besiege Azgoroth, den Lavadrachen', c: '#ffe2a0' }, { t: 'Über die Dämme zur großen Plattform – meide die Lava', c: '#d8cce8' }], d: 7 });
+    sim.boss = null;   // Azgoroth stürzt erst herab, wenn Vharok besiegt ist und jemand die Arena betritt
+    sim.io.emit({ t: 'ann', l: [L.name, { t: 'Besiege Vharok, den Glutritter, dann den Drachen', c: '#ffe2a0' }, { t: 'Über die Dämme zur großen Plattform – meide die Lava', c: '#d8cce8' }], d: 7 });
+  },
+
+  onMiniDead(sim) {
+    sim.l3.frei = true; sim.io.emit({ t: 'obj', k: 'l5wache', i: 0, st: 2 });
+    sim.later(2.8, () => sim.l3.auftritt || sim.io.emit({ t: 'ann', l: ['Der Weg zur Arena ist frei', { t: 'Azgoroth wartet hoch über der großen Plattform', c: '#ffb080' }], d: 4 }));
   },
 
   update(sim, dt, players) {
@@ -198,6 +204,10 @@ const script5 = {
         else if (L.pools.some(q => Math.hypot(x - q.x, z - q.z) < q.r - 0.15)) sim.hurtPlayer(p, 10, 'Lava', { slow: 0.8 });
         else if (S.hot.some(h => Math.hypot(x - h.x, z - h.z) < h.r)) sim.hurtPlayer(p, 6, 'Glut');
       }
+    }
+    // Der Drache kommt, sobald jemand die Arena betritt. Lebt der Glutritter noch, bleibt der Himmel leer
+    if (!sim.boss && players.some(p => Math.hypot(p.head.x, p.head.z) < PLAT_R - 3.5)) {
+      if (S.frei) himmelssturz(sim); else if (!(S.mahnung > sim.time)) { S.mahnung = sim.time + 16; sim.io.emit({ t: 'ann', l: ['Die Arena ist leer …', { t: 'Azgoroth zeigt sich erst, wenn Vharok, der Glutritter, gefallen ist', c: '#ffe2a0' }], d: 4.5 }); }
     }
     // In der letzten Phase bricht die Plattform von selbst auf
     const b = sim.boss;
@@ -258,10 +268,12 @@ export function build(scene, Q) {
   const layout = makeLayout5();
   layout.script = script5;
   // Zieltext für die Zauberliste. s = { key, boss }
-  layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe und tritt durch das Portal im Norden der Plattform' : 'Ziel: Besiege Azgoroth auf der großen Plattform';
+  layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe und tritt durch das Portal im Norden der Plattform' : s.boss === 'fight' ? 'Ziel: Besiege Azgoroth' : layout.wachen[0].st === 2 ? 'Ziel: Betritt die große Plattform – Azgoroth wartet darüber' : 'Ziel: Besiege Vharok, den Glutritter, auf dem Felssims';
   if (GT.an) planeWelt(5, layout);   // Drachenbrunnen, Basaltinseln, Obsidianrosen … (lebensplan.js)
   const world = (GT.an ? baueGlutthron : buildWorld5)(layout, scene, Q);   // ohne Kit Glutthron die bisherige Welt
   lagerDeko(layout, world, LEICHT, 0.12);
+  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'l5wache') malEreignis(layout.wachen, ev); onObj0?.(ev); };
+  const reset0 = world.reset; world.reset = () => { maleNeu(layout.wachen); reset0?.(); };
   addFauna(5, layout, world);   // Feuerfalter, Glutmolche, Basaltkrabben, Aschensegler
   belebe(5, layout, world);     // Lavaschildkröten, Phönixküken
   return { layout, world };
