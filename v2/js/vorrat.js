@@ -6,7 +6,6 @@ export const VORRAT = {
    'assets/zauberwerk_mobil.glb',
    'assets/bosswerk_mobil.glb',
    'assets/wasser/wellen.jpg',
-   'assets/magier/Aldren_mobil.glb',
    'assets/morgenhain_mobil_fern.bin',
    'assets/morgenhain/ForestGiant_mobil.glb',
    'assets/wasser_mobil.glb',
@@ -87,7 +86,6 @@ export const VORRAT = {
    'assets/bosswerk_mobil.glb',
    'assets/wasser/wellen.jpg',
    'assets/erzherz/SkeletonCoalMiner_mobil.glb',
-   'assets/magier/Aldren_mobil.glb',
    'assets/erzherz/CrystalWidow_mobil.glb',
    'assets/zauberwerk_siegel.webp',
    'assets/erzherz/EH_Fels_Relief_mobil.jpg',
@@ -125,14 +123,14 @@ export const VORRAT = {
    'assets/spells/ehstichq/ehstichq.glb',
    'assets/spells/ehgruftschlagq/ehgruftschlagq.glb',
    'assets/spells/ehbissq/ehbissq.glb',
-   'assets/spells/ehbannq/ehbannq.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
+   'assets/spells/ehbannq/ehbannq.glb'
   ],
   4: [
    'assets/duenenglanz_mobil.glb',
    'assets/zauberwerk_mobil.glb',
    'assets/bosswerk_mobil.glb',
    'assets/wasser/wellen.jpg',
+   'assets/magier/Aldren_mobil.glb',
    'assets/duenenglanz/ScarabKing_mobil.glb',
    'assets/duenenglanz/SandGolem_mobil.glb',
    'assets/wasser_mobil.glb',
@@ -173,6 +171,7 @@ export const VORRAT = {
    'assets/spells/sandbann/sandbann.glb',
    'assets/spells/skorpionstich/skorpionstich.glb',
    'assets/spells/schakalbiss/schakalbiss.glb',
+   'assets/schrift/alegreya-sans-latin-400-normal.woff2',
    'assets/spells/kaeferbiss/kaeferbiss.glb'
   ],
   5: [
@@ -357,7 +356,8 @@ export const VORRAT = {
    'assets/spells/ehstich/ehstich.glb',
    'assets/spells/ehgruftschlag/ehgruftschlag.glb',
    'assets/spells/ehbann/ehbann.glb',
-   'assets/zauberwerk_funken.webp'
+   'assets/zauberwerk_funken.webp',
+   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
   ],
   4: [
    'assets/duenenglanz.glb',
@@ -407,7 +407,6 @@ export const VORRAT = {
    'assets/spells/sandbann/sandbann.glb',
    'assets/spells/skorpionstich/skorpionstich.glb',
    'assets/spells/schakalbiss/schakalbiss.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2',
    'assets/spells/kaeferbiss/kaeferbiss.glb'
   ],
   5: [
@@ -465,7 +464,8 @@ export const VORRAT = {
    'assets/glutthron/GT_Boden.jpg',
    'assets/zauberwerk_funken.webp',
    'assets/spells/phoenixglut/phoenixglut.glb',
-   'assets/spells/atembann/atembann.glb'
+   'assets/spells/atembann/atembann.glb',
+   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
   ]
  }
 };

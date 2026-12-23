@@ -335,6 +335,8 @@ export function makeLayout2(seed = 4711) {
     L.spires.push({ n: k, x, z, s, rot }); L.trees = L.trees.filter(t => t.col || Math.hypot(t.x - x, t.z - z) > RQ + 0.8); if (d < WALK3 + 1) col.addCircle(x, z, RQ, 'eis'); n++; }   // außerhalb des Tals weichen die Bäume dem Eis
   for (let i = 0, n = 0; i < 200 && n < 2; i++) { const sg = pick(segs), t = rnd(0.3, 0.7), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 30 || Math.hypot(x - cx, z - cz) < C.P + 25 || inCrev(x, z, 8) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8) || L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 12)) continue;
     const rot = Math.atan2(sg[2] - sg[0], sg[3] - sg[1]) + Math.PI / 2; if ([-1, 1].some(sd => { const fx = x + Math.cos(rot) * sd * 4.2, fz = z - Math.sin(rot) * sd * 4.2; return !freeAt(fx, fz, 1.9) || pathDist(fx, fz) < 2.6; })) continue; S('RF_Eisbogen', x, z, rot, 1, -0.15); for (const sd of [-1, 1]) col.addCircle(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.3, 'eis'); L.spires.push({ n: 'arch', x, z, s: 1, rot, skip: 1 }); n++; }
+  // Neigung des Geländes (1 = 45 Grad). Am Steilhang stünden Schneewehen hochkant und Halme waagerecht aus der Wand
+  const steil = (x, z, e = 0.8) => Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e), HANG = { RF_Schneewehe: 0.6, RF_Schneehaufen: 0.6, RF_Busch: 0.9, RF_Eisbrocken: 1.1 };
   // Kleinzeug: bereiftes Gras, Büsche, Farne, Frostbeeren, Schneehaufen und -wehen, Leuchtpilze und Eisblumen (an Kristallen und im Wald)
   const UMK = { RF_Busch: 0.95, RF_Schneewehe: 0.9, RF_Schneehaufen: 0.8, RF_Eisbrocken: 0.8, RF_Frostbeeren: 0.6 };
   const SMALL = ['RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Busch', 'RF_Frostfarn', 'RF_Frostbeeren', 'RF_Schneehaufen', 'RF_Schneewehe', 'RF_Eisbrocken', 'RF_Schneehaufen', 'RF_Busch', 'RF_Schneegras', 'RF_Eisbrocken', 'RF_Frostfarn', 'RF_Schneegras', 'RF_Schneewehe', 'RF_Schneegras', 'RF_Busch'];
@@ -343,6 +345,7 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0, n = 0; i < 600 && n < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 0.3) || forest(x, z) < 0.45 || !freeAt(x, z, 0.5)) continue; L.small.push({ n: r() < 0.5 ? 'RF_Leuchtpilze' : 'RF_Eisblume', x, z, rot: r() * 6, s: 0.8 + r() * 0.5, glow: 1 }); n++; }
   for (let i = 0, n = 0; i < 900 && n < 16; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.2) || forest(x, z) < 0.3) continue; const log = r() >= 0.55, rot = r() * 6, s = log ? 0.9 + r() * 0.2 : 0.9 + r() * 0.4, ux = Math.cos(rot), uz = -Math.sin(rot);
     if (log ? [-2.2, -1.1, 0, 1.1, 2.2].some(q => !freeAt(x + ux * q * s, z + uz * q * s, 1.6)) : !freeAt(x, z, 1.9)) continue;   // auch die unteren Zweige der Tannen bleiben frei
+    if (steil(x, z) > (log ? 0.55 : 0.8)) continue;
     if (log) S('RF_Baumstamm', x, z, rot, s, -0.1, 0, 'ding', { seg: [2.2, 0.45] }); else S('RF_Stumpf', x, z, rot, s, -0.05, 0.6); n++; }
   // Laternen am Hauptweg (alle ~22 m), warm leuchtend; Trittsteine am Start
   L.lanterns = [];
@@ -375,6 +378,7 @@ export function makeLayout2(seed = 4711) {
     const halm = (x, z, w) => klein('RF_Schneegras', x, z, w() * 6.283, 0.55 + 0.5 * w()), saum = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 5)); return Array.from({ length: n }, (_, i) => ({ ax: ax + (bx - ax) * i / n, az: az + (bz - az) * i / n, bx: ax + (bx - ax) * (i + 1) / n, bz: az + (bz - az) * (i + 1) / n, r: 1.75 })); });
     W.saum(saum, 0.2, halm, { ab: 0, breit: 1.0, was: 2 }); W.saum(fest.filter(c => c.t === 0), 0.3, halm, { ab: 0.2, breit: 0.5 }); }
 
+  L.small = L.small.filter(o => steil(o.x, o.z) <= (HANG[o.n] || 1.25));
   // Was ganz im Berghang steckt, sieht niemand: weglassen (Höhe des Modells gegen den Hang über seinem tiefsten Punkt)
   { const HI = { RF_Eisnadel: 9.1, RF_Eisnadeln: 5.7, RF_Gletscherfels: 3.8 }, UM = { RF_Eisnadel: 1.3, RF_Eisnadeln: 1.45, RF_Gletscherfels: 2.6 };
     L.spires = L.spires.filter(q => { if (q.skip || q.n === 'RF_Eisklippe' || Math.hypot(q.x, q.z) < WALK3) return true; const e = UM[q.n] * q.s, h = heightAt(q.x, q.z), lo = Math.min(h, heightAt(q.x + e, q.z), heightAt(q.x - e, q.z), heightAt(q.x, q.z + e), heightAt(q.x, q.z - e)); return h - lo < HI[q.n] * q.s * 0.7; }); }

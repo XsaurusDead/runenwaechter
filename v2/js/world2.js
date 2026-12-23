@@ -19,6 +19,7 @@ import { RK, GRENZEN2, hatRK, schneeboden, bergkette } from './reifkrone.js';
 import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
 import { sfx } from './audio.js';
 import { makeGround } from './stand.js';
+import { Spuren, neigung } from './spuren.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -117,6 +118,13 @@ export function buildWorld2(L, scene, Q = 1) {
             float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); if (RK.boden) schneeboden(sh); };
     groundMat.customProgramCacheKey = () => 'schnee' + (RK.boden ? 'rk' : '') + (RK.relief ? 'r' : ''); }
   kacheln(group, geo, groundMat, 26);
+  // Spuren im Schnee: Fuchs, Hase und Hirsch zwischen den Bäumen, Wölfe um ihre Lager, Stiefel auf den Wegen, Kufen hinter dem Schlitten (eigener Zufall)
+  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5b0e, ton: 0x7a92cc, frei: (x, z) => L.walk(x, z) && Math.hypot(x, z) < 82 && !L.col.resolve({ x, z }, 0.26) && Math.hypot(x - L.lake.x, z - L.lake.z) > L.lake.r + 1 && Math.hypot(x - C.x, z - C.z) > C.P - 0.5 && !L.springs.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 0.8) && neigung(H, x, z) < 0.62 }), q = S.r;
+    S.streue(Q >= 1 ? 16 : 12, 'fuchs', 74, 20); S.streue(Q >= 1 ? 16 : 12, 'hase', 74, 18); S.streue(Q >= 1 ? 12 : 9, 'hirsch', 74, 24);
+    for (const c of L.camps || []) for (let i = 0; i < 2; i++) S.laufe('wolf', c.x + (q() - 0.5) * 6, c.z + (q() - 0.5) * 6, q() * 6.283, 12 + q() * 8);
+    for (const p of L.paths) S.wanderer(p);
+    for (const o of L.statics) if (o.n === 'RF_Schlitten') S.rille('kufe', S.weg(o.x, o.z, o.rot, 16, { schlinger: 0.06 }), 0.85);
+    S.build(group); }
   // Bergkette rundum (Gelände weiter außen, Fels an steilen Hängen) und ferne Gipfel
   { const ring = new THREE.RingGeometry(140, 330, HD ? 220 : 120, HD ? 26 : 14).rotateX(-Math.PI / 2), P = ring.attributes.position, col = [];
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = H(x, z) + Math.max(0, Math.hypot(x, z) - 180) * 0.35; P.setY(i, h); }
@@ -199,7 +207,8 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, HD && n === 'RF_Treppe' ? 'treppe' : 'schloss');
   // Leuchtpunkte und Lichtquellen
   const glowPos = [], glowCol = [], gcol = (c, k = 1) => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
-  const addGlow = (x, y, z, c, k) => { glowPos.push(x, y, z); glowCol.push(...gcol(c, k)); };
+  // Vor hellem Schnee laufen Lichtkugeln ins Weiße und verdecken Pilze und Kristalle: bei Tag nur ein Hauch, im Schneesturm die Hälfte
+  const hell = MD.glow < 0.9 ? 0.25 : MD.glow < 1.2 ? 0.55 : 1, addGlow = (x, y, z, c, k) => { glowPos.push(x, y, z); glowCol.push(...gcol(c, k * hell)); };
   const srcL = [];
   for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, crystal = l.c === 'crystal';
     addGlow(l.x, y, l.z, c, (crystal ? 0.7 * MD.glow : 1) * Math.min(1.4, l.k));

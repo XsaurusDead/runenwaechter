@@ -12,6 +12,8 @@ import { FLOOR2, imHaus } from './layout1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
 import { baueStuben, draussen } from './stubenwerk.js';
+import { gridHeights } from './placing.js';
+import { Spuren, neigung } from './spuren.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 
@@ -155,6 +157,10 @@ export function buildWorld1(source, scene, Q = 1) {
     groundMat.onBeforeCompile = (sh) => { if (HD && MH.boden) { wiesenboden(sh); return; } sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
   const ausHaus = draussen(L), verdeckt = ausHaus.zelle, ground = kacheln(group, geo, groundMat, 26, verdeckt);   // im Haus: nur zeichnen, was durch die Tür zu sehen ist
+  // Wege: Wagenrillen, Stiefel und Hufe im festgetretenen Boden (eigener Zufall)
+  { const S = new Spuren({ hoehe: gridHeights(H, SIZE, 150), seed: L.seed ^ 0x6ae5, ton: 0xb09a80, kraft: 0.7, rand: 0.3, weit: 20, frei: (x, z) => Math.hypot(x, z) < 116 && !L.col.resolve({ x, z }, 0.2) && Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 2 && neigung(H, x, z) < 0.6 });
+    for (const p of L.paths) { S.wagen(p); S.wanderer(p, 0.45); S.wanderer(p, 0.3, 'hirsch'); }
+    S.build(group); }
   const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
   { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
 

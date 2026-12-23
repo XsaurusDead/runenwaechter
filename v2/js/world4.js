@@ -18,6 +18,7 @@ import { buildMood4 } from './mood4.js';
 import { Merger, stoneBox, mtx } from './ice2.js';
 import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
+import { Spuren, neigung } from './spuren.js';
 import { sfx } from './audio.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
@@ -66,6 +67,8 @@ export function buildWorld4(L, scene, Q = 1) {
   // Treibsand: glatte, dunklere Wirbel
   for (const q of L.quick) { const gr = g.createRadialGradient(px(q.x), px(q.z), 0, px(q.x), px(q.z), q.r * pm); gr.addColorStop(0, sc(0.62, 0.9)); gr.addColorStop(0.8, sc(0.7, 0.6)); gr.addColorStop(1, sc(0.8, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px(q.x), px(q.z), q.r * pm, 0, 6.3); g.fill();
     g.strokeStyle = sc(0.55, 0.4); g.lineWidth = 0.12 * pm; for (let k = 0; k < 3; k++) { g.beginPath(); for (let a = 0; a < 12; a += 0.2) { const rr = (a / 12) * q.r * 0.9; g.lineTo(px(q.x + Math.cos(a + k * 2.1) * rr), px(q.z + Math.sin(a + k * 2.1) * rr)); } g.stroke(); } }
+  // Lichtschächte: heller, weich auslaufender Schein auf dem Sand
+  for (const q of L.statics) if (q.n === 'SG_Lichtschacht') { const R = 3.1 * (q.s || 1) * pm, gr = g.createRadialGradient(px(q.x), px(q.z), 0, px(q.x), px(q.z), R); gr.addColorStop(0, 'rgba(255,246,216,0.85)'); gr.addColorStop(0.42, 'rgba(255,240,204,0.6)'); gr.addColorStop(1, 'rgba(255,236,196,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(q.x), px(q.z), R, 0, 6.3); g.fill(); }
   // Oase: nasser, dunkler Sand am Ufer
   { const o = L.oasis, gr = g.createRadialGradient(px(o.x), px(o.z), o.r * pm * 0.8, px(o.x), px(o.z), (o.r + 4) * pm); gr.addColorStop(0, sc(0.5, 0.95)); gr.addColorStop(1, sc(0.86, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px(o.x), px(o.z), (o.r + 4) * pm, 0, 6.3); g.fill(); }
   // Sockel der Pyramiden: Plattenpflaster
@@ -79,6 +82,13 @@ export function buildWorld4(L, scene, Q = 1) {
     for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(I[t + k]) / 3; cz += p.getZ(I[t + k]) / 3; } if (Math.hypot(cx - hx, cz - hz) > G.hole.r + 1.4) keep.push(I[t], I[t + 1], I[t + 2]); }
     geo.setIndex(keep); }
   const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 26);
+  // Spuren im Sand: Schlangen, Käfer und Schakale zwischen den Dünen, Stiefel auf den Wegen, nackte Füße rund um die Lager der Mumien (eigener Zufall)
+  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
+    for (let i = 0, k = 0, n = Q >= 1 ? 16 : 12; i < n && k < 200; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * 86, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!S.frei(x, z)) continue; const P = S.weg(x, z, q() * 6.283, 9 + q() * 8, { schritt: 0.09, schlinger: 0.02, welle: 0.15 + q() * 0.07, laenge: 1.2 }); if (P.length > 40) { S.rille('schlange', P, 0.24, 0.85); i++; } }
+    S.streue(Q >= 1 ? 22 : 16, 'kaefer', 86, 7); S.streue(Q >= 1 ? 14 : 10, 'fuchs', 86, 22);
+    for (const c of L.camps || []) for (let i = 0; i < 2; i++) S.laufe('barfuss', c.x + (q() - 0.5) * 6, c.z + (q() - 0.5) * 6, q() * 6.283, 8 + q() * 8);
+    for (const p of L.paths) S.wanderer(p);
+    S.build(group); }
 
   // ================================================================ Höhlendecke mit Tropfsteinen, Leuchten je Stimmung
   { const S2 = 420, N = HD && !DG.leicht ? 170 : Q >= 1 ? 100 : 70, BU = !HD ? 0 : MD.deco === 'sterne' || MD.deco === 'glut' ? 0.2 : 0.9, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];

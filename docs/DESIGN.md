@@ -1159,3 +1159,11 @@ h2: Kräuterkunde oder Sternkunde; h4: Hof; h5: Jägerhütte. Die Auswahl hängt
 Kamin und Rauchfang führen zum Schornstein des Hausmodells. Die Fenster zeigen innen eine gemalte Aussicht passend zur Stimmung, bei Sonne oder Mond liegen Lichtflecken auf den Dielen.
 Sichtprüfung in beide Richtungen: von außen wird die Einrichtung nur gezeichnet, soweit die Tür sie freigibt; von innen (`draussen`) die Landschaft nur, soweit sie durch die Tür zu sehen ist
 (Quest im Haus: rund 180.000 bis 290.000 statt 380.000 bis 440.000 Dreiecke).
+
+### Spuren im Boden (`spuren.js`)
+
+Grasland, Frosttal und Wüste tragen Spuren ihrer Bewohner: Fuchs, Hase und Hirsch ziehen durch den Schnee, Wölfe streifen um ihre
+Lager, hinter dem Schlitten liegen Kufenrillen; im Sand laufen Schlangenrillen, Käferspuren, Schakalpfoten und nackte Füße rund um
+die Mumienlager; auf den Wegen aller drei Ebenen wechseln sich Stiefelabdrücke ab, im Grasland dazu Wagenrillen und Hufe. Alle
+Abdrücke einer Ebene sind ein einziges Netz mit einem Zeichenaufruf und einem kleinen, gezeichneten Höhenbild; ab etwa 20 Metern
+blenden sie aus. Sie haben einen eigenen Zufall (`L.seed`), ändern also nichts an der übrigen Karte.
