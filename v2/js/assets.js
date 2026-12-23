@@ -112,7 +112,7 @@ function dreiFarben(geo) {
   if (A instanceof Float32Array) { const F = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) F[i * 3 + k] = A[i * st + of + k]; geo.setAttribute('color', new THREE.BufferAttribute(F, 3)); return; }
   geo.setAttribute('color', new THREE.InterleavedBufferAttribute(C.isInterleavedBufferAttribute ? C.data : new THREE.InterleavedBuffer(A, 4), 3, of, C.normalized));
 }
-const KUGELDAMPF = /_(Picknick|Mug|Teeplatz|Teeservice|Pilzhaus|Blockhuette|Koboldtuer|Kochtopf|Quelle|Weihrauch|Opfertisch|SarkophagOffen|Lagerfeuer)$/;   // ohne die festen Dampfkügelchen (dunst.js zeichnet weichen Rauch)
+const KUGELDAMPF = /_(Picknick|Mug|Teeplatz|Teeservice|Pilzhaus|Blockhuette|Koboldtuer|Kohleofen|Kochtopf|Quelle|Weihrauch|Opfertisch|SarkophagOffen|Lagerfeuer)$/;   // ohne die festen Dampfkügelchen (dunst.js zeichnet weichen Rauch)
 export async function loadKit(url) {
   const gltf = await loader.loadAsync(url); gleicheBilder(gltf.scene);
   gltf.scene.updateMatrixWorld(true);

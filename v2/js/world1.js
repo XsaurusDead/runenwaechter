@@ -7,6 +7,7 @@ import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND,
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
+import { softPoints } from './dunst.js';
 import { sfx } from './audio.js';
 import { FLOOR2, imHaus } from './layout1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgenhain.js';
@@ -329,8 +330,7 @@ export function buildWorld1(source, scene, Q = 1) {
     [[0, 0, 6.6, 8.6, aussen], [0.2, 0.1, 4.6, 6.0, aussen], [-0.2, 0.12, 5.0, 6.8, aussen], [0.02, -0.2, 4.6, 5.6, aussen], [0, 0.02, 3.8, 5.4, innen], [0.12, 0.1, 2.6, 3.4, innen], [-0.12, 0.08, 2.8, 3.8, innen]].forEach(([x, z, k, h, mat], i) => { const p = F[i % F.length]; if (!p) return; const v = p.mov.piv, m = new THREE.Mesh(p.geo, mat);
       m.scale.set(k, h, k); m.position.set(L.fire.x + x - v.x * k, y0 - (v.y - 0.03) * h, L.fire.z + z - v.z * k); group.add(m); }); }
   // Rauchsäule über dem Lager: weithin sichtbarer Wegweiser zum Waldriesen
-  const SMOKE = 16, smokePos = new Float32Array(SMOKE * 3), smokeGeo = new THREE.BufferGeometry(); smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3).setUsage(THREE.DynamicDrawUsage));
-  const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: 0x4a4a52, size: 7, map: GLOW, transparent: true, opacity: 0.4, depthWrite: false, fog: true })); smoke.frustumCulled = false; group.add(smoke);
+  const SMOKE = MH.leicht ? 26 : 38, smoke = softPoints(SMOKE, 0x5a5a64, 7), sP = smoke.geometry.attributes.position, sA = smoke.geometry.attributes.al, sS = smoke.geometry.attributes.ps; smoke.renderOrder = 1; group.add(smoke);
   const fireY = H(L.fire.x, L.fire.z);
   // Vögel: kleine Schwärme kreisen am Himmel
   const birds = [];
@@ -409,8 +409,9 @@ export function buildWorld1(source, scene, Q = 1) {
       const fd = Math.hypot(camPos.x - L.fire.x, camPos.z - L.fire.z);
       fireLight.intensity = fd < 60 ? 26 + Math.sin(t * 11) * 4 + Math.sin(t * 23) * 3 : 0;
       if (fx && fd < 70) { emitAcc += dt * 34; const n = Math.floor(emitAcc); emitAcc -= n; if (n) fx.emit(tmp.set(L.fire.x, fireLight.position.y - 1.2, L.fire.z), n, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, { speed: 0.6, life: 0.9, gravity: -2.4, spread: 0.7, drag: 1, jitter: 0.5 }); }
-      for (let i = 0; i < SMOKE; i++) { const k = (t * 0.045 + i / SMOKE) % 1; smokePos[i * 3] = L.fire.x + Math.sin(k * 5 + i) * k * 5 + k * 6; smokePos[i * 3 + 1] = fireY + 2 + k * 46; smokePos[i * 3 + 2] = L.fire.z + Math.cos(k * 4 + i * 2) * k * 4; }
-      smokeGeo.attributes.position.needsUpdate = true;
+      // unten schmal und dicht, oben breit und dünn; alle Wölkchen ziehen denselben Bogen
+      for (let i = 0; i < SMOKE; i++) { const k = (t * 0.045 + i / SMOKE) % 1; sP.setXYZ(i, L.fire.x + Math.sin(k * 6 - t * 0.12) * k * 2.6 + k * k * 11 + Math.sin(i * 2.4) * k * 1.2, fireY + 2 + k * 46, L.fire.z + Math.cos(k * 5 - t * 0.1) * k * 2.2 + Math.cos(i * 1.7) * k * 1.2); sA.setX(i, 0.62 * Math.min(1, k * 9) * Math.pow(1 - k, 1.3)); sS.setX(i, 0.3 + k * 1.5); }
+      sP.needsUpdate = sA.needsUpdate = sS.needsUpdate = true;
       lanternGlow.material.size = (1.1 + 0.8 * lampK) + Math.sin(t * 9) * 0.06; shrineGlow.material.size = 1.3 + Math.sin(t * (shrineState === 1 ? 14 : 5)) * 0.15;
       // Schwebende Pollen und Lichtpunkte nahe beim Spieler
       if (fx && Math.random() < dt * 5) { const a = Math.random() * 6.283, d = 3 + Math.random() * 11; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.8; fx.emit(tmp, 1, 0xfff4c0, { speed: 0.18, life: 3.2, gravity: -0.04 }); }

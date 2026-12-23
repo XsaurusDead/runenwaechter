@@ -166,10 +166,10 @@ export function makeLayout2(seed = 4711) {
       o.walls = walls;
       S('RF_Bogen', ...o.toW(0, 4.6), o.rot, 0.85, -0.05); for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 2.25, 4.6); col.addCircle(x, z, 0.7, 'wall'); }
       liegt(S('RF_SaeuleBruch', ...o.toW(-6.0, 3.2), o.rot - Math.PI / 2 + 0.25, 1, 0, 0.8)); liegt(S('RF_SaeuleBruch', ...o.toW(6.2, 0.6), o.rot + Math.PI / 2 + 0.2, 0.9, 0, 0.72));
-      S('RF_Sarkophag', ...o.toW(0, -1.0), o.rot + Math.PI / 2, 1, 0, 0, 'ding', { seg: [1.2, 0.6] });
+      S('RF_Sarkophag', ...o.toW(-1.1, -1.0), o.rot + Math.PI / 2, 1, 0, 0, 'ding', { seg: [1.2, 0.6] });
       for (const [lx, lz] of [[-2.6, 1.6], [2.4, 1.9], [6.4, 3.2]]) S('RF_Grabstein', ...o.toW(lx, lz), o.rot + (r() - 0.5) * 0.5, 0.9 + r() * 0.2, -0.05, 0.4);
       S('RF_Eisgrab', ...o.toW(-6.2, -3.4), o.rot + 2.2, 0.9, -0.1, 1.0);
-      chest('c_ruine', ...o.toW(0, -2.9), o.rot);
+      chest('c_ruine', ...o.toW(2.0, -2.5), o.rot - 0.3);
       camp('l3_ruine', ...o.toW(0, 1), ['frostritter', 'frostwolf', 'frostwolf']);
     } else if (k === 'lager') {
       // Verlassenes Expeditionslager: Fellzelte, Lagerfeuer (wärmt und heilt) mit Kochtopf, Schlafplätze, Schlitten, Kisten, Fässer,

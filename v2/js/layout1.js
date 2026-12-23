@@ -315,7 +315,7 @@ export function makeLayout1(seed = 1337) {
     const W = (n, lx, lz, rot, s = 1.5, dy = -0.05) => { SL(R, n, lx, lz, rot, s, dy); const c = Math.cos(rot), sn = Math.sin(rot), [x0, z0] = R.toW(lx - c * s, lz + sn * s), [x1, z1] = R.toW(lx + c * s, lz - sn * s); L.col.addSeg(x0, z0, x1, z1, 0.3, 'wall'); };
     W(pick(['Wall', 'WallHole', 'WallBroken']), -1.5, -4.5, 0); W(pick(['WallBroken', 'WallDoubleBroken']), 1.5, -4.5, 0); W(pick(['Wall', 'WallDoubleHole']), -4.5, -1.5, Math.PI / 2); W('WallBroken', 4.5, -1.5, -Math.PI / 2); W(pick(['WallHalf', 'WallBroken']), -4.5, 1.5, Math.PI / 2);
     SL(R, 'WallArchRoundOvergrown', 0, 4.5, 0, 1.5, -0.05); SL(R, 'ColumnRound', -3, 4.5, 0, 1, -0.2, 0.45); SL(R, 'ColumnRoundShort', 3, 4.5, 0, 1, -0.1, 0.45); SL(R, 'Bricks', 2.5, 1.5, r() * 6, 1.3); SL(R, 'Brick', -1, 2.6, r() * 6, 1.5); SL(R, 'Pot3Broken', -3.2, -3.2, 1, 1.2); SL(R, 'Pot2', 3.2, -3.4, 0, 1.2, 0, 0.4);
-    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, -0.35, 1.8); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -0.9, -3.1, 0, 1.4, 0.02);
+    SL(R, 'FloorSquares', 0, 0, 0, 1.6, 0.04); SL(R, 'FloorDiamond', 0, -2.6, 0, 1.2, 0.04); SL(R, 'Skull', 1.4, 0.8, -0.35, 0.7); SL(R, 'BushRound', -5.6, 3.2, 0, 1.2); SL(R, 'Bush2x2', 5.4, 2.6, 1, 1.1); SL(R, 'Candles_2', -1.3, -3.4, 0, 1.2, 0.02);
     const [cx, cz] = R.toW(0, -3.2); L.chests.push({ id: 'c_' + R.id, x: cx, z: cz, rot: R.rot }); L.col.addCircle(cx, cz, 0.45, 'chest');
   }
   // Schrein der Waldgeister: Prüfung in zwei Wellen, danach öffnet sich die Schreintruhe

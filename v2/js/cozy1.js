@@ -14,9 +14,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // lamp: Laternenschein (0..1) · water: Teich [tief, flach, Glanz] · rain: Regenringe auf dem Wasser
 export const COZY = {
   tag: { win: 0.12, inner: [0xffd8a8, 2.2], smoke: [0xf4f0ea, 0.3], lamp: 0.28, water: [[0.10, 0.33, 0.40], [0.40, 0.68, 0.70], [1.0, 0.96, 0.84]], falter: true, wash: true },
-  nacht: { win: 1.55, inner: [0xffa458, 8], smoke: [0x8a90a6, 0.22], lamp: 1, water: [[0.015, 0.03, 0.08], [0.05, 0.09, 0.19], [0.95, 0.82, 0.6]], wash: true },
-  herbst: { win: 0.8, inner: [0xffae68, 5.5], smoke: [0xe2cbbd, 0.34], lamp: 0.9, water: [[0.42, 0.28, 0.36], [0.96, 0.62, 0.4], [1.0, 0.86, 0.56]], wash: true, pumpkins: true },
-  gewitter: { win: 1.3, inner: [0xffa458, 7], smoke: [0x80848c, 0.24], lamp: 1, water: [[0.06, 0.08, 0.1], [0.2, 0.25, 0.29], [0.95, 0.82, 0.62]], rain: 1 },
+  nacht: { win: 1.0, inner: [0xffa458, 8], smoke: [0x8a90a6, 0.22], lamp: 1, water: [[0.015, 0.03, 0.08], [0.05, 0.09, 0.19], [0.95, 0.82, 0.6]], wash: true },
+  herbst: { win: 0.66, inner: [0xffae68, 5.5], smoke: [0xe2cbbd, 0.34], lamp: 0.9, water: [[0.42, 0.28, 0.36], [0.96, 0.62, 0.4], [1.0, 0.86, 0.56]], wash: true, pumpkins: true },
+  gewitter: { win: 0.8, inner: [0xffa458, 7], smoke: [0x80848c, 0.24], lamp: 1, water: [[0.06, 0.08, 0.1], [0.2, 0.25, 0.29], [0.95, 0.82, 0.62]], rain: 1 },
 };
 export const cozyOf = (L) => COZY[L.variant] || COZY.tag;
 
@@ -44,7 +44,7 @@ export function winMat(mat) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #ifdef USE_COLOR
         { vec3 wc = vColor.rgb; float w = step(0.93, wc.r) * step(0.54, wc.g) * step(wc.g, 0.78) * step(0.08, wc.b) * step(wc.b, 0.34);
-          totalEmissiveRadiance += wc * vec3(1.0, 0.72, 0.42) * w * uWin; }
+          totalEmissiveRadiance += wc * vec3(1.0, 0.6, 0.22) * w * uWin; }
       #endif`); };
   m.customProgramCacheKey = () => 'cozywin' + (vor ? mat.customProgramCacheKey() : '');
   winCache.set(mat.uuid, m); return m;
