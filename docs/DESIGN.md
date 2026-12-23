@@ -983,6 +983,24 @@ bleibt frei, Einrichtung steht am Rand, Säulen und Felsen als Deckung liegen au
 - Ebene 5: `neu(x, z)` in `layout5.js` rechnet Plätze aus der ersten Fassung auf die größere Plattform, Insel, Vorsprung und Halle um; `GANGZ` ist die
   Verschiebung der Gänge.
 - Mine: In der Wächterhalle sieht man weiter als in den Strecken. `world3.js` meldet dafür `mehr.v` (Sichtweite der Bausteine) und `mehr.nebel`.
+
+## Sterben
+
+Die Sterbeclips der Figuren spielen auf der Stelle. `v2/js/sterben.js` verbindet sie mit Ort und Treffer; `view.js` (`startDeath`, `updateDeath`) ruft es auf.
+Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
+
+- **Schwung:** Wer rannte, rutscht aus (geglättetes Tempo `v.wx`/`v.wz`). Der tödliche Treffer schiebt den Körper weg: Das Ereignis `kill` trägt dafür die Richtung `w`
+  (vom Schützen zum Gegner) und die Wucht `k` (Anteil des Treffers am Leben). Brand und Gift stoßen nicht. Große Figuren schiebt es kaum, Bosse gar nicht. An Kanten, Gruben und
+  Wänden endet die Bewegung.
+- **Fallrichtung:** Die Figur dreht sich um höchstens 45°, damit ihr Clip mit dem Stoß fällt.
+- **Aufschlag:** `TOD` enthält je Figur den gemessenen Zeitpunkt, den Versatz des liegenden Körpers und seine Ausdehnung. Dann staubt es, der Körper federt kurz nach, ein dumpfer Laut
+  (`umfall`, `umfallk`), bei Minibossen und Bossen bebt der Boden. Schatten, Staub und Glut sitzen unter dem Körper statt am alten Standplatz (beim Frostkoloss 3,6 m daneben).
+- **Vergehen:** Der Körper löst sich erst auf, wenn der Clip zu Ende ist und er kurz gelegen hat (0,55 s, Minibosse 0,9 s, Bosse 1 s). Geister schlagen nicht auf, sie verwehen im Sinken.
+- **Neue Figur:** Clip messen (Schwerpunkt der Eckpunkte je 0,05 s) und eine Zeile in `TOD` eintragen; ohne Zeile gilt der Aufschlag bei 60 % des Clips.
+- **Gefallene Mitspieler:** Ihr Körper bleibt liegen, wo er fiel. Wer weitergeht, während er auf Hilfe wartet, ist als Seelenlicht zu sehen. Wiederbeleben geht am Körper und an der Seele.
+- **Kleintiere** (`fauna.js`) fallen mit der Schwerkraft statt gleichmäßig und versinken danach im Boden.
+- **Auftritte** (`e.fest`): Der Sturz des Drachen läuft bis zum Ende, auch wenn gerade niemand in der Nähe ist. Bricht ein Boss den Kampf ab, landet er und ist wieder verwundbar.
+
 ## Technik: Platzierung, Speicher und Vorwärmen (22.12.2026)
 
 - **Nichts steckt ineinander, nichts schwebt:** Alle Karten prüfen beim Würfeln die Grundflächen ihrer Bauteile

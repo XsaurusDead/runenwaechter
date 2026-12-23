@@ -715,7 +715,9 @@ function updateAvatars(dt) {
     const dw = kurz(yaw + seit - a.yaw); if (sprung) { a.yaw = yaw; a.dreh = 0; } if (Math.abs(dw) > 0.75 || a.lauf) a.turning = true; else if (Math.abs(dw) < 0.06) a.turning = false;
     a.dreh += ((a.turning ? dw * 6.5 : 0) - a.dreh) * Math.min(1, dt * 10); if (!sprung) a.yaw += a.dreh * dt;
     if (dashbild.mit(slot, !!(bits & 32) && !!alive, dt, x, y, z, 0x9fe8ff) && Math.hypot(x - rig.dolly.position.x, z - rig.dolly.position.z) < 18) sfx('dash');
-    a.augen = y; a.fig.root.position.set(a.x, bodenBei(a.x, a.z, y), a.z); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
+    // Gefallen: Der Körper bleibt liegen, wo er fiel (mit dem Rest seines Schwungs). Wer weitergeht, während er auf Hilfe wartet, ist als Seelenlicht zu sehen
+    if (alive) a.fall = null; else { const F = a.fall ||= { x: a.x, z: a.z, y, yaw: a.yaw, vx: a.vx || 0, vz: a.vz || 0 }, b = Math.exp(-dt * 4), q = { x: F.x + F.vx * 0.6 * dt, z: F.z + F.vz * 0.6 * dt }; if (Math.hypot(F.vx, F.vz) > 0.05) { G.layout?.col?.resolve(q, 0.35); F.x = q.x; F.z = q.z; } F.vx *= b; F.vz *= b; a.yaw = F.yaw; a.dreh = 0; }
+    a.augen = y; const kx = a.fall?.x ?? a.x, kz = a.fall?.z ?? a.z; a.fig.root.position.set(kx, bodenBei(kx, kz, a.fall?.y ?? y), kz); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
     if (a.stab.schalte(a.verlauf.jetzt, yaw)) { if (!vr) a.fig.wirf(); else a.fig.prunk?.stoss(a.fig.spitze()); a.blitz = 1; } a.blitz = Math.max(0, (a.blitz || 0) - dt * 2.5);
     a.fig.tempo = THREE.MathUtils.clamp(a.v / 2.7, 0.55, 1.9) * (zurueck ? -1 : 1); a.fig.update(dt, a.lauf); a.fig.air(alive ? jy || 0 : 0, dt);
     // Kopf und Arme zeigen die echte Haltung des Mitspielers: Hände gegenüber den Augen, in den Raum der Figur gedreht
@@ -723,7 +725,8 @@ function updateAvatars(dt) {
     if (alive) a.fig.limbs(dt, { yawRel: THREE.MathUtils.clamp(kurz(yaw - a.yaw), -1.3, 1.3), pitch, r: bits & 4 ? raum(a.hr ||= V(), rx - x, ry - y, rz - z) : null, l: bits & 8 ? raum(a.hl ||= V(), lx - x, ly - y, lz - z) : null, ziel: raum(a.hz ||= V(), zx, zy, zz), daumen: raum(a.hd ||= V(), dx, dy, dz), zeichnet: malt, haelt: buch, frei: a.stab.fertig });
     a.stab.update(dt, time, a.fig.arme, alive ? (a.ho ||= V()).set(ox, oy, oz).normalize() : null, a.fig.root.position, Math.hypot(a.x - camera.matrixWorld.elements[12], a.z - camera.matrixWorld.elements[14]));
     // Schein an der Stabspitze: glimmt beim Zeichnen auf und blitzt beim Zaubern
-    a.glut = (a.glut || 0) + (malt - (a.glut || 0)) * Math.min(1, dt * 8); const gl = a.glut * 0.13 + a.blitz * 0.35; const spitze = alive && gl > 0.02 && a.fig.model ? a.fig.spitze() : null; a.orb.visible = !!spitze; if (spitze) a.orb.position.copy(spitze); a.orb.scale.setScalar(Math.max(0.001, gl));
+    a.glut = (a.glut || 0) + (malt - (a.glut || 0)) * Math.min(1, dt * 8); const gl = a.glut * 0.13 + a.blitz * 0.35; const spitze = alive && gl > 0.02 && a.fig.model ? a.fig.spitze() : null; a.orb.visible = !!spitze; if (spitze) a.orb.position.copy(spitze); a.orb.scale.setScalar(Math.max(0.001, gl)); a.orb.material.color.setHex(a.fall ? 0x9fe8ff : 0xb48cff);
+    if (a.fall && Math.hypot(x - kx, z - kz) > 0.9) { a.orb.visible = true; a.orb.position.set(x, y - 0.35 + Math.sin(time * 2.2 + slot) * 0.06, z); a.orb.scale.setScalar(0.42 + Math.sin(time * 3.1 + slot) * 0.05); }
     if (vr && alive && a.fig.arme?.gut) a.l = a.fig.arme.griff(1, a.l || V()); else a.l = vr ? (a.l || V()).set(lx, ly, lz) : null;
     mateBook(a, dt, buch, { hp: php ?? 100, maxHp: pmhp || 100, mana: pmana ?? 100, maxMana: pmmana || 100, stamina: pstam ?? 100 }, pspells, a.yaw);
     mateMap(a, dt, G.state === 'play' && (bits & 2), slot, y, yaw, list);
@@ -772,8 +775,8 @@ function mpUpdate(dt) {
   if (MP.role === 'host' && G.state === 'play' && G.sim) {
     const ps = io.players().filter(p => p.inGame);
     for (const p of ps) {
-      if (p.alive) { p.revT = 0; continue; }
-      const helper = ps.find(q => q !== p && q.alive && Math.hypot(q.head.x - p.head.x, q.head.z - p.head.z) < 2.4);
+      if (p.alive) { p.revT = 0; p.liegt = null; continue; }
+      const F = p.liegt ||= { x: p.head.x, z: p.head.z }, helper = ps.find(q => q !== p && q.alive && Math.min(Math.hypot(q.head.x - p.head.x, q.head.z - p.head.z), Math.hypot(q.head.x - F.x, q.head.z - F.z)) < 2.4);   // beim Körper oder bei der Seele
       if (!helper) { p.revT = 0; continue; }
       if (!p.revT) { io.sendTo(p.id, { t: 'hint', m: 'Ein Mitspieler belebt dich wieder …' }); io.sendTo(helper.id, { t: 'hint', m: 'Bleib 3 Sekunden hier, um wiederzubeleben' }); }
       p.revT = (p.revT || 0) + dt;

@@ -154,7 +154,7 @@ export class Sim {
     if (e.def.ai === 'critter') { e.st = 9; e.stT = 6; }
     else if (e.st === 8 || e.st === 9) this.aggro(e, by ? this.io.players().find(p => p.id === by) : null);
     // def.lethal(sim, e): eine Ebene kann den tödlichen Treffer abfangen (gibt true zurück, z. B. Wiedergeburt als Phönix)
-    if (e.hp <= 0 && !(e.def.lethal && e.def.lethal(this, e, by))) this.kill(e, by, o);
+    if (e.hp <= 0 && !(e.def.lethal && e.def.lethal(this, e, by))) this.kill(e, by, { ...o, wucht: amount });
   }
   // Schaden über Zeit (Brand, Gift): je Element höchstens einer
   addDot(e, d) { e.dots = e.dots.filter(x => x.el !== d.el); e.dots.push({ ...d }); }
@@ -170,11 +170,11 @@ export class Sim {
 
   kill(e, by, o = {}) {
     e.st = 5; e.stT = 2.2;
-    const el = o.el || '';
+    const el = o.el || '', von = by && !o.still ? this.io.players().find(p => p.id === by)?.head : null, w = von ? { w: r2(Math.atan2(e.x - von.x, e.z - von.z)), k: r2(Math.min(1.4, 0.55 + (o.wucht || 0) / e.maxHp)) } : {};   // Stoßrichtung und Wucht für die Sterbebewegung (view.js); Brand und Gift stoßen nicht
     if (e.def.ai !== 'critter') {
-      this.kills++; this.io.emit({ t: 'kill', id: e.id, by, el });
+      this.kills++; this.io.emit({ t: 'kill', id: e.id, by, el, ...w });
       if (by) { const pl = this.io.players().find(p => p.id === by); this.io.sendTo(by, { t: 'kh', el, boss: !!e.def.boss, cid: o.cid || '', far: !!pl && Math.hypot(pl.head.x - e.x, pl.head.z - e.z) > 30 }); }
-    } else this.io.emit({ t: 'kill', id: e.id });
+    } else this.io.emit({ t: 'kill', id: e.id, ...w });
     const y = e.y + e.def.hc;
     // Seelenernte: Mana für den Kill, legendär zusätzlich eine Heilseele
     if (o.reap && by && e.def.ai !== 'critter') { this.io.sendTo(by, { t: 'mana', a: o.reap }); if (o.soul) this.spawnPickup('seele', e.x, y, e.z, { v: 10 }); }
@@ -551,7 +551,7 @@ export class Sim {
         for (const d of e.dots) {
           d.t -= 0.5;
           if (d.spread) for (const o of this.enemies) if (o !== e && o.st !== 5 && o.def.ai !== 'critter' && !o.dots.some(x => x.el === d.el) && Math.hypot(o.x - e.x, o.z - e.z) < 3.2) this.addDot(o, { ...d, t: 3, spread: 0 });
-          this.damage(e, d.dps * 0.5, d.by, d.c, { el: d.el, cid: d.cid });
+          this.damage(e, d.dps * 0.5, d.by, d.c, { el: d.el, cid: d.cid, still: true });
           if (e.st === 5) return;
         }
         e.dots = e.dots.filter(d => d.t > 0);
@@ -571,6 +571,7 @@ export class Sim {
     const slowK = e.slowT > 0 ? 0.5 : 1;
     // Friedliches Wild und wartende Gegner
     if (e.st === 8 || e.st === 9) {
+      if (e.fly && !def.fly) e.fly = Math.max(0, e.fly - dt * 7);   // wer mitten in einem Flugangriff aufhört, landet
       const near = this.nearest(e.x, e.z, 40);
       const d = near ? Math.hypot(near.head.x - e.x, near.head.z - e.z) : 1e9;
       if (def.ai === 'critter') {
@@ -591,10 +592,10 @@ export class Sim {
     }
     e.tgtT -= dt;
     if (e.tgtT <= 0 || !e.target || !e.target.alive || this.hidden(e.target)) { e.target = this.nearest(e.x, e.z, 60); e.tgtT = 1; }
-    const T = e.target;
+    const T = e.target || (e.fest ? { id: null, alive: true, head: { x: e.home.x, y: 1.6, z: e.home.z } } : null);   // e.fest: ein Auftritt läuft bis zum Ende, auch wenn gerade niemand in der Nähe ist
     // Ziel unter dem Nachtschleier verloren: ratlos stehen bleiben statt heimzulaufen
     if (!T && this.alive().some(p => this.hidden(p) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < 60)) { if (e.st !== 1) { e.st = 1; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.jump = 0; } e.rot += dt * 1.5; this.physics(e, dt); return; }
-    if (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.leine ?? (def.boss ? 34 : 62)) || def.mini && Math.hypot(T.head.x - e.home.x, T.head.z - e.home.z) > def.leine + 10) { e.st = 9; e.target = null; this.physics(e, dt); return; }
+    if (!e.fest && (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.leine ?? (def.boss ? 34 : 62)) || def.mini && Math.hypot(T.head.x - e.home.x, T.head.z - e.home.z) > def.leine + 10)) { e.st = 9; e.target = null; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.lockFace = false; if (def.boss) e.invul = false; this.physics(e, dt); return; }
     const dx = T.head.x - e.x, dz = T.head.z - e.z; let d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d;
     // Gemächlichkeit je Schwierigkeit: längere Pausen und Ansagen (Bosse regeln ihre Pausen selbst), und nie zu viele Angreifer auf einmal
     const ruhe = zaeh(e) ? 1 : this.diff.ruhe; e.cool -= dt / ruhe;

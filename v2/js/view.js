@@ -18,6 +18,7 @@ import { werkDa } from './sternenwerk.js';
 import { Balken } from './anzeigen.js';
 import { Beutestueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
+import { beginne, schritt, ruck } from './sterben.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
@@ -227,16 +228,17 @@ export class View {
   }
 
   // ---------------------------------------------------------------- Sterben
-  // Ablauf: Treffer (heller Blitz, Ruck nach hinten) -> Zusammenbruch (kippt, sackt ab) -> Auflösen in Glut der Zauberfarbe.
-  // Bosse brauchen länger und beben dabei. Tiere mit eigener Sterbebewegung spielen erst diese ab.
+  // Ablauf: Treffer (kurzer Blitz, Ruck in Stoßrichtung) -> Zusammenbruch mit dem Schwung aus Lauf und Treffer -> Aufschlag -> kurz liegen ->
+  // Auflösen in Glut der Zauberfarbe. Schwung, Drehung und Aufschlag stehen in sterben.js; Bosse brauchen länger und beben dabei.
   startDeath(v) {
     const B = !!v.def.boss, clip = !!v.actions[v.look.death];
     v.die = { t: 0, boss: B, clip, hit: B ? 0.55 : 0.16, fall: B ? 1.5 : 0.5, dis0: clip && (v.look.dis0 || v.look.liegen || v.look.tod) || (B ? 1.5 : clip ? 0.9 : 0.36), dis: B ? 1.9 : 0.85, y0: v.model.position.y, dir: Math.random() < 0.5 ? 1 : -1, puff: false, burst: 0,
       col: new THREE.Color(ELEMENT[v.killEl]?.color ?? 0xffd080) };
     if (v.bar) v.bar.visible = false; if (v.bossBar) v.bossBar.visible = false; if (v.marker) v.marker.visible = false;
-    for (const m of v.mats) if (m.userData.dis) { m.userData.dis.uTon.value.setScalar(0.3); m.userData.dis.uDisCol.value.copy(v.die.col); }
+    for (const m of v.mats) if (m.userData.dis) { m.userData.dis.uTon.value.setScalar(0.2); m.userData.dis.uDisCol.value.copy(v.die.col); }
     if (v.fels) v.fels.visible = false;
-    if (clip) this.play(v, v.look.death, 0.1, true);
+    beginne(v, v.die, clip ? v.actions[v.look.death].getClip().duration : 0);
+    if (clip) this.play(v, v.look.death, 0.12, true, v.die.tempo);
     const c = v.root.position.clone(); c.y += v.h * 0.5 + v.die.y0;
     this.ctx.fx.emit(c, B ? 70 : 22, v.die.col.getHex(), { speed: B ? 5 : 3, life: 0.5, drag: 3 });
     if (B) this.ctx.shake(0.6);
@@ -260,43 +262,47 @@ export class View {
     // Wer im Flug stirbt, stürzt zu Boden
     // (look.fall = [Beginn, Dauer], passend zur eigenen Sterbebewegung)
     if (d.boss || v.look.fall) { const gy = this.L.heightAt(v.root.position.x, v.root.position.z), [t0, T] = v.look.fall || [0.25, 1]; d.fy ??= v.root.position.y; if (d.fy > gy + 0.05) { const k = Math.max(0, Math.min(1, (d.t - t0) / T)); v.root.position.y = d.fy + (gy - d.fy) * k * k; } }
-    const total = d.dis0 + d.dis;
+    const total = d.dis0 + d.dis, L = this.L, auf = schritt(v, d, dt, L), mitte = (h = 0) => { const p = v.root.position.clone(); p.x += d.ox; p.z += d.oz; p.y += h; return p; };   // mitte: wo der Körper wirklich liegt
     // Bewegung läuft aus (eigene Sterbebewegung läuft normal weiter)
     v.mixer.update(d.clip ? dt : dt * Math.max(0, 1 - d.t / d.hit));
     if (d.clip) {
       this.neige(v, dt, true);
       // look.sinkt = [Beginn, Dauer]: Wer schwebt (look.lift), fällt mit seiner Sterbebewegung bis zum Boden. LIEGT: Wer sonst nur auf
       // Schwanz, Zunge oder Schere läge, sinkt gegen Ende der Bewegung so weit ein, dass der Körper aufliegt
+      v.model.position.y = d.y0;
       if (v.look.sinkt) { const k = Math.max(0, Math.min(1, (d.t - v.look.sinkt[0]) / v.look.sinkt[1])); v.model.position.y = d.y0 * (1 - k * k); }
       else if (LIEGT[v.key]) { const a = v.actions[v.look.death], k = Math.max(0, Math.min(1, (a.time / a.getClip().duration - 0.45) / 0.5)); v.model.position.y = d.y0 - LIEGT[v.key] * ease(k); }
     }
     // Treffer: Aufblitzen klingt ab
-    const fl = Math.max(0, 1 - d.t / (d.hit * 1.6)); for (const m of v.mats) m.userData.dis?.uTon.value.setScalar(fl * 0.3);
+    const fl = Math.max(0, 1 - d.t / (d.boss ? 0.3 : 0.13)); for (const m of v.mats) m.userData.dis?.uTon.value.setScalar(fl * fl * 0.2);
     if (!d.clip) {
       // Ruck nach hinten, dann Zusammenbruch: Aufrechte kippen nach hinten, Vierbeiner und Krabbler auf die Seite, Schwebende fallen
       const f = Math.min(1, d.t / d.fall), e = f * f, back = Math.min(1, d.t / d.hit);
       const ang = (d.boss ? 0.95 : 1.05) * e + 0.16 * Math.sin(back * Math.PI * 0.5) * (1 - e);
-      if (v.tall) v.model.rotation.x = -ang; else v.model.rotation.z = d.dir * ang * 0.9;
+      v.model.rotation.x = v.tall ? -ang : 0; v.model.rotation.z = v.tall ? 0 : d.dir * ang * 0.9;
       v.model.position.z = -0.3 * v.look.s * ease(back);
       v.model.position.y = d.y0 * (1 - e) + (v.tall ? 0 : Math.sin(e * Math.PI * 0.5) * v.h * 0.12) + (d.boss && f < 1 ? Math.sin(d.t * 38) * 0.03 * (1 - f) : 0);
       v.model.scale.y = v.look.s * (1 - 0.1 * e);
     }
-    // Aufschlag: Staub (bei eigener Sterbebewegung zur Zeit look.aufprall)
-    if (!d.clip || v.look.aufprall) {
-      const f = Math.min(1, d.t / (d.clip ? v.look.aufprall : d.fall));
-      if (!d.puff && f >= 1) { d.puff = true; const p = v.root.position.clone(); p.y += 0.15; fx.emit(p, d.boss ? 60 : 14, 0xb8a890, { speed: d.boss ? 4 : 1.8, life: 0.7, gravity: 1.5, spread: 1 }); if (d.boss) { this.ctx.shake(0.8); sfx('explode'); } }
+    ruck(v, d);
+    // Aufschlag: Staub unter dem Körper, dumpfer Laut, bei Großen bebt der Boden
+    if (auf) {
+      const g = d.boss ? 3 : v.def.mini ? 2 : v.h > 1.1 || v.def.radius > 0.6 ? 1 : 0, p = mitte(0.12); fx.emit(p, [8, 14, 34, 60][g], 0xb8a890, { speed: [1.2, 1.8, 3, 4][g], life: 0.7, gravity: 1.5, spread: 1 });
+      const nah = this.ctx.camera.getWorldPosition(V()).distanceTo(p); if (d.boss) { this.ctx.shake(0.8); sfx('explode'); } else if (g === 2) { if (nah < 22) this.ctx.shake(0.4); sfx('slam'); } else if (nah < 16) sfx(g ? 'umfall' : 'umfallk');
+    }
+    {
       // Bosse: mehrere Entladungen, während sie fallen
-      if (d.boss && d.t > d.burst && d.t < d.dis0 + 0.6) { d.burst = d.t + 0.28; const p = v.root.position.clone(); p.x += (Math.random() - 0.5) * v.def.radius * 2; p.z += (Math.random() - 0.5) * v.def.radius * 2; p.y += Math.random() * v.h * 0.8; fx.emit(p, 26, d.col.getHex(), { speed: 4, life: 0.5, drag: 3 }); this.ctx.flash?.(p, d.col.getHex(), 0.12); }
+      if (d.boss && d.t > d.burst && d.t < d.dis0 + 0.6) { d.burst = d.t + 0.28; const p = mitte(); p.x += (Math.random() - 0.5) * v.def.radius * 2; p.z += (Math.random() - 0.5) * v.def.radius * 2; p.y += Math.random() * v.h * 0.8; fx.emit(p, 26, d.col.getHex(), { speed: 4, life: 0.5, drag: 3 }); this.ctx.flash?.(p, d.col.getHex(), 0.12); }
     }
     // Auflösen: Körper zerfällt, Glut steigt auf, Schatten schrumpft
     const k = Math.max(0, Math.min(1, (d.t - d.dis0) / d.dis));
     if (k > 0) {
       for (const m of v.mats) if (m.userData.dis) m.userData.dis.uDis.value = k;
       v.shs *= Math.max(0, 1 - dt * 2.5);
-      if (k < 0.95) { const n = Math.random() < dt * (d.boss ? 140 : 46) ? (d.boss ? 3 : 1) : 0; for (let i = 0; i < n; i++) { const p = v.root.position.clone(); p.x += (Math.random() - 0.5) * v.def.radius * 2.2; p.z += (Math.random() - 0.5) * v.def.radius * 2.2; p.y += d.y0 * 0 + Math.random() * Math.max(0.4, v.h * (v.tall && !d.clip ? 0.35 : 0.6)); fx.emit(p, 1, Math.random() < 0.3 ? 0xffffff : d.col.getHex(), { speed: 0.5, life: 0.9 + Math.random() * 0.5, gravity: -2.2, jitter: 0.6 }); } }
+      if (k < 0.95) { const n = Math.random() < dt * (d.boss ? 140 : 46) ? (d.boss ? 3 : 1) : 0; const b = v.def.radius * 2.2 * d.breit; for (let i = 0; i < n; i++) { const p = mitte(Math.random() * Math.max(0.35, v.h * (v.tall ? 0.3 : 0.55))); p.x += (Math.random() - 0.5) * b; p.z += (Math.random() - 0.5) * b; fx.emit(p, 1, Math.random() < 0.3 ? 0xffffff : d.col.getHex(), { speed: 0.5, life: 0.9 + Math.random() * 0.5, gravity: -2.2, jitter: 0.6 }); } }
     }
     if (d.t < total) return false;
-    if (!d.end) { d.end = true; v.root.visible = false; if (d.boss) { const p = v.root.position.clone(); p.y += 1; fx.emit(p, 120, d.col.getHex(), { speed: 7, life: 0.9, drag: 2 }); this.ctx.flash?.(p, d.col.getHex(), 0.25); } }
+    if (!d.end) { d.end = true; v.root.visible = false; if (d.boss) { const p = mitte(1); fx.emit(p, 120, d.col.getHex(), { speed: 7, life: 0.9, drag: 2 }); this.ctx.flash?.(p, d.col.getHex(), 0.25); } }
     // erst entfernen, wenn die Simulation den Gegner nicht mehr meldet (sonst würde er neu angelegt)
     return v.missing > 3 || v.gone != null || d.t > total + 5;
   }
@@ -389,7 +395,7 @@ export class View {
         for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; v.flashT = 0.12; if (v.look.hit && v.st !== 2 && v.st !== 3 && (!v.look.hitPause || this.time - (v.hitAt ?? -99) > v.look.hitPause)) { v.hitT = 0.3; v.hitAt = this.time; }   // hitPause: große Gegner zucken nicht bei jedem Treffer
           const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; }
         sfx('hit'); break;
-      case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
+      case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; v.stoss = ev.w == null ? null : [Math.sin(ev.w), Math.cos(ev.w), ev.k]; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
       case 'boss': if (ev.st === 'phase') break; this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;
       case 'zn': this.addZone(ev); break;
       case 'zx': { const z = this.zones.find(q => q.id === ev.id); if (z) { z.triggered = z.t > 0; z.t = 0; } break; }
@@ -523,7 +529,7 @@ export class View {
       if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.dropEnemy(v); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
-      { const ry = v.root.rotation.y, T = Math.max(dt, 1e-3), dx = (v.root.position.x - (v.lx ?? v.root.position.x)) / T, dz = (v.root.position.z - (v.lz ?? v.root.position.z)) / T, g = Math.min(1, dt * 9); v.lx = v.root.position.x; v.lz = v.root.position.z; v.gehT = (v.gehT || 0) + (Math.hypot(dx, dz) - (v.gehT || 0)) * g; v.vorT = (v.vorT || 0) + (dx * Math.sin(ry) + dz * Math.cos(ry) - (v.vorT || 0)) * g; }   // wirkliches Tempo und Anteil nach vorn (für laufe)
+      { const ry = v.root.rotation.y, T = Math.max(dt, 1e-3), dx = (v.root.position.x - (v.lx ?? v.root.position.x)) / T, dz = (v.root.position.z - (v.lz ?? v.root.position.z)) / T, g = Math.min(1, dt * 9); v.lx = v.root.position.x; v.lz = v.root.position.z; v.wx = (v.wx || 0) + (dx - (v.wx || 0)) * g; v.wz = (v.wz || 0) + (dz - (v.wz || 0)) * g; v.gehT = (v.gehT || 0) + (Math.hypot(dx, dz) - (v.gehT || 0)) * g; v.vorT = (v.vorT || 0) + (dx * Math.sin(ry) + dz * Math.cos(ry) - (v.vorT || 0)) * g; }   // wirkliches Tempo und Anteil nach vorn (für laufe)
       const L = v.look, px = v.root.position.x, pz = v.root.position.z, off = Math.hypot(px - camPos.x, pz - camPos.z), dying = v.dead || v.st === 5;
       v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14));
       if (!v.root.visible && !dying && !L.fx) continue;
@@ -655,7 +661,7 @@ export class View {
 
   updateSchatten() {
     const sch = this.schatten, A = sch.instanceMatrix.array; let n = 0;
-    for (const v of this.enemies.values()) { if (!v.root.visible || v.shs < 0.02 || n >= 160) continue; const o = n++ * 16, p = v.root.position, g = this.gefaelle(v); A[o] = A[o + 10] = v.shs; A[o + 1] = g.gx * v.shs; A[o + 9] = g.gz * v.shs; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x; A[o + 13] = (v.shy ?? p.y) + 0.05; A[o + 14] = p.z; }
+    for (const v of this.enemies.values()) { if (!v.root.visible || v.shs < 0.02 || n >= 160) continue; const o = n++ * 16, p = v.root.position, g = this.gefaelle(v), d = v.die, s = d ? v.shr : v.shs, x = d ? d.ox : 0, z = d ? d.oz : 0; A[o] = A[o + 10] = s; A[o + 1] = g.gx * s; A[o + 9] = g.gz * s; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x + x; A[o + 13] = (d ? this.L.heightAt(p.x, p.z) : v.shy ?? p.y) + g.gx * x + g.gz * z + 0.05; A[o + 14] = p.z + z; }
     sch.count = n; sch.visible = n > 0; if (n) { sch.instanceMatrix.clearUpdateRanges(); sch.instanceMatrix.addUpdateRange(0, n * 16); sch.instanceMatrix.needsUpdate = true; }
   }
 

@@ -108,7 +108,7 @@ export const STURZ = { kreis: 3.4, halt: 0.8, fall: 0.42, hoehe: 24 };
 export function himmelssturz(sim) {
   const S = sim.l3, { x: mx, z: mz } = sim.L.bossSpot, a0 = -1.55, w = -3.4, D = STURZ; if (S.auftritt) return; S.auftritt = true;
   const ort = (k) => { const s = 1 - (1 - k) * (1 - k), a = a0 + w * k, r = (PLAT_R + 6) * (1 - s) + 0.01; return [mx * s + Math.sin(a) * r, mz * s + Math.cos(a) * r, D.hoehe - 4 * k + 1.2 * Math.sin(k * 9)]; };
-  const e = sim.spawn('azgor', mx, mz, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss = e; [e.x, e.z, e.fly] = ort(0); e.y = sim.H(e.x, e.z) + e.fly; e.invul = true; e.lockFace = true; e.target = sim.nearest(mx, mz, 80); e.atk = 17; let k = 0; const [x1, z1] = ort(0.02); e.rot = Math.atan2(x1 - e.x, z1 - e.z);
+  const e = sim.spawn('azgor', mx, mz, { camp: 'boss', home: { x: 0, z: 0 } }); sim.boss = e; [e.x, e.z, e.fly] = ort(0); e.y = sim.H(e.x, e.z) + e.fly; e.invul = true; e.lockFace = true; e.fest = true; e.target = sim.nearest(mx, mz, 80); e.atk = 17; let k = 0; const [x1, z1] = ort(0.02); e.rot = Math.atan2(x1 - e.x, z1 - e.z);
   sim.io.emit({ t: 'fx', k: 'l5schatten', x: r2(mx), z: r2(mz), d: r2(D.kreis + D.halt + D.fall), r: 8 }); sim.later(0.5, () => roar(sim, e)); sim.later(D.kreis - 0.9, () => emitRing(sim, mx, mz, 8, 0.9 + D.halt + D.fall));
   sim.io.emit({ t: 'ann', l: ['Ein Schatten fällt über den Schlund …', { t: 'Azgoroth stürzt herab – weg aus der Mitte!', c: '#ffb080' }], d: 3.6 });
   sim.setActive(e, D.kreis, (dt) => { k = Math.min(1, k + dt / D.kreis); const [x, z, f] = ort(k), l = Math.hypot(x - e.x, z - e.z); if (l > 0.02 && k < 0.93) e.rot = Math.atan2(x - e.x, z - e.z); e.x = x; e.z = z; e.fly = f - (sim.H(x, z) < 0 ? sim.H(x, z) : 0); e.mv = 1; }, () => {
@@ -116,7 +116,7 @@ export function himmelssturz(sim) {
     sim.setWind(e, D.halt, () => { const f0 = e.fly; let q = 0; sim.setActive(e, D.fall, (dt) => { q = Math.min(1, q + dt / D.fall); e.x = mx; e.z = mz; e.fly = Math.max(0.01, f0 * (1 - q * q)); e.y = sim.H(mx, mz) + e.fly; }, () => {
       e.fly = 0; e.y = sim.H(mx, mz); for (const o of sim.enemies) if (o !== e && o.st !== 5 && o.def.ai !== 'critter' && Math.hypot(o.x - mx, o.z - mz) < PLAT_R + 5) { o.invul = false; sim.damage(o, 99999, null); }
       hitCircle(sim, mx, mz, 7.5, e.def.dmg, BOSSNAME); thud(sim, e, 8); wave(sim, mx, mz, e.def.dmg * 0.6); beside(sim, e); sim.io.emit({ t: 'fx', k: 'l5aufprall', x: r2(mx), z: r2(mz) });
-      e.atk = 3; sim.setWind(e, 1.5, () => { e.invul = false; e.lockFace = false; e.gcd = 0.8; }); roar(sim, e);
+      e.atk = 3; sim.setWind(e, 1.5, () => { e.invul = false; e.lockFace = false; e.fest = false; e.gcd = 0.8; }); roar(sim, e);
       sim.bossState = 'fight'; sim.io.emit({ t: 'boss', st: 'fight', id: e.id }); sim.io.emit({ t: 'ann', l: [e.def.name, { t: 'stellt sich euch in den Weg!', c: '#ff9a7a' }], d: 3.5 });
     }); });
   });

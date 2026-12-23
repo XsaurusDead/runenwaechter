@@ -46,19 +46,21 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
   const pick = () => { for (let i = 0; i < 8; i++) { let x, z; if (o.line) { const u = (rnd() * 2 - 1) * r; x = home.x + o.line[0] * u; z = home.z + o.line[1] * u; } else { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r; x = home.x + Math.cos(a) * d; z = home.z + Math.sin(a) * d; } if (ok(x, z)) { s.tx = x; s.tz = z; return; } } s.tx = home.x; s.tz = home.z; };
   play(k.m === 'walk' ? 'Idle' : 'Fly'); c.mixer.update(rnd() * 3);
   const skel = knochenVon(root); let lag = 0, bild = Math.floor(rnd() * 6);
-  const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
+  const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; root.scale.setScalar(1); c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
   return {
     root, id,
     get alive() { return !s.dead; },
     pos: () => root.position,
     // Explosion in der Nähe: Besiegt-Clip, Flieger stürzen zu Boden; nach einer Weile kommt das Tier zurück
-    hit() { if (s.dead || !root.visible) return; s.dead = (A.Death?.getClip().duration || 1) + 1.6; play('Death', 0.08, true); },
+    hit() { if (s.dead || !root.visible) return; s.dead = (A.Death?.getClip().duration || 1) + 1.6; s.vy = 0; play('Death', 0.08, true); },
     reset: respawn,
     update(dt, cam) {
       if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) respawn(); return; }
       const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near && !hinten(s.x, s.z, 9);
       if (s.dead) {
-        s.dead -= dt; const gy = H(s.x, s.z); if (k.m !== 'walk') s.y = Math.max(gy, s.y - dt * 3.5);
+        // Flieger stürzen immer schneller und behalten etwas Schwung; liegen, dann versinken sie im Boden
+        let gy = H(s.x, s.z); if (k.m !== 'walk' && s.y > gy + 0.01) { s.vy += 7 * dt; s.x += Math.sin(s.yaw) * k.v * 0.5 * dt; s.z += Math.cos(s.yaw) * k.v * 0.5 * dt; gy = H(s.x, s.z); s.y = Math.max(gy, s.y - s.vy * dt); s.dead = Math.max(s.dead, 1.3); }
+        s.dead -= dt; root.scale.setScalar(Math.max(0.01, Math.min(1, s.dead / 0.6)));
         root.position.set(s.x, s.y, s.z); for (const q of skel) q.rast = false; c.mixer.update(dt);
         if (s.dead <= 0) { root.visible = false; s.gone = 18 + rnd() * 10; }
         return;
