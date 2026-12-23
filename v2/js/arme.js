@@ -48,6 +48,8 @@ export class Arme {
   merke() { if (this.gut) this.halter.forEach((b, i) => this.ruhe[i].copy(b.quaternion)); }
   // Wo die Hand (seite -1 rechts, 1 links) oder ein Knochen der Figur gerade ist, in der Welt
   griff(seite, out) { const a = this.arm[seite < 0 ? 0 : 1]; this.lage(a.E, P1, Q1); this.model.updateWorldMatrix(true, false); return out.copy(a.hand).applyQuaternion(Q1).add(P1).applyMatrix4(this.model.matrixWorld); }
+  // Richtung des Stabs in der Welt, mit allem, was die Haltung gerade tut (auch Wurf und Umfallen)
+  stabAchse(out) { this.lage(this.K.Staff || this.K['Elbow-1'], P1, Q1); this.model.updateWorldMatrix(true, false); return out.copy(this.arm[0].auf).applyQuaternion(Q1).transformDirection(this.model.matrixWorld); }
   ort(name, out) { const o = this.K[name]; if (!o) return null; this.lage(o, P1, Q1); this.model.updateWorldMatrix(true, false); return out.copy(P1).applyMatrix4(this.model.matrixWorld); }
   // Lage eines Knochens im Raum des Modells
   lage(o, p, q) { p.set(0, 0, 0); q.identity(); for (; o && o !== this.model; o = o.parent) { p.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position); q.premultiply(o.quaternion); } return p; }
@@ -62,17 +64,18 @@ export class Arme {
     this.wurfT = this.wurfT >= 0 && this.wurfT < 0.6 ? Math.min(this.wurfT, 0.16) : 0;
   }
   // Nach mixer.update() aufrufen. h: { r, l: Hand gegenüber den Augen (Raum des Modells, Meter) oder null, ziel: Richtung des Zauberstabs,
-  // daumen: Richtung des linken Daumens, zeichnet: 0…1, haelt: die linke Hand hält etwas hoch (Buch), neigung: Blick nach unten/oben }
-  stelle(dt, { r = null, l = null, ziel = null, daumen = null, zeichnet = 0, haelt = false, neigung = 0 } = {}) {
-    if (!this.gut) return; const K = this.K, k = (v) => 1 - Math.exp(-dt * v), m = this.lang / ARM; this.hoch = 0; this.zeigt += (zeichnet - this.zeigt) * k(9);
+  // daumen: Richtung des linken Daumens, zeichnet: 0…1, haelt: die linke Hand hält etwas hoch (Buch), neigung: Blick nach unten/oben,
+  // frei: die Hände sind echt verfolgt – sie gelten immer und unverzögert, der Stab zeigt genau dorthin, wohin der Spieler zeigt }
+  stelle(dt, { r = null, l = null, ziel = null, daumen = null, zeichnet = 0, haelt = false, neigung = 0, frei = false } = {}) {
+    if (!this.gut) return; this.frei = frei; const K = this.K, k = (v) => 1 - Math.exp(-dt * v), m = this.lang / ARM; this.hoch = 0; this.zeigt += (zeichnet - this.zeigt) * k(9);
     this.lage(K.Body, B1, QB); const cy = B1.y + this.arm[0].sitz.y, cz = B1.z + this.arm[0].sitz.z;
     // Ziele der Hände: von den Maßen des Spielers auf die der Figur, weich nachgeführt
     for (const a of this.arm) {
       const h = a.s < 0 ? r : l; let will = 0;
       if (h) {
-        const y = h.y + HALS - (haelt && a.s > 0 ? 0.13 : 0), weit = Math.hypot(h.x, h.z); will = Math.max(stufe(h.y, -0.66, -0.42), stufe(weit, 0.40, 0.58), a.s < 0 ? this.zeigt : haelt ? 1 : 0);
+        const y = h.y + HALS - (haelt && a.s > 0 ? 0.13 : 0), weit = Math.hypot(h.x, h.z); will = frei ? 1 : Math.max(stufe(h.y, -0.66, -0.42), stufe(weit, 0.40, 0.58), a.s < 0 ? this.zeigt : haelt ? 1 : 0);
         const ax = Math.abs(h.x); Z1.set(h.x * m + Math.sign(h.x) * (this.halb - SCHULTER * m) * stufe(ax, 0, SCHULTER), cy + y * m, cz + h.z * m);
-        this.draussen(Z1, 0.09, P1); Z1.add(P1); if (a.neu || a.w < 0.02) a.ziel.copy(Z1); else a.ziel.add(Z1.sub(a.ziel).multiplyScalar(k(24)).clampLength(0, 6 * dt)); a.neu = false;
+        this.draussen(Z1, frei ? 0.06 : 0.09, P1); Z1.add(P1); if (a.neu || a.w < 0.02) a.ziel.copy(Z1); else a.ziel.add(Z1.sub(a.ziel).multiplyScalar(k(frei ? 70 : 24)).clampLength(0, (frei ? 16 : 6) * dt)); a.neu = false;
       } else a.neu = a.w < 0.02;
       a.w += (will - a.w) * k(h ? 7 : 4.5);
     }
@@ -84,7 +87,7 @@ export class Arme {
     // Zauberwurf darüberlegen
     if (this.wurfT >= 0) { this.wurfT += dt; const d = this.clip.duration, t = this.wurfT, g = stufe(t, 0, 0.14) * (1 - stufe(t, d - 0.3, d)); if (t >= d) this.wurfT = -1; else for (const [i, s] of this.spur) { const q = s.evaluate(t); this.halter[i].quaternion.slerp(Q1.set(q[0], q[1], q[2], q[3]).normalize(), g); } }
     // Letzte Glättung: kein Wechsel zwischen Bewegungen darf springen, und schneller als ein echter Arm dreht sich kein Gelenk
-    if (!this.weich) this.weich = this.halter.map(o => o.quaternion.clone()); else { const g = k(26); this.halter.forEach((o, i) => { const w = this.weich[i].angleTo(o.quaternion); if (w > 1e-5) this.weich[i].slerp(o.quaternion, Math.min(g, 11 * dt / w)); o.quaternion.copy(this.weich[i]); }); }
+    if (!this.weich) this.weich = this.halter.map(o => o.quaternion.clone()); else { const g = k(frei ? 75 : 26), tempo = frei ? 40 : 11; this.halter.forEach((o, i) => { const w = this.weich[i].angleTo(o.quaternion); if (w > 1e-5) this.weich[i].slerp(o.quaternion, Math.min(g, tempo * dt / w)); o.quaternion.copy(this.weich[i]); }); }
   }
   // Ein Arm: Schulter → Ellbogen → Hand. richt: Richtung des Zauberstabs (rechts) oder des Daumens (links)
   beuge(a, dt, richt) {
@@ -103,12 +106,13 @@ export class Arme {
     rahmen(o, S1, QA).multiply(a.ra); rahmen(f, S1, QE).multiply(a.re);
     // Unterarm um seine Längsachse drehen, damit Stab bzw. Leuchtkugel richtig stehen (höchstens 80 Grad, sonst verdreht sich der Ärmel)
     const stabSeite = s < 0 && this.K.Staff, grenze = (s < 0 ? 80 : 80 + 35 * hoch) * GRAD; if (stabSeite) this.stabRichtung(richt, T, f, this.stab, dt); else { U1.set(s * 0.12, 1, 0.12); if (richt) U1.addScaledVector(richt, 0.45); U1.z += 1.6 * stufe(f.y, 0.35, 0.85) + 1.1 * stufe(-f.y, 0.55, 0.95); }   // erhobene Hand: Handfläche nach vorn, hängende ebenso
-    const wohin = stabSeite ? this.stab : U1, u = N1.copy(a.auf).applyQuaternion(QE), roh = winkelUm(f, u, wohin), phi = Math.abs(roh) <= grenze ? roh : Math.sign(roh) * grenze * (Math.PI - Math.abs(roh)) / (Math.PI - grenze); a.phi += (phi - a.phi) * (a.w < 0.05 ? 1 : k(13)); QE.premultiply(QT.setFromAxisAngle(f, a.phi));
+    const wohin = stabSeite ? this.stab : U1, u = N1.copy(a.auf).applyQuaternion(QE), roh = winkelUm(f, u, wohin), phi = Math.abs(roh) <= grenze ? roh : Math.sign(roh) * grenze * (Math.PI - Math.abs(roh)) / (Math.PI - grenze); a.phi += (phi - a.phi) * (a.w < 0.05 ? 1 : k(this.frei ? 30 : 13)); QE.premultiply(QT.setFromAxisAngle(f, a.phi));
     Q1.copy(QB).invert().multiply(QA); A.quaternion.slerp(Q1, a.w); Q2.copy(QA).invert().multiply(QE); E.quaternion.slerp(Q2, a.w);
     if (stabSeite) { const St = this.K.Staff; u.copy(a.auf).applyQuaternion(QE); Q3.setFromUnitVectors(u.normalize(), this.stab).multiply(QE); Q4.copy(QE).invert().multiply(Q3); St.quaternion.slerp(Q4, a.w); }
   }
   // Der lange Stab steht aufrecht und neigt sich dorthin, wohin der Spieler zeigt; beim Zeichnen folgt er stärker. Er geht nie durch Leib oder Hut
   stabRichtung(ziel, T, f, out, dt) {
+    if (this.frei && ziel) { out.lerp(ziel, 1 - Math.exp(-dt * 60)); if (out.lengthSq() < 0.02) out.copy(ziel); out.normalize(); return; }   // echter Zauberstab: liegt locker in der Faust und darf in jede Richtung zeigen
     const s = B2.set(0, 1, 0), kr = 0.38 + 1.12 * this.zeigt; if (ziel) s.addScaledVector(ziel, kr).add(U1.set(0, ziel.y < 0 ? -ziel.y * kr * (1 - 0.35 * this.zeigt) : 0, 0)); s.normalize();
     for (let i = 0; i < 4; i++) for (const t of [-0.22, -0.42, -0.62, 0.45, 0.85]) { P1.copy(T).addScaledVector(s, t); if (this.draussen(P1, 0.06, U1).lengthSq() > 1e-6) s.addScaledVector(U1, 0.9 / t).normalize(); }
     const c = s.dot(f), G = Math.cos(38 * GRAD); if (Math.abs(c) > G) { U1.copy(s).addScaledVector(f, -c); if (U1.lengthSq() < 1e-4) U1.set(-1, 0, 0.3).addScaledVector(f, f.x - 0.3 * f.z); U1.normalize(); s.copy(U1).multiplyScalar(Math.sin(38 * GRAD)).addScaledVector(f, Math.sign(c) * G); }   // nie in Richtung des Unterarms: den Griff gibt es nicht

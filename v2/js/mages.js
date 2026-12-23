@@ -92,8 +92,8 @@ export class MageFigure {
   attack() { this.geste = null; this.attackT = Math.max(0.3, (this.actions.Attack?.getClip().duration ?? 0.85) - 0.24); this.play('Attack', true); if (this.model) this.prunk?.stoss(this.spitze()); }
   // Zauber nur mit Armen und Oberkörper werfen (Mitspieler): die Beine laufen weiter
   wirf() { if (this.liegt) return; if (this.arme?.gut && this.actions.Attack) { this.arme.wirf(this.actions.Attack.getClip()); this.prunk?.stoss(this.spitze()); } else this.attack(); }
-  // Spitze des Stabs in Weltmaßen
-  spitze() { const B = this.knochen(), o = this.quelle?.spitze ? B.Staff : B.Stern || B.Staff; if (!o) return null; o.updateWorldMatrix(true, false); return this.quelle?.spitze ? P1.copy(this.quelle.spitze).applyMatrix4(o.matrixWorld) : o.getWorldPosition(P1); }
+  // Spitze des Stabs in Weltmaßen (stab: echter Zauberstab eines Mitspielers, siehe mitstab.js)
+  spitze() { if (this.stab?.g.visible) return this.stab.spitze(P1); const B = this.knochen(), o = this.quelle?.spitze ? B.Staff : B.Stern || B.Staff; if (!o) return null; o.updateWorldMatrix(true, false); return this.quelle?.spitze ? P1.copy(this.quelle.spitze).applyMatrix4(o.matrixWorld) : o.getWorldPosition(P1); }
   knochen() { if (this.bonesOf !== this.model) { this.bonesOf = this.model; this.bones = {}; this.model.traverse(o => { if (o.isBone) this.bones[o.name] = o; }); } return this.bones; }
   // Einmalige Geste (Winken, Jubel, Reden, Nicken …), danach geht es von selbst weiter. false: das Modell kennt sie nicht
   zeige(name) { const a = this.actions[name]; if (!a || this.liegt) return false; this.attackT = 0; this.geste = name; this.gesteT = a.getClip().duration - 0.24; this.play(name, true); return true; }

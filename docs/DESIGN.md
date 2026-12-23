@@ -1312,3 +1312,11 @@ dorthin („Frostsiegel 84 m · 1/3“), danach wieder zum Ziel. Alles zusammen 
 **Abklingzeiten im Buch (`kodex.js`).** Lädt ein Zauber nach, wird seine Rune dunkel, der Ring füllt sich und die restlichen Sekunden stehen groß darüber (Kapitel 1
 und 3). Unter dem Namen steht neben den Kosten die volle Abklingzeit, mit allen gekauften Verbesserungen. Die Zahlen sind Instanzen aus einem Zahlenbild, es wird
 kein Bild hochgeladen, wenn sie sich ändern.
+
+**Mitspieler: echter Stab, freie Arme (`mitstab.js`, `arme.js`).** Die Figur eines Mitspielers hält seinen wirklich ausgerüsteten Zauberstab samt Anhänger
+(Kennungen `stab`, `anh`, `spur` kommen mit dem Aussehen aus der Lobby); der gemalte Stab der Figur verschwindet dafür. Er zeigt genau dorthin, wohin der
+Mitspieler zeigt, spielt Ruhe, Zeichnen, Laden und Stoß wie der eigene, zieht beim Zeichnen seine Leuchtspur in die Luft, wird beim Einrasten zum Siegel
+und beim Wirken fliegt es los. Zustand (0 Ruhe, 1 Zeichnen, 2 eingerastet), Zauberfarbe und Oberseite des Stabs stehen in der Haltung ab Stelle 35; der
+Zustand wartet auf die Abspielzeit des Verlaufs, sonst risse die Spur ab, bevor die Hand ankommt. Echt verfolgte Hände (`frei`) gelten immer, auch tief
+unten, ohne Dämpfung und ohne Winkelgrenze des Stabs. Haltungen gehen 30-mal je Sekunde hinaus (Host: `ps` zwischen den Schnappschüssen).
+
