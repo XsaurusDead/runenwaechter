@@ -6,6 +6,7 @@ import { Colliders } from './collide.js';
 import { Footprints, gridHeights } from './placing.js';
 import { Wiese } from './wiese.js';
 import { stube, bewohner } from './stuben.js';
+import { passeAn } from './umriss.js';
 
 export const R1 = 112; // begehbarer Radius
 // Grundflächen der Bausteine (lokal x0, x1, z0, z1 in Metern, aus den Modellen gemessen): damit steht nichts ineinander
@@ -665,5 +666,6 @@ export function makeLayout1(seed = 1337) {
     const S = L.pfade.flatMap(q => q.p.slice(1).map((b, i) => [...q.p[i], ...b, q.w / 2])), auf = (x, z, d) => S.some(([ax, az, bx, bz, w]) => { const l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l)); return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < w + d; });
     L.grass = L.grass.filter(o => !auf(o.x, o.z, 0.05)); L.flowers = L.flowers.filter(o => !auf(o.x, o.z, 0.05)); L.small = L.small.filter(o => !auf(o.x, o.z, 0)); }
   L.sites = sites;
+  passeAn(L);   // Hindernisse auf die sichtbare Form bringen (ganz zum Schluss, das Verteilen rechnet mit den einfachen Kreisen)
   return L;
 }

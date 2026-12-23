@@ -10,9 +10,13 @@ export class Colliders {
       a.push(c);
     }
   }
+  // fern: zählt nur für Blicke und Schüsse, Schritte halten die passgenauen Formen auf (umriss.js)
   // niedrig: hält nur Schritte auf, Blicke und Schüsse gehen darüber hinweg (Bett, Tisch, liegende Säule). 2 = zählt auch bei der Wegsuche nicht (enge Räume)
   addCircle(x, z, r, tag) { const c = { t: 0, x, z, r, tag, off: false, seen: 0 }; this._insert(c, x - r, z - r, x + r, z + r); return c; }
   addSeg(ax, az, bx, bz, r = 0.18, tag) { const c = { t: 1, ax, az, bx, bz, r, tag, off: false, seen: 0 }; this._insert(c, Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r); return c; }
+
+  // Hindernisse (Menge) ganz herausnehmen
+  entferne(M) { this.all = this.all.filter(c => !M.has(c)); for (const [k, a] of this.grid) if (a.some(c => M.has(c))) this.grid.set(k, a.filter(c => !M.has(c))); }
 
   // Schiebt pos {x,z} aus allen Hindernissen heraus. Gibt true zurück, wenn etwas berührt wurde.
   resolve(pos, radius) {
@@ -25,7 +29,7 @@ export class Colliders {
       for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) {
         const a = this.grid.get(this._key(cx, cz)); if (!a) continue;
         for (const c of a) {
-          if (c.off) continue;
+          if (c.off || c.fern) continue;
           let px, pz;
           if (c.t === 0) { px = c.x; pz = c.z; }
           else {
@@ -68,7 +72,7 @@ export class Colliders {
     for (let cx = Math.floor((x - r) / this.cell); cx <= cx1; cx++) for (let cz = Math.floor((z - r) / this.cell); cz <= cz1; cz++) {
       const a = this.grid.get(this._key(cx, cz)); if (!a) continue;
       for (const c of a) {
-        if (c.off || c.niedrig === 2) continue; let ex = x, ez = z; const m = c.r + r;
+        if (c.off || c.fern || c.niedrig === 2) continue; let ex = x, ez = z; const m = c.r + r;
         if (c.t === 0) { ex -= c.x; ez -= c.z; } else { const dx = c.bx - c.ax, dz = c.bz - c.az, t = Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / (dx * dx + dz * dz || 1e-9))); ex -= c.ax + dx * t; ez -= c.az + dz * t; }
         if (ex * ex + ez * ez < m * m) return true;
       }

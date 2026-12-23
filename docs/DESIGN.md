@@ -984,6 +984,29 @@ bleibt frei, Einrichtung steht am Rand, Säulen und Felsen als Deckung liegen au
   Verschiebung der Gänge.
 - Mine: In der Wächterhalle sieht man weiter als in den Strecken. `world3.js` meldet dafür `mehr.v` (Sichtweite der Bausteine) und `mehr.nebel`.
 
+## Hindernisse nach Maß (`umriss.js`)
+
+Wo es so aussieht, als käme man vorbei, kommt man auch vorbei. Beim Verteilen rechnen die Karten weiter mit einfachen Kreisen und
+Strecken (Platzbedarf). Ganz am Ende tauscht `passeAn(L)` sie gegen Formen, die dem sichtbaren Grundriss des Bausteins zwischen Knie
+und Kopf folgen (Kreise und Strecken mit Radius, bis zu sieben je Modell). Die Karten selbst ändern sich dadurch nicht.
+
+- **Tafel `UMRISS`**: Name → Höhe und Formen im Maßstab 1, gemessen aus den Modellen (Dreiecke in Kniehöhe bis 1,8 m, Einsinktiefe
+  mitgerechnet, danach mit möglichst wenigen Formen eingepasst). Modelle, die nicht in der Tafel stehen, behalten Kreis oder Strecke –
+  neue Pakete funktionieren also auch ohne Eintrag. `passeAn` läuft am Ende von `makeLayout1/2/4` und nach `planeLeben`.
+- **`c.of`** nennt den Baustein eines Hindernisses; fehlt es, zählt dieselbe Mitte. **`c.genau`** = angepasste Form.
+- **`c.fern`** = gilt nur noch für Blicke und Schüsse (alte, einfache Form), nicht mehr für Schritte. War die alte Form viel zu groß
+  (sichtbare Fläche unter 60 %), fällt sie ganz weg.
+- **`c.statt`** = `[ax, az, bx, bz, Radius]`: Eine Wand, deren sichtbare Kante woanders steht als beim Verteilen angenommen
+  (Pyramiden, Stufentempel, Klippenfuß des Frostschlosses, Eishöhle). `null` = am Ende gar keine Wand: Die Eishöhle ist hinten offen
+  und durchlaufbar.
+- Dinge unter 1,15 m blockieren Schritte, aber keine Schüsse (`niedrig`); über ihre dünnen Zacken steigt man hinweg.
+- In der Wüste hält die Bernsteingrotte immer eine Gasse zur Truhe frei, und die Prachtallee stellt keine Sphinx mehr in eine
+  Pyramidentür (kam etwa auf jeder hundertsten Karte vor).
+
+Gemessen (Fläche, die frei aussah und trotzdem sperrte, je eine Karte): Frostschloss 353 → 130 m² (der Rest ist der Klippenfuß und die
+Kanten der Gletscherspalte), Wüste 801 → 176 m² (Rest: Felsen am Hang, Oasenbecken). Erreichbarkeit aller Truhen, Lager und Ziele:
+400 Wüsten-, 160 Grasland- und 160 Frostkarten ohne Ausfall.
+
 ## Sterben
 
 Die Sterbeclips der Figuren spielen auf der Stelle. `v2/js/sterben.js` verbindet sie mit Ort und Treffer; `view.js` (`startDeath`, `updateDeath`) ruft es auf.

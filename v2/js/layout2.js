@@ -7,6 +7,7 @@ import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Wiese } from './wiese.js';
+import { passeAn } from './umriss.js';
 
 export const R3 = 131;                 // Rand des Tals (dahinter steigen die Berge an)
 export const WALK3 = R3 - 9;           // begehbarer Radius
@@ -119,8 +120,8 @@ export function makeLayout2(seed = 4711) {
   L.thin = []; L.springs = []; L.fires = []; L.geysers = []; L.drops = []; L.tents = []; L.lights = [];
   // Feste Bausteine: n = Raureif-Baustein, dy = Höhe über dem Boden (oder y absolut), sx/sy/sz = eigener Maßstab je Achse, cr = Kollisionskreis
   const S = (n, x, z, rot = 0, s = 1, dy = 0, cr = 0, tag = 'ding', o = {}) => {
-    const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (cr) col.addCircle(x, z, cr, tag);
-    if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag); }   // längliche Teile: Strecke entlang der lokalen x-Achse
+    const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (cr) col.addCircle(x, z, cr, tag).of = e;
+    if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag).of = e; }   // längliche Teile: Strecke entlang der lokalen x-Achse
     return e; };
   // Umgestürztes Stück der Säule neben dem Stumpf: aufhalten ja, Schüsse gehen darüber
   const liegt = (e) => { const c = Math.cos(e.rot) * e.s, s = Math.sin(e.rot) * e.s, W = (a, b) => [e.x + a * c + b * s, e.z - a * s + b * c]; col.addSeg(...W(1.0, 0.65), ...W(2.55, 1.25), 0.45 * e.s, 'ding').niedrig = 1; };
@@ -141,8 +142,8 @@ export function makeLayout2(seed = 4711) {
       // Eishöhle: Höhlenmaul aus Eis, dahinter ein Tunnel (lokal längs z) mit Tropfeis, Leuchtkristallen, Eiszapfen, die herabfallen,
       // einem eingefrorenen Abenteurer und einer Truhe am Ende
       o.len = 15; o.wIn = 4.2;
-      for (const sd of [-1, 1]) { const [ax, az] = o.toW(sd * (o.wIn / 2 + 0.3), -o.len / 2), [bx, bz] = o.toW(sd * (o.wIn / 2 + 0.3), o.len / 2); col.addSeg(ax, az, bx, bz, 0.35, 'wall'); }
-      { const [ax, az] = o.toW(-o.wIn / 2, -o.len / 2 - 0.2), [bx, bz] = o.toW(o.wIn / 2, -o.len / 2 - 0.2); col.addSeg(ax, az, bx, bz, 0.35, 'wall'); }   // hinten geschlossen
+      for (const sd of [-1, 1]) { const [ax, az] = o.toW(sd * (o.wIn / 2 + 0.3), -o.len / 2), [bx, bz] = o.toW(sd * (o.wIn / 2 + 0.3), o.len / 2); col.addSeg(ax, az, bx, bz, 0.35, 'wall').statt = [...o.toW(sd * 3.62, -o.len / 2 - 0.2), ...o.toW(sd * 3.62, o.len / 2), 0.35]; }   // statt: Innenseite der Eiswand
+      { const [ax, az] = o.toW(-o.wIn / 2, -o.len / 2 - 0.2), [bx, bz] = o.toW(o.wIn / 2, -o.len / 2 - 0.2); col.addSeg(ax, az, bx, bz, 0.35, 'wall').statt = null; }   // hinten nur beim Verteilen geschlossen: der Tunnel ist sichtbar offen und durchlaufbar
       S('RF_Hoehle', ...o.toW(0, o.len / 2 - 0.4), o.rot, 1, -0.1);
       for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 3.6, o.len / 2 - 0.4); col.addCircle(x, z, 1.3, 'wall'); }   // Seiten des Höhlenmauls
       const [chx, chz] = o.toW(0, -o.len / 2 + 1.6); chest('c_hoehle', chx, chz, o.rot + Math.PI);
@@ -165,7 +166,7 @@ export function makeLayout2(seed = 4711) {
       const walls = [[-4, -4, 4, -4], [-4, -4, -4, 1.5], [4, -4, 4, 0]];
       for (const [ax, az, bx, bz] of walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz); col.addSeg(x0, z0, x1, z1, 0.45, 'wall'); }
       o.walls = walls;
-      S('RF_Bogen', ...o.toW(0, 4.6), o.rot, 0.85, -0.05); for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 2.25, 4.6); col.addCircle(x, z, 0.7, 'wall'); }
+      const bogen = S('RF_Bogen', ...o.toW(0, 4.6), o.rot, 0.85, -0.05); for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 2.25, 4.6); col.addCircle(x, z, 0.7, 'wall').of = bogen; }
       liegt(S('RF_SaeuleBruch', ...o.toW(-6.0, 3.2), o.rot - Math.PI / 2 + 0.25, 1, 0, 0.8)); liegt(S('RF_SaeuleBruch', ...o.toW(6.2, 0.6), o.rot + Math.PI / 2 + 0.2, 0.9, 0, 0.72));
       S('RF_Sarkophag', ...o.toW(-1.1, -1.0), o.rot + Math.PI / 2, 1, 0, 0, 'ding', { seg: [1.2, 0.6] });
       for (const [lx, lz] of [[-2.6, 1.6], [2.4, 1.9], [6.4, 3.2]]) S('RF_Grabstein', ...o.toW(lx, lz), o.rot + (r() - 0.5) * 0.5, 0.9 + r() * 0.2, -0.05, 0.4);
@@ -276,7 +277,8 @@ export function makeLayout2(seed = 4711) {
   { const side = r() < 0.5 ? -1 : 1, a = Math.PI / 2 + side * 0.82, Rm = C.P + 8.4, x = cx + Math.cos(a) * Rm, z = cz + Math.sin(a) * Rm;
     const M = L.mine = frame({ x, z, rot: Math.atan2(Math.cos(a), Math.sin(a)) }); sites.push({ x, z, r: 8 });
     const W = (lx, lz) => M.toW(lx, lz);
-    for (const sd of [-1, 1]) { col.addCircle(...W(sd * 2.55, 0), 0.45, 'wall'); col.addCircle(...W(sd * 4.5, -0.9), 1.7, 'wall'); }
+    for (const sd of [-1, 1]) { col.addCircle(...W(sd * 2.55, 0), 0.45, 'wall'); }
+    const schutt = [-1, 1].map(sd => col.addCircle(...W(sd * 4.5, -0.9), 1.7, 'wall'));
     col.addSeg(...W(-2.6, -1.5), ...W(2.6, -1.5), 0.4, 'wall');   // dahinter der Berg
     L.mineCol = col.addSeg(...W(-2.1, 0.15), ...W(2.1, 0.15), 0.3, 'mine');
     // Frost-Minenteile aus „Nordlicht“ (die Grubenlampen schwingen, das Minentor davor setzt die Welt)
@@ -284,11 +286,11 @@ export function makeLayout2(seed = 4711) {
     for (const lz of [1.3, 3.7, 6.1]) S('NZ_Gleis', ...W(0, lz), M.rot, 1, -0.02);
     M.lamps = []; for (const sd of [-1, 1]) { const [lx, lz] = W(sd * 2.25, 0.95); M.lamps.push({ x: lx, z: lz }); light(lx, 3.0, lz, 'lamp', 0.8); }
     S('NZ_Lore', ...W(3.3, 2.8), M.rot + 0.35, 1, -0.02, 0.6); S('NZ_Holzstapel', ...W(-3.7, 2.3), M.rot + 0.2, 1, -0.02, 0.8);
-    for (const sd of [-1, 1]) S('NZ_Geroell', ...W(sd * 4.6, -1.0), M.rot + sd * 0.4, 0.8, -0.1);
+    for (const sd of [-1, 1]) schutt[(sd + 1) / 2].of = S('NZ_Geroell', ...W(sd * 4.6, -1.0), M.rot + sd * 0.4, 0.8, -0.1);
   }
   // Brüstung am Plateaurand und Klippenfuß: ganz herum, nur an der Treppe offen
-  const ring = (rad, rr, gapHalf) => { const M = 40; for (let i = 0; i < M; i++) { const a0 = i / M * 6.283, a1 = (i + 1) / M * 6.283, m = (a0 + a1) / 2, gx3 = Math.abs(Math.cos(m) * rad); if (Math.sin(m) > 0 && gx3 < gapHalf) continue; col.addSeg(cx + Math.cos(a0) * rad, cz + Math.sin(a0) * rad, cx + Math.cos(a1) * rad, cz + Math.sin(a1) * rad, rr, 'wall'); } };
-  ring(C.P - 0.4, 0.3, C.stairs.w / 2 + 0.2); ring(C.P + 7.2, 0.6, C.stairs.w / 2 + 2.6);
+  const ring = (rad, rr, gapHalf, r2 = 0) => { const M = 40; for (let i = 0; i < M; i++) { const a0 = i / M * 6.283, a1 = (i + 1) / M * 6.283, m = (a0 + a1) / 2, gx3 = Math.abs(Math.cos(m) * rad); if (Math.sin(m) > 0 && gx3 < gapHalf) continue; const k = col.addSeg(cx + Math.cos(a0) * rad, cz + Math.sin(a0) * rad, cx + Math.cos(a1) * rad, cz + Math.sin(a1) * rad, rr, 'wall'); if (r2) k.statt = [cx + Math.cos(a0) * r2, cz + Math.sin(a0) * r2, cx + Math.cos(a1) * r2, cz + Math.sin(a1) * r2, 0.4]; } };   // r2: wo die Klippe wirklich kniehoch ansteigt
+  ring(C.P - 0.4, 0.3, C.stairs.w / 2 + 0.2); ring(C.P + 7.2, 0.6, C.stairs.w / 2 + 2.6, C.P + 6.0);
   // Treppengeländer
   for (const sd of [-1, 1]) col.addSeg(cx + sd * (C.stairs.w / 2 + 0.25), C.stairs.z0 - 0.4, cx + sd * (C.stairs.w / 2 + 0.25), C.stairs.z1 + 0.4, 0.3, 'wall');
   // Goldene Kandelaber: neben der Treppe, oben und unten, vor dem Tor
@@ -392,5 +394,6 @@ export function makeLayout2(seed = 4711) {
   L.chestKit = 'RF_Truhe';   // Truhen aus dem Raureif-Paket (Deckel klappt auf)
   // Gipfel (Nordlicht) krönen die Bergkette rundum, zur Talmitte gewandt
   L.peaks = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r() * 0.35, d = R3 + 27 + r() * 6, x = Math.cos(a) * d, z = Math.sin(a) * d; L.peaks.push({ x, z, rot: Math.atan2(-x, -z) + (r() - 0.5) * 0.3, s: 1.1 + r() * 0.45 }); }
+  passeAn(L);   // Hindernisse auf die sichtbare Form bringen (ganz zum Schluss, das Verteilen rechnet mit den einfachen Kreisen)
   return L;
 }

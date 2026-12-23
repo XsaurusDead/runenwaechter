@@ -11,6 +11,7 @@ import { Colliders } from './collide.js';
 import { Footprints } from './placing.js';
 import { Wiese } from './wiese.js';
 import { richteKammern } from './kammern.js';
+import { passeAn } from './umriss.js';
 
 export const R4 = 132;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const WALK4 = R4 - 10;          // begehbarer Radius
@@ -161,7 +162,7 @@ export function makeLayout4(seed = 9101) {
   // x-Achse, y absolute Höhe, sy Höhenmaßstab (relativ), rx Neigung um die lokale x-Achse, deko kleines Zeug (eigener Stapel),
   // room Pyramide, in deren Halle der Baustein steht (wird nur in der Nähe gezeichnet)
   const F = new Footprints(FOOT4, 8);   // belegte Flächen im Freien
-  const S = (n, x, z, rot = 0, s = 1, dy = 0, cr = 0, tag = 'ding', o = {}) => { const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (!o.room) F.add(F.of(n, x, z, rot, s), n); if (cr) col.addCircle(x, z, cr, tag); if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag); } return e; };
+  const S = (n, x, z, rot = 0, s = 1, dy = 0, cr = 0, tag = 'ding', o = {}) => { const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (!o.room) F.add(F.of(n, x, z, rot, s), n); if (cr) col.addCircle(x, z, cr, tag).of = e; if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag).of = e; } return e; };
   // Wie S, aber nur, wenn der Platz frei ist (gap = Abstand in Metern)
   const put = (gap, n, x, z, rot, s, ...a) => F.hit(F.of(n, x, z, rot, s), gap) ? false : S(n, x, z, rot, s, ...a);
   const light = (x, y, z, c, k = 1, o = {}) => L.lights.push({ x, y, z, c, k, ...o });
@@ -181,8 +182,9 @@ export function makeLayout4(seed = 9101) {
   // Wände: außen die Grundkante (mit Türlücke), innen die Hallenwand, dazwischen der Gang durch die Schräge
   const walls = (p) => {
     const h = p.S / 2, hi = p.hi, dw = p.door / 2 + 0.3, W2 = (lx, lz) => p.toW(lx, lz), big = p === G;
-    const ring = (q, gap) => { col.addSeg(...W2(-q, -q), ...W2(q, -q), 0.45, 'wand'); col.addSeg(...W2(-q, -q), ...W2(-q, q), 0.45, 'wand'); col.addSeg(...W2(q, -q), ...W2(q, q), 0.45, 'wand'); col.addSeg(...W2(-q, q), ...W2(-gap, q), 0.45, 'wand'); col.addSeg(...W2(gap, q), ...W2(q, q), 0.45, 'wand'); };
-    ring(h, dw); ring(hi, dw);
+    // q2: wo die Wand wirklich sichtbar ist (außen beginnt die Schräge erst hinter der Grundkante, innen steht die Hallenwand)
+    const kanten = (q, gap) => [[-q, -q, q, -q], [-q, -q, -q, q], [q, -q, q, q], [-q, q, -gap, q], [gap, q, q, q]].map(([a, b, c, d]) => [...W2(a, b), ...W2(c, d), 0.45]), ring = (q, gap, q2) => { const N = kanten(q2, gap); kanten(q, gap).forEach((k, i) => { col.addSeg(...k, 'wand').statt = N[i]; }); };
+    ring(h, dw, h - 0.5); ring(hi, dw, hi + 0.38);
     const outer = big ? 34 : h + 1.2 * p.sc;
     for (const sd of [-1, 1]) col.addSeg(...W2(sd * dw, hi), ...W2(sd * dw, outer), 0.4, 'wand');   // Gang (bei der großen durch den Portalbau)
     if (big) {
@@ -315,14 +317,15 @@ export function makeLayout4(seed = 9101) {
       camp('l4_tempel', o.x, o.z, ['grabwaechter', 'mumie', 'mumie'], { wake: 18 });
     } else if (k === 'gerippe') {
       // Gerippe eines riesigen Sandwurms, halb im Sand
-      at('SG_Riesengerippe', 0, 0, 0, 1, 0, { seg: [8.6, 1.4] }); col.addCircle(...W2(-8.8, -0.3), 1.6, 'knochen');
+      { const g = at('SG_Riesengerippe', 0, 0, 0, 1, 0, { seg: [8.6, 1.4] }); col.addCircle(...W2(-8.8, -0.3), 1.6, 'knochen').of = g; }
       at('SG_Knochen', 4.6, 6.8, 1, 1); at('SG_Knochen', -5, -6.9, 2, 1); at('SG_Sandhaufen', 6.6, -7.0, 0, 1, 1.0);
       chest('c_gerippe', ...W2(1.5, 6.6), o.rot + 1);
       camp('l4_gerippe', ...W2(0, 8), ['sandskorpion', 'sandskorpion', 'schakal'], { wake: 18 });
     } else if (k === 'kristalle') {
       // Bernsteingrotte: leuchtende Kristalle, Glutpilze, Stalagmiten
-      const rund = (n, i, a, d, da, dd, s, ...q) => { for (let k = 0; k < 30; k++) { const aa = a + (r() - 0.5) * da * (1 + k * 0.05), dk = d + (r() - 0.5) * dd, x = o.x + Math.cos(aa) * dk, z = o.z + Math.sin(aa) * dk, e = put(0.12, n, x, z, r() * 6, s, ...q); if (e) return e; } return null; };   // nächster freier Platz im Kreis
-      chest('c_kristall', o.x, o.z, r() * 6); at('SG_Stalagmit', 8.2, 2, 0, 1.2, 1.1); at('SG_Stalagmit', -7.6, -3.5, 1, 1.0, 1.0);
+      const wT = r() * 6, gasse = (x, z, s) => { const dx = x - o.x, dz = z - o.z; return dx * Math.sin(wT) + dz * Math.cos(wT) > 0 && Math.abs(dx * Math.cos(wT) - dz * Math.sin(wT)) < 1.2 + 0.6 * s; };   // vor der Truhe bleibt immer eine Gasse frei
+      const rund = (n, i, a, d, da, dd, s, ...q) => { for (let k = 0; k < 30; k++) { const aa = a + (r() - 0.5) * da * (1 + k * 0.05), dk = d + (r() - 0.5) * dd, x = o.x + Math.cos(aa) * dk, z = o.z + Math.sin(aa) * dk; if (gasse(x, z, s)) continue; const e = put(0.12, n, x, z, r() * 6, s, ...q); if (e) return e; } return null; };   // nächster freier Platz im Kreis
+      chest('c_kristall', o.x, o.z, wT); at('SG_Stalagmit', 8.2, 2, 0, 1.2, 1.1); at('SG_Stalagmit', -7.6, -3.5, 1, 1.0, 1.0);
       for (let i = 0; i < 9; i++) { const s = 0.9 + r() * 1.0, e = rund('SG_Bernstein', i, i * 2.4, 5.4, 1.2, 5.4, s, -0.05, 0.55 * s, 'kristall'); if (e && i % 3 === 0) light(e.x, 1.4 * s, e.z, 'crystal', 0.6); }
       for (let i = 0; i < 4; i++) rund('SZ_Wuestenrose', i, i * 1.57 + 0.8, 5.2, 0.8, 1.5, 1 + r() * 0.5, -0.05, 0.7);
       for (let i = 0; i < 4; i++) rund('SG_Glutpilze', i, i * 1.6, 7.5, 1, 1, 1 + r() * 0.5, 0, 0.4);
@@ -341,7 +344,7 @@ export function makeLayout4(seed = 9101) {
       camp('l4_sphinx', ...W2(0, 12), ['grabwaechter', 'schakal'], { wake: 18 });
     } else if (k === 'baustelle') {
       // Verlassene Baustelle: Stufenpyramide mit Feuerbecken, behauene Blöcke, Geröll und Sand
-      at('SG_Stufenpyramide', 0, -1, 0, 1); { const q = 7.2; for (const [a, b, c2, d] of [[-q, -q, q, -q], [-q, q, q, q], [-q, -q, -q, q], [q, -q, q, q]]) col.addSeg(...W2(a, b - 1), ...W2(c2, d - 1), 0.4, 'wand'); }
+      at('SG_Stufenpyramide', 0, -1, 0, 1); { const eck = (q) => [[-q, -q, q, -q], [-q, q, q, q], [-q, -q, -q, q], [q, -q, q, q]].map(([a, b, c2, d]) => [...W2(a, b - 1), ...W2(c2, d - 1), 0.4]), N = eck(6.62); eck(7.2).forEach((k, i) => { col.addSeg(...k, 'wand').statt = N[i]; }); }
       light(...(() => { const [x, z] = W2(0, -1); return [x, 10.25, z]; })(), 'fire', 1.2);
       at('SG_Steinbloecke', -9.8, 5.6, 0.6, 1, 0, { seg: [1.9, 0.9] }); at('SG_Steinbloecke', 9.8, 5.2, -0.9, 1, 0, { seg: [1.9, 0.9] });
       at('SG_Geroell', 4.4, 8.4, 0, 1, 1.2); at('SG_Sandhaufen', -4.8, 8.6, 0, 1, 1.0);
@@ -376,19 +379,19 @@ export function makeLayout4(seed = 9101) {
   L.lanterns = [];
   for (let i = 0; i < main.length - 2; i++) { const [ax, az] = main[i], [bx, bz] = main[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 12; t < len - 8; t += 20 + r() * 6) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd = L.lanterns.length % 2 ? 1 : -1, x = ax + ux * t - uz * 3.0 * sd, z = az + uz * t + ux * 3.0 * sd; if (Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 2 || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5) || pyrs.some(p => inSquare(p, x, z, 2))) continue; const lamp = L.lanterns.length % 2; if (!put(0.3, lamp ? 'SG_Laterne' : 'SG_Feuerschale', x, z, Math.atan2(ux, uz), lamp ? 1 : 0.85, 0, lamp ? 0.25 : 0.6, 'lantern')) continue; pad(x, z, 1); L.lanterns.push({ x, z }); light(x + (lamp ? uz * 0.59 : 0), lamp ? 2.23 : 1.9, z - (lamp ? ux * 0.59 : 0), lamp ? 'lamp' : 'fire', 0.8); } }
   { const [ax, az] = main[2], [bx, bz] = main[3], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, yaw = Math.atan2(ux, uz);
-    for (let t = len - 4, k = 0; t > Math.max(6, len - 40) && k < 8; t -= 7, k += 2) for (const sd of [-1, 1]) { const x = ax + ux * t - uz * 4.2 * sd, z = az + uz * t + ux * 4.2 * sd; if (inSquare(G, x, z, 1) || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 2)) continue; if (put(0.3, 'SG_Widdersphinx', x, z, yaw - sd * Math.PI / 2, 1, 0, 0, 'saeule', { seg: [0.3, 1.0] })) pad(x, z, 2); } }
+    for (let t = len - 4, k = 0; t > Math.max(6, len - 40) && k < 8; t -= 7, k += 2) for (const sd of [-1, 1]) { const x = ax + ux * t - uz * 4.2 * sd, z = az + uz * t + ux * 4.2 * sd; if (inSquare(G, x, z, 1) || pyrs.some(p => p !== G && inSquare(p, x, z, 2.5)) || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 2)) continue; if (put(0.3, 'SG_Widdersphinx', x, z, yaw - sd * Math.PI / 2, 1, 0, 0, 'saeule', { seg: [0.3, 1.0] })) pad(x, z, 2); } }
 
   // ---------------------------------------------------------------- Höhle: Felssäulen bis zur Decke, Felsen, Tropfsteine, Sand
   const clear = (x, z, pad) => pathDist(x, z) > 2.8 + pad && !pyrs.some(p => inSquare(p, x, z, 6 + pad)) && Math.hypot(x - oasis.x, z - oasis.z) > oasis.r + 4 + pad && Math.hypot(x - L.start.x, z - L.start.z) > 8 + pad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + pad) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1 + pad);
   const scatter = (n, pad, rmin, rmax, fn) => { for (let i = 0, k = 0; i < n * 40 && k < n; i++) { const a = r() * 6.283, d = rmin + Math.sqrt(r()) * (rmax - rmin), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, pad)) continue; if (fn(x, z, k) !== false) k++; } };
   const SAEULENFUSS = [[0, 0, 4.3], [14, 5.2, 1.4], [66, 5.5, 1.5], [120, 5.9, 1.4], [187, 5.2, 1.4], [241, 5.8, 1.4]];   // Umriss am Boden: Kern und fünf Ausläufer (Winkel in Grad, Abstand, Halbmesser)
   L.columns = [];   // gewaltige Felssäulen vom Boden bis zur Decke (SG_Felssaeule, in der Höhe gestreckt)
-  for (let i = 0, n = 0; i < 600 && n < 7; i++) { const a = r() * 6.283, d = rnd(55, WALK4 - 8), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 8) || L.columns.some(c => Math.hypot(c.x - x, c.z - z) < 40)) continue; const rr = rnd(4.5, 7), y = lowAt(x, z, rr * 0.9) - 0.4, w = r() * 6.283; if (!put(0.5, 'SG_Felssaeule', x, z, w, rr / 6.4, 0, 0, 'fels', { y, sy: (ceilY(x, z) + 2 - y) / 32.6 / (rr / 6.4) })) continue; L.columns.push({ x, z, r: rr }); for (const [g, d2, q] of SAEULENFUSS) { const e = g * Math.PI / 180, lx = Math.cos(e) * d2, lz = Math.sin(e) * d2, k = rr / 6.4; col.addCircle(x + (lx * Math.cos(w) + lz * Math.sin(w)) * k, z + (lz * Math.cos(w) - lx * Math.sin(w)) * k, q * k, 'fels'); } n++; }
+  for (let i = 0, n = 0; i < 600 && n < 7; i++) { const a = r() * 6.283, d = rnd(55, WALK4 - 8), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 8) || L.columns.some(c => Math.hypot(c.x - x, c.z - z) < 40)) continue; const rr = rnd(4.5, 7), y = lowAt(x, z, rr * 0.9) - 0.4, w = r() * 6.283; const fs = put(0.5, 'SG_Felssaeule', x, z, w, rr / 6.4, 0, 0, 'fels', { y, sy: (ceilY(x, z) + 2 - y) / 32.6 / (rr / 6.4) }); if (!fs) continue; L.columns.push({ x, z, r: rr }); for (const [g, d2, q] of SAEULENFUSS) { const e = g * Math.PI / 180, lx = Math.cos(e) * d2, lz = Math.sin(e) * d2, k = rr / 6.4; col.addCircle(x + (lx * Math.cos(w) + lz * Math.sin(w)) * k, z + (lz * Math.cos(w) - lx * Math.sin(w)) * k, q * k, 'fels').of = fs; } n++; }
   // Felswände an der Höhlengrenze (zur Mitte gewandt)
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + r() * 0.3, d = WALK4 + 2, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.pois.some(o => o.k === 'grabtunnel' && Math.hypot(o.x - x, o.z - z) < 20) || Math.hypot(x - L.start.x, z - L.start.z) < 20) continue; put(0.3, 'SG_Hoehlenwand', x, z, Math.atan2(-x, -z), 1.2 + r() * 0.4, -0.5); }
   // Streuung: Großes zuerst, jedes Stück nur auf freiem Platz
   L.rocks = []; const rot = () => r() * 6.283;
-  scatter(3, 6.0, 40, WALK4 - 6, (x, z) => { const w = rot(), s = 1 + r() * 0.3; if (!put(0.6, 'SG_Felsbogen', x, z, w, s, -0.2, 0, 'rock')) return false; for (const sd of [-1, 1]) col.addCircle(x + Math.cos(w) * 4.4 * s * sd, z - Math.sin(w) * 4.4 * s * sd, 1.3 * s, 'rock'); });
+  scatter(3, 6.0, 40, WALK4 - 6, (x, z) => { const w = rot(), s = 1 + r() * 0.3; const fb = put(0.6, 'SG_Felsbogen', x, z, w, s, -0.2, 0, 'rock'); if (!fb) return false; for (const sd of [-1, 1]) col.addCircle(x + Math.cos(w) * 4.4 * s * sd, z - Math.sin(w) * 4.4 * s * sd, 1.3 * s, 'rock').of = fb; });
   // Sandfälle aus Spalten der Decke und Lichtschächte (bis an die Decke gestreckt)
   scatter(5, 2.4, 30, WALK4 - 8, (x, z) => { const s = 1.1, y = lowAt(x, z, 1.8) - 0.05; return !!put(0.4, 'SG_Sandfall', x, z, rot(), s, 0, 1.6, 'rock', { y, sy: (ceilY(x, z) - y + 0.8) / 12.8 / s }); });
   scatter(VAR.id === 'sonnengrotte' ? 6 : 3, 1.0, 15, WALK4 - 14, (x, z) => { const s = 1.2, y = lowAt(x, z, 1.6); if (F.hit(F.rect(x, z, 2.1, 2.1), 0.3)) return false; F.add(F.rect(x, z, 1.4, 1.4), 'licht'); S('SG_Lichtschacht', x, z, rot(), s, 0, 0, 'ding', { y, sy: (ceilY(x, z) - y + 0.8) / 14.25 / s }); });
@@ -447,5 +450,6 @@ export function makeLayout4(seed = 9101) {
   L.fog = { x: gx, z: gz, r0: 210, r1: 18 };
   // Treibsand liegt ganz zum Schluss eben: Bauwerke in der Nähe haben den Sand ringsum verändert, sonst verschwände die Falle unter einer Kuppe
   const eben = L.quick.map(q => heightAt(q.x, q.z)); L.quick.forEach((q, i) => { q.y = eben[i]; });
+  passeAn(L);   // Hindernisse auf die sichtbare Form bringen (ganz zum Schluss, das Verteilen rechnet mit den einfachen Kreisen)
   return L;
 }
