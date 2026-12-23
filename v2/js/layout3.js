@@ -361,7 +361,7 @@ export function makeLayout3(seed = 49) {
   for (const p of pillars) { props.push({ n: 'Felssaeule', x: p.x, y: 0, z: p.z, rot: p.x * 3, s: 1.15 }); props.push({ n: 'Kristall', x: p.x + Math.sign(arena.x - p.x) * 1.25, y: 0, z: p.z + Math.sign(arena.z - p.z) * 0.9, rot: p.z, s: 1.1 }); lamps.push({ x: p.x + Math.sign(arena.x - p.x) * 1.3, y: 1.0, z: p.z + Math.sign(arena.z - p.z) * 0.9, c: [0.22, 0.95, 0.82], k: 1.5, crystal: true }); }
   for (const [dx, dz, s] of [[-8.6, -5.6, 1.4], [8.4, -5.9, 1.3], [-9.8, 2.6, 1.0], [9.9, 2.2, 1.2], [-4.8, 8.6, 0.9], [5.2, 8.4, 1.0]]) { props.push({ n: 'Kristall', x: arena.x + dx, y: 0, z: arena.z + dz, rot: dx + dz, s }); lamps.push({ x: arena.x + dx * 0.93, y: 1.1, z: arena.z + dz * 0.93, c: [0.22, 0.95, 0.82], k: 1.3 * s, crystal: true }); }
   for (let k = 0; k < 9; k++) { const a = k * 0.7 + 0.3, d = 4 + (k % 3) * 2.6; props.push({ n: 'Stalaktit', x: arena.x + Math.cos(a) * d, y: ceilAt(arena.x + Math.cos(a) * d, arena.z + Math.sin(a) * d) - 0.1, z: arena.z + Math.sin(a) * d, rot: a, s: 1.6 + (k % 3) * 0.6, top: true }); }
-  lamps.push({ x: portal.x, y: 2.2, z: portal.z + 1.4, c: [1.0, 0.38, 0.12], k: 1.6 });   // rot glimmender Durchgang zur Wüste
+  lamps.push({ x: portal.x, y: 2.2, z: portal.z + 1.4, c: [1.0, 0.38, 0.12], k: 1.8, hidden: true });   // rot glimmender Durchgang zur Wüste
   // weiches Grundlicht der Halle (kein Leuchtpunkt), damit der Kampf lesbar bleibt
   lamps.push({ x: arena.x, y: 5.5, z: arena.z, c: [0.3, 0.75, 0.8], k: 2.6, R: 17, soft: 60, hidden: true, crystal: true });
   gleise(nodes[G].x + GS / 2, nodes[G].z, 0, -1, railNode.has(G) ? PLATTE - GS / 2 : 0, 12);
@@ -372,6 +372,7 @@ export function makeLayout3(seed = 49) {
   const fires = [];
   const clearAround = (x, z, rad) => { for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (!p.top && !p.wall && p.n !== 'Lore' && Math.hypot(p.x - x, p.z - z) < rad) props.splice(i, 1); } };
   const fire = (x, z) => { prop('Feuerkorb', x, z, (x * 7 + z * 3) % 6.283, 1, 0, 0.5); lamps.push({ x, y: 1.35, z, c: [1.0, 0.5, 0.18], k: 1.5, crystal: true }); fires.push({ x, y: 1.25, z }); };
+  for (const sd of [-1, 1]) fire(portal.x + sd * 3.0, portal.z + 1.0);   // Feuerkörbe am Durchgang zur Wüste: das Ziel ist quer durch die Halle zu sehen
   for (const c of chambers) {
     const nd = nodes[c.n], used = [...adj[c.n]].map(q => [Math.sign(nodes[q].x - nd.x), Math.sign(nodes[q].z - nd.z)]);
     for (const q of stubs) if (q.a === c.n) used.push([q.dx, q.dz]);
@@ -633,6 +634,9 @@ export function makeLayout3(seed = 49) {
                 taken.add(taken.of(n, p.x, p.z, p.rot, p.s), n); props.push(p); if (!da) lamps.push({ x: p.x, y: 0.75, z: p.z, c: farbe, k: farbe === warm ? 1.15 : 1.25, R: 7.5, soft: 4.5, hidden: true }); da = true; }
               if (da) break; } if (da) break; }
           if (da) letzte = art; } }
+      // Kammern, denen die Stimmung alle Lampen genommen hat: eine brennt noch
+      for (const c of chambers) { const nd = nodes[c.n], P = [[0, 0], [2, 2], [-2, 2], [2, -2], [-2, -2]].filter(([a, b]) => walkAt(nd.x + a, nd.z + b)); if (!P.length || P.reduce((s, [a, b]) => s + hell(nd.x + a, nd.z + b), 0) / P.length >= 0.34) continue;
+        lamps.push({ x: nd.x + 0.9, y: 2.75, z: nd.z + 0.9, c: VAR.id === 'lava' ? [1.0, 0.56, 0.22] : [1.0, 0.66, 0.36], k: 1.35, R: 11, flicker: VAR.id === 'zerfall' }); }
       // Truhen in finsteren Sackgassen: ein Grubenlicht aus Kerzen neben der Truhe, damit der Fund lockt
       for (const c of chests) { if (hell(c.x, c.z) >= 0.16) continue; const co = Math.cos(c.rot || 0), si = Math.sin(c.rot || 0), sd0 = q() < 0.5 ? -1 : 1; let da = false;
         for (const [du, dv] of [[0.95, -0.1], [-0.95, -0.1], [1.05, 0.35], [-1.05, 0.35], [0.8, 0.75], [-0.8, 0.75]]) { const u = du * sd0, p = { n: 'Kerzen', x: c.x + u * co + dv * si, y: 0, z: c.z - u * si + dv * co, rot: q() * 6.28, s: 1.25 + q() * 0.2, solid: 0 }; if (da || !walkAt(p.x, p.z) || pitAt(p.x, p.z) || !taken.fit(p, 0.15, 0.03, (x, z) => inside(taken.of('Kerzen', x, z, p.rot, p.s), 0.05))) continue;
