@@ -407,7 +407,7 @@ Neue Holo-Karte und neues Zauberbuch für die linke Hand, vom Projektinhaber ber
 
 Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgestellt.
 
-- `v2/assets/magier/<Figur>.glb`: Modell mit acht Bewegungen und dem Schmuck der Skins (`Schmuck2` bis `Schmuck6`), je auch `_mobil` (Quest). `<Figur>_<Skin>.webp` ist das Farbbild des Skins.
+- `v2/assets/magier/<Figur>.glb`: Modell mit acht Bewegungen und dem Schmuck der Skins (`Schmuck2` bis `Schmuck6`), je auch `_mobil` (Quest). `<Figur>_<Skin>.webp` ist das Farbbild des Grundskins.
 - `v2/assets/magier/Haendler*`: Händler Mirko.
 - `v2/assets/mages/` bleibt als Ersatz: Spielstände speichern diese Pfade, und fehlt eine neue Datei, erscheint das alte Modell.
 - **Nicht mit gltf-transform bearbeiten**: Blick und Skins suchen Knochen und Stoffe über ihre Namen.
@@ -416,7 +416,7 @@ Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgeste
 
 `v2/assets/magier/prunk/` (50 Figuren in je zwei Fassungen, dazu `Teile.webp`, `Kreise.webp`, `Karten.webp`; 102 MB): vom Projektinhaber
 bereitgestellt; die Rechte liegen beim Projektinhaber. PC 61.000–65.000 Dreiecke, Quest 15.000–19.000. Geladen wird nur der Skin, der zu sehen ist.
-Die Farbbilder `v2/assets/magier/<Figur>_<Skin>.webp` der 50 abgelösten Skins sind nur noch Ersatz, falls ein Modell fehlt.
+Die Farbbilder der 50 abgelösten Skins sind gelöscht (in der Git-Geschichte bis `2cfbd36`); fehlt ein Prunk-Modell, erscheint das alte aus `v2/assets/mages/`.
 
 ## Himmel und Wetter
 

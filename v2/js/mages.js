@@ -2,7 +2,7 @@
 // Runenmagier (assets/magier): je Figur ein Modell mit den Bewegungen Idle, Move, Attack, Winken, Jubel, Reden, Nicken und Fallen, dazu je Skin
 // ein Farbbild. Der Skin schaltet außerdem seinen Schmuck ein (Netze Schmuck2…Schmuck6) und färbt die Leuchtteile. Fehlt etwas, kommen die bisherigen
 // Modelle (assets/mages, nur Idle, Move, Attack). Die kaufbaren Skins (Platz 2 bis 6) sind eigene Prunk-Modelle (assets/magier/prunk) mit eigenen
-// Bewegungen, Auftritt, Pose und Effekten (prunk.js); fehlt eines, kommt der Runenmagier mit dem Schmuck dieses Platzes. Geladen wird nur der gerade gebrauchte Skin; lange nicht gebrauchte Farbbilder werden freigegeben.
+// Bewegungen, Auftritt, Pose und Effekten (prunk.js); fehlt eines, kommt das bisherige Modell. Geladen wird nur der gerade gebrauchte Skin; lange nicht gebrauchte Farbbilder werden freigegeben.
 import * as THREE from 'three';
 import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -54,7 +54,7 @@ const alt = (file) => loader.loadAsync(file).then(g => {
 export function loadMage(file) {
   if (!cache.has(file)) {
     const [, name, skin] = file.match(/assets\/mages\/\w+\/(\w+?)_(\w+)\.glb$/) || [];
-    const p = (name ? (prunkVon(name, skin) ? ladePrunkskin(name, skin).catch(e => { console.warn('Prunk-Skin fehlt, Runenmagier mit Schmuck:', file, e); return ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot); }) : ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot)).catch(e => { console.warn('Runenmagier fehlt, bisheriges Modell:', file, e); return alt(file); }) : alt(file)).then(q => { q.file = file; return q; }, e => { cache.delete(file); throw e; });
+    const p = (name ? (prunkVon(name, skin) ? ladePrunkskin(name, skin) : ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot)).catch(e => { console.warn('Figur fehlt, bisheriges Modell:', file, e); return alt(file); }) : alt(file)).then(q => { q.file = file; return q; }, e => { cache.delete(file); throw e; });
     cache.set(file, p);
   }
   return cache.get(file);
