@@ -52,7 +52,7 @@ Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 4
 ### Anzeigen
 - **Linke Hand:** Die Armschiene (Holzschild mit Balken für Leben, Ausdauer und Mana) erscheint nur, solange der
   linke Abzug gehalten wird. Sonst ist die Hand leer und das Sichtfeld frei.
-- **Zauberliste:** erscheint nur auf Knopfdruck (B-Taste rechts, im Browser Tab) als schwebendes Buch mit Runen,
+- **Zauberliste:** erscheint nur auf Knopfdruck (Y-Taste links, im Browser Tab) als schwebendes Buch mit Runen,
   Abklingzeiten und Seltenheit. Sonst ist das Sichtfeld frei.
 - Abklingzeiten der Slots zusätzlich klein am Stab (leuchtende Ringe).
 
@@ -335,9 +335,9 @@ Karte: rund 1 Mio. und 340). Im Menü lässt sich die Qualität auf „mittel“
 
 ## 10c. Stand: Einstellungsmenü, Springen, Einrasten in Bewegung, Musik des Projektinhabers
 
-**Belegung (Quest).** Rechter Abzug zaubern · **A springen** · **B Zauberliste** · linker Stick laufen (drücken:
-sprinten) · rechter Stick drehen · **X Pause** · **Y Einstellungen** · linker Abzug Armschiene · linker Griff Trank.
-Im Browser: Leertaste springen, Tab Zauberliste, O Einstellungen, Esc Pause.
+**Belegung (Quest).** Rechter Abzug zaubern · **A springen** · **B Dash** · linker Stick laufen (drücken:
+sprinten) · rechter Stick drehen (drücken: Weltenkarte) · **X Menü** · **Y Zauberliste** · linker Abzug Zauberbuch · linker Griff Trank.
+Im Browser: Leertaste springen, C Dash, Tab Zauberliste, Esc oder O Menü.
 
 **Einstellungsmenü** (Y, im Browser O; auch über das Pausenmenü). Eine schwebende Tafel, die man mit dem Stab bedient.
 - *Ton:* getrennte Regler für Musik, Effekte und Umgebung, Anzeige des laufenden Stücks, „Nächstes Stück“.
@@ -599,7 +599,7 @@ gerade gespielten Ebene ein und wieder aus. Die Karte ist wie die echte Welt aus
 leuchtendes Gitter (Hügel überhöht, in der Mine die Stollen, in der Lavahalle die Dämme), in Ebene 1 dazu Wege, Häuser und
 Türme, das Ziel als violetten Punkt, dich als weißen Pfeil, Mitspieler als blaue Punkte und **jede noch ungeöffnete Truhe
 als goldenen Punkt**; geöffnete Truhen verschwinden. Am linken Controller ist keine Taste mehr frei (Abzug: Handanzeige,
-Griff: Trank, X: Pause, Y: Einstellungen, Stick: Sprint), deshalb liegt die Karte auf dem rechten Stick.
+Griff: Trank, X: Menü, Y: Zauberliste, Stick: Sprint), deshalb liegt die Karte auf dem rechten Stick.
 
 ## 10o. Basiszauber: nur noch Strich oder Winkel
 
@@ -1287,3 +1287,20 @@ Jeder kaufbare Skin (Platz 2 bis 6, also 50 Stück) ist eine eigene Figur mit ei
 - Der Ellbogen wird aus Schulter, Ober- und Unterarm berechnet, im Raum des Körpers statt des Kopfes. Beim Umsehen bleiben die Arme deshalb, wo sie sind. Knickt das Handgelenk stark, weicht der Ellbogen aus; kein Gelenk dreht schneller als ein echter Arm.
 - Der Oberkörper richtet sich nach Kopf und Händen; Snap-Turn dreht ihn sofort mit. Die Oberarme sind immer da, ihr Bündchen liegt am Ellbogen an.
 - Browser: Hände atmen, schwingen beim Laufen, ziehen beim Umsehen leicht nach, folgen beim Zeichnen der Maus und stoßen beim Zaubern nach vorn.
+
+## Dash, Menü und Wegmale
+
+**Dash (`dash.js`, `rig.dash`).** B am rechten Controller (Browser: C) macht einen Satz von 4,6 m in 0,27 s in Laufrichtung; wer steht, springt in
+Blickrichtung. Während des Dashs und 0,16 s danach zählt kein Treffer („Ausgewichen!“). Kosten: 15 Ausdauer, danach 1,1 s Pause (ein leiser Tick in der
+Hand sagt, dass er wieder bereit ist). Die Strecke wird in 14-cm-Schritten mit Kollision gerechnet: keine Wand wird durchtunnelt, vor steilen Stufen
+endet der Dash, Schluchten lassen sich damit überwinden. Treffer kommen bei jedem Spieler selbst an, deshalb gilt die Unverwundbarkeit auch im Koop ohne
+Verzögerung. In der Haltung reist Bit 32 mit: Mitspieler sehen den Windschweif und hören den Dash.
+
+**Ein Menü (`settings.js`).** Pause und Einstellungen sind eine Tafel (X, im Browser Esc oder O). Der Reiter „Spiel“ zeigt Ebene, Ziel, Zeit, Nebel und Münzen
+und die Knöpfe Weiterspielen, Ich stecke fest, Zauberliste, Weltenkarte, Zurück ins Schloss, Lobby verlassen, Zum Hauptmenü. Was den Ausflug beendet, fragt
+erst nach (zweiter Druck innerhalb von 5 s). „Ich stecke fest“ setzt auf den nächsten freien Platz; wer es bald darauf an derselben Stelle wieder drückt,
+kommt an den Anfang der Ebene. Auf „Spiel“ klingt die Pausenmusik, auf den anderen Reitern die der Ebene.
+
+**Wegmale (`wegmale.js`).** Die Aufgaben vor dem Bosstor stehen groß auf der Weltenkarte: die drei Frostsiegel als blaue Lichtsäulen, die drei Sonnensteine als
+orange Säulen über ihren Pyramiden. Der Ring am Fuß zeigt den Ladestand, ein Haken heißt erledigt. Solange eines offen ist, zeigen Kartenring und Schild
+dorthin („Frostsiegel 84 m · 1/3“), danach wieder zum Ziel. Alles zusammen ist ein Zeichenaufruf.

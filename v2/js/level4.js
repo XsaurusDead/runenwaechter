@@ -6,6 +6,7 @@
 // Unterwegs: Treibsand, Pfeilfallen im Gang der großen Pyramide, Speerfallen in der Gruft, Hinterhalte aus dem Sand,
 // Schakalrudel; die Oase und das Lagerfeuer der Karawane heilen. Gegner, Boss und Angriffseffekte stammen aus dem
 // Wüsten-Paket „Sonnengrab“ (sonnengrab.js): zehn Kreaturen mit eigenen Clips und 20 Effekte im RuneFX-Format.
+import { malEreignis, maleNeu } from './wegmale.js';
 import { ladeHimmel, bilderFuer } from './himmel.js';
 import { kampfAI } from './bosskampf.js';
 import { kheretPlan } from './bosse.js';
@@ -315,8 +316,8 @@ export function build(scene, Q, seed) {
   layout.relicsDone = 0;
   layout.goal = (s) => s.boss === 'dead' ? (layout.holeOpen ? 'Ziel: Spring in das Loch in der Halle – unten wartet das rote Portal zur Hölle' : 'Ziel: Plündere die Truhe am Thron') : s.boss === 'fight' ? 'Ziel: Besiege Kheret, den Skarabäuskönig' : layout.relicsDone >= layout.relics.length ? 'Ziel: Das Tor ist offen – betritt die große Pyramide im Norden' : `Ziel: Erwecke die Sonnensteine in den Pyramiden (${layout.relicsDone}/${layout.relics.length}) – folge den Lichtzeichen`;
   planeWelt(4, layout); const world = buildWorld4(layout, scene, Q);
-  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'w4relikt' && ev.st === 2) layout.relicsDone = Math.max(layout.relicsDone, ev.n || 0); if (ev.k === 'w4tor') { layout.relicsDone = layout.relics.length; layout.gateCol.off = true; } if (ev.k === 'w4einsturz') layout.holeOpen = true; onObj0(ev); };
-  const reset0 = world.reset; world.reset = () => { layout.relicsDone = 0; layout.gateCol.off = false; layout.holeOpen = false; reset0(); };
+  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'w4relikt') malEreignis(layout.relics, ev); if (ev.k === 'w4relikt' && ev.st === 2) layout.relicsDone = Math.max(layout.relicsDone, ev.n || 0); if (ev.k === 'w4tor') { layout.relicsDone = layout.relics.length; layout.relics.forEach((q, i) => malEreignis(layout.relics, { i, st: 2 })); layout.gateCol.off = true; } if (ev.k === 'w4einsturz') layout.holeOpen = true; onObj0(ev); };
+  const reset0 = world.reset; world.reset = () => { layout.relicsDone = 0; maleNeu(layout.relics); layout.gateCol.off = false; layout.holeOpen = false; reset0(); };
   belebe(4, layout, world);   // Erdmännchen, Kamele, Geckos, Ibisse, Steppenroller
   return { layout, world };
 }

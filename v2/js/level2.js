@@ -6,6 +6,7 @@
 // Gegner, Boss und alle Angriffseffekte stammen aus dem Frost-Paket „Raureif“ (raureif.js): jede Figur mit ihren eigenen
 // Bewegungen (Heulen, Rundhieb, Blocken, Zwicken, Stampfen, Wurf, Brüllen, Sprung, Salve, Atem, Bodenstoß …) und jeder Angriff
 // mit seinem RuneFX-Effekt (Aufladen, Flug, Fläche, Einschlag).
+import { malEreignis, maleNeu } from './wegmale.js';
 import { ladeHimmel, bilderFuer } from './himmel.js';
 import { ladeWasser, ladeWasserleben } from './wasser.js';
 import * as THREE from 'three';
@@ -294,8 +295,8 @@ export function build(scene, Q, seed) {
   // Zieltext für die Zauberliste. s = { key, boss }
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe am Thron und steig in den Mineneingang am Fuß des Schlossbergs' : s.boss === 'fight' ? 'Ziel: Besiege Hrimgar, den Frostkoloss' : layout.sealsBroken >= layout.seals.length ? 'Ziel: Das Tor ist offen – betritt den Hof des Frostschlosses im Norden' : `Ziel: Brich die Frostsiegel im Tal (${layout.sealsBroken}/${layout.seals.length}) – folge den Lichtkreisen`;
   planeWelt(2, layout); const world = buildWorld2(layout, scene, Q);
-  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'siegel' && ev.st === 2) layout.sealsBroken = Math.max(layout.sealsBroken, ev.n || 0); if (ev.k === 'frosttor') { layout.sealsBroken = layout.seals.length; layout.gateCol.off = true; } if (ev.k === 'f3mine' && layout.mineCol) layout.mineCol.off = true; if (ev.k === 'f3portal' && layout.heartCol) layout.heartCol.off = true; onObj0(ev); };   // Kollision auch beim Mitspieler freigeben
-  const reset0 = world.reset; world.reset = () => { layout.sealsBroken = 0; layout.gateCol.off = false; if (layout.heartCol) layout.heartCol.off = false; if (layout.mineCol) layout.mineCol.off = false; reset0(); };
+  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'siegel') malEreignis(layout.seals, ev); if (ev.k === 'siegel' && ev.st === 2) layout.sealsBroken = Math.max(layout.sealsBroken, ev.n || 0); if (ev.k === 'frosttor') { layout.sealsBroken = layout.seals.length; layout.seals.forEach((q, i) => malEreignis(layout.seals, { i, st: 2 })); layout.gateCol.off = true; } if (ev.k === 'f3mine' && layout.mineCol) layout.mineCol.off = true; if (ev.k === 'f3portal' && layout.heartCol) layout.heartCol.off = true; onObj0(ev); };   // Kollision auch beim Mitspieler freigeben
+  const reset0 = world.reset; world.reset = () => { layout.sealsBroken = 0; maleNeu(layout.seals); layout.gateCol.off = false; if (layout.heartCol) layout.heartCol.off = false; if (layout.mineCol) layout.mineCol.off = false; reset0(); };
   belebe(2, layout, world);   // Pinguine, Robben, Mammuts, Schneehasen, Schneeeulen
   return { layout, world };
 }

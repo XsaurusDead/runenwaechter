@@ -1,6 +1,6 @@
 import * as ss from '../../sternensiegel/control.js';
-// Einstellungsmenü im Spiel: eine schwebende Tafel, auf die man mit dem Stab (oder der Maus) zeigt.
-// Öffnen: Y am linken Controller, im Browser Taste O. Reiter: Ton, Grafik, Steuerung. Alles wird im Browser gespeichert.
+// Das eine Menü des Spiels (Pause und Einstellungen zusammen): eine schwebende Tafel, auf die man mit dem Stab (oder der Maus) zeigt.
+// Öffnen: X am linken Controller, im Browser Esc oder O. Reiter: Spiel (weiter, befreien, zurück ins Schloss …), Ton, Stimmen, Grafik, Effekte, Steuerung. Einstellungen werden im Browser gespeichert.
 import { Board } from './board.js';
 import { musicVolume, trackInfo, skipTrack } from './music.js';
 import { sfxVolume, ambientVolume, sfx } from './audio.js';
@@ -12,10 +12,11 @@ export const SET = { aura: true, rand: 1, aufl: 1, drehen: 30, vib: true, fps: f
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(SET)) if (typeof o[k] === typeof SET[k]) SET[k] = o[k]; } catch (e) { /* egal */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* egal */ } };
 
-// ctx: { quality(): 'hoch'|'mittel'|'niedrig', setQuality(q), apply(), stats(): { fps, calls, tris }, vr(): bool, where(): 'play'|'hub', online(): bool, onClose() }
+const REITER = [[5, 'Spiel'], [0, 'Ton'], [1, 'Stimmen'], [2, 'Grafik'], [3, 'Effekte'], [4, 'Steuerung']];
+// ctx: { spiel(): { titel, unter, zeilen, knoepfe }, reiter(tab), quality(): 'hoch'|'mittel'|'niedrig', setQuality(q), apply(), stats(): { fps, calls, tris }, vr(): bool, where(): 'play'|'hub', online(): bool, onClose() }
 export function makeSettings(ctx) {
   const board = new Board(1.08, 1024, 768, { onTop: true, order: 2050 }); board.mesh.visible = false; if (!board.werk) board.mesh.renderOrder = 2050;
-  const S = { open: false, tab: 0, t: 0 };
+  const S = { open: false, tab: 5, t: 0, frage: null, frageT: 0 };
   const set = (k, v) => { SET[k] = v; save(); ctx.apply(); sfx('click'); board.invalidate(); };
   const pct = (v) => `${Math.round(v * 100)} %`;
   function slider(ui, y, label, sub, v, fn, color) {
@@ -32,10 +33,15 @@ export function makeSettings(ctx) {
   }
   board.set((ui) => {
     const { W, H } = ui;
-    ui.frame('Einstellungen', ctx.vr() ? 'Y schließt · mit dem Stab zeigen, Abzug drücken' : 'O oder Esc schließt');
-    ui.tabs(['Ton', 'Stimmen', 'Grafik', 'Effekte', 'Steuerung'], S.tab, 112, (i) => { S.tab = i; sfx('click'); });
+    ui.frame(S.tab === 5 ? 'Menü' : 'Einstellungen', ctx.vr() ? 'X schließt · mit dem Stab zeigen, Abzug drücken' : 'Esc oder O schließt');
+    ui.tabs(REITER.map(r => r[1]), REITER.findIndex(r => r[0] === S.tab), 112, (i) => { S.tab = REITER[i][0]; S.frage = null; sfx('click'); ctx.reiter?.(S.tab); });
     const y0 = 196;
-    if (S.tab === 1) {   // Sprachchat: an/aus, Mikrofon wählen (mit Pegel), alle Stimmen, jede Stimme einzeln
+    if (S.tab === 5) {   // Spiel: wo man ist, was zu tun ist, und alles, was man im Pausenmenü braucht
+      const q = ctx.spiel(); ui.text(q.titel, 52, y0 + 14, { size: 36, bold: true, color: '#ffe2a0', maxW: 920 }); ui.text(q.unter, 52, y0 + 52, { size: 23, color: '#b8acc8', maxW: 920 });
+      if (q.ziel) ui.wrap(q.ziel, 52, y0 + 92, 920, 28, { size: 23, color: '#d8ecff', maxLines: 2 });
+      const n = q.werte.length, bw = 936 / Math.max(1, n); q.werte.forEach(([k, v], i) => { ui.text(k, 52 + i * bw, y0 + 160, { size: 19, color: '#a89cb8', maxW: bw - 12 }); ui.text(String(v), 52 + i * bw, y0 + 186, { size: 25, bold: true, maxW: bw - 12 }); });
+      q.knoepfe.forEach((k, i) => { const x = 44 + (i % 2) * 474, y = y0 + 224 + Math.floor(i / 2) * 84, frag = S.frage === k.id; ui.button(x, y, 462, 70, frag ? k.frage : k.label, () => { if (k.frage && !frag) { S.frage = k.id; S.frageT = 5; sfx('click'); board.invalidate(); return; } S.frage = null; sfx('click'); api.close(); k.fn(); }, { size: 27, color: frag ? '#ff9a7a' : k.farbe || '#ffffff', off: k.aus }); });
+    } else if (S.tab === 1) {   // Sprachchat: an/aus, Mikrofon wählen (mit Pegel), alle Stimmen, jede Stimme einzeln
       const vo = ctx.voices ? ctx.voices() : { mic: false, list: [], mics: [] }, vset = (fn) => (v) => { fn(v); saveVoice(); sfx('click'); board.invalidate(); };
       choice(ui, y0, 'Sprachchat', vo.mic || !ctx.online() ? `wer näher steht, ist lauter · bis ${VOX.weit} m` : 'kein Mikrofon freigegeben – du hörst nur zu', [[2, 'sprechen'], [1, 'nur hören'], [0, 'aus']], VOX.modus, vset((v) => { VOX.modus = v; }), { w: 150 });
       // Mikrofon: mit ‹ › durch die Geräte blättern; der Balken zeigt, ob etwas ankommt
@@ -85,8 +91,8 @@ export function makeSettings(ctx) {
       }
       ui.text('Belegung', 52, y0 + 206, { size: 30, bold: true, color: '#ffe2a0' });
       const rows = ctx.vr()
-        ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Zauberliste'], ['X', 'Pause'], ['Y', 'Einstellungen'], ['Linker Abzug', 'Anzeige an der Hand'], ['Linker Griff', 'Trank greifen'], ['R-Stick drücken', 'Holo-Karte']]
-        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Maus', 'umsehen und zielen'], ['Linke Taste', 'halten: Rune zeichnen'], ['Rechte Taste', 'erster Basiszauber'], ['1 – 6', 'Zauber sofort wirken'], ['Leertaste', 'springen'], ['Tab', 'Zauberliste'], ['Esc', 'Pause · Maus frei'], ['O', 'Einstellungen'], ['H / M', 'Heil- / Manatrank'], ['K', 'Holo-Karte']];
+        ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Dash: ausweichen, unverwundbar'], ['X', 'Menü'], ['Y', 'Zauberliste'], ['Linker Abzug', 'Zauberbuch'], ['Linker Griff', 'Trank greifen'], ['R-Stick drücken', 'Holo-Karte']]
+        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Maus', 'umsehen und zielen'], ['Linke Taste', 'halten: Rune zeichnen'], ['Rechte Taste', 'erster Basiszauber'], ['1 – 6', 'Zauber sofort wirken'], ['Leertaste', 'springen'], ['C', 'Dash: ausweichen'], ['Tab', 'Zauberliste'], ['Esc / O', 'Menü · Maus frei'], ['F', 'Zauberbuch'], ['H / M', 'Heil- / Manatrank'], ['K', 'Holo-Karte']];
       rows.forEach(([k, v], i) => { const cx = 52 + (i % 2) * 478, cy = y0 + 248 + Math.floor(i / 2) * 40; ui.text(k, cx, cy, { size: 22, maxW:156, bold: true, color: '#ffffff' }); ui.text(v, cx + 170, cy, { size: 21, color: '#cbbfd8', maxW: 290 }); });
     }
     ui.text(ctx.where() === 'play' ? (ctx.online() ? 'Im Koop läuft das Spiel weiter, während das Menü offen ist.' : 'Das Spiel ist angehalten, solange das Menü offen ist.') : '', 52, H - 56, { size: 21, color: '#8a809a', maxW: 640 });
@@ -94,7 +100,7 @@ export function makeSettings(ctx) {
   });
   const api = {
     board, mesh: board.mesh, get open() { return S.open; },
-    show(tab) { listMics(); if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); board.werk?.oeffne(); sfx('draw'); },
+    show(tab) { listMics(); if (tab != null) S.tab = tab; S.frage = null; ctx.reiter?.(S.tab); S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); board.werk?.oeffne(); sfx('draw'); },
     close() { if (!S.open) return; S.open = false;
       if(board.werk)board.werk.schliesse(0.10);else if(board.pressed===board.hits.length-1 && board.pressTime!=null){
         board.update();setTimeout(()=>{if(!S.open)board.mesh.visible=false},88);
@@ -102,7 +108,7 @@ export function makeSettings(ctx) {
       board.unpoint(); sfx('draw'); ctx.onClose?.(); },
     point(o, d) { return board.point(o, d, 5); },
     click() { return board.click(); },
-    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = S.tab === 1 ? 0.15 : 0.5; const tr = S.tab === 0 && trackInfo(), sig = tr ? tr.title + tr.n : ''; if (SET.fps || S.tab === 1 || sig !== S.sig) { S.sig = sig; board.invalidate(); } } board.update(); },
+    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = S.tab === 1 ? 0.15 : 0.5; if (S.frage && (S.frageT -= S.t) <= 0) { S.frage = null; board.invalidate(); } if (S.tab === 5 && !(S.takt = ((S.takt || 0) + 1) % 2)) board.invalidate(); const tr = S.tab === 0 && trackInfo(), sig = tr ? tr.title + tr.n : ''; if (SET.fps || S.tab === 1 || sig !== S.sig) { S.sig = sig; board.invalidate(); } } board.update(); },
   };
   return api;
 }

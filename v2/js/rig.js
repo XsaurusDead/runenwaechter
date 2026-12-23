@@ -12,13 +12,15 @@ export const BRACER_POSE = { pos: [0.0, 0.0, 0.085], rot: [0, 0, Math.PI / 2] };
 
 const LINKS = { vr: SITZ.Griff, desk: { p: V(-0.25, -0.27, -0.44), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.0, 0.25, -0.35)) } };   // Ruhelage der linken Hand
 
+const DV = new THREE.Vector3();
 export class Rig {
   constructor(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     this.dolly = new THREE.Group(); this.dolly.add(camera); scene.add(this.dolly);
     camera.position.set(0, 1.6, 0);
     this.mode = 'desk';
-    this.on = {}; // Ereignisse: trigger(down), gripL(down), gripR(down), list(), menu(), settings(), jump()
+    this.on = {}; // Ereignisse: trigger(down), gripL(down), gripR(down), list(), menu(), jump(), dash()
+    this.lauf = new THREE.Vector3(0, 0, -1); this.dashT = 0;
     this.opt = { turn: 30, vib: true };   // Einstellungen: Drehschritt in Grad (0 = weich drehen), Vibration
     this.jumpY = 0; this.jumpV = 0;       // Sprung: Höhe über dem Boden und Steiggeschwindigkeit
     this.move = { x: 0, z: 0, sprint: false }; this.snapReady = true;
@@ -190,7 +192,7 @@ export class Rig {
 
   // Liest Eingaben, bewegt den Spieler. speed in m/s, canSprint ob Ausdauer da ist. Gibt zurück, ob gesprintet wurde.
   update(dt, speed, sprintMul, canSprint, layout, frozen) {
-    let mx = 0, mz = 0, turn = 0, sprint = false;
+    let mx = 0, mz = 0, turn = 0, sprint = false, dash = false;
     if (this.mode === 'vr') {
       for (const hand of ['left', 'right']) {
         const gp = this[hand].source?.gamepad; if (!gp) continue;
@@ -199,12 +201,12 @@ export class Rig {
           if (Math.hypot(ax, ay) > 0.15) { mx += ax; mz += ay; }
           if (gp.buttons[3]?.pressed) sprint = true;
           const y = !!gp.buttons[5]?.pressed, x = !!gp.buttons[4]?.pressed;
-          if (y && !this._btn.y) this.on.settings?.(); this._btn.y = y;   // Y: Einstellungen
-          if (x && !this._btn.x) this.on.menu?.(); this._btn.x = x;       // X: Pause
+          if (y && !this._btn.y) this.on.list?.(); this._btn.y = y;       // Y: Zauberliste
+          if (x && !this._btn.x) this.on.menu?.(); this._btn.x = x;       // X: Menü (Pause und Einstellungen)
         } else {
           const a = !!gp.buttons[4]?.pressed, b = !!gp.buttons[5]?.pressed;
           if (a && !this._btn.a) this.on.jump?.(); this._btn.a = a;       // A: Springen
-          if (b && !this._btn.b) this.on.list?.(); this._btn.b = b;       // B: Zauberliste
+          if (b && !this._btn.b) dash = true; this._btn.b = b;            // B: Dash (nach dem Lesen beider Sticks, damit die Richtung stimmt)
           const st = !!gp.buttons[3]?.pressed; if (st && !this._btn.rs) this.on.map?.(); this._btn.rs = st;   // rechten Stick drücken: Holo-Karte
           if (!this.opt.turn) { if (Math.abs(ax) > 0.2) turn = -ax * 2.2 * dt; }   // weich drehen
           else { if (Math.abs(ax) > 0.65 && this.snapReady) { turn = -Math.sign(ax) * this.opt.turn * Math.PI / 180; this.snapReady = false; }
@@ -221,7 +223,7 @@ export class Rig {
       if (this.locked && !this.lookBlocked()) this.center();
     }
     if (turn) { const c = this.headPos(); this.dolly.position.sub(c).applyAxisAngle(UP, turn).add(c); this.dolly.rotation.y += turn; }
-    const l = Math.hypot(mx, mz);
+    const l = Math.hypot(mx, mz); { const f = this.camera.getWorldDirection(DV), n = Math.hypot(f.x, f.z) || 1, fx = f.x / n, fz = f.z / n, q = l > 0.2 ? l : 0; this.lauf.set(q ? (-mz * fx - mx * fz) / q : fx, 0, q ? (-mz * fz + mx * fx) / q : fz); } if (dash) this.on.dash?.();
     let sprinting = false, tempo = 0;
     if (l > 0 && !frozen) {
       if (l > 1) { mx /= l; mz /= l; }
@@ -231,6 +233,7 @@ export class Rig {
       const sp = speed * (sprinting ? sprintMul : 1); tempo = sp * Math.min(1, l);
       this.dolly.position.addScaledVector(fwd, -mz * sp * dt).addScaledVector(right, mx * sp * dt);
     }
+    const dasht = this.dashT > 0 && !frozen; if (dasht) this.dashSchritt(dt, layout);
     const want = l > 0.3 && !frozen, before = want ? this.headPos() : null;
     if (layout) {
       const head = this.headPos(), p = { x: head.x, z: head.z };
@@ -241,11 +244,11 @@ export class Rig {
       let by = this.dolly.position.y - this.jumpY;
       const gy = layout.groundAt ? layout.groundAt(p.x, p.z, by) : layout.heightAt(p.x, p.z);
       // Große Höhensprünge (Leiter, Sturz) laufen mit begrenztem Tempo, alles andere folgt dem Boden weich
-      const dy = gy - by, air = this.jumpY > 0;
+      const dy = gy - by, air = this.jumpY > 0 || dasht;
       if (Math.abs(dy) > 0.6) { if (dy > 0 || !air) by += Math.sign(dy) * Math.min(Math.abs(dy), (dy > 0 ? 2.1 : 5) * dt); }   // in der Luft fällt man noch nicht in die Tiefe: Lücken lassen sich überspringen
-      else by += dy * Math.min(1, dt * 10);
+      else by += dy * Math.min(1, dt * (dasht ? 22 : 10));
       // Sprung: einfache Wurfbahn
-      if (air || this.jumpV > 0) { this.jumpV -= 12.5 * dt; this.jumpY += this.jumpV * dt; if (this.jumpY <= 0) { this.jumpY = 0; this.jumpV = 0; this.on.land?.(); } }
+      if (this.jumpY > 0 || this.jumpV > 0) { this.jumpV -= 12.5 * dt; this.jumpY += this.jumpV * dt; if (this.jumpY <= 0) { this.jumpY = 0; this.jumpV = 0; this.on.land?.(); } }
       this.dolly.position.y = by + this.jumpY;
     }
     // Festgeklemmt? Wer laufen will, aber 1,2 s lang nicht vom Fleck kommt und ringsum eingeschlossen ist, wird befreit
@@ -289,6 +292,15 @@ export class Rig {
     return false;
   }
 
+  // Dash: los in Laufrichtung (steht man still, in Blickrichtung). Die Strecke wird in kleinen Schritten zurückgelegt, damit man durch keine Wand gerät; vor steilen Stufen endet sie
+  dash(weg, dauer) { if (this.dashT > 0) return false; this.dashD = { x: this.lauf.x, z: this.lauf.z, v: weg / dauer, T: dauer }; this.dashT = dauer; return true; }
+  dashSchritt(dt, layout) {
+    const D = this.dashD, t = Math.min(dt, this.dashT), u = 1 - (this.dashT - t / 2) / D.T, s = D.v * (1.5 - u) * t; this.dashT -= dt; const n = Math.max(1, Math.ceil(s / 0.14)), e = s / n;
+    this.dolly.updateMatrixWorld(true); const h = this.headPos(), col = layout ? (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col) : null, by = this.dolly.position.y - this.jumpY, hoch = (x, z) => layout ? (layout.groundAt ? layout.groundAt(x, z, by) : layout.heightAt(x, z)) : 0; let x = h.x, z = h.z, y = hoch(x, z);
+    for (let i = 0; i < n; i++) { const p = { x: x + D.x * e, z: z + D.z * e }; col?.resolve(p, 0.3); const ny = hoch(p.x, p.z); if (ny - y > e * 1.6 + 0.12 || (p.x - x) * D.x + (p.z - z) * D.z < e * 0.15) { this.dashT = Math.min(this.dashT, 0.04); break; } x = p.x; z = p.z; y = ny; }
+    this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;
+  }
+
   // Abspringen (nur vom Boden aus). Gibt zurück, ob der Sprung begonnen hat
   jump(v = 5.0) { if (this.jumpY > 0 || this.jumpV > 0) return false; this.jumpV = v; return true; }
   get baseY() { return this.dolly.position.y - this.jumpY; }
@@ -296,7 +308,7 @@ export class Rig {
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen
   // y (optional): Höhe des Stockwerks, sonst der Boden der Ebene
   teleport(x, z, yaw, layout, y) {
-    this.jumpY = 0; this.jumpV = 0;
+    this.jumpY = 0; this.jumpV = 0; this.dashT = 0;
     this.dolly.rotation.set(0, yaw, 0); this.dolly.position.set(x, y ?? (layout ? layout.heightAt(x, z) : 0), z);
     this.dolly.updateMatrixWorld(true);
     const h = this.headPos(); this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;

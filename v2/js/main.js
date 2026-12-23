@@ -1,5 +1,6 @@
 import { texture as uiTexture } from '../../sternensiegel/combat.js';
 // Runenwächter 2 – Hauptmodul: Start, Spielzustand, Werte, Tränke, Anzeigen, Ereignisse.
+import { wegmale } from './wegmale.js';
 import './mathe.js';
 import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
@@ -39,6 +40,7 @@ import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlo
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
+import { Dashbild, DASH } from './dash.js';
 import { makeTempo } from './tempo.js';
 import { makeHoloMap, nachVorn } from './holomap.js';
 import { ladeKarte, inhaltWeg, orte } from './karteninhalt.js';
@@ -186,6 +188,7 @@ function handleEvent(ev) {
   if (caster.handle(ev)) return;
   switch (ev.t) {
     case 'hurt':
+      if (LP.dash > 0 && LP.alive) { if (!LP.wich) { LP.wich = 1; sfx('lock'); rig.pulse('right', 0.5, 60); texts.add('Ausgewichen!', rig.headForward(1.3).setY(rig.headPos().y - 0.15), '#9fe8ff', 0.13, 0.8); } return; }
       if (!LP.alive || LP.invuln > 0) return;
       LP.hpPause = 5;   // nach einem Treffer setzt die Regeneration kurz aus
       LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
@@ -270,10 +273,10 @@ let buchOrte = null, buchOrteL = null;
 function buchInfo() {
   const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
   if (G.state !== 'play' || !G.sim || !G.layout?.heightAt) { const c = G.char, st = profile.stats; return { titel: c.name, unter: c.title, ziel: 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit.', links: [['Münzen', profile.coins.toLocaleString('de-DE')], ['Ausflüge', st.runs || 0], ['Ebenen geschafft', st.wins || 0], ['Gegner besiegt', (st.kills || 0).toLocaleString('de-DE')], ['Zauber freigeschaltet', st.shopSpells || 0], ['Erfolge', ACHIEVEMENTS.reduce((a, q) => a + tierOf(q), 0)]], titel2: 'Ebenen', unter2: '', rechts: LEVELS.map(l => [l.name, levelUnlocked(l) ? 'offen' : 'verschlossen']) }; }
-  const s = G.sim, L = G.layout, h = rig.headPos(), F = holoFog(), boss = s.bossState; if (buchOrteL !== L) { buchOrteL = L; buchOrte = orte(L); }
+  const s = G.sim, L = G.layout, h = rig.headPos(), F = holoFog(), boss = s.bossState; if (buchOrteL !== L) { buchOrteL = L; buchOrte = orte(L); } const W = wegmale(L);
   const nah = buchOrte.map(o => [o.n, Math.max(5, Math.round(Math.hypot(o.x - h.x, o.z - h.z) / 5) * 5)]).sort((a, b) => a[1] - b[1]).slice(0, 8).map(([n, d]) => [n, d + ' m']);
   return { L: lightKits() && holoMap?.open ? null : L, x: h.x, z: h.z, yaw: rig.headYaw(), titel: G.level.name, unter: [(VARIANTS[G.level.id] || []).find(v => v.id === L.variant)?.name, G.diff.name].filter(Boolean).join(' · '), ziel: (L.goal?.({ key: G.key, boss }) || '').replace(/^Ziel: /, ''),
-    links: [['Zeit', mmss(s.time)], ...(F && !F.aus ? [['Nebel', F.left > 0 ? 'in ' + mmss(F.left) : 'zieht!']] : []), ['Boss', { sleep: 'schläft', fight: 'kämpft', dead: 'besiegt' }[boss] || '–'], ['Besiegt', s.kills || 0], ['Münzen', G.coins], ...(G.key ? [['Schlüssel', 'ja']] : [])], titel2: 'In der Nähe', unter2: '', rechts: nah };
+    links: [['Zeit', mmss(s.time)], ...(F && !F.aus ? [['Nebel', F.left > 0 ? 'in ' + mmss(F.left) : 'zieht!']] : []), ['Boss', { sleep: 'schläft', fight: 'kämpft', dead: 'besiegt' }[boss] || '–'], ['Besiegt', s.kills || 0], ['Münzen', G.coins], ...(G.key ? [['Schlüssel', 'ja']] : []), ...(W ? [[W.name, `${W.liste.length - W.offen}/${W.liste.length}`]] : [])], titel2: 'In der Nähe', unter2: '', rechts: nah };
 }
 // Nebel-Timer für die Holokarte: jede Ebene beginnt mit 15 Minuten (eigene Simulation je Ebene; beim Mitspieler aus dem Schnappschuss)
 function holoFog() {
@@ -411,7 +414,7 @@ let leftHeld = false, bracerK = 0;
 const buchUm = () => { if (settings.open || held || G.state === 'menu') return; leftHeld = !leftHeld; sfx('draw'); };   // mit einer Flasche in der Hand bleibt es, wie es ist
 rig.on.triggerL = (down) => { if (!down) return; if (menu.open) { menu.choose(); return; } buchUm(); };
 rig.on.rad = (v) => { if (leftHeld && !menu.open && !settings.open) herzblatt.blaettern?.(v); };
-rig.on.list = toggleList;      // B rechts (Browser: Tab)
+rig.on.list = toggleList;      // Y links (Browser: Tab)
 // Springen: A rechts (Browser: Leertaste). Kostet etwas Ausdauer; in der Luft lässt sich weiter zielen und zaubern
 rig.on.jump = () => {
   if ((G.state !== 'play' && G.state !== 'hub') || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
@@ -420,9 +423,19 @@ rig.on.jump = () => {
   if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - 8); LP.stamPause = Math.max(LP.stamPause, 0.6); }
   sfx('jump'); rig.pulse('left', 0.3, 40); rig.pulse('right', 0.3, 40);
 };
+// Dash: B rechts (Browser: C). Kurzer Satz in Laufrichtung; solange er läuft (und einen Wimpernschlag danach) zählt kein Treffer. Die Treffer kommen bei jedem Spieler selbst an, deshalb gilt das auch im Koop
+const dashbild = new Dashbild(scene, fx); let dashPause = 0, dashFrei = true;
+rig.on.dash = () => {
+  if ((G.state !== 'play' && G.state !== 'hub') || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
+  if (dashPause > 0) return; if (G.state === 'play' && LP.stamina < DASH.kraft) { sfx('locked'); return; }
+  if (!rig.dash(DASH.weg * (LP.slowT > 0 ? 0.7 : 1), DASH.dauer)) return;
+  dashPause = DASH.pause; dashFrei = false; LP.dash = DASH.dauer + DASH.schutz; LP.wich = 0; if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - DASH.kraft); LP.stamPause = Math.max(LP.stamPause, 0.6); }
+  dashbild.los({ x: rig.lauf.x, z: rig.lauf.z }, rig.wandBase || 0x9fe8ff); sfx('dash'); rig.pulse('left', 0.7, 90); rig.pulse('right', 0.7, 90);
+};
+function updateDash(dt) { LP.dash = Math.max(0, (LP.dash || 0) - dt); if (dashPause > 0 && (dashPause -= dt) <= 0 && !dashFrei) { dashFrei = true; rig.pulse('right', 0.25, 25); } dashbild.update(dt, rig.headPos(), rig.baseY); }
 rig.on.land = () => { sfx('land'); rig.pulse('left', 0.5, 50); rig.pulse('right', 0.5, 50); const h = rig.headPos(); fx.emit(V(h.x, rig.baseY + 0.05, h.z), 10, 0xb8a888, { speed: 1.1, life: 0.45 }); };
-// Einstellungen: Y links (Browser: Taste O)
-let settingsPaused = false;
+// Das eine Menü: X links (Browser: Esc oder O). Reiter „Spiel“ = Pause, dazu alle Einstellungen
+let settingsPaused = false, menueMusik = false;
 function applySettings() { applyGraphics(); rig.opt.turn = SET.drehen; rig.opt.vib = SET.vib; rig.sens = SET.maus; rig.invY = SET.invY; }
 const STATS = { fps: 0, calls: 0, tris: 0, n: 0, t: 0 };
 const settings = makeSettings({
@@ -430,18 +443,33 @@ const settings = makeSettings({
   setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
   apply: applySettings, hz: () => tempo.hz, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
   voices: () => { const v = voiceInfo(); return { mics: v.mics, mikro: v.mikro, pegel: v.pegel, mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
-  onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } },
+  onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } if (menueMusik) { menueMusik = false; resumeMusic(); } },
+  // auf „Spiel“ klingt die Pausenmusik, bei den Einstellungen wieder die der Ebene (damit man die Lautstärke hört)
+  reiter: (tab) => { if (tab === 5) { if (!menueMusik) { menueMusik = true; setMusic('pause'); } } else if (menueMusik) { menueMusik = false; resumeMusic(); } },
+  spiel: () => {
+    const play = G.state === 'play', q = play ? buchInfo() : null, frei = { id: 'frei', label: 'Ich stecke fest', fn: befreie }, liste = { id: 'liste', label: 'Zauberliste', fn: () => { if (!G.listOpen) toggleList(); } };
+    const lobby = { id: 'lobby', label: 'Lobby verlassen', frage: 'Wirklich verlassen?', farbe: '#ffb0a0', fn: () => leaveLobby('Du hast die Lobby verlassen.') };
+    if (!play) return { titel: 'Das Magierschloss', unter: `${G.char.name} · ${G.char.title}`, ziel: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus in der Bibliothek startest du ein Abenteuer.', werte: [['Münzen', profile.coins.toLocaleString('de-DE')], ['Ebenen geschafft', profile.stats.wins || 0], ['Lobby', online() ? `${1 + Object.keys(MP.roster).filter(n => +n !== me.slot).length} Spieler` : 'allein']],
+      knoepfe: [{ id: 'weiter', label: 'Weiter', farbe: '#9aff9a', fn: () => {} }, frei, liste, ...(online() ? [lobby] : []), { id: 'haupt', label: 'Zum Hauptmenü', frage: 'Wirklich zum Hauptmenü?', farbe: '#ffb0a0', fn: backToMenu }] };
+    return { titel: q.titel, unter: `${q.unter} · ${online() ? 'im Mehrspieler läuft das Spiel weiter' : 'das Spiel ist angehalten'}`, ziel: q.ziel, werte: q.links.slice(0, 5),
+      knoepfe: [{ id: 'weiter', label: 'Weiterspielen', farbe: '#9aff9a', fn: () => {} }, frei, liste, { id: 'karte', label: 'Weltenkarte', fn: () => { if (!holoMap.open) toggleMap(); } }, ...(MP.role === 'client' ? [lobby] : [{ id: 'schloss', label: online() ? 'Alle zurück ins Schloss' : 'Zurück ins Schloss', frage: 'Ausflug wirklich abbrechen?', farbe: '#ffb0a0', fn: () => abortRun() }, ...(online() ? [lobby] : [])])] };
+  },
 });
 settings.mesh.material.depthTest = false; scene.add(settings.mesh); applySettings();
-function toggleSettings() {
+function toggleSettings(tab = 5) {
   if (settings.open) { settings.close(); return; }
-  if ((G.state !== 'play' && G.state !== 'hub') || fadeDir > 0) return;
-  if (menu.open) { menu.hide(); G.paused = false; resumeMusic(); }
-  casting.cancel();
-  if (G.state === 'play' && !online()) { G.paused = true; settingsPaused = true; }   // allein: Spiel hält an; die Musik läuft weiter, damit man die Lautstärke hört
-  settings.show(); placeFront(settings.mesh, 1.3, -0.02, 1);
+  if ((G.state !== 'play' && G.state !== 'hub') || fadeDir !== 0 || menu.open) return;
+  casting.cancel(); if (holoMap.open) holoMap.hide(true);
+  if (G.state === 'play' && !online()) { G.paused = true; settingsPaused = true; }   // allein hält das Spiel an, im Koop läuft es weiter
+  settings.show(typeof tab === 'number' ? tab : 5); placeFront(settings.mesh, 1.3, -0.02, 1);
 }
-rig.on.settings = toggleSettings;
+// „Ich stecke fest“: erst der nächste freie Platz; wer es kurz darauf wieder drückt und kaum weggekommen ist, landet am Anfang der Ebene
+let freiT = -99, freiP = null;
+function befreie() {
+  const h = rig.headPos(), L = G.layout, S0 = L.start || L.spawn, nochmal = time - freiT < 40 && freiP && Math.hypot(h.x - freiP.x, h.z - freiP.z) < 6; if (!nochmal && rig.unstuck(L)) announce([{ t: 'Befreit', c: '#9aff9a' }, { t: 'Hängst du immer noch fest? Drück es gleich noch einmal, dann kommst du an den Anfang', c: '#d8cce8' }], 3);
+  else if (S0) { rig.teleport(S0.x, S0.z, rig.dolly.rotation.y, L); sfx('portal'); announce([{ t: 'Zurück am Anfang', c: '#9aff9a' }], 2); } else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5);
+  const n = rig.headPos(); freiT = nochmal ? -99 : time; freiP = { x: n.x, z: n.z };
+}
 // Holo-Karte der Ebene: rechter Stick drücken (Browser: K). Zeigt Gelände, Wege, Bauten, dich, Mitspieler und goldene Punkte für ungeöffnete Truhen
 const holoMap = makeHoloMap(lightKits); scene.add(holoMap.group); let holoFor = null, holoVorn = false;
 function toggleMap() {
@@ -458,21 +486,12 @@ rig.canLock = () => rig.mode === 'desk' && (G.state === 'play' || G.state === 'h
 rig.lookBlocked = () => casting.state === 'draw';
 rig.on.unlocked = () => { if ((G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open) rig.on.menu(); };   // Esc gibt die Maus frei -> Pause
 rig.on.quick = () => { if (!G.canCast() || casting.state !== 'idle') return; const e = G.equipped()[0]; if (e && !G.blocked(e)) G.cast(e, rig.tip.clone(), rig.aimDir.clone()); else if (e) sfx('locked'); };
-rig.on.menu = () => {
-  if (settings.open) { settings.close(); return; }
-  if (G.state !== 'play' && G.state !== 'hub') return;
-  if (menu.open && G.paused) { menu.hide(); G.paused = false; resumeMusic(); return; }
-  if (menu.open || fadeDir !== 0) return;
-  G.paused = true; setMusic('pause');   // auch im Koop: dort läuft das Spiel weiter, aber im Menü klingt die Pausenmusik
-  const leave = { key: '9', label: 'Lobby verlassen', fn: () => { G.paused = false; leaveLobby('Du hast die Lobby verlassen.'); } };
-  if (G.state === 'play') openMenu({ title: online() ? 'Menü' : 'Pause', lines: [{ t: online() ? 'Im Mehrspieler läuft das Spiel weiter.' : 'Das Spiel ist angehalten.' }, { t: `${G.level.name} · ${G.diff.name}`, c: '#b8acc8' }],
-    options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, { key: '3', label: 'Ich stecke fest – befreien', fn: () => { G.paused = false; resumeMusic(); if (rig.unstuck(G.layout)) announce([{ t: 'Befreit', c: '#9aff9a' }], 1.5); else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5); } }, ...(MP.role === 'client' ? [leave] : [{ key: '0', label: online() ? 'Abbrechen: alle zurück ins Schloss' : 'Abbrechen und zurück ins Schloss', fn: () => { G.paused = false; abortRun(); } }])] });
-  else openMenu({ title: 'Runenwächter', lines: [{ t: 'Du bist im Magierschloss.' }, { t: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus startest du ein Abenteuer.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiter', c: '#9aff9a', fn: () => { G.paused = false; resumeMusic(); } }, { key: '2', label: 'Einstellungen', fn: () => { G.paused = false; resumeMusic(); toggleSettings(); } }, ...(online() ? [leave] : []), { key: '0', label: 'Zum Hauptmenü', fn: () => { G.paused = false; backToMenu(); } }] });
-};
+rig.on.menu = () => { if (!menu.open) toggleSettings(); };   // Schriftrollen und Truhen schließt man über ihre eigenen Knöpfe
 rig.on.key = (code, key) => {
   if (code === 'KeyF' && !menu.open && rig.mode === 'desk') { buchUm(); return; }
   if (code === 'KeyK' && !menu.open) { toggleMap(); return; }
   if (code === 'KeyO' && !menu.open) { toggleSettings(); return; }
+  if (code === 'KeyC' && !menu.open && rig.mode === 'desk') { rig.on.dash(); return; }
   if (menu.open) { const o = menu.spec.options.findIndex(o => o.key === key); if (o >= 0) menu.choose(o); return; }
   if (G.state !== 'play' || rig.mode !== 'desk') return;
   if (code === 'KeyH' && LP.potions > 0 && LP.alive && LP.hp < LP.maxHp) drink();
@@ -541,10 +560,10 @@ function myPose() {
   return [me.slot, r3n(h.x), r3n(h.y), r3n(h.z), r3n(yaw), r3n(r.x), r3n(r.y), r3n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(neig), ...(vr ? [r3n(rig.leftPos.x), r3n(rig.leftPos.y), r3n(rig.leftPos.z), 1] : [0, 0, 0, 0]),
     ...poseExtra(), Math.round(performance.now()) % 1e8, r2n(ZIELR.x), r2n(ZIELR.y), r2n(ZIELR.z), r2n(DAUMEN.x), r2n(DAUMEN.y), r2n(DAUMEN.z)];
 }
-// Ab Stelle 21: Bits (1 = Statusbuch offen, 2 = Holokarte offen, 4 = Stabhand gilt, 8 = linke Hand gilt, 16 = zeichnet gerade), Leben, max. Leben, Mana, max. Mana, Ausdauer und bei offenem
+// Ab Stelle 21: Bits (1 = Statusbuch offen, 2 = Holokarte offen, 4 = Stabhand gilt, 8 = linke Hand gilt, 16 = zeichnet gerade, 32 = Dash), Leben, max. Leben, Mana, max. Mana, Ausdauer und bei offenem
 // Buch die Zauberplätze (Kennungen mit Komma), damit die Mitspieler das Buch mit echten Werten sehen;
 // danach die Uhr des Absenders (für runde Bewegungen, siehe Verlauf), Richtung des Stabs und des linken Daumens
-function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', vr = rig.mode === 'vr', malt = casting.stufe > 0, bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0) | ((vr ? rig.right.active : malt) ? 4 : 0) | (vr && rig.left.active ? 8 : 0) | (malt ? 16 : 0);
+function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', vr = rig.mode === 'vr', malt = casting.stufe > 0, bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0) | ((vr ? rig.right.active : malt) ? 4 : 0) | (vr && rig.left.active ? 8 : 0) | (malt ? 16 : 0) | (LP.dash > 0 ? 32 : 0);
   return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG, sp: lootPool() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
@@ -691,6 +710,7 @@ function updateAvatars(dt) {
     const kurz = (w) => Math.atan2(Math.sin(w), Math.cos(w)); let seit = 0, zurueck = false; if (a.lauf) { seit = kurz(Math.atan2(a.vx, a.vz) - yaw); zurueck = Math.abs(seit) > 1.75; if (zurueck) seit = kurz(seit + Math.PI); seit = THREE.MathUtils.clamp(seit * 0.5, -0.6, 0.6); }
     const dw = kurz(yaw + seit - a.yaw); if (sprung) { a.yaw = yaw; a.dreh = 0; } if (Math.abs(dw) > 0.75 || a.lauf) a.turning = true; else if (Math.abs(dw) < 0.06) a.turning = false;
     a.dreh += ((a.turning ? dw * 6.5 : 0) - a.dreh) * Math.min(1, dt * 10); if (!sprung) a.yaw += a.dreh * dt;
+    if (dashbild.mit(slot, !!(bits & 32) && !!alive, dt, x, y, z, 0x9fe8ff) && Math.hypot(x - rig.dolly.position.x, z - rig.dolly.position.z) < 18) sfx('dash');
     a.augen = y; a.fig.root.position.set(a.x, bodenBei(a.x, a.z, y), a.z); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
     if (casts !== a.casts) { a.casts = casts; if (!vr) a.fig.wirf(); else a.fig.prunk?.stoss(a.fig.spitze()); a.blitz = 1; } a.blitz = Math.max(0, (a.blitz || 0) - dt * 2.5);
     a.fig.tempo = THREE.MathUtils.clamp(a.v / 2.7, 0.55, 1.9) * (zurueck ? -1 : 1); a.fig.update(dt, a.lauf); a.fig.air(alive ? jy || 0 : 0, dt);
@@ -704,7 +724,7 @@ function updateAvatars(dt) {
     mateMap(a, dt, G.state === 'play' && (bits & 2), slot, y, yaw, list);
     a.fig.schau(dt, Math.hypot(a.x - camera.matrixWorld.elements[12], a.z - camera.matrixWorld.elements[14]) < 9 ? AUGE.setFromMatrixPosition(camera.matrixWorld) : null, true);   // schaut dich an, wenn du in der Nähe bist
   }
-  for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); if (a.book) scene.remove(a.book.root); if (a.map) scene.remove(a.map.group); avatars.delete(slot); }
+  for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); if (a.book) scene.remove(a.book.root); if (a.map) scene.remove(a.map.group); dashbild.weg(slot); avatars.delete(slot); }
 }
 // Statusbuch eines Mitspielers: an seiner linken Hand, die Seiten zu ihm gedreht; klappt mit derselben Animation auf und zu
 function mateBook(a, dt, open, stats, spells, yaw) {
@@ -836,6 +856,7 @@ function update(dt) {
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
+  updateDash(dt);
   // Stab, Anhänger und Leuchtspur (nach dem Umsetzen der Hände, damit nichts nachzieht)
   rig.belebe(dt, time, casting.stufe, casting.farbe); rig.belebeHaende(dt, casting.stufe, casting.farbe, held ? 'Flasche' : bookVR ? 'Buch' : greifL ? 'Faust' : 'Ruhe', bookVR && !held && herzblatt.buch ? buchSitz(herzblatt.buch.root) : null); leib.arme(rig.handR, rig.handL); casting.spur.update(dt, time, rig.tip, rig.aimDir);
   if (holoVorn !== holoMap.group.visible) { nachVorn(rig.wand, holoVorn = holoMap.group.visible); if (herzblatt.buch) nachVorn(herzblatt.buch.root, holoVorn); }   // Zauberstab verdeckt die Karte, solange sie offen ist
@@ -871,7 +892,7 @@ function update(dt) {
 }
 
 // ================================================================ Schloss betreten, Run starten und beenden
-function resetPlayer() { Object.assign(LP, { hp: 100, mana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
+function resetPlayer() { Object.assign(LP, { dash: 0, hp: 100, mana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
 const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
 function clearRun() { if (settings.open) settings.close(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = b.da = false; caster.reset(); }
 
@@ -882,7 +903,7 @@ function enterHub(mode) {
   MP.myRun = null;
   rig.teleport(hubLayout.start.x + (me.slot ? (me.slot - 1.5) * 1.4 : 0), hubLayout.start.z + (me.slot ? 0.8 : 0), hubLayout.start.yaw, hubLayout);
   applyEquip(); stations.refresh(); checkAchievements();
-  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Fadenkreuz auf eine Tafel und klicken · F Zauberbuch · Tab Zauberliste · O Einstellungen · Esc Menü';
+  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Fadenkreuz auf eine Tafel und klicken · F Zauberbuch · Tab Zauberliste · C Dash · Esc Menü';
 }
 
 // Vom Globus aus: neuer Run auf der gewählten Ebene
@@ -926,7 +947,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
-  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · F Buch · K Karte · H/M Trank · Tab · O · Esc';
+  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · C Dash · F Buch · K Karte · H/M Trank · Tab · Esc';
   G.sim.start();
   // Ist die Ebene in Gang, kommen die Dateien der nächsten schon in den Zwischenspeicher
   const next = LEVELS.find(l => l.id === lvl.id + 1 && l.built); if (next) setTimeout(() => { if (tok === loadTok && G.state === 'play') vorholen(next.id, lightKits()); }, 15000);
@@ -1059,4 +1080,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { applyEquip, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

@@ -61,6 +61,7 @@ const SFX = {
   buchzu: () => { noise(0.16, 0.10, 'bandpass', 2200, 420, 0, 0.8); tone('sine', 150, 70, 0.12, 0.12); },
   draw: () => tone('sine', 520, 700, 0.12, 0.05),
   jump: () => { noise(0.16, 0.1, 'bandpass', 900, 2600); tone('sine', 260, 420, 0.12, 0.05); },
+  dash: () => { noise(0.26, 0.26, 'bandpass', 500, 3600, 0, 0.9); noise(0.22, 0.12, 'highpass', 3800, 1500, 0.07); tone('sine', 190, 420, 0.16, 0.07); },
   land: () => { noise(0.14, 0.16, 'lowpass', 700, 120); tone('sine', 110, 55, 0.12, 0.16); },
   click: () => tone('triangle', 1100, 1400, 0.05, 0.06),
   missile: () => { tone('triangle', 900, 300, 0.18, 0.18); noise(0.15, 0.1, 'bandpass', 3000, 800); },

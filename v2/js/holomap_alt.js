@@ -5,6 +5,7 @@
 // Nebel-Timer: ein Ring außen um den Rahmen läuft die 15 Minuten bis zum Nebel ab (türkis, ab 5 Minuten bernstein, in der
 // letzten Minute rot pulsierend), darüber schwebt die Anzeige zum Spieler gewandt; zieht der Nebel auf, zeigt die Karte die
 // schrumpfende sichere Zone als roten Ring.
+import { wegmale, Malsatz } from './wegmale.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -84,7 +85,7 @@ export function makeHoloMap(renderer) {
   marks.add(fogRing, fogDisc);
   const goal = new THREE.Group(); { const gem = mk(new THREE.OctahedronGeometry(0.013), glow(C.ziel), 2048); gem.position.y = 0.045; gem.name = 'gem'; const beam = mk(beamGeo, glow(C.ziel, 0.5), 2048); beam.scale.y = 0.04; const ring = mk(ringGeo, glow(C.ziel, 0.9), 2048); goal.add(gem, beam, ring); goal.visible = false; marks.add(goal); }
   const mGold = flat(C.gold), mGoldSoft = flat(C.gold, 0.7), mMate = flat(C.mit), gold = [], mates = [];
-  let M = null, appear = 0, closing = false, first = true;
+  let male = null, M = null, appear = 0, closing = false, first = true;
 
   function build(L) {
     for (const o of [...land.children]) { land.remove(o); o.geometry?.dispose(); }
@@ -174,6 +175,7 @@ export function makeHoloMap(renderer) {
 
     for (const b of bins.values()) { const g = mergeGeometries(b.list.map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })); if (!g) continue; const m = new THREE.Mesh(g, solid(b.color, b.opacity)); m.renderOrder = b.opacity < 0.96 ? 2041 : 2043; m.frustumCulled = false; land.add(m); }
     // Ziel: Tor (Ebene 1), Portal bzw. Wächterhalle (Ebene 2), Schlosshof (Ebene 3), Bossplatz (Ebene 4)
+    male?.weg(); { const W = wegmale(L); male = W ? new Malsatz(W) : null; if (male) group.add(male.mesh); }
     const gp = L.level === 1 ? L.gate : L.portal || L.arena || L.bossSpot; goal.visible = !!gp; if (gp) goal.position.copy(P(gp.x, gp.z, 0.004));
   }
 
@@ -182,7 +184,7 @@ export function makeHoloMap(renderer) {
     group, get open() { return group.visible && !closing; },
     show(L, pos, fwd) { if (!L?.heightAt) return false; if (!M || M.L !== L) build(L); appear = 0; closing = false; first = true; group.visible = true; group.position.set(pos.x + fwd.x * 0.62, pos.y - 0.46, pos.z + fwd.z * 0.62); return true; },
     hide(now) { if (now) { group.visible = false; closing = false; } else if (group.visible) closing = true; },
-    forget() { M = null; group.visible = false; closing = false; },
+    forget() { M = null; male?.weg(); male = null; group.visible = false; closing = false; },
     // self = { x, y, z (Kopf), yaw, fx, fz (Blick in der Ebene) }, others = [{ x, z }], chests = [{ x, z, opened }]
     // fog = { left (Sekunden bis zum Nebel), total, r (Radius der sicheren Zone, 0 = noch kein Nebel), x, z, aus } oder null
     update(dt, t, self, others, chests, fog = null) {
@@ -199,6 +201,7 @@ export function makeHoloMap(renderer) {
       const mp = M.P(self.x, self.z, 0.006); me.position.copy(mp); uni.uMe.value.set(mp.x, mp.z);
       me.getObjectByName('arrow').rotation.y = self.yaw; me.getObjectByName('arrow').position.y = 0.022 + Math.sin(t * 3) * 0.003;
       const rg = me.getObjectByName('ring'), ph = (t * 0.9) % 1; rg.scale.setScalar(0.7 + ph * 1.5); rg.material.opacity = 0.95 * (1 - ph);
+      male?.stelle((x, z) => M.P(x, z, 0), 0.025, () => Math.max(0, Math.min(1, appear * 1.6 - 0.3)), t, M.s || 0);
       // Truhen
       let n = 0;
       for (const c of chests) { if (c.opened) continue; let d = gold[n]; if (!d) { d = new THREE.Group(); const s0 = mk(dotGeo, mGold); s0.name = 's'; const h = mk(ringGeo, mGold); h.name = 'h'; const b = mk(beamGeo, mGoldSoft); b.scale.y = 0.05; d.add(s0, h, b); marks.add(d); gold.push(d); }

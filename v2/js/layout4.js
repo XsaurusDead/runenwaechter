@@ -412,7 +412,7 @@ export function makeLayout4(seed = 9101) {
   scatter(30, -0.4, 0, WALK4 - 2, (x, z) => { if (F.at(x, z, 0.3)) return false; L.small.push({ n: 'SG_Kiesel', x, z, rot: r() * 6.283, s: 0.42 + r() * 0.42 }); });
 
   // ---------------------------------------------------------------- Gegner, Tiere, Truhen am Weg
-  for (const q of L.relics) { const p = pyrs.find(y => y.id === q.pyr); q.rot = p.rot; }
+  for (const q of L.relics) { const p = pyrs.find(y => y.id === q.pyr); q.rot = p.rot; q.um = { r: p.S * 0.8, h: p.H * 1.25 }; }   // um: Kartenzeichen liegt um die Pyramide (wegmale.js)
   { const p = [(M1.x + M2.x) / 2, (M1.z + M2.z) / 2]; camp('l4_weg1', p[0] + 6, p[1], ['schakal', 'schakal']); camp('l4_weg2', (M2.x + gfx) / 2 - 6, (M2.z + gfz) / 2, ['grabwaechter', 'wuestenkobra']); }
   camp('l4_tor', gfx, gfz + 2, ['grabwaechter', 'grabgeist', 'grabwaechter'], { wake: 30 });
   // Hinterhalte: Skorpione brechen aus dem Sand, Mumien steigen auf
