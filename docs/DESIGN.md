@@ -1140,3 +1140,8 @@ zusammengefasst. Trockenes Dünengras (`WH_Halme1/2`, 75 Dreiecke, im Code gebau
 - `mages.js` setzt Figur, Farbbild und Schmuck des Skins zusammen und gibt Farbbilder frei, die niemand mehr trägt (die letzten vier bleiben für schnelles Zurückblättern).
 - `haendler.js`: Mirko winkt beim Betreten des Ladens, redet, zeigt auf Ware und freut sich nach einem Kauf. Puppe und Spiegelbild schauen dich ebenfalls an.
 - Gefallene Mitspieler spielen die Bewegung `Fallen`, statt steif umzukippen.
+
+**Gänge im Höllenschlund** (`layout5.js`, Listen `gangSchmuck`, `gangGlut`, `gangLicht`): Jede Ecke hat einen eigenen Blickfang (Fahne, Glutkristall, Dracheneier, Schlot, Siegel),
+dazwischen stehen Gruppen an den Wänden, an der Decke hängen Seelenkäfige, Zapfen und Ketten. Die Mitte bleibt mindestens 2,4 m frei, größere Stücke haben eine Kollision.
+`gangGlut` lässt die Fugen des Bodens glühen, `gangLicht` kommt in die Lichtkarte. Beide Fassungen der Halle (`glutthron.js`, `world5.js`) lesen dieselben Listen.
+`gangsicht()` in `glutthron.js` zeichnet von den Gängen aus nur, was man dort sehen kann, und umgekehrt; das hält Startraum und Gänge auf der Quest unter 180.000 Dreiecken.

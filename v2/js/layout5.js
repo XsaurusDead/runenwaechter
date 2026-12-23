@@ -62,8 +62,60 @@ export function makeLayout5(seed = 9031) {
   const gangLights = [];
   segs.forEach(([ax, az, bx, bz]) => { const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, o = CHW - 0.42;
     for (let t = 3, k = 0; t < len - 1; t += 7, k++) { const sd = k % 2 ? 1 : -1, x = ax + ux * t - uz * o * sd, z = az + uz * t + ux * o * sd; if (z >= 72) gangLights.push([x, z, Math.atan2(uz * sd, -ux * sd)]); } });
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5, x = room.x + Math.cos(a) * (room.r - 0.6), z = room.z + Math.sin(a) * (room.r - 0.6); if (Math.abs(x) > 3.4 || z < room.z) gangLights.push([x, z, Math.atan2(-Math.cos(a), -Math.sin(a))]); }   // nicht hinter dem Ankunftsportal
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5, x = room.x + Math.cos(a) * (room.r - 0.6), z = room.z + Math.sin(a) * (room.r - 0.6); if (Math.abs(x) > 3.4) gangLights.push([x, z, Math.atan2(-Math.cos(a), -Math.sin(a))]); }   // nicht hinter dem Ankunftsportal und nicht mitten im Gang
+  for (const k of [-1, 1]) gangLights.push([room.x + k * 2.55, room.z - 7.25, Math.atan2(-k * 2.55, 7.25)]);   // beiderseits des Gangs
   for (const [x, z] of gangLights) col.addCircle(x, z, 0.26, 'deko');
+  // Einrichtung der Gänge: an jeder Ecke ein Blickfang in der Außenecke, dazwischen Gruppen an den Wänden, Käfige, Ketten und Zapfen an der Decke.
+  // Eigener Würfel, damit alles andere bleibt, wo es war. Stücke mit rad haben eine Kollision; in der Mitte bleiben mindestens 2,4 m frei
+  const gangSchmuck = [], gangGlut = [], gangLicht = [], gangEcken = [], g_ = makeRng(seed ^ 0x5c4a);
+  const stelle = (n, x, z, rot, s, rad = 0, mehr) => { gangSchmuck.push({ n, x, z, rot, s, ...mehr }); if (rad) col.addCircle(x, z, rad, 'deko'); };
+  {
+    const y = ledge.y, belegt = [...gangLights.map(([x, z]) => [x, z, 0.75]), ...gangDeco.map(([x, z]) => [x, z, 1.0])], frei = (x, z, w) => belegt.every(([a, b, c]) => Math.hypot(a - x, b - z) > c + w), nimm = (x, z, w) => belegt.push([x, z, w]);
+    const ORANGE = [1.0, 0.40, 0.09], VIOLETT = [0.46, 0.24, 0.95];
+    const ecken = ['Banner', 'Druse', 'Ei', 'Schlot', 'Siegel', 'Banner'];
+    gang.slice(1, -1).forEach(([ex, ez], i) => {
+      const [px, pz] = gang[i], [nx, nz] = gang[i + 2], a = Math.hypot(ex - px, ez - pz), b = Math.hypot(nx - ex, nz - ez), ox = (ex - px) / a - (nx - ex) / b, oz = (ez - pz) / a - (nz - ez) / b, l = Math.hypot(ox, oz), ux = ox / l, uz = oz / l, rot = Math.atan2(-ux, -uz), was = ecken[i];
+      const an = (d, seite = 0) => [ex + ux * d - uz * seite, ez + uz * d + ux * seite];
+      if (was === 'Banner') { const [x, z] = an(1.42); stelle('Banner', x, z, rot, 0.86, 0.4); for (const k of [-1, 1]) { const [fx, fz] = an(1.0, k * 1.15); stelle(k < 0 ? 'Glutpilz' : 'Aschefarn', fx, fz, g_() * 6, 0.55); } const [hx, hz] = an(0.95, 0.35); stelle('Schaedel', hx, hz, rot + 0.4, 0.8); }
+      else if (was === 'Druse') { const [x, z] = an(1.05); stelle('Druse', x, z, rot, 0.95, 0.62); const [fx, fz] = an(0.72, 1.12); stelle('Splitter', fx, fz, g_() * 6, 0.8); const [gx, gz] = an(0.85, -1.15); stelle('Druse', gx, gz, g_() * 6, 0.42); gangGlut.push([x, z, 0.75]); gangLicht.push([x, y + 1.1, z, 6.5, ORANGE]); }
+      else if (was === 'Ei') { const [x, z] = an(1.12); stelle('Ei', x, z, rot, 0.82, 0.5); const [fx, fz] = an(0.95, 0.98); stelle('Ei', fx, fz, rot + 0.6, 0.52, 0.32); const [gx, gz] = an(0.72, -0.92); stelle('Ei', gx, gz, rot - 0.8, 0.40); const [hx, hz] = an(1.02, -1.18); stelle('Aschefarn', hx, hz, g_() * 6, 0.7); gangGlut.push([x, z, 0.85]); gangLicht.push([x, y + 0.9, z, 6, ORANGE]); }
+      else if (was === 'Schlot') { const [x, z] = an(1.08); stelle('Schlot', x, z, rot, 0.62, 0.62); const [fx, fz] = an(0.8, 1.2); stelle('Truemmer', fx, fz, g_() * 6, 0.45); const [gx, gz] = an(0.75, -1.18); stelle('Lilie', gx, gz, g_() * 6, 0.55); gangGlut.push([x, z, 0.95]); gangLicht.push([x, y + 1.9, z, 7, ORANGE]); }
+      else { const [x, z] = an(0.98); stelle('Siegel', x, z, rot, 0.56, 0.66); for (const k of [-1, 1]) { const [fx, fz] = an(0.95, k * 1.2); stelle('Stalagmit', fx, fz, g_() * 6, 0.32 + g_() * 0.1); } gangLicht.push([x, y + 1.4, z, 6.5, VIOLETT]); }
+      nimm(ex, ez, 1.5); gangEcken.push([ex, ez, ux, uz]);
+    });
+    // Startraum: Fahnen und Kristalle rahmen den Ausgang, in der Mitte hängt ein Rad mit Seelenkäfig, unter den Feuerbecken glüht der Boden
+    for (const k of [-1, 1]) {
+      stelle('Banner', room.x + k * 4.05, room.z - 6.55, Math.atan2(-k * 4.05, 6.55), 0.95, 0.42); stelle('Druse', room.x + k * 6.15, room.z - 5.0, k * 2, 0.86, 0.58); stelle('Splitter', room.x + k * 5.3, room.z - 5.35, k + 1, 0.7);
+      gangGlut.push([room.x + k * 4.2, room.z - 2.5, 0.75], [room.x + k * 6.15, room.z - 5.0, 0.5]); gangLicht.push([room.x + k * 6.15, y + 1.0, room.z - 5.0, 5.5, ORANGE]);
+      stelle('Schild', room.x + k * 7.95, room.z + 0.5, -k * Math.PI / 2, 0.95, 0.3, { kipp: -0.24, y: 0.05 }); stelle('Stalagmit', room.x + k * 6.0, room.z + 5.35, k, 0.52, 0.4); stelle('Stalagmit', room.x + k * 5.4, room.z + 6.1, k + 2, 0.3);
+      stelle('Kaefig', room.x + k * 3.6, room.z + 3.2, k, 0.86, 0, { hoch: 6.6 }); stelle('Kaefig', room.x + k * 4.6, room.z - 1.6, k + 1, 0.86, 0, { hoch: 6.4 }); gangLicht.push([room.x + k * 3.6, y + 4.6, room.z + 3.2, 5, VIOLETT], [room.x + k * 4.6, y + 4.4, room.z - 1.6, 4.5, VIOLETT]);
+    }
+    stelle('Rad', room.x, room.z, 0, 0.72, 0, { hoch: 5.7, kipp: Math.PI / 2 }); stelle('Kette', room.x, room.z, 0.4, 0.8, 0, { hoch: 8.3 }); stelle('Kaefig', room.x, room.z, 0.8, 1.0, 0, { hoch: 5.75 }); gangLicht.push([room.x, y + 3.6, room.z, 8, VIOLETT]);
+    const ARTEN = ['pilze', 'kristall', 'stein', 'waffen', 'urnen', 'lilien', 'banner']; let stapel = [];
+    segs.forEach(([ax, az, bx, bz]) => {
+      const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; let zuletzt = 0;
+      const pos = (t, o, sd) => [ax + ux * t - uz * o * sd, az + uz * t + ux * o * sd];
+      for (let t = 2.3 + g_() * 0.5; t < len - 2.0; t += 1.15 + g_() * 0.7) {
+        const sd = zuletzt = zuletzt ? -zuletzt : g_() < 0.5 ? -1 : 1, [wx, wz] = pos(t, 1.4, sd); if (wz < 71.6 || wz > 117.6 || !frei(wx, wz, 0.55)) continue;
+        if (!stapel.length) { stapel = [...ARTEN]; for (let i = stapel.length - 1; i > 0; i--) { const j = Math.floor(g_() * (i + 1)); [stapel[i], stapel[j]] = [stapel[j], stapel[i]]; } }
+        const art = stapel.pop(), rot = Math.atan2(uz * sd, -ux * sd), neben = (dt, o) => pos(t + dt, o, sd); nimm(wx, wz, 0.75);
+        if (art === 'pilze') { const [x, z] = neben(0, 1.38); stelle('Glutpilz', x, z, g_() * 6, 0.62 + g_() * 0.2); const [x2, z2] = neben(0.62, 1.5); stelle('Glutpilz', x2, z2, g_() * 6, 0.36 + g_() * 0.1); const [x3, z3] = neben(-0.6, 1.45); stelle('Aschefarn', x3, z3, g_() * 6, 0.55 + g_() * 0.2); }
+        else if (art === 'kristall') { const [x, z] = neben(0, 1.36); stelle('Druse', x, z, rot, 0.50 + g_() * 0.12, 0.36); const [x2, z2] = neben(0.7, 1.42); stelle('Splitter', x2, z2, g_() * 6, 0.55); gangGlut.push([x, z, 0.35]); gangLicht.push([x, y + 0.7, z, 4.2, ORANGE]); }
+        else if (art === 'stein') { const [x, z] = neben(0, 1.36); stelle('Stalagmit', x, z, g_() * 6, 0.44 + g_() * 0.14, 0.36); const [x2, z2] = neben(0.62, 1.52); stelle('Stalagmit', x2, z2, g_() * 6, 0.24 + g_() * 0.08); const [x3, z3] = neben(-0.68, 1.38); stelle('Truemmer', x3, z3, g_() * 6, 0.32); }
+        else if (art === 'waffen') { const [x, z] = neben(0, 1.60); stelle('Schild', x, z, rot, 0.82, 0.3, { kipp: -0.24, y: 0.05 }); const [x2, z2] = neben(0.72, 1.40); stelle('Helm', x2, z2, rot + 0.5, 0.62); const [x3, z3] = neben(-0.68, 1.42); stelle('Klinge', x3, z3, g_() * 6, 0.62, 0.22); }
+        else if (art === 'urnen') { const [x, z] = neben(0, 1.38); stelle('Urne', x, z, g_() * 6, 0.92, 0.36); const [x2, z2] = neben(0.7, 1.46); stelle('Urne', x2, z2, g_() * 6, 0.62); const [x3, z3] = neben(-0.6, 1.40); stelle('Schaedel', x3, z3, rot + 0.7, 0.72); }
+        else if (art === 'lilien') { const [x, z] = neben(0, 1.40); stelle('Lilie', x, z, g_() * 6, 0.66); const [x2, z2] = neben(0.62, 1.48); stelle('Aschefarn', x2, z2, g_() * 6, 0.62); const [x3, z3] = neben(-0.55, 1.50); stelle('Lilie', x3, z3, g_() * 6, 0.44); }
+        else { const [x, z] = neben(0, 1.52); stelle('Banner', x, z, rot, 0.74, 0.3); }
+      }
+      // Decke: Käfige mit Seelenlicht, dazwischen Zapfen und Ketten. Alles hängt mindestens 2,5 m über dem Boden
+      for (let t = 3.4, k = 0; t < len - 2.2; t += 3.1 + g_() * 0.8, k++) {
+        const o = (g_() - 0.5) * 1.3, [x, z] = pos(t, o, 1); if (z < 72.5 || z > 117) continue;
+        if (k % 3 === 1) { stelle('Kaefig', x, z, g_() * 6, 0.82, 0, { hoch: 5.35 }); gangLicht.push([x, y + 3.5, z, 5.5, VIOLETT]); }
+        else if (k % 3 === 0) { stelle('Zapfen1', x, z, g_() * 6, 0.30 + g_() * 0.06, 0, { hoch: 5.05 }); const [x2, z2] = pos(t + 0.9, -o * 0.9 - 0.3, 1); stelle('Zapfen2', x2, z2, g_() * 6, 0.26 + g_() * 0.08, 0, { hoch: 5.0 }); }
+        else stelle('Kette', x, z, g_() * 6, 0.72, 0, { hoch: 5.3 });
+      }
+    });
+  }
   // Basaltsäulen-Gruppen als Deckung auf der Plattform
   const cover = [];
   for (const [a, d] of [[0.55, 13.5], [1.85, 15], [2.9, 12.5], [4.1, 14.5], [5.35, 13], [1.2, 6.8], [4.75, 7.2]]) {
@@ -74,7 +126,7 @@ export function makeLayout5(seed = 9031) {
   const pools = [[1.2, 18.2, 2.3], [2.45, 18.5, 2.0], [3.78, 17.8, 2.4], [4.65, 19, 2.1], [5.9, 18.2, 1.9], [0.15, 9.5, 1.5], [3.2, 6, 1.7]].map(([a, d, rad]) => ({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: rad }));
 
   return {
-    name: 'Der Höllenschlund', level: 5, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)),
+    name: 'Der Höllenschlund', level: 5, R: 140, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)), gangSchmuck, gangGlut, gangLicht, gangEcken,
     ceil: 30,
     start: { x: 0, z: 129.5, yaw: 0 },
     arrival: { x: 0, z: 135.2 },                // Ankunftsportal an der Südwand des Spawnraums
