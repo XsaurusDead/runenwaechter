@@ -18,7 +18,7 @@ class UI {
   // Umbrochener Text, gibt die y-Position nach der letzten Zeile zurück
   wrap(s, x, y, maxW, { size = 24, color = '#cbbfd8', lineH = 0, align = 'left', maxLines = 9 } = {}) {
     const g=this.g, lh=lineH||size*1.22;
-    g.font='500 '+size+'px '+art.body;
+    g.font='500 '+size*1.10+'px '+art.body;
     let line='',n=1;
     for(const word of String(s).split(' ')){
       const tmp=line?line+' '+word:word;
@@ -41,6 +41,7 @@ class UI {
   pips(x,y,n,filled,colors,r=9,gap=26){
     for(let i=0;i<n;i++){
       const a=x+i*gap;
+      if(this.g.werk){this.g.werk.stein(a,y,r*1.05,i<filled?(Array.isArray(colors)?colors[i]:colors):'#3a4c66',i<filled);continue}
       art.jewel(this.g,a,y,r+1.6,i<filled?'#ffe6b4':'#648097');
       art.jewel(this.g,a,y,r-1,i<filled?(Array.isArray(colors)?colors[i]:colors):'#0b192c');
     }
@@ -50,8 +51,8 @@ class UI {
 }
 
 export class Board {
-  constructor(worldW, w = 1024, h = 768) {
-    this.panel = new CanvasPanel(w, h, worldW); this.mesh = this.panel.mesh; this.mesh.material.transparent = false; this.mesh.material.depthWrite = true; this.mesh.material.alphaTest = 0.5;
+  constructor(worldW, w = 1024, h = 768, o = {}) {
+    this.panel = new CanvasPanel(w, h, worldW, { werk: true, bedienung: this, ...o }); this.werk = this.panel.werk; this.mesh = this.panel.mesh; if (!this.werk) { this.mesh.material.transparent = false; this.mesh.material.depthWrite = true; this.mesh.material.alphaTest = 0.5; }
     this.hits = []; this.hover = -1; this.dirty = true; this.render = null; this.ray = new THREE.Raycaster(); this.cursor = null;
   }
   set(render) { this.render = render; this.dirty = true; }

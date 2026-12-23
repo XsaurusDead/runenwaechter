@@ -2,6 +2,7 @@ import * as art from '../../sternensiegel/atelier.js';
 import * as ss from '../../sternensiegel/control.js';
 // Anzeigen: Armschiene (Leben, Ausdauer, Mana), Zauberliste, Ansagen, Auswahlmenüs.
 import * as THREE from 'three';
+import { Tafelwerk, werkDa } from './sternenwerk.js';
 import { drawRune } from './runes.js';
 import { SPELLS, RARITY, spellStats } from './spells.js';
 
@@ -10,7 +11,7 @@ const BODY = '"Alegreya Sans", "Segoe UI", sans-serif';
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
 export class CanvasPanel {
-  constructor(w, h, worldW, { onTop = false, double = false } = {}) {
+  constructor(w, h, worldW, { onTop = false, double = false, werk = false, order = 0, bedienung = null } = {}) {
     this.canvas=document.createElement('canvas');
     const k=Number(globalThis.RUNEN_UI_SCALE)|| (w<=256?2:1.5);
     this.canvas.width=Math.round(w*k);this.canvas.height=Math.round(h*k);
@@ -21,8 +22,9 @@ export class CanvasPanel {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldW * h / w), mat);
     if (onTop) this.mesh.renderOrder = 1000;
     this.w = w; this.h = h;
+    if (werk && werkDa()) this.werk = new Tafelwerk(this, { vorn: onTop, order: onTop ? order || 1000 : 0, bedienung, weltB: worldW });   // plastisch: Rahmen, Knöpfe, Himmel (sternenwerk.js)
   }
-  draw(fn) { this.ctx.clearRect(0, 0, this.w, this.h); fn(this.ctx, this.w, this.h); this.tex.needsUpdate = true; }
+  draw(fn) { const k = this.werk; this.ctx.clearRect(0, 0, this.w, this.h); this.ctx.werk = k || null; k?.beginne(); fn(this.ctx, this.w, this.h); k?.beende(); this.tex.needsUpdate = true; }
 }
 
 // ---------------------------------------------------------------- Armschiene: drei Balken längs des Unterarms
@@ -62,17 +64,17 @@ export function drawSpellList(g, W, H, s) {
 }
 
 export function drawAnnouncement(g, W, H, lines) {
-  ss.banner(g,W,H,lines);
+  (werkDa()?ss.bannerFrei:ss.banner)(g,W,H,lines);
 }
 
 // ---------------------------------------------------------------- Auswahlmenü in der Welt (Zeigen mit Stab oder Maus)
 export class Menu3D {
-  constructor(worldW = 1.0) { this.panel = new CanvasPanel(1024, 768, worldW, { onTop: true, double: true }); this.mesh = this.panel.mesh; this.mesh.renderOrder = 2200; this.mesh.visible = false; this.items = []; this.hover = -1; this.open = false; this.ray = new THREE.Raycaster(); }
+  constructor(worldW = 1.0) { this.panel = new CanvasPanel(1024, 768, worldW, { onTop: true, double: true, werk: true, order: 2200, bedienung: this }); this.werk = this.panel.werk; this.mesh = this.panel.mesh; if (!this.werk) this.mesh.renderOrder = 2200; this.mesh.visible = false; this.items = []; this.hover = -1; this.open = false; this.ray = new THREE.Raycaster(); }
   show(spec) {
     this.aimPoint=null;this.spec=spec; this.hover=this.previous=this.pressed=-1;
-    this.pressTime=this.focusTime=null;this.open=true;this.mesh.visible=true;this.redraw();
+    this.pressTime=this.focusTime=null;this.open=true;this.mesh.visible=true;this.redraw();this.werk?.oeffne();
   }
-  hide() { this.open=false;this.mesh.visible=false; }
+  hide() { this.open=false;if(this.werk)this.werk.schliesse();else this.mesh.visible=false; }
   update(){
     if(!this.open)return;
     ss.animate(this);if(this.dirty)this.redraw();
@@ -110,6 +112,6 @@ export class Menu3D {
   choose(i = this.hover) { if (!this.open || i < 0 || i >= this.spec.options.length) return false; const o = this.spec.options[i]; ss.press(this,i);this.redraw();this.open=false;
     // Aktion sofort auslösen, Druckbild kurz sichtbar lassen. show() kann sofort folgen.
     const stamp=this.pressTime;
-    setTimeout(()=>{if(!this.open&&this.pressTime===stamp)this.mesh.visible=false},88);
+    if(this.werk)this.werk.schliesse(0.12);else setTimeout(()=>{if(!this.open&&this.pressTime===stamp)this.mesh.visible=false},88);
     o.fn?.(); return true; }
 }

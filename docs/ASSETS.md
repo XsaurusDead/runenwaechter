@@ -378,3 +378,12 @@ Zehn bewegte Gemälde mit echter Tiefe, vom Projektinhaber bereitgestellt.
 - `v2/assets/zauberbilder.glb` und `zauberbilder_mobil.glb` (Quest). Jedes Bild ist ein Netz und ein Zeichenaufruf samt Rahmen und enthält eine Dreiecksliste für nah und eine für fern (ab 13 m, Quest ab 6,5 m).
 - `v2/js/zauberbilder.js` lädt und bewegt sie. Bilder, die vom Standort aus hinter einer Mauer liegen, werden nicht gezeichnet (`verdeckt()` in `hub.js`).
 - Fehlt die Datei, hängen die früheren Gemälde an der Wand.
+
+## Sternenwerk (alle Tafeln und Anzeigen)
+
+Plastische Oberfläche mit zwölf Bauteilen, vom Projektinhaber bereitgestellt.
+
+- `v2/assets/sternenwerk.glb` und `sternenwerk_mobil.glb` (Quest): Rahmen, Knopf, Siegel, Edelstein, Glasröhre, Armschiene, Schwingen, Zeigerstern und drei Lebensbalken. **Nicht mit Meshopt oder gltf-transform bearbeiten**, die Reihenfolge der Dreiecke wird gebraucht.
+- `sternensiegel/werk/`: 13 Bilder für Startmenü, Fenster und Ladeanzeige.
+- `v2/assets/schrift/`: Cinzel und Alegreya Sans (SIL Open Font License, Lizenztexte liegen dabei). Das Spiel lädt keine Schrift mehr von Google.
+- Fehlt der Bausatz, zeichnet das Spiel die flachen Tafeln.

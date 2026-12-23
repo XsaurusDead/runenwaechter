@@ -29,7 +29,7 @@ export class Rig {
     this.wandGlow.scale.setScalar(0.1); this.wandGlow.position.set(0, 0, -0.3); this.wand.add(this.wandGlow);
     this.wandTipLocal = V(0, 0, -0.318);
     // Armschiene mit Anzeige
-    this.bracer = new THREE.Group(); this.bracer.add(instantiate('Armschiene'));
+    this.bracer = new THREE.Group(); this.bracer.add(this.bracerModel = instantiate('Armschiene'));
     this.setDesktop();
 
     for (let i = 0; i < 2; i++) {
@@ -53,7 +53,7 @@ export class Rig {
   setDesktop() {
     this.mode = 'desk';
     this.camera.add(this.wand); this.wand.position.set(0.2, -0.2, -0.42); this.wand.rotation.set(0.25, 0.15, 0);
-    this.camera.add(this.bracer); this.bracer.position.set(-0.26, -0.2, -0.5); this.bracer.rotation.set(1.05, 0.35, 0.1); this.bracer.scale.setScalar(1.6);
+    const [bp, br] = this.bracerDesk || [[-0.26, -0.2, -0.5], [1.05, 0.35, 0.1]]; this.camera.add(this.bracer); this.bracer.position.set(...bp); this.bracer.rotation.set(...br); this.bracer.scale.setScalar(1.6);
   }
   attachVR() {
     if (this.right.ctrl) { this.right.ctrl.add(this.wand); this.wand.position.set(0, 0, 0.02); this.wand.rotation.set(0, 0, 0); }

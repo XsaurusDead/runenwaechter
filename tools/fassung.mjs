@@ -18,10 +18,10 @@ const liste = [...skripte].map(([d, s]) => [web(d), s]).sort((a, b) => a[0] < b[
 const dateien = []; (function geh(d) { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const p = path.join(d, e.name); if (e.isDirectory()) geh(p); else dateien.push(web(p) + ':' + fs.statSync(p).size); } })(path.join(v2, 'assets'));
 
 let html = fs.readFileSync(seite, 'utf8'); const [A, E] = ['<!-- fassung:anfang (tools/fassung.mjs) -->', '<!-- fassung:ende -->'], a = html.indexOf(A), e = html.indexOf(E); if (a < 0 || e < a) throw new Error('Marken in index.html fehlen');
-const rumpf = (html.slice(0, a) + html.slice(e)).replace(/js\/main\.js\?v=\w+/, 'js/main.js'), fassung = summe(JSON.stringify([liste, dateien, rumpf]));
+const rumpf = (html.slice(0, a) + html.slice(e)).replace(/js\/main\.js\?v=\w+/, 'js/main.js').replace(/skin\.css\?v=\w+/, 'skin.css'), stil = summe(fs.readFileSync(path.join(wurzel, 'sternensiegel', 'skin.css'))), fassung = summe(JSON.stringify([liste, dateien, rumpf, stil]));   // stil: Aussehen des Startmenüs
 const karte = { imports: { three: DREI + 'build/three.module.min.js', 'three/addons/': DREI + 'examples/jsm/', ...Object.fromEntries(liste.map(([n, s]) => [n, `${n}?v=${s}`])) } };
 const vor = [DREI + 'build/three.module.min.js', DREI + 'build/three.core.min.js', ...[...addons].sort().map(x => DREI + 'examples/jsm/' + x), ...liste.map(([n, s]) => `${n}?v=${s}`)];
 const block = `${A}\n<meta name="fassung" content="${fassung}">\n<script type="importmap">${JSON.stringify(karte)}</script>\n${vor.map(u => `<link rel="modulepreload" href="${u}"${u.startsWith('http') ? ' crossorigin' : ''}>`).join('\n')}\n`;
-const neu = (html.slice(0, a) + block + html.slice(e)).replace(/src="js\/main\.js(\?v=\w+)?"/, `src="js/main.js?v=${skripte.get(path.join(v2, 'js', 'main.js'))}"`);
+const neu = (html.slice(0, a) + block + html.slice(e)).replace(/src="js\/main\.js(\?v=\w+)?"/, `src="js/main.js?v=${skripte.get(path.join(v2, 'js', 'main.js'))}"`).replace(/skin\.css(\?v=\w+)?"/, `skin.css?v=${stil}"`);
 if (process.argv.includes('--pruefen')) { console.log(neu === html ? 'Fassung stimmt: ' + fassung : 'Fassung veraltet: node tools/fassung.mjs laufen lassen'); process.exit(neu === html ? 0 : 1); }
 fs.writeFileSync(seite, neu); console.log('Fassung', fassung, '·', liste.length, 'Skripte,', addons.size, 'three-Zusätze,', dateien.length, 'Dateien');

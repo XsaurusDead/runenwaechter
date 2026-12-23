@@ -18,6 +18,8 @@ import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from
 import { makeHubLayout, buildHub } from './hub.js';
 import { ladeMondschloss } from './mondschloss.js';
 import { ladeZauberbilder } from './zauberbilder.js';
+import { ladeSternenwerk, werkTakt, werkDa } from './sternenwerk.js';
+import { Schiene, Ansage, Zeiger } from './anzeigen.js';
 import { setzeHD } from './hd.js';
 import { makeStations } from './hubui.js';
 import { makeCharm } from './wizard.js';
@@ -61,7 +63,7 @@ function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProje
 addEventListener('resize', resize); resize();
 
 // ---- Laden
-const setLoad = (t) => { $('loadtext').textContent = t; };
+const setLoad = (t) => { $('loadtext').textContent = t; const p = /(\d+) %/.exec(t); if (p) $('loading').style.setProperty('--p', p[1] / 100); };   // Text und Glasröhre der Ladeanzeige
 setLoad('Lade Welt und Kreaturen …');
 // Grafikstufe: bestimmt Sichtweiten und Grasdichte (Standard auf der Quest: Mittel)
 const QUALITY = { hoch: 1, mittel: 0.75, niedrig: 0.55 };
@@ -73,7 +75,7 @@ let Q = QUALITY[quality];
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
 const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
 let loaded = 0; const total = 6 + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null)), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -226,19 +228,20 @@ function offerSpell(ev) {
 
 // ================================================================ Anzeigen
 const bracerPanel = new CanvasPanel(192, 320, 0.058);
-bracerPanel.mesh.rotation.x = -Math.PI / 2; bracerPanel.mesh.position.set(0, 0.0345, 0); rig.bracer.add(bracerPanel.mesh);
-const listPanel = new CanvasPanel(1024, 768, 0.85, { onTop: true }); listPanel.mesh.visible = false; listPanel.mesh.renderOrder = 2150; scene.add(listPanel.mesh);
-const announcer = new CanvasPanel(1024, 300, 1.7, { onTop: true }); announcer.mesh.visible = false; announcer.mesh.renderOrder = 2100; scene.add(announcer.mesh);
+bracerPanel.mesh.rotation.x = -Math.PI / 2; bracerPanel.mesh.position.set(0, 0.0345, 0);
+const schiene = werkDa() ? new Schiene(rig.bracer) : null; if (schiene) { rig.bracerModel.visible = false; rig.bracerDesk = [[-0.27, -0.16, -0.5], [1.15, 0, -0.4]]; if (rig.mode === 'desk') rig.setDesktop(); } else rig.bracer.add(bracerPanel.mesh);   // plastisch mit Glasröhren (anzeigen.js), sonst flache Balken
+const listPanel = new CanvasPanel(1024, 768, 0.85, { onTop: true, werk: true, order: 2150 }); listPanel.mesh.visible = false; if (!listPanel.werk) listPanel.mesh.renderOrder = 2150; scene.add(listPanel.mesh);
+const announcer = new CanvasPanel(1024, 300, 1.7, { onTop: true }); announcer.mesh.visible = false; announcer.mesh.renderOrder = 2100; scene.add(announcer.mesh); const schwingen = werkDa() ? new Ansage(announcer) : null;
 const menu = new Menu3D(1.0); scene.add(menu.mesh);
 let annT = 0, annMax = 1, annYaw = 0, hudSig = '', hudT = 0, listT = 0;
 
 function announce(lines, dur = 3) {
   announcer.draw((g, W, H) => drawAnnouncement(g, W, H, lines.filter(l => (typeof l === 'string' ? l : l.t) !== '')));
-  annT = annMax = dur; announcer.mesh.visible = true; annYaw = rig.headYaw(); placeFront(announcer.mesh, 2.4, 0.25, 1);
+  annT = annMax = dur; announcer.mesh.visible = true; schwingen?.zeige(lines.find(l => l && l.c)?.c); annYaw = rig.headYaw(); placeFront(announcer.mesh, 2.4, 0.25, 1);
 }
 function placeFront(mesh, dist, dy, k, yaw = rig.headYaw()) { const h = rig.headPos(); mesh.position.lerp(V(h.x + Math.sin(yaw) * dist, h.y + dy, h.z + Math.cos(yaw) * dist), k); mesh.lookAt(h); }
 function openMenu(spec) { casting.cancel(); menu.show(spec); placeFront(menu.mesh, 1.15, -0.05, 1); }
-function toggleList() { if (G.state !== 'play' && G.state !== 'hub') return; G.listOpen = !G.listOpen; listPanel.mesh.visible = G.listOpen; listT = 0; if (G.listOpen) placeFront(listPanel.mesh, 1.0, -0.05, 1, rig.headYaw() + 0.35); sfx('draw'); }
+function toggleList() { if (G.state !== 'play' && G.state !== 'hub') return; G.listOpen = !G.listOpen; if (G.listOpen || !listPanel.werk) listPanel.mesh.visible = G.listOpen; else listPanel.werk.schliesse(); listT = 0; if (G.listOpen) listPanel.werk?.oeffne(); if (G.listOpen) placeFront(listPanel.mesh, 1.0, -0.05, 1, rig.headYaw() + 0.35); sfx('draw'); }
 
 // Ziel der Ebene und Zeit bis zum Nebel
 function goalText() {
@@ -254,7 +257,8 @@ function holoFog() {
 }
 function updateHud(dt) {
   hudT -= dt;
-  if (hudT <= 0 && !(rig.mode === 'vr' && herzblatt.loaded)) {
+  if (schiene) schiene.update(dt, time, { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive });
+  else if (hudT <= 0 && !(rig.mode === 'vr' && herzblatt.loaded)) {
     hudT = 0.08;
     const s = { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive };
     const sig = `${Math.round(s.hp)}|${Math.round(s.mana)}|${Math.round(s.stamina)}|${s.low}`;
@@ -357,6 +361,7 @@ rig.on.gripR = (down) => {
 const casting = new Casting(G);
 G.casting = casting;
 rig.on.trigger = (down) => {
+  if (down) zeiger?.tupf();
   if (settings.open) { if (down && settings.click()) rig.pulse('right', 0.4, 30); return; }
   if (menu.open) { if (down) menu.choose(); return; }
   if (G.state === 'hub') { if (down && fadeDir <= 0 && stations.click()) rig.pulse('right', 0.4, 30); return; }
@@ -466,7 +471,7 @@ function applyEquip() {
 const stations = makeStations(hub, { sfx, startRun: (li, di) => startRun(li, di), onEquip: () => { applyEquip(); statsDirty = true; } });
 // Zeiger auf die Tafeln
 const ptrBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0x7afff1, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ptrBeam.visible = false; scene.add(ptrBeam);
-const ptrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: uiTexture('pointer'), color: 0x7afff1, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); ptrDot.scale.setScalar(0.047); ptrDot.visible = false; ptrDot.renderOrder = 2300; scene.add(ptrDot);
+const zeiger = werkDa() ? new Zeiger() : null, ptrDot = zeiger ? zeiger.mesh : new THREE.Sprite(new THREE.SpriteMaterial({ map: uiTexture('pointer'), color: 0x7afff1, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false })); if (!zeiger) ptrDot.scale.setScalar(0.047); ptrDot.visible = false; ptrDot.renderOrder = 2300; scene.add(ptrDot);
 // Schwarzblende beim Wechsel zwischen Schloss und Ebene
 let fadeDir = 0, fadeV = 0, fadeFn = null;
 function transition(fn) { if (fadeDir > 0) return; casting.cancel(); fadeDir = 1; fadeFn = fn; }
@@ -718,7 +723,7 @@ function update(dt) {
   if (rig.mode !== 'vr' || !rig.left.active || menu.open || settings.open || G.state === 'menu') leftHeld = false;
   const bookVR = herzblatt.tick(dt, leftHeld, LP, G.state !== 'menu' && !held, menu.open || settings.open);
   if (bookVR) rig.bracer.visible = false;
-  else if (rig.mode === 'vr') rig.bracer.scale.setScalar(0.35 + 0.65 * bracerK);
+  else if (rig.mode === 'vr') rig.bracer.scale.setScalar(schiene ? Math.max(0.02, bracerK * (1 + 0.22 * Math.sin(bracerK * Math.PI))) : 0.35 + 0.65 * bracerK);
   ptrBeam.visible = ptrDot.visible = false;
   if (G.state === 'menu') {
     FOLIAGE.value = 0; FROST.value = 0;
@@ -775,13 +780,14 @@ function update(dt) {
   G.world.update(dt, time, rig.headPos(), fx);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
-  fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
+  werkTakt(dt, time, rig.headPos()); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
   // Erfolge prüfen und ansagen
   achT -= dt;
   if (achT <= 0 && (G.state === 'hub' || G.state === 'play')) { achT = 1.5; if (statsDirty) checkAchievements(); }
   if (menu.open && menu.aimPoint) { ptrDot.visible=true;ptrDot.position.copy(menu.aimPoint); }
+  zeiger?.update(dt, time, camera);
   if (achQueue.length && annT <= 0 && !menu.open && (G.state === 'hub' || G.state === 'play')) { const n = achQueue.shift(); sfx('levelUp'); announce([{ t: 'Erfolg', c: '#ffc83a' }, achLine(n), { t: n.reward, c: '#9aff9a' }], 3.6); }
-  if (annT > 0) { annT -= dt; let dy = rig.headYaw() - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); annYaw += dy * Math.min(1, dt * 2.5); placeFront(announcer.mesh, 2.4, 0.25, Math.min(1, dt * 2.5), annYaw); announcer.mesh.material.opacity = Math.min(1, annT / 0.5, (annMax - annT) / 0.25 + 0.2); if (annT <= 0) announcer.mesh.visible = false; }
+  if (annT > 0) { annT -= dt; let dy = rig.headYaw() - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); annYaw += dy * Math.min(1, dt * 2.5); placeFront(announcer.mesh, 2.4, 0.25, Math.min(1, dt * 2.5), annYaw); if (schwingen) schwingen.update(dt, time, annT); else announcer.mesh.material.opacity = Math.min(1, annT / 0.5, (annMax - annT) / 0.25 + 0.2); if (annT <= 0) announcer.mesh.visible = false; }
   // Schwarzblende
   if (fadeDir !== 0) { fadeV = Math.max(0, Math.min(1, fadeV + fadeDir * dt * 3.2)); if (fadeDir === 1 && fadeV >= 1) { const f = fadeFn; fadeFn = null; fadeDir = 2; Promise.resolve().then(() => f?.()).catch(e => console.error(e)).finally(() => { fadeDir = -1; }); } else if (fadeDir === -1 && fadeV <= 0) fadeDir = 0; }
   const low = G.state === 'play' && LP.alive && LP.hp < 30 ? 0.35 + Math.sin(time * 5) * 0.1 : 0;
@@ -977,4 +983,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

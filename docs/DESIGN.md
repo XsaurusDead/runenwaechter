@@ -1089,3 +1089,15 @@ Jede Ebene hat einen Miniboss mit eigenem Lager und acht Angriffen (`minibosse.j
 - **Karten:** Suhle und Kristallnest entstehen im Layout. Auf kurzen Wegen in der Mine liegt das Nest zwischen zwei Gruppen, damit Veshra auf
   keiner Karte fehlt.
 - **Zum Prüfen:** `sim.enemies.find(e => e.def.mini).kampf.nur = 'sturm'` legt einen Miniboss auf einen Angriff fest.
+
+## Sternenwerk: plastische Oberfläche
+
+`v2/js/sternenwerk.js` stellt jede Zeichenfläche (`CanvasPanel` mit `werk: true`) in den Raum: Rahmen, Knöpfe, Siegel, Steine und Röhren sind
+Körper, Schrift und Zeichen bleiben gezeichnet. `atelier.js` und `control.js` melden ihre Teile dafür an `g.werk`. Neue Tafeln, die die
+Werkzeuge aus `ui.js` und `board.js` benutzen, bekommen das von selbst. `v2/js/anzeigen.js` enthält Armschiene, Ansage-Schwingen,
+Lebensbalken und Zeigerstern.
+
+- Zeigen und Drücken rechnet der Shader, die Tafel wird dafür nicht neu gemalt.
+- Ansagen brechen lange Sätze um (`umbruch()` in `control.js`), auch zwischen den Schwingen.
+- Ein Musterbalken bleibt dauerhaft bestehen (`balkenMuster()` in `view.js`), damit der Shader des Namensschilds schon übersetzt ist, wenn ein Boss erscheint.
+- In der Brille zeigt weiterhin das Zauberbuch an der linken Hand die Werte, die Armschiene sieht man am PC.

@@ -11,10 +11,13 @@ import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { RARITY, ELEMENT, SPELLS } from './spells.js';
 import { sfx } from './audio.js';
 import { bosswerk } from './bosswerk.js';
+import { werkDa } from './sternenwerk.js';
+import { Balken } from './anzeigen.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
+const MUSTER = { balken: null };
 function glow(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity })); s.scale.setScalar(size); return s; }
 const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 
@@ -186,19 +189,19 @@ export class View {
     if (look.spawn && this.time > 3 && c.actions[look.spawn]) { v.spawnClip = look.spawn; v.holdT = c.actions[look.spawn].getClip().duration; }
     const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;
     if (look.bar) {
-      const w = 0.8, { bar, fill } = this.makeBar(w); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
-      v.bar = bar; v.fill = fill; v.barW = w;
+      const w = 0.8, { bar, fill, balken } = this.makeBar(w); bar.visible = false; bar.position.y = look.bar + 0.35; root.add(bar);
+      v.bar = bar; v.fill = fill; v.barW = w; v.balken = balken;
     }
     if (def.boss) {
       // Großer Lebensbalken mit Namen über dem Boss (kommt wie alles aus dem Schnappschuss, also bei allen Spielern gleich)
-      const w = 3.2, h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5), { bar, fill, strich } = this.makeBossBar(w, def.name, def.phasen);
+      const w = 3.2, h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5), { bar, fill, strich, balken } = this.makeBossBar(w, def.name, def.phasen);
       bar.position.y = h; bar.visible = false; root.add(bar);
-      v.bossBar = bar; v.bossFill = fill; v.bossW = w; v.bossStrich = strich;
+      v.bossBar = bar; v.bossFill = fill; v.bossW = w; v.bossStrich = strich; v.balken = balken;
     }
     if (def.mini) {
       // Miniboss: kleinerer Balken mit Namen in Silber, ohne Strich (es gibt keine zweite Phase)
-      const w = 2.1, { bar, fill } = this.makeBossBar(w, def.name, 0, true);
-      bar.position.y = look.bossBar ?? v.h + 0.5; bar.visible = false; root.add(bar); v.bossBar = bar; v.bossFill = fill; v.bossW = w;
+      const w = 2.1, { bar, fill, balken } = this.makeBossBar(w, def.name, 0, true);
+      bar.position.y = look.bossBar ?? v.h + 0.5; bar.visible = false; root.add(bar); v.bossBar = bar; v.bossFill = fill; v.bossW = w; v.balken = balken;
     }
     if (def.boss) this.bossId = id;
     if (v.spawnClip) this.play(v, v.spawnClip, 0, true); else this.play(v, look.idle, 0);
@@ -306,6 +309,7 @@ export class View {
 
   // Lebensbalken über Gegnern
   makeBar(w) {
+    if (werkDa()) { const b = new Balken('Kleinbalken', w); return { bar: b.bar, fill: null, balken: b }; }
     const bar = new THREE.Group();
     const bg = new THREE.Mesh(this.barGeo, basic(0x1a0808, { transparent: true, opacity: 0.75, depthWrite: false })); bg.scale.x = w; bg.position.x = -w / 2;
     const fill = new THREE.Mesh(this.barGeo, basic(0xe33a3a, { depthWrite: false })); fill.scale.x = w; fill.position.set(-w / 2, 0, 0.002);
@@ -313,6 +317,7 @@ export class View {
   }
   // phasen: Strich bei halbem Leben, dort beginnt die zweite Phase
   makeBossBar(w, name, phasen = 0, mini = false) {
+    if (werkDa()) { const b = new Balken(mini ? 'Minibalken' : 'Bossbalken', w, name, phasen); return { bar: b.bar, fill: null, strich: null, balken: b }; }
     const bar = new THREE.Group();
     const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, mini ? 2.7 : 3.6, 1); bg.position.x = -w / 2 - 0.04;
     const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, mini ? 1.9 : 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
@@ -322,8 +327,16 @@ export class View {
     return { bar, fill, strich };
   }
 
+  // Der Musterbalken bleibt bestehen wie die Musterfiguren in warm.js: Sonst gibt three den Shader des Namensschilds nach dem Vorwärmen frei
+  // und übersetzt ihn neu, wenn der Boss erscheint.
+  balkenMuster() {
+    if (!werkDa()) return this.makeBossBar(1, 'Boss', 2).bar;
+    if (!MUSTER.balken) { MUSTER.balken = this.makeBossBar(1, 'Boss', 2).bar; MUSTER.balken.traverse(o => { delete o.userData.dispose; }); }
+    return MUSTER.balken;
+  }
+
   // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
-  samples() { return [...PICK_KEYS.map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.makeBossBar(1, 'Boss', 2).bar, ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
+  samples() { return [...PICK_KEYS.map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
 
   createPick(kind, q, spell) {
     const mesh = new THREE.Group();
@@ -515,8 +528,9 @@ export class View {
       const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
       if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) c?.setScalar(v.bossBar ? 0.16 : 0.34); else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
       if (!want && v.glimm) for (const m of v.mats) m.userData.dis?.uTon.value.copy(v.glimm);   // zweite Phase: der Körper glimmt in der Farbe des Bosses (bosswerk.js)
-      if (v.bar) { v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
-      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; if (v.bossStrich) this.strich(v, dt); v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
+      if (v.bar?.visible || v.bossBar?.visible) v.balken?.update(dt, v.hp / 100);
+      if (v.bar) { if (v.fill) v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
+      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); if (v.bossFill) v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; if (v.bossStrich) this.strich(v, dt); v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
       const sign = v.dead || this.runeFX.live.has(v.runeMark) ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
       if (sign !== (v.sign || 0)) { v.sign = sign; if (sign && !v.marker) { v.marker = glow(0xffffff, 0.55, 0.95); v.marker.material.map=texture('mark'); v.marker.position.y = (v.look.bar || v.def.hc * 2) + 0.75; v.marker.material.depthTest = false; v.root.add(v.marker); } if (v.marker) { v.marker.visible = !!sign; v.marker.material.color.set(sign === 1 ? 0xb04aff : 0xffe04a); } }

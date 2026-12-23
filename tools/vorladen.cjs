@@ -1,7 +1,7 @@
 // Schreibt v2/js/vorrat.js: welche Dateien jede Ebene über das Schloss hinaus lädt (für js/vorladen.js). Nach jedem neuen Modellpaket laufen lassen:
 //   node tools/vorladen.cjs            (braucht playwright; DREI=<Ordner von three@0.180.0> nimmt three von der Platte statt aus dem Netz)
 const http = require('http'), fs = require('fs'), path = require('path'); const { chromium } = require('playwright');
-const wurzel = path.join(__dirname, '..'), ART = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.glb': 'model/gltf-binary' };
+const wurzel = path.join(__dirname, '..'), ART = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(wurzel, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(wurzel) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': ART[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 (async () => {
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const ort = `http://127.0.0.1:${srv.address().port}/v2/`, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), V = { leicht: {}, voll: {} };

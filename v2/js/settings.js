@@ -14,7 +14,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } cat
 
 // ctx: { quality(): 'hoch'|'mittel'|'niedrig', setQuality(q), apply(), stats(): { fps, calls, tris }, vr(): bool, where(): 'play'|'hub', online(): bool, onClose() }
 export function makeSettings(ctx) {
-  const board = new Board(1.08, 1024, 768); board.mesh.visible = false; board.mesh.renderOrder = 2050;
+  const board = new Board(1.08, 1024, 768, { onTop: true, order: 2050 }); board.mesh.visible = false; if (!board.werk) board.mesh.renderOrder = 2050;
   const S = { open: false, tab: 0, t: 0 };
   const set = (k, v) => { SET[k] = v; save(); ctx.apply(); sfx('click'); board.invalidate(); };
   const pct = (v) => `${Math.round(v * 100)} %`;
@@ -93,15 +93,15 @@ export function makeSettings(ctx) {
   });
   const api = {
     board, mesh: board.mesh, get open() { return S.open; },
-    show(tab) { listMics(); if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); sfx('draw'); },
+    show(tab) { listMics(); if (tab != null) S.tab = tab; S.open = true; board.mesh.visible = true; board.invalidate(); board.update(); board.werk?.oeffne(); sfx('draw'); },
     close() { if (!S.open) return; S.open = false;
-      if(board.pressed===board.hits.length-1 && board.pressTime!=null){
+      if(board.werk)board.werk.schliesse(0.10);else if(board.pressed===board.hits.length-1 && board.pressTime!=null){
         board.update();setTimeout(()=>{if(!S.open)board.mesh.visible=false},88);
       }else board.mesh.visible=false;
       board.unpoint(); sfx('draw'); ctx.onClose?.(); },
     point(o, d) { return board.point(o, d, 5); },
     click() { return board.click(); },
-    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = S.tab === 1 ? 0.15 : 0.5; if (SET.fps || S.tab === 0 || S.tab === 1) board.invalidate(); } board.update(); },
+    update(dt) { if (!S.open) return; S.t -= dt; if (S.t <= 0) { S.t = S.tab === 1 ? 0.15 : 0.5; const tr = S.tab === 0 && trackInfo(), sig = tr ? tr.title + tr.n : ''; if (SET.fps || S.tab === 1 || sig !== S.sig) { S.sig = sig; board.invalidate(); } } board.update(); },
   };
   return api;
 }

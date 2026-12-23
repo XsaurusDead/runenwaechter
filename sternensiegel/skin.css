@@ -1,12 +1,12 @@
 /* Sternensiegel • Start, Lobby und Bildschirm-Overlays */
 :root{--ink:#f7f3e8;--gold:#ffdf9c;--dim:#c2d6e5;--panel:#08182ee8;--ice:#7cf5eb;--trim:#b79661;--sky:url("Nacht.webp")}
-body{font-family:"Segoe UI",sans-serif;font-size:16px;background:#061322}
+body{font-family:"Alegreya Sans","Segoe UI",sans-serif;font-size:16px;background:#061322}
 #menu,#loading{background:linear-gradient(90deg,#030f21bc,#07172c66 42%,transparent 72%),var(--sky) 75% center/cover no-repeat,#061322}
 #loading{background-image:linear-gradient(#041325a6,#061427e8),var(--sky);align-content:center;gap:26px}
 #loading:before{content:"";width:68px;height:68px;background:url("zeichen/Stern.svg") center/76% no-repeat;border:1px solid var(--trim);outline:1px solid #e6be6399;outline-offset:6px;border-radius:50%;animation:turn 10s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
 .rw2 .wrap{padding:clamp(28px,6vh,86px) 28px clamp(22px,6vh,68px) clamp(28px,6vw,120px);width:min(58vw,830px);max-width:unset;display:flex;flex-direction:column;justify-content:center;min-height:100%}
-h1,h2,.win h3,.tile b{font-family:Georgia,serif}
+h1,h2,.win h3,.tile b{font-family:"Cinzel",Georgia,serif}
 h1{font-size:clamp(34px,4.55vw,80px);letter-spacing:-.036em;font-weight:500;line-height:1.14;text-shadow:0 3px 8px #000;color:#ffe4ad}
 .rw2 h1{text-transform:uppercase;font-size:clamp(34px,3.98vw,64px);letter-spacing:.008em}
 h1 small{color:#97ece4;font-size:.7em;margin-left:.05em}
@@ -17,7 +17,7 @@ button,button.quiet,button.primary,button.char{
   position:relative;border:1px solid #698498;border-radius:5px;color:#fbf6e8;
   background:linear-gradient(120deg,#1c3c55f5,#0b2038f7);
   box-shadow:inset 0 1px #ffffff18,0 3px 6px #0005;
-  font:600 16px/1.3 "Segoe UI",sans-serif;
+  font:600 16px/1.3 "Alegreya Sans","Segoe UI",sans-serif;
   transition:transform 145ms ease,box-shadow 145ms ease,filter 145ms ease,border-color 145ms ease
 }
 button.primary,#quality button.sel{background:linear-gradient(115deg,#145660,#103649);border-color:#d5b16b;color:#ffdf9c;box-shadow:inset 0 0 0 3px #0e3340,inset 0 0 0 4px #ffdfa749}
@@ -25,7 +25,7 @@ button.quiet{font-size:14px;padding:8px 14px;min-height:40px}
 button:disabled{opacity:.62;filter:saturate(.55)}
 button.tile{min-height:76px;padding:12px 42px 12px 84px;border-radius:4px 15px 4px 15px;gap:3px}
 .tile b{font-size:22px;line-height:1.16;font-weight:600}
-.tile span{font:400 14px/1.35 "Segoe UI",sans-serif;color:#d9ecf4;opacity:1}
+.tile span{font:400 14px/1.35 "Alegreya Sans","Segoe UI",sans-serif;color:#d9ecf4;opacity:1}
 .tile:before{position:absolute;content:"";left:18px;top:50%;transform:translateY(-50%);width:46px;height:46px;border:1px solid #e8c18285;border-radius:50%;background:#0817299c var(--sigil) center/65% no-repeat}
 #vr{--sigil:url("zeichen/Quest.svg")}#desk{--sigil:url("zeichen/Browser.svg")}#mpopen{--sigil:url("zeichen/Gruppe.svg")}
 .tile:after{content:"";position:absolute;right:24px;width:9px;height:9px;transform:rotate(45deg);border:1px solid #f1ce8f;transition:background .16s,transform .16s}
@@ -49,7 +49,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 #forget{max-width:460px}#forget::backdrop{background:#050e20cf}#forget p{margin:18px 0 24px}
 #mplist{min-height:44px}.lob{background:#13293c;overflow-wrap:anywhere}
 .lob button{margin-left:auto;flex-shrink:0}
-input,#mpcode,#joincode{border-radius:4px;border:1px solid #94b5bf;box-shadow:inset 0 3px 9px #0007;background:#061529;color:#edfff8;font:600 18px "Segoe UI",sans-serif}
+input,#mpcode,#joincode{border-radius:4px;border:1px solid #94b5bf;box-shadow:inset 0 3px 9px #0007;background:#061529;color:#edfff8;font:600 18px "Alegreya Sans","Segoe UI",sans-serif}
 #code{color:#99f5e6}#plist li{border-bottom:1px solid #aacfd52e}
 .dot{border-radius:0;transform:rotate(45deg);border:1px solid #ffefbf}
 #cross{border-radius:50%;border:1px solid #feebc2;box-shadow:0 0 5px #000,inset 0 0 4px #000}
@@ -58,6 +58,39 @@ input,#mpcode,#joincode{border-radius:4px;border:1px solid #94b5bf;box-shadow:in
 #pausebtn{padding-left:39px;background:#0a1b30de url("zeichen/Pause.svg") 11px center/21px no-repeat}
 .hint,#clickhint{background:#07192de3;color:#f1f3eb}
 #book{border:0;border-radius:0;box-shadow:none;background:transparent}
+/* ---- Sternenwerk: Bilder aus den plastischen Tafeln des Spiels (werk/, gezeichnet mit bilder.cjs) */
+button,button.quiet,button.primary,button.char,input,#mpcode,#joincode,.lob,.card,.hint,#clickhint{border:9px solid transparent;border-radius:0;background:none;box-shadow:none;border-image:url(werk/knopf.webp) 34 fill/16px/3px stretch}
+button{padding:3px 15px;filter:drop-shadow(0 4px 5px #0009)}button.quiet{padding:0 10px;min-height:42px;border-image-width:13px}
+button.primary,#quality button.sel,button.tile.primary{border-image-source:url(werk/knopf_haupt.webp);color:#ffeec4;background:none;box-shadow:none}
+#quality button.sel,.slot.cur button.slotpick{border-image-source:url(werk/knopf_wahl.webp);background:none;box-shadow:none}
+button:disabled{border-image-source:url(werk/knopf_aus.webp);opacity:.8;filter:none}
+#reset,#erase,#quit,#leave,#mpleave,.slotact .del{border-image-source:url(werk/knopf_rot.webp);background:none;color:#ffd2c8}.slotact .del:disabled{border-image-source:url(werk/knopf_aus.webp)}
+input,#mpcode,#joincode{border-image:url(werk/knopf_aus.webp) 34 fill/13px/3px stretch;background:none;padding:4px 10px;outline:none!important}input:focus{border-image-source:url(werk/knopf.webp);filter:drop-shadow(0 0 9px #42fcea70)}
+.card,.lob,.hint,#clickhint{border-image:url(werk/zeile.webp) 34 fill/13px/2px stretch;padding:4px 10px}.card.help{padding:6px 12px}.hint{bottom:8px;font-size:14.5px}
+button:hover:not(:disabled),button:focus-visible:not(:disabled){box-shadow:none;border-color:transparent;filter:brightness(1.22) saturate(1.08) drop-shadow(0 0 11px #42fcea66)}
+button:active:not(:disabled),button:hover:active:not(:disabled){box-shadow:none;filter:brightness(.86) drop-shadow(0 1px 2px #000)}
+button.tile,button.slotpick{border-radius:0;padding:8px 36px 8px 82px;min-height:82px}
+.tile:before,button.slotpick:before{left:14px;width:52px;height:52px;border:0;background-color:transparent;background-size:52%}
+.tile:after{content:"";position:absolute;right:auto;left:6px;top:50%;width:68px;height:68px;margin-top:-34px;border:0;transform:none;background:url(werk/ring.webp) center/contain no-repeat;animation:turn 26s linear infinite;transition:none}
+.tile:hover:not(:disabled):after{background:url(werk/ring.webp) center/contain no-repeat;transform:none;filter:drop-shadow(0 0 7px #6ff)}
+button.slotpick:before,.slot.cur button.slotpick:before{left:6px;width:68px;height:68px;background:url(werk/ring.webp) center/contain no-repeat}
+.rw2 h1{position:relative;font-weight:700;background:linear-gradient(100deg,#ffe4ad 38%,#fffdf2 48%,#ffe4ad 58%) 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 5px #000c);animation:glanz 9s ease-in-out infinite}
+.rw2 h1 small{color:#97ece4;-webkit-text-fill-color:#97ece4}
+@keyframes glanz{0%,55%{background-position:115% 0}100%{background-position:-40% 0}}
+h1:before{width:min(430px,100%);height:128px;margin:-20px 0 6px -14px;background:url(werk/emblem.webp) left center/128px no-repeat,url(werk/leiste.webp) 118px 50%/auto 34px no-repeat}
+#loading{gap:14px}#loading:before{width:230px;height:230px;margin:0 auto;background:url(werk/emblem.webp) center/contain no-repeat;border:0;outline:0;border-radius:0;animation:none;filter:drop-shadow(0 0 34px #49d8ff55)}
+#loading:after{content:"";width:min(440px,74vw);height:42px;margin:0 auto;background:url(werk/leiste2.webp) center/contain no-repeat}
+#loadbar{width:min(460px,78vw);height:34px;margin:0 auto;padding:0;border:12px solid transparent;border-image:url(werk/zeile.webp) 34 fill/14px/4px stretch}
+#loadbar i{display:block;height:100%;width:calc(var(--p,0)*100%);min-width:8px;transition:width .35s ease-out;background:linear-gradient(#ffffff59,#fff0 45%,#0003),linear-gradient(90deg,#1c7fa0,#5ff0ff 60%,#d9ffff) 0/200% 100%;box-shadow:0 0 16px #49d8ff99;animation:lauf 1.6s linear infinite}
+@keyframes lauf{to{background-position:0,-200% 0}}
+#loadtext{letter-spacing:.03em;text-shadow:0 2px 8px #000}
+.win{position:relative;overflow:visible;padding:0;border:0;outline:0;border-radius:0;background:none;box-shadow:none;max-width:calc(100vw - 80px);color:var(--dim)}
+.win:before{content:"";position:absolute;inset:-6px;z-index:-1;background:radial-gradient(120% 90% at 50% 0,#173d57f7,#0a1a30fb 60%,#0b1428fc),#0a1a30;box-shadow:0 26px 90px 20px #000a}
+.win:after{content:"";position:absolute;inset:0;pointer-events:none;border:44px solid transparent;margin:-44px;border-image:url(werk/rahmen.webp) 215/92px/0 stretch}
+.winin{position:relative;max-height:calc(100vh - 150px);overflow:auto;padding:24px 26px 22px;scrollbar-width:thin;scrollbar-color:#b98f52 #0b1d33}
+.win .kr,.win .fs{position:absolute;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;background:center/contain no-repeat}
+.win .kr{top:-112px;width:300px;height:103px;background-image:url(werk/krone.webp)}.win .fs{bottom:-58px;width:290px;height:83px;background-image:url(werk/fuss.webp)}
+#mpwin{isolation:isolate}dialog.win{isolation:isolate}
 @media(max-width:980px){
   .rw2 .wrap{width:min(690px,100%);padding:28px 5vw}
   #menu{background-image:linear-gradient(100deg,#061227ee,#08162898),var(--sky)}
@@ -65,7 +98,7 @@ input,#mpcode,#joincode{border-radius:4px;border:1px solid #94b5bf;box-shadow:in
 }
 @media(max-width:580px){
   .rw2 .wrap{padding:24px 16px}.tile b{font-size:19px}.tile span{font-size:13px}
-  button.tile{padding-left:68px;padding-right:25px}.tile:before{left:12px;width:40px;height:40px}.tile:after{right:13px;width:6px;height:6px}
+  button.tile{padding-left:70px;padding-right:12px}.tile:before{left:8px}.tile:after,button.slotpick:before{left:0}h1:before{height:96px;background-size:96px,auto 26px;background-position:left center,88px 50%}.win{max-width:calc(100vw - 48px)}.win:after{border-image-width:62px;border-width:30px;margin:-30px}.win .kr{top:-78px;width:200px;height:69px}.win .fs{bottom:-40px;width:190px;height:55px}
   #reset{margin-left:0!important}#quality>span{width:100%}.win{padding:17px}
   .win h2{font-size:22px}.lob{flex-wrap:wrap}
 }

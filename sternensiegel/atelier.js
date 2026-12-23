@@ -1,5 +1,5 @@
 // Sternensiegel • Vektorwerkstatt für Canvas 2D. Alle Maße in logischen Pixeln.
-export const body='"Segoe UI", "Alegreya Sans", sans-serif', serif='Georgia, "Times New Roman", serif';
+export const body='"Alegreya Sans", "Segoe UI", sans-serif', serif='"Cinzel", Georgia, "Times New Roman", serif';
 const gold='#f5d399', ice='#7ef4ea', tau=Math.PI*2;
 export const icons={
   Weltenglobus:'M32 6a26 26 0 1 1 0 52a26 26 0 1 1 0-52M6 32h52M32 6C15 16 15 48 32 58C49 48 49 16 32 6M12 16Q32 26 52 16M12 48Q32 38 52 48',
@@ -70,10 +70,16 @@ export function ink(c){
   return ({'#a8905a':'#e5bf84','#8a809a':'#a7bacb','#6e647c':'#91a6b8','#9a90a8':'#b7c7d4','#9a8eaa':'#adc3d5','#b8acc8':'#bad0de','#a89cb8':'#aec8d4','#d8cce8':'#d6e5f1','#cbbfd8':'#cadae7','#a060e0':'#c791ff','#b060ff':'#d2a0ff','#4a9aff':'#81bdff','#ff4a5a':'#ff8681','#ff7a20':'#ff9957'})[c]||c;
 }
 export function label(g,t,x,y,size,c='#fff6df',align='center',max=900,bold=true,title=false){
-  g.fillStyle=ink(c);g.textAlign=align;g.textBaseline='middle';g.font=(bold?'700 ':'500 ')+size+'px '+(title?serif:body);
+  g.fillStyle=ink(c);g.textAlign=align;g.textBaseline='middle';g.font=(bold?'700 ':'500 ')+(title?size*.94:size*1.10)+'px '+(title?serif:body);   // Alegreya Sans läuft klein, Cinzel breit
+ 
   g.fillText(String(t),x,y,Math.max(1,max));
 }
+// g.werk: Mitschrift für die plastischen Tafeln (v2/js/sternenwerk.js). Ist sie da, malt die Zeichnung nur noch Flächen, Zeichen und Schrift, die Körper kommen als Modelle.
 export function seal(g,x,y,r,id,c=gold){
+  if(g.werk&&r>9){
+    g.werk.siegel(x,y,r,c);g.beginPath();g.arc(x,y,r*.99,0,tau);const f=g.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r);f.addColorStop(0,'#2a5f78');f.addColorStop(.6,'#143049');f.addColorStop(1,'#071325');g.fillStyle=f;g.fill();
+    if(id)icon(g,id,x,y,r*1.22,c);return;
+  }
   ring(g,x,y,r,'#b99156',1.6,'#081729');ring(g,x,y,r*.87,'#517586',1,grad(g,x,y-r,0,r*2,'#21495b','#0e1930'));
   for(let i=0;i<4;i++) jewel(g,x+Math.cos(i*tau/4)*r,y+Math.sin(i*tau/4)*r,r*.115,c);
   if(id)icon(g,id,x,y,r*1.32,c);
@@ -85,6 +91,7 @@ export function rule(g,x,y,w){
 }
 export function frame(g,W,H,t='',right='',c=gold){
   g.save();
+  if(!g.werk){
   const metal=grad(g,0,0,W,H,'#946d42','#ffdf96','#92643f','#ffe8a6','#a17344');
   plate(g,4,4,W-8,H-8,37,'#050e1d',metal,4);
   plate(g,11,11,W-22,H-22,33,grad(g,0,0,0,H,'#17354b','#0b1c31','#091728','#101d32'),metal,1.3);
@@ -100,6 +107,7 @@ export function frame(g,W,H,t='',right='',c=gold){
     g.save();g.translate(i%2?W:0,i>1?H:0);g.scale(i%2?-1:1,i>1?-1:1);
     line(g,[8,115,8,48,48,8,148,8],metal,3);line(g,[18,81,18,44,44,18,105,18],gold,1.4);
     line(g,[9,55,26,38,26,26,38,26,55,9],'#cb9e60',2);jewel(g,26,26,6,ice);jewel(g,18,81,3,gold);jewel(g,105,18,3,gold);g.restore();
+  }
   }
   if(t){
     seal(g,74,57,31,t);label(g,t,119,57,42,'#ffe5ae','left',right?415:W-160,true,true);

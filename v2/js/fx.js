@@ -90,17 +90,17 @@ export function textCanvas(lines, { width = 512, font = 48, color = '#fff', bg =
     art.plate(g,2,2,width-4,h-4,17,'#0c1c30f5','#d8af73',3);
     art.plate(g,7,7,width-14,h-14,13,'','#588194',1);
   }
-  g.font = `700 ${font}px Georgia, serif`;
+  g.font = `700 ${font}px Cinzel, Georgia, serif`;
   g.textAlign = align; g.textBaseline = 'middle';
   arr.forEach((ln, i) => {
     const txt = typeof ln === 'string' ? ln : ln.t;
     const col = typeof ln === 'string' ? color : (ln.c || color);
-    if (typeof ln !== 'string' && ln.f) g.font = `700 ${ln.f}px Georgia, serif`;
+    if (typeof ln !== 'string' && ln.f) g.font = `700 ${ln.f}px Cinzel, Georgia, serif`;
     const x = align === 'center' ? width / 2 : pad;
     const y = pad + lh * (i + 0.5);
     if (stroke) { g.lineWidth = font / 7; g.strokeStyle = stroke==="#000"?"#061527":stroke;g.lineJoin="round"; g.strokeText(txt, x, y,width-2*pad); }
     g.fillStyle=art.ink(col);g.fillText(txt,x,y,width-2*pad);
-    g.font = `700 ${font}px Georgia, serif`;
+    g.font = `700 ${font}px Cinzel, Georgia, serif`;
   });
   return c;
 }
@@ -126,7 +126,7 @@ export function makeTextSprite(lines, opts = {}, worldHeight = 0.3) {
 // keine Leinwand und keine neue Textur je Treffer, das ruckelte im Kampf.
 const ZEICHEN = ' 0123456789+-!?.,:;%/()&abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZäöüÄÖÜß–×', FONT = 64, ZH = 96;
 function schriftbogen() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 768; const g = c.getContext('2d'); g.font = `700 ${FONT}px Georgia, serif`; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = FONT / 7;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 768; const g = c.getContext('2d'); g.font = `700 ${FONT}px Cinzel, Georgia, serif`; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = FONT / 7;
   const map = new Map(), rand = 8; let x = 0, y = 0;
   for (const z of ZEICHEN) { const w = g.measureText(z).width, b = Math.ceil(w) + rand * 2; if (x + b > c.width) { x = 0; y += ZH; } g.strokeStyle = '#061527'; g.strokeText(z, x + rand, y + ZH / 2); g.fillStyle = '#fff'; g.fillText(z, x + rand, y + ZH / 2); map.set(z, { w, b, u0: x / c.width, u1: (x + b) / c.width, v0: 1 - (y + ZH) / c.height, v1: 1 - y / c.height }); x += b; }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 2; return { map, tex, rand };
@@ -138,23 +138,23 @@ export class FloatingTexts {
     this.pos = attr('position', 3); this.off = attr('versatz', 2); this.uv = attr('uv', 2); this.col = attr('farbe', 4);
     const idx = new Uint16Array(max * 6); for (let i = 0; i < max; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: this.bogen.tex } }, transparent: true, depthTest: false, depthWrite: false,
-      vertexShader: 'attribute vec2 versatz; attribute vec4 farbe; varying vec2 vUv; varying vec4 vF; void main() { vUv = uv; vF = farbe; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xy += versatz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform sampler2D map; varying vec2 vUv; varying vec4 vF; void main() { gl_FragColor = texture2D(map, vUv) * vF; if (gl_FragColor.a < 0.01) discard; \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' });
+      vertexShader: 'attribute vec2 versatz; attribute vec4 farbe; varying vec2 vUv; varying vec4 vF; varying float vH; void main() { vUv = uv; vF = farbe; vH = versatz.y > 0.0 ? 1.0 : 0.0; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xy += versatz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform sampler2D map; varying vec2 vUv; varying vec4 vF; varying float vH; void main() { vec4 t = texture2D(map, vUv); float hell = smoothstep(0.36, 0.64, vH); vec3 c = mix(vF.rgb * vec3(0.78, 0.62, 0.60), mix(vF.rgb, vec3(1.0), 0.16) * 1.12, hell); gl_FragColor = vec4(t.rgb * c, t.a * vF.a); if (gl_FragColor.a < 0.01) discard; \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.visible = false; this.mesh.matrixAutoUpdate = false; scene.add(this.mesh);
   }
   add(text, pos, color = '#fff', size = 0.32, life = 1.0) {
     const z = [...String(text)].map(c => this.bogen.map.get(c) || this.bogen.map.get(' ')); let w = 0; for (const c of z) w += c.w;
-    this.farbe.set(art.ink(color)); this.items.push({ z, w, k: size / ZH, x: pos.x, y: pos.y, zz: pos.z, r: this.farbe.r, g: this.farbe.g, b: this.farbe.b, life, max: life, vy: 0.9 });
+    this.farbe.set(art.ink(color)); this.items.push({ z, w, k: size / ZH, x: pos.x, y: pos.y, zz: pos.z, r: this.farbe.r, g: this.farbe.g, b: this.farbe.b, life, max: life, vy: 1.5, vx: /^[-+]?\d/.test(String(text)) ? (Math.random() - 0.5) * 0.9 : 0, dx: 0, gross: size > 0.42 ? 1 : 0 });
   }
   update(dt) {
     if (!this.items.length) { this.mesh.visible = false; return; }
     const P = this.pos.array, O = this.off.array, U = this.uv.array, F = this.col.array, rand = this.bogen.rand; let n = 0;
     for (let i = 0; i < this.items.length; i++) {
-      const it = this.items[i]; it.life -= dt; it.y += it.vy * dt; it.vy *= 0.96; if (it.life <= 0) { this.items.splice(i--, 1); continue; }
-      const a = Math.min(1, it.life / it.max * 2), h = ZH / 2 * it.k; let x = -it.w / 2;
+      const it = this.items[i]; it.life -= dt; it.y += it.vy * dt; it.vy *= Math.exp(-3.2 * dt); it.dx += it.vx * dt; it.vx *= Math.exp(-3 * dt); if (it.life <= 0) { this.items.splice(i--, 1); continue; }
+      const alt = it.max - it.life, q0 = Math.min(1, alt / 0.24) - 1, sprung = 1 + 3.4 * q0 * q0 * q0 + 2.4 * q0 * q0 + (it.gross ? 0.10 * Math.exp(-alt * 5) * Math.sin(alt * 40) : 0), a = Math.min(1, it.life / it.max * 2.4), k = Math.max(0.05, sprung) * (0.82 + 0.18 * a) * it.k, h = ZH / 2 * k; let x = -it.w / 2;
       for (const c of it.z) {
         if (n >= this.max) break;
-        const x0 = (x - rand) * it.k, x1 = (x - rand + c.b) * it.k; x += c.w;
+        const x0 = (x - rand) * k + it.dx, x1 = (x - rand + c.b) * k + it.dx; x += c.w;
         for (let e = 0; e < 4; e++) { const q = n * 4 + e; P[q * 3] = it.x; P[q * 3 + 1] = it.y; P[q * 3 + 2] = it.zz; O[q * 2] = e & 1 ? x1 : x0; O[q * 2 + 1] = e & 2 ? h : -h; U[q * 2] = e & 1 ? c.u1 : c.u0; U[q * 2 + 1] = e & 2 ? c.v1 : c.v0; F[q * 4] = it.r; F[q * 4 + 1] = it.g; F[q * 4 + 2] = it.b; F[q * 4 + 3] = a; }
         n++;
       }
