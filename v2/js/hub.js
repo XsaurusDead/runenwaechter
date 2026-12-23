@@ -55,6 +55,8 @@ const CHAIRS = [[-1.95, -7.5], [1.95, -7.5]];   // Sessel am Kamin der Halle
 const TABLES = [[3.66, -3.41, 0.82], [-3.66, -3.41, -0.82], [4.07, 2.9, -0.95], [-4.07, 2.9, 0.95]];
 const NOOK = [-0.785, Math.PI + 0.785];     // Leseecken unter der Empore: genau zwischen zwei Säulen
 const LADDERS = [-0.42, Math.PI + 0.42, 2.1, 1.02];   // Rollleitern an den Regalen im Erdgeschoss
+const AUSLAGE = [2.75, -2.6];               // zwei runde Tische mit Ware im Laden
+const TAFEL = { x: 2.6, y: 1.5, z: 2.27, ry: -0.56, w: 1.5 };   // freistehende Tafel am Globus
 const HIMMEL = [10.62, -Math.PI / 2 - 0.19];   // Himmelsglobus in der Sternwarte (Radius, Winkel)
 const LADDERS_G = [-1.1, Math.PI + 1.1, 0.95, 2.45];  // … und auf der Empore
 const pol = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
@@ -96,6 +98,10 @@ export function makeHubLayout() {
   // Zimmer
   col.addCircle(FIG[0], FIG[1], 0.75); col.addSeg(BED[0], BED[1] - 1.0, BED[0], BED[1] + 1.0, 1.0); col.addSeg(-15.2, -4.05, -13.8, -4.05, 0.5); col.addCircle(-18.6, -4.1, 0.45); col.addCircle(-15.0, 4.0, 0.42);
   col.addSeg(HEARTH[0] - 0.1, HEARTH[1] - 1.2, HEARTH[0] - 0.1, HEARTH[1] + 1.2, 0.45); col.addCircle(-13.6, -2.2, 0.52); col.addSeg(ROOM.x0 + 0.4, -3.6, ROOM.x0 + 0.4, -2.2, 0.4);
+  // Dazu: Alchemietisch, Auslagetische und Kisten im Laden, Bücherregal und Bank im Zimmer, Gestell der freistehenden Tafel (siehe „Einrichtung“ im Aufbau)
+  col.addSeg(17.1, -4.25, 18.4, -4.25, 0.36); col.addCircle(18.0, -3.3, 0.24); for (const z of AUSLAGE) col.addCircle(12.9, z, 0.6); col.addCircle(21.15, 2.75, 0.36); col.addCircle(21.1, 3.6, 0.42);
+  col.addSeg(-20.25, 4.55, -19.15, 4.55, 0.2); col.addSeg(-20.6, -4.45, -19.2, -4.45, 0.18);
+  { const c = Math.cos(TAFEL.ry) * 0.7, d = -Math.sin(TAFEL.ry) * 0.7; col.addSeg(TAFEL.x - c, TAFEL.z - d, TAFEL.x + c, TAFEL.z + d, 0.12); }
   // ---- Möbel auf der Empore
   for (const a of BEAST_A) { const [x, z] = pol(10.75, a); colUp.addCircle(x, z, 0.45); }          // Bestiarium
   { const [x, z] = pol(HIMMEL[0], HIMMEL[1]); colUp.addCircle(x, z, 0.38); }                                 // Himmelsglobus
@@ -117,7 +123,7 @@ export function makeHubLayout() {
     start: { x: 0, z: 5.4, yaw: 0 },
     // Tafeln: Mitte, Drehung um die Hochachse (Vorderseite zeigt zum Betrachter), Breite in Metern
     stations: {
-      globus: { x: 2.8, y: 1.5, z: 1.95, ry: -0.56, w: 1.5 },
+      globus: { ...TAFEL },
       laden: { x: 15.2, y: 1.8, z: SHOP.z0 + 0.14, ry: 0, w: 2.3 },
       skins: { x: 14.4, y: 1.8, z: SHOP.z1 - 0.14, ry: Math.PI, w: 2.3 },
       spiegel: { x: ROOM.x0 + 0.14, y: 1.74, z: 2.75, ry: Math.PI / 2, w: 2.0 },
@@ -207,6 +213,7 @@ export function buildHub(L, scene) {
     return new THREE.MeshLambertMaterial({ color: fallback, side: THREE.DoubleSide });
   };
   const brick = findMat('MI_Brick', 0x8a8478), stone = findMat('MI_UnevenBrick', 0x7a766c), plaster = findMat('MI_Plaster', 0xd8c8a0);
+  const torStein = brick.clone(); torStein.emissive = new THREE.Color(0x6e5236); torStein.emissiveMap = brick.map; if (!brick.map) torStein.emissive.set(0x1c150e);
   const plankMap = plankTexture(5), plankNor = normalFrom(plankMap, 3.0);
   const planks = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, side: THREE.DoubleSide }); planks.normalScale.set(0.8, 0.8);
   const planksDark = new THREE.MeshLambertMaterial({ map: plankMap, normalMap: plankNor, color: 0xa08a72, side: THREE.DoubleSide });   // Decken und Unterseiten
@@ -347,7 +354,7 @@ export function buildHub(L, scene) {
 
   // ---- Treppen: Stufen aus Dielen mit rotem Läufer, gemauerte Wangen, Geländer auf beiden Seiten
   for (const s of STAIRS) {
-    const tread = new MB(), runner = new MB(), wall = new MB(), dir = Math.sign(s.aT - s.aB), hOf = (a) => GY * Math.max(0, Math.min(1, (a - s.aB) / (s.aT - s.aB)));
+    const tread = new MB(), runner = new MB(), wall = new MB(), tor = new MB(), dir = Math.sign(s.aT - s.aB), hOf = (a) => GY * Math.max(0, Math.min(1, (a - s.aB) / (s.aT - s.aB)));
     for (let i = 0; i < STEPS; i++) {
       const a0 = s.aB + (s.aT - s.aB) * i / STEPS, a1 = s.aB + (s.aT - s.aB) * (i + 1) / STEPS, y0 = GY * i / STEPS, y1 = GY * (i + 1) / STEPS;
       const P = (rr, a, y) => [Math.cos(a) * rr, y, Math.sin(a) * rr], down = [Math.sin(a0) * dir, 0, -Math.cos(a0) * dir];   // Richtung treppab
@@ -362,8 +369,13 @@ export function buildHub(L, scene) {
     const stepTop = (a) => GY * Math.min(STEPS, Math.ceil((a - s.aB) / (s.aT - s.aB) * STEPS - 1e-6)) / STEPS;
     for (let i = 0; i < STEPS; i++) { const a0 = s.aB + (s.aT - s.aB) * i / STEPS, a1 = s.aB + (s.aT - s.aB) * (i + 1) / STEPS, y = GY * (i + 1) / STEPS; arcWall(wall, RS0 - 0.01, a0, a1, 0, y, 2.4, true); arcWall(wall, RS1 + 0.01, a0, a1, 0, y, 2.4, false); }
     arcWall(wall, RS0 - 0.01, s.aT, s.aE, 0, GY, 2.4, true); arcWall(wall, RS1 + 0.01, s.aT, s.aE, 0, GY - 0.3, 2.4, false);
-    { const [x0, z0] = pol(RS0 - 0.01, s.aE), [x1, z1] = pol(RS1 + 0.01, s.aE); flatWall(wall, x0, z0, x1, z1, 0, GY, 2.4, [-Math.sin(s.aE) * dir, 0, Math.cos(s.aE) * dir]); }
-    if (!hat('Treppenstufe')) { add(tread, planks, 'h'); add(runner, runnerMat, 'h'); } add(wall, brick, 'h');
+    { const [x0, z0] = pol(RS0 - 0.01, s.aE), [x1, z1] = pol(RS1 + 0.01, s.aE); flatWall(tor, x0, z0, x1, z1, 0, GY, 2.4, [-Math.sin(s.aE) * dir, 0, Math.cos(s.aE) * dir]);
+      // Durchgang zum Abenteuertor: Wandteppich und zwei Leuchter je Seite (die Wand steht quer zum Hallenlicht und wäre sonst fast schwarz, daher torStein)
+      if (hat('Teppich_Laeufer')) { const nx = -Math.sin(s.aE) * dir, nz = Math.cos(s.aE) * dir, [mx, mz] = pol((RS0 + RS1) / 2, s.aE), ry = Math.atan2(nx, nz), W = mtx(mx + nx * 0.03, 0, mz + nz * 0.03, ry);
+        putM('Teppich_Laeufer', W.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.05, 0)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).multiply(new THREE.Matrix4().makeScale(0.42, 1, 0.56)), 'h', { t: dir > 0 ? 0x8a2a3a : 0x3f5a9a });
+        const H = V(0, 0, 0); putM('Deckenbalken', zwischen(H.clone().set(-0.55, 3.12, 0.02).applyMatrix4(W), V(0.55, 3.12, 0.02).applyMatrix4(W), 2.4, 'z', 0.3, 0.3), 'h');
+        for (const k of [-1, 1]) { const m = W.clone().multiply(mtx(k * 0.57, 1.55, 0.1, 0, 0.8)); putM('CandleStickTriple_hub', m, 'h'); putM('Deckenbalken', zwischen(V(k * 0.57 - 0.13, 1.5, 0.07).applyMatrix4(W), V(k * 0.57 + 0.13, 1.5, 0.07).applyMatrix4(W), 2.4, 'z', 0.35, 0.9), 'h'); for (const l of lichter('CandleStickTriple_hub')) { const q = V(...l).applyMatrix4(m); glanz.push(q.x, q.y, q.z); } } } }
+    if (!hat('Treppenstufe')) { add(tread, planks, 'h'); add(runner, runnerMat, 'h'); } add(wall, brick, 'h'); add(tor, torStein, 'h');
     void stepTop;
     // Geländer: innen über Treppe und Podest, außen entlang der Treppe, quer am Ende des Podests
     railing(RS0 + 0.06, s.aB, s.aE, hOf, 'h'); railing(RS1 - 0.24, s.aB, s.aT, hOf, 'h');
@@ -675,6 +687,33 @@ export function buildHub(L, scene) {
     const glassM = new THREE.Mesh(new THREE.PlaneGeometry(1.58, 2.58), new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float w = sin(vU.y * 9.0 + t * 0.7) * 0.5 + sin((vU.x + vU.y) * 14.0 - t) * 0.5; vec3 c = mix(vec3(0.16,0.22,0.36), vec3(0.42,0.55,0.75), vU.y * 0.7 + w * 0.08); gl_FragColor = vec4(c, 1.0); }' }));
     glassM.position.set(0, 1.55, 0.045); mirror.add(glassM); mirror.userData.glass = glassM; }
+
+  // ---------------- Einrichtung: was Laden und Zimmer wohnlich macht (nur mit dem Kit Mondschloss, ohne den gemeinsamen Würfel)
+  if (hat('TableLarge')) {
+    // Laterne an zwei Kettengliedern unter einem Deckenbalken
+    const ampel = (x, y, z, ch) => { for (let k = 0; k < 3; k++) putM('Schilderkette', mtx(x, y - 0.2 - k * 0.41, z, k * 1.57), ch); const m = mtx(x, y - 1.92, z, 0.4); putM('Laterne', m, ch); for (const l of lichter('Laterne')) { const q = V(...l).applyMatrix4(m); glanz.push(q.x, q.y, q.z); } };
+    { const ch = 's';   // Alchemietisch zwischen Tafel und Käfig
+      put('TableLarge', 17.75, 0, -4.25, 0, V(0.62, 1, 0.75), ch); put('MD_BookOpen', 17.62, 0.81, -4.1, 0.15, 0.3, ch); put('SmallBottles_1', 18.35, 0.81, -4.42, 0, 1.5, ch); put('Potion_2', 17.08, 0.81, -4.42, 0.4, 1.3, ch); put('Potion_4', 17.3, 0.81, -4.45, 1, 1.2, ch); put('CandleStickTriple_hub', 17.85, 0.81, -4.47, 0, 0.8, ch); put('Chalice', 18.36, 0.81, -4.05, 0, 1, ch); put('Scroll_1', 17.1, 0.81, -4.08, 0.5, 1, ch);
+      put('CrateWooden', 17.35, 0.03, -4.4, 0.1, 0.5, ch); put('Stool', 18.0, 0, -3.3, 0.6, 0.9, ch);
+      // Auslagetische links und rechts vom Eingang
+      const [a, b] = AUSLAGE; for (const z of AUSLAGE) put('Tisch_Rund', 12.9, 0, z, 0, 0.6, ch);
+      put('Armillar', 12.72, 0.69, a + 0.1, 0.4, 0.42, ch); put('BookStack_1', 13.2, 0.69, a - 0.18, 1.2, 1, ch); put('Potion_1', 13.16, 0.69, a + 0.24, 0, 1.2, ch); put('Scroll_2', 12.86, 0.69, a - 0.32, 1.9, 1, ch);
+      put('Sanduhr', 12.72, 0.69, b - 0.1, 0.3, 0.9, ch); put('SmallBottles_1', 13.12, 0.69, b - 0.24, 0.2, 1.4, ch); put('CandleStick', 12.94, 0.69, b + 0.3, 0, 1, ch); put('CoinPile', 13.24, 0.69, b + 0.12, 0, 1, ch);
+      // Vorräte hinter der Theke
+      put('Barrel', 21.15, 0, 2.75, 0.8, 1, ch); put('CrateWooden', 21.1, 0.04, 3.6, 0.12, 0.85, ch); put('Potion_1', 21.0, 0.8, 3.45, 0, 1.3, ch); put('Potion_4', 21.22, 0.8, 3.7, 0, 1.3, ch); put('Kerzenstumpf', 21.15, 0.9, 2.75, 0, 1, ch);
+      for (const [x, z] of [[13.35, 2.1], [13.35, -2.0], [19.95, 2.6], [17.75, -2.9]]) ampel(x, SHOP.h - 0.33, z, ch); }
+    { const ch = 'r';   // eigenes Regal unter der roten Fahne, Bank unter der blauen, Krimskrams auf dem Schrank
+      putM('Bookcase_2_hub_C', mtx(-19.7, 0, ROOM.z1 - 0.22, Math.PI, V(0.92, 0.88, 0.95)), ch); putM('Globusmond', mtx(-20.05, 2.2 + 0.15, ROOM.z1 - 0.26, 0.7, 0.15), ch); put('BookStack_1', -19.5, 2.2, ROOM.z1 - 0.26, 0.5, 1, ch);
+      put('Bench', -19.9, 0, -4.48, 0, V(0.6, 0.9, 0.9), ch); put('BookStack_2', -20.35, 0.49, -4.48, 0.9, 1.1, ch); putM('Teppich_Rund', mtx(-19.6, 0.012, 3.2, 0.3, 0.8), ch, { t: 0x5a8a5a });
+      put('Armillar', ROOM.x0 + 0.33, 1.9, -3.35, 0.4, 0.4, ch); put('BookStack_1', ROOM.x0 + 0.33, 1.9, -2.55, 1.1, 1, ch);
+      putM('Luftschiff', mtx(-14.4, 3.15, 0.7, 0.9, 0.62), ch); putM('Schilderkette', mtx(-14.4, 3.83, 0.7), ch); putM('Schilderkette', mtx(-14.4, 4.24, 0.7, 1.57), ch);   // Modell-Luftschiff über dem Weg zum Bett
+      for (const [x, z] of [[-19.9, 2.9], [-19.9, -2.7], [-15.5, 3.0]]) ampel(x, ROOM.h - 0.33, z, ch); }
+    { // Gestell der Tafel am Globus: zwei Pfosten auf Querfüßen, hinten ein bestickter Behang
+      const { x, y, z, ry, w } = TAFEL, T = mtx(x, 0, z, ry), hin = (lx, ly, lz, ax = null, ang = 0, sc = V(1, 1, 1)) => T.clone().multiply(new THREE.Matrix4().compose(V(lx, ly, lz), new THREE.Quaternion().setFromAxisAngle(ax || UP, ang), sc)), P = (lx, ly, lz) => V(lx, ly, lz).applyMatrix4(T);
+      for (const k of [-1, 1]) { const lx = k * (w / 2 - 0.16); putM('Gelaenderpfosten', hin(lx, 0.04, -0.1, null, 0, V(1.15, 0.98, 1.15)), 'h'); putM('Deckenbalken', zwischen(P(lx, 0.05, -0.42), P(lx, 0.05, 0.3), 2.4, 'z', 0.55, 0.42), 'h'); }
+      putM('Deckenbalken', zwischen(P(-w / 2 + 0.16, 0.32, -0.1), P(w / 2 - 0.16, 0.32, -0.1), 2.4, 'z', 0.4, 0.32), 'h');
+      putM('Teppich_Kamin', T.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.075)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)).multiply(new THREE.Matrix4().makeScale(w * 0.96 / 2.7, 1, w * 0.72 / 3.0)), 'h', { t: 0x4a5fa0 }); }
+  }
 
   { const [x,z] = pol(10.5,-Math.PI/2+.2);
     put('Armillar',x-.271,GY+.57,z-.142,0,.62,'g');

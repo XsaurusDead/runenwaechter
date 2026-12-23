@@ -1149,3 +1149,7 @@ dazwischen stehen Gruppen an den Wänden, an der Decke hängen Seelenkäfige, Za
 **Licht in der Kohlemine** (`layout3.js`, „Scheine und dunkle Strecken“): Jeder versteckte Lichtschein merkt sich seine Quelle (Pilze, Kristalle, Kerzen, Erz). Versetzt das Aufräumen die Quelle,
 wandert der Schein mit; fällt sie weg, erlischt er. Danach sucht der Aufbau Strecken, in die über mehr als 3,6 m kein Licht fällt, und stellt dort eine kleine Lichtinsel an den Stoß
 (Grablichter, Rastplatz, Pilzwinkel oder Kristalle; nie zweimal dieselbe hintereinander, nur Kleinteile ohne Kollision). Die losen Tropfsteine der Falle enden über 2 m.
+
+**Einrichtung im Schloss** (`hub.js`, Abschnitt „Einrichtung“): Laden mit Alchemietisch, zwei Auslagetischen am Eingang (`AUSLAGE`), Vorräten hinter der Theke und hängenden Laternen;
+Zimmer mit eigenem Regal, Bank, rundem Teppich und Modell-Luftschiff. Die freistehende Tafel am Globus (`TAFEL`) steht auf einem Holzgestell und trägt hinten einen bestickten Behang.
+Im Durchgang zum Abenteuertor hängen Wandteppiche und Leuchter; `torStein` leuchtet dort schwach mit, weil die Wände quer zum Hallenlicht stehen.
