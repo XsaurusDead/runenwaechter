@@ -437,7 +437,7 @@ export function makeLayout3(seed = 49) {
             if (art === 'w') props.push({ n: n2, x: p.x, y: n2 === 'Erzader' ? qr(1.0, 1.7) : 0, z: p.z, rot: wallRot(sd), s: sc, ...(n2 === 'Erzader' ? { wall: true } : { flat: true }) });
             else if (art === 't') props.push({ n: n2, x: p.x, y: 3.12, z: p.z, rot: qr(0, 6.28), s: sc, top: true });
             else if (art === 'f') fire(p.x, p.z);
-            else { props.push({ n: n2, x: p.x, y: 0, z: p.z, rot: n2 === 'Schubkarre' || n2 === 'Holzstapel' ? (horiz ? 0 : Math.PI / 2) + qr(-0.2, 0.2) : qr(0, 6.28), s: sc * qr(0.92, 1.08), solid: art === 's' ? (n2 === 'Holzstapel' ? 0.55 : 0.42) : 0 }); }
+            else { props.push({ n: n2, x: p.x, y: 0, z: p.z, rot: n2 === 'Schubkarre' || n2 === 'Holzstapel' ? (horiz ? 0 : Math.PI / 2) + qr(-0.2, 0.2) : n2 === 'Marken' ? wallRot(sd) + Math.PI + qr(0, 6.28) * 0.08 - 0.25 : qr(0, 6.28), s: sc * qr(0.92, 1.08), solid: art === 's' ? (n2 === 'Holzstapel' ? 0.55 : 0.42) : 0 }); }
           }
           const gl = GLOW[kind]; if (gl) glowAt(c.x, kind === 'kristall' || kind === 'pilz' ? 0.5 : 0.35, c.z, gl[0], gl[1], gl[2]);
           if (kind === 'tropf') decals.push({ k: 'pfuetze', x: c.x, z: c.z, s: qr(0.6, 1.1), rot: qr(0, 6.28) });
@@ -486,6 +486,8 @@ export function makeLayout3(seed = 49) {
       drops.push({ id: 'tropf' + drops.length, x: c.x, z: c.z, y: ceilAt(c.x, c.z) - 0.05, s: 0.9 + q() * 0.5 }); }
   }
   // ---- Stimmung: Lampenfarben und -anzahl, zusätzliche Glut, Schutt und Gerippe (eigener Würfel, die Karte bleibt gleich)
+  // Zu jedem Schein die sichtbare Quelle merken, solange die Farben noch die ursprünglichen sind (siehe „Scheine und dunkle Strecken“ unten)
+  const merkeQuelle = () => { for (const l of lamps) if (l.hidden && !l.deep && !l.crystal && !l.quelle) { const [a, b] = l.c; l.quelle = b > a ? /Leuchtpilz|Kristall/ : a === 0.85 || b === 0.4 ? /Erzader/ : b === 0.62 || b === 0.6 || b === 0.7 ? /Kerzen/ : null; } }; merkeQuelle();
   { const q = makeRng((seed * 48271 + 4049) >>> 0);
     if (VAR.id === 'lava') {
       for (const l of lamps) l.c = l.crystal ? [1.0, 0.36, 0.1] : l.green ? [1.0, 0.3, 0.06] : [1.0, 0.56, 0.22];
@@ -524,6 +526,7 @@ export function makeLayout3(seed = 49) {
         if (q() < 0.18) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.45)); props.push({ n: 'Kerzen', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1.3 }); props.push({ n: 'Skull', x: p.x + 0.35, y: 0, z: p.z - 0.2, rot: q() * 6.28, s: 1 }); lamps.push({ x: p.x, y: 0.5, z: p.z, c: [1.0, 0.7, 0.35], k: 0.6, R: 3.4, soft: 2, hidden: true }); } }
     }
   }
+  merkeQuelle();
   // ---- Kristallnest: Kokons und Eier an den Wänden, Netze in den Ecken und am Boden, türkises Glimmen (Modelle aus bosswerk.glb, minibosse.js)
   const miniDeko = [], nestRect = [];
   if (nest != null) { const nd = nodes[nest], R = 7 * GS, stelle = [[-3.75, -1], [3.75, -1], [1, -3.75], [1, 3.75], [3.75, 1], [-3.75, 1], [-1, 3.75], [-1, -3.75]];
@@ -604,6 +607,28 @@ export function makeLayout3(seed = 49) {
         let da = lose2.slice().sort((p, q) => area(q) - area(p)); const raus = []; while (!offen(da)) raus.push(da.pop());
         for (const p of raus.slice().reverse()) if (offen([...da, p])) da.push(p);
         for (const p of raus) if (!da.includes(p)) props.splice(props.indexOf(p), 1); break; } }
+    // Scheine und dunkle Strecken: Hat das Aufräumen Pilze, Kerzen oder Erz versetzt, wandert ihr Schein mit; ist die Quelle weg, erlischt er.
+    // Wo danach über mehr als 3,6 m kein Licht hinkommt, steht eine kleine Lichtinsel am Stoß (eigener Würfel, nur Kleinteile ohne Kollision).
+    for (let i = lamps.length - 1; i >= 0; i--) { const l = lamps[i]; if (!l.quelle) continue; let n = 0, x = 0, z = 0; for (const p of props) if (l.quelle.test(p.n) && Math.hypot(p.x - l.x, p.z - l.z) < 2.4) { n++; x += p.x; z += p.z; }
+      if (!n) lamps.splice(i, 1); else if (Math.hypot(x / n - l.x, z / n - l.z) > 0.9) { l.x = x / n; l.z = z / n; } }
+    { const q = makeRng((seed * 40503 + 7331) >>> 0), warm = [1.0, 0.68, 0.34], tuerkis = [0.2, 0.92, 0.74];
+      const INSEL = {
+        grab: [warm, [['Kerzen', 0, 0.42, 1.35], ['Skull', 0.42, 0.36, 1.1], ['Kerzen', -0.45, 0.5, 1.0], ['Knochen', 1.0, 0.45, 1.0], ['Marken', -0.95, 0.4, 1.2]]],
+        rast: [warm, [['Kerzen', 0, 0.45, 1.3], ['Vesper', 0.55, 0.5, 1.2], ['Helm', -0.55, 0.45, 1], ['BucketWooden_1', 1.15, 0.42, 1], ['Kerzen', -1.0, 0.55, 0.9]]],
+        pilz: [tuerkis, [['Leuchtpilz', 0, 0.42, 1.5], ['Leuchtpilz', 0.6, 0.38, 1.0], ['Leuchtpilz', -0.6, 0.5, 1.15], ['Fels_1', 1.3, 0.45, 0.7], ['Leuchtpilz', -1.15, 0.4, 0.75]]],
+        kristall: [tuerkis, [['Kristall', 0, 0.5, 0.55], ['Kristall', 0.7, 0.42, 0.34], ['Kristall', -0.6, 0.4, 0.26], ['Fels_3', -1.15, 0.45, 0.8], ['Leuchtpilz', 1.25, 0.4, 0.8]]],
+      };
+      const hell = (x, z) => { let s = 0; for (const l of lamps) { const dx = x - l.x, dz = z - l.z, dh = Math.hypot(dx, dz), R = l.R || 10.5; if (dh > R) continue; if (dh > 1.2) { const m = Math.ceil(dh / 0.45); let zu = false; for (let i = 1; i < m - 1 && !zu; i++) zu = !walkAt(l.x + dx * i / m, l.z + dz * i / m); if (zu) continue; } const d = Math.hypot(dh, 1.3 - l.y); s += (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) * l.k * (l.hidden ? 1.15 : 1.6) / (1 + d * d / (l.soft || 6)) * (1 - d / R) ** 2; } return s; };
+      let letzte = '';
+      for (const e of edges) { if (e.a === nest || e.b === nest) continue; const ko = keepOut(e); let lauf = 0, von = 0; const inseln = [];
+        for (let t = 0; t <= e.len + 0.6; t += 0.6) { const p = e.at(Math.min(t, e.len)); if (t <= e.len && walkAt(p.x, p.z) && hell(p.x, p.z) < 0.1) { if (!lauf) von = t; lauf += 0.6; } else { if (lauf > 3.6) inseln.push(von + lauf / 2); lauf = 0; } }
+        for (const mitte of inseln) { const art = VAR.id === 'lava' ? (q() < 0.5 ? 'grab' : 'rast') : ['grab', 'pilz', 'kristall', 'rast'].filter(k => k !== letzte && (k !== 'rast' || !e.old))[Math.floor(q() * (e.old ? 3 : 4)) % 3] || 'pilz', [farbe, teile] = INSEL[art], sd0 = q() < 0.5 ? -1 : 1, dir = q() < 0.5 ? -1 : 1; let da = false;
+          for (const dt of [0, 0.9, -0.9, 1.8, -1.8]) { for (const sd of [sd0, -sd0]) { const t = mitte + dt; if (t < 1 || t > e.len - 1 || ko.some(([a, b]) => t > a - 0.4 && t < b + 0.4)) continue;
+              for (const [n, du, inset, sc] of teile) { const c = e.at(t + du * dir, sd * (e.wM / 2 - inset)), p = { n, x: c.x, y: 0, z: c.z, rot: n === 'Marken' ? (e.horiz ? (sd > 0 ? Math.PI : 0) : -sd * Math.PI / 2) + q() * 0.5 - 0.25 : q() * 6.28, s: sc * (0.92 + q() * 0.16), solid: 0 }; if (!walkAt(c.x, c.z) || pitAt(c.x, c.z) || pendels.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 1.6) || lavaStrips.some(b => c.x > b.x0 - 0.3 && c.x < b.x1 + 0.3 && c.z > b.z0 - 0.3 && c.z < b.z1 + 0.3)) { if (!da) break; continue; }
+                const w0 = wandnah(p.x, p.z) + 0.35, m = ROH.test(n) ? 0.22 : 0.05; if (!taken.fit(p, 0.7, 0.03, (x, z) => wandnah(x, z) < w0 && inside(taken.of(n, x, z, p.rot, p.s), m))) { if (!da) break; continue; }
+                taken.add(taken.of(n, p.x, p.z, p.rot, p.s), n); props.push(p); if (!da) lamps.push({ x: p.x, y: 0.75, z: p.z, c: farbe, k: farbe === warm ? 1.15 : 1.25, R: 7.5, soft: 4.5, hidden: true }); da = true; }
+              if (da) break; } if (da) break; }
+          if (da) letzte = art; } } }
     // Kollision erst jetzt: sie gehört zu dem, was wirklich dasteht
     for (const p of props) if (p.solid) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); }
   // Keine Lampe hängt im Querbalken eines Türstocks: ein Stück den Gang entlang rücken

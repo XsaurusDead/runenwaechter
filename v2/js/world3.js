@@ -549,6 +549,7 @@ export function buildWorld3(L, scene, Q = 1) {
   });
   let fireT = 0;
   for (const p of L.props) if (p.n === 'Leuchtpilz') { glowPos.push(p.x, 0.3, p.z); glowCol.push(0.04, 0.2, 0.17); }
+  for (const p of L.props) if (p.n === 'Kerzen') { glowPos.push(p.x, 0.36 * p.s, p.z); glowCol.push(0.155, 0.082, 0.024); }
   const glowGeo = new THREE.BufferGeometry(); glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
   const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
   // Eingang: das Dungeon-Tor von Ebene 1 im Rücken
@@ -647,17 +648,23 @@ export function buildWorld3(L, scene, Q = 1) {
   // Glutschacht: fließende Lavarinnen am Stoß (eine Fläche, Fließrichtung je Rinne) und glühende Risse im Boden
   let flowMat = null, crackMat = null;
   if (L.variant === 'lava' && L.lavaStrips?.length) {
-    const pos = [], uvs = [], dirs = [], idx = []; let n = 0;
-    for (const b of L.lavaStrips) { const y = 0.035, dx = b.horiz ? b.dir : 0, dz = b.horiz ? 0 : b.dir; for (const [x, z, u] of [[b.x0, b.z0, 0], [b.x1, b.z0, b.horiz ? 0 : 1], [b.x0, b.z1, b.horiz ? 1 : 0], [b.x1, b.z1, 1]]) { pos.push(x, y, z); uvs.push(u, 0); dirs.push(dx, dz); } idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('fdir', new THREE.Float32BufferAttribute(dirs, 2)); g.setIndex(idx);
-    flowMat = new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 } },
-      vertexShader: 'attribute vec2 fdir; varying vec3 vW; varying vec2 vD; varying float vU; void main(){ vD = fdir; vU = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float t; varying vec3 vW; varying vec2 vD; varying float vU; ${NOISE}
-        void main(){ vec2 side = vec2(-vD.y, vD.x); float along = dot(vW.xz, vD), across = dot(vW.xz, side); vec2 p = vec2(along * 0.9 - t * 0.55, across * 2.2);
-          float a = fbm(vec3(p, t * 0.05)); float b = fbm(vec3(p * 2.6 + a, 3.0)); float crust = smoothstep(0.5, 0.72, b);
-          vec3 hot = mix(vec3(1.0, 0.3, 0.03), vec3(1.0, 0.86, 0.36), smoothstep(0.35, 0.75, a));
-          float edge = smoothstep(0.0, 0.18, min(vU, 1.0 - vU)); vec3 col = mix(vec3(0.12, 0.03, 0.02), mix(hot, vec3(0.2, 0.05, 0.02), crust * 0.75), edge);
-          gl_FragColor = vec4(col, 1.0); }` });
+    // Fläche ringsum 0,3 m größer als die Rinne: der Rand ist ausgefranst, mit dunkler Kruste, Glutsaum und runden Enden
+    const pos = [], lage = [], halb = [], dirs = [], idx = [], R = 0.3; let n = 0;
+    for (const b of L.lavaStrips) { const y = 0.035, dx = b.horiz ? b.dir : 0, dz = b.horiz ? 0 : b.dir, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hx = (b.x1 - b.x0) / 2, hz = (b.z1 - b.z0) / 2;
+      for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = u * (hx + R), z = v * (hz + R); pos.push(cx + x, y, cz + z); lage.push(x, z); halb.push(hx, hz); dirs.push(dx, dz); } idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lage', new THREE.Float32BufferAttribute(lage, 2)); g.setAttribute('halb', new THREE.Float32BufferAttribute(halb, 2)); g.setAttribute('fdir', new THREE.Float32BufferAttribute(dirs, 2)); g.setIndex(idx);
+    flowMat = new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, uniforms: { t: { value: 0 } },
+      vertexShader: 'attribute vec2 fdir, lage, halb; varying vec3 vW; varying vec2 vD, vL, vH; void main(){ vD = fdir; vL = lage; vH = halb; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec3 vW; varying vec2 vD, vL, vH; ${NOISE}
+        void main(){ float r = 0.29; vec2 k = abs(vL) - vH + r; float sd = length(max(k, 0.0)) + min(max(k.x, k.y), 0.0) - r + (fbm(vec3(vW.xz * 2.3, 7.0)) - 0.42) * 0.42;
+          if (sd > 0.24) discard;
+          vec2 side = vec2(-vD.y, vD.x); float along = dot(vW.xz, vD), across = dot(vW.xz, side); vec2 p = vec2(along * 0.9 - t * 0.55, across * 2.2);
+          float a = fbm(vec3(p, t * 0.05)), b = fbm(vec3(p * 2.6 + a, 3.0)), crust = smoothstep(0.5, 0.72, b);
+          vec3 hot = mix(vec3(1.0, 0.3, 0.03), vec3(1.0, 0.86, 0.36), smoothstep(0.35, 0.75, a)), lava = mix(hot, vec3(0.2, 0.05, 0.02), crust * 0.75);
+          vec3 rand = mix(vec3(1.0, 0.24, 0.03), vec3(0.15, 0.075, 0.055) * (0.35 + 0.9 * b), smoothstep(-0.08, -0.03, sd));
+          vec3 col = mix(lava, rand, smoothstep(-0.13, -0.07, sd)); float al = 1.0 - smoothstep(0.0, 0.05, sd);
+          float schein = (1.0 - al) * pow(clamp(1.0 - sd / 0.24, 0.0, 1.0), 2.0) * 0.42;
+          gl_FragColor = vec4(mix(vec3(1.0, 0.26, 0.04), col, al), max(al, schein)); }` });
     group.add(new THREE.Mesh(g, flowMat));
   }
   if (L.variant === 'lava' && L.cracks?.length) {
@@ -798,7 +805,7 @@ export function buildWorld3(L, scene, Q = 1) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.6, 0.22, 0.24), beamMat); beam.rotation.y = Math.PI / 2; pivot.add(beam);
     return { q, swing, last: 0 }; });
   const dropGeo = new THREE.ConeGeometry(0.3, 1.7, 7).rotateX(Math.PI).translate(0, -0.85, 0);
-  const drops = (L.drops || []).map((d) => { const m = hatEH('Tropfsteinfalle') ? instantiate('EH_Tropfsteinfalle') : new THREE.Mesh(dropGeo, S.rockDyn); m.scale.setScalar(d.s); m.position.set(d.x, d.y, d.z); group.add(m);
+  const drops = (L.drops || []).map((d) => { const m = hatEH('Tropfsteinfalle') ? instantiate('EH_Tropfsteinfalle') : new THREE.Mesh(dropGeo, S.rockDyn); m.scale.set(d.s, Math.min(d.s, (d.y - 2.0) / 1.7), d.s); m.position.set(d.x, d.y, d.z); group.add(m);   // breit und gedrungen: die Spitze lauert über den Köpfen, nicht mitten im Gang
     const crack = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 7).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a221a, transparent: true, opacity: 0.8, depthWrite: false })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
     return { d, m, st: 0, t: 0, v: 0 }; });
   const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } };
@@ -823,7 +830,7 @@ export function buildWorld3(L, scene, Q = 1) {
       { const nowS = (Date.now() + (L.uhr || 0)) / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * q.amp; p.swing.rotation.z = th;
           if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
       for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
-        else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.d.s <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
+        else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.m.scale.y <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
       if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
       if (shaftMat) { shaftMat.uniforms.t.value = t; if (fx) for (const s of shaftDust) if (Math.hypot(s.x - camPos.x, s.z - camPos.z) < 16 && Math.random() < dt * 6) fx.emit(tmp.set(s.x + (Math.random() - 0.5) * s.r * 1.6, 0.3 + Math.random() * (s.y - 0.6), s.z + (Math.random() - 0.5) * s.r * 1.6), 1, 0xfff0c8, { speed: 0.04, life: 3.2, gravity: 0.03, drag: 0.6 }); }
       if (L.variant === 'zerfall' && fx && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft

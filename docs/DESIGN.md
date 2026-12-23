@@ -1145,3 +1145,7 @@ zusammengefasst. Trockenes Dünengras (`WH_Halme1/2`, 75 Dreiecke, im Code gebau
 dazwischen stehen Gruppen an den Wänden, an der Decke hängen Seelenkäfige, Zapfen und Ketten. Die Mitte bleibt mindestens 2,4 m frei, größere Stücke haben eine Kollision.
 `gangGlut` lässt die Fugen des Bodens glühen, `gangLicht` kommt in die Lichtkarte. Beide Fassungen der Halle (`glutthron.js`, `world5.js`) lesen dieselben Listen.
 `gangsicht()` in `glutthron.js` zeichnet von den Gängen aus nur, was man dort sehen kann, und umgekehrt; das hält Startraum und Gänge auf der Quest unter 180.000 Dreiecken.
+
+**Licht in der Kohlemine** (`layout3.js`, „Scheine und dunkle Strecken“): Jeder versteckte Lichtschein merkt sich seine Quelle (Pilze, Kristalle, Kerzen, Erz). Versetzt das Aufräumen die Quelle,
+wandert der Schein mit; fällt sie weg, erlischt er. Danach sucht der Aufbau Strecken, in die über mehr als 3,6 m kein Licht fällt, und stellt dort eine kleine Lichtinsel an den Stoß
+(Grablichter, Rastplatz, Pilzwinkel oder Kristalle; nie zweimal dieselbe hintereinander, nur Kleinteile ohne Kollision). Die losen Tropfsteine der Falle enden über 2 m.
