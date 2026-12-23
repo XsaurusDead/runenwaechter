@@ -28,10 +28,17 @@ fuerEbene(4, () => {
   const M = new Set(); for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); }
   // Lichtschacht: die flache Sandscheibe am Boden weglassen, ihr Rand schnitt hart in den gerippelten Sand (den Schein malt world4.js auf den Boden)
   for (const p of lib.DG_Lichtschacht?.parts || []) { const I = p.geo.index, y = p.geo.attributes.position; if (p.mat.name !== 'DG_Atlas' || !I) continue; const B = []; for (let i = 0; i < I.count; i += 3) if (Math.max(y.getY(I.getX(i)), y.getY(I.getX(i + 1)), y.getY(I.getX(i + 2))) > 0.5) B.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); if (B.length < I.count) p.geo.setIndex(B); }
+  // Decken der Eingangsgänge: im Modell zeigt ihre Sichtseite nach oben, von innen sah man durch sie in die Höhle
+  wende('DG_PyramideKlein', (x, y, z) => Math.abs(x) < 1.6 && y > 2.3 && y < 2.65 && z > 9.2 && z < 13.8); wende('DG_Pyramide', (x, y, z) => Math.abs(x) < 2.6 && y > 3.2 && y < 3.45 && z > 25.8 && z < 34.4);
   sandstreifen(); for (const m of M) if (/^DG_(Atlas|Farbstoff|Inhalt)$/.test(m.name)) sandstoff(m);
   if (!lib.WH_Halme1) { const g = [...M].find(m => m.name === 'DG_Grass'); if (g) { lib.WH_Halme1 = halme(g, 15, 0.98, 0.36, 71); lib.WH_Halme2 = halme(g, 15, 0.52, 0.46, 72); } }
   for (const m of M) if (/^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); else if (m.name === 'DG_Himmel') eckenlicht(m, 0.30, 0.27, 0.30); else if (m.name === 'DG_Stern') eckenlicht(m, 1.25, 1.0, 0.62, true);
 });
+// Nach oben zeigende Dreiecke, deren drei Ecken im angegebenen Bereich liegen, nach unten drehen
+function wende(name, drin) {
+  for (const p of lib[name]?.parts || []) { const P = p.geo.attributes.position, N = p.geo.attributes.normal, I = p.geo.index; if (!I || p.mat.name !== 'DG_Atlas') continue;
+    for (let i = 0; i < I.count; i += 3) { const T = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!T.every(k => drin(P.getX(k), P.getY(k), P.getZ(k)))) continue; const [a, b, c] = T, ny = (P.getZ(b) - P.getZ(a)) * (P.getX(c) - P.getX(a)) - (P.getX(b) - P.getX(a)) * (P.getZ(c) - P.getZ(a)); if (ny <= 0 || Math.max(...T.map(k => P.getY(k))) - Math.min(...T.map(k => P.getY(k))) > 0.05) continue; I.setX(i + 1, c); I.setX(i + 2, b); for (const k of T) N.setXYZ(k, 0, -1, 0); } }
+}
 // Trockenes Dünengras: Büschel aus gebogenen Halmen (je 5 Dreiecke), Stoff und Blattstreifen des Atlas wie beim Papyrus, strohfarben über die Eckfarben
 function halme(mat, zahl, hoch, weit, seed) {
   const r = makeRng(seed), P = [], N = [], U = [], C = [], I = [];

@@ -1167,3 +1167,12 @@ Lager, hinter dem Schlitten liegen Kufenrillen; im Sand laufen Schlangenrillen, 
 die Mumienlager; auf den Wegen aller drei Ebenen wechseln sich Stiefelabdrücke ab, im Grasland dazu Wagenrillen und Hufe. Alle
 Abdrücke einer Ebene sind ein einziges Netz mit einem Zeichenaufruf und einem kleinen, gezeichneten Höhenbild; ab etwa 20 Metern
 blenden sie aus. Sie haben einen eigenen Zufall (`L.seed`), ändern also nichts an der übrigen Karte.
+
+### Kammern der Pyramiden (`kammern.js` = Daten, `kammerwerk.js` = Zeichnen)
+
+Die drei Pyramiden mit Sonnenstein sind je Run ein **Sonnentempel** (Mosaik, Glutbecken, Gong, Banner), eine **Schreiberkammer** (Schriftrollenregale,
+Pulte, Totenbücher, Sitzteppiche, rieselnder Sand) und ein **Lotusgarten** (Quellbecken, Palmen, Papyrus, hängende Wurzeln); welche welche ist, würfelt der
+Seed. Schatz- und Grabkammer sowie die Thronhalle haben Läufer, Grabbeigaben und Verwehungen in den Ecken. Unter allen Möbeln und am Fuß der Wände liegen weiche
+Schatten (`Spuren.schatten`, `Spuren.kante`), im Staub Abdrücke nackter Füße. Die Eingangsgänge haben eine bemalte Sternendecke.
+Sichtprüfung in beide Richtungen (`kammersicht`): in einer Halle wird von der Wüste nur gezeichnet, was durch das Tor zu sehen ist, und umgekehrt
+(Quest in den Kammern: im Mittel rund 140.000 bis 160.000 statt 207.000 Dreiecke).

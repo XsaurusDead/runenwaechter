@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
 
-const FELD = 128, FELDER = 8, F = { pfote: 0, hase: 1, huf: 2, stiefel: 3, kufe: 4, schlange: 5, kaefer: 6, fuss: 7 };
+const FELD = 128, FELDER = 10, F = { pfote: 0, hase: 1, huf: 2, stiefel: 3, kufe: 4, schlange: 5, kaefer: 6, fuss: 7, schatten: 8, kante: 9 };
 let BILD = null;
 // Höhenbild der Abdrücke: innen dunkel, außen ein heller Saum
 function bild() {
@@ -19,6 +19,8 @@ function bild() {
   form(F.kaefer, (e) => { for (const y of [-42, -14, 14, 42]) for (const s of [-1, 1]) { e(s * 30, y, 4, 7, s * 0.7); e(s * 38, y + 12, 3.5, 6, s * 0.9); } });
   // Rillen laufen längs durch das ganze Feld (nahtlos hintereinander)
   for (const [feld, L] of [[F.kufe, [[-34, 7], [34, 7]]], [F.schlange, [[0, 19]]]]) { const im = g.createImageData(FELD, FELD); for (let x = 0; x < FELD; x++) { let v = 0.5; for (const [m, b] of L) { const d = Math.abs(x - 63.5 - m) / b; v += d < 1 ? -0.3 * (1 - d * d * d) : 0.13 * Math.exp(-((d - 1.35) ** 2) * 9) * Math.min(1, (d - 1) * 8); } for (let y = 0; y < FELD; y++) { const o = (y * FELD + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v * 255; im.data[o + 3] = 255; } } g.putImageData(im, feld * FELD, 0); }
+  // Weicher Schatten unter Möbeln (abgerundetes Rechteck, das nach außen ausläuft) und am Fuß von Wänden (dunkel bei u = 0)
+  for (const feld of [F.schatten, F.kante]) { const im = g.createImageData(FELD, FELD), w = (t) => t * t * (3 - 2 * t); for (let y = 0; y < FELD; y++) for (let x = 0; x < FELD; x++) { const a = Math.max(0, Math.abs(x - 63.5) / 63.5 - 0.42) / 0.58, b = Math.max(0, Math.abs(y - 63.5) / 63.5 - 0.42) / 0.58, d = feld === F.kante ? (1 - x / 127) ** 2 : w(1 - Math.min(1, Math.hypot(a, b))), o = (y * FELD + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 127.5 - d * 90; im.data[o + 3] = 255; } g.putImageData(im, feld * FELD, 0); }
   BILD = new THREE.CanvasTexture(c); BILD.colorSpace = THREE.NoColorSpace; BILD.anisotropy = 4; BILD.userData.shared = true; return BILD;
 }
 
@@ -78,6 +80,10 @@ export class Spuren {
       for (rest += d; rest >= 0.4; rest -= 0.4) { l += 0.4; if (l > ende) { zu(); an = !an || r() < 0.3; ende = l + (an ? 10 + r() * 20 : 3 + r() * 8); } const e = Math.sin(l * 0.13 + ph) * 0.45, x = bx - c * (rest - 0.4) - q * e, z = bz - q * (rest - 0.4) + c * e; if (an && this.frei(x, z)) P.push([x, z]); else zu(); } }
     zu();
   }
+  // Kontaktschatten unter einem Ding: Mitte, Drehung, halbe Maße; läuft um rand Meter über den Umriss hinaus
+  schatten(x, z, rot, hx, hz, k = 1, rand = 0.35) { this.flaeche(F.schatten, x, z, Math.sin(rot), Math.cos(rot), hx + rand, hz + rand, 0, 1, k); }
+  // Schatten am Fuß einer Wand von a nach b; innen liegt links der Laufrichtung (breite in Metern)
+  kante(ax, az, bx, bz, breite = 0.9, k = 1) { const l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l; this.flaeche(F.kante, (ax + bx) / 2 + dz * breite / 2, (az + bz) / 2 - dx * breite / 2, -dx, -dz, breite / 2, l / 2, 0, 1, k); }
   // n Fährten irgendwo im Umkreis r beginnen lassen; laenge schwankt um 30 %
   streue(n, art, r, laenge) { const q = this.r; for (let i = 0, k = 0; i < n && k < n * 12; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * r, x = Math.cos(a) * d, z = Math.sin(a) * d; if (this.frei(x, z) && this.laufe(art, x, z, q() * 6.283, laenge * (0.7 + q() * 0.6)) > 3) i++; } }
   build(parent) {

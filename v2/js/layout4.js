@@ -10,6 +10,7 @@ import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Footprints } from './placing.js';
 import { Wiese } from './wiese.js';
+import { richteKammern } from './kammern.js';
 
 export const R4 = 132;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const WALK4 = R4 - 10;          // begehbarer Radius
@@ -422,6 +423,7 @@ export function makeLayout4(seed = 9101) {
   const have = new Set(L.statics.map(s => s.n));
   for (const n of SG_ALL) { if (SG_LIVE.has(n) || have.has('SG_' + n)) continue;
     for (let i = 0; i < 200; i++) { const a = r() * 6.283, d = rnd(WALK4 - 26, WALK4 - 6), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3) || !put(0.3, 'SG_' + n, x, z, Math.atan2(-x, -z), 1, 0, 1.2, 'ding')) continue; pad(x, z, 2.5); sites.push({ x, z, r: 4 }); break; } }
+  richteKammern(L, { inP, onWall, light });
   L.sgMissing = SG_ALL.filter(n => !SG_LIVE.has(n) && !L.statics.some(s => s.n === 'SG_' + n));
 
   // ---- Trockenes Dünengras, Dornbüsche und Kiesel (wiese.js, eigener Würfel): am Fuß von Felsen, Säulen und Pyramiden, in Inseln und entlang der Wege

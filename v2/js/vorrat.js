@@ -6,6 +6,7 @@ export const VORRAT = {
    'assets/zauberwerk_mobil.glb',
    'assets/bosswerk_mobil.glb',
    'assets/wasser/wellen.jpg',
+   'assets/magier/Aldren_mobil.glb',
    'assets/morgenhain_mobil_fern.bin',
    'assets/morgenhain/ForestGiant_mobil.glb',
    'assets/wasser_mobil.glb',
@@ -43,7 +44,6 @@ export const VORRAT = {
    'assets/bosswerk_mobil.glb',
    'assets/wasser/wellen.jpg',
    'assets/reifkrone/FrostColossus_mobil.glb',
-   'assets/magier/Aldren_mobil.glb',
    'assets/reifkrone/FrostGiant_mobil.glb',
    'assets/wasser_mobil.glb',
    'assets/karte_2_mobil.glb',
@@ -77,7 +77,6 @@ export const VORRAT = {
    'assets/wasser_mobil_fern.bin',
    'assets/spells/eisstachel/eisstachel_mobil.glb',
    'assets/spells/wolfsbiss/wolfsbiss_mobil.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2',
    'assets/reifkrone/Grubenlampe_mobil.glb'
   ],
   3: [
@@ -267,7 +266,8 @@ export const VORRAT = {
    'assets/morgenhain/blue_wing.glb',
    'assets/morgenhain/glowfly.glb',
    'assets/morgenhain/ladybug.glb',
-   'assets/zauberwerk_funken.webp'
+   'assets/zauberwerk_funken.webp',
+   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
   ],
   2: [
    'assets/reifkrone.glb',
@@ -310,13 +310,13 @@ export const VORRAT = {
    'assets/reifkrone/Eissperre.glb',
    'assets/reifkrone/RK_Boden_Relief.jpg',
    'assets/zauberwerk_funken.webp',
-   'assets/reifkrone/Grubenlampe.glb'
+   'assets/reifkrone/Grubenlampe.glb',
+   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
   ],
   3: [
    'assets/erzherz.glb',
    'assets/bosswerk.glb',
    'assets/zauberwerk.glb',
-   'assets/magier/Aldren.glb',
    'assets/erzherz/SkeletonCoalMiner.glb',
    'assets/wasser/wellen.jpg',
    'assets/erzherz/CrystalWidow.glb',
@@ -356,8 +356,7 @@ export const VORRAT = {
    'assets/spells/ehstich/ehstich.glb',
    'assets/spells/ehgruftschlag/ehgruftschlag.glb',
    'assets/spells/ehbann/ehbann.glb',
-   'assets/zauberwerk_funken.webp',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
+   'assets/zauberwerk_funken.webp'
   ],
   4: [
    'assets/duenenglanz.glb',
@@ -407,6 +406,7 @@ export const VORRAT = {
    'assets/spells/sandbann/sandbann.glb',
    'assets/spells/skorpionstich/skorpionstich.glb',
    'assets/spells/schakalbiss/schakalbiss.glb',
+   'assets/schrift/alegreya-sans-latin-400-normal.woff2',
    'assets/spells/kaeferbiss/kaeferbiss.glb'
   ],
   5: [
