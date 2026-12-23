@@ -25,14 +25,12 @@ export const VORRAT = {
    'assets/morgenhain/fox_mobil.glb',
    'assets/morgenhain/figuren_mobil_fern.bin',
    'assets/morgenhain/frog_mobil.glb',
-   'assets/mages/Aldren/Aldren_Saphir.glb',
    'assets/morgenhain_mobil_plus_fern.bin',
    'assets/wasser_mobil_fern.bin',
    'assets/morgenhain/blue_wing_mobil.glb',
    'assets/morgenhain/sky_swallow_mobil.glb',
    'assets/morgenhain/glowfly_mobil.glb',
-   'assets/morgenhain/ladybug_mobil.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
+   'assets/morgenhain/ladybug_mobil.glb'
   ],
   2: [
    'assets/reifkrone_mobil.glb',
@@ -69,7 +67,6 @@ export const VORRAT = {
    'assets/wasser_mobil_fern.bin',
    'assets/spells/eisstachel/eisstachel_mobil.glb',
    'assets/spells/wolfsbiss/wolfsbiss_mobil.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2',
    'assets/reifkrone/Grubenlampe_mobil.glb'
   ],
   3: [
@@ -162,6 +159,7 @@ export const VORRAT = {
    'assets/spells/wiedergeburt/wiedergeburt.glb',
    'assets/bosswerk_mobil.glb',
    'assets/creatures/AzgorothQuest.glb',
+   'assets/magier/Aldren_mobil.glb',
    'assets/spells/sonnennova/sonnennova.glb',
    'assets/spells/gt_mal/gt_mal.glb',
    'assets/spells/hoellenatem/hoellenatem.glb',
@@ -205,7 +203,6 @@ export const VORRAT = {
    'assets/glutthron/figuren_mobil_fern.bin',
    'assets/glutthron/ash_kite_mobil.glb',
    'assets/glutthron/fire_wing_mobil.glb',
-   'assets/mages/Aldren/Aldren_Saphir.glb',
    'assets/spells/phoenixglut/phoenixglut.glb',
    'assets/spells/atembann/atembann.glb',
    'assets/schrift/alegreya-sans-latin-400-normal.woff2'
@@ -240,9 +237,7 @@ export const VORRAT = {
    'assets/morgenhain/sky_swallow.glb',
    'assets/morgenhain/blue_wing.glb',
    'assets/morgenhain/glowfly.glb',
-   'assets/morgenhain/ladybug.glb',
-   'assets/mages/Aldren/Aldren_Saphir.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
+   'assets/morgenhain/ladybug.glb'
   ],
   2: [
    'assets/reifkrone.glb',
@@ -285,6 +280,7 @@ export const VORRAT = {
   3: [
    'assets/erzherz.glb',
    'assets/bosswerk.glb',
+   'assets/magier/Aldren.glb',
    'assets/erzherz/SkeletonCoalMiner.glb',
    'assets/wasser/wellen.jpg',
    'assets/erzherz/CrystalWidow.glb',
@@ -321,9 +317,7 @@ export const VORRAT = {
    'assets/wasser/grund.jpg',
    'assets/spells/ehstich/ehstich.glb',
    'assets/spells/ehgruftschlag/ehgruftschlag.glb',
-   'assets/spells/ehbann/ehbann.glb',
-   'assets/mages/Aldren/Aldren_Saphir.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
+   'assets/spells/ehbann/ehbann.glb'
   ],
   4: [
    'assets/duenenglanz.glb',
@@ -365,11 +359,9 @@ export const VORRAT = {
    'assets/spells/pfeilfalle/pfeilfalle.glb',
    'assets/spells/mumienhieb/mumienhieb.glb',
    'assets/duenenglanz/DG_Boden_Relief.jpg',
-   'assets/mages/Aldren/Aldren_Saphir.glb',
    'assets/spells/sandbann/sandbann.glb',
    'assets/spells/skorpionstich/skorpionstich.glb',
    'assets/spells/schakalbiss/schakalbiss.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2',
    'assets/spells/kaeferbiss/kaeferbiss.glb'
   ],
   5: [
@@ -421,10 +413,8 @@ export const VORRAT = {
    'assets/glutthron_fern.bin',
    'assets/glutthron/fire_wing.glb',
    'assets/glutthron/GT_Boden.jpg',
-   'assets/mages/Aldren/Aldren_Saphir.glb',
    'assets/spells/phoenixglut/phoenixglut.glb',
-   'assets/spells/atembann/atembann.glb',
-   'assets/schrift/alegreya-sans-latin-400-normal.woff2'
+   'assets/spells/atembann/atembann.glb'
   ]
  }
 };

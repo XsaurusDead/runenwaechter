@@ -1,19 +1,52 @@
 // Magier-Figuren aus den fertigen Modellen (assets/mages): Abbild im Spiegel, Puppe im Skin-Laden, Mitspieler.
-// Jedes Modell bringt die Bewegungen Idle, Move und Attack mit. Geladen wird nur der gerade gebrauchte Skin.
+// Runenmagier (assets/magier): je Figur ein Modell mit den Bewegungen Idle, Move, Attack, Winken, Jubel, Reden, Nicken und Fallen, dazu je Skin
+// ein Farbbild. Der Skin schaltet außerdem seinen Schmuck ein (Netze Schmuck2…Schmuck6) und färbt die Leuchtteile. Fehlt etwas, kommen die bisherigen
+// Modelle (assets/mages, nur Idle, Move, Attack). Geladen wird nur der gerade gebrauchte Skin; lange nicht gebrauchte Farbbilder werden freigegeben.
 import * as THREE from 'three';
 import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { flacheFigur } from './assets.js';
+import { SKINS } from './progress.js';
+import { Blick } from './blick.js';
 
-const loader = lader, cache = new Map();
+const loader = lader, cache = new Map(), formen = new Map(), bilder = new THREE.TextureLoader(); let leicht = false;
+export const magierLeicht = (l) => { leicht = l; };
+// Leuchtfarbe je Skin
+const GLUT = { Saphir: 0x4ae0ff, Granat: 0xffd23a, Jade: 0x5effb8, Amethyst: 0xf08cff, Bernstein: 0x5cf0e4, Perlmutt: 0xfc60ea, Smaragd: 0x4cfcfc, Glut: 0xffc41c, Onyx: 0xbc78ff, Obsidian: 0xff5a1c, Eisblau: 0x6af4ff, Elfenbein: 0x3cfce8, Pflaume: 0xf880ff, Sakura: 0xff70c4, Grund: 0xffd070 };
+const form = (name) => { if (!formen.has(name)) formen.set(name, loader.loadAsync(`assets/magier/${name}${leicht ? '_mobil' : ''}.glb`).catch(e => { formen.delete(name); throw e; })); return formen.get(name); };
+// Etwas eigenes Licht: Gesichter bleiben auch im Schatten lesbar
+const aufhellen = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.13;\n#include <opaque_fragment>'); };
+const farbbild = (u) => bilder.loadAsync(u).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = leicht ? 2 : 4; return t; });
+// Runenmagier: Modell und Farbbild zusammensetzen. slot = Schmuckstufe
+export async function ladeMagier(name, skin, slot = 1) {
+  const [g, map] = await Promise.all([form(name), farbbild(`assets/magier/${name}_${skin}${leicht ? '_mobil' : ''}.webp`)]), scene = SkeletonUtils.clone(g.scene); let m = null; const weg = [];
+  scene.traverse(o => {
+    if (!o.isMesh) return; if (o.name.startsWith('Schmuck') && o.name !== 'Schmuck' + slot) { weg.push(o); return; }
+    const s = o.material; m ||= new THREE.MeshLambertMaterial({ map, normalMap: s.normalMap || null, emissiveMap: s.emissiveMap || null, emissive: s.emissiveMap ? GLUT[skin] ?? 0xffffff : 0, name: 'Runes' }); m.onBeforeCompile = aufhellen; m.customProgramCacheKey = () => 'magier';
+    o.material = m; o.frustumCulled = false;
+  });
+  for (const o of weg) o.removeFromParent();
+  return { scene, clips: Object.fromEntries(g.animations.map(c => [c.name, c])), farbe: map, stoff: m, n: 0, neu: true };
+}
+// Körper und Schmuck hängen an denselben Knochen: eine Knochentabelle genügt
+export const eineHaut = (m) => { let s = null; m.traverse(o => { if (!o.isSkinnedMesh) return; if (s) { if (o.skeleton !== s) o.bind(s, o.bindMatrix); } else s = o.skeleton; }); };
+const alt = (file) => loader.loadAsync(file).then(g => {
+  g.scene.traverse(o => { if (o.isMesh) { const s = o.material, m = new THREE.MeshLambertMaterial({ color: s.color?.clone() ?? 0xffffff, map: s.map || null, vertexColors: !!(s.vertexColors || o.geometry.attributes.color), flatShading: !o.geometry.attributes.normal }); if (s.emissiveMap) { m.emissiveMap = s.emissiveMap; m.emissive.set(0xffffff); } o.material = m; o.frustumCulled = false; } });
+  flacheFigur(g.scene);
+  return { scene: g.scene, clips: Object.fromEntries(g.animations.map(c => [c.name, c])), n: 0 };
+});
 export function loadMage(file) {
-  if (!cache.has(file)) cache.set(file, loader.loadAsync(file).then(g => {
-    g.scene.traverse(o => { if (o.isMesh) { const s = o.material, m = new THREE.MeshLambertMaterial({ color: s.color?.clone() ?? 0xffffff, map: s.map || null, vertexColors: !!(s.vertexColors || o.geometry.attributes.color), flatShading: !o.geometry.attributes.normal }); if (s.emissiveMap) { m.emissiveMap = s.emissiveMap; m.emissive.set(0xffffff); } o.material = m; o.frustumCulled = false; } });
-    flacheFigur(g.scene);
-    return { scene: g.scene, clips: Object.fromEntries(g.animations.map(c => [c.name, c])) };
-  }).catch(e => { cache.delete(file); throw e; }));
+  if (!cache.has(file)) {
+    const [, name, skin] = file.match(/assets\/mages\/\w+\/(\w+?)_(\w+)\.glb$/) || [];
+    const p = (name ? ladeMagier(name, skin, SKINS.find(k => k.file === file)?.slot).catch(e => { console.warn('Runenmagier fehlt, bisheriges Modell:', file, e); return alt(file); }) : alt(file)).then(q => { q.file = file; return q; }, e => { cache.delete(file); throw e; });
+    cache.set(file, p);
+  }
   return cache.get(file);
 }
+// Farbbilder, die niemand mehr trägt: die letzten vier bleiben für schnelles Zurückblättern
+let frei = [];
+const nimm = (q) => { q.n++; frei = frei.filter(f => f !== q); }, gib = (q) => { if (q?.neu && --q.n <= 0) raeume(q); };
+const raeume = (q) => { q.n = 0; frei = frei.filter(f => f !== q); frei.push(q); while (frei.length > 4) { const f = frei.shift(); cache.delete(f.file); f.farbe.dispose(); f.stoff.dispose(); } };
 
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), Q5 = new THREE.Quaternion(), Q6 = new THREE.Quaternion(), E1 = new THREE.Euler();
 const P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), P3 = new THREE.Vector3(), P4 = new THREE.Vector3();
@@ -23,12 +56,13 @@ export class MageFigure {
   set(file) {
     if (file === this.file) return; this.file = file;
     loadMage(file).then(src => {
-      if (this.file !== file) return; // inzwischen wurde ein anderer Skin gewählt
+      if (this.file !== file) { if (src.neu && !src.n) raeume(src); return; } // inzwischen wurde ein anderer Skin gewählt
       const t = this.cur ? this.cur.time : 0;
-      if (this.model) { this.free(); this.root.remove(this.model); }
-      this.model = SkeletonUtils.clone(src.scene); this.model.scale.setScalar(this.scale); this.root.add(this.model);
+      if (this.model) { this.free(); this.root.remove(this.model); } this.quelle = src; if (src.neu) nimm(src);
+      this.model = SkeletonUtils.clone(src.scene); eineHaut(this.model); this.model.scale.setScalar(this.scale); this.root.add(this.model);
       this.mixer = new THREE.AnimationMixer(this.model); this.actions = {}; for (const [n, c] of Object.entries(src.clips)) this.actions[n] = this.mixer.clipAction(c);
-      this.cur = null; this.play('Idle'); if (this.cur) this.cur.time = t;
+      this.blick = src.neu ? new Blick(this.model, { kopf: this.kopf ?? 0 }) : null; this.liegt = false; this.geste = null; this.attackT = 0;
+      this.cur = null; this.play('Idle'); if (this.cur) this.cur.time = t % this.cur.getClip().duration;
     }).catch(() => { /* Datei fehlt: Figur bleibt, wie sie ist */ });
   }
   play(name, once = false) {
@@ -37,7 +71,17 @@ export class MageFigure {
     if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, 0.15, false);
     a.play(); this.cur = a;
   }
-  attack() { this.attackT = 0.85; this.play('Attack', true); }
+  attack() { this.geste = null; this.attackT = 0.85; this.play('Attack', true); }
+  // Einmalige Geste (Winken, Jubel, Reden, Nicken …), danach geht es von selbst weiter. false: das Modell kennt sie nicht
+  zeige(name) { const a = this.actions[name]; if (!a || this.liegt) return false; this.attackT = 0; this.geste = name; this.gesteT = a.getClip().duration - 0.15; this.play(name, true); return true; }
+  // Umfallen und liegen bleiben. false: das bisherige Modell kann es nicht, dann kippt der Aufrufer die Figur
+  tot(ja) {
+    const a = this.actions.Fallen; if (!a) return false;
+    if (ja && !this.liegt) { this.liegt = true; this.geste = null; this.attackT = 0; this.play('Fallen', true); a.clampWhenFinished = true; } else if (!ja && this.liegt) { this.liegt = false; this.play('Idle'); }
+    return true;
+  }
+  // Blick auf einen Weltpunkt (nach update() und limbs() aufrufen); null: der Blick wandert
+  schau(dt, ziel, fest = false) { if (this.blick && this.model) this.blick.nach(dt, this.liegt ? null : ziel, fest); }
   // Kopf und Arme folgen den echten Bewegungen des Spielers (nach update() aufrufen, überschreibt dort die Animation).
   // yawRel/pitch: Kopfdrehung gegenüber dem Körper und Neigung (Radiant, hoch = positiv) · head: Kopf des Spielers (Welt)
   // right/left: Hände des Spielers (Welt) oder null · bodyYaw: Blickrichtung des Körpers
@@ -81,11 +125,14 @@ export class MageFigure {
   // moving: läuft die Figur gerade?
   update(dt, moving = false) {
     if (!this.mixer) return;
-    if (this.attackT > 0) { this.attackT -= dt; if (this.attackT <= 0) { this.cur = null; this.play(moving ? 'Move' : 'Idle'); } }
-    else this.play(moving ? 'Move' : 'Idle');
-    this.mixer.update(dt);
+    this.blick?.vor();
+    if (this.liegt) { /* bleibt liegen */ }
+    else if (this.geste && !moving) { this.gesteT -= dt; if (this.gesteT <= 0) { this.geste = null; this.play('Idle'); } }
+    else if (this.attackT > 0) { this.geste = null; this.attackT -= dt; if (this.attackT <= 0) { this.cur = null; this.play(moving ? 'Move' : 'Idle'); } }
+    else { this.geste = null; this.play(moving ? 'Move' : 'Idle'); }
+    this.mixer.update(dt); this.blick?.merke();
   }
   dispose() { this.root.removeFromParent(); this.free(); this.file = null; }
   // Knochen-Textur der bisherigen Figur freigeben
-  free() { this.model?.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); }
+  free() { this.model?.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); gib(this.quelle); this.quelle = null; }
 }

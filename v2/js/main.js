@@ -25,7 +25,8 @@ import { makeStations } from './hubui.js';
 import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
-import { MageFigure } from './mages.js';
+import { MageFigure, magierLeicht } from './mages.js';
+import { ladeHaendler } from './haendler.js';
 import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS, WANDS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
@@ -76,8 +77,9 @@ let Q = QUALITY[quality];
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
 const WAND_KITS = WANDS.filter(w => w.kit).map(w => w.kit);   // Zauberstäbe der Stabwerkstatt (je ein Modell)
+magierLeicht(lightKits());
 let loaded = 0; const total = 6 + WAND_KITS.length; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null)), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null)), ...WAND_KITS.map(u => loadKit(u).then(tick))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -617,7 +619,7 @@ setInterval(() => {
 }, 2000);
 
 // Figuren der Mitspieler
-const avatars = new Map();
+const avatars = new Map(), AUGE = V();
 function updateAvatars(dt) {
   const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
   const seen = new Set(), ph = myPhase();
@@ -638,7 +640,7 @@ function updateAvatars(dt) {
     if (!show) { a.x = x; a.z = z; continue; }
     const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
     a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.75 || moved > 0.02) a.turning = true; else if (Math.abs(dy) < 0.12) a.turning = false; if (a.turning) a.yaw += dy * Math.min(1, dt * 6);   // der Körper dreht erst nach, wenn der Kopf weit zur Seite schaut oder man läuft
-    a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(alive ? 0 : -1.45, a.yaw, 0);
+    a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
     a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
     if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
     a.fig.update(dt, moved > 0.04); a.fig.air(alive ? jy || 0 : 0, dt);
@@ -646,6 +648,7 @@ function updateAvatars(dt) {
     if (alive) { let hy = yaw - a.yaw; hy = Math.atan2(Math.sin(hy), Math.cos(hy)); a.hy = (a.hy || 0) + (Math.max(-1.3, Math.min(1.3, hy)) - (a.hy || 0)) * k; a.hp = (a.hp || 0) + ((pitch || 0) - (a.hp || 0)) * k;
       if (vr) { a.l ||= V(lx, ly, lz); a.l.lerp(V(lx, ly, lz), k); } else a.l = null;
       a.fig.limbs({ yawRel: a.hy, pitch: a.hp, head: V(a.x, y, a.z), right: V(a.rx, a.ry, a.rz), left: a.l, bodyYaw: a.yaw }); }
+    a.fig.schau(dt, Math.hypot(a.x - camera.matrixWorld.elements[12], a.z - camera.matrixWorld.elements[14]) < 9 ? AUGE.setFromMatrixPosition(camera.matrixWorld) : null, true);   // schaut dich an, wenn du in der Nähe bist
   }
   for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); if (a.book) scene.remove(a.book.root); if (a.map) scene.remove(a.map.group); avatars.delete(slot); }
 }

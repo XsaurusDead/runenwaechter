@@ -31,7 +31,7 @@ Attack geliefert und unverändert übernommen:
 
 Die Rechte an diesen Dateien liegen beim Projektinhaber. Sie ersetzen die bisherigen Gegner aus den
 Quaternius- und KayKit-Paketen (Wolf, Spinne, Wespe, Natter, Ratte, Ork, Skelette, Dämon) und die per Code
-erzeugten Magier-Figuren; nur der Händler ist noch eine erzeugte Figur. Das Wild der Ebene 1 (Hirsch, Reh, Fuchs,
+erzeugten Magier-Figuren. Magier und Händler sind inzwischen durch die „Runenmagier“ (unten) ersetzt. Das Wild der Ebene 1 (Hirsch, Reh, Fuchs,
 Frosch) stammt weiter von Quaternius.
 
 ## Musik
@@ -401,3 +401,12 @@ Neue Holo-Karte und neues Zauberbuch für die linke Hand, vom Projektinhaber ber
 - `v2/assets/buchseite.webp`: Pergament mit Blattgold.
 - **`sternenwerk*.glb` und `karte_*.glb` nicht mit Meshopt oder gltf-transform bearbeiten**, Shader und Karte lesen feste Stellen darin.
 - Fehlt eine Kartendatei, erscheint die alte Karte (`holomap_alt.js`). Fehlt der Bausatz, erscheint das alte Buch.
+
+## Runenmagier (Figuren, Gesichter, Blick)
+
+Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgestellt.
+
+- `v2/assets/magier/<Figur>.glb`: Modell mit acht Bewegungen und dem Schmuck der Skins (`Schmuck2` bis `Schmuck6`), je auch `_mobil` (Quest). `<Figur>_<Skin>.webp` ist das Farbbild des Skins.
+- `v2/assets/magier/Haendler*`: Händler Mirko.
+- `v2/assets/mages/` bleibt als Ersatz: Spielstände speichern diese Pfade, und fehlt eine neue Datei, erscheint das alte Modell.
+- **Nicht mit gltf-transform bearbeiten**: Blick und Skins suchen Knochen und Stoffe über ihre Namen.

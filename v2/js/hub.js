@@ -9,6 +9,7 @@ import { makeRng } from './rng.js';
 import { LEVELS, LOOKS, profile } from './progress.js';
 import { makeWizard } from './wizard.js';
 import { MageFigure } from './mages.js';
+import { haendlerDa, macheMirko } from './haendler.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { RFT } from './rfmove.js';
 import { hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
@@ -833,8 +834,9 @@ export function buildHub(L, scene) {
   let wandShow = null;
   const figure = new MageFigure(0.9); figure.root.position.set(FIG[0], 0.19, FIG[1]); figure.root.rotation.y = Math.PI / 2; group.add(figure.root);
   const doll = new MageFigure(0.9); doll.root.position.set(DOLL[0], 0.19, DOLL[1]); doll.root.rotation.y = Math.PI + 0.5; group.add(doll.root);
-  let dollT = 0, beastT = 0;
-  const merchant = hat('Haendler_Koerper') ? macheHaendler() : makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
+  figure.kopf = 0.55; doll.kopf = 0.8;   // so weit drehen sie den Kopf zum Betrachter
+  let dollT = 0, beastT = 0, figT = 0, figNah = false; const GESTEN = ['Winken', 'Attack', 'Jubel', 'Nicken', 'Attack', 'Reden']; let geste = 0;
+  const merchant = haendlerDa() ? macheMirko() : hat('Haendler_Koerper') ? macheHaendler() : makeWizard(LOOKS.haendler, { hat: 'krempe', robe: 0x3a2a5a, trim: 0xd8b040, hatc: 0x2a1c44 });
   merchant.root.position.set(SHOP.x1 - 1.6, 0, 0.2); merchant.root.rotation.y = -Math.PI / 2; group.add(merchant.root);
   const wandSpot = new THREE.Group(); wandSpot.position.set(-18.7, 1.02, -4.1); group.add(wandSpot);
   const wandLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.6 })); wandLight.scale.setScalar(0.5); wandSpot.add(wandLight);
@@ -852,9 +854,11 @@ export function buildHub(L, scene) {
   return {
     group, fog: new THREE.Fog(0x14101c, 40, 120), background: new THREE.Color(0x0a0812), stations: L.stations,
     // Abbild im Spiegel und Puppe im Skin-Laden: Datei des Skins (assets/mages/...)
-    set ton(f) { ton = f; }, tor, rollen, merchant,
+    set ton(f) { ton = f; }, tor, rollen, merchant, figure, doll,
     setFigure(file) { figure.set(file); },
     setDoll(file) { doll.set(file); dollT = 0; },
+    // Nach einem Kauf: der Händler freut sich, die Puppe jubelt
+    gekauft(skin) { merchant.freue?.(); if (skin) { dollT = 0; doll.zeige('Jubel'); } },
     // Ausgestellter Stab mit Anhänger
     setWand(model, charm, glow) { if (wandShow) wandSpot.remove(wandShow); wandShow = new THREE.Group(); const w = instantiate(model); w.rotation.x = Math.PI / 2; w.scale.setScalar(1.6); wandShow.add(w); if (charm) { charm.scale.setScalar(1.6); charm.position.set(0, -0.06, 0); wandShow.add(charm); } const wb = new THREE.Box3().setFromObject(w); wandShow.position.y = 0.64 - wandSpot.position.y - wb.min.y; wandSpot.add(wandShow); wandLight.material.color.set(glow); wandLight.position.y = 0.64 - wandSpot.position.y + (wb.max.y - wb.min.y) * 0.75; },   // steht im Halter
     setLevel(i) { if (i !== selLevel) selT = 0; selLevel = i; aimAt(LEVELS[i]); },
@@ -882,10 +886,11 @@ export function buildHub(L, scene) {
       for (let i = 0; i < WISPS; i++) { const w = wisps[i], a = w.a + t * w.sp; wispPos[i * 3] = Math.cos(a) * (w.r + Math.sin(t * 0.21 + w.ph) * 0.8); wispPos[i * 3 + 1] = w.y + Math.sin(t * 0.37 + w.ph) * w.bob; wispPos[i * 3 + 2] = Math.sin(a) * (w.r + Math.cos(t * 0.17 + w.ph) * 0.8); }
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
-      dollT += dt; if (dollT > 5) { dollT = 0; doll.attack(); }
+      dollT += dt; if (dollT > 5) { dollT = 0; const n = GESTEN[geste++ % GESTEN.length]; if (n === 'Attack' || !doll.zeige(n)) doll.attack(); }
       rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos, verdeckt);
       if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
-      if (zeigen(figure.root, FIG[0], FIG[1], camPos)) figure.update(dt); if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) doll.update(dt);
+      if (zeigen(figure.root, FIG[0], FIG[1], camPos)) { const d = camPos.distanceTo(figure.root.position), nah = d < 3.4; figT += dt; if (nah && !figNah && figT > 14 && figure.zeige('Winken')) figT = 0; else if (nah && figT > 16) { figT = 0; figure.zeige('Nicken'); } figNah = nah; figure.update(dt); figure.schau(dt, d < 8 ? camPos : null); }
+      if (zeigen(doll.root, DOLL[0], DOLL[1], camPos)) { doll.update(dt); doll.schau(dt, camPos.distanceTo(doll.root.position) < 6 ? camPos : null); }
       if (zeigen(merchant.root, merchant.root.position.x, merchant.root.position.z, camPos)) merchant.update(dt, t, camPos.distanceTo(merchant.root.position) < 8 ? camPos : null);
       beastT -= dt; if (beastT <= 0) { beastT = 3; beasts(); } for (const b of BEASTS) if (b.shown) { if (b.near) b.fig.root.visible = camPos.y > GY - 0.5 && camPos.distanceTo(b.fig.root.position) < b.near; if (!b.fig.root.visible) continue; b.fig.update(dt); if (b.modell !== b.fig.model) umriss(b); }   // near: detailreiche Figur nur aus der Nähe und nur auf der Empore
       if (wandShow) wandShow.rotation.y = t * 0.8;

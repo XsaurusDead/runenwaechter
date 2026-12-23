@@ -1133,3 +1133,10 @@ Spalte, Startplatz und Talrand bleiben glatt. `world2.js` malt ihre Schattenseit
 **Sand in der Farbe des Bodens** (`SANDTON` in `duenenglanz.js`): Verwehungen, Haufen und Sockel der Wüstenmodelle liegen im Atlas auf einem eigenen Streifen. Der Shader färbt
 ihn mit dem Sandton der jeweiligen Stimmung (`world4.js`), Treibsand hebt sich als Gefahr weiterhin ab. Stoffe mit demselben Zusatz (`userData.sippe`) werden weiter
 zusammengefasst. Trockenes Dünengras (`WH_Halme1/2`, 75 Dreiecke, im Code gebaut) wächst an Felsen, Säulen, Pyramiden, Wegen und in Inseln (`wiese.js`).
+
+## Runenmagier: Blick und Gesten
+
+- `blick.js` führt Augen, Lider und Kopf. Beide Augen zielen auf denselben Punkt (höchstens 1,6° nach innen), der Kopf folgt später. Ablauf je Bild: `vor()`, Mischer, `merke()`, `nach(dt, ziel)`.
+- `mages.js` setzt Figur, Farbbild und Schmuck des Skins zusammen und gibt Farbbilder frei, die niemand mehr trägt (die letzten vier bleiben für schnelles Zurückblättern).
+- `haendler.js`: Mirko winkt beim Betreten des Ladens, redet, zeigt auf Ware und freut sich nach einem Kauf. Puppe und Spiegelbild schauen dich ebenfalls an.
+- Gefallene Mitspieler spielen die Bewegung `Fallen`, statt steif umzukippen.

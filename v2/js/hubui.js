@@ -52,7 +52,7 @@ export function makeStations(hub, ctx) {
   // (freischalten, danach drei Verbesserungen: Fundchance, Schaden, Zauberzeit)
   const kaufen = (ui, x, y, w, h, price, sub, fn) => {
     const can = profile.coins >= price;
-    ui.button(x, y, w, h, dez(price), () => { if (fn()) { ok(); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${dez(price - profile.coins)} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', price: true, sub, size: 27 });
+    ui.button(x, y, w, h, dez(price), () => { if (fn()) { ok(); hub.gekauft?.(); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${dez(price - profile.coins)} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', price: true, sub, size: 27 });
   };
   boards.laden.set((ui) => {
     const { W } = ui, disc = discount(), ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]), id = ids.includes(S.shopSel) ? S.shopSel : ids[0];
@@ -128,7 +128,7 @@ export function makeStations(hub, ctx) {
     note(ui, 'skins', 548);
     if (!k) ui.text('Wähle einen Skin – die Puppe neben der Tafel zeigt ihn.', W / 2, 620, { size: 24, align: 'center', color: '#b8acc8' });
     else if (skinOwned(k)) ui.button(W / 2 - 250, 590, 500, 80, open ? `„${k.name}“ anlegen` : 'Magier noch gesperrt', () => { profile.char = c.id; profile.costume[c.id] = k.name; ok(); say('skins', `${c.name} trägt jetzt „${k.name}“.`, '#9aff9a'); equip(); }, { off: !open, color: '#9aff9a', size: 30 });
-    else { const can = profile.coins >= k.price; ui.button(W / 2 - 250, 590, 500, 80, `„${k.name}“ kaufen · ${k.price} Münzen`, () => { if (buySkin(k)) { ok(); say('skins', `Gekauft: ${c.name} – ${k.name}.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('skins', `Dafür fehlen dir ${k.price - profile.coins} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', size: 30, fill: can ? 'rgba(255,210,122,0.2)' : null }); }
+    else { const can = profile.coins >= k.price; ui.button(W / 2 - 250, 590, 500, 80, `„${k.name}“ kaufen · ${k.price} Münzen`, () => { if (buySkin(k)) { ok(); hub.gekauft?.(true); say('skins', `Gekauft: ${c.name} – ${k.name}.`, '#9aff9a'); ctx.onEquip(); all(); } else { no(); say('skins', `Dafür fehlen dir ${k.price - profile.coins} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', size: 30, fill: can ? 'rgba(255,210,122,0.2)' : null }); }
     ui.wrap(open ? 'Skins ändern nur das Aussehen. Gekaufte Skins legst du hier oder am Spiegel in deinem Zimmer an.' : `${c.name} ist noch gesperrt (${needText(CHAR_NEED[c.id])}). Skins kannst du trotzdem schon kaufen.`, W / 2, 706, W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
