@@ -375,7 +375,7 @@ export function buildWorld3(L, scene, Q = 1) {
     flatInto(b, geo, mat, m, tmpC, k, emis, kTri);
   }
   // Baustein setzen. o: { k Helligkeit, lean Neigung, lx/ly/lz Messpunkt des Lichts, emis Leuchtfarbe }
-  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); if (e.hd === 'EH') { setze(spielart(name, x, z), m); return; } for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
+  const model = (name, x, y, z, rot = 0, s = 1, k = 1, o = {}) => { const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); return; } const m = mtx(x, y, z, rot, s, o.lean || 0); if (o.roll) m.multiply(M4().makeRotationZ(o.roll)); if (o.lang) m.multiply(M4().makeScale(1, 1, o.lang)); if (e.hd === 'EH') { setze(spielart(name, x, z), m); return; } for (const p of e.parts) (p.mat.map ? put : putFlat)(p.geo, p.mat, m, o.lx ?? x, o.ly ?? y + 1.0, o.lz ?? z, k, p.mat.map ? undefined : o.emis); };
 
   // ---- Holz: Stämme und Bretter mit der Holztextur des Dorf-Pakets (Maserung längs)
   const woodSrc = findMat('MI_WoodTrim', 0x6a4a2c);
@@ -474,7 +474,7 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   const drips = [], finds = ['Proben','Helm','Vesper','Kerzen','Vermessung','Marken'];
   let crate = 0;
-  for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot);
+  for (const q of L.rails) model('Gleis', q.x, 0.0, q.z, q.rot, 1, 1, { lang: q.l });
   const live = [];
   for (const p of L.props) {
     if (hatEH(p.n) && ['Dampfwinde', 'Bohrer', 'Geode', 'Feuerkorb'].includes(p.n)) { setze(p.n, mtx(p.x, p.y, p.z, p.rot, p.s)); continue; }   // Bewegung steckt im Kit
@@ -495,7 +495,7 @@ export function buildWorld3(L, scene, Q = 1) {
     // Keep parked vehicles on the floor when there is no track underneath.
     let y = p.y;
     if (p.roll) o.roll = p.roll; else if (p.n === 'Lore' || p.n === 'Lore_Ladung') {
-      y = L.rails.some(q => Math.hypot(q.x-px,q.z-pz)<1.25) ? .15 : .006;
+      y = L.rails.some(q => { const laengs = q.rot ? q.x-px : q.z-pz, quer = q.rot ? q.z-pz : q.x-px; return Math.abs(quer) < .6 && Math.abs(laengs) < 1.25 * q.l; }) ? .15 : .006;
     }
     model(p.n, px, y, pz, p.rot, p.s, p.k || 1, o);
     if (p.n === 'CrateWooden') {

@@ -259,6 +259,9 @@ export function makeLayout3(seed = 49) {
   };
 
   // ---- Ausstattung
+  // Gleise liegen von Plattenrand zu Plattenrand: Stücke von 2,4 m, so gestreckt oder gestaucht (l), dass sie genau aufgehen
+  const railNode = new Set(); for (const e of edges) if (e.rail) { railNode.add(e.a); railNode.add(e.b); }
+  const PLATTE = 0.93, gleise = (x0, z0, ux, uz, von, bis) => { const n = Math.max(1, Math.round((bis - von) / 2.4)), d = (bis - von) / n; if (d < 0.6) return; for (let i = 0; i < n; i++) { const t = von + (i + 0.5) * d; rails.push({ x: x0 + ux * t, z: z0 + uz * t, rot: ux ? Math.PI / 2 : 0, l: d / 2.4 }); } };
   const frames = [], rails = [], props = [], lamps = [], webs = [], signs = [], planks = [], seams = [], decals = [];
   const prop = (n, x, z, rot = 0, s = 1, y = 0, solid = 0) => { const p = { n, x, y, z, rot, s, solid }; props.push(p); return p; };   // solid: Radius der Kollision, wird am Ende angelegt
   const lamp = (x, z, y, green, k = 1) => lamps.push({ x, y, z, c: green ? [0.55, 1.0, 0.5] : [1.0, 0.72, 0.42], k, green });   // warmes Öllicht, grün an alten Strecken
@@ -287,7 +290,8 @@ export function makeLayout3(seed = 49) {
     const spots = e.main || e.rail ? [0.3, 0.7] : e.old ? (r() < 0.6 ? [0.5] : []) : r() < 0.75 ? [0.5] : [];
     for (const f of spots) { let t = len * f; if (!free(t)) t = t < len / 2 ? Math.max(1.2, (ko[0]?.[0] ?? t) - 0.6) : Math.min(len - 1.2, (ko[0]?.[1] ?? t) + 0.6); const { x, z } = e.at(t); lamp(x, z, 2.55, e.old || (!e.main && !e.rail && r() < 0.5), e.main ? 1 : 0.8); }
     // Gleis: endet an abgerissenen Brücken, läuft über Bohlenbrücken weiter
-    if (e.rail) for (let t = 1.2; t < len; t += 2.4) { const { x, z } = e.at(t); if (pit && pit.kind === 'bruch' && t > ko[0][0] - 0.5 && t < ko[0][1] + 0.5) continue; if (Math.hypot(x - A.x, z - A.z) > 1.5 && Math.hypot(x - B.x, z - B.z) > 1.5) rails.push({ x, z, rot }); }
+    if (e.rail) { const u = e.ux || e.uz, p0 = e.at(0), von = u * GS / 2 + PLATTE, bis = len + u * GS / 2 - PLATTE, g = (a, b) => gleise(p0.x, p0.z, e.ux, e.uz, a, b);
+      if (pit && pit.kind === 'bruch') { const k = ko.find(q => q[2]); g(von, k[0] - 0.35); g(k[1] + 0.35, bis); } else g(von, bis); }   // am Bruch liegen schon 1,25 m Gleis_Bruch (keepOut rechnet 0,9 m Rand dazu)
     // Kohleflöz an einem Stoß
     if (!e.old && r() < 0.5 && !ko.length) seams.push({ x: e.at(len / 2).x, z: e.at(len / 2).z, horiz, w: wM, side: r() < 0.5 ? -1 : 1, len: 4 + r() * 3 });
     // Kleinkram an den Stößen: zwei bis vier Dinge je Strecke
@@ -310,7 +314,6 @@ export function makeLayout3(seed = 49) {
     for (let k = 0; k < 2; k++) if (r() < 0.55) { const t = 1 + r() * (len - 2); if (free(t, -0.2)) { const p = e.at(t, (r() - 0.5) * (wM - 1.2)); decals.push({ k: 'pfuetze', x: p.x, z: p.z, s: 0.5 + r() * 0.7, rot: r() * 6.28 }); } }
   }
   // Kreuze: Drehplatte auf dem Gleis, Wegweiser an echten Abzweigen des richtigen Wegs, Lampe an Nebenkreuzen
-  const railNode = new Set(); for (const e of edges) if (e.rail) { railNode.add(e.a); railNode.add(e.b); }
   for (const n of railNode) { const nd = nodes[n]; prop('Drehplatte', nd.x + GS / 2, nd.z + GS / 2, 0, 1, 0); }
   for (let k = 0; k < path.length; k++) {
     const nd = nodes[path[k]];
@@ -320,7 +323,8 @@ export function makeLayout3(seed = 49) {
   for (const nd of nodes.slice(0, N)) if (nd.deg >= 3 && !onPath.has(nd.id) && r() < 0.6) lamp(nd.x, nd.z, 2.6, nd.old || r() < 0.5, 0.8);
   // Abstellgleis: ein Stück Gleis mit Prellbock und Lore in einer Nebenstrecke direkt am Weg (führt in die Irre)
   { const e = edges.find(q => !q.main && !q.old && !q.use && !q.broken && (onPath.has(q.a) || onPath.has(q.b)) && nodes[q.a].deg + nodes[q.b].deg > 3);
-    if (e) { const A = nodes[onPath.has(e.a) ? e.a : e.b], B = nodes[onPath.has(e.a) ? e.b : e.a], ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), rot = ux ? Math.PI / 2 : 0; for (let t = 2.6; t < 7.5; t += 2.4) rails.push({ x: A.x + ux * t, z: A.z + uz * t, rot }); prop('Lore', A.x + ux * 5.6, A.z + uz * 5.6, rot, 1, 0.1, 0.6); props.push({ n: 'Prellbock', x: A.x + ux * 8.3, y: 0, z: A.z + uz * 8.3, rot, s: 1 }); } }
+    if (e) { const A = nodes[onPath.has(e.a) ? e.a : e.b], B = nodes[onPath.has(e.a) ? e.b : e.a], ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), rot = ux ? Math.PI / 2 : 0, an = railNode.has(A.id) ? GS / 2 : 0, x0 = A.x + (uz ? an : 0), z0 = A.z + (ux ? an : 0);   // schließt an die Drehplatte an, wenn dort eine liegt
+      gleise(x0, z0, ux, uz, an ? (ux || uz) * an + PLATTE : 1.4, 8.6); prop('Lore', x0 + ux * 5.6, z0 + uz * 5.6, rot, 1, 0.1, 0.6); props.push({ n: 'Prellbock', x: x0 + ux * 8.3, y: 0, z: z0 + uz * 8.3, rot, s: 1 }); } }
   // Stummel: Geröll bis unter die Firste, davor ein gebrochener Türstock
   for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); seg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1 }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); props.push({ n: 'Balkenschutt', x: s.x - s.dx * 2.0 + s.dz * 0.6, y: 0, z: s.z - s.dz * 2.0 + s.dx * 0.6, rot: rot + 0.6, s: 0.8, fest: 1 }); }
   for (const q of squeezes) { props.push({ n: 'Geroell', x: q.x, y: 0, z: q.z, rot: q.rot + Math.PI / 2, s: 0.5, k: 2 }); prop('Fels_2', q.x + 0.9, q.z + 0.6, 1, 0.8, 0).fest = 1; frames.push({ x: q.x, z: q.z, rot: q.rot ? 0 : Math.PI / 2, w: 2.4, kind: 'bruch', tilt: 0.2 }); }
@@ -351,7 +355,7 @@ export function makeLayout3(seed = 49) {
   // Eingangshalle: das Tor von Ebene 1 liegt im Rücken, zwei Lampen, Kisten, Werkzeug
   lamp(entry.x - 2.2, entry.z + 0.5, 3.4, false, 1.3); lamp(entry.x + 2.2, entry.z + 1.6, 3.4, false, 1.1);
   prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Foerderkorb', entry.x + 2.75, entry.z + 2.65, Math.PI, 0.8, 0, 1.05); props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);   // Förderkorb: der Schachtkorb, mit dem man eingefahren ist
-  for (let t = 1.2; t < SP * GS; t += 2.4) rails.push({ x: nodes[S].x + GS / 2, z: nodes[S].z + t, rot: 0 });
+  gleise(nodes[S].x + GS / 2, nodes[S].z, 0, 1, railNode.has(S) ? GS / 2 + PLATTE : 0, SP * GS);
   // Wächterhalle: Kristalle an den Felssäulen, Portal an der Nordwand
   const portal = { x: arena.x, z: arena.z - arena.r + 1.7 };
   for (const p of pillars) { props.push({ n: 'Felssaeule', x: p.x, y: 0, z: p.z, rot: p.x * 3, s: 1.15 }); props.push({ n: 'Kristall', x: p.x + Math.sign(arena.x - p.x) * 1.25, y: 0, z: p.z + Math.sign(arena.z - p.z) * 0.9, rot: p.z, s: 1.1 }); lamps.push({ x: p.x + Math.sign(arena.x - p.x) * 1.3, y: 1.0, z: p.z + Math.sign(arena.z - p.z) * 0.9, c: [0.22, 0.95, 0.82], k: 1.5, crystal: true }); }
@@ -360,7 +364,7 @@ export function makeLayout3(seed = 49) {
   lamps.push({ x: portal.x, y: 2.2, z: portal.z + 1.4, c: [1.0, 0.38, 0.12], k: 1.6 });   // rot glimmender Durchgang zur Wüste
   // weiches Grundlicht der Halle (kein Leuchtpunkt), damit der Kampf lesbar bleibt
   lamps.push({ x: arena.x, y: 5.5, z: arena.z, c: [0.3, 0.75, 0.8], k: 2.6, R: 17, soft: 60, hidden: true, crystal: true });
-  for (let t = 1.2; t < SP * GS + 3; t += 2.4) rails.push({ x: nodes[G].x + GS / 2, z: nodes[G].z - t, rot: 0 });
+  gleise(nodes[G].x + GS / 2, nodes[G].z, 0, -1, railNode.has(G) ? PLATTE - GS / 2 : 0, 12);
   lamp(nodes[G].x + GS / 2, nodes[G].z - 5, 2.55, false, 1);
 
   // ---- Erzlicht-Ergänzungen: Dampfwinde an der Verladestation, Felsbohrer an der Abbaufront, Amethystdrusen in Nischen der
@@ -540,7 +544,7 @@ export function makeLayout3(seed = 49) {
       else { for (const sd of [-1, 1]) box(taken, f, sd * (h - 0.24), 0, 0.23, 0.17, 'stempel'); box(stoss, f, 0, 0, h + 0.1, 0.17, 'stempel'); box(high, f, 0, 0, h, 0.2, 'kappe'); } }
     for (const p of planks) box(high, p, 0, 0, p.w / 2 - 0.3, 1.28, 'verzug');
     for (const l of lamps) if (!l.hidden && !l.crystal) high.add(high.rect(l.x, l.z, 0.18, 0.18), 'lampe');
-    for (const q of rails) box(taken, q, 0, 0, 0.56, 1.2, 'gleis');
+    for (const q of rails) box(taken, q, 0, 0, 0.56, 1.2 * q.l, 'gleis');
     for (const s of signs) taken.add(taken.rect(s.x, s.z, 0.3, 0.3), 'schild');
     for (const c of chests) taken.add(taken.rect(c.x, c.z, 0.65, 0.65), 'truhe'); for (const [x, z] of nestRect) taken.add(taken.rect(x, z, 0.8, 0.8), 'nest');
     taken.add(taken.rect(bossChest.x, bossChest.z, 0.8, 0.8), 'truhe'); taken.add(taken.rect(portal.x, portal.z, 3.0, 0.9), 'portal');
