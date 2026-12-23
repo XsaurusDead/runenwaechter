@@ -37,6 +37,7 @@ export class Rig {
     // Hände im Handschuh: die rechte sitzt fest am Stab, die linke am Griff (VR) oder unter der Armschiene (Browser)
     this.handR = new Hand('R'); this.handR.haltung('Stab'); this.handR.position.copy(SITZ.Stab.p); this.handR.quaternion.copy(SITZ.Stab.q); this.wand.add(this.handR);
     this.handL = new Hand('L'); this.linksZiel = { p: V(), q: new THREE.Quaternion() }; this.elle = V();
+    this.schwung = { r: V(), l: V(), y: 0, p: 0, vy: 0, vp: 0, lauf: 0, weg: 0, t: 0, malt: 0, mx: 0, my: 0, stoss: -1, st: 0 };
     this.setDesktop();
 
     for (let i = 0; i < 2; i++) {
@@ -86,11 +87,22 @@ export class Rig {
   kleid(stoff, zier) { this.handR.kleid(stoff, zier); this.handL.kleid(stoff, zier); this.leib?.kleid(stoff, zier); }
   // Hände bewegen. links: Haltung der linken Hand, dazu wahlweise ihre Lage { p, q } im Raum ihres Trägers (sonst am Griff)
   belebeHaende(dt, stufe, farbe, links = 'Ruhe', lage = null) {
-    const h = this.headPos(), y = this.headYaw(), s = Math.sin(y), c = Math.cos(y), ell = (seite, hoch, vor) => this.elle.set(h.x + c * -seite + s * vor, h.y - hoch, h.z + s * seite + c * vor);
-    this.handR.zauber(dt, stufe, farbe, this.wandBase); this.handR.update(dt, ell(0.27, 0.50, -0.04));
+    const ell = (i) => this.leib ? (gelenk, hin) => this.leib.ellbogen(i, gelenk, hin, dt, this.elle) : null;
+    this.handR.zauber(dt, stufe, farbe, this.wandBase); this.handR.update(dt, ell(0));
     const L = this.handL, vr = this.mode === 'vr', ort = vr ? this.left.grip : this.camera; if (!ort || vr && !this.left.active) { L.visible = false; return; }
     if (L.parent !== ort) { ort.add(L); L.position.copy((lage || LINKS[this.mode]).p); L.quaternion.copy((lage || LINKS[this.mode]).q); } L.visible = this.wand.visible;
-    const z = lage || LINKS[this.mode], k = 1 - Math.exp(-dt * 12); L.position.lerp(z.p, k); L.quaternion.slerp(z.q, k); L.haltung(links); L.zauber(dt, stufe * 0.4, farbe, this.wandBase); L.update(dt, ell(-0.27, 0.50, -0.04));
+    const z = lage || LINKS[this.mode], k = 1 - Math.exp(-dt * 12); L.position.lerp(vr || lage ? z.p : this.linksZiel.p.copy(z.p).add(this.schwung.l), k); L.quaternion.slerp(z.q, k); L.haltung(links); L.zauber(dt, stufe * 0.4, farbe, this.wandBase); L.update(dt, ell(1));
+  }
+
+  // Browser: die Hände leben. Sie atmen, schwingen beim Laufen gegenläufig, ziehen beim Umsehen leicht nach, folgen beim Zeichnen der Maus und stoßen beim Zaubern nach vorn
+  wurf() { this.schwung.stoss = 0; }
+  schwinge(dt, tempo) {
+    const S = this.schwung, k = (v) => 1 - Math.exp(-dt * v), kl = THREE.MathUtils.clamp, y = this.dolly.rotation.y, p = this.camera.rotation.x, w = Math.atan2(Math.sin(y - S.y), Math.cos(y - S.y)), sprung = Math.abs(w) > 1; dt = Math.max(dt, 1e-3);
+    S.vy += ((sprung ? 0 : kl(w / dt, -5, 5)) - S.vy) * k(9); S.vp += ((sprung ? 0 : kl((p - S.p) / dt, -4, 4)) - S.vp) * k(9); S.y = y; S.p = p; S.lauf += (Math.min(1.25, tempo / 4.2) - S.lauf) * k(7); S.weg += dt * (4.5 + tempo * 1.1) * Math.min(1, S.lauf * 3); S.t += dt;
+    const malt = this.lookBlocked?.() ? 1 : 0; S.malt += (malt - S.malt) * k(12); S.mx += (malt * kl(this.mouse.x / innerWidth * 2 - 1, -1, 1) - S.mx) * k(18); S.my += (malt * kl(1 - this.mouse.y / innerHeight * 2, -1, 1) - S.my) * k(18);
+    const r = 1 - S.malt, g = S.lauf * r, a = Math.sin(S.weg), b = Math.sin(S.weg * 2); let st = 0; if (S.stoss >= 0) { S.stoss += dt; const t = S.stoss; st = t < 0.09 ? THREE.MathUtils.smoothstep(t, 0, 0.09) : Math.exp(-(t - 0.09) * 7) * Math.cos((t - 0.09) * 9); if (t > 0.8) S.stoss = -1; }
+    S.st = st; S.r.set(0.011 * a * g + 0.010 * S.vy * r + 0.075 * S.mx, 0.009 * b * g + (0.0035 * Math.sin(S.t * 1.5) - 0.008 * S.vp) * r + 0.060 * S.my + 0.022 * st - 0.018 * g, -0.016 * a * g - 0.085 * st);
+    S.l.set(0.011 * a * g + 0.010 * S.vy, 0.009 * b * g + 0.0035 * Math.sin(S.t * 1.5 + 0.7) - 0.008 * S.vp - 0.010 * st - 0.012 * g, 0.018 * a * g + 0.022 * st);
   }
 
   pulse(hand, v, ms) { if (!this.opt.vib) return; try { this[hand].source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
@@ -210,13 +222,13 @@ export class Rig {
     }
     if (turn) { const c = this.headPos(); this.dolly.position.sub(c).applyAxisAngle(UP, turn).add(c); this.dolly.rotation.y += turn; }
     const l = Math.hypot(mx, mz);
-    let sprinting = false;
+    let sprinting = false, tempo = 0;
     if (l > 0 && !frozen) {
       if (l > 1) { mx /= l; mz /= l; }
       sprinting = sprint && canSprint && mz < -0.3;
       const fwd = V(); this.camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
       const right = V().crossVectors(fwd, UP).normalize();
-      const sp = speed * (sprinting ? sprintMul : 1);
+      const sp = speed * (sprinting ? sprintMul : 1); tempo = sp * Math.min(1, l);
       this.dolly.position.addScaledVector(fwd, -mz * sp * dt).addScaledVector(right, mx * sp * dt);
     }
     const want = l > 0.3 && !frozen, before = want ? this.headPos() : null;
@@ -253,7 +265,8 @@ export class Rig {
       if (layout?.heightAt) { for (t = 1.5; t < 40;) { const luft = o.y + d.y * t - layout.heightAt(o.x + d.x * t, o.z + d.z * t); if (luft < 0) break; t += Math.max(0.5, Math.min(3, luft * 0.8)); } t = Math.max(3, t); }
       const goal = o.clone().addScaledVector(d, t);
       // Stab zeigt sanft auf das Ziel (wie eine Hand, die zielt); Grundhaltung leicht schräg
-      this.wand.lookAt(goal); this.wand.rotateY(Math.PI); this.wand.rotateX(0.12);
+      this.schwinge(dt, frozen ? 0 : tempo); const S = this.schwung, B = this.bracerDesk?.[0] || [-0.26, -0.2, -0.5]; this.wand.position.set(0.2, -0.2, -0.42).add(S.r); this.bracer.position.set(...B).add(S.l);
+      this.wand.lookAt(goal); this.wand.rotateY(Math.PI); this.wand.rotateX(0.12 - 0.30 * S.st); this.wand.rotateZ(-0.05 * S.vy * (1 - S.malt));
       this.wand.updateMatrixWorld(true); this.wand.localToWorld(this.tip.copy(this.wandTipLocal));
       this.aimDir.copy(goal).sub(this.tip).normalize();
     }

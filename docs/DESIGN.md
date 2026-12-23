@@ -1244,3 +1244,17 @@ Baukästen und Tiere und bewegt sie. Alles ist Kulisse; der Gastgeber muss nicht
 - `LEUCHTET` in `lebensplan.js` führt die Lampen und Fenster der Bauten im Frosttal und in der Wüste: Lage im Modell, Stärke und ob eine Lichtkugel dazugehört. `nurSchein` beleuchtet nur die Umgebung.
 - Im Grasland macht `cozy1.js` dasselbe für Pilzhäuser, Windmühle, Ballon und die Fackeln der Wachtürme. Pilzhäuser und Windmühle haben ein eigenes Scheibenglas (`warmeScheiben`), die Frostlaternen auch (`laternenglas` in `world2.js`); beide leuchten nur bei Dunkelheit kräftig.
 - Lichtpunkte immer auf die Lampe im Modell setzen, nicht auf den Fuß des Pfostens; am Lagerfeuer genügt eine Lichtkugel in der Flamme.
+
+## Arme und Gesten
+
+**Mitspieler** (`v2/js/arme.js`, eingebunden in `mages.js` und `updateAvatars`):
+- Hängen die Hände entspannt, läuft die fertige Bewegung der Figur. Hebt jemand die Hand oder zeichnet, übernimmt fließend eine Armführung mit Schulter, Ellbogen und Handgelenk. Hände, Ellbogen und Stab weichen Körper, Bart und Hut aus (der Umriss wird je Modell einmal gemessen, neue Skins und Figuren brauchen nichts Eigenes).
+- Der Stab steht meist aufrecht, neigt sich beim Zeichnen zum Ziel und glüht an der Spitze. Zauber werden mit Armen und Oberkörper geworfen, die Beine laufen weiter. Die Leuchtkugel weicht dem offenen Buch und der winkenden Hand; das Buch liegt in der Hand der Figur.
+- Browser-Spieler halten den Stab nur beim Zeichnen hoch; die Hand folgt dann ihrer Maus.
+- Der Körper folgt dem Kopf erst bei deutlicher Drehung oder beim Laufen und dreht sich beim Seitwärtsgehen halb mit. Die Schrittgeschwindigkeit passt zum Tempo, rückwärts läuft die Bewegung rückwärts.
+- Netz: Jede Lage trägt die Uhr des Absenders. `Verlauf` spielt sie mit kleinem Puffer (60–340 ms, je nach Leitung) rund ab, sortiert Nachzügler ein und lässt Lücken weich ausklingen. Clients senden 20-mal, der Host verteilt 15-mal je Sekunde.
+
+**Eigene Arme** (`leib.js`, `haende.js`, `rig.js`):
+- Der Ellbogen wird aus Schulter, Ober- und Unterarm berechnet, im Raum des Körpers statt des Kopfes. Beim Umsehen bleiben die Arme deshalb, wo sie sind. Knickt das Handgelenk stark, weicht der Ellbogen aus; kein Gelenk dreht schneller als ein echter Arm.
+- Der Oberkörper richtet sich nach Kopf und Händen; Snap-Turn dreht ihn sofort mit. Die Oberarme sind immer da, ihr Bündchen liegt am Ellbogen an.
+- Browser: Hände atmen, schwingen beim Laufen, ziehen beim Umsehen leicht nach, folgen beim Zeichnen der Maus und stoßen beim Zaubern nach vorn.

@@ -27,6 +27,7 @@ import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure, magierLeicht } from './mages.js';
+import { Verlauf } from './arme.js';
 import { ladeHaendler } from './haendler.js';
 import { Anhaenger, stabLeicht } from './staebe.js';
 import { Fundstueck, beuteLeicht, ladeBeute } from './beute.js';
@@ -171,7 +172,7 @@ G.aimAssist = (o, d, maxT) => {
 };
 
 const caster = new Caster({ G, LP, me, rig, fx });
-G.cast = (entry, origin, dir) => { if (caster.cast(entry, origin, dir)) { MP.casts++; addStat('casts'); if (entry.key[0] === 's') RUN.usedSlot = true; statsDirty = true; } };
+G.cast = (entry, origin, dir) => { if (caster.cast(entry, origin, dir)) { MP.casts++; rig.wurf(); addStat('casts'); if (entry.key[0] === 's') RUN.usedSlot = true; statsDirty = true; } };
 // Sauber gezeichnete Rune (Wert der Erkennung 0..1)
 G.onRune = (score) => { if (score >= 0.93) { addStat('clean'); statsDirty = true; } };
 // Mitschrift des laufenden Runs für die Erfolge
@@ -319,7 +320,7 @@ function flasche(b, dt) {
 }
 let held = null; // { p, opened, corkHeld, drink }
 // Leib unter dem Kopf mitführen (Schloss und Ebenen, nicht im Hauptmenü)
-function bewegeLeib(dt) { const an = G.state === 'play' || G.state === 'hub'; if (an) leib.lade(); leib.update(dt, camera, rig.baseY, an && rig.wand.visible); }
+function bewegeLeib(dt) { const an = G.state === 'play' || G.state === 'hub'; if (an) leib.lade(); leib.update(dt, camera, rig.baseY, an && rig.wand.visible, rig.dolly.rotation.y, rig.mode === 'vr' && rig.left.active && rig.right.active ? [rig.rightPos, rig.leftPos] : null); }
 function drink(type = 'trank') {
   held = null; sfx('potion');
   if (type === 'mana') { LP.manaPotions--; manaLeft += 60; announce([{ t: 'Manatrank getrunken', c: '#7ab0ff' }], 1.6); }
@@ -525,12 +526,23 @@ const achLine = (n) => `${n.a.name}${n.a.tiers.length > 1 ? ' ' + 'I II III IV V
 // ================================================================ Mehrspieler
 const r2n = (v) => Math.round(v * 100) / 100;
 const myPhase = () => G.state === 'play' || G.state === 'end' ? 1 : G.state === 'hub' ? 0 : -1;
-// Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run]
-function myPose() { const h = rig.headPos(), r = rig.mode === 'vr' ? rig.rightPos : rig.tip; return [me.slot, r2n(h.x), r2n(h.y), r2n(h.z), r2n(rig.headYaw()), r2n(r.x), r2n(r.y), r2n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(Math.asin(Math.max(-1, Math.min(1, camera.getWorldDirection(V()).y)))), ...(rig.mode === 'vr' ? [r2n(rig.leftPos.x), r2n(rig.leftPos.y), r2n(rig.leftPos.z), 1] : [0, 0, 0, 0]),
-  ...poseExtra()]; }
-// Ab Stelle 21: Bits (1 = Statusbuch offen, 2 = Holokarte offen), Leben, max. Leben, Mana, max. Mana, Ausdauer und bei offenem
-// Buch die Zauberplätze (Kennungen mit Komma), damit die Mitspieler das Buch mit echten Werten sehen
-function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0);
+// Eigene Lage: [Platz, Kopf x y z, Blickwinkel, Stabhand x y z, lebt, Phase, Ebene, Zauberzähler, Tränke, Run, Sprung, Manatränke, Neigung, linke Hand x y z, VR, …]
+const r3n = (v) => Math.round(v * 1000) / 1000, DAUMEN = V(), ZIELR = V(), HQ = new THREE.Quaternion();
+// Stabhand für die Mitspieler: in VR die echte Hand; im Browser dort, wo die Rune gerade entsteht (die Maus zeichnet vor der Brust)
+function stabhand(h, yaw) {
+  if (rig.mode === 'vr') return rig.rightPos; const mx = THREE.MathUtils.clamp(rig.mouse.x / innerWidth * 2 - 1, -1, 1), my = THREE.MathUtils.clamp(1 - rig.mouse.y / innerHeight * 2, -1, 1), a = 0.13 + 0.40 * mx, v = 0.47, s = Math.sin(yaw), c = Math.cos(yaw);
+  return V(h.x - c * a + s * v, h.y - 0.20 + 0.38 * my, h.z + s * a + c * v);
+}
+function myPose() {
+  const h = rig.headPos(), yaw = rig.headYaw(), vr = rig.mode === 'vr', r = stabhand(h, yaw); camera.getWorldDirection(ZIELR); const neig = Math.asin(THREE.MathUtils.clamp(ZIELR.y, -1, 1)); if (vr) ZIELR.copy(rig.aimDir);
+  const links = vr && rig.left.active && rig.left.grip; if (links) DAUMEN.set(0, 0, -1).applyQuaternion(rig.left.grip.getWorldQuaternion(HQ)); else DAUMEN.set(0, 1, 0);
+  return [me.slot, r3n(h.x), r3n(h.y), r3n(h.z), r3n(yaw), r3n(r.x), r3n(r.y), r3n(r.z), LP.alive ? 1 : 0, myPhase(), G.level?.id || 0, MP.casts, LP.potions, MP.role === 'host' ? MP.runId : MP.myRun, r2n(rig.jumpY), LP.manaPotions, r2n(neig), ...(vr ? [r3n(rig.leftPos.x), r3n(rig.leftPos.y), r3n(rig.leftPos.z), 1] : [0, 0, 0, 0]),
+    ...poseExtra(), Math.round(performance.now()) % 1e8, r2n(ZIELR.x), r2n(ZIELR.y), r2n(ZIELR.z), r2n(DAUMEN.x), r2n(DAUMEN.y), r2n(DAUMEN.z)];
+}
+// Ab Stelle 21: Bits (1 = Statusbuch offen, 2 = Holokarte offen, 4 = Stabhand gilt, 8 = linke Hand gilt, 16 = zeichnet gerade), Leben, max. Leben, Mana, max. Mana, Ausdauer und bei offenem
+// Buch die Zauberplätze (Kennungen mit Komma), damit die Mitspieler das Buch mit echten Werten sehen;
+// danach die Uhr des Absenders (für runde Bewegungen, siehe Verlauf), Richtung des Stabs und des linken Daumens
+function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', vr = rig.mode === 'vr', malt = casting.stufe > 0, bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0) | ((vr ? rig.right.active : malt) ? 4 : 0) | (vr && rig.left.active ? 8 : 0) | (malt ? 16 : 0);
   return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG, sp: lootPool() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
@@ -646,30 +658,38 @@ function updateAvatars(dt) {
   const list = !online() ? [] : MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
   const seen = new Set(), ph = myPhase();
   for (const p of list) {
-    const [slot, x, y, z, yaw, rx, ry, rz, alive, phase, lv, casts, , , jy, , pitch, lx, ly, lz, vr, bits = 0, php, pmhp, pmana, pmmana, pstam, pspells] = p; seen.add(slot);
+    const slot = p[0], alive = p[8], phase = p[9], lv = p[10], casts = p[11], vr = p[20], [bits = 0, php, pmhp, pmana, pmmana, pstam, pspells, uhr] = p.slice(21); seen.add(slot);
     let a = avatars.get(slot);
     if (!a) {
-      a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), x, z, yaw, rx, ry, rz, casts, label: null, name: '' };
-      a.fig.root.rotation.order = 'YXZ'; a.orb.scale.setScalar(0.14); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
+      a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), verlauf: new Verlauf(18, [3]), roh: null, x: p[1], z: p[3], yaw: p[4], dreh: 0, v: 0, casts, label: null, name: '' };
+      a.fig.root.rotation.order = 'YXZ'; a.orb.scale.setScalar(0.001); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
     }
     const look = MP.roster[slot];
     if (look?.file) a.fig.set(look.file);
     if (look?.name && look.name !== a.name) { a.name = look.name; if (a.label) a.fig.root.remove(a.label); a.label = makeTextSprite([look.name], { width: 360, font: 52, color: '#ffe2a0' }, 0.22); a.label.position.y = 2.45; a.fig.root.add(a.label); }
     const show = ph >= 0 && phase === ph && (ph === 0 || lv === G.level.id);
-    a.fig.root.visible = a.orb.visible = show;
-    mateBook(a, dt, show && !!alive && !!vr && (bits & 1), { hp: php ?? 100, maxHp: pmhp || 100, mana: pmana ?? 100, maxMana: pmmana || 100, stamina: pstam ?? 100 }, pspells, yaw);
-    mateMap(a, dt, show && G.state === 'play' && (bits & 2), slot, y, yaw, list);
-    if (!show) { a.x = x; a.z = z; continue; }
-    const k = Math.min(1, dt * 12), moved = Math.hypot(x - a.x, z - a.z);
-    a.x += (x - a.x) * k; a.z += (z - a.z) * k; let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.75 || moved > 0.02) a.turning = true; else if (Math.abs(dy) < 0.12) a.turning = false; if (a.turning) a.yaw += dy * Math.min(1, dt * 6);   // der Körper dreht erst nach, wenn der Kopf weit zur Seite schaut oder man läuft
+    a.fig.root.visible = a.orb.visible = show; if (!show) { a.verlauf.leere(); a.roh = null; if (a.book) a.book.root.visible = false; mateMap(a, dt, false); a.x = p[1]; a.z = p[3]; continue; }
+    // Neue Lage aus dem Netz in den Verlauf legen; ungültige Hände bleiben, wo sie waren (die Figur nimmt sie dann weich herunter)
+    if (p !== a.roh) { a.roh = p; const jetzt = performance.now(), alt = a.verlauf.L[a.verlauf.L.length - 1]?.W, W = [p[1], p[2], p[3], p[4], p[16] || 0, p[5], p[6], p[7], p[17], p[18], p[19], p[29] ?? 0, p[30] ?? 0, p[31] ?? 1, p[32] ?? 0, p[33] ?? 1, p[34] ?? 0, +p[14] || 0];
+      if (!(bits & 4) && uhr != null) for (let i = 0; i < 3; i++) W[5 + i] = alt ? alt[5 + i] + W[i] - alt[i] : W[i]; if (!(bits & 8) && uhr != null) for (let i = 0; i < 3; i++) W[8 + i] = alt ? alt[8 + i] + W[i] - alt[i] : W[i]; a.verlauf.dazu(uhr ?? jetzt, jetzt, W); }
+    const [x, y, z, yaw, pitch, rx, ry, rz, lx, ly, lz, zx, zy, zz, dx, dy, dz, jy] = a.verlauf.lies(performance.now(), dt); dt = Math.max(dt, 1e-3);
+    // Tempo und Laufrichtung (Teleports zählen nicht)
+    const gx = x - a.x, gz = z - a.z, weg = Math.hypot(gx, gz), sprung = weg > 1.5; a.x = x; a.z = z; a.vx = (a.vx || 0) + ((sprung ? 0 : gx / dt) - (a.vx || 0)) * Math.min(1, dt * 9); a.vz = (a.vz || 0) + ((sprung ? 0 : gz / dt) - (a.vz || 0)) * Math.min(1, dt * 9); a.v = Math.hypot(a.vx, a.vz); a.lauf = a.v > (a.lauf ? 0.25 : 0.55);
+    // Der Körper folgt dem Kopf erst, wenn der weit zur Seite schaut oder man läuft, und dreht sich beim Seitwärtslaufen etwas in die Laufrichtung
+    const kurz = (w) => Math.atan2(Math.sin(w), Math.cos(w)); let seit = 0, zurueck = false; if (a.lauf) { seit = kurz(Math.atan2(a.vx, a.vz) - yaw); zurueck = Math.abs(seit) > 1.75; if (zurueck) seit = kurz(seit + Math.PI); seit = THREE.MathUtils.clamp(seit * 0.5, -0.6, 0.6); }
+    const dw = kurz(yaw + seit - a.yaw); if (sprung) { a.yaw = yaw; a.dreh = 0; } if (Math.abs(dw) > 0.75 || a.lauf) a.turning = true; else if (Math.abs(dw) < 0.06) a.turning = false;
+    a.dreh += ((a.turning ? dw * 6.5 : 0) - a.dreh) * Math.min(1, dt * 10); if (!sprung) a.yaw += a.dreh * dt;
     a.fig.root.position.set(a.x, G.layout.floorNear ? G.layout.floorNear(a.x, a.z, y) : G.layout.groundAt ? G.layout.groundAt(a.x, a.z, y - 1.4) : G.layout.heightAt(a.x, a.z), a.z); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
-    a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k; a.orb.position.set(a.rx, a.ry, a.rz); a.orb.visible = show && !!alive;
-    if (casts !== a.casts) { a.casts = casts; a.fig.attack(); }
-    a.fig.update(dt, moved > 0.04); a.fig.air(alive ? jy || 0 : 0, dt);
-    // Kopf und Arme zeigen die echte Haltung des Mitspielers (weich nachgeführt)
-    if (alive) { let hy = yaw - a.yaw; hy = Math.atan2(Math.sin(hy), Math.cos(hy)); a.hy = (a.hy || 0) + (Math.max(-1.3, Math.min(1.3, hy)) - (a.hy || 0)) * k; a.hp = (a.hp || 0) + ((pitch || 0) - (a.hp || 0)) * k;
-      if (vr) { a.l ||= V(lx, ly, lz); a.l.lerp(V(lx, ly, lz), k); } else a.l = null;
-      a.fig.limbs({ yawRel: a.hy, pitch: a.hp, head: V(a.x, y, a.z), right: V(a.rx, a.ry, a.rz), left: a.l, bodyYaw: a.yaw }); }
+    if (casts !== a.casts) { a.casts = casts; if (!vr) a.fig.wirf(); a.blitz = 1; } a.blitz = Math.max(0, (a.blitz || 0) - dt * 2.5);
+    a.fig.tempo = THREE.MathUtils.clamp(a.v / 2.7, 0.55, 1.9) * (zurueck ? -1 : 1); a.fig.update(dt, a.lauf); a.fig.air(alive ? jy || 0 : 0, dt);
+    // Kopf und Arme zeigen die echte Haltung des Mitspielers: Hände gegenüber den Augen, in den Raum der Figur gedreht
+    const buch = !!vr && !!alive && !!(bits & 1), malt = bits & 16 ? 1 : 0, s = Math.sin(a.yaw), c = Math.cos(a.yaw), raum = (o, px, py, pz) => o.set(px * c - pz * s, py, px * s + pz * c);
+    if (alive) a.fig.limbs(dt, { yawRel: THREE.MathUtils.clamp(kurz(yaw - a.yaw), -1.3, 1.3), pitch, r: bits & 4 ? raum(a.hr ||= V(), rx - x, ry - y, rz - z) : null, l: bits & 8 ? raum(a.hl ||= V(), lx - x, ly - y, lz - z) : null, ziel: raum(a.hz ||= V(), zx, zy, zz), daumen: raum(a.hd ||= V(), dx, dy, dz), zeichnet: malt, haelt: buch });
+    // Schein an der Stabspitze: glimmt beim Zeichnen auf und blitzt beim Zaubern
+    a.glut = (a.glut || 0) + (malt - (a.glut || 0)) * Math.min(1, dt * 8); const gl = a.glut * 0.34 + a.blitz * 0.5; a.orb.visible = show && !!alive && gl > 0.02 && !!a.fig.arme?.ort('Stern', a.orb.position); a.orb.scale.setScalar(Math.max(0.001, gl));
+    if (vr && alive && a.fig.arme?.gut) a.l = a.fig.arme.griff(1, a.l || V()); else a.l = vr ? (a.l || V()).set(lx, ly, lz) : null;
+    mateBook(a, dt, buch, { hp: php ?? 100, maxHp: pmhp || 100, mana: pmana ?? 100, maxMana: pmmana || 100, stamina: pstam ?? 100 }, pspells, a.yaw);
+    mateMap(a, dt, G.state === 'play' && (bits & 2), slot, y, yaw, list);
     a.fig.schau(dt, Math.hypot(a.x - camera.matrixWorld.elements[12], a.z - camera.matrixWorld.elements[14]) < 9 ? AUGE.setFromMatrixPosition(camera.matrixWorld) : null, true);   // schaut dich an, wenn du in der Nähe bist
   }
   for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); scene.remove(a.orb); if (a.book) scene.remove(a.book.root); if (a.map) scene.remove(a.map.group); avatars.delete(slot); }
@@ -701,7 +721,7 @@ function mpUpdate(dt) {
   if (!online()) return;
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
-    MP.sendT = 1 / 14;
+    MP.sendT = Math.max(0, MP.sendT + (MP.role === 'client' ? 1 / 20 : 1 / 15));   // gleichmäßiger Takt: der Rest des Bildes zählt mit
     if (MP.role === 'client') net.sendLive({ t: 'pose', p: myPose() });
     else if (MP.remotes.size) {
       const pl = [myPose(), ...[...MP.remotes.values()].map(r => r.pose).filter(Boolean)];

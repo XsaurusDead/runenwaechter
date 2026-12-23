@@ -46,14 +46,15 @@ export class Hand extends THREE.Group {
   // Ende des Ärmels am Ellbogen (Welt)
   ellbogen(out) { return this.fertig && this.knochen.Arm ? this.knochen.Arm.localToWorld(out.set(0, -2.32, 0)) : null; }
   stoss(k = 1) { this.u.uStoss.value = Math.max(this.u.uStoss.value, k); }
-  // ellbogen: Weltpunkt, zu dem der Unterarm zeigt (oder null)
+  // ellbogen(Handgelenk, Richtung der Hand): liefert den Ellbogen dazu (alles Welt, siehe Leib.ellbogen), oder null
   update(dt, ellbogen = null) {
     if (!this.fertig || !this.visible) { this.alt = null; return; } dt = Math.min(dt, 0.05); const k = 1 - Math.exp(-dt * 13), K = this.knochen;
     for (const n in this.akt) { const g = this.gew[n] += ((n === this.name_ ? 1 : 0) - this.gew[n]) * k; this.akt[n].setEffectiveWeight(g < 0.004 ? 0 : g); }
     this.mixer.update(dt); if (K.Stein) K.Stein.rotation.z += dt * (0.5 + 6 * this.u.uLade.value + 9 * this.u.uStoss.value);
     this.updateWorldMatrix(true, false); this.matrixWorld.decompose(v1, q1, v3); q1.invert();
-    // Unterarm: zeigt zum Ellbogen, höchstens 55 Grad aus der Verlängerung der Hand
-    if (ellbogen && K.Arm) { v2.copy(ellbogen).sub(v1).applyQuaternion(q1).normalize(); const w = Math.acos(THREE.MathUtils.clamp(-v2.y, -1, 1)), m = 0.96; if (w > m) { v2.y = 0; v2.normalize().multiplyScalar(Math.sin(m)); v2.y = -Math.cos(m); } K.Arm.quaternion.slerp(qz.setFromUnitVectors(UNTEN, v2), Math.min(1, dt * 16)); }
+    // Unterarm: zeigt zum Ellbogen. Ab 45 Grad gibt das Handgelenk weich nach und bleibt unter 72; zeigt die Hand zur eigenen Schulter, läuft er gerade durch
+    if (ellbogen && K.Arm) { qz.copy(q1).invert(); v2.copy(ellbogen(v1, v3.set(0, 1, 0).applyQuaternion(qz))).sub(v1).applyQuaternion(q1).normalize(); const w = Math.acos(THREE.MathUtils.clamp(-v2.y, -1, 1)), m = (w < 0.785 ? w : 0.785 + 0.47 * (1 - Math.exp((0.785 - w) / 0.47))) * THREE.MathUtils.smoothstep(Math.PI - w, 0, 0.6);
+      v2.y = 0; if (v2.lengthSq() > 1e-8) v2.normalize().multiplyScalar(Math.sin(m)); v2.y = -Math.cos(m); K.Arm.quaternion.setFromUnitVectors(UNTEN, v2); }
     // Der Saum schwingt der Bewegung nach
     if (this.alt) { v2.copy(v1).sub(this.alt).divideScalar(Math.max(dt, 0.004)).clampLength(0, 5); this.traeg.lerp(v2, Math.min(1, dt * 9)); } else this.alt = V(); this.alt.copy(v1); v2.copy(this.traeg).applyQuaternion(q1);
     if (K.Saum1) { this.saum ||= K.Saum1.position.clone(); v3.copy(UNTEN).applyQuaternion(q1).applyQuaternion(qz.copy(K.Arm.quaternion).invert()); v3.y = 0; K.Saum1.position.copy(this.saum).addScaledVector(v3, 0.05); }
