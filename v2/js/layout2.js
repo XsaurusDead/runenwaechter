@@ -112,6 +112,8 @@ export function makeLayout2(seed = 4711) {
     const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (cr) col.addCircle(x, z, cr, tag);
     if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag); }   // längliche Teile: Strecke entlang der lokalen x-Achse
     return e; };
+  // Umgestürztes Stück der Säule neben dem Stumpf: aufhalten ja, Schüsse gehen darüber
+  const liegt = (e) => { const c = Math.cos(e.rot) * e.s, s = Math.sin(e.rot) * e.s, W = (a, b) => [e.x + a * c + b * s, e.z - a * s + b * c]; col.addSeg(...W(1.0, 0.65), ...W(2.55, 1.25), 0.45 * e.s, 'ding').niedrig = 1; };
   // Lichtquelle (für den wandernden Vorrat an Punktlichtern und die Leuchtpunkte): y über dem Boden (abs: absolut), c = Farbe (Name aus der Stimmung oder Zahl)
   const light = (x, y, z, c, k = 1, o = {}) => L.lights.push({ x, y, z, c, k, ...o });
   const chest = (id, x, z, rot) => { L.chests.push({ id, x, z, rot }); col.addCircle(x, z, 0.5, 'chest'); };
@@ -136,7 +138,7 @@ export function makeLayout2(seed = 4711) {
       const [chx, chz] = o.toW(0, -o.len / 2 + 1.6); chest('c_hoehle', chx, chz, o.rot + Math.PI);
       S('RF_Eisgrab', ...o.toW(1.6, -3.5), o.rot - 0.7, 0.7, -0.1, 0.6);
       for (const [lx, lz] of [[-1.6, -1.4], [1.55, 0.5], [-1.5, 3.4], [1.5, -6.3]]) S('RF_Tropfeis', ...o.toW(lx, lz), r() * 6, 0.55 + r() * 0.2, -0.1, 0.45);
-      for (const [lx, lz] of [[-1.6, -5.8], [1.6, -2.4], [-1.65, 1.2], [1.65, 4.6]]) { const [x, z] = o.toW(lx, lz); S('RF_KristallMittel', x, z, r() * 6, 0.6 + r() * 0.3, -0.05); light(x, 0.9, z, 'crystal', 0.7); }
+      for (const [lx, lz] of [[-1.6, -5.8], [1.6, -2.4], [-1.65, 1.2], [1.65, 4.6]]) { const [x, z] = o.toW(lx, lz); S('RF_KristallMittel', x, z, r() * 6, 0.6 + r() * 0.3, -0.05); col.addCircle(x, z, 0.38, 'kristall').niedrig = 2; light(x, 0.9, z, 'crystal', 0.7); }
       for (let lz = -5.5; lz <= 6; lz += 2.9) S('RF_Zapfenreihe', ...o.toW((r() - 0.5) * 1.2, lz), o.rot + Math.PI / 2, 1, 4.35, 0, 'ding', { hang: 1 });
       for (const t of [-3.5, 1.5]) { const [x, z] = o.toW((r() - 0.5) * 1.2, t); L.drops.push({ id: 'zapfen' + L.drops.length, x, z, y: 4.4, s: 0.7 + r() * 0.3 }); }
       camp('l3_hoehle', ...o.toW(0, o.len / 2 + 4), ['eisskorpion', 'eisskorpion']);
@@ -154,7 +156,7 @@ export function makeLayout2(seed = 4711) {
       for (const [ax, az, bx, bz] of walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz); col.addSeg(x0, z0, x1, z1, 0.45, 'wall'); }
       o.walls = walls;
       S('RF_Bogen', ...o.toW(0, 4.6), o.rot, 0.85, -0.05); for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 2.25, 4.6); col.addCircle(x, z, 0.7, 'wall'); }
-      S('RF_SaeuleBruch', ...o.toW(-6.0, 3.2), o.rot - Math.PI / 2 + 0.25, 1, 0, 1.0); S('RF_SaeuleBruch', ...o.toW(6.2, 0.6), o.rot + Math.PI / 2 + 0.2, 0.9, 0, 0.9);
+      liegt(S('RF_SaeuleBruch', ...o.toW(-6.0, 3.2), o.rot - Math.PI / 2 + 0.25, 1, 0, 0.8)); liegt(S('RF_SaeuleBruch', ...o.toW(6.2, 0.6), o.rot + Math.PI / 2 + 0.2, 0.9, 0, 0.72));
       S('RF_Sarkophag', ...o.toW(0, -1.0), o.rot + Math.PI / 2, 1, 0, 0, 'ding', { seg: [1.2, 0.6] });
       for (const [lx, lz] of [[-2.6, 1.6], [2.4, 1.9], [6.4, 3.2]]) S('RF_Grabstein', ...o.toW(lx, lz), o.rot + (r() - 0.5) * 0.5, 0.9 + r() * 0.2, -0.05, 0.4);
       S('RF_Eisgrab', ...o.toW(-6.2, -3.4), o.rot + 2.2, 0.9, -0.1, 1.0);
@@ -177,7 +179,7 @@ export function makeLayout2(seed = 4711) {
     } else if (k === 'quelle') {
       // Heiße Quellen: dampfende Becken mitten im Schnee – wer drinsteht, wird geheilt
       for (let i = 0; i < 3; i++) { const a = i * 2.1 + r(), d = i ? 4.9 : 0, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, rr = i ? 1.7 : 2.3; L.springs.push({ x, z, r: rr }); S('RF_Quelle', x, z, r() * 6, rr / 1.9, -0.12); }
-      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + r() * 0.4, d = 8.0 + r() * 0.5, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, s = 0.7 + r() * 0.5; L.rocks.push({ n: pick(['RF_FelsKlein', 'RF_Eisfels', 'RF_FelsKlein']), x, z, rot: r() * 6, s }); }
+      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + r() * 0.4, d = 8.0 + r() * 0.5, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, s = 0.7 + r() * 0.5; const n = pick(['RF_FelsKlein', 'RF_Eisfels', 'RF_FelsKlein']); L.rocks.push({ n, x, z, rot: r() * 6, s }); col.addCircle(x, z, (n === 'RF_Eisfels' ? 1.0 : 0.55) * s, 'rock'); }
       for (let i = 0; i < 5; i++) { const a = r() * 6.283, d = 2.8 + r() * 4, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; if (L.springs.some(q => Math.hypot(q.x - x, q.z - z) < q.r * 1.2 + 0.4)) continue; L.small.push({ n: r() < 0.5 ? 'RF_Frostfarn' : 'RF_Leuchtpilze', x, z, rot: r() * 6, s: 0.8 + r() * 0.4 }); }
     } else if (k === 'geysire') {
       // Eisgeysire: brodeln, dann schießt eine Fontäne aus Eisnebel hoch (verletzt und bremst, wer daraufsteht)

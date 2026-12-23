@@ -304,7 +304,7 @@ export function makeLayout4(seed = 9101) {
       at('SG_Sonnenscheibe', 0, 12.4, 0, 0.9, 0, { dy: 6.4 });
       for (const sd of [-1, 1]) at('SG_Kolonnade', sd * 4.9, 0, Math.PI / 2, 1, 0, { seg: [5.8, 0.9] });
       at('SG_Tempelwand', 0, -10.5, 0, 1, 0, { seg: [4.0, 0.9] }); at('SG_Treppe', 0, -4.0, 0, 1); for (const lz of [-4.6, -8.2]) col.addSeg(...W2(-2.2, lz), ...W2(2.2, lz), 1.8, 'wand');   // Treppe zur Tempelwand (nicht begehbar)
-      for (const [lx, lz] of [[-8.6, -4], [8.4, 4.4]]) at('SG_SaeuleBruch', lx, lz, (lx < 0 ? Math.PI : 0) + (r() - 0.5) * 0.6, 1, 0.9, { tag: 'saeule' });
+      for (const [lx, lz] of [[-8.6, -4], [8.4, 4.4]]) { const e = at('SG_SaeuleBruch', lx, lz, (lx < 0 ? Math.PI : 0) + (r() - 0.5) * 0.6, 1, 0.9, { tag: 'saeule' }), c = Math.cos(e.rot), s = Math.sin(e.rot), W = (a, b) => [e.x + a * c + b * s, e.z - a * s + b * c]; col.addSeg(...W(1.1, 0.4), ...W(2.65, 1.65), 0.65, 'saeule').niedrig = 1; }   // auch das umgestürzte Stück hält auf
       for (const [lx, lz] of [[-8.6, 4], [8.6, -4]]) at('SG_Saeule', lx, lz, 0, 1.1, 0.9, { tag: 'saeule' });
       chest('c_tempel', ...W2(0, 1.5), o.rot); at('SZ_Schreiberpult', 2.6, -2.1, 0.3, 1, 0.7);
       for (const sd of [-1, 1]) { at('SZ_Glutbecken', sd * 2.6, 14.0, 0, 1, 1.0, { tag: 'feuer' }); const [x, z] = W2(sd * 2.6, 14.0); light(x, 2.5, z, 'fire', 1.1); }
@@ -331,7 +331,7 @@ export function makeLayout4(seed = 9101) {
       camp('l4_treibsand', ...W2(-6, 6), ['sandskorpion', 'sandskorpion'], { wake: 16 });
     } else if (k === 'sphinx') {
       // Sphinx mit einer Allee aus Widdersphingen und zwei Feuerschalen davor
-      at('SG_Sphinx', 0, -1.5, 0, 1, 0, { seg: [0.2, 3.1] }); col.addSeg(...W2(0, -8), ...W2(0, 4.8), 2.7, 'wand');
+      at('SG_Sphinx', 0, -1.5, 0, 1, 0, { seg: [0.2, 3.1] }); col.addSeg(...W2(0, -4.9), ...W2(0, 1.0), 2.6, 'wand'); for (const sd of [-1, 1]) col.addSeg(...W2(sd * 1.7, 0), ...W2(sd * 1.7, 3.3), 0.95, 'wand');   // Rumpf und Pfoten: die Truhe davor muss frei stehen
       for (const sd of [-1, 1]) { for (const lz of [7.4, 11.0]) at('SG_Widdersphinx', sd * 3.6, lz, -sd * Math.PI / 2, 1, 1.3, { tag: 'saeule' }); at('SZ_Glutbecken', sd * 4.8, 4.4, 0, 1, 1.0, { tag: 'feuer' }); const [x, z] = W2(sd * 4.8, 4.4); light(x, 2.2, z, 'fire', 1.1); }
       chest('c_sphinx', ...W2(0, 6.2), o.rot);
       camp('l4_sphinx', ...W2(0, 12), ['grabwaechter', 'schakal'], { wake: 18 });

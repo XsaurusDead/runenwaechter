@@ -53,7 +53,7 @@ export function makeLayout5(seed = 9031) {
   // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
   const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0.5], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]];
   for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
-  for (const k of [-1, 1]) col.addCircle(room.x + k * 4.2, room.z - 2.5, 0.85, 'deko');   // Feuerbecken im Spawnraum
+  for (const k of [-1, 1]) { col.addCircle(room.x + k * 4.2, room.z - 2.5, 1.1, 'deko'); col.addCircle(ledge.x + k * 6.55, ledge.z, 0.9, 'deko'); }   // Feuerbecken im Spawnraum, Drusen am Vorsprung
   col.addCircle(room.x - 6.6, room.z - 1.4, 0.6, 'deko');   // Trümmer
   // Fackeln in den Gängen (abwechselnd links und rechts) und rund um den Spawnraum: [x, z, Drehung], ganz auf dem Boden, mit Kollision
   const gangLights = [];

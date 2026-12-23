@@ -10,6 +10,7 @@ export class Colliders {
       a.push(c);
     }
   }
+  // niedrig: hält nur Schritte auf, Blicke und Schüsse gehen darüber hinweg (Bett, Tisch, liegende Säule). 2 = zählt auch bei der Wegsuche nicht (enge Räume)
   addCircle(x, z, r, tag) { const c = { t: 0, x, z, r, tag, off: false, seen: 0 }; this._insert(c, x - r, z - r, x + r, z + r); return c; }
   addSeg(ax, az, bx, bz, r = 0.18, tag) { const c = { t: 1, ax, az, bx, bz, r, tag, off: false, seen: 0 }; this._insert(c, Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r); return c; }
 
@@ -50,7 +51,7 @@ export class Colliders {
       const x = ax + dx * i / steps, z = az + dz * i / steps;
       const a = this.grid.get(this._key(Math.floor(x / this.cell), Math.floor(z / this.cell))); if (!a) continue;
       for (const c of a) {
-        if (c.off || c.seen === stamp) continue; c.seen = stamp;
+        if (c.off || c.niedrig || c.seen === stamp) continue; c.seen = stamp;
         if (c.t === 0) {
           if (c.r < 0.6) continue;
           const t = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (len * len)));
@@ -67,7 +68,7 @@ export class Colliders {
     for (let cx = Math.floor((x - r) / this.cell); cx <= cx1; cx++) for (let cz = Math.floor((z - r) / this.cell); cz <= cz1; cz++) {
       const a = this.grid.get(this._key(cx, cz)); if (!a) continue;
       for (const c of a) {
-        if (c.off) continue; let ex = x, ez = z; const m = c.r + r;
+        if (c.off || c.niedrig === 2) continue; let ex = x, ez = z; const m = c.r + r;
         if (c.t === 0) { ex -= c.x; ez -= c.z; } else { const dx = c.bx - c.ax, dz = c.bz - c.az, t = Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / (dx * dx + dz * dz || 1e-9))); ex -= c.ax + dx * t; ez -= c.az + dz * t; }
         if (ex * ex + ez * ez < m * m) return true;
       }
@@ -79,7 +80,7 @@ export class Colliders {
   pointHit(x, z, radius = 0.1) {
     const a = this.grid.get(this._key(Math.floor(x / this.cell), Math.floor(z / this.cell))); if (!a) return false;
     for (const c of a) {
-      if (c.off) continue;
+      if (c.off || c.niedrig) continue;
       if (c.t === 0) { if (c.r >= 0.4 && Math.hypot(x - c.x, z - c.z) < c.r * 0.85 + radius) return true; }
       else {
         const dx = c.bx - c.ax, dz = c.bz - c.az, l2 = dx * dx + dz * dz || 1e-9;

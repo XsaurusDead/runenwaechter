@@ -91,7 +91,10 @@ export function housePieces(type, r) {
     add('Cabinet', -2.72, 0.03, small ? 2.0 : 1.0, Math.PI / 2); add('Barrel', 2.45, 0.03, hl - 0.5, 0.7); add('CandleStickTriple', 1.5, 0.843, 0.5, 0); add('Mug', 1.3, 0.843, 1.0, 1); add('Pot1Broken', small ? -1.75 : -1.2, 0.03, small ? 1.0 : hl - 1.0, 2); add('BookStack_1', 1.7, 0.843, -0.1, 0.4);
     inner.push({ x: -0.2, z: -hl + 1.0, rot: 0 });
   }
-  return { pieces: P.slice(0, nOuter), furniture: P.slice(nOuter), segs, inner, w: T.w, l: T.l };
+  // Stellfläche der großen Möbel (Strecke + Halbmesser): man läuft nicht mehr durch Bett, Tisch und Schrank
+  const moebel = type === 'C' ? [[-0.88, -2.06, -0.88, -1.14, 0.72], [1.4, -2.4, 1.4, -2.4, 0.3]]
+    : [[-1.88, -hl + 0.94, -1.88, -hl + 1.86, 0.72], [1.5, -0.32, 1.5, 1.52, 0.48], [1.2, -hl + 0.38, 2.2, -hl + 0.38, 0.2], [-2.72, type === 'B' ? 1.55 : 0.55, -2.72, type === 'B' ? 2.45 : 1.45, 0.18], [2.45, hl - 0.5, 2.45, hl - 0.5, 0.3]];
+  return { pieces: P.slice(0, nOuter), furniture: P.slice(nOuter), moebel, segs, inner, w: T.w, l: T.l };
 }
 
 // ---------------------------------------------------------------- Layout
@@ -214,6 +217,7 @@ export function makeLayout1(seed = 1337) {
     const cos = Math.cos(rot), sin = Math.sin(rot);
     const toW = (lx, lz) => [s.x + lx * cos + lz * sin, s.z - lx * sin + lz * cos];
     for (const [ax, az, bx, bz] of hp.segs) { const [wx, wz] = toW(ax, az), [vx, vz] = toW(bx, bz); L.col.addSeg(wx, wz, vx, vz, 0.2, 'wall'); }
+    for (const [ax, az, bx, bz, rad] of hp.moebel) L.col.addSeg(...toW(ax, az), ...toW(bx, bz), rad, 'moebel').niedrig = 2;
     const H = { ...s, rot, y: p.h + 0.04, pieces: hp.pieces, furniture: hp.furniture, w: hp.w, l: hp.l, toW };
     L.houses.push(H);
     { const [tx, tz] = toW(-hp.w / 2 + 1 + Math.floor(hp.w / 4) * 2, hp.l / 2); L.tueren.push({ x: tx, z: tz, ux: sin, uz: cos }); }
