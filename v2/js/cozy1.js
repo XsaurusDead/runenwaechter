@@ -130,6 +130,7 @@ export function prepareCozy1(L, H, r) {
     const F = L.field; if (F) for (let i = 0; i < 22; i++) pk(F.x0 + r() * (F.x1 - F.x0), F.z0 + r() * (F.z1 - F.z0), 0.8 + r() * 0.6);
     for (const p of L.paths) for (let i = 0; i < p.length - 1; i++) if (r() < 0.25) { const [ax, az] = p[i], [bx, bz] = p[i + 1], t = r(), nx = -(bz - az), nz = bx - ax, l = Math.hypot(nx, nz) || 1, sd = r() < 0.5 ? -1 : 1;
       const x = ax + (bx - ax) * t + nx / l * 1.9 * sd, z = az + (bz - az) * t + nz / l * 1.9 * sd; if (Math.hypot(x, z) < L.R - 5) { pk(x, z, 0.9 + r() * 0.4); pk(x + 0.5, z + 0.3, 0.55); } }
+    out.pumpkins = out.pumpkins.filter(p => !L.col.resolve({ x: p.x, z: p.z }, 0.3 * p.s));   // nicht im Zaun, im Findling oder im Baumstamm
   }
   return out;
 }

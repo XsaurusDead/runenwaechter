@@ -642,6 +642,14 @@ export function makeLayout1(seed = 1337) {
     const solid = (q) => q.tag !== 'RW_Stump';
     L.grass = L.grass.filter(o => !F.at(o.x, o.z, 0.08)); L.flowers = L.flowers.filter(o => !F.at(o.x, o.z, 0.1)); L.wheat = L.wheat.filter(o => !F.at(o.x, o.z, 0.15));
     L.small = L.small.filter(o => !F.at(o.x, o.z, 0.12, solid)); L.bushes = L.bushes.filter(o => !F.at(o.x, o.z, 0.55 * o.s)); }
+  // ---- Ware auf den Marktständen: jeder Stand führt etwas anderes, der Karren Gemüse. Ganz am Ende und ohne r() und q(), damit keine Karte anders ausfällt
+  { const TISCH = 0.84, WARE = [
+      [['Chalice', -0.66, 0.1], ['Chalice', -0.5, -0.12, 1], ['Mug', -0.28, 0.14, 0.6], ['Mug', -0.1, -0.06, 2.4], ['Bottle_1', 0.1, -0.2], ['Bottle_1', 0.25, -0.15, 1], ['SmallBottles_1', 0.24, 0.16, 0.2, 1.2], ['CoinPile', 0.52, 0.16, 0.5], ['CandleStick', 0.68, -0.12, 0.4]],
+      [['BookStack_2', -0.6, 0, 0.3], ['BookStack_2', -0.26, -0.12, 1.3, 0.9], ['Scroll_2', -0.24, 0.17, 0.2], ['Scroll_2', 0.06, 0.12, -0.3], ['Scroll_2', 0.08, -0.08, 0.15], ['SmallBottles_1', 0.36, -0.16, 0, 1.3], ['Mug', 0.4, 0.15, 1], ['CandleStick', 0.68, 0, 0.8]],
+      [['Kuerbis_1', -0.55, 0, 0.4, 0.62], ['Kuerbis_3', -0.08, -0.04, 1.7, 0.55], ['Kuerbis_2', 0.32, 0.06, 2.9, 0.5], ['Mug', 0.6, 0.18, 0.4], ['Bottle_1', 0.68, -0.14]]];
+    const auf = (b, n, x, y, z, dr = 0, sc = 1) => { const c = Math.cos(b.rot), w = Math.sin(b.rot), k = b.s; S(n, b.x + (x * c + z * w) * k, b.z + (z * c - x * w) * k, b.rot + dr, sc * k, y * k, 0, b); };
+    let nr = seed >>> 0; for (const o of [...L.statics]) if (o.n === 'StallEmpty' && !L.statics.some(q => q.on === o)) for (const [n, x, z, dr, sc] of WARE[nr++ % 3]) auf(o, n, x, TISCH, z, dr, sc);
+      else if (o.n === 'StallCartEmpty' && !L.statics.some(q => q.on === o)) for (const [n, x, y, z, dr, sc] of [['FarmCrateCarrot', -0.42, 0.83, 0.1, 0.05, 0.85], ['FarmCrateApple', 0.36, 0.83, 0.1, -0.04, 0.85], ['Bottle_1', -0.6, 1.14, -0.26], ['Bottle_1', -0.42, 1.14, -0.24, 1], ['Mug', 0.1, 1.14, -0.25, 2], ['Mug', 0.34, 1.14, -0.24, 0.5], ['SmallBottles_1', 0.62, 1.14, -0.24, 0, 1.2]]) auf(o, n, x, y, z, dr, sc); }
   // ---- Trampelpfade (nur gemalt): von jeder Haus- und Turmtür zum nächsten Weg, um Hindernisse herum; der Hauptweg läuft bis auf den Torvorplatz durch
   { const eng = (x, z) => L.col.resolve({ x, z }, 0.4) || L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 0.8 || imHaus(L, x, z, 0.3) || x > L.field.x0 - 0.5 && x < L.field.x1 + 0.5 && z > L.field.z0 - 0.5 && z < L.field.z1 + 0.5;
     const punkt = (A, M, B, t) => [0, 1].map(i => (1 - t) ** 2 * A[i] + 2 * t * (1 - t) * M[i] + t * t * B[i]), ziele = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2)); return Array.from({ length: n + 1 }, (_, i) => [ax + (bx - ax) * i / n, az + (bz - az) * i / n]); });

@@ -15,7 +15,7 @@ import { baueStuben, draussen } from './stubenwerk.js';
 import { gridHeights } from './placing.js';
 import { Spuren, neigung } from './spuren.js';
 import { GLOW } from './fx.js';
-import { verwischen, fransen, wegenden } from './bodenbild.js';
+import { acker, verwischen, fransen, wegenden } from './bodenbild.js';
 import { makeRng } from './rng.js';
 
 const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
@@ -138,8 +138,7 @@ export function buildWorld1(source, scene, Q = 1) {
   dirt(L.hamlet.x, L.hamlet.z, 9); dirt(L.camp.x, L.camp.z, L.camp.r + 4, 'rgba(110,92,70,0.8)'); dirt(gf[0], gf[1], 12, 'rgba(120,118,110,0.6)'); dirt(L.grove.x, L.grove.z, 8, 'rgba(140,150,110,0.5)'); dirt(L.start.x, L.start.z, 5);
   dirt(L.pond.x, L.pond.z, L.pond.r + 3, 'rgba(96,110,70,0.8)'); dirt(L.farm.x, L.farm.z, 6); dirt(L.shrine.x, L.shrine.z, 8, 'rgba(150,150,130,0.6)');
   for (const T of L.towers) dirt(T.x, T.z, 7, 'rgba(130,120,100,0.6)'); for (const R of L.ruins) dirt(R.x, R.z, 8, 'rgba(120,120,104,0.6)'); dirt(L.tower.x, L.tower.z, 6, 'rgba(120,118,110,0.5)');
-  g.fillStyle = 'rgba(190,170,80,0.5)'; g.fillRect(px(L.field.x0), px(L.field.z0), (L.field.x1 - L.field.x0) * pm, (L.field.z1 - L.field.z0) * pm);
-  g.strokeStyle = 'rgba(120,96,50,0.35)'; g.lineWidth = 2; for (let z = L.field.z0 + 0.8; z < L.field.z1; z += 1.7) { g.beginPath(); g.moveTo(px(L.field.x0), px(z)); g.lineTo(px(L.field.x1), px(z)); g.stroke(); }
+  acker(g, L.field, { px, pm, w: makeRng(L.seed ^ 0x51c3), boden: PAL.blot });
   // Wege
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
   // Wegenden laufen in einem Trampelfleck aus statt in einer runden Kappe
@@ -174,6 +173,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (const p of L.paths) { S.wagen(p); S.wanderer(p, 0.45); S.wanderer(p, 0.3, 'hirsch'); }
     for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.on || o.y != null || Math.abs(o.dy || 0) > 0.3 || imHaus(L, o.x, o.z, 0.1)) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), mx = (B.min.x + B.max.x) / 2 * k, mz = (B.min.z + B.max.z) / 2 * k, hx = (B.max.x - B.min.x) / 2 * k * 0.86, hz = (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < 3.6) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, Math.min(1, 0.3 + 0.7 * B.max.y * k), 0.25 + 0.1 * Math.min(3, hx + hz)); }
     for (const l of L.lanterns) S.schatten(l.x, l.z, l.rot, 0.2, 0.2, 0.9, 0.3);
+    for (const p of cozyPrep.pumpkins || []) S.schatten(p.x, p.z, p.rot, 0.24 * p.s, 0.24 * p.s, 0.8, 0.22);
     S.build(group); }
   const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
   { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
