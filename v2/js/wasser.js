@@ -167,7 +167,7 @@ export function wasserVorbereiten(r) {
 
 const lin = (a) => new THREE.Vector3(...a.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)), leer = () => new THREE.Vector4(0, 0, 0, 0);
 const farbe = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
-const V0 = new THREE.Vector3();
+const V0 = new THREE.Vector3(), V1 = new THREE.Vector3();
 
 // flaechen: [{ x, z, r, y, tiefe? (x, z) => m, frei? }] – y = Wasserspiegel. Ohne tiefe wird das Gelände H gefragt; das Wasser reicht genau bis ans Ufer
 //   (gesucht vom Rand r nach außen, höchstens frei Meter weiter; ist dort kein Ufer, blendet der Rand aus).
@@ -344,6 +344,25 @@ export class Fische {
       });
       g.schwung.needsUpdate = true; for (const m of g.netze) m.instanceMatrix.needsUpdate = true;
     }
+  }
+}
+
+// Ein Fisch schnellt aus offenem Wasser: ein Bogen, Ringe und Tropfen beim Auf- und Eintauchen. stellen() nennt die offenen Stellen [{ x, z, r }]
+export class Springfisch {
+  constructor(parent, see, name, y, stellen, s = 1) {
+    this.g = new THREE.Group(); for (const p of ruhig(lib['WA_' + name])) this.g.add(new THREE.Mesh(p.geo, p.mat)); const B = lib['WA_' + name].box; this.L = (B.max.z - B.min.z) * s;
+    this.g.scale.setScalar(s); this.g.rotation.order = 'YXZ'; this.g.visible = false; parent.add(this.g); Object.assign(this, { see, y, stellen, t: -1, warte: 2 });
+  }
+  platsch(x, z, k, fx) { this.see.ring(x, z, k); if (fx) fx.emit(V0.set(x, this.y + 0.05, z), 7, 0xcfeeff, { speed: 1.1, dir: V1.set(0, 1, 0), spread: 0.6, life: 0.45, gravity: 5 }); }
+  aus() { this.t = -1; this.g.visible = false; }
+  update(dt, t, cam, fx) {
+    if (this.t < 0) {
+      if ((this.warte -= dt) > 0) return; this.warte = 2.5 + Math.random() * 5; const l = this.stellen().filter(q => Math.hypot(q.x - cam.x, q.z - cam.z) < 22); if (!l.length) return;
+      const q = l[Math.floor(Math.random() * l.length)], w = Math.random() * 6.283, a = Math.random() * 6.283, v = q.r * 0.25 * Math.random(); this.w = w; this.weit = q.r * (0.55 + Math.random() * 0.4); this.hoch = 0.45 + Math.random() * 0.4; this.dauer = 0.62 + this.hoch * 0.4;
+      this.x = q.x + Math.cos(a) * v - Math.sin(w) * this.weit / 2; this.z = q.z + Math.sin(a) * v - Math.cos(w) * this.weit / 2; this.t = 0; this.g.visible = true; this.platsch(this.x, this.z, 0.3, fx);
+    }
+    this.t += dt / this.dauer; const u = this.t; if (u >= 1) { this.platsch(this.x + Math.sin(this.w) * this.weit, this.z + Math.cos(this.w) * this.weit, 0.42, fx); this.aus(); return; }
+    this.g.position.set(this.x + Math.sin(this.w) * this.weit * u, this.y - this.L * 0.35 + 4 * this.hoch * u * (1 - u), this.z + Math.cos(this.w) * this.weit * u); this.g.rotation.set(-Math.atan2(4 * this.hoch * (1 - 2 * u), this.weit), this.w + Math.sin(u * 26) * 0.16, 0);
   }
 }
 

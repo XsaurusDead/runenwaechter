@@ -370,6 +370,7 @@ unverändert). `v2/js/lader.js` ist der gemeinsame Lader mit dem passenden Decod
 Neues Wasser samt 20 Modellen rund ums Ufer (Vorsatz `WA_`), vom Projektinhaber bereitgestellt.
 
 - `v2/assets/wasser.glb` und `wasser_mobil.glb` (Quest), dazu `wasser_fern.bin` und `wasser_mobil_fern.bin`: Seerosen, Lotus, Kois, Fischschwarm, Enten, Libellen, Ufersteine, Rohrkolben, Treibholz, Steg mit Laterne, Ruderboot.
+  Eisfische springen in Ebene 2 aus aufgebrochenem Eis (`Springfisch` in `wasser.js`), blinde Höhlenfische ziehen durch die Oase in Ebene 4.
 - `v2/assets/wasser/wellen.jpg` (32 Bilder Wellenneigung und Lichtnetz), `grund.jpg` (Kiesgrund), `eis.jpg` (Risse, Blasen, Reif).
 - Fehlt eine Datei, zeichnet die Welt ihr früheres Wasser bzw. Eis.
 

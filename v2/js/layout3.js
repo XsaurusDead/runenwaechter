@@ -380,7 +380,7 @@ export function makeLayout3(seed = 49) {
       const [dx, dz] = open[0], d = c.h * GS - 1.3, x = nd.x + dx * d, z = nd.z + dz * d;
       for (const o of [-0.75, 0.85]) clearAround(x + (dx ? 0 : o), z + (dx ? o : 0), 1.25);
       props.push({ n: 'Dampfwinde', x, y: 0, z, rot: dx ? Math.PI / 2 : 0, s: 1 }); for (const o of [-0.7, 0.8]) circle(x + (dx ? 0 : o), z + (dx ? o : 0), 0.85, 'ding');
-      lamps.push({ x: x - dx * 0.9, y: 1.6, z: z - dz * 0.9, c: [0.75, 0.83, 1.0], k: 0.8, crystal: true });
+      lamps.push({ x: x - dx * 0.9, y: 1.6, z: z - dz * 0.9, c: [0.75, 0.83, 1.0], k: 0.8, crystal: true, leuchte: true });   // leuchte: hier hängt eine Lampe, die Welt wählt sie nach der Farbe
     }
     if (c.kind === 'floez') {   // Felsbohrer: steht quer zum Eingang und frisst sich in den Stoß
       const nb = nodes[[...adj[c.n]][0] ?? c.n], ex = Math.sign(nd.x - nb.x), ez = Math.sign(nd.z - nb.z), sx = -ez || (ex ? 0 : 1), sz = ex, k = 0.85;
@@ -543,7 +543,7 @@ export function makeLayout3(seed = 49) {
       if (f.kind === 'bruch') { box(taken, f, -h + 0.22, 0.04, 0.2, 0.18, 'stempel'); box(taken, f, h * 0.15, 0.36, h * 0.3, 0.24, 'stempel'); box(taken, f, h - 0.35, 0.45, 0.27, 1.12, 'stempel'); box(stoss, f, 0, 0, h + 0.1, 0.2, 'stempel'); box(high, f, -h * 0.4, 0.1, h * 0.6, 0.25, 'stempel'); }
       else { for (const sd of [-1, 1]) box(taken, f, sd * (h - 0.24), 0, 0.23, 0.17, 'stempel'); box(stoss, f, 0, 0, h + 0.1, 0.17, 'stempel'); box(high, f, 0, 0, h, 0.2, 'kappe'); } }
     for (const p of planks) box(high, p, 0, 0, p.w / 2 - 0.3, 1.28, 'verzug');
-    for (const l of lamps) if (!l.hidden && !l.crystal) high.add(high.rect(l.x, l.z, 0.18, 0.18), 'lampe');
+    for (const l of lamps) if (!l.hidden && (!l.crystal || l.leuchte)) high.add(high.rect(l.x, l.z, 0.18, 0.18), 'lampe');
     for (const q of rails) box(taken, q, 0, 0, 0.56, 1.2 * q.l, 'gleis');
     for (const s of signs) taken.add(taken.rect(s.x, s.z, 0.3, 0.3), 'schild');
     for (const c of chests) taken.add(taken.rect(c.x, c.z, 0.65, 0.65), 'truhe'); for (const [x, z] of nestRect) taken.add(taken.rect(x, z, 0.8, 0.8), 'nest');

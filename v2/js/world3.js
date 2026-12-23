@@ -516,18 +516,20 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   if (HD) anDenFels(L, schale, moebel);
   for (const [n, m] of moebel) setze(n, m);
-  // Lampen: Modell am Haken, Leuchtpunkt als Sprite
+  // Lampen: Modell am Haken, Leuchtpunkt als Sprite. Das Glas richtet sich nach dem wirklichen Schein, denn die Stimmungen färben die Lampen um
+  const glas = (c) => c[2] > Math.max(c[0], c[1] * 0.75) && hatEH('Grubenlampe_Kristall') ? 'Grubenlampe_Kristall' : c[1] > c[0] ? 'Grubenlampe_Gruen' : 'Grubenlampe';
   const glowPos = [], glowCol = [];
   for (const l of L.lamps) {
     if (l.hidden) continue;
-    if (!l.crystal) suspend(l.x,l.y+.34,l.z);
-    if (!l.crystal) model(l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, l.y + 0.34, l.z, r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : { emis: new THREE.Color(l.c[0] * 0.85, l.c[1] * 0.85, l.c[2] * 0.85) });
-    if (EH.an && l.crystal) {   // der Schein sitzt im Kristall selbst; Licht ohne Kristall (an der Dampfwinde) bekommt keinen
+    const haengt = !l.crystal || HD && l.leuchte, ly = l.leuchte ? 2.35 : l.y;
+    if (haengt) suspend(l.x,ly+.34,l.z);
+    if (haengt) model(HD ? glas(l.c) : l.green ? 'Grubenlampe_Gruen' : 'Grubenlampe', l.x, ly + 0.34, l.z, l.leuchte ? l.x * 7 : r() * 6.28, 1, 1.5, l.warn ? { emis: new THREE.Color(1.0, 0.5, 0.16) } : { emis: new THREE.Color(l.c[0] * 0.85, l.c[1] * 0.85, l.c[2] * 0.85) });
+    if (EH.an && l.crystal && !l.leuchte) {   // der Schein sitzt im Kristall selbst; Licht ohne Kristall (an der Dampfwinde) bekommt keinen
       let n = null, d = 1.7; for (const p of L.props) if (/Kristall|Amethyst/.test(p.n)) { const e = Math.hypot(p.x - l.x, p.z - l.z); if (e < d) { d = e; n = p; } }
       if (!n && l.c[2] > l.c[0]) continue;
       if (n) { const f = n.n === 'Amethyst' ? [0.42, 0.16, 0.62] : [0.05, 0.40, 0.34]; glowPos.push(n.x, n.y + 0.55 * (n.s || 1), n.z); glowCol.push(...f); continue; }
     }
-    glowPos.push(l.x, l.y + (l.crystal ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; const m = Math.max(...l.c) || 1, hd = (c) => EH.an ? (c / m) ** 1.7 * m * 0.62 : c;   // Schein farbig statt weiß
+    glowPos.push(l.x, ly + (l.crystal && !l.leuchte ? 0.1 : 0), l.z); const k = l.crystal ? 0.55 : 0.9; const m = Math.max(...l.c) || 1, hd = (c) => EH.an ? (c / m) ** 1.7 * m * 0.62 : c;   // Schein farbig statt weiß
     glowCol.push(hd(l.c[0]) * k, hd(l.c[1]) * k, hd(l.c[2]) * k);
   }
   cable.dispose();
@@ -672,6 +674,10 @@ export function buildWorld3(L, scene, Q = 1) {
   // Nebelgrube: Irrlichter, die langsam durch die Strecken schweben
   let wispPts = null;
   if (L.variant === 'nebel' && L.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(L.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 0.9, color: 0x7affd8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
+  const irr = wispPts && hatEH('Irrlicht') ? allKits.EH_Irrlicht.parts.map(p => { const m = new THREE.InstancedMesh(p.geo, p.still || p.mat, L.wisps.length); m.frustumCulled = false; m.visible = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(m); return m; }) : null;
+  // Holzsplitter: brechen Bohlen ein oder zerschellt eine Lore, fliegen ein paar Späne und bleiben kurz liegen
+  const tmpM = new THREE.Matrix4(), spaene = hatEH('Holzsplitter_1') ? Array.from({ length: 12 }, (_, i) => { const m = instantiate('EH_Holzsplitter_' + (i % 3 + 1)); m.visible = false; group.add(m); return { m, v: V(), w: V(), t: 0 }; }) : [];
+  const splittern = (x, z, bx, bz, y = 0.15) => { for (const q of spaene) { q.t = 5 + Math.random() * 2; q.liegt = false; q.m.visible = true; q.m.scale.setScalar(0.8 + Math.random() * 0.7); q.m.position.set(x + (Math.random() - 0.5) * bx, y, z + (Math.random() - 0.5) * bz); q.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.v.set((Math.random() - 0.5) * 3.4, 2 + Math.random() * 2.4, (Math.random() - 0.5) * 3.4); q.w.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7); } };
   // Nebelgrube: weiche Schwaden ziehen dicht über der Sohle (ein Punktnetz rund um den Spieler, im Shader bewegt)
   let mist = null;
   if (L.variant === 'nebel') {
@@ -766,13 +772,13 @@ export function buildWorld3(L, scene, Q = 1) {
   function onObj(ev) {
     if (ev.k === 'tropf') { dropObj(ev); return; }
     if (ev.k === 'portal') portalTarget = 1;
-    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; c.eh = bruchwolke(c.p.cx, c.p.cz, Math.min(c.p.x1 - c.p.x0, c.p.z1 - c.p.z0) / 2 + 0.3); mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
+    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; c.eh = bruchwolke(c.p.cx, c.p.cz, Math.min(c.p.x1 - c.p.x0, c.p.z1 - c.p.z0) / 2 + 0.3); splittern(c.p.cx, c.p.cz, c.p.x1 - c.p.x0, c.p.z1 - c.p.z0); mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
     else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
     else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
   }
   function reset() {
     resetDrops();
-    portalOpen = portalTarget = 0; for (const q of rocks) group.remove(q.m); rocks.length = 0;
+    portalOpen = portalTarget = 0; for (const q of spaene) q.m.visible = false; for (const q of rocks) group.remove(q.m); rocks.length = 0;
     L.resetHazards();
     for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
     for (const f of plateFx.values()) { f.st = 0; f.rune.visible = true; f.rune.scale.setScalar(1); f.rubble.visible = false; }
@@ -809,7 +815,10 @@ export function buildWorld3(L, scene, Q = 1) {
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
       if (flowMat) flowMat.uniforms.t.value = t; if (crackMat) crackMat.opacity = 0.8 + Math.sin(t * 1.7) * 0.15;
-      if (wispPts) { const P = wispPts.geometry.attributes.position; L.wisps.forEach((w, i) => { const s = Math.sin(t * 0.22 + w.ph) * w.len / 2; P.setXYZ(i, w.x + (w.horiz ? s : Math.sin(t * 0.7 + w.ph) * 0.5), 1.1 + Math.sin(t * 0.9 + w.ph * 2) * 0.35, w.z + (w.horiz ? Math.sin(t * 0.7 + w.ph) * 0.5 : s)); }); P.needsUpdate = true; wispPts.material.size = 0.8 + Math.sin(t * 3) * 0.12; }
+      if (wispPts) { const P = wispPts.geometry.attributes.position; L.wisps.forEach((w, i) => { const s = Math.sin(t * 0.22 + w.ph) * w.len / 2; P.setXYZ(i, w.x + (w.horiz ? s : Math.sin(t * 0.7 + w.ph) * 0.5), 1.1 + Math.sin(t * 0.9 + w.ph * 2) * 0.35, w.z + (w.horiz ? Math.sin(t * 0.7 + w.ph) * 0.5 : s)); }); P.needsUpdate = true; wispPts.material.size = 0.8 + Math.sin(t * 3) * 0.12;
+        if (irr) { let n = 0; L.wisps.forEach((w, i) => { const x = P.getX(i), z = P.getZ(i); if (Math.hypot(x - camPos.x, z - camPos.z) > 26) return; const a = Math.cos(t * 0.22 + w.ph) * 0.11 * w.len, b = Math.cos(t * 0.7 + w.ph) * 0.35, vx = w.horiz ? a : b, vz = w.horiz ? b : a; tmpM.makeRotationY(Math.atan2(-vx, -vz)).scale(tmp.setScalar(0.62 + 0.06 * Math.sin(t * 2.6 + w.ph))).setPosition(x, P.getY(i), z); for (const m of irr) m.setMatrixAt(n, tmpM); n++; }); for (const m of irr) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } } }
+      for (const q of spaene) { if (!q.m.visible) continue; q.t -= dt; const o = q.m.position; if (q.t < 0) { q.m.visible = false; continue; } if (q.t < 0.5) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 5)); if (q.liegt) { if (L.groundAt(o.x, o.z) < o.y - 0.3) q.liegt = false; else continue; }
+        q.v.y -= 9.8 * dt; o.addScaledVector(q.v, dt); q.m.rotation.x += q.w.x * dt; q.m.rotation.y += q.w.y * dt; q.m.rotation.z += q.w.z * dt; const b = L.groundAt(o.x, o.z) + 0.05; if (o.y < b && q.v.y < 0) { o.y = b; if (q.v.y < -2) { q.v.multiplyScalar(0.35); q.v.y *= -1; q.w.multiplyScalar(0.4); } else { q.liegt = true; q.m.rotation.set(0, q.m.rotation.y, 0); } } }
       if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
       { const nowS = (Date.now() + (L.uhr || 0)) / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * q.amp; p.swing.rotation.z = th;
           if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
@@ -862,7 +871,7 @@ export function buildWorld3(L, scene, Q = 1) {
           f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, .15, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
           if (f.t > 1.2) { cartWreck(f); f.burst = true; mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); }
         }
-        if (f.burst && fx) { f.burst = false; bruchwolke(f.stop.x, f.stop.z, 1.5, true); fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
+        if (f.burst && fx) { f.burst = false; bruchwolke(f.stop.x, f.stop.z, 1.5, true); splittern(f.stop.x, f.stop.z, 0.8, 0.8, 0.7); fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
       }
       cartLight.intensity += (cl - cartLight.intensity) * Math.min(1, dt * 12);
       if (!fx) return;

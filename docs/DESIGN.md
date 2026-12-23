@@ -740,7 +740,9 @@ bleibt; die Sachen an der Jägerhütte stehen jetzt mit genug Abstand zur Wand.
 **Ebene 2:** Alle Grubenlampen brennen mit **warmem Öllicht** (grün nur an alten Strecken), die Lichtinseln sind größer, der
 Fels ist wärmer getönt, Nebel und Grundlicht sind dunkles Braun statt kaltes Blau, Staub in der Luft leuchtet warm. In den
 **Verfallenen Stollen** fällt Tageslicht durch Risse in der Firste (weiche Lichtkegel mit Staub, warmer Fleck darunter); in der
-**Nebelgrube** leuchten warme Lampen mit großem Lichthof durch den Dunst.
+**Nebelgrube** leuchten warme Lampen mit großem Lichthof durch den Dunst. Welche Lampe hängt, richtet sich nach
+ihrem wirklichen Schein (`glas()` in `world3.js`): grünes Glas nur, wo es grün leuchtet, eine Kristalllampe bei kühlem Licht wie über
+der Dampfwinde. In der Nebelgrube fliegen die Irrlichter als kleine Flammen, und wo Bohlen brechen, spritzen Holzsplitter.
 
 ## 10z. Drei Spielstände, Spielername, nur noch Version 2
 
