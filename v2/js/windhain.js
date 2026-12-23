@@ -68,6 +68,7 @@ export function meadowView(L) {
     }
     return replace(o);
   });
+  view.nests = L.nests?.map(n => ({ ...n, tree: replace(n.tree) }));   // das Seil hängt am Ast des gezeichneten Baums
   view.houses = L.houses.map(h => ({ ...h, pieces: [
     { n:'RW_House' + h.type, x:0, y:0, z:0, r:0 }
   ] }));

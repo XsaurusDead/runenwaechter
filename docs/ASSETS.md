@@ -240,8 +240,9 @@ die Bausteine aus `stage1.glb` und `windhain.glb` und die Kreaturen aus `v2/asse
 | `morgenhain/MH_Boden.jpg`, `morgenhain/MH_Boden_Relief.jpg` | Bodenstruktur der Wiese, das Relief nur am PC |
 
 Eingesetzt wird das Paket von `v2/js/morgenhain.js` und `v2/js/hd.js`, nur während Ebene 1 läuft (siehe `docs/DESIGN.md`, „Technik:
-High-Poly-Pakete je Ebene“). Die alten Dateien bleiben nötig: Fehlt das Kit, eine Fernstufe oder eine einzelne Kreatur, spielt die Ebene
-mit den bisherigen Modellen weiter, und Schloss, Frost- und Minenebene benutzen Teile von `stage1.glb` selbst.
+High-Poly-Pakete je Ebene“). Fehlt das Kit, eine Fernstufe oder eine einzelne Kreatur, spielt die Ebene mit den bisherigen Modellen
+weiter. Die alten Bausätze `stage1.glb` und `windhain.glb` (zusammen 7,7 MB) bleiben dafür im Projekt, werden aber nur noch geladen,
+wenn das hochaufgelöste Kit einer Ebene ausfällt (`loadLevel` in `main.js`, `load` in `level1.js`).
 
 Nach jeder Änderung an einem Kit die Fernstufen neu rechnen (`MESHOPT` wie bei `glb_pack.mjs`); passen Ecken- und Dreieckszahl nicht mehr,
 übergeht das Spiel den Eintrag. Die ersten beiden Stufen der leichten Fassung kamen mit dem Paket und sind eine Spur gröber als die Vorgaben von
@@ -359,8 +360,9 @@ unverändert). `v2/js/lader.js` ist der gemeinsame Lader mit dem passenden Decod
   Sonnenfeuer), `--ordnung` erhält die Reihenfolge der Ecken (nötig, wo der Code Teile nach ihr einfärbt, etwa Buchrücken).
   Ungepackte Dateien lädt das Spiel genauso.
 - `stage1.glb` ist in zwei Dateien geteilt (`tools/assets/glb_teilen.mjs`): `stage1_schloss.glb` mit den 20 Bausteinen, die das
-  Schloss braucht (auch die Wände holen dort ihr Material: `MI_Brick`, `MI_UnevenBrick`, `MI_Plaster`), lädt vor dem Hauptmenü,
-  der Rest danach im Hintergrund. Nutzt das Schloss einen weiteren Baustein des Grasland-Kits, gehört er in `stage1_schloss.glb`.
+  Schloss braucht (auch die Wände holen dort ihr Material: `MI_Brick`, `MI_UnevenBrick`, `MI_Plaster`), lädt vor dem Hauptmenü.
+  Der Rest wird nur noch gebraucht, wenn ein hochaufgelöstes Kit fehlt. Nutzt das Spiel sonst irgendwo einen weiteren Baustein des
+  Grasland-Kits, gehört er in `stage1_schloss.glb`; ohne ihn meldet die Konsole „Baustein fehlt“.
 - Blender kann die gepackten Dateien nicht öffnen. Die ungepackten Fassungen liegen in der Git-Geschichte (Stand `97ce436`).
 
 ## Wasser (Ebene 1 bis 4)

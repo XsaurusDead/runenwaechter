@@ -20,7 +20,7 @@ import { ladeMondschloss } from './mondschloss.js';
 import { ladeZauberbilder } from './zauberbilder.js';
 import { ladeSternenwerk, werkTakt, werkDa } from './sternenwerk.js';
 import { Schiene, Ansage, Zeiger } from './anzeigen.js';
-import { setzeHD } from './hd.js';
+import { setzeHD, kitHD } from './hd.js';
 import { makeStations } from './hubui.js';
 import { makeCharm } from './wizard.js';
 import { GLOW, makeTextSprite } from './fx.js';
@@ -97,9 +97,10 @@ function buildLevel(id, seed) {
   const w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); werteWeg(); w.seed = seed; w.world.group.visible = false; WORLDS[id] = w; return w;
 }
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
-let rest = null;   // Bausteine, die das Schloss nicht braucht (Grasland-Kit): laden mit der ersten Ebene im Hintergrund
+// Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst
+let rest = null; const KIT = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeBosswerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() }), loadRest()]).catch(e => { levelLoads[id] = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeBosswerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;

@@ -77,7 +77,7 @@ export function tauscheReifkrone() {
   const ok = tauscheHD('RK', (kurz) => OHNE.test(kurz) ? null : kurz === 'Holzstapel' ? ['RF_Holzstapel', 'NZ_Holzstapel'] : (NZ.includes(kurz) ? 'NZ_' : 'RF_') + kurz); if (!ok) return;
   for (const n of Object.keys(lib)) if (n.startsWith('RK_')) for (const p of lib[n].parts) for (const m of [p.mat, p.still]) if (m && /_Eis$/.test(m.name)) eisstoff(m);
   // Beute: eigene Winterfassungen, sofern sie im Kit liegen
-  for (const [n, neu] of [['Zauberrolle'], ['Muenze'], ['KeyGold'], ['Trank', 'Beutetrank'], ['Trank_Korken', 'Beutetrank_Korken']]) { const e = lib['RK_' + (neu || n)]; if (e && lib[n]) ersetze(n, e); }
+  for (const [n, neu] of [['Zauberrolle'], ['Muenze'], ['KeyGold'], ['Trank', 'Beutetrank'], ['Trank_Korken', 'Beutetrank_Korken']]) { const e = lib['RK_' + (neu || n)]; if (e) ersetze(n, e); }
   for (const p of lib.RK_Beutetrank?.parts || []) if (/Inhalt/.test(p.mat.name) && !p.bereit) { p.bereit = true; inhalt(p); }
 }
 fuerEbene(2, tauscheReifkrone);

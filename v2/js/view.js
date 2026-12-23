@@ -336,7 +336,7 @@ export class View {
   }
 
   // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
-  samples() { return [...PICK_KEYS.map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
+  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
 
   createPick(kind, q, spell) {
     const mesh = new THREE.Group();

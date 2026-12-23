@@ -406,7 +406,7 @@ export function makeLayout4(seed = 9101) {
   L.small = [];
   scatter(70, -0.4, 0, WALK4 - 2, (x, z) => !!put(0.1, 'SG_Wuestenbusch', x, z, rot(), 0.7 + r() * 0.6, -0.02, 0, 'ding', { deko: 1 }));
   scatter(22, -0.2, 0, WALK4 - 2, (x, z) => !!put(0.1, 'SG_Knochen', x, z, rot(), 0.6 + r() * 0.5, -0.02, 0, 'ding', { deko: 1 }));
-  scatter(30, -0.4, 0, WALK4 - 2, (x, z) => { if (F.at(x, z, 0.3)) return false; L.small.push({ n: 'Pebble_Round_2', x, z, rot: r() * 6.283, s: 0.6 + r() * 0.6 }); });
+  scatter(30, -0.4, 0, WALK4 - 2, (x, z) => { if (F.at(x, z, 0.3)) return false; L.small.push({ n: 'SG_Kiesel', x, z, rot: r() * 6.283, s: 0.42 + r() * 0.42 }); });
 
   // ---------------------------------------------------------------- Gegner, Tiere, Truhen am Weg
   for (const q of L.relics) { const p = pyrs.find(y => y.id === q.pyr); q.rot = p.rot; }

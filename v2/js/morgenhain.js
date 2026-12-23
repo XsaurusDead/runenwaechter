@@ -92,8 +92,10 @@ function moosrand(geo) {
   const ziel = new Map(); for (let v = 0; v < n; v++) { if (!rand.has(id[v]) || !moos(v)) continue; let z = ziel.get(id[v]); if (!z) { q.fromArray(P, v * 3); let w = Infinity; for (const T of stein) { const d = T.closestPointToPoint(q, c).distanceToSquared(q); if (d < w) { w = d; b.copy(c); } } w = Math.sqrt(w); z = w < 0.3 ? b.clone().addScaledVector(c.subVectors(b, q), w > 0.002 ? 0.008 / w : 0) : q.clone(); ziel.set(id[v], z); } z.toArray(P, v * 3); }
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.computeBoundingBox(); geo.computeBoundingSphere();
 }
+// Diese Bausteine heißen in der Karte RW_… (Zuordnung in windhain.js), alle anderen wie im alten Bausatz
+const RW = new Set('Amanita Birch Bloom Briar Cherry Crag Dead Fence Fern Fescue Flax FlaxGroup Flint Grass Hedge HouseA HouseB HouseC Lantern Menhir Moss Oak Path Pebble Pine Poppy PoppyGroup Reed Sedge Sign Slate Star StarGroup Stump Well Wheat'.split(' '));
 export function tauscheMorgenhain() {
-  if (!tauscheHD('MH', (kurz) => lib['RW_' + kurz] ? 'RW_' + kurz : kurz)) return;
+  if (!tauscheHD('MH', (kurz) => RW.has(kurz) ? 'RW_' + kurz : kurz)) return;
   const rinden = new Set(); for (const [n, e] of Object.entries(lib)) if (n.startsWith('MH_') && !e.rinde) { e.rinde = true; for (const p of e.parts) if (p.mat.name === 'MH_Rinde') rinden.add(p.geo); } for (const g of rinden) rinde(g);
   for (const n of ['Crag', 'Flint', 'Moss', 'Slate', 'Rock_Medium_2', 'Rock_Medium_4', 'Felsbrocken']) { const e = lib['MH_' + n]; if (!e || e.moos) continue; e.moos = true; for (const p of e.parts) if (p.mat.name === 'MH_Atlas') moosrand(p.geo); }
   for (const p of lib.MH_Trank?.parts || []) if (/Inhalt/.test(p.mat.name) && !p.bereit) { p.bereit = true; inhalt(p); }

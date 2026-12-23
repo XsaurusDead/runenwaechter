@@ -3,9 +3,7 @@ export const VORRAT = {
  leicht: {
   1: [
    'assets/morgenhain_mobil.glb',
-   'assets/stage1.glb',
    'assets/Herzblatt.glb',
-   'assets/windhain.glb',
    'assets/wasser/wellen.jpg',
    'assets/bosswerk_mobil.glb',
    'assets/morgenhain_mobil_fern.bin',
@@ -37,7 +35,6 @@ export const VORRAT = {
   ],
   2: [
    'assets/reifkrone_mobil.glb',
-   'assets/stage1.glb',
    'assets/Herzblatt.glb',
    'assets/wasser/wellen.jpg',
    'assets/bosswerk_mobil.glb',
@@ -73,7 +70,6 @@ export const VORRAT = {
    'assets/reifkrone/Grubenlampe_mobil.glb'
   ],
   3: [
-   'assets/stage1.glb',
    'assets/erzherz_mobil.glb',
    'assets/Herzblatt.glb',
    'assets/wasser/wellen.jpg',
@@ -117,7 +113,6 @@ export const VORRAT = {
   ],
   4: [
    'assets/duenenglanz_mobil.glb',
-   'assets/stage1.glb',
    'assets/Herzblatt.glb',
    'assets/wasser/wellen.jpg',
    'assets/bosswerk_mobil.glb',
@@ -161,7 +156,6 @@ export const VORRAT = {
    'assets/spells/kaeferbiss/kaeferbiss.glb'
   ],
   5: [
-   'assets/stage1.glb',
    'assets/glutthron_mobil.glb',
    'assets/creatures/AzgorothPhoenixQuest.glb',
    'assets/spells/wiedergeburt/wiedergeburt.glb',
@@ -216,12 +210,10 @@ export const VORRAT = {
  voll: {
   1: [
    'assets/morgenhain.glb',
-   'assets/stage1.glb',
    'assets/bosswerk.glb',
    'assets/wasser.glb',
    'assets/morgenhain/ForestGiant.glb',
    'assets/morgenhain_fern.bin',
-   'assets/windhain.glb',
    'assets/wasser/wellen.jpg',
    'assets/morgenhain/ThornBoar.glb',
    'assets/bosswerk_fern.bin',
@@ -247,7 +239,6 @@ export const VORRAT = {
   ],
   2: [
    'assets/reifkrone.glb',
-   'assets/stage1.glb',
    'assets/bosswerk.glb',
    'assets/reifkrone/FrostColossus.glb',
    'assets/reifkrone/FrostGiant.glb',
@@ -285,7 +276,6 @@ export const VORRAT = {
   ],
   3: [
    'assets/erzherz.glb',
-   'assets/stage1.glb',
    'assets/bosswerk.glb',
    'assets/erzherz/SkeletonCoalMiner.glb',
    'assets/wasser/wellen.jpg',
@@ -326,7 +316,6 @@ export const VORRAT = {
   ],
   4: [
    'assets/duenenglanz.glb',
-   'assets/stage1.glb',
    'assets/bosswerk.glb',
    'assets/wasser.glb',
    'assets/duenenglanz/ScarabKing.glb',
@@ -373,7 +362,6 @@ export const VORRAT = {
   ],
   5: [
    'assets/glutthron.glb',
-   'assets/stage1.glb',
    'assets/bosswerk.glb',
    'assets/creatures/AzgorothPhoenix.glb',
    'assets/Herzblatt.glb',
