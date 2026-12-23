@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
 import { kampfAI } from './bosskampf.js';
 import { HRIMGAR } from './bosse.js';
+import { MINI, MINI_LOOKS } from './minibosse.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { creatures, lib, animated, loadAnimated, figurStufen } from './assets.js';
 // Zusatzmodelle des Frost-Pakets „Nordlicht“ (v2/assets/nordlicht/NZ_*.glb)
@@ -64,42 +65,6 @@ function scorpAI(sim, e, T, d, ux, uz, dt, sp) {
       sim.setActive(e, 0.5, (dt2) => { t += dt2 / 0.5; e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(Math.min(1, t) * Math.PI) * 1.4; }, () => { e.jump = 0; if (sim.melee(e, 1.8)) rfx(sim, 'eisstachel', 'impact', e.x + Math.sin(e.rot) * 1.4, e.z + Math.cos(e.rot) * 1.4, { y: r2(e.y + 0.7) }); e.cool = 1.8 + sim.rng(); });
     });
   } else sim.move(e, -uz, ux, sp * 0.5, dt, 0);
-}
-// Eisspieße: Bannkreis am Boden kündigt sie an, dann brechen Dornen hervor (Schaden, bremst)
-function spikes(sim, x, z, r, delay, dmg, src) {
-  sim.io.emit({ t: 'fx', k: 'f3ring', x: r2(x), z: r2(z), r, d: delay });
-  sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, src, { slow: 1.6 }); sim.io.emit({ t: 'fx', k: 'f3spikes', x: r2(x), z: r2(z), r }); });
-}
-// Frostriese (Elite am dritten Siegel). Angriffe (atk = Bewegung): 0 Keule, 1 Stampfen, 2 Eisbrocken-Wurf, 3 Brüllen
-function rieseAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def; sim.face(e, T.head.x, T.head.z, dt, 5);
-  e.stompT = (e.stompT ?? 5) - dt; e.throwT = (e.throwT ?? 3) - dt;
-  // Brüllen: beim ersten Anblick und einmal bei halber Kraft (ruft dann zwei Frostwölfe)
-  const roar = !e.roared || (!e.roared2 && e.hp < e.maxHp * 0.5);
-  if (roar && e.cool <= 0) {
-    const second = !!e.roared; e.roared = true; if (second) e.roared2 = true; e.atk = 3;
-    sim.setWind(e, 0.9, () => {
-      rfx(sim, 'frostgeheul', 'area', e.x, e.z, { y: r2(e.y + 0.1), s: 9 }); sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 4), z: r2(e.z) });
-      if (second) sim.scaleMobs(['frostwolf', 'frostwolf']).forEach((k, i) => { const a = e.rot + (i ? 1.6 : -1.6), w = sim.spawn(k, e.x + Math.sin(a) * 4, e.z + Math.cos(a) * 4, { camp: e.camp, home: e.home }); w.st = 1; w.target = T; w.tgtT = 4; sim.io.emit({ t: 'fx', k: 'boom', x: r2(w.x), y: r2(sim.L.heightAt(w.x, w.z) + 0.5), z: r2(w.z), r: 1.3, el: 'eis' }); });
-      e.cool = 1.2;
-    });
-    return;
-  }
-  if (d < 3.6 && e.cool <= 0) {
-    e.atk = 0;
-    sim.setWind(e, 0.75, () => { const hx = e.x + Math.sin(e.rot) * 2.4, hz = e.z + Math.cos(e.rot) * 2.4; sim.melee(e, 3.8); e.cool = 1.6; rfx(sim, 'riesenstampf', 'impact', hx, hz, { s: 1.3 }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(hx), z: r2(hz), r: 1.5 }); });
-  } else if (e.stompT <= 0 && d < 9) {
-    e.atk = 1; e.stompT = 7 + sim.rng() * 3; const R = 5.5;
-    sim.io.emit({ t: 'fx', k: 'f3ring', x: r2(e.x), z: r2(e.z), r: R, d: 1.0 });
-    sim.setWind(e, 1.0, () => { for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < R) sim.hurtPlayer(p, def.dmg * 0.8, def.name, { slow: 1.6 }); rfx(sim, 'riesenstampf', 'area', e.x, e.z, { s: R }); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3 }); e.cool = 1.2; });
-  } else if (e.throwT <= 0 && d > 7 && d < 24 && !sim.col.blocked(e.x, e.z, T.head.x, T.head.z, 0.3)) {
-    // Eisbrocken im Bogen: fliegt 1,1 s, zerschellt am Ziel
-    e.atk = 2; e.throwT = 6 + sim.rng() * 3;
-    sim.setWind(e, 0.95, () => {
-      const T2 = 1.1, ox = e.x + Math.sin(e.rot) * 0.8, oz = e.z + Math.cos(e.rot) * 0.8, oy = e.y + 4.3, ty = sim.H(T.head.x, T.head.z) + 0.8;
-      sim.shoot('f3brocken', ox, oy, oz, (T.head.x - ox) / T2, (ty - oy) / T2 + 0.5 * 9.8 * T2, (T.head.z - oz) / T2, { dmg: def.dmg, src: def.name, life: 3, slow: 1 }); e.cool = 1.0;
-    });
-  } else if (d > 2.8) sim.move(e, ux, uz, sp, dt, d > 6 ? 1 : 0);
 }
 
 const SEAL_TIME = 20;
@@ -277,7 +242,7 @@ export function register() {
     frostlaterne: { name: 'Frostlaterne', hp: 52, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.4, dmg: 11, ai: lanternAI, aggro: 17, range: 12, windup: 0.75 },
     frostritter: { name: 'Frostritter', hp: 112, speed: 2.9, walk: 1.0, radius: 0.6, hc: 1.25, dmg: 16, ai: 'chaser', aggro: 14, range: 2.0, windup: 0.6 },
     eisskorpion: { name: 'Eisskorpion', hp: 60, speed: 3.3, walk: 1.0, radius: 0.8, hc: 0.65, dmg: 11, ai: scorpAI, aggro: 15, range: 1.6, windup: 0.45 },
-    frostriese: { name: 'Frostriese', hp: 460, speed: 2.7, walk: 1.0, radius: 1.3, hc: 2.4, dmg: 22, ai: rieseAI, aggro: 18 },
+    frostriese: MINI.frostriese,   // Miniboss am dritten Siegel (minibosse.js)
     polarfuchs: { name: 'Polarfuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
     koloss: { name: BOSS, hp: 2300, speed: 3.0, walk: 1.1, radius: 2.2, hc: 3.2, dmg: 23, ai: kampfAI(HRIMGAR), aggro: 26, boss: true, phasen: 2, thema: 'eis' },
   });
@@ -288,6 +253,7 @@ export function register() {
   registerRuneProj('f3brocken', 'eisbrocken', 1.6, 1.2, 0xcfeaff); registerRuneProj('f3kristall', 'kristallsalve', 1, 1, 0xa8e8ff);
   // Aussehen: Raureif-Looks plus eigene Bewegungen und Effekte je Gegner; alle Figuren spielen ihren eigenen Sterbe-Clip
   const looks = {}; for (const [k, l] of Object.entries(FROST_LOOKS)) looks[k] = { ...l, death: 'Death', ausklang: true, ...LOOK_FX[k], ...FEIN[k] };
+  looks.frostriese = { ...looks.frostriese, ...MINI_LOOKS.frostriese };
   registerLooks(looks);
 
   // Ereignis vom Host: ein Raureif-Effekt an fester Stelle

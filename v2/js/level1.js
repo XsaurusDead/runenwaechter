@@ -4,7 +4,9 @@ import { makeLayout1 } from './layout1.js';
 import { buildWorld1 } from './world1.js';
 import { disposeGroup, figurStufen, lib } from './assets.js';
 import { ladeWasser, ladeWasserleben } from './wasser.js';
-import { registerFx } from './view.js';
+import { registerFx, registerLooks } from './view.js';
+import { registerEnemies } from './sim.js';
+import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
 import { gangart } from './gang.js';
 
@@ -110,13 +112,15 @@ export const script1 = {
 
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
 export const meta = { id: 1, ambient: 'wiese' };
-export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); }   // Gegner und Aussehen der Ebene 1 stehen direkt in sim.js und view.js
+export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); registerEnemies({ keiler: MINI.keiler }); registerLooks({ keiler: MINI_LOOKS.keiler }); }   // die übrigen Gegner der Ebene 1 stehen direkt in sim.js und view.js
+let LEICHT = false;
 const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };   // Schlüssel in der Simulation -> Modelldatei
 export async function load({ loadKit, loadCreature, light }) {
+  LEICHT = !!light; let keiler;
   const hd = (k, f) => loadCreature(k, `assets/morgenhain/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Morgenhain-Fassung, sonst die bisherige
-  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), ladeMorgenhain(loadKit, light), ladeWasser(light), ladeWasserleben(loadKit, light), loadFauna(1, light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
-  await figurStufen(`assets/morgenhain/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, ...Object.fromEntries(FAUNA[1].map(id => [id, id])) }, light ? 36 : 30).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
-  gangart('wolf', { weit: 1.8 }); gangart('spider', { weit: 1.5, sprung: 0 }); gangart('snake', { weit: 1.6, sprung: 0.4 }); gangart('rat', { weit: 2 }); gangart('orc', { weit: 1.45, sprung: 0 });
+  await Promise.all([lib.RW_Dead ? null : loadKit('assets/windhain.glb'), ladeMorgenhain(loadKit, light), ladeWasser(light), ladeWasserleben(loadKit, light), loadFauna(1, light), ladeMini(loadCreature, 'keiler', 'morgenhain/ThornBoar', 'wolf', light).then(f => (keiler = f)), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); keiler();
+  await figurStufen(`assets/morgenhain/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, keiler: 'ThornBoar', ...Object.fromEntries(FAUNA[1].map(id => [id, id])) }, light ? 36 : 30).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  gangart('wolf', { weit: 1.8 }); gangart('spider', { weit: 1.5, sprung: 0 }); gangart('snake', { weit: 1.6, sprung: 0.4 }); gangart('rat', { weit: 2 }); gangart('orc', { weit: 1.45, sprung: 0 }); gangart('keiler', { weit: 1.7, sprung: 0.3 });
 }
 export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
@@ -132,6 +136,7 @@ export function build(scene, Q, seed) {
   world.reset = () => { for (const c of layout.col.all) if (c.tag === 'gate') c.off = false; for (const t of layout.traps || []) t.off = false; for (const n of layout.nests || []) n.off = false; for (const a of layout.arrows || []) a.cd = 0; for (const sp of layout.spores || []) sp.cd = 0; reset0?.(); world.setGateOpen(false); };
   // Tor offen: jeder Spieler gibt die Torflügel selbst frei (beim Mitspieler läuft keine Simulation, er bekommt nur das Ereignis)
   const setGate0 = world.setGateOpen; world.setGateOpen = (on) => { if (on && layout.gateDoorCol) layout.gateDoorCol.off = true; setGate0(on); };
+  lagerDeko(layout, world, LEICHT);
   addFauna(1, layout, world);   // Marienkäfer, Bläulinge, Schwalben, Glühwürmchen
   return { layout, world };
 }

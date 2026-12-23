@@ -27,7 +27,11 @@ export const PROJ = {
   stern: { r: 0.1 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
   pfeil: { r: 0.07, enemy: true },   // Pfeilfallen (Ebene 1)
   bwhacke: { r: 0.42, enemy: true }, bwfass: { r: 0.4, g: 9.8, enemy: true },   // Morl: Wurfhacke, Sprengfass (gezeichnet in bosswerk.js)
+  // Minibosse: Erdbrocken, Dorn, Netzballen, Kristallsplitter, Steinfaust, Glutkugel (gezeichnet in bosswerk.js)
+  mberde: { r: 0.3, g: 9.8, enemy: true }, mbdorn: { r: 0.16, enemy: true }, mbnetz: { r: 0.35, g: 6, enemy: true }, mbsplitter: { r: 0.16, enemy: true }, mbfaust: { r: 0.45, enemy: true }, mbkugel: { r: 0.3, enemy: true },
 };
+// Bosse und Minibosse lassen sich nicht betäuben, fesseln oder wegstoßen, nur verlangsamen
+const zaeh = (e) => !!(e.def.boss || e.def.mini);
 export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
 const castStats = (msg) => spellStats(msg.s, msg.r || 0, [0, Math.max(0, Math.min(UPGRADES[1].max, msg.u | 0)), 0]);
@@ -87,7 +91,7 @@ export class Sim {
     const [s, lvl] = l[Math.floor(this.rng() * l.length)];
     return { s, q: rollRarity(this.rng, lvl, this.diff.loot * k) };
   }
-  scaleMobs(list) { const n = Math.max(1, Math.round(list.length * this.diff.spawn)), out = []; for (let i = 0; i < n; i++) out.push(list[i % list.length]); return out; }
+  scaleMobs(list) { const n = Math.max(1, Math.round(list.length * this.diff.spawn)), out = []; for (let i = 0; i < n; i++) { const k = list[i % list.length]; if (!(ENEMIES[k]?.mini && out.includes(k))) out.push(k); } return out; }   // ein Miniboss kommt nie doppelt
   nearestEnemy(x, z, maxD, skip) { let b = null, bd = maxD; for (const e of this.enemies) { if (e.st === 5 || e.def.ai === 'critter' || e === skip || (skip && skip.has?.(e))) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < bd) { bd = d; b = e; } } return b; }
 
   // ------------------------------------------------------------ Gegner
@@ -133,9 +137,9 @@ export class Sim {
     // Bruchteile zählen mit (sonst bliebe +5 % bei kleinen Treffern ohne Wirkung), angezeigt wird gerundet
     amount = Math.max(1, amount); e.hp -= amount; if (e.hp < 0.5 && e.hp > 0) e.hp = 0;
     if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
-    if (o.stun && !e.def.boss) e.stunT = Math.max(e.stunT, o.stun);
-    if (o.stun && e.def.boss) e.slowT = Math.max(e.slowT, o.stun);
-    if (o.root) { if (e.def.boss) e.slowT = Math.max(e.slowT, o.root); else e.rootT = Math.max(e.rootT, o.root); }
+    if (o.stun && !zaeh(e)) e.stunT = Math.max(e.stunT, o.stun);
+    if (o.stun && zaeh(e)) e.slowT = Math.max(e.slowT, o.stun);
+    if (o.root) { if (zaeh(e)) e.slowT = Math.max(e.slowT, o.root); else e.rootT = Math.max(e.rootT, o.root); }
     if (o.mark) e.markT = Math.max(e.markT, o.mark);
     if (o.dot && e.hp > 0) this.addDot(e, { ...o.dot, el: o.el, by, c: color, cid: o.cid });
     this.dmg.push([e.id, Math.round(amount), color]);
@@ -151,6 +155,7 @@ export class Sim {
     if (e.def.ai === 'critter' || e.st === 5) return;
     e.st = 1; e.target = target && !this.hidden(target) ? target : this.nearest(e.x, e.z); e.tgtT = 2;
     if (e.def.boss && this.bossState !== 'fight') { this.bossState = 'fight'; this.io.emit({ t: 'boss', st: 'fight', id: e.id }); this.io.emit({ t: 'ann', l: [e.def.name, { t: 'stellt sich euch in den Weg!', c: '#ff9a7a' }], d: 3.5 }); }
+    if (e.def.mini && !(e.gemeldet > this.time)) { e.gemeldet = this.time + 45; this.io.emit({ t: 'ann', l: [e.def.name, { t: e.def.spruch || 'stellt sich euch in den Weg!', c: '#ffc27a' }], d: 3.2 }); }
     // Rudel alarmieren
     if (cascade) for (const o of this.enemies) if (o !== e && (o.st === 8 || o.st === 9) && o.def.ai !== 'critter' && Math.hypot(o.x - e.x, o.z - e.z) < 15) this.aggro(o, e.target, false);
   }
@@ -174,7 +179,16 @@ export class Sim {
       if (this.fogR > 0) for (const p of this.players()) this.io.sendTo(p.id, { t: 'st', k: 'nebel' });
       this.S.onBossDead?.(this, e, y);
       for (const o2 of this.enemies) if (o2 !== e && o2.st !== 5 && o2.camp === 'boss') this.damage(o2, 9999, null);
-    } else if (e.def.ai !== 'critter') { const q = this.rng(); if (q < 0.07) this.spawnPickup('trank', e.x, y, e.z, {}); else if (q < 0.14) this.spawnPickup('mana', e.x, y, e.z, {}); }   // Gegner lassen Heil- und Manatränke fallen
+    } else if (e.def.mini) this.minibeute(e, by, y);
+    else if (e.def.ai !== 'critter') { const q = this.rng(); if (q < 0.07) this.spawnPickup('trank', e.x, y, e.z, {}); else if (q < 0.14) this.spawnPickup('mana', e.x, y, e.z, {}); }   // Gegner lassen Heil- und Manatränke fallen
+  }
+  // Minibosse lassen reiche Beute da: Münzen in drei Haufen, Zauberrolle, Heil- und Manatrank. Ihre gerufenen Diener vergehen mit ihnen.
+  minibeute(e, by, y) {
+    for (let i = 0; i < 3; i++) this.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round((12 + this.rng() * 6) * this.diff.coins) });
+    const who = by || this.nearest(e.x, e.z)?.id, rolle = this.rollScroll(who, 2); if (rolle) this.spawnPickup('rolle', e.x, y, e.z, { ...rolle }); else this.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(25 * this.diff.coins) });
+    this.spawnPickup('trank', e.x, y, e.z, {}); this.spawnPickup('mana', e.x, y, e.z, {});
+    for (const o of this.enemies) if (o.herr === e.id && o.st !== 5) this.damage(o, 9999, null);
+    this.io.emit({ t: 'ann', l: [{ t: e.def.name.split(',')[0] + ' ist besiegt!', c: '#ffe2a0' }], d: 2.6 });
   }
   curse(e, k, dur, jump, by, sid) { e.curseT = dur; e.curseK = k; e.curseJump = jump; e.curseBy = by; e.curseS = sid || e.curseS; this.io.emit({ t: 'fx', k: 'curse', x: r2(e.x), y: r2(e.y + e.def.hc), z: r2(e.z), s: e.curseS }); }
 
@@ -253,10 +267,10 @@ export class Sim {
       if (p.owner && !p.ghost) {
         for (const e of this.enemies) {
           if (e.st === 5 || p.hit.has(e.id)) continue;
-          const hr = e.def.radius + p.def.r + (e.def.boss ? 0.3 : 0.15), dy = p.y - (e.y + e.def.hc);
+          const hr = e.def.radius + p.def.r + (zaeh(e) ? 0.3 : 0.15), dy = p.y - (e.y + e.def.hc);
           // def.spots [[vor, hoch, Radius]]: weitere Trefferzonen großer Gegner (z. B. der Kopf weit vor dem Rumpf)
           const spot = e.def.spots?.some(([f, h, r]) => Math.hypot(p.x - e.x - Math.sin(e.rot) * f, p.y - e.y - h, p.z - e.z - Math.cos(e.rot) * f) < r + p.def.r);
-          if (spot || (Math.hypot(p.x - e.x, p.z - e.z) < hr && Math.abs(dy) < hr + (e.def.boss ? 1.4 : 0.35))) { this.projHit(p, e); if (p.dead) break; }
+          if (spot || (Math.hypot(p.x - e.x, p.z - e.z) < hr && Math.abs(dy) < hr + (e.def.boss ? 1.4 : e.def.mini ? 0.9 : 0.35))) { this.projHit(p, e); if (p.dead) break; }
         }
         if (p.dead) continue;
         for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(p.x - c.x, p.z - c.z) < 0.62 + p.def.r && Math.abs(p.y - ((c.y ?? this.H(c.x, c.z)) + 0.35)) < 0.8) { this.openChest(c, null, p.owner); this.projHit(p, null); break; }
@@ -572,7 +586,7 @@ export class Sim {
     const T = e.target;
     // Ziel unter dem Nachtschleier verloren: ratlos stehen bleiben statt heimzulaufen
     if (!T && this.alive().some(p => this.hidden(p) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < 60)) { if (e.st !== 1) { e.st = 1; e.onFire = e.onTick = e.onEnd = null; e.wind = 0; e.jump = 0; } e.rot += dt * 1.5; this.physics(e, dt); return; }
-    if (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.boss ? 34 : 62)) { e.st = 9; e.target = null; this.physics(e, dt); return; }
+    if (!T || Math.hypot(e.x - e.home.x, e.z - e.home.z) > (def.leine ?? (def.boss ? 34 : 62)) || def.mini && Math.hypot(T.head.x - e.home.x, T.head.z - e.home.z) > def.leine + 10) { e.st = 9; e.target = null; this.physics(e, dt); return; }
     const dx = T.head.x - e.x, dz = T.head.z - e.z; let d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d;
     e.cool -= dt;
     if (e.st === 2) {
@@ -804,14 +818,14 @@ export class Sim {
       const cx = e.x - ox, cy = e.y + e.def.hc - oy, cz = e.z - oz, d = Math.hypot(cx, cy, cz);
       if (d < S.range + e.def.radius && (d < e.def.radius + 0.6 || (cx * dx + cy * dy + cz * dz) / d > cosMax)) {
         this.damage(e, S.dmg, pid, c, o); total += S.dmg; hit.push(e);
-        if (S.knock && !e.def.boss) { const l = Math.hypot(cx, cz) || 1; e.kx = cx / l * S.knock * 2.2; e.kz = cz / l * S.knock * 2.2; e.stunT = Math.max(e.stunT, 0.5); }
+        if (S.knock && !zaeh(e)) { const l = Math.hypot(cx, cz) || 1; e.kx = cx / l * S.knock * 2.2; e.kz = cz / l * S.knock * 2.2; e.stunT = Math.max(e.stunT, 0.5); }
       }
     }
     for (const p of this.projectiles) { if (p.owner) continue; const cx = p.x - ox, cy = p.y - oy, cz = p.z - oz, d = Math.hypot(cx, cy, cz); if (d < S.range && (cx * dx + cy * dy + cz * dz) / d > cosMax) p.dead = true; }
     if (S.leech && total > 0) this.io.sendTo(pid, { t: 'heal', a: Math.round(Math.min(S.leechMax || 99, total * S.leech)) });
     // Legendäre Sturmfront: zieht die Getroffenen danach zusammen
     if (S.pull && hit.length > 1) this.later(0.7, () => {
-      const live = hit.filter(e => e.st !== 5 && !e.def.boss); if (live.length < 2) return;
+      const live = hit.filter(e => e.st !== 5 && !zaeh(e)); if (live.length < 2) return;
       let mx = 0, mz = 0; for (const e of live) { mx += e.x; mz += e.z; } mx /= live.length; mz /= live.length;
       for (const e of live) { e.kx = (mx - e.x) * 3.4; e.kz = (mz - e.z) * 3.4; e.stunT = Math.max(e.stunT, 0.6); }
       this.io.emit({ t: 'fx', k: 'pull', x: r2(mx), y: r2(this.H(mx, mz) + 1), z: r2(mz) });

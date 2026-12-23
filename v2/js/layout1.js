@@ -596,6 +596,20 @@ export function makeLayout1(seed = 1337) {
     // Sumpflöcher am Teich: zäher Schlamm bremst und zieht ein wenig Leben
     L.bogs = []; if (L.pond) for (let i = 0; i < 40 && L.bogs.length < 3; i++) { const a = qr(0, 6.283), d = L.pond.r + qr(1.8, 3.4), x = L.pond.x + Math.cos(a) * d, z = L.pond.z + Math.sin(a) * d; if (L.pathDist(x, z) < 2 || L.bogs.some(b => dist(b, { x, z }) < 5)) continue; L.bogs.push({ x, z, r: 1.6 + q() * 0.6 }); }
   }
+  // ---- Lager des Dornenkeilers: offene, flache Wiese in Sichtweite eines Wegs, mit Schlammsuhle, aufgewühlter Erde und Wurzelstöcken
+  // (eigener Würfel; Bäume und Felsen am Rand bleiben stehen, an ihnen rennt er sich den Schädel an)
+  { const q = makeRng((seed ^ 0x6b0a42) >>> 0), qr = (a, b) => a + q() * (b - a); L.miniDeko = []; let best = null;
+    for (let i = 0; i < 500; i++) {
+      const p = pol(qr(0, 6.283), qr(26, 90)), w = L.pathDist(p.x, p.z); if (w < 8 || w > 17 || dist(p, L.start) < 42 || dist(p, L.camp) < 38 || sites.some(s => dist(s, p) < 21) || !free(p.x, p.z, 6) || forest(p.x, p.z) > 0.45) continue;
+      const h = L.heightAt(p.x, p.z); let steil = 0, voll = 0; for (let k = 0; k < 16; k++) { const a = k * 0.3927, d = k % 2 ? 8 : 4, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; steil = Math.max(steil, Math.abs(L.heightAt(x, z) - h)); if (!clear(x, z, 0.8)) voll += d < 5 ? 2 : 1; }
+      if (!clear(p.x, p.z, 2.6)) voll += 4; const nah = Math.min(40, ...L.camps.map(c => dist(c, p))), g = steil * 1.6 + voll * 0.8 + Math.max(0, 24 - nah) * 0.25 + Math.abs(w - 11) * 0.12; if (!best || g < best.g) best = { ...p, g };
+    }
+    if (best) { const { x, z } = best, deko = (n, dx, dz, rot, s, o = {}) => L.miniDeko.push({ n, x: x + dx, z: z + dz, rot, s, ...o });
+      deko('N_Suhle', 0, 0, qr(0, 6.283), 1.05, { flach: true });
+      for (let k = 0, a = qr(0, 6.283); k < 4; k++, a += 1.571 + qr(-0.3, 0.3)) { const d = qr(4.2, 6.6); deko('N_Furche', Math.cos(a) * d, Math.sin(a) * d, qr(0, 6.283), qr(0.9, 1.25), { flach: true }); }
+      for (let k = 0, n = 0, a = qr(0, 6.283); k < 14 && n < 3; k++, a += 1.25) { const d = qr(8.2, 10.5), sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d; if (L.pathDist(sx, sz) < 2.6 || !clear(sx, sz, 1.5)) continue; const rot = qr(0, 6.283); deko('N_Stumpf', sx - x, sz - z, rot, qr(0.85, 1.15)); L.col.addSeg(sx + Math.cos(rot) * 0.7, sz - Math.sin(rot) * 0.7, sx - Math.cos(rot) * 0.7, sz + Math.sin(rot) * 0.7, 0.75, 'prop'); n++; }
+      for (const k of ['grass', 'flowers', 'small', 'wheat', 'bushes']) if (L[k]) L[k] = L[k].filter(o => { const d = Math.hypot(o.x - x, o.z - z); return d > (k === 'bushes' ? 4.5 : 2.5) && !L.miniDeko.some(e => e.n !== 'N_Suhle' && Math.hypot(o.x - e.x, o.z - e.z) < (e.n === 'N_Stumpf' ? 1.1 : 0.7)); });
+      camp('keiler', x, z, ['keiler'], { tight: 0, wake: 46 }); L.miniOrt = { x, z }; } }
   // ---- Eingänge frei halten: vor jeder Haustür und jeder Turmtür bleibt eine Gasse (3,2 m breit, 5 m tief) ohne Dinge und ohne Kollision
   { const gates = [...L.houses.map(h => ({ o: h, dx: h.type === 'C' ? 1 : 0, z0: h.l / 2 - 0.3, z1: h.l / 2 + 5 })), ...L.towers.map(T => ({ o: T, dx: 1, z0: 1.7, z1: 6.5 }))];
     const inGate = (x, z, m = 0) => gates.some(g => { const c = Math.cos(g.o.rot), sn = Math.sin(g.o.rot), dx = x - g.o.x, dz = z - g.o.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx - g.dx) < 1.6 + m && lz > g.z0 - m && lz < g.z1 + m; });

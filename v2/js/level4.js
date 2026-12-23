@@ -8,6 +8,7 @@
 // Wüsten-Paket „Sonnengrab“ (sonnengrab.js): zehn Kreaturen mit eigenen Clips und 20 Effekte im RuneFX-Format.
 import { kampfAI } from './bosskampf.js';
 import { kheretPlan } from './bosse.js';
+import { MINI, MINI_LOOKS } from './minibosse.js';
 import { ladeWasser, ladeWasserleben } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
@@ -60,20 +61,6 @@ function blast(sim, x, z, r, delay, dmg, src, kind = 'f4sand') {
   if (kind === 'f4fall') sim.io.emit({ t: 'fx', k: 'f4regen', x: r2(x), z: r2(z), r, d: delay });   // Sandregen: Warnkreis, fallender Brocken, Aufprall
   else sim.io.emit({ t: 'fx', k: 'f4ring', x: r2(x), z: r2(z), r, d: delay });
   sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < r) sim.hurtPlayer(p, dmg, src, { slow: 1.2 }); if (kind !== 'f4fall') sim.io.emit({ t: 'fx', k: kind, x: r2(x), z: r2(z), r }); });
-}
-// Sandgolem (Elite am dritten Sonnenstein): Faustschlag, stampft Sand aus dem Boden
-function golemAI(sim, e, T, d, ux, uz, dt, sp) {
-  const def = e.def; sim.face(e, T.head.x, T.head.z, dt, 5); e.stompT = (e.stompT ?? 4) - dt;
-  if (!e.roared && e.hp < e.maxHp * 0.5) {
-    // Brüllen: Sandstaub fegt durch die Gruft, Skarabäen krabbeln aus den Ritzen
-    e.roared = true; e.atk = 2; sim.setWind(e, 1.4, () => { rfx(sim, 'golemstampf', 'area', e.x, e.z, { s: 7 }); sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
-      for (const p of sim.alive()) if (Math.hypot(p.head.x - e.x, p.head.z - e.z) < 7) sim.hurtPlayer(p, def.dmg * 0.4, def.name, { slow: 1.8 });
-      sim.scaleMobs(['skarabaeus_klein', 'skarabaeus_klein']).forEach((k, i) => { const a = e.rot + (i ? 1.6 : -1.6), w = sim.spawn(k, e.x + Math.sin(a) * 2.5, e.z + Math.cos(a) * 2.5, { camp: e.camp, home: e.home }); arise(w, T); }); });
-    return;
-  }
-  if (d < 3.4 && e.cool <= 0) { e.atk = 0; sim.setWind(e, 0.75, () => { sim.melee(e, 3.6); e.cool = 1.5; sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x + Math.sin(e.rot) * 2), z: r2(e.z + Math.cos(e.rot) * 2), r: 1.6 }); }); }
-  else if (e.stompT <= 0 && d < 10) { e.atk = 1; e.stompT = 6.5 + sim.rng() * 2; sim.setWind(e, 0.9, () => { blast(sim, e.x, e.z, 5.2, 0.7, def.dmg * 0.8, def.name, 'f4stampf'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r: 3 }); }); }
-  else if (d > 2.8) sim.move(e, ux, uz, sp, dt, d > 6 ? 1 : 0);
 }
 // ================================================================ Ablauf der Ebene
 const RELIC_TIME = 16;
@@ -231,7 +218,7 @@ export function register() {
     schakal: { name: 'Schakal', hp: 58, speed: 4.8, walk: 1.3, radius: 0.55, hc: 0.7, dmg: 11, ai: 'lunge', aggro: 19, range: 1.6, windup: 0.42 },
     grabgeist: { name: 'Grabgeist', hp: 44, speed: 2.6, walk: 0.9, radius: 0.45, hc: 1.3, dmg: 11, ai: rangedAI('w4fluch'), aggro: 16, range: 11, windup: 0.75 },
     grabwaechter: { name: 'Grabwächter', hp: 120, speed: 2.8, walk: 1.0, radius: 0.6, hc: 1.3, dmg: 16, ai: 'chaser', aggro: 14, range: 1.9, windup: 0.6 },
-    sandgolem: { name: 'Sandgolem', hp: 440, speed: 2.5, walk: 0.9, radius: 1.2, hc: 2.0, dmg: 22, ai: golemAI, aggro: 16 },
+    sandgolem: MINI.sandgolem,   // Miniboss am dritten Sonnenstein (minibosse.js)
     skarabaeus_klein: { name: 'Skarabäus', hp: 18, speed: 4.2, walk: 1.2, radius: 0.35, hc: 0.25, dmg: 6, ai: 'chaser', aggro: 20, range: 1.2, windup: 0.3 },
     fennek: { name: 'Fennek', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
     skarabaeus: { name: BOSS, hp: 2400, speed: 3.3, walk: 1.1, radius: 1.8, hc: 2.2, dmg: 24, ai: kampfAI(kheretPlan({ blast, lob, arise, rfx })), aggro: 26, boss: true, phasen: 2, thema: 'sand' },
@@ -246,6 +233,7 @@ export function register() {
   const LAUF = { mumie: 2, sandskorpion: 2.4, schakal: 1.55, grabwaechter: 2, sandgolem: 1.7, skarabaeus_klein: 2.6, skarabaeus: 1.8 };
   const LIEGEN = { mumie: 1.95, sandskorpion: 1.65, wuestenkobra: 1.75, schakal: 1.75, grabgeist: 1.7, grabwaechter: 1.85, sandgolem: 2.8, skarabaeus_klein: 1.1, skarabaeus: 2.9, fennek: 1.7 };
   const looks = {}; for (const [k, l] of Object.entries(DESERT_LOOKS)) looks[k] = { ...l, death: 'Death', liegen: LIEGEN[k], ...(LAUF[k] ? { runSpeed: LAUF[k] } : {}), ...LOOK_FX[k] };
+  looks.sandgolem = { ...looks.sandgolem, ...MINI_LOOKS.sandgolem };
   registerLooks(looks);
 
   // Ereignis vom Host: ein Sonnengrab-Effekt an fester Stelle

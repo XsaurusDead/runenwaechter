@@ -1,6 +1,7 @@
 // Ebene 3 – Die verlassene Kohlemine: Gegner, Wächter-Boss, Ablauf und Anbindung an das Spiel (Form siehe levels.js).
 import { kampfAI } from './bosskampf.js';
 import { morlPlan } from './bosse.js';
+import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
 import { ladeWasser } from './wasser.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
@@ -210,6 +211,9 @@ export function register() {
     // Truhenschnapper: sitzt still wie eine Truhe und schnappt erst zu, wenn jemand ganz nah ist
     mimic: { name: 'Truhenschnapper', hp: 110, speed: 3.4, walk: 0, radius: 0.6, hc: 0.6, dmg: 16, ai: aiKumpel, aggro: 3.4, range: 1.6, windup: 0.4 },
     waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1800, speed: 3.2, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: kampfAI(morlPlan({ sees, steer, rise, freeSpot })), aggro: 17, boss: true, phasen: 2, thema: 'erz' },
+    // Miniboss im Kristallnest und ihre Brut (minibosse.js)
+    witwe: MINI.witwe({ sees, steer }),
+    witwenbrut: { name: 'Kristallspinne', hp: 26, speed: 4.0, walk: 1.2, radius: 0.4, hc: 0.4, dmg: 7, ai: aiKumpel, aggro: 14, range: 1.3, windup: 0.4 },
   });
   registerProj({ irrlicht: { r: 0.22, enemy: true } });
   // Neue Kreaturen bringen Treffer, Tod und zweite Schläge mit; mit den bisherigen Modellen bleiben diese Clips einfach aus
@@ -222,6 +226,7 @@ export function register() {
     mimic: { s: 0.85, ...G, alt, bar: 1.2, tarn: 'Lauern', ...KAMPF.mimic },
     waechter: { s: 0.85, ...G, runSpeed: 1.7, hitPause: 3, attacks: ['Attack_Hieb', 'Attack_Sprung', 'Attack_Wirbel', 'Attack_Totenruf', 'Attack_Steinschlag', 'Attack_Raserei', 'Attack_Wirbel_Raserei', 'Attack_Hackenwurf', 'Attack_Fasswurf', 'Attack_Laterne', 'Attack_Kristallader', 'Attack_Lorenpfiff', 'Attack_Dreier'], ausklang: true, bar: 0, bossBar: 3.6, ...KAMPF.waechter },
   });
+  registerLooks({ witwe: MINI_LOOKS.witwe, witwenbrut: MINI_LOOKS.witwenbrut });
   registerProjLooks({ irrlicht: [0x5affc8, 0.8, 2] });
   // Steinschlag: Brocken fallen sichtbar von der Firste (die Welt der Mine zeichnet sie)
   for (const [k, f] of Object.entries(EREIGNISSE)) registerFx(k, f);
@@ -230,14 +235,16 @@ export function register() {
   for (const k of ['m2dampf', 'm2lore', 'm2knarren']) registerFx(k, (view, ev) => { erzsicht(view); view.world.hazard?.(ev); });
 }
 
+let LEICHT = false;
 const FILES = { kumpel: 'CryptKnight', geist: 'LanternWraith', skorpion: 'AmethystScorpion', fledermaus: 'CaveBat', mimic: 'VaultMimic', waechter: 'SkeletonCoalMiner' };
 export async function load({ loadKit, loadCreature, light }) {
   const hd = (k, f) => loadCreature(k, `assets/erzherz/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Erzherz-Fassung, sonst die bisherige
   const ganz = await ladeErzherz(loadKit, light);   // vollständig? Dann braucht die Mine die alten Bausätze nicht mehr
-  await Promise.all([ladeWasser(light), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]);
-  await figurStufen(`assets/erzherz/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, ...Object.fromEntries(FAUNA[3].map(id => [id, id])) }, light ? 14 : 20).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
-  for (const k of [...Object.keys(FILES), ...FAUNA[3]]) if (creatures[k]) creatures[k].stoff = figurenlicht;
-  gangart('kumpel', { weit: 1.6 }); gangart('skorpion', { weit: 1.5, sprung: 0 }); gangart('waechter', { weit: 1.5, sprung: 0 });
+  LEICHT = !!light; let witwe;
+  await Promise.all([ladeWasser(light), ladeMini(loadCreature, 'witwe', 'erzherz/CrystalWidow', 'skorpion', light).then(f => (witwe = f)), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); witwe(); creatures.witwenbrut = creatures.witwe;
+  await figurStufen(`assets/erzherz/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, witwe: 'CrystalWidow', ...Object.fromEntries(FAUNA[3].map(id => [id, id])) }, light ? 14 : 20).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  for (const k of [...Object.keys(FILES), 'witwe', ...FAUNA[3]]) if (creatures[k]) creatures[k].stoff = figurenlicht;
+  gangart('kumpel', { weit: 1.6 }); gangart('skorpion', { weit: 1.5, sprung: 0 }); gangart('waechter', { weit: 1.5, sprung: 0 }); gangart('witwe', { weit: 1.5, sprung: 0 });
 }
 
 export function build(scene, Q, seed) {
@@ -246,6 +253,7 @@ export function build(scene, Q, seed) {
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Geh durch den rot glühenden Durchgang in der Wächterhalle' : 'Ziel: Folge den Gleisen durch den Irrgarten zum Grubenwächter';
   const world = buildWorld3(layout, scene, Q);
   const weg = world.dispose; world.dispose = () => { erzsicht(null); weg.call(world); };   // der letzte Blick hielte sonst die ganze Grube im Speicher
+  lagerDeko(layout, world, LEICHT, 0.42);
   addFauna(3, layout, world);   // Grubenmäuse, Kupferratten, Geodenschnecken, Laternenasseln
   return { layout, world };
 }

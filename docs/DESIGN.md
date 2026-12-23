@@ -1051,3 +1051,26 @@ Es rechnet nur der Gastgeber; Mitspieler bekommen jeden Angriff als Ereignis (`f
 einen Angriff fest, `sim.bwLog = (id) => …` meldet jeden Angriff.
 
 Lange Hinweise auf der Tafel vor dem Spieler brechen in mehrere Zeilen um (`banner` in `sternensiegel/control.js`).
+
+## Minibosse (alle Ebenen)
+
+Jede Ebene hat einen Miniboss mit eigenem Lager und acht Angriffen (`minibosse.js`, gleiche Bausteine wie bei den Bossen in
+`bosskampf.js` und `bosswerk.js`):
+
+| Ebene | Miniboss | Lager |
+|---|---|---|
+| 1 | Grimmhauer, der Dornenkeiler | Schlammsuhle auf einer Wiese in Sichtweite eines Wegs |
+| 2 | Hrodgrim, der Frostriese | drittes Siegel |
+| 3 | Veshra, die Kristallwitwe | Kristallnest auf dem Hauptweg |
+| 4 | Khaz-Ur, der Sandgolem | in der Pyramide des dritten Sonnensteins |
+| 5 | Vharok, der Glutritter | Duellplatz auf dem Vorsprung vor dem Tor |
+
+- **Eine Phase:** kleinerer Lebensbalken in Silber ohne Strich, Schrei und Ansage beim ersten Anblick, dann alle zwei bis drei Sekunden ein
+  Angriff. Jede Gefahrenfläche kündigt sich am Boden an.
+- **Zäh wie ein Boss:** Betäuben, Fesseln und Wegstoßen wirken nicht, Verlangsamen schon. Grimmhauer ist gut zwei Sekunden benommen, wenn er im
+  Sturmlauf gegen einen Baum oder Fels rennt.
+- **Leine:** Wer wegläuft, wird nur bis zu einer Grenze verfolgt; danach kehrt der Miniboss heim und heilt sich.
+- **Beute:** drei Haufen Münzen, eine Zauberrolle mit besserer Chance (sonst Münzen), Heil- und Manatrank. Gerufene Diener vergehen mit.
+- **Karten:** Suhle und Kristallnest entstehen im Layout. Auf kurzen Wegen in der Mine liegt das Nest zwischen zwei Gruppen, damit Veshra auf
+  keiner Karte fehlt.
+- **Zum Prüfen:** `sim.enemies.find(e => e.def.mini).kampf.nur = 'sturm'` legt einen Miniboss auf einen Angriff fest.

@@ -21,7 +21,7 @@ export function schritt(sim, dt, players) {
 }
 
 export class Kampf {
-  constructor(sim, e, plan) { sim.bw ||= []; sim.tempo ||= {}; this.sim = sim; this.e = e; this.plan = plan; this.cd = {}; this.nutz = {}; this.zwei = false; this.pause = plan.start ?? 1.2; this.letzt = null; this.weit = 0; }
+  constructor(sim, e, plan) { sim.bw ||= []; sim.tempo ||= {}; this.sim = sim; this.e = e; this.plan = plan; this.cd = {}; this.nutz = {}; this.zwei = false; this.pause = plan.start ?? 1.2; this.letzt = null; this.weit = 0; this.starr = 0; this.gedacht = -99; }
   get dmg() { return this.e.def.dmg; }
   get name() { return this.e.def.name; }
   rnd(a = 1, b = null) { return b == null ? this.sim.rng() * a : a + this.sim.rng() * (b - a); }
@@ -44,8 +44,8 @@ export class Kampf {
     }
     return n;
   }
-  frei(x, z) { return this.plan.frei ? this.plan.frei(this.sim, x, z) : true; }
-  mitte() { return this.plan.mitte(this.sim); }
+  frei(x, z) { return this.plan.frei ? this.plan.frei(this.sim, x, z, this.e) : true; }
+  mitte() { return this.plan.mitte(this.sim, this.e); }
   // Punkt in der Arena in der Nähe von (x, z)
   nahe(x, z, streu, min = 0) {
     for (let i = 0; i < 12; i++) { const a = this.rnd(TAU), d = min + Math.sqrt(this.rnd()) * (streu - min), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (this.frei(px, pz)) return [px, pz]; }
@@ -59,10 +59,10 @@ export class Kampf {
     this.fx('kreis', { x: r2(x), z: r2(z), r: r2(r), i: r2(o.innen || 0), d: r2(d), w: o.art || 'stachel', ...(o.s && { s: o.s }) });
     this.spaeter(d, () => { this.treffe((px, pz) => { const q = Math.hypot(px - x, pz - z); return q < r && q > (o.innen || 0); }, k, o); o.dann?.(x, z); });
   }
-  // Kegel vor dem Boss; mit dauer bleibt er stehen und trifft im Takt (Atem), dreh = Drehgeschwindigkeit dabei
+  // Kegel vor dem Boss (dreh = Math.PI: hinter ihm); mit dauer bleibt er stehen und trifft im Takt (Atem)
   kegel(range, halb, d, k, o = {}) {
-    const e = this.e; this.fx('kegel', { x: r2(e.x), z: r2(e.z), g: r3(e.rot), r: range, h: r3(halb), d: r2(d), w: o.art || 'stachel', l: r2(o.dauer || 0) });
-    const drin = (px, pz) => { const dx = px - e.x, dz = pz - e.z, q = Math.hypot(dx, dz); return q < range && q > 0.4 && (dx * Math.sin(e.rot) + dz * Math.cos(e.rot)) / q > Math.cos(halb); };
+    const e = this.e, dr = o.dreh || 0; this.fx('kegel', { x: r2(e.x), z: r2(e.z), g: r3(e.rot + dr), r: range, h: r3(halb), d: r2(d), w: o.art || 'stachel', l: r2(o.dauer || 0) });
+    const drin = (px, pz) => { const dx = px - e.x, dz = pz - e.z, q = Math.hypot(dx, dz); return q < range && q > 0.4 && (dx * Math.sin(e.rot + dr) + dz * Math.cos(e.rot + dr)) / q > Math.cos(halb); };
     if (!o.dauer) return this.spaeter(d, () => this.treffe(drin, k, o));
     const einmal = new Map(); this.laufe(o.dauer, () => this.treffe(drin, k, { ...o, einmal, ab: o.takt || 0.3 }), d);
   }
@@ -71,6 +71,11 @@ export class Kampf {
     const v = o.v || 20, sx = Math.sin(g), sz = Math.cos(g), n = Math.max(1, Math.round(l / 1.6)), einmal = new Map();
     this.fx('linie', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), b: r2(w), d: r2(d), v, w: o.art || 'stachel' });
     for (let i = 0; i < n; i++) this.spaeter(d + i * l / n / v, () => { const a = i * l / n, b = a + l / n + 0.3; this.treffe((px, pz) => { const q = (px - x) * sx + (pz - z) * sz, s = (px - x) * sz - (pz - z) * sx; return q > a && q < b && Math.abs(s) < w / 2 + 0.15; }, k, { ...o, einmal, ab: 1.2 }); });
+  }
+  // Flammensichel: rast flach über den Boden (2·b breit), wer springt oder zur Seite geht, bleibt verschont
+  sichel(x, z, g, l, { v = 12, b = 1.5, k = 0.8, h = 0.35, src } = {}) {
+    const sx = Math.sin(g), sz = Math.cos(g), einmal = new Map(); this.fx('sichel', { x: r2(x), z: r2(z), g: r3(g), l: r2(l), b: r2(b), v });
+    this.laufe(l / v, (dt, t) => this.treffe((px, pz, p) => { const q = (px - x) * sx + (pz - z) * sz, s = (px - x) * sz - (pz - z) * sx; return Math.abs(q - v * t) < 0.55 && Math.abs(s) < b && (p.jy || 0) < h; }, k, { src, einmal, ab: 2 }));
   }
   // Bodenwelle: läuft als Ring nach außen, wer springt (oder in einer Lücke steht), bleibt verschont
   welle(x, z, max, k, o = {}) {
@@ -108,7 +113,7 @@ export class Kampf {
   }
   // Bleibende Zone am Boden (Sporen, Glut, Frost)
   zone(x, z, r, dauer, k, o = {}) {
-    const d = o.d || 0, einmal = new Map(); this.fx('zone', { x: r2(x), z: r2(z), r: r2(r), l: r2(dauer), d: r2(d), ...(o.s && { s: o.s }) });
+    const d = o.d || 0, einmal = new Map(); this.fx('zone', { x: r2(x), z: r2(z), r: r2(r), l: r2(dauer), d: r2(d), ...(o.s && { s: o.s }), ...(o.w && { w: o.w }) });
     this.laufe(dauer, () => this.treffe((px, pz) => Math.hypot(px - x, pz - z) < r, k, { ...o, einmal, ab: 0.5 }), d);
   }
   // Einschläge von oben: erst auf die Spieler (mit Vorhalt), dann verstreut
@@ -143,14 +148,14 @@ export class Kampf {
     this.fx('kreis', { x: r2(tx), z: r2(tz), r, i: 0, d: r2(w + t), w: 'schlag' });
     this.hol(w, () => { const fx = e.x, fz = e.z; let q = 0; sim.setActive(e, t, (dt) => { q = Math.min(1, q + dt / t); e.x = fx + (tx - fx) * q; e.z = fz + (tz - fz) * q; e.jump = Math.sin(q * Math.PI) * h; }, () => { e.jump = 0; this.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < r, k, { melee: true }); if (welle) this.welle(e.x, e.z, welle, k * 0.6); if (n > 1) this.sprung({ n: n - 1, w, t, h, r, k, welle, dann, atk }); else dann?.(); }); });
   }
-  // Sturmlauf: Bahn am Boden, dann rennt der Boss sie entlang; an der Wand ist er kurz benommen
-  sturm({ w = 0.9, v = 14, l = 16, b = 1.5, k = 1.1, n = 1, dann = null, spur = null, atk = null }) {
+  // Sturmlauf: Bahn am Boden, dann rennt der Boss sie entlang. halt() = true bricht ab (Baum, Fels), dann(prall) erfährt es
+  sturm({ w = 0.9, v = 14, l = 16, b = 1.5, k = 1.1, n = 1, dann = null, spur = null, halt = null, atk = null }) {
     const { e, sim } = this, T = e.target; if (!T) return; if (atk != null) e.atk = atk;
     const g = Math.atan2(T.head.x - e.x, T.head.z - e.z); e.rot = g; e.lockFace = true; let L = 3; for (; L < l; L += 0.5) if (!this.frei(e.x + Math.sin(g) * L, e.z + Math.cos(g) * L)) break;
     this.fx('bahn', { x: r2(e.x), z: r2(e.z), g: r3(g), l: r2(L), b: b * 2, d: r2(w) });
-    this.hol(w, () => { const einmal = new Map(), dauer = L / v; let s = 0; this.fx('sturm', { l: r2(dauer), b });
-      sim.setActive(e, dauer, (dt) => { e.x += Math.sin(g) * v * dt; e.z += Math.cos(g) * v * dt; e.rot = g; e.mv = 1; e.run = 1; s += v * dt; this.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < e.def.radius + b * 0.7, k, { melee: true, einmal, ab: 2 }); if (spur && s > 1.8) { s = 0; spur(e.x, e.z); } },
-        () => { e.lockFace = false; if (n > 1) this.sturm({ w, v, l, b, k, n: n - 1, dann, spur, atk }); else dann?.(); }); });
+    this.hol(w, () => { const einmal = new Map(), dauer = L / v; let s = 0, prall = false; this.fx('sturm', { l: r2(dauer), b });
+      sim.setActive(e, dauer, (dt) => { e.x += Math.sin(g) * v * dt; e.z += Math.cos(g) * v * dt; e.rot = g; e.mv = 1; e.run = 1; s += v * dt; this.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < e.def.radius + b * 0.7, k, { melee: true, einmal, ab: 2 }); if (spur && s > 1.8) { s = 0; spur(e.x, e.z); } if (halt?.()) { prall = true; e.stT = 0; } },
+        () => { e.lockFace = false; if (n > 1) this.sturm({ w, v, l, b, k, n: n - 1, dann, spur, halt, atk }); else dann?.(prall); }); });
   }
   // Diener rufen (höchstens max gleichzeitig)
   ruf(mobs, { r0 = 5, r1 = 9, max = 4, um = null, wie = null } = {}) {
@@ -169,6 +174,9 @@ export class Kampf {
   }
   denke(T, d, ux, uz, dt, sp) {
     const { sim, e, plan } = this; if (e.burrow) return;
+    // Auftakt (Schrei) beim ersten Anblick und wieder, wenn er heimgekehrt und geheilt ist
+    const neu = sim.time - this.gedacht > 6 && e.hp >= e.maxHp; this.gedacht = sim.time; if (neu && plan.auftakt) { const a = plan.auftakt; this.cd = {}; this.pause = 0.4; e.atk = a.atk; e.rot = Math.atan2(T.head.x - e.x, T.head.z - e.z); return this.hol(a.w, () => a.fn(this)); }
+    if (this.starr > sim.time) return;   // benommen
     if (e.hp >= e.maxHp && this.zwei) { this.zwei = false; this.cd = {}; }   // heimgekehrt und geheilt: der Kampf beginnt von vorn
     e.invul = false; sim.face(e, T.head.x, T.head.z, dt, this.zwei ? 5.5 : 4.5); this.pause -= dt; this.weit = d > 13 ? this.weit + dt : 0;
     if (plan.wende && !this.zwei && e.hp <= e.maxHp * 0.5) return this.wende(T);
@@ -188,8 +196,8 @@ export class Kampf {
     let q = this.rnd(sum); for (const [a, g] of L) if ((q -= g) <= 0) return a; return null;
   }
   greife(a, T, d) {
-    const t = this.sim.time; this.letzt = a.id; this.nutz[a.id] = t; this.cd[a.id] = t + a.cd * (0.85 + this.rnd(0.3)) * (this.zwei && a.p === 1 ? 0.85 : 1) + (a.dauer || 0);
-    this.pause = this.zwei ? (this.rnd() < 0.3 ? 0.1 : 0.55) : 1.05; if (a.pause != null) this.pause = a.pause * (this.zwei ? 0.8 : 1);
+    const t = this.sim.time, plan = this.plan; this.letzt = a.id; this.nutz[a.id] = t; this.cd[a.id] = t + a.cd * (0.85 + this.rnd(0.3)) * (this.zwei && a.p === 1 ? 0.85 : 1) + (a.dauer || 0);
+    this.pause = this.zwei ? (this.rnd() < 0.3 ? 0.1 : 0.55) : plan.pause ?? 1.05; if (a.pause != null) this.pause = a.pause * (this.zwei ? 0.8 : 1);
     this.e.atk = a.atk; a.fn(this, T, d); this.sim.bwLog?.(a.id);
   }
 }

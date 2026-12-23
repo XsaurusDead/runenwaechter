@@ -50,6 +50,9 @@ export function makeLayout5(seed = 9031) {
     return hit;
   };
 
+  // Duellplatz auf dem Vorsprung: Stelen und Glutschwerter im Rund, der Weg in der Mitte (x = 0) bleibt frei
+  const stelen = [[-6.7, 64.6], [6.7, 64.6], [-6.9, 58.0], [6.9, 58.0]].map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-5.0, 67.2, 0.4], [5.1, 67.0, 2.1], [-7.2, 63.1, 1.2], [7.2, 63.3, 4.0], [4.0, 55.3, 5.2]].map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
+  for (const o of stelen) col.addCircle(o.x, o.z, 0.5, 'deko'); for (const o of schwerter) col.addCircle(o.x, o.z, 0.42, 'deko');
   // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
   const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0.5], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]];
   for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
@@ -79,7 +82,10 @@ export function makeLayout5(seed = 9031) {
     exit: { x: 6.5, z: -18 },                   // Portal nach Hause (erscheint nach dem Sieg)
     chests: [{ id: 'l3a', x: -4.4, z: 40.2, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: 38.8, rot: -Math.PI / 2 }],
     bossChest: { id: 'l3boss', x: -6.5, z: -18, rot: 0 },
+    // Vharok, der Glutritter, bewacht den Vorsprung: Duellstelen und Glutschwerter säumen den Rand (minibosse.js)
+    miniDeko: [...stelen, ...schwerter],
     camps: [
+      { id: 'l3ritter', x: ledge.x, z: ledge.z, mobs: ['glutritter'], tight: 0, wake: 21 },
       { id: 'l3insel', x: 0, z: 39.5, mobs: ['imp', 'hound', 'imp'], tight: 2.6, wake: 34 },
       { id: 'l3tor', x: 0, z: 17.5, mobs: ['brute', 'spitter', 'watcher'], tight: 3, wake: 30 },
       { id: 'l3gang', x: 2, z: 96, mobs: ['imp', 'hound'], tight: 2, wake: 16 },

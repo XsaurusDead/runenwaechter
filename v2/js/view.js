@@ -30,7 +30,7 @@ function felsInHand(view, v) {
 // Größe und Animationen je Kreatur. clips: idle, walk, run, attack, death
 // ausklang: Angriffsclip nach dem Treffer zu Ende spielen; tempo: Clip-Tempo je Angriff (sonst 1.2), so gewählt, dass der Hieb im Clip auf den Schaden im sim fällt;
 // dis0: Beginn des Auflösens beim Tod, aufprall: Zeitpunkt, zu dem der Körper in der Sterbebewegung aufschlägt (Staub), fall: siehe updateDeath
-const LOOK = {
+export const LOOK = {
   wolf: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.3, runSpeed: 1.7 },
   spider: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 0.95, runSpeed: 1.6, ausklang: true, dis0: 1.15, aufprall: 0.74 },
   wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.6, ausklang: true, dis0: 1.15, fall: [0.1, 0.75], aufprall: 0.86 },
@@ -53,16 +53,16 @@ function trapGeo() { if (TRAP) return TRAP; TRAP = mergeGeometries([new THREE.Ri
 
 // Auflösen besiegter Gegner: Der Körper zerfällt entlang eines Rauschmusters von unten nach oben, die Kante glüht in der Zauberfarbe.
 // Der Shader hängt von Anfang an am Material (uDis = 0 heißt: nichts passiert), damit beim ersten Tod nichts nachgeladen werden muss.
-export function dissolvable(m, geo) {
+export function dissolvable(m, geo, saum = null) {   // saum = [Farbe, Stärke]: feiner Lichtsaum an den Umrissen, damit große Gegner sich vom Hintergrund abheben
   if (!geo.boundingBox) geo.computeBoundingBox();
   const bb = geo.boundingBox, h = Math.max(1e-4, bb.max.y - bb.min.y);
-  const u = m.userData.dis = { uTon: { value: new THREE.Color(0) }, uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) } };
+  const u = m.userData.dis = { uTon: { value: new THREE.Color(0) }, uDis: { value: 0 }, uDisCol: { value: new THREE.Color(0xffd080) }, uDisBox: { value: new THREE.Vector3(bb.min.y, h, 7 / h) }, ...(saum && { uSaum: { value: new THREE.Color(saum[0]).multiplyScalar(saum[1]) } }) };
   const vor = Object.hasOwn(m, 'onBeforeCompile') ? m.onBeforeCompile : null, schluessel = vor ? m.customProgramCacheKey.call(m) : '';   // vorhandene Zusätze der Ebene bleiben erhalten
   m.onBeforeCompile = (sh, r) => {
     vor?.call(m, sh, r); Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDisP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uDis; uniform vec3 uTon; uniform vec3 uDisCol; uniform vec3 uDisBox; varying vec3 vDisP;
+      uniform float uDis; uniform vec3 uTon; uniform vec3 uDisCol; uniform vec3 uDisBox; varying vec3 vDisP; ${saum ? 'uniform vec3 uSaum;' : ''}
       float disH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float disN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(disH(i), disH(i + vec3(1,0,0)), f.x), mix(disH(i + vec3(0,1,0)), disH(i + vec3(1,1,0)), f.x), f.y),
@@ -70,11 +70,11 @@ export function dissolvable(m, geo) {
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float disE = 1.0;
       if (uDis > 0.0) { disE = disN(vDisP * uDisBox.z) * 0.55 + clamp((vDisP.y - uDisBox.x) / uDisBox.y, 0.0, 1.0) * 0.45 - uDis * 1.08; if (disE < 0.0) discard; }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uTon;')   // Aufblitzen und Frost liegen über dem ganzen Körper, nicht nur auf den Leuchtstellen der Textur
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uTon;' + (saum ? '\n  { float sk = 1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0); totalEmissiveRadiance += uSaum * sk * sk * sk * (0.75 + 0.25 * normal.y); }' : ''))   // Aufblitzen und Frost liegen über dem ganzen Körper, nicht nur auf den Leuchtstellen der Textur
       .replace('#include <dithering_fragment>', `if (uDis > 0.0 && disE < 0.09) gl_FragColor.rgb = mix(gl_FragColor.rgb, uDisCol * 1.6 + 0.25, 1.0 - disE / 0.09);
       #include <dithering_fragment>`);
   };
-  m.customProgramCacheKey = () => 'aufloesen' + schluessel;
+  m.customProgramCacheKey = () => 'aufloesen' + (saum ? 'saum' : '') + schluessel;
 }
 
 // Truhen bekommen die Holztextur des Dorf-Pakets (die Modelle bringen dafür passende Koordinaten mit). In Ebene 1 stehen
@@ -181,7 +181,7 @@ export class View {
     root.position.set(x, y, z); root.rotation.y = rot;
     const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, shs: def.radius * 3.2, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
     for (const m of c.mats) m.userData.base = m.emissive.clone();
-    c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry); });
+    c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry, look.saum); });
     // look.spawn: wer erst während der Ebene erscheint (nicht beim Laden), spielt einmal seinen Auftritt (Mumie steigt aus dem Sarg …)
     if (look.spawn && this.time > 3 && c.actions[look.spawn]) { v.spawnClip = look.spawn; v.holdT = c.actions[look.spawn].getClip().duration; }
     const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;
@@ -194,6 +194,11 @@ export class View {
       const w = 3.2, h = look.bossBar ?? ((c.box.max.y - c.box.min.y) * look.s + 0.5), { bar, fill, strich } = this.makeBossBar(w, def.name, def.phasen);
       bar.position.y = h; bar.visible = false; root.add(bar);
       v.bossBar = bar; v.bossFill = fill; v.bossW = w; v.bossStrich = strich;
+    }
+    if (def.mini) {
+      // Miniboss: kleinerer Balken mit Namen in Silber, ohne Strich (es gibt keine zweite Phase)
+      const w = 2.1, { bar, fill } = this.makeBossBar(w, def.name, 0, true);
+      bar.position.y = look.bossBar ?? v.h + 0.5; bar.visible = false; root.add(bar); v.bossBar = bar; v.bossFill = fill; v.bossW = w;
     }
     if (def.boss) this.bossId = id;
     if (v.spawnClip) this.play(v, v.spawnClip, 0, true); else this.play(v, look.idle, 0);
@@ -307,12 +312,12 @@ export class View {
     dress(bg,fill); bar.add(bg, fill); return { bar, fill };
   }
   // phasen: Strich bei halbem Leben, dort beginnt die zweite Phase
-  makeBossBar(w, name, phasen = 0) {
+  makeBossBar(w, name, phasen = 0, mini = false) {
     const bar = new THREE.Group();
-    const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, 3.6, 1); bg.position.x = -w / 2 - 0.04;
-    const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
-    const label = makeTextSprite([name], { width: Math.max(512, name.length * 36 + 80), font: 54, color: '#ffe2a0' }, 0.42); label.position.y = 0.5;
-    dress(bg,fill,true); bar.add(bg, fill, label); bg.renderOrder = 950; fill.renderOrder = 951;
+    const bg = new THREE.Mesh(this.barGeo, basic(0x140606, { transparent: true, opacity: 0.8, depthWrite: false })); bg.scale.set(w + 0.08, mini ? 2.7 : 3.6, 1); bg.position.x = -w / 2 - 0.04;
+    const fill = new THREE.Mesh(this.barGeo, basic(0xff3a2a, { depthWrite: false })); fill.scale.set(w, mini ? 1.9 : 2.6, 1); fill.position.set(-w / 2, 0, 0.004);
+    const label = makeTextSprite([name], { width: Math.max(512, name.length * 36 + 80), font: 54, color: mini ? '#e4eefc' : '#ffe2a0' }, mini ? 0.32 : 0.42); label.position.y = mini ? 0.39 : 0.5;
+    dress(bg,fill,true); if (mini) { bg.material.color.set(0xb8cdf0); fill.material.color.set(0xffb48a); } bar.add(bg, fill, label); bg.renderOrder = 950; fill.renderOrder = 951;
     let strich = null; if (phasen) { strich = new THREE.Mesh(STRICH.geo, STRICH.mat()); strich.position.z = 0.008; strich.renderOrder = 952; bar.add(strich); }
     return { bar, fill, strich };
   }

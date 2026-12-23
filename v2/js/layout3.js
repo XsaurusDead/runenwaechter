@@ -145,9 +145,15 @@ export function makeLayout3(seed = 49) {
   let station = path[Math.floor(path.length * 0.5)]; for (let o = 0; o < 6 && special.has(station); o++) station = path[Math.floor(path.length * 0.5) + (o % 2 ? -1 : 1) * (1 + (o >> 1))] ?? station;
   const deep = [...dead].filter(n => !special.has(n)).sort((a, b) => depth(b) - depth(a) || a - b).slice(0, 2);
   const chambers = [{ n: station, kind: 'station', h: 5 }, ...(deep[0] != null ? [{ n: deep[0], kind: 'floez', h: 4 }] : []), ...(deep[1] != null ? [{ n: deep[1], kind: 'lager', h: 4 }] : [])].filter(c => !special.has(c.n) || c.kind !== 'station');
+  // Nest der Kristallwitwe: große Kammer auf dem richtigen Weg, etwa nach zwei Dritteln (gerade Stelle im Weg: ihr Lager ersetzt die Gruppe dort)
+  let nest = null; for (let o = 0; o < 40 && nest == null; o++) { const k = 2 * Math.round((path.length * 0.68 + (o % 2 ? -2 : 2) * ((o % 20 + 1) >> 1)) / 2), n = path[k]; if (n == null || k < 3 || k > path.length - 3 || special.has(n) || n === station || adj[station].has?.(n) || [...adj[station]].includes(n) || o < 20 && maze.stubs.some(s => s[0] === n) || chambers.some(c => c.n === n || [...adj[n]].includes(c.n))) continue; nest = n; }
+  // Kurzer Weg ohne passende Stelle: dann zwischen zwei Gruppen (ungerade Stelle), damit Veshra auf keiner Karte fehlt; die Gruppen direkt daneben entfallen
+  if (nest == null) for (let k = path.length - 3; k > 2 && nest == null; k--) { const n = path[k]; if (!special.has(n) && n !== station && ![...adj[station]].includes(n) && !chambers.some(c => c.n === n || [...adj[n]].includes(c.n))) nest = n; }
+  const nestK = nest == null ? -9 : path.indexOf(nest);
+  if (nest != null) chambers.push({ n: nest, kind: 'nest', h: 7 });
   for (const c of chambers) { const nd = nodes[c.n], i = cx(nd.x), j = cz(nd.z); rect(i - c.h, j - c.h, i + c.h, j + c.h); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) set(i + (sx < 0 ? -c.h : c.h - 1), j + (sz < 0 ? -c.h : c.h - 1), 0); nd.chamber = c.kind; nd.h = c.h; }
   // Eingestürzte Stummel
-  const stubs = maze.stubs.map(([a, b]) => { const A = nodes[a], B = nodes[b], dx = Math.sign(B.x - A.x), dz = Math.sign(B.z - A.z), len = 5.6; drift(A.x, A.z, A.x + dx * len, A.z + dz * len, 4); return { x: A.x + dx * (len - 0.9), z: A.z + dz * (len - 0.9), dx, dz, a, b }; });
+  const stubs = maze.stubs.filter(s => s[0] !== nest).map(([a, b]) => { const A = nodes[a], B = nodes[b], dx = Math.sign(B.x - A.x), dz = Math.sign(B.z - A.z), len = 5.6; drift(A.x, A.z, A.x + dx * len, A.z + dz * len, 4); return { x: A.x + dx * (len - 0.9), z: A.z + dz * (len - 0.9), dx, dz, a, b }; });
   // Eingangshalle (Süden) und Wächterhalle (Norden)
   drift(nodes[S].x, nodes[S].z, entry.x, entry.z, 5); rect(cx(entry.x) - 5, cz(entry.z) - 3, cx(entry.x) + 5, cz(entry.z) + 5);
   drift(nodes[G].x, nodes[G].z, arena.x, arena.z, 5);
@@ -245,7 +251,7 @@ export function makeLayout3(seed = 49) {
   // ---- Firsthöhe: Strecken 3,2 m, Kammern höher, die Wächterhalle wölbt sich bis 9 m
   const ceilAt = (x, z) => {
     let h = 3.15;
-    for (const c of chambers) { const nd = nodes[c.n], d = Math.max(Math.abs(x - nd.x), Math.abs(z - nd.z)); if (d < c.h * GS + 0.5) h = Math.max(h, 3.15 + 1.5 * Math.min(1, (c.h * GS + 0.5 - d) / 2)); }
+    for (const c of chambers) { const nd = nodes[c.n], d = Math.max(Math.abs(x - nd.x), Math.abs(z - nd.z)); if (d < c.h * GS + 0.5) h = Math.max(h, 3.15 + (c.kind === 'nest' ? 2.6 : 1.5) * Math.min(1, (c.h * GS + 0.5 - d) / 2)); }
     const da = Math.hypot(x - arena.x, z - arena.z); if (da < arena.r + 1) h = Math.max(h, 3.15 + 6.2 * Math.max(0, Math.cos(Math.min(1, da / (arena.r + 1)) * Math.PI / 2)));
     const de = Math.max(Math.abs(x - entry.x), Math.abs(z - entry.z - 0.8)); if (de < 4.2) h = Math.max(h, 3.15 + 1.2 * Math.min(1, (4.2 - de) / 1.5));
     for (const p of pits) { const d = Math.max(Math.abs(x - p.cx) - (p.x1 - p.x0) / 2, Math.abs(z - p.cz) - (p.z1 - p.z0) / 2); if (d < 1.6) h = Math.max(h, 3.15 + 1.1 * Math.min(1, (1.6 - d) / 1.6)); }
@@ -262,6 +268,7 @@ export function makeLayout3(seed = 49) {
     for (const p of pits) if (p.edge === e) { const a = T(p.horiz ? p.a0 : p.cx, p.horiz ? p.cz : p.a0), b = T(p.horiz ? p.a1 : p.cx, p.horiz ? p.cz : p.a1); out.push([Math.min(a, b) - 0.9, Math.max(a, b) + 0.9, p]); }
     for (const v of vents) { const t = T(v.x, v.z); if (Math.abs((e.horiz ? v.z : v.x) - e.lat) < 0.5 && t > 0 && t < e.len) out.push([t - 1.0, t + 1.0]); }
     for (const q of plates) { const t = T(q.x, q.z); if (Math.abs((e.horiz ? q.z : q.x) - e.lat) < 1.2 && t > 0 && t < e.len) out.push([t - 1.2, t + 1.2]); }
+    if (e.a === nest) out.push([-1, 7 * GS + 0.4]); if (e.b === nest) out.push([e.len - 7 * GS - 0.4, e.len + 1]);   // im Kristallnest kein Ausbau
     return out; };
   for (const e of edges) {
     const { A, B, horiz, ux, uz, len, wM } = e, rot = horiz ? Math.PI / 2 : 0, ko = keepOut(e), free = (t, m = 0) => !ko.some(([a, b]) => t > a - m && t < b + m);
@@ -338,6 +345,7 @@ export function makeLayout3(seed = 49) {
     lamp(nd.x - 1.6, nd.z - 1.4, 3.3, c.kind !== 'station', 1.2); lamp(nd.x + 1.7, nd.z + 1.5, 3.3, c.kind === 'floez', 1.0);
     if (c.kind === 'station') { prop('Lore', nd.x + 2.4, nd.z - 2.3, 0.3, 1, 0.1, 0.6); props.push({ n: 'Lore_Ladung', x: nd.x + 2.4, y: 0.1, z: nd.z - 2.3, rot: 0.3, s: 1 }); prop('Lore', nd.x - 2.5, nd.z + 2.2, 1.9, 1, 0.1, 0.6); prop('Kohlehaufen', nd.x - 2.6, nd.z - 2.5, 1, 1.2, 0, 0.7); prop('CrateWooden', nd.x + 2.8, nd.z + 2.6, 0.4, 1, 0, 0.5); prop('Barrel', nd.x + 2.0, nd.z + 3.0, 0, 1, 0, 0.4); prop('Holzstapel', nd.x - 2.9, nd.z - 0.2, Math.PI / 2, 1, 0, 0.6); props.push({ n: 'Werkzeug', x: nd.x + c.h * GS - 0.12, y: 0, z: nd.z - 0.4, rot: Math.PI / 2, s: 1, flat: true }); prop('Seilrolle', nd.x - 1.2, nd.z + 3.2, 1, 1, 0); props.push({ n: 'Kette', x: nd.x + 0.4, y: 4.5, z: nd.z + 0.4, rot: 0, s: 1.6, top: true }); }
     else if (c.kind === 'floez') { for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.6; prop('Kohlehaufen', nd.x + Math.cos(a) * R * 0.9, nd.z + Math.sin(a) * R * 0.9, a, 0.9 + (k % 2) * 0.4, 0, 0.6); } props.push({ n: 'Werkzeug', x: nd.x + 0.8, y: 0, z: nd.z - c.h * GS + 0.12, rot: Math.PI, s: 1, flat: true }); prop('Schubkarre', nd.x - 1.0, nd.z + 0.9, 2.2, 1, 0, 0.5); seams.push({ x: nd.x, z: nd.z - c.h * GS, horiz: true, w: 0, side: 1, len: 5, wall: true }, { x: nd.x - c.h * GS, z: nd.z, horiz: false, w: 0, side: 1, len: 5, wall: true }); }
+    else if (c.kind === 'nest') continue;   // siehe unten: Kristallnest
     else { prop('CrateWooden', nd.x - R, nd.z - R + 0.3, 0.2, 1, 0, 0.5); prop('CrateWooden', nd.x - R + 1.0, nd.z - R, 1.1, 1, 0, 0.5); prop('Barrel', nd.x + R, nd.z - R + 0.2, 0, 1, 0, 0.4); prop('Barrel', nd.x + R - 0.8, nd.z - R, 0, 1, 0, 0.4); prop('Fels_2', nd.x + R - 0.3, nd.z + R - 0.4, 2, 1, 0, 0.7); prop('Holzstapel', nd.x, nd.z + R + 0.1, 0, 1, 0, 0.6); prop('Knochen', nd.x - R + 0.4, nd.z + R - 0.6, 0.8, 1, 0); }
   }
   // Eingangshalle: das Tor von Ebene 1 liegt im Rücken, zwei Lampen, Kisten, Werkzeug
@@ -443,7 +451,7 @@ export function makeLayout3(seed = 49) {
   const camps = [], ambush = [];
   const groupsMain = [['kumpel', 'kumpel'], ['fledermaus', 'fledermaus', 'fledermaus'], ['kumpel', 'geist'], ['kumpel', 'kumpel', 'geist'], ['geist', 'geist']];
   let gi = Math.floor(r() * 5);
-  for (let k = 2; k < path.length - 1; k += 2) { const nd = nodes[path[k]]; if (k % 4 === 0 && !nd.chamber) ambush.push({ id: 'a' + k, x: nd.x, z: nd.z, mobs: ['kumpel', 'kumpel'], r: 6.5 }); else camps.push({ id: 'p' + k, x: nd.x + 0.4, z: nd.z + 0.4, mobs: groupsMain[gi++ % groupsMain.length], tight: 1.3, wake: 26 }); }
+  for (let k = 2; k < path.length - 1; k += 2) { const nd = nodes[path[k]]; if (path[k] === nest) { gi++; camps.push({ id: 'nest', x: nd.x, z: nd.z, mobs: ['witwe'], tight: 0, wake: 20 }); } else if (Math.abs(k - nestK) === 1) { if (k > nestK) { const m = nodes[nest]; camps.push({ id: 'nest', x: m.x, z: m.z, mobs: ['witwe'], tight: 0, wake: 20 }); } } else if (k % 4 === 0 && !nd.chamber) ambush.push({ id: 'a' + k, x: nd.x, z: nd.z, mobs: ['kumpel', 'kumpel'], r: 6.5 }); else camps.push({ id: 'p' + k, x: nd.x + 0.4, z: nd.z + 0.4, mobs: groupsMain[gi++ % groupsMain.length], tight: 1.3, wake: 26 }); }
   const mimicAt = new Set([Math.floor(r() * dead.length), (Math.floor(r() * dead.length) + 3) % dead.length]);
   dead.forEach((n, k) => { const nd = nodes[n]; if (mimicAt.has(k)) { camps.push({ id: 'mim' + k, x: nd.x * 0.4 + chests[k].x * 0.6, z: nd.z * 0.4 + chests[k].z * 0.6, mobs: ['mimic'], tight: 0, wake: 18 }); return; } camps.push({ id: 'd' + k, x: (nd.x + chests[k].x) / 2, z: (nd.z + chests[k].z) / 2, mobs: nd.old ? ['skorpion', 'skorpion'] : k % 3 === 0 ? ['kumpel', 'geist'] : k % 3 === 1 ? ['fledermaus', 'fledermaus', 'fledermaus'] : ['kumpel', 'kumpel'], tight: 1.0, wake: 24 }); });
   for (const nd of nodes.slice(0, N)) if (nd.old && nd.deg >= 2 && !onPath.has(nd.id) && r() < 0.45) camps.push({ id: 'o' + nd.id, x: nd.x, z: nd.z, mobs: ['skorpion', 'skorpion', 'fledermaus'], tight: 1.2, wake: 24 });
@@ -512,6 +520,16 @@ export function makeLayout3(seed = 49) {
         if (q() < 0.18) { const t = 2 + q() * (e.len - 4), sd = q() < 0.5 ? -1 : 1, p = e.at(t, sd * (e.wM / 2 - 0.45)); props.push({ n: 'Kerzen', x: p.x, y: 0, z: p.z, rot: q() * 6.28, s: 1.3 }); props.push({ n: 'Skull', x: p.x + 0.35, y: 0, z: p.z - 0.2, rot: q() * 6.28, s: 1 }); lamps.push({ x: p.x, y: 0.5, z: p.z, c: [1.0, 0.7, 0.35], k: 0.6, R: 3.4, soft: 2, hidden: true }); } }
     }
   }
+  // ---- Kristallnest: Kokons und Eier an den Wänden, Netze in den Ecken und am Boden, türkises Glimmen (Modelle aus bosswerk.glb, minibosse.js)
+  const miniDeko = [], nestRect = [];
+  if (nest != null) { const nd = nodes[nest], R = 7 * GS, stelle = [[-3.75, -1], [3.75, -1], [1, -3.75], [1, 3.75], [3.75, 1], [-3.75, 1], [-1, 3.75], [-1, -3.75]];
+    for (const L0 of [props, lamps, webs, decals]) for (let i = L0.length - 1; i >= 0; i--) { const p = L0[i]; if (Math.max(Math.abs(p.x - nd.x), Math.abs(p.z - nd.z)) < R + 0.2 && (L0 !== lamps || !p.hidden) && p.n !== 'Drehplatte') L0.splice(i, 1); }   // die Drehplatte bleibt, sonst enden die Gleise mitten im Raum
+    stelle.forEach(([a, b], i) => { const quer = Math.abs(a) < 2, x = nd.x + (quer ? a * (R - 0.95) : a), z = nd.z + (quer ? b : b * (R - 0.95)), rot = quer ? (a < 0 ? Math.PI / 2 : -Math.PI / 2) : (b < 0 ? 0 : Math.PI), ei = i % 2 === 1 || i === 6;
+      miniDeko.push(ei ? { n: 'Z_Ei', x, z, y: 0, rot: rot + i * 1.3, s: 1 + (i % 3) * 0.12 } : { n: 'Z_Kokon', x, z, y: 0, rot, s: 0.95 + (i % 3) * 0.08 }); nestRect.push([x, z]); circle(x, z, ei ? 0.62 : 0.55, 'ding');
+      if (ei) lamps.push({ x: x + (quer ? -a * 0.7 : 0), y: 0.9, z: z + (quer ? 0 : -b * 0.7), c: [0.24, 0.95, 0.85], k: 1.25, R: 7, soft: 3, crystal: true }); });
+    for (const [sx, sz, rot] of [[-1, -1, 0], [-1, 1, Math.PI / 2], [1, 1, Math.PI], [1, -1, -Math.PI / 2]]) miniDeko.push({ n: 'Z_Eckennetz', x: nd.x + sx * (R - 0.75), z: nd.z + sz * (R - 0.75), y: 3.15, rot, s: 1.15 });
+    for (const [dx, dz, s] of [[2.6, 2.4, 1.5], [-2.7, -2.2, 1.3], [-2.4, 2.8, 1.15], [2.9, -2.7, 1.2]]) miniDeko.push({ n: 'Z_Netz', x: nd.x + dx, z: nd.z + dz, y: 0.035, rot: dx * 3, s });
+    lamps.push({ x: nd.x, y: 4.2, z: nd.z, c: [0.35, 0.85, 0.82], k: 1.9, R: 12, soft: 40, hidden: true, crystal: true }); }
   // ---- Aufräumen: Was lose am Stoß oder an der Firste steht, weicht Stempeln, Gleisen, Fallen und den anderen Dingen aus (ohne Würfel).
   // Die festen Zusammenstellungen (Einstürze, Maschinen, Säulen, Gleisenden) bleiben, wo sie sind. Findet sich kein Platz, entfällt das Teil.
   const taken = new Footprints(FOOT3, 4), high = new Footprints(FOOT3, 4), stoss = new Footprints(FOOT3, 4);   // Boden, Firste, Wandfläche
@@ -524,7 +542,7 @@ export function makeLayout3(seed = 49) {
     for (const l of lamps) if (!l.hidden && !l.crystal) high.add(high.rect(l.x, l.z, 0.18, 0.18), 'lampe');
     for (const q of rails) box(taken, q, 0, 0, 0.56, 1.2, 'gleis');
     for (const s of signs) taken.add(taken.rect(s.x, s.z, 0.3, 0.3), 'schild');
-    for (const c of chests) taken.add(taken.rect(c.x, c.z, 0.65, 0.65), 'truhe');
+    for (const c of chests) taken.add(taken.rect(c.x, c.z, 0.65, 0.65), 'truhe'); for (const [x, z] of nestRect) taken.add(taken.rect(x, z, 0.8, 0.8), 'nest');
     taken.add(taken.rect(bossChest.x, bossChest.z, 0.8, 0.8), 'truhe'); taken.add(taken.rect(portal.x, portal.z, 3.0, 0.9), 'portal');
     for (const b of lavaStrips) taken.add(taken.rect((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2), 'lava');
     for (const p of pits) taken.add(taken.rect(p.cx, p.cz, (p.x1 - p.x0) / 2 + 0.25, (p.z1 - p.z0) / 2 + 0.25), 'schlucht');
@@ -595,7 +613,7 @@ export function makeLayout3(seed = 49) {
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
     maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, squeezes, pillars, entry, arena, portal,
     taken, frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
-    chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, shafts, critters: [],
+    miniDeko, chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, shafts, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),
     fog: { x: arena.x, z: arena.z, r0: 120, r1: 13.5 },
     boss: { key: 'waechter', x: arena.x, z: arena.z - 2.5 },

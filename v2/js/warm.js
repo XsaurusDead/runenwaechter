@@ -2,7 +2,7 @@
 // übersetzt und zur Grafikkarte geschickt. Sonst passiert das erst beim ersten Anblick – und ruckelt dann mitten im Kampf.
 import * as THREE from 'three';
 import { creatures, spawnCreature } from './assets.js';
-import { dissolvable } from './view.js';
+import { dissolvable, LOOK } from './view.js';
 import { runeSamples } from './rune-player.js';
 import { ZELLEN } from './cells.js';
 
@@ -10,7 +10,7 @@ import { ZELLEN } from './cells.js';
 const SAMPLES = new Map();
 function enemySample(key) {
   if (!creatures[key]) return null;
-  if (!SAMPLES.has(key)) { const c = spawnCreature(key); c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry); }); c.root.scale.setScalar(0.01); SAMPLES.set(key, c.root); }
+  if (!SAMPLES.has(key)) { const c = spawnCreature(key); c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry, LOOK[key]?.saum); }); c.root.scale.setScalar(0.01); SAMPLES.set(key, c.root); }
   return SAMPLES.get(key);
 }
 const hasLight = (o) => { let l = false; o.traverse(q => { if (q.isLight) l = true; }); return l; };

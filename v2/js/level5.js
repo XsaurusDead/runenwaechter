@@ -2,6 +2,7 @@
 import { figurStufen, lib } from './assets.js';
 import { gangart } from './gang.js';
 import { registerEnemies, registerProj } from './sim.js';
+import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
 import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout5, PLAT_R } from './layout5.js';
 import { buildWorld5 } from './world5.js';
@@ -195,19 +196,23 @@ export function register() {
     watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8, proj: 'gtsonne', mund: 1.6 },
     azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.7, body: 2.9, hc: 2.3, spots: [[3.0, 3.8, 1.1]], dmg: 18, ai: bossAI, aggro: 23, boss: true, lethal: rebirth },
     phoenix: PHOENIX,
+    glutritter: MINI.glutritter,   // Miniboss auf dem Vorsprung (minibosse.js)
   });
   registerProj({ hglut: { r: 0.24, enemy: true }, phglut: { r: 0.3, enemy: true }, phkranz: { r: 0.3, enemy: true }, phfeder: { r: 0.26, enemy: true } });
   gegnerAnmelden({ registerLooks, registerProj, registerProjLooks, registerRuneProj, registerFx });   // Modelle, Bewegungen, Effekte (Paket „Glutthron“)
   registerProjLooks({ hglut: [0xff6a20, 0.9, 3], phglut: [0xffb030, 1.3, 1], phkranz: [0xff9a30, 1.2, 0], phfeder: [0xffb040, 1, 0] });
+  registerLooks({ glutritter: MINI_LOOKS.glutritter });
   registerBossFx();
   azgorRegister({ registerLooks, registerFx, registerRuneProj });   // Drache und Phönix: Modelle, Bewegungen, Effekte (Paket „Azgoroth“)
 }
 
+let LEICHT = false;
 export async function load({ loadCreature, loadKit, light }) {
   const alt = () => GT.da || lib.GK_Becken ? null : loadKit('assets/glutkrone.glb');   // die bisherige Halle nur, wenn das Kit fehlt
-  await Promise.all([ladeGlutthron(loadKit, light).then(alt), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]);
-  await figurStufen(`assets/glutthron/figuren${light ? '_mobil' : ''}_fern.bin`, { ...GT_FILES, ...Object.fromEntries(FAUNA[5].map(id => [id, id])) }, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
-  gangart('imp', { weit: 1.8 }); gangart('hound', { weit: 1.8 }); gangart('brute', { weit: 1.55, sprung: 0.15 });
+  LEICHT = !!light; let ritter;
+  await Promise.all([ladeGlutthron(loadKit, light).then(alt), ladeMini(loadCreature, 'glutritter', 'glutthron/EmberKnight', 'brute', light).then(f => (ritter = f)), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]); ritter();
+  await figurStufen(`assets/glutthron/figuren${light ? '_mobil' : ''}_fern.bin`, { ...GT_FILES, glutritter: 'EmberKnight', ...Object.fromEntries(FAUNA[5].map(id => [id, id])) }, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
+  gangart('imp', { weit: 1.8 }); gangart('hound', { weit: 1.8 }); gangart('brute', { weit: 1.55, sprung: 0.15 }); gangart('glutritter', { weit: 1.5, sprung: 0.1 });
 }
 
 export function build(scene, Q) {
@@ -216,6 +221,7 @@ export function build(scene, Q) {
   // Zieltext für die Zauberliste. s = { key, boss }
   layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe und tritt durch das Portal im Norden der Plattform' : 'Ziel: Besiege Azgoroth auf der großen Plattform';
   const world = (GT.an ? baueGlutthron : buildWorld5)(layout, scene, Q);   // ohne Kit Glutthron die bisherige Welt
+  lagerDeko(layout, world, LEICHT, 0.12);
   addFauna(5, layout, world);   // Feuerfalter, Glutmolche, Basaltkrabben, Aschensegler
   return { layout, world };
 }

@@ -22,8 +22,8 @@ const ART = {
 THEMEN.forEach((n, i) => { ART[n].nr = i; ART[n].name = n; ART[n].hellC = new THREE.Color(ART[n].hell); ART[n].tiefC = new THREE.Color(ART[n].tief); });
 // Welche Modelle eine Ebene braucht: [Name, höchstens gleichzeitig (PC), höchstens gleichzeitig (Quest)]
 const grund = (A) => [...A.stachel.map(n => [n, 90, 34]), [A.fall[0], 14, 8]];
-const VORRAT = { 1: [...grund(ART.natur), ['N_Ranke', 60, 28], ['N_Pilz', 14, 8]], 2: [...grund(ART.eis), ['E_Kralle', 60, 28]], 3: [...grund(ART.erz), ['Z_Hand', 60, 24], ['Z_Lore', 5, 4], ...ART.glut.stachel.map(n => [n, 40, 16])],
-  4: [...grund(ART.sand), ['S_Obelisk', 14, 9], ['S_Sonne', 2, 1]], 5: [...grund(ART.glut)] };
+const VORRAT = { 1: [...grund(ART.natur), ['N_Ranke', 60, 28], ['N_Pilz', 14, 8], ['N_Furche', 8, 5], ['N_Dornpfeil', 44, 34], ['N_Brocken', 14, 10]], 2: [...grund(ART.eis), ['E_Kralle', 60, 28]], 3: [...grund(ART.erz), ['Z_Hand', 60, 24], ['Z_Lore', 5, 4], ['Z_Netz', 8, 5], ['Z_Netzball', 6, 4], ['Z_Splitter', 40, 30], ...ART.glut.stachel.map(n => [n, 40, 16])],
+  4: [...grund(ART.sand), ['S_Obelisk', 14, 9], ['S_Sonne', 2, 1], ['S_Faust', 6, 4]], 5: [...grund(ART.glut), ['G_Sichel', 6, 4], ['G_Kugel', 24, 18]] };
 const STUECKE = { 1: ['N_Brocken'], 2: ['E_Brocken'], 3: ['Z_Brocken', 'G_Brocken'], 4: ['S_Brocken'], 5: ['G_Brocken'] };
 
 let LEICHT = false, MUSTER = null; const ZEIT = { value: 0 };
@@ -187,8 +187,8 @@ class Schwaden {
   // dichte 1 = deckender Staub, 0 = leuchtender Dunst
   neu(p, o) { if (this.W.length >= this.max) this.W.shift(); this.W.push({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0.4, vz: 0, s: 0.6, w: 1.1, t: 0, l: 1.2, a: 0.5, d: 1, boden: -1e4, zug: 1.6, r: Math.random() * TAU, dr: wurf(-0.5, 0.5), sd: Math.random(), c: ART.erz.hellC, ...o }); }
   update(dt) {
-    const g = this.netz.geometry.attributes; this.W = this.W.filter(w => (w.t += dt) < w.l); let i = 0;
-    for (const w of this.W) { const k = w.t / w.l, b = Math.max(0, 1 - w.zug * dt); w.vx *= b; w.vz *= b; w.vy = w.vy * b; w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt; w.r += w.dr * dt; g.i0.setXYZW(i, w.x, w.y, w.z, w.s + w.w * Math.sqrt(k)); g.i1.setXYZW(i, w.c.r, w.c.g, w.c.b, w.a * weich(0, 0.12, k) * (1 - k * k)); g.i2.setXYZW(i, w.r, w.sd, k, w.d); g.i3.setX(i, w.boden); i++; }
+    const g = this.netz.geometry.attributes; this.W = this.W.filter(w => (w.t += dt) < w.l); let i = 0; const viel = Math.min(1, Math.pow((LEICHT ? 14 : 42) / Math.max(1, this.W.length), 0.7));   // viele Schwaden zugleich: jeder dünner, damit niemand blind kämpft
+    for (const w of this.W) { const k = w.t / w.l, b = Math.max(0, 1 - w.zug * dt); w.vx *= b; w.vz *= b; w.vy = w.vy * b; w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt; w.r += w.dr * dt; g.i0.setXYZW(i, w.x, w.y, w.z, w.s + w.w * Math.sqrt(k)); g.i1.setXYZW(i, w.c.r, w.c.g, w.c.b, w.a * viel * weich(0, 0.12, k) * (1 - k * k)); g.i2.setXYZW(i, w.r, w.sd, k, w.d); g.i3.setX(i, w.boden); i++; }
     const m = this.netz; m.count = i; m.visible = i > 0; if (i) g.i0.needsUpdate = g.i1.needsUpdate = g.i2.needsUpdate = g.i3.needsUpdate = true;
   }
 }
@@ -237,7 +237,7 @@ class Bosswerk {
   boden(o) { return this.zeichen.lege(this.H, { ...o, nr: ART[o.s].nr }); }
   matrix(x, y, z, yaw = 0, sx = 1, sy = sx, sz = sx, nx = 0, nz = 0, roll = 0) { Q1.setFromAxisAngle(UP, yaw); if (nx || nz) { N1.set(nx, 1, nz).normalize(); Q2.setFromUnitVectors(UP, N1); Q1.premultiply(Q2); } if (roll) Q1.multiply(Q2.setFromAxisAngle(N1.set(0, 0, 1), roll)); return M1.compose(P1.set(x, y, z), Q1, S1.set(sx, sy, sz)); }
   // Modell, das aus dem Boden schießt, kurz steht und wieder versinkt. h = Größe, t0 = Verzögerung, halt = Standzeit
-  dorn(name, x, z, h, { t0 = 0, halt = 0.8, yaw = Math.random() * TAU, nx = 0, nz = 0, auf = 0.13, ab = 0.35, breit = 1 } = {}) { this.dinge.push({ name, x, y: this.y(x, z) - 0.04, z, h, yaw, nx, nz, t: -t0, auf, halt, ab, breit }); }
+  dorn(name, x, z, h, { t0 = 0, halt = 0.8, yaw = Math.random() * TAU, nx = 0, nz = 0, auf = 0.13, ab = 0.35, breit = 1, dy = -0.04 } = {}) { this.dinge.push({ name, x, y: this.y(x, z) + dy, z, h, yaw, nx, nz, t: -t0, auf, halt, ab, breit }); }
   // Trümmer: springen vom Boden ab und liegen kurz
   brocken(s, x, y, z, n, { kraft = 5, gr = 0.22, weit = 0.4, hoch = 1 } = {}) {
     const name = ART[s].brocken; if (!this.st[name]?.netze.length) return; const fern = this.fern(x, z); n = Math.round(n * (LEICHT ? 0.35 : 1) * (fern > 24 ? 0.4 : 1));
@@ -279,18 +279,40 @@ class Bosswerk {
     if (Math.random() < dt * (LEICHT ? 7 : 16)) { const a = Math.random() * TAU; this.view.ctx.fx.fine.emit(V(p.x + Math.cos(a) * R * 0.8, p.y + Math.random() * v.def.hc * 1.6, p.z + Math.sin(a) * R * 0.8), 2, A.hell, { speed: 0.5, life: 1.1, gravity: -1.4 }); }
     if (Math.random() < dt * 3) { const x = p.x + wurf(-R, R), z = p.z + wurf(-R, R), y = this.y(x, z); this.schwaden.neu({ x, y: y + 0.35, z }, { boden: y, s: 0.35, w: 0.9, l: 1.8, a: 0.17 * k, d: 0.35, c: A.hellC, vy: 0.8 }); }
   }
+  // ---- Geschosse der Minibosse: Modell, Größe, Bewegung (pfeil = Spitze voraus mit Drall, sonst Taumeln), Thema und Schweif. Alle gleichen
+  // liegen in einem Vorrat (ein Aufruf je Stoff, auch wenn 28 Dornen fliegen)
+  minigeschoss(kind) {
+    const M = MINIGESCHOSS[kind], P = this.v[M.n]; if (!P?.netze.length) return null; const g = new THREE.Group(), A = ART[M.s], nr = A.nr, sd = Math.random(), ax = wurf(4, 9), az = wurf(-3, 3), dreh = new THREE.Quaternion(); let q = 0, t = 0;
+    g.userData.bw = (v, dt) => { t += dt; const p = g.position, l = Math.hypot(v.vx, v.vy, v.vz), gr = M.gr * weich(-0.05, 0.12, t);
+      if (M.pfeil) { if (l > 0.1) dreh.setFromUnitVectors(N1.set(0, 0, 1), S1.set(v.vx / l, v.vy / l, v.vz / l)); Q1.copy(dreh).multiply(Q2.setFromAxisAngle(N1.set(0, 0, 1), t * M.pfeil)); } else { E1.set(t * ax, sd * 6, t * az); Q1.setFromEuler(E1); }
+      P.setze(M1.compose(P1.copy(p), Q1, S1.set(gr, gr, gr)));
+      if (M.glanz) { const k = M.glanz * (1 + 0.08 * Math.sin(t * 23)); this.h.kuppel.setze(this.matrix(p.x, p.y, p.z, t * 4, k), 0.14, nr, sd + t * 0.1, 0.75, 1); }
+      if (M.schweif && l > 0.1) { Q1.setFromUnitVectors(N1.set(0, 0, 1), S1.set(-v.vx / l, -v.vy / l, -v.vz / l)); const b = M.schweif * 0.42; this.h.atem.setze(M1.compose(P1.copy(p), Q1, S1.set(b, b, M.schweif * 2.4)), 0, nr, sd, 0.85); }
+      if ((q += dt) < 0.035) return; q = 0; if (M.funken) this.view.ctx.fx.fine.emit(V(p.x, p.y, p.z), LEICHT ? 1 : M.funken, Math.random() < 0.35 ? A.rand : A.hell, { speed: 0.7, life: 0.45, gravity: M.s === 'glut' ? -1.5 : 2, jitter: M.gr * 0.4 }); if (M.staub && Math.random() < 0.7) this.schwaden.neu(p, { s: 0.14 * M.staub, w: 0.45 * M.staub, l: 0.7, a: 0.35, d: 0.8, c: M.s === 'glut' ? SCHWARZ : A.staubC || (A.staubC = new THREE.Color(A.staub)), vy: 0.2 }); };
+    return g;
+  }
   // ---- Geschosse: Wurfhacke und Sprengfass
   geschoss(kind) {
+    if (MINIGESCHOSS[kind]) return this.minigeschoss(kind);
     const n = { bwhacke: 'BW_Z_Hacke', bwfass: 'BW_Z_Fass' }[kind]; if (!n || !lib[n]) return null; const g = new THREE.Group(), m = instantiate(n, { still: true }), halt = new THREE.Group(); m.traverse(o => { if (o.isMesh) o.material = modellstoff2(o.material); }); halt.add(m); g.add(halt); let z = 0;
     if (kind === 'bwhacke') { m.rotation.x = Math.PI / 2; m.scale.setScalar(0.95); } else m.scale.setScalar(0.85);
     g.userData.bw = (v, dt) => { if (kind === 'bwhacke') { halt.rotation.y += dt * 19; const h = g.position; for (const q of [0, Math.PI]) this.h.hieb.setze(this.matrix(h.x, h.y - 0.02, h.z, halt.rotation.y + q, 0.95), 0.5, 2, q, 0.8, 1); if ((z += dt) > 0.05) { z = 0; const a = halt.rotation.y, p = g.position; for (const q of [0, Math.PI]) this.view.ctx.fx.fine.emit(V(p.x + Math.sin(a + q + 1.2) * 0.7, p.y, p.z + Math.cos(a + q + 1.2) * 0.7), 2, 0x8affea, { speed: 0.3, life: 0.35 }); } } else { halt.rotation.x += dt * 7; halt.rotation.z += dt * 2; const p = g.position; this.view.ctx.fx.fine.emit(V(p.x, p.y + 0.5, p.z), 2, Math.random() < 0.5 ? 0xffc040 : 0xff7a20, { speed: 1.4, life: 0.4 }); if ((z += dt) > 0.09) { z = 0; this.schwaden.neu(p, { s: 0.15, w: 0.4, l: 0.7, a: 0.4, d: 0.8, c: SCHWARZ, vy: 0.5 }); } } };
     return g;
   }
 }
+const MINIGESCHOSS = {
+  mberde: { n: 'N_Brocken', gr: 0.75, s: 'natur', staub: 1.2 }, mbdorn: { n: 'N_Dornpfeil', gr: 1.25, s: 'natur', pfeil: 6, funken: 2, schweif: 0.8 },
+  mbnetz: { n: 'Z_Netzball', gr: 1, s: 'erz', pfeil: 5, funken: 2 }, mbsplitter: { n: 'Z_Splitter', gr: 1.05, s: 'erz', pfeil: 9, funken: 2, schweif: 0.6 },
+  mbfaust: { n: 'S_Faust', gr: 1.15, s: 'sand', pfeil: 3, staub: 1.5, funken: 3, schweif: 1.1 }, mbkugel: { n: 'G_Kugel', gr: 1, s: 'glut', pfeil: 4, staub: 0.9, funken: 4, schweif: 0.9, glanz: 0.55 },
+};
 const SCHWARZ = new THREE.Color(0x2a2220), EINZEL = new Map();
 // Wie modellstoff, aber für einzelne Netze (ohne Lagen): Leuchten als Eigenfarbe
 // Geschosse leuchten leicht aus eigener Farbe, damit man sie auch in der dunklen Mine rechtzeitig sieht
 function modellstoff2(m) { if (EINZEL.has(m)) return EINZEL.get(m); const q = m.clone(), l = /Leucht/.test(m.name); q.userData = { shared: true }; q.emissive.set(l ? 0x9adfd8 : 0xffffff); q.emissiveIntensity = l ? 0.7 : 0.55; q.emissiveMap = m.map; EINZEL.set(m, q); return q; }
+
+// Stoff, der k-fach in seiner eigenen Farbe leuchtet (Bild mal Eckfarben), für einzelne Netze: Geschosse der Minibosse, Lagerschmuck in der Mine
+const HELL = new Map();
+export function eigenhell(m, k, puls = false) { const n = m.uuid + k + puls; if (HELL.has(n)) return HELL.get(n); const q = m.clone(); q.userData = { shared: true }; q.emissive?.set(0); q.onBeforeCompile = (s) => { s.uniforms.uEigen = { value: k }; s.uniforms.uT = ZEIT; if (puls) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBw = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uEigen, uT;' + (puls ? ' varying vec3 vBw;' : '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uEigen' + (puls ? ' * (0.75 + 0.4 * sin(uT * 2.3 + dot(vBw, vec3(0.9, 1.6, 0.7))))' : '') + ';'); }; q.customProgramCacheKey = () => 'bwEigen' + puls; HELL.set(n, q); return q; }
 
 // ================================================================ Einschläge der Kreise
 const WUCHT = {
@@ -303,7 +325,7 @@ const WUCHT = {
   ausbruch(B, x, z, r, i, s) { B.licht(s, x, z, r * 0.7, 5, 0.6, 1.2); B.stoss1(s, x, B.y(x, z) + 0.2, z, r * 1.2, 0.45, 1); B.wucht(s, x, z, r, 1.6); B.staub(s, x, B.y(x, z) + 0.5, z, 10, r * 0.5, { auf: 3.5, gr: 1 }); },
   kaefig(B, x, z, r, i, s) { const [m, h] = ART[s].zange, R = (r + i) / 2, n = Math.round(klemm(TAU * R / 1.35, 7, LEICHT ? 9 : 14)); for (let k = 0; k < n; k++) { const a = k * TAU / n, px = x + Math.sin(a) * R, pz = z + Math.cos(a) * R; B.dorn(m, px, pz, h * wurf(0.92, 1.1), { t0: k % 2 * 0.05, halt: 0.95, yaw: a + Math.PI, auf: 0.17, ab: 0.4 }); if (k % 3 === 0) B.brocken(s, px, B.y(px, pz), pz, 4, { kraft: 4, gr: 0.16 }); } B.staub(s, x, B.y(x, z), z, 9, r, { gr: 0.8 }); B.funken(s, x, B.y(x, z) + 0.3, z, 30, { jitter: r * 1.6 }); B.ton(ART[s].ton, x, z); B.beben(x, z, r, 0.25); },
   hand(B, x, z, r, i, s) { WUCHT.kaefig(B, x, z, r, i, s); B.stoss1(s, x, B.y(x, z) + 0.1, z, r * 1.1, 0.5, 0.7, false, 0.4); },
-  explosion(B, x, z, r, i, s) { const y = B.y(x, z); B.stoss1(s, x, y + 0.5, z, r * 0.95, 0.75, 1, true, 0.85); B.stoss1(s, x, y + 0.3, z, r * 1.35, 0.35, 1.3); B.wucht(s, x, z, r, 1.5, false); B.staub(s, x, y + 0.8, z, 9, r * 0.5, { c: 0x2a2220, auf: 2.2, gr: 1.1, l: 1.9, a: 0.6 }); B.view.ctx.fx.big.emit(V(x, y + 0.5, z), LEICHT ? 8 : 18, 0xff8a2a, { speed: 4, life: 0.6, gravity: -2 }); B.ton('explode', x, z, 40); B.beben(x, z, r, 0.45); B.blitz(x, y + 1, z, 0xffa040, 0.25); },
+  explosion(B, x, z, r, i, s) { const y = B.y(x, z); B.stoss1(s, x, y + 0.5, z, r * 0.95, 0.75, 1, true, 0.85); B.stoss1(s, x, y + 0.3, z, r * 1.35, 0.35, 1.3); B.wucht(s, x, z, r, 1.5, false); B.staub(s, x, y + 0.8, z, 9, r * 0.5, { c: 0x4e3c38, auf: 2.4, gr: 1.0, l: 1.25, a: 0.42 }); B.view.ctx.fx.big.emit(V(x, y + 0.5, z), LEICHT ? 8 : 18, 0xff8a2a, { speed: 4, life: 0.6, gravity: -2 }); B.ton('explode', x, z, 40); B.beben(x, z, r, 0.45); B.blitz(x, y + 1, z, 0xffa040, 0.25); },
   obelisk(B, x, z, r, i, s) { B.dorn('S_Obelisk', x, z, 1.6, { halt: 2.1, auf: 0.24, ab: 0.5, yaw: wurf(0, 1.5) }); B.wucht(s, x, z, r, 1.2); const y = B.y(x, z); B.lauf(1.55, (dt, t) => { if (Math.random() < dt * 22) { const a = Math.random() * TAU; B.view.ctx.fx.fine.emit(V(x + Math.cos(a) * 1.5, y + 3.4 + wurf(-1, 1), z + Math.sin(a) * 1.5), 2, 0xffe080, { speed: 2.4, dir: V(-Math.cos(a), 0, -Math.sin(a)), spread: 0.1, life: 0.5, drag: 0 }); } }, { vor: 0.2 }); },
   sonnenring(B, x, z, r, i, s) { const y = B.y(x, z); B.stoss1(s, x, y + 0.4, z, r * 1.05, 0.5, 1.5, false, 0.35); B.licht(s, x, z, 0.8, 6, 0.55, 1.6); B.funken(s, x, y + 0.5, z, 50, { speed: 7, gravity: 2, dir: null, spread: 1 }); B.staub(s, x, y, z, 8, r * 0.7, { c: 0xffd070, d: 0.25, a: 0.35 }); B.blitz(x, y + 2, z, 0xffd060, 0.2); B.ton('fireball', x, z); B.beben(x, z, r, 0.25); },
 };
@@ -365,8 +387,19 @@ const TUN = {
       B.h.atem.setze(M1.compose(P1.set(px + sx * 1.2, y + 1.1, pz + sz * 1.2), Q1.setFromAxisAngle(UP, g + Math.PI), S1.set(1.4 * k, 1.2 * k, 5)), 0, A.nr, 0.4, 0.8 * k);
       if ((q += dt) > 0.03) { q = 0; for (const o of [-0.85, 0.85]) B.view.ctx.fx.fine.emit(V(px + sz * o, y + 0.1, pz - sx * o), LEICHT ? 2 : 5, Math.random() < 0.5 ? 0xffc040 : 0x8affea, { speed: 3.5, dir: V(-sx, 0.5, -sz), spread: 0.35, life: 0.4, gravity: 6 }); if (Math.random() < 0.6) B.staub(s, px, y, pz, 1, 0.6, { gr: 0.8, a: 0.4 }); B.beben(px, pz, 2, 0.12); } }, { vor: d, id: ev.id, ende: () => { const px = x + sx * l, pz = z + sz * l; B.stoss1(s, px, B.y(px, pz) + 1, pz, 2.4, 0.4, 1); B.wucht(s, px, pz, 1.6, 1.4); } });
   },
+  // Furche und Erdauswurf hinter dem Keiler
+  furche(B, ev, s) { const { x, z, g } = ev, y = B.y(x, z), e = 0.6, nx = (B.y(x - e, z) - B.y(x + e, z)) / (2 * e), nz = (B.y(x, z - e) - B.y(x, z + e)) / (2 * e); B.dorn('N_Furche', x, z, wurf(0.85, 1.1), { yaw: g + wurf(-0.15, 0.15), auf: 0.12, halt: 7, ab: 1.2, nx, nz, dy: -0.02 }); B.brocken(s, x, y, z, 6, { kraft: 5, gr: 0.17, weit: 0.6 }); B.staub(s, x, y, z, 3, 0.7, { gr: 0.9 }); },
+  // Benommen: Lichter und Splitter kreisen um den Kopf
+  benommen(B, ev, s, v) { const l = ev.l; B.lauf(l, (dt, t) => { if (!v?.root) return; const m = B.maul(v, 0.2), k = weich(0, 0.2, t) * weich(0, 0.4, l - t), P = B.st[ART[s].brocken]; for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + t * 4.5, px = m.x + Math.cos(a) * 0.95, pz = m.z + Math.sin(a) * 0.95, py = m.y + 1.0 + 0.12 * Math.sin(t * 6 + i * 2); if (i % 2 && P) { E1.set(a, a * 2, 0); const q = 0.16 * k; P.setze(M1.compose(P1.set(px, py, pz), Q1.setFromEuler(E1), S1.set(q, q, q))); } else if (Math.random() < dt * 40) B.view.ctx.fx.emit(V(px, py, pz), 1, 0xffe27a, { speed: 0.15, life: 0.35, gravity: 0 }); } B.h.scheibe.setze(B.matrix(m.x, m.y + 0.95, m.z, t * 3, 1.15, 1, 1.15), 0, ART[s].nr, 0.4, 0.8 * k, 1); }, { id: ev.id }); if (v && v.actions.Hit) { B.view.play(v, 'Hit', 0.08, true); v.holdT = 0.7; } B.ton('slam', ev.x, ev.z); },
+  // Flammensichel: rast flach über den Boden und zieht Feuer hinter sich her
+  sichel(B, ev, s) {
+    const { x, z, g, l, b, v } = ev, sx = Math.sin(g), sz = Math.cos(g), A = ART[s], y0 = B.y(x, z), T = l / v, sd = Math.random(); let q = 0, yy = y0; B.ton('fireball', x, z, 30);
+    B.lauf(T, (dt, t) => { const w = v * t, px = x + sx * w, pz = z + sz * w, k = weich(0, 0.1, t) * weich(0, 0.18, T - t); yy += (Math.max(B.y(px, pz), y0 - 1.2) - yy) * Math.min(1, dt * 14); B.v.G_Sichel?.setze(B.matrix(px, yy - 0.18, pz, g, b / 1.5 * (0.6 + 0.4 * k), k, 1)); B.h.hieb.setze(B.matrix(px - sx * b * 0.55, yy + 0.42, pz - sz * b * 0.55, g, b * 1.25), 0.45, A.nr, sd, k, 1); B.h.scheibe.setze(B.matrix(px, yy + 0.06, pz, 0, b * 1.1, 1, b * 0.7), 0, A.nr, sd, k * 0.7);
+      if ((q += dt) > 0.03) { q = 0; for (let i = 0; i < (LEICHT ? 2 : 5); i++) { const o = wurf(-b, b), ex = px + sz * o - sx * Math.abs(o) * 0.5, ez = pz - sx * o - sz * Math.abs(o) * 0.5; B.view.ctx.fx.big.emit(V(ex, yy + 0.25, ez), 1, Math.random() < 0.5 ? 0xff8a20 : 0xffc040, { speed: 0.6, life: 0.45, gravity: -2.5 }); } B.funken(s, px, yy + 0.2, pz, 4, { jitter: b, speed: 2 }); if (Math.random() < 0.5) B.schwaden.neu({ x: px - sx, y: yy + 0.5, z: pz - sz }, { c: SCHWARZ, a: 0.3, s: 0.3, w: 0.8, vy: 0.9, l: 0.9 }); } }, { ende: () => { const px = x + sx * l, pz = z + sz * l; B.stoss1(s, px, yy + 0.4, pz, b * 1.2, 0.35, 0.9, true); } });
+  },
   zone(B, ev, s) {
-    const { x, z, r, l, d } = ev, y = B.y(x, z); B.boden({ art: 3, x, z, r, d, leben: l, s }); if (s === 'natur') B.fuelle(x, z, r * 0.8, 0, LEICHT ? 2 : 4, (px, pz) => B.dorn('N_Pilz', px, pz, wurf(0.6, 1.05), { t0: d + wurf(0, 0.3), auf: 0.35, halt: l - 0.7, ab: 0.5 })); if (s === 'eis') B.fuelle(x, z, r * 0.85, 0, LEICHT ? 2 : 4, (px, pz, q, cx, cz, i) => B.dorn(ART.eis.stachel[i % 2], px, pz, wurf(0.3, 0.55), { t0: d + wurf(0, 0.2), halt: l - 0.7, ab: 0.5 }));
+    const { x, z, r, l, d } = ev, y = B.y(x, z); if (ev.w === 'netz') { B.boden({ art: 3, x, z, r, d, leben: l, s, kraft: 0.45 }); B.dorn('Z_Netz', x, z, r, { t0: d, auf: 0.16, halt: l - 0.9, ab: 0.7, dy: 0.03 }); B.staub(s, x, y, z, 4, r * 0.5, { c: 0xe8fff8, a: 0.3, gr: 0.6 }); B.funken(s, x, y + 0.2, z, 16, { jitter: r }); B.ton('bwhieb', x, z); return; }
+    B.boden({ art: 3, x, z, r, d, leben: l, s }); if (s === 'natur') B.fuelle(x, z, r * 0.8, 0, LEICHT ? 2 : 4, (px, pz) => B.dorn('N_Pilz', px, pz, wurf(0.6, 1.05), { t0: d + wurf(0, 0.3), auf: 0.35, halt: l - 0.7, ab: 0.5 })); if (s === 'eis') B.fuelle(x, z, r * 0.85, 0, LEICHT ? 2 : 4, (px, pz, q, cx, cz, i) => B.dorn(ART.eis.stachel[i % 2], px, pz, wurf(0.3, 0.55), { t0: d + wurf(0, 0.2), halt: l - 0.7, ab: 0.5 }));
     let q = 0; B.lauf(l, (dt) => { if ((q += dt) < (LEICHT ? 0.22 : 0.09)) return; q = 0; const a = Math.random() * TAU, R = Math.sqrt(Math.random()) * r, px = x + Math.cos(a) * R, pz = z + Math.sin(a) * R; if (s === 'glut') { B.view.ctx.fx.big.emit(V(px, y + 0.2, pz), 2, Math.random() < 0.5 ? 0xff7a18 : 0xff3a08, { speed: 0.5, life: 0.6, gravity: -3 }); B.view.ctx.fx.fine.emit(V(px, y + 0.3, pz), 2, 0xffd060, { speed: 1, life: 0.7, gravity: -2.5 }); if (Math.random() < 0.3) B.schwaden.neu({ x: px, y: y + 0.7, z: pz }, { c: SCHWARZ, a: 0.35, vy: 1.2, s: 0.3, w: 0.8 }); }
       else { B.schwaden.neu({ x: px, y: y + 0.25, z: pz }, { c: Math.random() < 0.5 ? ART[s].hellC : ART[s].tiefC, a: s === 'natur' ? 0.34 : 0.24, d: 0.45, s: 0.4, w: 0.9, vy: 0.45, l: 1.5 }); B.view.ctx.fx.fine.emit(V(px, y + 0.2, pz), 2, ART[s].hell, { speed: 0.4, life: 1.1, gravity: -0.9 }); } }, { vor: d });
   },

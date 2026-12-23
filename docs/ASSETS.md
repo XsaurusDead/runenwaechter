@@ -336,6 +336,17 @@ Angriffe und neue Bewegungen für die vier Bosse.
 - Code: `v2/js/bosskampf.js` (Angriffssystem, rechnet beim Gastgeber), `v2/js/bosse.js` (die vier Kampfpläne), `v2/js/bosswerk.js`
   (alle Effekte). Fehlt `bosswerk.glb`, laufen die Kämpfe ohne Stacheln und Brocken weiter.
 
+## Minibosse (alle Ebenen)
+
+**Paket „Minibosse“, vom Projektinhaber bereitgestellt** (eigener Entwurf, prozedural in Python erzeugt); die Rechte liegen
+beim Projektinhaber. 20 Modelle:
+
+- **Figuren:** `morgenhain/ThornBoar` (Grimmhauer), `reifkrone/FrostGiant` (Hrodgrim), `erzherz/CrystalWidow` (Veshra und ihre Brut),
+  `duenenglanz/SandGolem` (Khaz-Ur), `glutthron/EmberKnight` (Vharok), jeweils mit `_mobil` für die Quest. Die Fernstufen
+  aller Figuren in `figuren*_fern.bin` sind dafür neu gebildet.
+- **Geschosse und Lagerteile** liegen mit im Bausatz `bosswerk*.glb`: Dornpfeil, Erdbrocken, Netzballen, Kristallsplitter, Steinfaust,
+  Glutkugel, Flammensichel, Furche, Suhle, Wurzelstock, Kokon, Ei, Netze, Duellstele und Glutschwert.
+
 ## Gepackte Modelle
 
 Alle GLB-Dateien unter `v2/assets/` sind mit der freien Erweiterung `EXT_meshopt_compression` gepackt (201 → 61 MB, Bilder
