@@ -88,7 +88,7 @@ void main() {
     float an = a * 2.0 - 1.0, r = aR.w * 0.5; p = vec3(aR.x + an * (aR.z * 0.5) + p.x * r, aR.y + p.y * r, aZ.x + p.z * r * 0.75); vX = vec4((p.x - aR.x) / aR.z + 0.5, position.y * uM, aZ.y, aR.z / aR.w);
   #endif
 #else
-  int k = int(_zbt.x + 0.5) * 3;
+  int k = int(_zbt.x + 0.5) * 3; if (uBild.z > 0.5 && art == 10 && k == 0 && p.z < -0.0108 && length(p.xy) < 0.25) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }   // alter Stern der Rückseite: zeichnet jetzt rueckseite()
   if (art == 12) { float f = fract(uT * (0.05 + 0.05 * h11(a * 3.1)) + a * 7.0), u = h11(a) * 2.0 - 1.0, s = h11(a * 5.7) > 0.5 ? 1.0 : -1.0; bool q = h11(a * 9.3) > 0.42; vec2 c = q ? vec2(u * uBild.x * 1.06, s * uBild.y * 1.05) : vec2(s * uBild.x * 1.05, u * uBild.y * 1.06);
     p = p * sin(f * 3.14159) * (0.8 + 0.6 * sin(uT * 5.0 + a * 60.0)) * uAuf + vec3(c + vec2(sin(uT * 0.7 + a * 30.0) * 0.012, f * 0.09), 0.02 + f * 0.05 * (0.4 + h11(a * 2.9))); }
   vec4 q = vec4(p, 1.0); p = vec3(dot(uTeil[k], q), dot(uTeil[k + 1], q), dot(uTeil[k + 2], q)); if (art != 4) n = vec3(dot(uTeil[k].xyz, n), dot(uTeil[k + 1].xyz, n), dot(uTeil[k + 2].xyz, n));
@@ -96,6 +96,9 @@ void main() {
   vP = p; vec4 w4 = modelMatrix * vec4(p, 1.0); vec3 e = cameraPosition - w4.xyz; mat3 m3 = mat3(modelMatrix);
   #ifdef KARTE
   if (art == 4) { w4 += vec4((sz.x * vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) + sz.y * vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * length(m3[0]), 0.0); e = cameraPosition - w4.xyz; }   // Lichtschein dreht sich zum Auge
+  #endif
+  #if defined(PLATTE) && !defined(KARTE)
+  if (dot(e, m3[2]) < 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }   // von hinten verdeckt die Rückplatte die Knöpfe; ihre Zargen stünden sonst durch
   #endif
   if (uWelt > 0.5) { vN = normalize(m3 * n); vE = e; } else { vN = n; vE = e * m3; }
   if (art == 4) vN = normal * 1.41421;
@@ -119,6 +122,33 @@ vec3 saft(float x, float y, float f, vec3 c, float l, vec3 n, vec3 e, float kipp
   vec3 leer = vec3(0.010, 0.016, 0.034) + c * 0.045 * mitte; vec3 g = mix(leer, s, voll); vec3 r = reflect(-e, n); float fr = pow(1.0 - max(0.0, dot(n, e)), 3.0);
   return g + um(r, 0.4) * (0.05 + 0.55 * fr) + vec3(1.0) * (smoothstep(0.10, 0.0, abs(x + 0.52)) * 0.20 + smoothstep(0.05, 0.0, abs(x - 0.66)) * 0.10);
 }
+#ifndef PLATTE
+// Rückseite einer Tafel: nachtblauer Lack mit goldener Sternkarte. Strahlenstern, Gradring, Mondbahn, Eckbögen und Rautenband sind gerechnet, also aus jeder Nähe scharf; ein Licht läuft um den Gradring.
+float strich(float d, float w, float x) { return smoothstep(w + x, w - x, abs(d)) * min(1.0, w / x + 0.25); }
+vec3 rueckseite(vec2 p, vec3 e) {
+  float x = max(fwidth(p.x), fwidth(p.y)) * 0.7 + 1e-5, m = 0.0, r = length(p), w = atan(p.x, p.y) / 6.2831853; vec2 au = uBild.xy + 0.046, q = au - abs(p), ku = vec2(0.0); float ra = min(q.x, q.y);
+  // Leiste am Rand, zwei Linien, dazwischen Rauten und Perlen
+  float le = smoothstep(0.0135 + x, 0.0135 - x, ra); ku += (q.x < q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y))) * (ra - 0.007) / 0.0065 * -0.8 * le; m = max(le, max(strich(ra - 0.0200, 0.0011, x), strich(ra - 0.0480, 0.0011, x)));
+  float lg = q.x < q.y ? p.y : p.x, hl = (q.x < q.y ? uBild.y : uBild.x) - 0.002, n = floor(hl / 0.026), s = lg / hl * n, f = abs(fract(s) - 0.5) * 2.0 * 0.5 * hl / n, g = abs(fract(s + 0.5) - 0.5) * hl / n; bool ecke = max(q.x, q.y) < 0.062;
+  float ro = smoothstep(x, -x, f * 0.75 + abs(ra - 0.034) - 0.0085); if (!ecke) { m = max(m, max(ro * (1.0 - smoothstep(x, -x, f * 0.75 + abs(ra - 0.034) - 0.0042)), smoothstep(0.0021 + x, 0.0021 - x, length(vec2(g, ra - 0.034))))); }
+  // Ecken: Stern im Band, dahinter drei Bögen mit Strahlen
+  vec2 eb = q - 0.034; float el = length(eb), ew = abs(fract(atan(eb.y, eb.x) / 6.2831853 * 4.0 + 0.5) - 0.5) * 2.0; if (ecke) m = max(m, smoothstep(x, -x, el - mix(0.0125, 0.0035, pow(ew, 0.55))));
+  vec2 ei = q - 0.048; float ea = length(ei); if (ei.x > 0.0 && ei.y > 0.0 && ea < 0.112) { float sw = atan(ei.y, ei.x) / 1.5707963 * 9.0, sq = fract(sw) - 0.5, lang = mod(floor(sw), 2.0) < 0.5 ? 0.108 : 0.088, br = 0.42 * (1.0 - smoothstep(0.064, lang, ea)) * step(ea, lang); float st = step(0.064, ea) * smoothstep(x, -x, (abs(sq) - br) * ea * 0.1745);
+    m = max(m, max(max(strich(ea - 0.052, 0.0014, x), strich(ea - 0.060, 0.0007, x)), max(st, smoothstep(0.0022 + x, 0.0022 - x, length(vec2((abs(fract(sw) - 0.5) - 0.5) * ea * 0.1745, ea - 0.074)))))); m = max(m, smoothstep(x, -x, ea - 0.030 + 0.011 * abs(sin(sw * 3.1415927)))); vec2 qu = vec2(-ei.y, ei.x) / max(ea, 1e-3) * sign(p) * -1.0; ku += qu * clamp(sq * ea * 0.17 / x, -1.0, 1.0) * 0.75 * st; }
+  // Strahlenstern: jede Zacke hat eine helle und eine dunkle Flanke
+  if (r < 0.215) { float z = w * 16.0, i = floor(z + 0.5), d = abs(z - i) * 2.0, lang = mod(i, 4.0) < 0.5 ? 0.200 : mod(i, 2.0) < 0.5 ? 0.165 : 0.118, gr = 0.050, rad = lang * gr / mix(gr, lang, d); float st = smoothstep(x * 0.8, -x * 0.8, (r - rad) * 0.35); m = max(m, st); float a0 = (i + clamp((z - i) * r * 0.39 / x, -1.0, 1.0) * min(1.0, (0.5 - abs(z - i)) * r * 0.39 / x + 0.15) * 3.3) / 16.0 * 6.2831853; ku += vec2(sin(a0), cos(a0)) * 0.55 * st; }
+  // Ringe, Gradteilung, Mondbahn mit acht Monden
+  float g1 = strich(r - 0.2350, 0.0050, x); ku += p / max(r, 1e-3) * (r - 0.2350) / 0.0050 * 0.7 * g1; m = max(m, max(g1, max(strich(r - 0.2520, 0.0008, x), max(strich(r - 0.2800, 0.0012, x), strich(r - 0.3360, 0.0008, x) * step(0.022, abs(fract(w * 8.0 + 0.5) - 0.5) * 6.2831853 * 0.336 / 8.0)))));
+  float t1 = abs(fract(w * 72.0 + 0.5) - 0.5) / 72.0 * 6.2831853 * r, t2 = abs(fract(w * 12.0 + 0.5) - 0.5) / 12.0 * 6.2831853 * r; if (r > 0.2520 && r < 0.2800) m = max(m, max(strich(t1, 0.0006, x) * step(0.2690, r), strich(t2, 0.0013, x)));
+  float mi = floor(w * 8.0 + 0.5), ma = mi / 8.0 * 6.2831853, ph = mi / 4.0; vec2 mp = p - vec2(sin(ma), cos(ma)) * 0.336; float md = length(mp), ms = sqrt(max(0.0, 0.0150 * 0.0150 - mp.y * mp.y)); if (md < 0.024) { float voll = smoothstep(0.0150 + x, 0.0150 - x, md), an = abs(ph) < 0.01 ? 1.0 : abs(ph) > 0.99 ? 0.0 : smoothstep(-x, x, sign(ph) * mp.x + ms * (1.0 - 2.0 * abs(ph))); m = max(m * step(0.0165, md), max(voll * an, strich(md - 0.0150, 0.0010, x))); ku += mp / 0.015 * 0.7 * voll * an; }
+  // Lack: Tiefe zur Mitte, Sternenstaub und zarte Sternbilder aus der Himmelstafel
+  vec4 h = texture2D(uHimmel, p * 1.15 + 0.21); float fk = 0.6 + 0.4 * sin(uT * 1.6 + (p.x + p.y * 1.7) * 55.0); vec3 lack = mix(vec3(0.012, 0.030, 0.082), vec3(0.004, 0.010, 0.030), smoothstep(0.05, 0.52, r)); lack += vec3(0.02, 0.07, 0.13) * h.b * h.b * 0.35 + vec3(1.0, 0.84, 0.52) * (h.r * h.r * 0.30 + h.g * h.g * 0.55 * fk) + vec3(0.75, 0.55, 0.25) * h.a * 0.14;
+  vec3 no = normalize(vec3(ku, -1.0)), nl = vec3(0.0, 0.0, -1.0), rf = reflect(-e, no), rl = reflect(-e, nl); vec3 sp = vec3(0.92, 0.56, 0.135), u = um(rf, 1.4), am = um(no, 4.5), gw = vec3(0.3, 0.55, 0.15); u = mix(vec3(dot(u, gw)), u, 0.35); am = mix(vec3(dot(am, gw)), am, 0.25); vec3 go = sp * (am * 1.15 + 0.05) + sp * u * 1.5 + vec3(1.0, 0.86, 0.55) * u * u * 0.5;
+  lack = lack * (0.8 + 1.4 * um(nl, 4.5)) + um(rl, 1.4) * (0.045 + 0.95 * pow(1.0 - max(0.0, dot(nl, e)), 5.0)) * 0.8;
+  float la = fract(w - uT * 0.05), lauf = exp(-la * 16.0) + exp(-(1.0 - la) * 180.0); go += vec3(0.25, 0.85, 1.0) * lauf * 1.3 * smoothstep(0.225, 0.235, r) * smoothstep(0.290, 0.280, r); lack += vec3(0.03, 0.18, 0.26) * lauf * smoothstep(0.236, 0.250, r) * smoothstep(0.284, 0.272, r);
+  return mix(lack * (1.0 - 0.35 * smoothstep(0.020, 0.0, abs(ra - 0.014)) * (1.0 - le)), go, clamp(m, 0.0, 1.0));
+}
+#endif
 void main() {
   int art = int(vArt + 0.5); vec3 e = normalize(vE), n = normalize(vN), c = vF.rgb; float g = vF.a, al = 1.0;
 #ifdef SCHEIN
@@ -152,6 +182,11 @@ void main() {
       float s = h21(floor(vP.xy * 520.0)); k += vec3(0.9, 0.75, 0.4) * step(0.965, s) * (0.25 + 0.35 * sin(uT * (1.0 + s * 2.0) + s * 900.0)) * 0.35; float la = fract(vX.x - uT * 0.045), lb = fract(vX.x + 0.5 - uT * 0.045), sp = exp(-la * 26.0) + exp(-lb * 26.0) + exp(-(1.0 - la) * 240.0) + exp(-(1.0 - lb) * 240.0); k += vec3(0.20, 0.95, 1.0) * sp * (0.35 + 0.65 * uWach) * 0.8 * uAuf; }
     #endif
     if (art == 3) k = c * mix(uTon * uTon * vec3(0.9, 0.95, 1.0) + 0.02, vec3(1.0), smoothstep(0.45, 0.95, c.g) * 0.55) * (1.5 + 0.5 * f.g) + c * smoothstep(0.93, 1.0, sin(vX.x * 7.0 - uT * 1.7 + vX.y * 3.0)) * 0.8;
+    #ifndef PLATTE
+    if (art == 14 && uBild.z > 0.5 && n.z < -0.9 && abs(vP.z + 0.0102) < 0.0004) { gl_FragColor = vec4(min(rueckseite(vP.xy, e) * uHell, vec3(4.0)), 1.0);
+      #include <colorspace_fragment>
+      return; }
+    #endif
     c = k * (0.55 + 1.6 * f) + (art == 15 ? u * 0.05 * g : u * fr * 1.5 * (0.3 + 0.7 * g) + vec3(1.0) * pow(max(0.0, dot(n, normalize(vec3(-0.3, 0.7, 0.8)))), 70.0) * 0.35);
   } else if (art == 11) {
     #ifdef PLATTE
@@ -216,7 +251,8 @@ function stellung(L, t) {
 // Ein Stück aus dem Kit als Netz mit eigenen Teilen. teil(i, name, t): Haken, der o[] vor dem Setzen verändert
 export class WerkStueck {
   constructor(name, { vorn = false, welt = false, order = 0, schein = true, U = null, teil = null, karte = false } = {}) {
-    const s = SW.st[name], b = new THREE.Vector4((s.w || 1) / 2, (s.h || 0.75) / 2, 0, 0); this.s = s; this.teil = teil; this.n = s.teile.length;
+    const s = SW.st[name], b = new THREE.Vector4((s.w || 1) / 2, (s.h || 0.75) / 2, name === 'Rahmen' ? 1 : 0, 0); this.s = s;   // z = 1: Tafel mit gezeichneter Rückseite
+    this.teil = teil; this.n = s.teile.length;
     this.U = { ...gemein(b), ...(U || {}), uTeil: { value: new Float32Array(MAXT * 12) } }; this.U.uM = { value: s.mass }; this.U.uVorn = { value: vorn ? 1 : 0 }; this.U.uWelt = { value: welt ? 1 : 0 }; for (let i = 0; i < MAXT; i++) { const A = this.U.uTeil.value; A[i * 12] = A[i * 12 + 5] = A[i * 12 + 10] = 1; }
     this.M = s.teile.map(() => new THREE.Matrix4()); this.idx = {}; s.teile.forEach((e, i) => { this.idx[e.n] = i; });
     const geo = this.geo = teilGeo(s, 0, s.nah); this.mesh = new THREE.Mesh(geo, stoff(this.U, karte ? { KARTE: 1 } : {})); this.mesh.name = 'Sternenwerk ' + name; this.mesh.raycast = () => {}; this.mesh.renderOrder = order; this.fern = false;

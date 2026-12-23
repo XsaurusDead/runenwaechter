@@ -728,11 +728,10 @@ export function buildHub(L, scene) {
       put('Armillar', ROOM.x0 + 0.33, 1.9, -3.35, 0.4, 0.4, ch); put('BookStack_1', ROOM.x0 + 0.33, 1.9, -2.55, 1.1, 1, ch);
       putM('Luftschiff', mtx(-14.4, 3.15, 0.7, 0.9, 0.62), ch); putM('Schilderkette', mtx(-14.4, 3.83, 0.7), ch); putM('Schilderkette', mtx(-14.4, 4.24, 0.7, 1.57), ch);   // Modell-Luftschiff über dem Weg zum Bett
       for (const [x, z] of [[-19.9, 2.9], [-19.9, -2.7], [-15.5, 3.0]]) ampel(x, ROOM.h - 0.33, z, ch); }
-    { // Gestell der Tafel am Globus: zwei Pfosten auf Querfüßen, hinten ein bestickter Behang
-      const { x, y, z, ry, w } = TAFEL, T = mtx(x, 0, z, ry), hin = (lx, ly, lz, ax = null, ang = 0, sc = V(1, 1, 1)) => T.clone().multiply(new THREE.Matrix4().compose(V(lx, ly, lz), new THREE.Quaternion().setFromAxisAngle(ax || UP, ang), sc)), P = (lx, ly, lz) => V(lx, ly, lz).applyMatrix4(T);
+    { // Gestell der Tafel am Globus: zwei Pfosten auf Querfüßen; die Rückseite der Tafel zeigt eine Sternkarte (sternenwerk.js)
+      const { x, z, ry, w } = TAFEL, T = mtx(x, 0, z, ry), hin = (lx, ly, lz, ax = null, ang = 0, sc = V(1, 1, 1)) => T.clone().multiply(new THREE.Matrix4().compose(V(lx, ly, lz), new THREE.Quaternion().setFromAxisAngle(ax || UP, ang), sc)), P = (lx, ly, lz) => V(lx, ly, lz).applyMatrix4(T);
       for (const k of [-1, 1]) { const lx = k * (w / 2 - 0.16); putM('Gelaenderpfosten', hin(lx, 0.04, -0.1, null, 0, V(1.15, 0.98, 1.15)), 'h'); putM('Deckenbalken', zwischen(P(lx, 0.05, -0.42), P(lx, 0.05, 0.3), 2.4, 'z', 0.55, 0.42), 'h'); }
-      putM('Deckenbalken', zwischen(P(-w / 2 + 0.16, 0.32, -0.1), P(w / 2 - 0.16, 0.32, -0.1), 2.4, 'z', 0.4, 0.32), 'h');
-      putM('Teppich_Kamin', T.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, -0.075)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)).multiply(new THREE.Matrix4().makeScale(w * 0.96 / 2.7, 1, w * 0.72 / 3.0)), 'h', { t: 0x4a5fa0 }); }
+      putM('Deckenbalken', zwischen(P(-w / 2 + 0.16, 0.32, -0.1), P(w / 2 - 0.16, 0.32, -0.1), 2.4, 'z', 0.4, 0.32), 'h'); }
   }
 
   { const [x,z] = pol(10.5,-Math.PI/2+.2);

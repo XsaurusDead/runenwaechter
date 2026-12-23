@@ -53,12 +53,12 @@ void main() {
   else if (art == 12) { float f = fract(uT * 0.055 + a), an = step(0.35, fract(a * 13.7 + floor(uT * 0.055 + a) * 0.37)); p = p * an * sin(f * 3.14159) * (0.7 + 0.5 * sin(uT * 4.0 + a * 50.0)) + vec3((h11(a) - 0.5) * uBild.x * 1.7 + sin(uT * 0.6 + a * 30.0) * 0.05, (h11(a * 5.3) - 0.62) * uBild.y * 1.7 + f * 0.34, 0.02 + f * (0.10 + 0.16 * h11(a * 2.9))); }
   vec4 q = vec4(p, 1.0); p = vec3(dot(uTeil[k], q), dot(uTeil[k + 1], q), dot(uTeil[k + 2], q)); n = vec3(dot(uTeil[k].xyz, n), dot(uTeil[k + 1].xyz, n), dot(uTeil[k + 2].xyz, n));
   vN = n; vP = p; vU = vec2(position.x + position.z * 0.25, position.y + position.z * 0.55) * 4.0;
-  mat4 vpm = projectionMatrix * modelViewMatrix; vec4 c = vpm * vec4(p, 1.0); vec3 e = (uZurueck * vec4(cameraPosition, 1.0)).xyz; vK = vec3(0.0, 0.0, 1.0);
+  vec4 c = projectionMatrix * (modelViewMatrix * vec4(p, 1.0)); vec3 e = (uZurueck * vec4(cameraPosition, 1.0)).xyz; vK = vec3(0.0, 0.0, 1.0);
   if (art < 10 || art == 13 || art > 14) {
     if (e.z < 0.01) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
     float dz = e.z - p.z; vK = vec3(p.xy * e.z - e.xy * p.z, dz);
-    vec4 Q = vpm * vec4(e + (p - e) * (e.z / dz), 1.0), c0 = vpm[3], c1 = vpm * vec4(0.0, 0.0, -0.02, 1.0), c2 = vpm * vec4(0.0, 0.0, -uBild.z, 1.0);
-    float za = c0.z / c0.w, kk = (c1.z / c1.w - za) / max(1e-7, c2.z / c2.w - za) * 0.7, zq = Q.z / Q.w; c.z = (zq + kk * (c.z / c.w - zq)) * c.w;
+    // auf dem Sehstrahl von der Bildebene (s = 1) bis zur Rückwand (s = 1 + Tiefe / Abstand): die ganze Welt endet 1,4 cm hinter dem Bild. Linear in p, darum aus jeder Blickrichtung richtig, auch wenn Ecken hinter der Kamera liegen
+    float kk = 0.7 * 0.02 / (e.z + 0.02) * (e.z + uBild.z) / uBild.z; c.z -= projectionMatrix[3][2] * (1.0 - kk) * p.z / e.z;
   }
   gl_Position = c;
 }`;

@@ -90,11 +90,17 @@ export function lichtfeld(L, AMB, VC, LR) {
 // ================================================================ Sichtfeld: verdeckt(cx, cy, cz, B, b) für Zellwerk und StaticBatch
 export function sichtfeld(L, reich) {
   const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080, R = reich / GS; let m = 0, ax = 1e9, az = 1e9, frei = true;
+  // Die Felsschale weicht bis zu RAND Zellen hinter die Kante des Rasters zurück (Ecken sind rund): Ein Blick, der nur diesen Streifen streift, geht weiter
+  const RAND = 0.34, fest = (i, j, gx, gz, dx, dz, t0, t1) => {
+    const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9);
+    let a = (i + (walk(i - 1, j) ? RAND : 0) - gx) * ix, b = (i + 1 - (walk(i + 1, j) ? RAND : 0) - gx) * ix; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    a = (j + (walk(i, j - 1) ? RAND : 0) - gz) * iz; b = (j + 1 - (walk(i, j + 1) ? RAND : 0) - gz) * iz; return Math.min(t1, Math.max(a, b)) >= Math.max(t0, Math.min(a, b));
+  };
   const neu = (x, z) => {
     ax = x; az = z; const gx = (x - X0) / GS, gz = (z - Z0) / GS, i0 = Math.floor(gx), j0 = Math.floor(gz); if (!walk(i0, j0)) { frei = true; return; } frei = false; if (++m > 250) { S.fill(0); m = 1; }
     for (let k = 0; k < N; k++) {
       const a = k / N * 6.2831853, dx = Math.cos(a), dz = Math.sin(a), sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(1 / (dx || 1e-9)), tz = Math.abs(1 / (dz || 1e-9)); let i = i0, j = j0, ux = (dx > 0 ? i + 1 - gx : gx - i) * tx, uz = (dz > 0 ? j + 1 - gz : gz - j) * tz, t = 0;
-      while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j)) break; if (ux < uz) { t = ux; ux += tx; i += sx; } else { t = uz; uz += tz; j += sz; } }
+      while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j) && fest(i, j, gx, gz, dx, dz, t, Math.min(ux, uz))) break; if (ux < uz) { t = ux; ux += tx; i += sx; } else { t = uz; uz += tz; j += sz; } }
     }
   };
   return (cx, cy, cz, B, b) => {

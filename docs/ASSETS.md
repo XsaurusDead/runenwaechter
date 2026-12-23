@@ -446,3 +446,7 @@ Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Lebendige Welten“)
 - `v2/assets/lebenswelt/w0…w5`: je Welt ein Baukasten (0 Schloss, 1 Grasland, 2 Frosttal, 3 Mine, 4 Wüste, 5 Höllenschlund), für PC und Quest (`_mobil`), dazu Fernstufen (`_fern.bin`).
 - Tiere als eigene Dateien (`hase`, `huhn`, `igel`, `schaf`, `waldkauz`, `pinguin`, `robbe`, `mammut`, `kamel`, `maulwurf`, `schlosskatze` …), Fernstufen gesammelt in `figuren_fern.bin`.
 - `v2/assets/creatures/azgoroth_mobil_fern.bin`: Fernstufe des Drachen für die Quest.
+
+## Nachbesserungen (vom Projektinhaber bereitgestellt)
+
+Neu gebaute Bausätze `morgenhain`, `erzherz`, `duenenglanz` und `glutthron` (PC und `_mobil`, dazu die Fernstufen), Pilzfechter und Dornenschütze mit geradem Blick. Namen und Maße sind gleich geblieben. Modell und `_fern.bin` gehören immer zusammen. Die Rückseite aller Tafeln mit Rahmen zeichnet `js/sternenwerk.js` als Sternkarte.
