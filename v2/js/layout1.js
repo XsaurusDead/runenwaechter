@@ -632,6 +632,17 @@ export function makeLayout1(seed = 1337) {
     const solid = (q) => q.tag !== 'RW_Stump';
     L.grass = L.grass.filter(o => !F.at(o.x, o.z, 0.08)); L.flowers = L.flowers.filter(o => !F.at(o.x, o.z, 0.1)); L.wheat = L.wheat.filter(o => !F.at(o.x, o.z, 0.15));
     L.small = L.small.filter(o => !F.at(o.x, o.z, 0.12, solid)); L.bushes = L.bushes.filter(o => !F.at(o.x, o.z, 0.55 * o.s)); }
+  // ---- Trampelpfade (nur gemalt): von jeder Haus- und Turmtür zum nächsten Weg, um Hindernisse herum; der Hauptweg läuft bis auf den Torvorplatz durch
+  { const eng = (x, z) => L.col.resolve({ x, z }, 0.4) || L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 0.8 || imHaus(L, x, z, 0.3) || x > L.field.x0 - 0.5 && x < L.field.x1 + 0.5 && z > L.field.z0 - 0.5 && z < L.field.z1 + 0.5;
+    const punkt = (A, M, B, t) => [0, 1].map(i => (1 - t) ** 2 * A[i] + 2 * t * (1 - t) * M[i] + t * t * B[i]), ziele = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2)); return Array.from({ length: n + 1 }, (_, i) => [ax + (bx - ax) * i / n, az + (bz - az) * i / n]); });
+    L.pfade = [{ w: 2.6, p: [[gateFront.x, gateFront.z], L.gate.toW(0, 6.5), L.gate.toW(0, 4)] }];
+    const tueren = [...L.houses.map(h => [h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 0.7), h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 3)]), ...L.towers.map(T => [T.toW(1, 2.6), T.toW(1, 4.9)])];
+    for (const [A, V0] of tueren) { let best = null;
+      for (const B of ziele) { const d = Math.hypot(B[0] - V0[0], B[1] - V0[1]); if (d < 1 || d > 30) continue; const ux = (B[0] - V0[0]) / d, uz = (B[1] - V0[1]) / d, vor = Math.max(0, -(ux * (V0[0] - A[0]) + uz * (V0[1] - A[1])) / 2.3);
+        for (const k of [0.12, -0.12, 0.3, -0.3, 0.5, -0.5]) { const kosten = d * (1 + Math.abs(k) * 0.4 + vor * 0.8); if (best && kosten >= best.kosten) continue; const M = [(V0[0] + B[0]) / 2 - uz * d * k, (V0[1] + B[1]) / 2 + ux * d * k]; let ok = true; for (let i = 1, n = Math.ceil(d / 0.5); ok && i <= n; i++) ok = !eng(...punkt(V0, M, B, i / n)); if (ok) best = { kosten, M, B, d }; } }
+      if (best) { const n = Math.ceil(best.d / 1.2); L.pfade.push({ w: 1.15, p: [A, ...Array.from({ length: n + 1 }, (_, i) => punkt(V0, best.M, best.B, i / n))] }); } }
+    const S = L.pfade.flatMap(q => q.p.slice(1).map((b, i) => [...q.p[i], ...b, q.w / 2])), auf = (x, z, d) => S.some(([ax, az, bx, bz, w]) => { const l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l)); return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < w + d; });
+    L.grass = L.grass.filter(o => !auf(o.x, o.z, 0.05)); L.flowers = L.flowers.filter(o => !auf(o.x, o.z, 0.05)); L.small = L.small.filter(o => !auf(o.x, o.z, 0)); }
   L.sites = sites;
   return L;
 }

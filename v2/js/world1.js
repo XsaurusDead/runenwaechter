@@ -139,6 +139,9 @@ export function buildWorld1(source, scene, Q = 1) {
   // Wege
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
   drawPaths(4.6, 'rgba(120,135,70,0.5)'); drawPaths(3.2, '#a08a5c'); drawPaths(2.4, '#b39a68');
+  // Trampelpfade von den Türen zum Weg, Anschluss des Hauptwegs an den Torvorplatz
+  const pfad = (P, w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](px(x), px(z))); g.stroke(); };
+  for (const q of L.pfade || []) if (q.w > 2) { pfad(q.p, 4.6, 'rgba(120,135,70,0.5)'); pfad(q.p, 3.2, '#a08a5c'); pfad(q.p, 2.4, '#b39a68'); } else { pfad(q.p, q.w + 0.9, 'rgba(120,128,72,0.4)'); pfad(q.p, q.w, 'rgba(150,130,86,0.62)'); pfad(q.p, q.w * 0.55, 'rgba(176,152,104,0.6)'); }
   for (let i = 0; i < 9000; i++) { const x = (r() - 0.5) * 230, z = (r() - 0.5) * 230; if (L.pathDist(x, z) > 1.5) continue; g.fillStyle = r() < 0.5 ? 'rgba(140,118,80,0.5)' : 'rgba(190,170,125,0.5)'; g.beginPath(); g.arc(px(x), px(z), 1 + r() * 2.5, 0, 6.3); g.fill(); }
   // Gemalte Schatten (fallen von der Sonne weg)
   const sx = -L.sun.x / L.sun.y, sz = -L.sun.z / L.sun.y;
