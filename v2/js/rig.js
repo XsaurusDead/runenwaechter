@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { instantiate } from './assets.js';
 import { GLOW } from './fx.js';
 import { Zauberstab } from './staebe.js';
+import { Hand, SITZ } from './haende.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 // Lage der Armschiene relativ zum Griff der linken Hand (auf dem Gerät nachzujustieren)
 export const BRACER_POSE = { pos: [0.0, 0.0, 0.085], rot: [0, 0, Math.PI / 2] };
+
+const LINKS = { vr: SITZ.Griff, desk: { p: V(-0.25, -0.27, -0.44), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.0, 0.25, -0.35)) } };   // Ruhelage der linken Hand
 
 export class Rig {
   constructor(renderer, scene, camera) {
@@ -31,6 +34,9 @@ export class Rig {
     this.wandTipLocal = V(0, 0, -0.318);
     // Armschiene mit Anzeige
     this.bracer = new THREE.Group(); this.bracer.add(this.bracerModel = instantiate('Armschiene'));
+    // Hände im Handschuh: die rechte sitzt fest am Stab, die linke am Griff (VR) oder unter der Armschiene (Browser)
+    this.handR = new Hand('R'); this.handR.haltung('Stab'); this.handR.position.copy(SITZ.Stab.p); this.handR.quaternion.copy(SITZ.Stab.q); this.wand.add(this.handR);
+    this.handL = new Hand('L'); this.linksZiel = { p: V(), q: new THREE.Quaternion() }; this.elle = V();
     this.setDesktop();
 
     for (let i = 0; i < 2; i++) {
@@ -76,6 +82,16 @@ export class Rig {
   glimmen(g) { this.wandGlow.scale.setScalar(g * (this.stab?.fertig ? 0.6 : 1)); }
   // Stab und Anhänger bewegen (nach dem Umsetzen der Hände). stufe: 0 Ruhe, 1 Zeichnen, 2 eingerastet
   belebe(dt, t, stufe, farbe) { const s = this.stab; if (!s) return; s.update(dt, t, stufe, farbe); this.charm?.update?.(dt, s.l, s.misch, s.stoss); }
+
+  kleid(stoff, zier) { this.handR.kleid(stoff, zier); this.handL.kleid(stoff, zier); this.leib?.kleid(stoff, zier); }
+  // Hände bewegen. links: Haltung der linken Hand, dazu wahlweise ihre Lage { p, q } im Raum ihres Trägers (sonst am Griff)
+  belebeHaende(dt, stufe, farbe, links = 'Ruhe', lage = null) {
+    const h = this.headPos(), y = this.headYaw(), s = Math.sin(y), c = Math.cos(y), ell = (seite, hoch, vor) => this.elle.set(h.x + c * -seite + s * vor, h.y - hoch, h.z + s * seite + c * vor);
+    this.handR.zauber(dt, stufe, farbe, this.wandBase); this.handR.update(dt, ell(0.27, 0.50, -0.04));
+    const L = this.handL, vr = this.mode === 'vr', ort = vr ? this.left.grip : this.camera; if (!ort || vr && !this.left.active) { L.visible = false; return; }
+    if (L.parent !== ort) { ort.add(L); L.position.copy((lage || LINKS[this.mode]).p); L.quaternion.copy((lage || LINKS[this.mode]).q); } L.visible = this.wand.visible;
+    const z = lage || LINKS[this.mode], k = 1 - Math.exp(-dt * 12); L.position.lerp(z.p, k); L.quaternion.slerp(z.q, k); L.haltung(links); L.zauber(dt, stufe * 0.4, farbe, this.wandBase); L.update(dt, ell(-0.27, 0.50, -0.04));
+  }
 
   pulse(hand, v, ms) { if (!this.opt.vib) return; try { this[hand].source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* kein Rumble */ } }
 

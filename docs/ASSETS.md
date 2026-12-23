@@ -430,3 +430,11 @@ Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Zauberstäbe“): 19
   `Bilder.webp` (Tafel am Stabständer: Reihenfolge `WANDS`, `CHARMS`, `TRAILS`, 8 je Zeile, 160 px; bei neuen Einträgen neu erzeugen).
 - `v2/js/staebe.js` (Stab, Anhänger, Funken) und `v2/js/spur.js` (Leuchtspur, Siegel). Geladen wird nur, was angelegt ist, schon im Schloss (daher nicht in `vorrat.js`).
 - `v2/assets/staebe/` und die alten Stäbe in `custom.glb` bleiben als Ersatz, falls eine Datei fehlt. Funken brauchen `zauberwerk_funken.webp`.
+
+## Schatzkammer: Beute, Hände, Robe und Schutzhüllen
+
+Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Schatzkammer“): zwei Tränke, vier Schriftrollen, Münzen, Schlüssel, Seele, Lichtsäule, zwei Handschuhe, Robe, Gürtel, Oberarm und drei Schutzhüllen.
+
+- `v2/assets/schatzkammer/`: je Modell eine Fassung für PC und eine für die Quest (`_mobil`). Farbbild und Relief kommen aus `v2/assets/zauberstaebe/`.
+- `v2/js/beute.js` (Fundstücke, Lichtsäulen, Hüllen), `v2/js/haende.js` (Hände), `v2/js/leib.js` (Robe, Gürtel, Oberarme).
+- **Neues Fundstück:** Eintrag in `FUND` und `PICK_ART` (`beute.js`) und eine Datei gleichen Namens. Fehlt eine Datei, erscheint das alte Modell aus dem Kit.

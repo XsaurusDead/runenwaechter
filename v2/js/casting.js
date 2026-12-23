@@ -61,7 +61,7 @@ export class Casting {
     f.netz.visible = true;
   }
   // Der Zauber verlässt den Stab: Siegel fliegt voraus, der Stab entlädt sich
-  wirkt(m) { if (this.g.blocked(m.entry)) return; const f = SPELLS[m.entry.id].color; this.spur.wirke(f); this.rig.stab?.wirken(f); }
+  wirkt(m) { if (this.g.blocked(m.entry)) return; const f = SPELLS[m.entry.id].color; this.spur.wirke(f); this.rig.stab?.wirken(f); this.rig.handR?.stoss(1); }
   cancel() { if (this.state !== 'idle') { this.reset(); sfx('fizzle'); } }
   reset() { this.state = 'idle'; this.locked = null; this.spur.verpuffe(); this.beam.visible = false; this.dot.visible = false; this.rig.glimmen(0.1); this.rig.wandGlow.material.color.set(this.rig.wandBase ?? 0xb48cff); this.drawMouse(null); }
 

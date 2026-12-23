@@ -13,6 +13,7 @@ import { sfx } from './audio.js';
 import { bosswerk } from './bosswerk.js';
 import { werkDa } from './sternenwerk.js';
 import { Balken } from './anzeigen.js';
+import { Beutestueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -101,8 +102,7 @@ export function registerFx(kind, fn) { FX_EXT[kind] = fn; } // fn(view, ev) für
 
 // Weicher Schatten unter den Gegnern (eine Textur für alle, bleibt über alle Runs bestehen)
 const shadowTexture = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
-// Lichtsäulen und Seelen der Beute (eine Form für alle)
-const PICK_GEO = { rolle: new THREE.CylinderGeometry(0.05, 0.16, 3.2, 6, 1, true).translate(0, 1.6, 0), schluessel: new THREE.CylinderGeometry(0.1, 0.3, 14, 6, 1, true).translate(0, 7, 0), seele: new THREE.IcosahedronGeometry(0.09, 1) };
+const _ziel = new THREE.Vector3();
 const SHADOW = { mat: new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }), geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) };
 // Strich im Lebensbalken der Bosse: goldene Raute mit Edelstein, im Shader gezeichnet (scharf in jeder Entfernung)
 const STRICH = { geo: new THREE.PlaneGeometry(0.42, 0.62), mat: () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, an: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -113,10 +113,11 @@ const STRICH = { geo: new THREE.PlaneGeometry(0.42, 0.62), mat: () => new THREE.
   }` }) };
 const BAR = new THREE.PlaneGeometry(1, 0.09).translate(0.5, 0, 0), RAY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1, true).translate(0, 0.5, 0);
 
+const HUELLE = { schild: 'Huelle_Schild', schleier: 'Huelle_Schleier', stein: 'Huelle_Stein' };   // Schutzzauber
 export class View {
   constructor(ctx, layout, world) {
     this.ctx = ctx; this.scene = ctx.scene; this.L = layout; this.world = world;
-    this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.zones = [];
+    this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.fliegend = []; this.zones = [];
     this.time = 0; this.bossId = null; this.buffs = [];
     this.runeFX = new RuneBridge(this);
     this.bw = bosswerk(this);   // Angriffe des Kampfsystems (bosskampf.js)
@@ -176,7 +177,7 @@ export class View {
       if (!v) { v = this.createPick(PICK_KEYS[ki], q, sp); v.mesh.position.set(x, y, z); this.picks.set(id, v); }
       v.tx = x; v.ty = y; v.tz = z;
     }
-    for (const [id, v] of this.picks) if (!kseen.has(id)) { this.scene.remove(v.mesh); this.picks.delete(id); }
+    for (const [id, v] of this.picks) if (!kseen.has(id)) { this.fliegend.push(v); this.picks.delete(id); }
   }
 
   createEnemy(id, key, x, y, z, rot) {
@@ -359,17 +360,17 @@ export class View {
   }
 
   // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
-  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
+  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
 
   createPick(kind, q, spell) {
-    const mesh = new THREE.Group();
-    let col = 0xffffff;
-    if (kind === 'mana') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.traverse(o => { if (o.isMesh && /Inhalt/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(0x3a7cff); o.material.emissive?.set(0x10224a); } }); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0x4a8cff; mesh.add(glow(col, 0.7, 0.8)); }
-    else if (kind === 'trank') { const p = instantiate('Trank'), k = instantiate('Trank_Korken'); p.add(k); p.scale.setScalar(1.5); mesh.add(p); col = 0xff4a5a; mesh.add(glow(col, 0.7, 0.8)); }
-    else if (kind === 'rolle') { const r = instantiate('Zauberrolle'); r.scale.setScalar(1.3); mesh.add(r); col = RARITY[q].color; const g = glow(col, 1.3, 0.9); mesh.add(g); const beam = new THREE.Mesh(PICK_GEO.rolle, basic(col, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mesh.add(beam); }
-    else if (kind === 'schluessel') { const k = instantiate('KeyGold'); k.scale.setScalar(7); k.rotation.x = Math.PI / 2; mesh.add(k); col = 0xffd040; mesh.add(glow(col, 1.8)); const beam = new THREE.Mesh(PICK_GEO.schluessel, basic(col, { transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); mesh.add(beam); }
-    else if (kind === 'seele') { col = 0xb8ffd8; mesh.add(new THREE.Mesh(PICK_GEO.seele, basic(0xffffff))); mesh.add(glow(col, 0.9, 0.9)); }
-    else { const c = instantiate('Muenze'); c.scale.setScalar(0.3); mesh.add(c); col = 0xffc83a; mesh.add(glow(col, 0.6, 0.8)); }
+    const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(3, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? stufe : ''), neu = fundDa(n);
+    const col = { mana: 0x4a8cff, trank: 0xff4a5a, rolle: RARITY[stufe].color, schluessel: 0xffd040, seele: 0xb8ffd8, muenzen: 0xffc83a }[art], alt = neu ? null : new THREE.Group();   // alt: Modell aus dem Kit, falls das Fundstück noch nicht geladen ist oder fehlt
+    if (alt) {
+      const p = instantiate(art === 'mana' || art === 'trank' ? 'Trank' : art === 'rolle' ? 'Zauberrolle' : art === 'schluessel' && lib.KeyGold ? 'KeyGold' : 'Muenze'); alt.add(p); p.scale.setScalar(art === 'mana' || art === 'trank' ? 1.5 : art === 'rolle' ? 1.3 : art === 'schluessel' && lib.KeyGold ? 7 : 0.3);
+      if (art === 'mana' || art === 'trank') p.add(instantiate('Trank_Korken')); if (art === 'schluessel') p.rotation.x = Math.PI / 2;
+      if (art === 'mana') p.traverse(o => { if (o.isMesh && /Inhalt/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(0x3a7cff); o.material.emissive?.set(0x10224a); } });
+    }
+    const mesh = new Beutestueck(art, stufe, col, alt); if (!neu) mesh.add(glow(col, 0.8, 0.8));
     this.scene.add(mesh);
     return { mesh, kind, col };
   }
@@ -572,16 +573,23 @@ export class View {
       else if (v.trail) fx.emit(v.mesh.position, v.trail, v.kind === 'feuerball' || v.kind === 'glut' ? (Math.random() < 0.5 ? v.col : 0xffc040) : v.col, { speed: 0.4, life: 0.35, spread: 0.5, gravity: v.kind === 'feuerball' ? -1 : 0 });
     }
     for (const [cid, v] of this.predicted) { v.predT -= dt; if (v.predT <= 0) { this.scene.remove(v.mesh); this.predicted.delete(cid); } }
-    for (const [id, p] of this.picks) { const m = p.mesh; m.position.x += (p.tx - m.position.x) * k; m.position.z += (p.tz - m.position.z) * k; m.position.y += (p.ty + Math.sin(this.time * 2.5 + id) * 0.06 - m.position.y) * k; m.children[0].rotation.y += dt * 1.8; }
+    for (const [id, p] of this.picks) { const m = p.mesh; m.position.x += (p.tx - m.position.x) * k; m.position.z += (p.tz - m.position.z) * k; m.position.y += (p.ty + Math.sin(this.time * 2.5 + id) * 0.06 - m.position.y) * k; m.update(dt, players[0]?.head); }
+    // Eingesammeltes fliegt zum nächsten Spieler, Verfallenes löst sich nach oben auf
+    for (let i = this.fliegend.length - 1; i >= 0; i--) { const v = this.fliegend[i], m = v.mesh; if (v.pl === undefined) { let b = 3.4; v.pl = null; for (const p of players) { const d = p.head ? Math.hypot(p.head.x - m.position.x, p.head.z - m.position.z) : 99; if (d < b) { b = d; v.pl = p; } } } if (!m.fliege(dt, v.pl ? _ziel.set(v.pl.head.x, v.pl.head.y - 0.45, v.pl.head.z) : null, fx, v.col)) { m.dispose(); this.fliegend.splice(i, 1); } }
     this.updateZones(dt, fx);
     // Schutzzauber als Hülle um den Spieler
     for (const b of this.buffs) {
       b.t -= dt;
       const pl = players.find(p => p.id === b.pid);
-      if (!b.mesh) { b.mesh = new THREE.Mesh(new THREE.SphereGeometry(b.pid === this.ctx.myId() ? 1.1 : 0.9, 18, 12), basic(b.b === 'schild' ? 0x8fe4ff : b.b === 'schleier' ? 0x7a4ad0 : 0xb09a70, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); this.scene.add(b.mesh); }
-      if (pl) b.mesh.position.set(pl.head.x, pl.head.y - 0.5, pl.head.z);
-      b.mesh.material.opacity = Math.max(0, (b.b === 'stein' ? 0.09 : 0.16) * Math.min(1, b.t / 0.5) + Math.sin(this.time * 6) * 0.03);
-      if (b.t <= 0) this.scene.remove(b.mesh);
+      const ich = b.pid === this.ctx.myId(); b.alter = (b.alter || 0) + dt;
+      if (!b.mesh) { const n = HUELLE[b.b] || 'Huelle_Schild', alt = fundDa(n) ? null : new THREE.Mesh(new THREE.SphereGeometry(0.9, 18, 12), basic(FUND[n], { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); b.mesh = new Fundstueck(n, { alt, eigen: true }); this.scene.add(b.mesh); }
+      if (pl) b.mesh.position.set(pl.head.x, pl.head.y - (b.b === 'stein' && ich ? 1.2 : 0.6), pl.head.z);
+      // geht mit Schwung auf, atmet leicht und fällt am Ende in sich zusammen; um den eigenen Kopf weiter, damit die Sicht frei bleibt
+      const auf = Math.min(1, b.alter / 0.45), zu = Math.min(1, Math.max(0, b.t) / 0.35), g = (1 + 2.7 * (auf - 1) ** 3 + 1.7 * (auf - 1) ** 2) * zu * zu * (3 - 2 * zu) * (ich ? 1.22 : 1.02) * (1 + 0.012 * Math.sin(this.time * 3));
+      b.mesh.scale.setScalar(Math.max(0.01, g)); b.mesh.rotation.y += dt * (1 - auf + 1 - zu) * 9; b.mesh.update(dt);
+      // um den eigenen Kopf nach dem Aufleuchten zurückhaltend, damit Ziel und Rune gut zu sehen sind; die letzte Sekunde kündigt das Ende an
+      if (b.mesh.u) { const an = Math.max(0, 1 - b.alter / 0.9), aus = b.t < 1 ? 0.5 + 0.5 * Math.sin(b.t * 25) : 0; b.mesh.u.uLade.value = (ich ? -0.30 : 0.15) + 0.6 * an + (ich ? 0.25 : 0.4) * aus; }
+      if (b.t <= 0) { b.mesh.alt?.material.dispose(); b.mesh.dispose(); }
     }
     this.buffs = this.buffs.filter(b => b.t > 0);
     for (const c of Object.values(this.chests)) {
@@ -640,9 +648,9 @@ export class View {
     for (const v of this.enemies.values()) this.dropEnemy(v);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);
     for (const v of this.predicted.values()) this.scene.remove(v.mesh);
-    for (const v of this.picks.values()) this.scene.remove(v.mesh);
+    for (const v of [...this.picks.values(), ...this.fliegend]) v.mesh.dispose(); this.fliegend = [];
     for (const z of this.zones) this.dropZone(z);
-    for (const b of this.buffs) if (b.mesh) this.scene.remove(b.mesh);
+    for (const b of this.buffs) b.mesh?.dispose();
     for (const c of Object.values(this.chests)) this.scene.remove(c.g);
     this.enemies.clear(); this.projs.clear(); this.predicted.clear(); this.picks.clear(); this.zones = []; this.buffs = [];
   }

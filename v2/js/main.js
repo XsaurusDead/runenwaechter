@@ -28,6 +28,9 @@ import { Net, MAX_PLAYERS } from './net.js';
 import { MageFigure, magierLeicht } from './mages.js';
 import { ladeHaendler } from './haendler.js';
 import { Anhaenger, stabLeicht } from './staebe.js';
+import { Fundstueck, beuteLeicht, ladeBeute } from './beute.js';
+import { haendeLeicht, buchSitz, FLASCHE } from './haende.js';
+import { Leib } from './leib.js';
 import { spurLeicht } from './spur.js';
 import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
@@ -79,7 +82,7 @@ if (!(quality in QUALITY)) quality = 'hoch';
 let Q = QUALITY[quality];
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
-magierLeicht(lightKits()); stabLeicht(lightKits()); spurLeicht(lightKits());
+magierLeicht(lightKits()); stabLeicht(lightKits()); beuteLeicht(lightKits()); haendeLeicht(lightKits()); spurLeicht(lightKits());
 let loaded = 0; const total = 6; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
 await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(tick), ladeZauberbilder(lightKits()), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
@@ -106,7 +109,7 @@ function buildLevel(id, seed) {
 // Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst
 let rest = null; const KIT = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
@@ -117,7 +120,7 @@ const fx = new Particles(scene, 2200), texts = new FloatingTexts(scene), beams =
 fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; fx.fine = new Particles(scene, 1600, 0.065);
 const flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.2); scene.add(flashLight);
 let flashT = 0, shakeT = 0;
-const rig = new Rig(renderer, scene, camera);
+const rig = new Rig(renderer, scene, camera), leib = rig.leib = new Leib(scene);
 const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES, { leicht: lightKits(), klang: (n) => sfx(n), info: () => buchInfo(), cd: (e) => G.cds[e.key] || 0, stats: () => ({ coins: G.state === 'hub' ? profile.coins : G.coins }),
   werte: (e) => { const up = upOf(e.id), w = wirkung(e.id, up, e.rarity || 0); return { element: ELEMENT[SPELLS[e.id].el]?.name, selten: RARITY[e.rarity || 0].name, cd: spellStats(e.id, e.rarity || 0, up).cd.toFixed(1).replace('.', ','), wirkung: w[1] && w[1] !== '0' ? `${w[0]}: ${w[1]}` : '' }; } });
 
@@ -306,9 +309,16 @@ const overlay = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), overlayMat
 const belt = [];
 for (const type of ['trank', 'mana']) for (let i = 0; i < 3; i++) { const g = new THREE.Group(); const flask = instantiate('Trank'), cork = instantiate('Trank_Korken');
   if (type === 'mana') flask.traverse(o => { if (o.isMesh && /Inhalt/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(0x3a7cff); o.material.emissive?.set(0x10224a); } });
-  g.add(flask, cork); g.visible = false; scene.add(g); belt.push({ g, cork, i, type }); }
+  const alt = new THREE.Group(); alt.add(flask, cork); const neu = new Fundstueck(type === 'mana' ? 'Manatrank' : 'Heiltrank', { alt }); g.add(neu); g.visible = false; scene.add(g); belt.push({ g, cork, i, type, neu, fall: 0, voll: 1 }); }
+// Modell der Flasche führen: Lage des Korkens, Füllstand, Wirbel
+const HALS = 0.126, FLASCHENTEIL = new THREE.Vector3();
+function flasche(b, dt) {
+  const n = b.neu, K = n.knochen; if (!n.fertig) return; n.update(dt); const k = K.Korken; if (k) { k.userData.ruhe ||= k.position.clone(); k.position.copy(k.userData.ruhe).addScaledVector(FLASCHENTEIL.copy(b.cork.position), 8); k.scale.setScalar(b.zu ? 1 : 0.001); }
+  if (b.voll < 0.995) { if (K.Saft) K.Saft.scale.y *= b.voll; if (K.Wirbel) K.Wirbel.scale.y *= b.voll; for (const m in K) if (m.startsWith('Blase')) K[m].scale.multiplyScalar(b.voll > 0.8 ? 1 : 0.01); }
+}
 let held = null; // { p, opened, corkHeld, drink }
-let beltYaw = 0;
+// Leib unter dem Kopf mitführen (Schloss und Ebenen, nicht im Hauptmenü)
+function bewegeLeib(dt) { const an = G.state === 'play' || G.state === 'hub'; if (an) leib.lade(); leib.update(dt, camera, rig.baseY, an && rig.wand.visible); }
 function drink(type = 'trank') {
   held = null; sfx('potion');
   if (type === 'mana') { LP.manaPotions--; manaLeft += 60; announce([{ t: 'Manatrank getrunken', c: '#7ab0ff' }], 1.6); }
@@ -331,35 +341,39 @@ function updatePotions(dt) {
   LP.hpPause -= dt; if (LP.hpPause <= 0 && LP.alive && LP.hp < LP.maxHp) LP.hp = Math.min(LP.maxHp, LP.hp + 1.2 * dt);
   if (healLeft > 0) { const a = Math.min(healLeft, healRate * dt); healLeft -= a; LP.hp = Math.min(LP.maxHp, LP.hp + a); if (Math.random() < dt * 20) fx.emit(rig.headForward(0.4).setY(rig.headPos().y - 0.5 + Math.random() * 0.5), 1, 0x7dff9a, { speed: 0.5, life: 0.8, gravity: -1 }); }
   const vr = rig.mode === 'vr', h = rig.headPos();
-  let dy = rig.headYaw() - beltYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.6) beltYaw += dy * Math.min(1, dt * 4);
   belt.forEach((b, i) => {
-    b.g.visible = vr && G.state === 'play' && b.i < (b.type === 'mana' ? LP.manaPotions : LP.potions);
-    if (!b.g.visible || held?.p === b) return;
-    const side = b.type === 'mana' ? -0.09 - b.i * 0.12 : 0.09 + b.i * 0.12, fwd = 0.2;   // Heiltränke rechts am Gürtel, Manatränke links (side zeigt nach links)
-    b.g.position.set(h.x + Math.sin(beltYaw) * fwd + Math.cos(beltYaw) * side, h.y - 0.62, h.z + Math.cos(beltYaw) * fwd - Math.sin(beltYaw) * side);
-    b.g.quaternion.identity(); b.cork.position.set(0, 0, 0); b.cork.visible = true;
+    b.da = vr && G.state === 'play' && b.i < (b.type === 'mana' ? LP.manaPotions : LP.potions); b.g.visible = b.da && (leib.sicht || held?.p === b);
+    if (!b.da || held?.p === b) return;
+    const seite = b.type === 'mana' ? -1 : 1; leib.halter(seite, b.i, b.g.position).y -= 0.104;   // Heiltränke links am Gürtel, Manatränke rechts, Hals im Ring des Halters
+    // hängen am Gürtel und pendeln, wenn man sich bewegt
+    b.pend ||= { x: 0, z: 0, vx: 0, vz: 0, alt: b.g.position.clone() }; const pe = b.pend, ax = (b.g.position.x - pe.alt.x) / Math.max(dt, 0.004), az = (b.g.position.z - pe.alt.z) / Math.max(dt, 0.004); pe.alt.copy(b.g.position); const d1 = Math.min(dt, 0.04);
+    pe.vx += (-pe.x * 70 - pe.vx * 5 - THREE.MathUtils.clamp(ax, -4, 4) * 2.4) * d1; pe.vz += (-pe.z * 70 - pe.vz * 5 - THREE.MathUtils.clamp(az, -4, 4) * 2.4) * d1; pe.x += pe.vx * d1; pe.z += pe.vz * d1;
+    b.g.rotation.set(THREE.MathUtils.clamp(pe.z, -0.5, 0.5), leib.halterWinkel(seite, b.i), THREE.MathUtils.clamp(-pe.x, -0.5, 0.5), 'XYZ'); b.cork.position.set(0, 0, 0); b.cork.visible = true; b.zu = true; b.voll = 1; flasche(b, dt);
   });
   if (!held) return;
   const b = held.p;
-  // Flasche folgt der linken Hand
-  rig.left.grip.getWorldPosition(b.g.position); rig.left.grip.getWorldQuaternion(b.g.quaternion); b.g.rotateX(-0.6); b.g.translateY(-0.03);
-  const neck = b.g.localToWorld(V(0, 0.13, 0));
+  // Flasche sitzt in der linken Hand; der Korken folgt der rechten, sobald sie ihn greift, und fällt danach herunter
+  rig.left.grip.getWorldPosition(b.g.position); rig.left.grip.getWorldQuaternion(b.g.quaternion); b.g.translateX(FLASCHE.weg); b.g.rotateX(FLASCHE.neig); b.g.translateY(-0.034);
+  const neck = b.g.localToWorld(V(0, HALS, 0));
   if (held.corkHeld) {
-    const local = b.g.worldToLocal(rig.rightPos.clone()); b.cork.position.copy(local).sub(V(0, 0.134, 0));
+    const local = b.g.worldToLocal(rig.rightPos.clone()); b.cork.position.copy(local).sub(V(0, HALS + 0.01, 0)); b.fallV = null;
     if (!held.opened && rig.rightPos.distanceTo(neck) > 0.09) { held.opened = true; sfx('cork'); rig.pulse('right', 0.8, 60); rig.pulse('left', 0.5, 60); fx.emit(neck, 14, 0xff8a9a, { speed: 1, life: 0.5 }); }
-  } else if (held.opened) b.cork.visible = false;
+  } else if (held.opened) { b.fallV ??= 0.6; b.fallV -= dt * 6; b.cork.position.y += b.fallV * dt; b.cork.visible = b.zu = b.fallV > -4; }
+  b.voll += ((held.drink ? Math.max(0.06, 1 - held.drink / 0.9) : 1) - b.voll) * Math.min(1, dt * 12); flasche(b, dt);
   if (held.opened) {
     const mouth = V(h.x, h.y - 0.09, h.z).addScaledVector(camera.getWorldDirection(V()), 0.06);
     const upDot = V(0, 1, 0).applyQuaternion(b.g.quaternion).y;
-    if (neck.distanceTo(mouth) < 0.24 && upDot < 0.45) { held.drink = (held.drink || 0) + dt; rig.pulse('left', 0.25, 30); if (Math.random() < dt * 10) sfx('gulp'); if (held.drink > 0.9) drink(b.type); }
+    if (neck.distanceTo(mouth) < 0.24 && upDot < 0.62) { held.drink = (held.drink || 0) + dt; rig.pulse('left', 0.25, 30); if (Math.random() < dt * 10) sfx('gulp'); if (held.drink > 0.9) drink(b.type); }
     else held.drink = 0;
   }
 }
+let greifL = false;
 rig.on.gripL = (down) => {
+  greifL = down;
   if (G.state !== 'play' || rig.mode !== 'vr') return;
   if (down && !held && LP.alive) {
     let best = null, bd = 0.2;
-    belt.forEach(b => { if (!b.g.visible) return; const d = b.g.position.distanceTo(rig.leftPos); if (d < bd) { bd = d; best = b; } });
+    belt.forEach(b => { if (!b.da) return; const d = Math.hypot(b.g.position.x - rig.leftPos.x, b.g.position.y + 0.06 - rig.leftPos.y, b.g.position.z - rig.leftPos.z); if (d < bd) { bd = d; best = b; } });
     if (best) { held = { p: best, opened: false, corkHeld: false, drink: 0 }; casting.cancel(); rig.pulse('left', 0.5, 40); sfx('draw'); }
   } else if (!down && held) {
     // mit ausgestrecktem Arm losgelassen: Trank fällt zu Boden und gehört dem, der ihn aufhebt
@@ -371,7 +385,7 @@ rig.on.gripL = (down) => {
 rig.on.gripR = (down) => {
   if (down && casting.state === 'locked') { casting.cancel(); return; }
   if (!held) return;
-  if (down) { const neck = held.p.g.localToWorld(V(0, 0.14, 0)); if (rig.rightPos.distanceTo(neck) < 0.2) { held.corkHeld = true; rig.pulse('right', 0.4, 30); } }
+  if (down) { const neck = held.p.g.localToWorld(V(0, HALS + 0.01, 0)); if (rig.rightPos.distanceTo(neck) < 0.2) { held.corkHeld = true; rig.pulse('right', 0.4, 30); } }
   else held.corkHeld = false;
 };
 
@@ -482,7 +496,7 @@ function applyEquip() {
   const figur = () => ch ? new Anhaenger(ch, { alt: makeCharm(ch) }) : null;
   rig.setWand(w.model, w.glow, figur, w.kit, ch?.id);
   hub.setWand(w.model, figur, w.glow, w.kit, currentTrail().id, ch?.id);
-  hub.setFigure(currentCostume(G.char.id).file);
+  const kleid = currentCostume(G.char.id); hub.setFigure(kleid.file); rig.kleid(kleid.color, kleid.accent);
   sendLook();
   if (G.state !== 'play' && G.state !== 'end') G.slots = [...startSlots(), null, null];
   listT = 0;
@@ -752,7 +766,7 @@ function update(dt) {
     rig.dolly.position.set(Math.sin(a) * rr, 1.0 + Math.sin(time * 0.09) * 0.25, Math.cos(a) * rr); camera.rotation.x = 0.02 + Math.sin(time * 0.07) * 0.04;
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
-    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0);
+    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0); bewegeLeib(dt);
     FOLIAGE.value = 0; FROST.value = 0;   // Herbstlaub nur in der Herbst-Wiese, Schnee nur in der Eisebene
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
@@ -766,7 +780,7 @@ function update(dt) {
   } else {
     const frozen = (G.paused && !online()) || G.state === 'end' || fadeDir > 0, simOn = !(G.paused && !online()) && fadeDir <= 0;
     const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6);
-    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen);
+    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen); bewegeLeib(dt);
     if (simOn && G.sim) {
       // Ausdauer und Mana
       if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }
@@ -786,7 +800,7 @@ function update(dt) {
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
   // Stab, Anhänger und Leuchtspur (nach dem Umsetzen der Hände, damit nichts nachzieht)
-  rig.belebe(dt, time, casting.stufe, casting.farbe); casting.spur.update(dt, time, rig.tip, rig.aimDir);
+  rig.belebe(dt, time, casting.stufe, casting.farbe); rig.belebeHaende(dt, casting.stufe, casting.farbe, held ? 'Flasche' : bookVR ? 'Buch' : greifL ? 'Faust' : 'Ruhe', bookVR && !held && herzblatt.buch ? buchSitz(herzblatt.buch.root) : null); leib.arme(rig.handR, rig.handL); casting.spur.update(dt, time, rig.tip, rig.aimDir);
   if (holoVorn !== holoMap.group.visible) { nachVorn(rig.wand, holoVorn = holoMap.group.visible); if (herzblatt.buch) nachVorn(herzblatt.buch.root, holoVorn); }   // Zauberstab verdeckt die Karte, solange sie offen ist
   if (holoMap.group.visible) {
     if (G.state !== 'play' || !G.view || holoFor !== G.layout) holoMap.hide(true);
@@ -822,7 +836,7 @@ function update(dt) {
 // ================================================================ Schloss betreten, Run starten und beenden
 function resetPlayer() { Object.assign(LP, { hp: 100, mana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; }
 const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
-function clearRun() { if (settings.open) settings.close(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = false; caster.reset(); }
+function clearRun() { if (settings.open) settings.close(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = b.da = false; caster.reset(); }
 
 function enterHub(mode) {
   initAudio(); setAmbient('kristall'); unlockMusic(); setMusic('hub');
@@ -1007,4 +1021,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

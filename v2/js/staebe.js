@@ -7,10 +7,11 @@ import { instantiate, lib, loadKit } from './assets.js';
 import { lader } from './lader.js';
 
 let LEICHT = false; export const stabLeicht = (l) => { LEICHT = l; };
-const ORT = 'assets/zauberstaebe/', bilder = new THREE.TextureLoader(), modelle = new Map(), ZEIT = { value: 0 }, HELL = { value: 1 };
+const ORT = 'assets/zauberstaebe/', bilder = new THREE.TextureLoader(), modelle = new Map();
+export const ZEIT = { value: 0 };   // Uhr aller Leuchtstoffe (auch für beute.js und haende.js)
 let stoffe = null, funkenbild = null;
 const bild = (n, farbe) => bilder.loadAsync(ORT + n + (LEICHT ? '_mobil' : '') + '.webp').then(t => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = LEICHT ? 4 : 8; t.userData.shared = true; return t; });
-const ladeStoffe = () => stoffe ||= Promise.all([bild('Farbe', true), LEICHT ? null : bild('Relief', false)]).catch(e => { stoffe = null; throw e; });
+export const ladeStoffe = () => stoffe ||= Promise.all([bild('Farbe', true), LEICHT ? null : bild('Relief', false)]).catch(e => { stoffe = null; throw e; });
 export const ladeFunken = () => funkenbild ||= bilder.loadAsync('assets/zauberwerk_funken.webp').then(t => { t.colorSpace = THREE.NoColorSpace; t.userData.shared = true; return t; }).catch(() => null);
 const ladeModell = (n) => { if (!modelle.has(n)) modelle.set(n, lader.loadAsync(`${ORT}${n}${LEICHT ? '_mobil' : ''}.glb`).catch(e => { modelle.delete(n); throw e; })); return modelle.get(n); };
 
@@ -27,7 +28,7 @@ export function rauschen() {
 const UMWELT = `float umwelt(vec3 r){ float h = 0.10 + smoothstep(-0.30, 0.06, r.y) * 0.30 + smoothstep(0.30, 0.95, r.y) * 0.30; h += smoothstep(0.10, 0.20, r.y) * smoothstep(0.58, 0.34, r.y) * 0.95; h -= smoothstep(0.03, -0.05, r.y) * smoothstep(-0.34, -0.12, r.y) * 0.22; h += 0.22 * smoothstep(0.55, 0.75, sin(atan(r.z, r.x) * 3.0)) * smoothstep(-0.1, 0.2, r.y) * smoothstep(0.8, 0.4, r.y);
   return max(0.03, h) + 2.6 * pow(max(0.0, dot(r, vec3(0.50, 0.62, 0.604))), 54.0) + 1.4 * pow(max(0.0, dot(r, vec3(-0.75, 0.35, -0.561))), 26.0); }\n`;
 // Fläche und Leuchtendes in einem Netz. Deckung der Eckfarbe: 1 … 0.5 = matt … Metall, 0.25 = leuchtet
-function flaeche(map, normalMap, u) {
+export function flaeche(map, normalMap, u) {
   const m = new THREE.MeshLambertMaterial({ map, normalMap, vertexColors: true, name: 'Stab' }); if (normalMap) m.normalScale.set(0.9, 0.9);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHoch;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHoch = position.y;');
@@ -47,7 +48,7 @@ function flaeche(map, normalMap, u) {
   m.customProgramCacheKey = () => 'stab'; return m;
 }
 // Durchsichtiges Licht: uv.x = 2 * Art + Laufweg, uv.y = quer; Arten: 0 Flamme, 1 Band, 2 Blitz, 3 Scheibe, 4 Faden
-function licht(u) {
+export function licht(u) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, name: 'Stablicht' });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { rausch: { value: rauschen() } }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLU; varying float vHoch, vNr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLU = uv; vHoch = position.y; vNr = fract(normal.x * 7.31 + normal.y * 3.17 + 11.0);').replace('#include <common>', '#include <common>\n#ifndef USE_UV\n#endif');
@@ -92,7 +93,7 @@ class Funkenflug {
 const CLIPS = ['Idle', 'Zeichnen', 'Ladung', 'Wirken'], P1 = new THREE.Vector3(), V1 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), C1 = new THREE.Color(), C2 = new THREE.Color(), WEISS = new THREE.Color(1, 1, 1);
 export const SPITZE = new THREE.Vector3(0, 0, -0.318);
 // Leuchtfarben sind fürs Auge gedacht; auf Kristall und Gold wirken sie kräftiger, wenn sie etwas satter und dunkler sind
-const satt = (c, f) => { c.set(f); const h = c.getHSL({}); return c.setHSL(h.h, Math.min(1, h.s * 1.1 + (h.s > 0.08 ? 0.08 : 0)), h.l * 0.80); };
+export const satt = (c, f) => { c.set(f); const h = c.getHSL({}); return c.setHSL(h.h, Math.min(1, h.s * 1.1 + (h.s > 0.08 ? 0.08 : 0)), h.l * 0.80); };
 export class Zauberstab extends THREE.Group {
   // name: „Stab_Rosenhain“; funken: Szene, in der die Funken fliegen (ohne: keine, z. B. in der Auslage)
   constructor(name, farbe, { funken = null, kit = null } = {}) {

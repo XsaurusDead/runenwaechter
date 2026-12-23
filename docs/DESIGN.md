@@ -1186,3 +1186,18 @@ Der Stab hat vier Bewegungen: ruhen, zeichnen, geladen, wirken. Der Anhänger sc
 (`rig.setWand` läuft auch bei jedem Erfolg). Die Leuchtspur hängt von Anfang an unsichtbar in der Szene, damit `warm.js` ihre Shader hinter der Schwarzblende übersetzt.
 Rastet eine Rune ein, wird sie zum Siegel an der Stabspitze. Direkt vor den Augen gibt es nur feine Funken (`Casting.stieben`): große Glutpunkte verdeckten dort das Ziel.
 Die Erkennung der Runen ist davon unberührt, sie misst weiter allein die Bahn der Stabspitze.
+
+## Beute, Hände und Leib (`beute.js`, `haende.js`, `leib.js`)
+
+**Beute** springt heraus, schwebt und fliegt beim Einsammeln im Bogen zur Brust des nächsten Spielers. Alle Stücke einer Art teilen sich Netz und Stoffe.
+Die Hüllkugeln werden beim Laden einmal aus der Ruhelage gerechnet (`huellen`), damit nur gezeichnet wird, was im Bild ist. `ladeBeute` gehört zum Laden der
+Ebene, die Stücke sind also vor der Schwarzblende da. Lichtsäulen werden schmal, sobald man herantritt.
+
+**Hände:** Der rechte Handschuh hängt am Zauberstab, der linke am Griff (VR) oder unter der Armschiene (Browser). Haltungen: Ruhe, Stab, Buch, Flasche, Faust.
+Die Farben kommen aus der Verkleidung (`rig.kleid`).
+
+**Leib:** Robe und Gürtel werden nur beim Blick nach unten gezeichnet. Die Tränke hängen an festen Haltern (`leib.halter`), Heiltränke links, Manatränke rechts,
+Greifradius 0,2 m. `b.da` sagt, ob ein Trank vorhanden ist, `b.g.visible` nur, ob er gerade gezeichnet wird.
+
+**Schutzhüllen** haben eigene Leuchtwerte je Spieler (`Fundstueck` mit `eigen`): Die eigene Hülle leuchtet kurz auf und wird dann schwach, damit Ziel und Rune zu
+sehen bleiben. In der letzten Sekunde pulsiert sie.
