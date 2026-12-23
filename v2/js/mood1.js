@@ -7,6 +7,8 @@ import { GLOW } from './fx.js';
 import { sfx } from './audio.js';
 import { Footprints } from './placing.js';
 import { lib } from './assets.js';
+import { Wetter, Blitzwerk } from './wetter.js';
+import { istLeicht, hatHimmel } from './himmel.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -131,15 +133,16 @@ export function buildMood1(L, prep, ctx) {
   const lights = [], tmp = V();
   ctx.hemi.color.set(M.hemi[0]); ctx.hemi.groundColor.set(M.hemi[1]); ctx.hemi.intensity = M.hemi[2];
   ctx.sun.color.set(M.sun[0]); ctx.sun.intensity = M.sun[1]; if (M.dir) ctx.sun.position.set(...M.dir).multiplyScalar(100);
-  if (M.clouds == null) ctx.clouds.visible = false; else ctx.clouds.material.color.set(M.clouds);
+  const Z = ctx.zelt; if (Z?.licht) { ctx.sun.position.set(...Z.licht.dir).multiplyScalar(100); ctx.sun.intensity *= Z.licht.k; }   // der Mond steht tiefer, damit man ihn beim Laufen sieht
+  if (Z || M.clouds == null) ctx.clouds.visible = false; else ctx.clouds.material.color.set(M.clouds);
   if (!M.birds) ctx.birds.visible = false;
-  const baseHemi = M.hemi[2], baseSun = M.sun[1];
+  const baseHemi = M.hemi[2], baseSun = ctx.sun.intensity, neuesWetter = hatHimmel(['dunst']);
 
-  if (v === 'herbst') { sky = sunsetSky(); ctx.sky.visible = false; group.add(sky.mesh); }
-  if (v === 'gewitter') { sky = stormSky(); ctx.sky.visible = false; group.add(sky.mesh); rain = rainMesh(Math.round(1400 + 1200 * Q)); group.add(rain.mesh);
+  if (v === 'herbst' && !Z) { sky = sunsetSky(); ctx.sky.visible = false; group.add(sky.mesh); }
+  if (v === 'gewitter') { if (!Z) { sky = stormSky(); ctx.sky.visible = false; group.add(sky.mesh); } if (!neuesWetter) { rain = rainMesh(Math.round(1400 + 1200 * Q)); group.add(rain.mesh); }
     if (ctx.clouds.visible) { ctx.clouds.scale.set(1, 0.7, 1); }
-    bolt = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0, fog: false })); bolt.frustumCulled = false; group.add(bolt); }
-  if (v === 'nacht') { ctx.sky.visible = false; sky = makeNightSky(V(0, 0, 0), 430); group.add(sky.group); }
+    if (!neuesWetter) bolt = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0, fog: false })); if (bolt) { bolt.frustumCulled = false; group.add(bolt); } }
+  if (v === 'nacht' && !Z) { ctx.sky.visible = false; sky = makeNightSky(V(0, 0, 0), 430); group.add(sky.group); }
   if (M.pool && src.length) {
     // Lichtpfützen auf dem Boden (selbstleuchtend, wirken also unabhängig vom schwachen Mondlicht)
     const TEX = 1024, SIZE = 300, px = (q) => (q / SIZE + 0.5) * TEX, pm = TEX / SIZE, cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
@@ -157,19 +160,37 @@ export function buildMood1(L, prep, ctx) {
     if (v === 'nacht') { const hand = new THREE.PointLight(0xb8c4ff, 3.4, 12, 1.3); group.add(hand); lights.hand = hand; }   // Lichtschein um den Spieler: Gegner im Wald bleiben erkennbar
   }
   // Nacht: Irrlichter im Wald (blau schimmernde Punkte, die langsam kreisen)
-  let wispPts = null; if (v === 'nacht' && prep.wisps?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(prep.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 1.1, color: 0x8ad0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
+  let wispPts = null; if (v === 'nacht' && prep.wisps?.length && !neuesWetter) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(prep.wisps.length * 3), 3)); wispPts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, size: 1.1, color: 0x8ad0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); wispPts.frustumCulled = false; group.add(wispPts); }
   // Gewitter: brennende Bäume (Feuerschein wandert zum nächsten)
   let burnLight = null; if (v === 'gewitter' && prep.burn?.length) { burnLight = new THREE.PointLight(0xff7a2a, 0, 16, 1.4); group.add(burnLight); }
   let assignT = 0;
+  // Wetter (wetter.js), sobald die Himmelsbilder da sind; sonst das einfache von früher
+  const W = hatHimmel(['dunst']) ? new Wetter(group, { leicht: istLeicht(), wind: { tag: [0.9, 0.4], nacht: [0.35, 0.15], herbst: [1.3, 0.6], gewitter: [2.7, 1.2] }[v] || [0.9, 0.4], sonne: Z?.licht?.dir || Z?.S.himmel.sonne?.dir || M.dir || [-0.45, 0.62, -0.64] }) : null; let blitze = null;
+  if (W) {
+    if (v === 'tag') W.staub({ n: 240, farbe: [1.0, 0.94, 0.72], hell: 1.6 }).schirmchen({ n: 40 });
+    else if (v === 'herbst') W.laub().staub({ n: 240, farbe: [1.0, 0.76, 0.42], hell: 1.9 }).gluehwuermchen({ n: 26, farbe: [1.0, 0.86, 0.30] }).schwaden({ n: 16, farbe: [0.93, 0.66, 0.47], dichte: 0.26, hoehe: 1.5 });
+    else if (v === 'nacht') W.gluehwuermchen({ n: 95 }).staub({ n: 150, farbe: [0.62, 0.74, 1.0], hell: 0.9, dichte: 0.35 }).schwaden({ n: 26, farbe: [0.20, 0.26, 0.46], dichte: 0.42, hoehe: 1.8, licht: 0.35 });
+    else if (v === 'gewitter') { W.regen().schwaden({ n: 20, farbe: [0.40, 0.45, 0.52], dichte: 0.34, hoehe: 1.7, zug: 0.45, licht: 0.35 }); blitze = new Blitzwerk(group, istLeicht()); if (prep.burn?.length) W.brand(prep.burn.map(b => ({ x: b.x, y: H(b.x, b.z) + 0.6, z: b.z, h: 5.2 * (b.s || 1) }))); }
+    if (v === 'nacht' && prep.wisps?.length) W.irrlichter(prep.wisps.map(w => ({ x: w.x, y: H(w.x, w.z), z: w.z, ph: w.ph, rad: w.rad })));
+  }
   return {
-    foliage: M.fol,
+    wetter: W, get blitze() { return blitze; }, foliage: M.fol,
     windSpeed: v === 'gewitter' ? 1.9 : v === 'herbst' ? 1.2 : 1,
     update(dt, t, camPos, fx) {
-      if (v === 'nacht') sky.update(dt, t, 1);
+      if (v === 'nacht') sky?.update(dt, t, 1); Z?.update(dt, t, camPos, blitze ? flash : flash * (globalThis.RW_FLASH ?? 1));
       if (sky?.group) sky.group.position.set(camPos.x, 0, camPos.z); else if (sky?.mesh) { sky.mesh.position.set(camPos.x, 0, camPos.z); }
-      if (v === 'herbst') sky.update(t);
-      if (v === 'gewitter') {
-        sky.update(t, flash * (globalThis.RW_FLASH ?? 1)); rain.mat.uniforms.t.value = t; rain.mat.uniforms.cam.value.copy(camPos); rain.mat.uniforms.flash.value = flash;
+      if (v === 'herbst') sky?.update(t);
+      const boe = v === 'gewitter' ? Math.max(0, Math.sin(t * 0.23) + Math.sin(t * 0.61 + 1) * 0.6) * 0.45 : v === 'herbst' ? Math.max(0, Math.sin(t * 0.31)) * 0.5 : 0;
+      if (blitze) {   // Einschlag mit Donner oder nur Wetterleuchten in den Wolken
+        nextBolt -= dt; if (nextBolt <= 0) { nextBolt = 5 + Math.random() * 9; const a = Math.random() * 6.283;
+          if (Math.random() < 0.38) { blitze.wetterleuchten(V(Math.cos(a), 0.25 + Math.random() * 0.5, Math.sin(a))); thunder.push({ k: 2.2 + Math.random() * 1.5 }); nextBolt *= 0.6; }
+          else { const d = 45 + Math.random() * 110, gx = camPos.x + Math.cos(a) * d, gz = camPos.z + Math.sin(a) * d, zu = V(gx, H(gx, gz), gz), von = V(gx + (Math.random() - 0.5) * 70, 135, gz + (Math.random() - 0.5) * 70); blitze.schlag(von, zu); blitze.dir[0].copy(von).sub(camPos).normalize(); thunder.push({ k: d / 120 + 0.25 }); } }
+        flash = blitze.update(dt, Z?.zelt); ctx.hemi.intensity = baseHemi + flash * 3.2; ctx.sun.intensity = baseSun + flash * 2.5;
+        for (const th of thunder) { th.k -= dt; if (th.k <= 0) sfx('lightning'); } thunder = thunder.filter(th => th.k > 0);
+      }
+      if (W) { W.lichter(lights); W.update(dt, t, camPos, { blitz: flash, boe }); }
+      if (v === 'gewitter' && !blitze) {
+        sky?.update(t, flash * (globalThis.RW_FLASH ?? 1)); rain.mat.uniforms.t.value = t; rain.mat.uniforms.cam.value.copy(camPos); rain.mat.uniforms.flash.value = flash;
         nextBolt -= dt;
         if (nextBolt <= 0) { nextBolt = 6 + Math.random() * 10; flash = 1; boltT = 0.32;
           const a = Math.random() * 6.283, d = 45 + Math.random() * 110, gx = camPos.x + Math.cos(a) * d, gz = camPos.z + Math.sin(a) * d, pts = []; let x = gx + (Math.random() - 0.5) * 30, z = gz + (Math.random() - 0.5) * 30;
@@ -182,15 +203,15 @@ export function buildMood1(L, prep, ctx) {
         for (const th of thunder) { th.k -= dt; if (th.k <= 0) sfx('lightning'); } thunder = thunder.filter(th => th.k > 0);
         if (fx && Math.random() < dt * 9) { const a = Math.random() * 6.283, d = 1 + Math.random() * 9; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.05; fx.emit(tmp, 2, 0xc8d4e4, { speed: 0.9, life: 0.25, gravity: 6, spread: 1, dir: V(0, 1, 0) }); }   // Spritzer auf dem Boden
       }
-      if (v === 'herbst' && fx) {   // fallendes Laub
+      if (v === 'herbst' && fx && !W) {   // fallendes Laub
         leafAcc += dt * 7; while (leafAcc > 1) { leafAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 13; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); if (L.forest(tmp.x, tmp.z) < 0.2 && Math.random() < 0.6) continue; tmp.y = H(tmp.x, tmp.z) + 4 + Math.random() * 4;
           fx.emit(tmp, 1, [0xe0601a, 0xf0a028, 0xb8301a, 0xd88a2a][Math.floor(Math.random() * 4)], { speed: 0.5, life: 3.2, gravity: 0.9, drag: 0.6, spread: 1, jitter: 0.4 }); }
       }
       if (wispPts) { const P = wispPts.geometry.attributes.position; prep.wisps.forEach((w, i) => { const a = t * 0.25 + w.ph, x = w.x + Math.cos(a) * w.rad, z = w.z + Math.sin(a * 1.3) * w.rad; P.setXYZ(i, x, H(x, z) + 1.3 + Math.sin(t * 0.8 + w.ph) * 0.5, z); }); P.needsUpdate = true; wispPts.material.size = 1.0 + Math.sin(t * 2.3) * 0.15; }
       if (burnLight) { let best = null, bd = 1e9; for (const b of prep.burn) { const d = Math.hypot(b.x - camPos.x, b.z - camPos.z); if (d < bd) { bd = d; best = b; } }
         burnLight.position.set(best.x, H(best.x, best.z) + 3, best.z); burnLight.intensity = bd < 50 ? 14 + Math.sin(t * 13) * 3 + Math.sin(t * 29) * 2 : 0;
-        if (fx && bd < 60 && Math.random() < dt * 30) { const y = H(best.x, best.z); fx.emit(tmp.set(best.x + (Math.random() - 0.5) * 2, y + 1.5 + Math.random() * 3.5, best.z + (Math.random() - 0.5) * 2), 1, Math.random() < 0.5 ? 0xff6a14 : 0xffb030, { speed: 0.8, life: 0.9, gravity: -2.5, spread: 1 }); if (Math.random() < 0.3) fx.emit(tmp.set(best.x, y + 5, best.z), 1, 0x3a3836, { speed: 0.6, life: 2.5, gravity: -1.2, spread: 1 }); } }
-      if (v === 'nacht' || v === 'herbst') {   // Glühwürmchen (abends weniger)
+        if (fx && !W && bd < 60 && Math.random() < dt * 30) { const y = H(best.x, best.z); fx.emit(tmp.set(best.x + (Math.random() - 0.5) * 2, y + 1.5 + Math.random() * 3.5, best.z + (Math.random() - 0.5) * 2), 1, Math.random() < 0.5 ? 0xff6a14 : 0xffb030, { speed: 0.8, life: 0.9, gravity: -2.5, spread: 1 }); if (Math.random() < 0.3) fx.emit(tmp.set(best.x, y + 5, best.z), 1, 0x3a3836, { speed: 0.6, life: 2.5, gravity: -1.2, spread: 1 }); } }
+      if ((v === 'nacht' || v === 'herbst') && !W) {   // Glühwürmchen (abends weniger)
         if (fx) { flyAcc += dt * (v === 'nacht' ? 4.5 : 1.6); while (flyAcc > 1) { flyAcc--; const a = Math.random() * 6.283, d = 2 + Math.random() * 12; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.6; fx.emit(tmp, 1, Math.random() < 0.65 ? 0xffe070 : 0xd8ff7a, { speed: 0.12, life: 3.2, gravity: -0.05, spread: 1 }); } }
       }
       if (lights.length) {

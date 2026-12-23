@@ -2,5 +2,6 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './threefix.js';
+import './luft.js';
 
 export const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

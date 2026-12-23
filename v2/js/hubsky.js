@@ -2,6 +2,8 @@
 // ab und zu eine Sternschnuppe. Dazu das Material für die Fenster mit Nachtblick in den Flügeln und auf der Empore.
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
+import { hatHimmel, Himmelszelt, bilderFuer, fensterStoff, FENSTERBILDER } from './himmel.js';
+import { ZELT } from './stimmungen.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // Richtung zum Mond (von der Hallenmitte aus): hoch im Nordwesten, über dem Kamin
@@ -16,6 +18,7 @@ export const NOISE = `
 
 // center: Mittelpunkt der Himmelskugel (Kuppelfuß), R: Radius
 export function makeNightSky(center, R = 90) {
+  if (hatHimmel(bilderFuer(0))) { const z = new Himmelszelt(ZELT.schloss, R); z.group.position.copy(center); return { group: z.group, update: (dt, t) => z.update(dt, t) }; }   // sonst der einfache Himmel von früher
   const group = new THREE.Group(); group.position.copy(center);
   const r = makeRng(9917);
   // ---- Himmelskugel: Verlauf, Milchstraße, Mond mit Hof
@@ -126,7 +129,7 @@ export function makeNightSky(center, R = 90) {
         float rim = pow(1.0 - max(0.0, dot(n, normalize(vV))), 3.0); col += mix(c2, vec3(0.6, 0.8, 1.0), 0.5) * rim * (0.15 + 0.6 * day);
         gl_FragColor = vec4(col, 1.0); }` });
   const sphere = new THREE.SphereGeometry(1, 40, 24), spins = [];
-  const planet = (radius, kind, cols, spin, tilt) => { const g = new THREE.Group(), m = new THREE.Mesh(sphere, planetMat(kind, ...cols)); m.scale.setScalar(radius); m.rotation.z = tilt; const ax = new THREE.Group(); ax.rotation.z = tilt; ax.add(m); m.rotation.z = 0; g.add(ax); spins.push({ m, spin }); g.userData.mats = [m.material]; m.frustumCulled = false; m.renderOrder = -16; return { g, ax }; };
+  const planet = (radius, kind, cols, spin, tilt) => { const g = new THREE.Group(), m = new THREE.Mesh(sphere, planetMat(kind, ...cols)); m.scale.setScalar(radius); m.rotation.z = tilt; const ax = new THREE.Group(); ax.rotation.z = tilt; ax.add(m); m.rotation.z = 0; g.add(ax); g.scale.setScalar(R / 90); spins.push({ m, spin }); g.userData.mats = [m.material]; m.frustumCulled = false; m.renderOrder = -16; return { g, ax }; };
   { // Gasriese mit Ringen
     const p = planet(5.6, 0, [0xd8b078, 0x8a5a34, 0xf2dcb0], 0.09, 0.42);
     const ring = new THREE.Mesh(new THREE.RingGeometry(5.6 * 1.35, 5.6 * 2.25, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: T },
@@ -171,6 +174,7 @@ export function makeNightSky(center, R = 90) {
 
 // Fenster mit Nachtblick: Sterne, Mond und ferne Berge, darüber Sprossen. arch = Rundbogen oben.
 export function nightWindowMaterial(seed = 1, { moon = false, arch = true } = {}) {
+  if (hatHimmel(FENSTERBILDER)) return fensterStoff({ arch });
   return new THREE.ShaderMaterial({
     fog: false, uniforms: { t: { value: 0 }, seed: { value: seed }, moon: { value: moon ? 1 : 0 }, arch: { value: arch ? 1 : 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

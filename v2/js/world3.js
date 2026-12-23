@@ -12,6 +12,9 @@ import { NOISE } from './hubsky.js';
 import { Zellwerk } from './cells.js';
 import { hatWasser, pfuetzen } from './wasser.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Wetter } from './wetter.js';
+import { hatHimmel, istLeicht, bild } from './himmel.js';
+import { nimmLuft } from './luft.js';
 import { makeRng } from './rng.js';
 import { PIT_FALL } from './layout3.js';
 import { mineSfx } from './mine_sfx.js';
@@ -699,8 +702,14 @@ export function buildWorld3(L, scene, Q = 1) {
   const tmpM = new THREE.Matrix4(), spaene = hatEH('Holzsplitter_1') ? Array.from({ length: 12 }, (_, i) => { const m = instantiate('EH_Holzsplitter_' + (i % 3 + 1)); m.visible = false; group.add(m); return { m, v: V(), w: V(), t: 0 }; }) : [];
   const splittern = (x, z, bx, bz, y = 0.15) => { for (const q of spaene) { q.t = 5 + Math.random() * 2; q.liegt = false; q.m.visible = true; q.m.scale.setScalar(0.8 + Math.random() * 0.7); q.m.position.set(x + (Math.random() - 0.5) * bx, y, z + (Math.random() - 0.5) * bz); q.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.v.set((Math.random() - 0.5) * 3.4, 2 + Math.random() * 2.4, (Math.random() - 0.5) * 3.4); q.w.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7); } };
   // Nebelgrube: weiche Schwaden ziehen dicht über der Sohle (ein Punktnetz rund um den Spieler, im Shader bewegt)
-  let mist = null;
-  if (L.variant === 'nebel') {
+  let mist = null; const VW = L.variant, W = hatHimmel(['dunst']) ? new Wetter(group, { leicht: istLeicht(), karte: false, wind: VW === 'nebel' ? [0.45, 0.2] : [0.25, 0.1], sonne: [0, 1, 0] }) : null;
+  if (W) {
+    if (VW === 'nebel') W.teppich({ y: 0.10, farbe: [0.42, 0.52, 0.47], dichte: 0.52 }).schwaden({ n: 90, farbe: [0.44, 0.55, 0.49], dichte: 0.62, hoehe: 1.5, breite: 3.0, B: 30, y: 0.02, zug: 0.5, licht: 0.7 }).schwaden({ n: 34, farbe: [0.30, 0.46, 0.41], dichte: 0.42, hoehe: 3.0, breite: 3.6, B: 34, y: 0.4, zug: 0.8, licht: 0.6 }).staub({ n: 130, farbe: [0.62, 0.92, 0.80], hell: 0.4, hoehe: 5, dichte: 0.45 });
+    else if (VW === 'lava') W.glut({ n: 150, hoehe: 7, tempo: 0.9 }).staub({ n: 170, farbe: [0.36, 0.28, 0.25], hell: 0.4, asche: true, groesse: 0.009, hoehe: 5, dichte: 0.8 }).schwaden({ n: 44, farbe: [0.42, 0.17, 0.09], dichte: 0.42, hoehe: 1.4, breite: 3, B: 30, y: 0.02 });
+    else W.staub({ n: VW === 'zerfall' ? 380 : 240, farbe: VW === 'zerfall' ? [0.98, 0.92, 0.80] : [0.95, 0.84, 0.64], hell: 0.5, hoehe: 5, dichte: VW === 'zerfall' ? 0.62 : 0.5 }).schwaden({ n: 34, farbe: [0.30, 0.275, 0.24], dichte: 0.30, hoehe: 1.1, breite: 3, B: 30, y: 0.02, licht: 0.7 });
+    if (wispPts) wispPts.material.opacity = 0;
+  }
+  if (L.variant === 'nebel' && !W) {
     const N = Math.round(90 + 70 * Q), pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { pos[i * 3] = Math.random(); pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = Math.random(); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, cam: { value: V() }, map: { value: GLOW } },
@@ -713,11 +722,20 @@ export function buildWorld3(L, scene, Q = 1) {
   // Verfallene Stollen: Lichtschächte aus Rissen in der Firste (weicher, nach unten breiter werdender Kegel, Staub darin)
   let shaftMat = null; const shaftDust = [];
   if (L.shafts?.length) {
-    shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { t: { value: 0 } },
+    shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, defines: W ? { STAUB: 1 } : {}, uniforms: { t: { value: 0 }, dunst: { value: bild('dunst') || null } },
       vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float t; varying vec2 vU; varying vec3 vN; varying vec3 vV; ${NOISE}
-        void main(){ float rim = abs(dot(normalize(vN), normalize(vV))); float n = fbm(vec3(vU.x * 6.0, vU.y * 2.0 - t * 0.05, t * 0.03));
-          float a = pow(rim, 1.6) * smoothstep(0.0, 0.25, vU.y) * smoothstep(1.0, 0.75, vU.y) * (0.55 + 0.45 * n) * 0.2;
+        #ifdef STAUB
+        uniform sampler2D dunst;
+        #endif
+        void main(){ float rim = abs(dot(normalize(vN), normalize(vV)));
+          #ifdef STAUB
+          float n = texture2D(dunst, vec2(vU.x * 1.0 + t * 0.004, vU.y * 0.35 + t * 0.011)).r * 0.9 + smoothstep(0.40, 0.85, texture2D(dunst, vec2(vU.x * 3.0 + vU.y * 0.05 + t * 0.003, 0.3 + vU.y * 0.03)).g) * 1.6 - 0.25;
+          #else
+          float n = fbm(vec3(vU.x * 6.0, vU.y * 2.0 - t * 0.05, t * 0.03));
+          #endif
+
+          float a = pow(rim, 1.6) * smoothstep(0.0, 0.25, vU.y) * smoothstep(1.0, 0.75, vU.y) * (0.55 + 0.45 * n) * ${W ? 0.34 : 0.2};
           gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, 1.0); }` });
     for (const s of L.shafts) {
       const h = s.y + 0.4, g = new THREE.CylinderGeometry(s.r * 0.45, s.r * 1.6, h, 16, 1, true).translate(0, h / 2, 0), m = new THREE.Mesh(g, shaftMat);
@@ -843,14 +861,14 @@ export function buildWorld3(L, scene, Q = 1) {
         if (irr) { let n = 0; L.wisps.forEach((w, i) => { const x = P.getX(i), z = P.getZ(i); if (Math.hypot(x - camPos.x, z - camPos.z) > 26) return; const a = Math.cos(t * 0.22 + w.ph) * 0.11 * w.len, b = Math.cos(t * 0.7 + w.ph) * 0.35, vx = w.horiz ? a : b, vz = w.horiz ? b : a; tmpM.makeRotationY(Math.atan2(-vx, -vz)).scale(tmp.setScalar(0.62 + 0.06 * Math.sin(t * 2.6 + w.ph))).setPosition(x, P.getY(i), z); for (const m of irr) m.setMatrixAt(n, tmpM); n++; }); for (const m of irr) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } } }
       for (const q of spaene) { if (!q.m.visible) continue; q.t -= dt; const o = q.m.position; if (q.t < 0) { q.m.visible = false; continue; } if (q.t < 0.5) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 5)); if (q.liegt) { if (L.groundAt(o.x, o.z) < o.y - 0.3) q.liegt = false; else continue; }
         q.v.y -= 9.8 * dt; o.addScaledVector(q.v, dt); q.m.rotation.x += q.w.x * dt; q.m.rotation.y += q.w.y * dt; q.m.rotation.z += q.w.z * dt; const b = L.groundAt(o.x, o.z) + 0.05; if (o.y < b && q.v.y < 0) { o.y = b; if (q.v.y < -2) { q.v.multiplyScalar(0.35); q.v.y *= -1; q.w.multiplyScalar(0.4); } else { q.liegt = true; q.m.rotation.set(0, q.m.rotation.y, 0); } } }
-      if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
+      if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && !W && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
       { const nowS = (Date.now() + (L.uhr || 0)) / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * q.amp; p.swing.rotation.z = th;
           if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
       for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
         else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.m.scale.y <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
-      if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
+      if (W) { W.lichter([myLamp, cartLight]); W.update(dt, t, camPos); } nimmLuft(null); if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
       if (shaftMat) { shaftMat.uniforms.t.value = t; if (fx) for (const s of shaftDust) if (Math.hypot(s.x - camPos.x, s.z - camPos.z) < 16 && Math.random() < dt * 6) fx.emit(tmp.set(s.x + (Math.random() - 0.5) * s.r * 1.6, 0.3 + Math.random() * (s.y - 0.6), s.z + (Math.random() - 0.5) * s.r * 1.6), 1, 0xfff0c8, { speed: 0.04, life: 3.2, gravity: 0.03, drag: 0.6 }); }
-      if (L.variant === 'zerfall' && fx && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
+      if (L.variant === 'zerfall' && fx && !W && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
       glows.material.size = VC.glow + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
       portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
       portalMat.uniforms.t.value = t; portalMat.uniforms.open.value = portalOpen; portalLight.intensity = 2 + portalOpen * 5 + Math.sin(t * 2.1) * 0.3;

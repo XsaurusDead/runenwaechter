@@ -13,6 +13,8 @@ import { MageFigure } from './mages.js';
 import { Zauberstab } from './staebe.js';
 import { Leuchtspur } from './spur.js';
 import { haendlerDa, macheMirko } from './haendler.js';
+import { hatHimmel, globusWolken } from './himmel.js';
+import { nimmLuft } from './luft.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { RFT } from './rfmove.js';
 import { hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
@@ -858,7 +860,7 @@ export function buildHub(L, scene) {
   // ---- Der Globus lebt: ziehende Wolken, leuchtende Lufthülle, funkelnde Lichter der Städte, ein kleiner Mond,
   // dazu Luftschiffe und Drachen, die ihn umkreisen
   const globeT = { value: 0 };
-  const clouds = new THREE.Mesh(new THREE.SphereGeometry(GRAD * 1.018, 40, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: globeT },
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(GRAD * 1.018, 40, 24), hatHimmel(['dunst']) ? globusWolken(globeT) : new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: globeT },
     vertexShader: 'varying vec3 vO; varying vec3 vN; varying vec3 vV; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform float t; varying vec3 vO; varying vec3 vN; varying vec3 vV; ${NOISE}
       void main(){ vec3 o = normalize(vO); float c = fbm(o * 3.2 + vec3(t * 0.02, 0.0, t * 0.013)) * 0.7 + fbm(o * 8.0 - vec3(0.0, t * 0.01, t * 0.02)) * 0.3; float a = smoothstep(0.5, 0.72, c) * (1.0 - smoothstep(0.75, 1.0, abs(o.y)) * 0.4);
@@ -972,7 +974,7 @@ export function buildHub(L, scene) {
       lights[0].intensity = lights[0].userData.base * (1 + Math.sin(t * 7) * 0.012); lights[1].intensity = lights[1].userData.base * fl; lights[2].intensity = lights[2].userData.base * (1 + Math.sin(t * 9) * 0.02); lights[3].intensity = lights[3].userData.base * (0.9 + (fl - 1) * 0.6 + 0.1);
       fires.forEach((f, i) => { f.update(t + i * 3.3); f.glow.material.opacity = 0.42 + (fl - 1) * 0.9; });
       flameMat.uniforms.uT.value = t; RFT.value = t; livingT.value = t; flameGlow.material.size = 0.34 * (0.94 + 0.06 * fl);
-      sky.update(dt, t, Math.min(2, window.devicePixelRatio || 1) * 1.2); for (const w of windows) w.uniforms.t.value = t;
+      nimmLuft(null); sky.update(dt, t, Math.min(2, window.devicePixelRatio || 1) * 1.2); for (const w of windows) w.uniforms.t.value = t;
       mirror.userData.glass.material.uniforms.t.value = t; mirror.userData.shaft.material.uniforms.t.value = t; mirror.userData.spot.material.opacity = 0.27 + Math.sin(t * 0.23) * 0.05;
       crown.rotation.y = t * 0.05; crown.position.y = 7.3 + Math.sin(t * 0.5) * 0.08;
       for (let i = 0; i < WISPS; i++) { const w = wisps[i], a = w.a + t * w.sp; wispPos[i * 3] = Math.cos(a) * (w.r + Math.sin(t * 0.21 + w.ph) * 0.8); wispPos[i * 3 + 1] = w.y + Math.sin(t * 0.37 + w.ph) * w.bob; wispPos[i * 3 + 2] = Math.sin(a) * (w.r + Math.cos(t * 0.17 + w.ph) * 0.8); }

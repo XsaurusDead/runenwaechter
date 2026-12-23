@@ -1,5 +1,6 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import * as THREE from 'three';
+import { baueZelt } from './himmel.js';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatWA, Wasser, Enten, Libellen, Fische, treibend, moor, rasterH } from './wasser.js';
@@ -110,7 +111,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Weite Sicht: Dunst beginnt erst in der Ferne
   scene.fog = new THREE.Fog(MD.fog, (40 + 50 * Q) * MD.near, (150 + 130 * Q) * MD.far);
   scene.background = new THREE.Color(MD.fog);
-  const sky = skyDome(MD.sky); sky.renderOrder = -10; group.add(sky);
+  const zelt = baueZelt(L.variant, { group, H, r: L.R }), sky = zelt ? new THREE.Group() : skyDome(MD.sky); sky.renderOrder = -10; group.add(sky);
 
   // ---- Wolken (ein Mesh)
   const GZ = GRENZEN(), HD = MH.an;
@@ -118,7 +119,7 @@ export function buildWorld1(source, scene, Q = 1) {
     for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 150 + r() * 240, cx = Math.cos(a) * d, cy = 70 + r() * 50, cz = Math.sin(a) * d, sc = 6 + r() * 8, n = 4 + Math.floor(r() * 5);
       if (HD) { neu.push({ x: cx, y: cy, z: cz, s: new THREE.Vector3(1, 1.1, 1.55).multiplyScalar(sc * (1.0 + n * 0.1)), rot: r() * 6.283, art: i }); continue; }
       for (let k = 0; k < n; k++) { const g = base.clone().scale((1.6 + r() * 1.6) * sc, (0.8 + r() * 0.6) * sc, (1.3 + r()) * sc).translate(cx + ((k - n / 2) * 1.5 + r()) * sc, cy + r() * 0.8 * sc, cz + (r() * 2 - 1) * sc); parts.push(colored(g, 0xffffff, 0.22)); } }
-    var clouds = HD ? wolken(neu, new THREE.Vector3(L.sun.x, L.sun.y, L.sun.z)) : new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(clouds); }
+    var clouds = zelt ? new THREE.Group() : HD ? wolken(neu, new THREE.Vector3(L.sun.x, L.sun.y, L.sun.z)) : new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(clouds); }
 
   // ---- Licht
   const hemi = new THREE.HemisphereLight(0xd8e8ff, 0x6f7f4a, 1.55); group.add(hemi);
@@ -373,14 +374,14 @@ export function buildWorld1(source, scene, Q = 1) {
   const sumpf = hatWasser() && L.bogs?.length ? moor(group, L.bogs, gelaendeH, { hemi, sonne: sun }) : null;
   if (!sumpf) for (const b of L.bogs || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(b.r, 24).rotateX(-Math.PI / 2), bogMat); m.position.set(b.x, H(b.x, b.z) + 0.04, b.z); group.add(m); }
   const resetTraps = () => { trapM.forEach((m, i) => schnapp(i, false)); for (const n of nests) { n.st = 0; n.v = 0; n.g.position.y = n.y0; n.g.rotation.set(0, 0, 0); } };
-  const mood = buildMood1(L, prep, { group, scene, Q, H, sky, clouds, birds: vogel?.gruppe || birdMesh, hemi, sun, ground, groundMat, lanternGlow });
+  const mood = buildMood1(L, prep, { group, scene, Q, H, zelt, sky, clouds, birds: vogel?.gruppe || birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
   const lampK = cozyPrep.C.lamp; lanternGlow.material.opacity = 0.35 + 0.65 * lampK;
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
   const gateY = gate.position.y;
   const tmp = new THREE.Vector3();
   return {
-    group, ground, foliage: MD.fol,
+    group, ground, mood, foliage: MD.fol,
     sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
     setGateOpen(v) { gateTarget = v ? 1 : 0; },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)

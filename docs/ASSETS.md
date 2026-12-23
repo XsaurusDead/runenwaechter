@@ -418,6 +418,12 @@ Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgeste
 bereitgestellt; die Rechte liegen beim Projektinhaber. PC 61.000–65.000 Dreiecke, Quest 15.000–19.000. Geladen wird nur der Skin, der zu sehen ist.
 Die Farbbilder `v2/assets/magier/<Figur>_<Skin>.webp` der 50 abgelösten Skins sind nur noch Ersatz, falls ein Modell fehlt.
 
+## Himmel und Wetter
+
+`v2/assets/himmel/` (38 Bilder, 16 MB): vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. Gerechnete Karten für Wolken,
+Decken, Milchstraße, Mond, Planeten, Ringe, Korona, Schneekristalle, Dunst und das Tal vor den Schlossfenstern. Fassungen mit `_m` sind für die
+Quest (zusammen 3,9 MB); jede Ebene lädt nur, was ihre Stimmungen brauchen.
+
 ## Zauberwerk (alle 50 Zauber der Spieler)
 
 Neue Modelle, Effekte und Bewegungen für alle Zauber, vom Projektinhaber bereitgestellt. Werte, Reichweiten und Netzwerk sind unverändert.

@@ -121,16 +121,22 @@ export function buildWorld4(L, scene, Q = 1) {
     // Sonnenkristall in der Mitte der Decke: hängende, glühende Kristallsäulen
     const cm = new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false });
     if (!hang('SZ_Sonnenkristall', 0, 0, r() * 6.283, 1.25, 6, 1.4)) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + r(), d = i ? 2 + r() * 7 : 0, h = 6 + r() * 10, x = Math.cos(a) * d, z = Math.sin(a) * d; const c = new THREE.Mesh(new THREE.CylinderGeometry(0, 1 + r(), h, 6).translate(0, -h / 2, 0), cm); c.position.set(x, ceilAt(x, z) + 1, z); c.rotation.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4); group.add(c); }
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe8b0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: MD.storm ? 0.45 : 0.9 })); halo.position.set(0, ceilAt(0, 0) - 6, 0); halo.scale.setScalar(70); group.add(halo); deco.push(halo);
+    if (mood.wetter) mood.wetter.strahlen(0, ceilAt(0, 0) - 6, 0, { groesse: MD.storm ? 40 : 52, k: MD.storm ? 0.7 : 1 }); else { const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe8b0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: MD.storm ? 0.45 : 0.9 })); halo.position.set(0, ceilAt(0, 0) - 6, 0); halo.scale.setScalar(70); group.add(halo); deco.push(halo); }
   } else if (MD.deco === 'sterne') {
     // Glühwürmchen an der Decke wie ein Sternenhimmel
     // Sternenflecken aus „Sonnenfeuer“ (SZ_Sternenhimmel, umgedreht an der Decke); die Glühwürmchen nur noch dazwischen
     const patches = []; if (lib.SZ_Sternenhimmel) for (let i = 0, nP = Q >= 1 ? 26 : 16; i < nP * 4 && patches.length < nP; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d, s = 1.2 + r() * 0.6;
       if (patches.some(p => Math.hypot(p.x - x, p.z - z) < (p.s + s) * 8.5)) continue; patches.push({ x, z, s }); hang('SZ_Sternenhimmel', x, z, r() * 6.283, s, 8, -0.4, true); }
+    if (mood.wetter) {   // Milchstraße aus Leuchtwürmern: dicht entlang eines Bandes quer über die Höhle, dazwischen Fäden mit Leuchttropfen
+      const W = mood.wetter, N = W.zahl(3600), st = [], fa = [], band = (x, z) => Math.exp(-(((x * 0.62 - z * 0.78 + Math.sin(x * 0.05 + z * 0.03) * 12) / 26) ** 2));
+      for (let i = 0; st.length < N && i < N * 8; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 18), x = Math.cos(a) * d, z = Math.sin(a) * d, b = band(x, z); if (r() > 0.22 + b) continue; st.push([x, ceilY(x, z) - 0.5 - r() * 0.7, z, b]); }
+      for (let i = 0; fa.length < W.zahl(520) && i < 6000; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 - 8), x = Math.cos(a) * d, z = Math.sin(a) * d, k = Math.sin(x * 0.11 + 2) * Math.cos(z * 0.10); if (k < 0.25 || r() > 0.7) continue; fa.push([x, ceilY(x, z) - 0.3, z, 2.5 + r() * r() * 9]); }
+      W.leuchtwuermer(st, fa); const sg = new THREE.PlaneGeometry(300, 300, 40, 40).rotateX(Math.PI / 2), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setY(i, ceilY(sp.getX(i), sp.getZ(i)) - 1.6); W.schimmer(sg, { k: 0.5 });
+    } else {
     const n = Q >= 1 ? 2600 : 1600, pos = new Float32Array(n * 3), cl = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 20), x = Math.cos(a) * d, z = Math.sin(a) * d; if (patches.some(p => Math.hypot(p.x - x, p.z - z) < p.s * 10)) { a += 3.1; x = Math.cos(a) * d; z = Math.sin(a) * d; } pos.set([x, ceilAt(x, z) - 0.6, z], i * 3); const c = new THREE.Color(r() < 0.8 ? 0x7ae8ff : 0xb8ffd8); cl.set([c.r, c.g, c.b], i * 3); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(cl, 3));
-    const pts = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); deco.push(pts);
+    const pts = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.9, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(pts); deco.push(pts); }
   } else if (MD.deco === 'glut') {
     // Lavaadern in Decke und Wand: glühende Risse
     const lm = new THREE.MeshBasicMaterial({ color: 0xff5a18, fog: false });
@@ -282,7 +288,7 @@ export function buildWorld4(L, scene, Q = 1) {
     },
     update(dt, t, camPos, fx) {
       FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
-      mood.update(dt, t, camPos);
+      mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
       waterMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
       for (const d of deco) if (d.isPoints) d.material.opacity = 0.75 + Math.sin(t * 0.7) * 0.2;
       // Sonnensteine: der Lichtkranz wächst beim Aufladen; erweckt sprüht er Funken

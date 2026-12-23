@@ -6,6 +6,7 @@
 // Gegner, Boss und alle Angriffseffekte stammen aus dem Frost-Paket „Raureif“ (raureif.js): jede Figur mit ihren eigenen
 // Bewegungen (Heulen, Rundhieb, Blocken, Zwicken, Stampfen, Wurf, Brüllen, Sprung, Salve, Atem, Bodenstoß …) und jeder Angriff
 // mit seinem RuneFX-Effekt (Aufladen, Flug, Fläche, Einschlag).
+import { ladeHimmel, bilderFuer } from './himmel.js';
 import { ladeWasser, ladeWasserleben } from './wasser.js';
 import * as THREE from 'three';
 import { registerEnemies, registerProj } from './sim.js';
@@ -276,7 +277,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Raureif: Bausteine, alle acht Kreaturen und die Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
   // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
-  await Promise.all([kit, ladeWasser(light), ladeWasserleben(loadKit, light), loadFrost({ loadCreature, loadKit: (u) => kit.then(() => reifkroneDa() || lib.RF_Mauer ? null : loadKit(u)), light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),
+  await Promise.all([kit, ladeWasser(light), ladeHimmel(light, bilderFuer(2)), ladeWasserleben(loadKit, light), loadFrost({ loadCreature, loadKit: (u) => kit.then(() => reifkroneDa() || lib.RF_Mauer ? null : loadKit(u)), light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),
     ...NZ_FIX.map(n => kit.then(() => reifkroneDa() || lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`))),
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : bewegt(n)),
     creatures.stag ? null : loadCreature('stag', `assets/morgenhain/stag${light ? '_mobil' : ''}.glb`).catch(() => loadCreature('stag', 'assets/creatures/stag.glb'))]);   // der Hirsch lebt auch hier

@@ -5,6 +5,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, makeNightSky } from './hubsky.js';
 import { winterwolken } from './reifkrone.js';
 import { Zellwerk } from './cells.js';
+import { baueZelt, hatHimmel, istLeicht } from './himmel.js';
+import { Wetter } from './wetter.js';
+import { ZELT } from './stimmungen.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -143,23 +146,33 @@ export function buildMood2(L, ctx) {
   scene.fog = new THREE.Fog(M.fog[0], M.fog[1] * (0.7 + 0.3 * Q), M.fog[2] * (0.75 + 0.25 * Q)); scene.background = new THREE.Color(M.fog[0]);
   const hemi = new THREE.HemisphereLight(M.hemi[0], M.hemi[1], M.hemi[2]); group.add(hemi);
   const sun = new THREE.DirectionalLight(M.sun[0], M.sun[1]); sun.position.set(...M.sun[2]).multiplyScalar(100); group.add(sun);
-  let sky = null, night = null, aur = null, clouds = null;
-  if (M.night) { night = makeNightSky(V(0, 0, 0), 430); group.add(night.group); }
+  let sky = null, night = null, aur = null, clouds = null; const Z = baueZelt(ZELT[L.variant] ? L.variant : 'frosttag', { group, H: ctx.H, r: 80 }); if (Z?.licht) { sun.position.set(...Z.licht.dir).multiplyScalar(100); sun.intensity *= Z.licht.k; }
+  if (Z) ; else if (M.night) { night = makeNightSky(V(0, 0, 0), 430); group.add(night.group); }
   else if (M.eclipse) { sky = eclipseSky(M); group.add(sky.mesh); }
   else { sky = daySky(M); group.add(sky.mesh); }
-  if (M.aurora) { aur = aurora(Q); group.add(aur.group); }
-  if (M.clouds != null) { clouds = winterwolken(r, M.clouds, V(...M.sun[2])) || cloudMesh(r, M.clouds); group.add(clouds); }
-  const snow = snowfall(Math.round(M.snow[0] * (0.45 + 0.55 * Q)), M.snow[1], M.snow[2], M.snow[3], M.snow[4], M.sparkle); group.add(snow.mesh);
+  if (!Z && M.aurora) { aur = aurora(Q); group.add(aur.group); }
+  if (!Z && M.clouds != null) { clouds = winterwolken(r, M.clouds, V(...M.sun[2])) || cloudMesh(r, M.clouds); group.add(clouds); }
+  // Wetter (wetter.js), sobald die Himmelsbilder da sind; sonst der einfache Schneefall von früher
+  const W = hatHimmel(['dunst', 'kristalle']) ? new Wetter(group, { leicht: istLeicht(), wind: M.storm ? [5.2, 1.9] : [0.45, 0.16], sonne: Z?.licht?.dir || M.sun[2] }) : null;
+  if (W) {
+    if (M.storm) W.schnee({ n: 5200, fall: 2.3, sturm: 1, glitzer: 0, groesse: 1.25, farbe: [0.93, 0.95, 0.98] }).fegen({ n: 46, farbe: [0.90, 0.93, 0.97], tempo: 6, dichte: 0.62, hoehe: 0.8 }).schwaden({ n: 20, farbe: [0.77, 0.82, 0.88], dichte: 0.42, hoehe: 3.2, breite: 8, zug: 0.9 });
+    else if (M.eclipse) W.schnee({ n: 900, fall: 0.45, farbe: [0.80, 0.74, 0.98], glitzer: 1.2 }).schwaden({ n: 20, farbe: [0.27, 0.21, 0.45], dichte: 0.40, hoehe: 1.6 }).fegen({ n: 14, farbe: [0.50, 0.44, 0.72], tempo: 2, dichte: 0.32 });
+    else if (M.night) W.schnee({ n: 1300, fall: 0.55, farbe: [0.80, 0.90, 1.0], glitzer: 0.9 }).schwaden({ n: 20, farbe: [0.16, 0.30, 0.42], dichte: 0.40, hoehe: 1.6 }).fegen({ n: 16, farbe: [0.42, 0.58, 0.74], tempo: 2.2, dichte: 0.34 });
+    else W.schnee({ n: 1000, fall: 0.45, glitzer: 2.2, dichte: 0.95 }).staub({ n: 300, farbe: [0.96, 0.98, 1.0], hell: 2.2, groesse: 0.004, dichte: 0.8 }).fegen({ n: 20, farbe: [0.97, 0.985, 1.0], tempo: 2.4, dichte: 0.42 });
+  }
+  const snow = W ? null : snowfall(Math.round(M.snow[0] * (0.45 + 0.55 * Q)), M.snow[1], M.snow[2], M.snow[3], M.snow[4], M.sparkle); if (snow) group.add(snow.mesh);
   let gustT = 0, gust = 0, gustV = 0;
   return {
-    M, hemi, sun, sunDir: M.night || M.storm || M.eclipse ? null : V(...M.sun[2]).normalize(),   // bei der Finsternis kein Linsenreflex: die Sonne ist ja verdeckt
+    M, hemi, sun, wetter: W, sunDir: M.night || M.storm || M.eclipse ? null : V(...M.sun[2]).normalize(),   // bei der Finsternis kein Linsenreflex: die Sonne ist ja verdeckt
     update(dt, t, camPos) {
+      Z?.update(dt, t, camPos);
       if (night) { night.update(dt, t, 1); night.group.position.set(camPos.x, 0, camPos.z); }
       if (sky) { sky.update(t); sky.mesh.position.set(camPos.x, 0, camPos.z); }
       if (aur) { aur.update(t); aur.group.position.set(camPos.x, 0, camPos.z); }
       if (clouds) clouds.rotation.y = t * 0.004;
       // Böen im Sturm: der Schnee jagt ab und zu stärker quer
       if (M.storm) { gustT -= dt; if (gustT <= 0) { gustT = 3 + Math.random() * 5; gustV = 2 + Math.random() * 6; } gustV *= Math.max(0, 1 - dt * 0.6); gust += gustV * dt; }
+      W?.update(dt, t, camPos, { boe: M.storm ? Math.min(1.6, gustV * 0.2) : Math.max(0, Math.sin(t * 0.2)) * 0.4 }); if (!snow) return;
       const u = snow.mat.uniforms; u.t.value = t; u.cam.value.copy(camPos); u.gust.value = gust;
     },
   };

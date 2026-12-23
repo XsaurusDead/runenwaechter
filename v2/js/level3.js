@@ -1,4 +1,5 @@
 // Ebene 3 – Die verlassene Kohlemine: Gegner, Wächter-Boss, Ablauf und Anbindung an das Spiel (Form siehe levels.js).
+import { ladeHimmel, bilderFuer } from './himmel.js';
 import { kampfAI } from './bosskampf.js';
 import { morlPlan } from './bosse.js';
 import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
@@ -241,7 +242,7 @@ export async function load({ loadKit, loadCreature, light }) {
   const hd = (k, f) => loadCreature(k, `assets/erzherz/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Erzherz-Fassung, sonst die bisherige
   const ganz = await ladeErzherz(loadKit, light);   // vollständig? Dann braucht die Mine die alten Bausätze nicht mehr
   LEICHT = !!light; let witwe;
-  await Promise.all([ladeWasser(light), ladeMini(loadCreature, 'witwe', 'erzherz/CrystalWidow', 'skorpion', light).then(f => (witwe = f)), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); witwe(); await ladeLebenswelt(3, { loadKit, light });
+  await Promise.all([ladeWasser(light), ladeHimmel(light, bilderFuer(3)), ladeMini(loadCreature, 'witwe', 'erzherz/CrystalWidow', 'skorpion', light).then(f => (witwe = f)), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); witwe(); await ladeLebenswelt(3, { loadKit, light });
   await figurStufen(`assets/erzherz/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, witwe: 'CrystalWidow', ...Object.fromEntries(FAUNA[3].map(id => [id, id])) }, light ? 14 : 20).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   for (const k of [...Object.keys(FILES), 'witwe', ...FAUNA[3], ...LEBENSTIERE[3]]) if (creatures[k]) creatures[k].stoff = figurenlicht;
   gangart('kumpel', { weit: 1.6 }); gangart('skorpion', { weit: 1.5, sprung: 0 }); gangart('waechter', { weit: 1.5, sprung: 0 }); gangart('witwe', { weit: 1.5, sprung: 0 });

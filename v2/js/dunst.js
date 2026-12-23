@@ -3,6 +3,7 @@
 // Stattdessen steigen hier weiche Punkte auf: ein Zeichenaufruf je Ebene, bewegt werden nur die nächsten Quellen.
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
+import { bild } from './himmel.js';
 
 // Name -> [x, y, z im Baustein, Steighöhe, Größe, Deckkraft, Sichtweite]
 const QUELLEN = {
@@ -20,11 +21,13 @@ export function softPoints(n, color, size, blending = THREE.NormalBlending) {
   g.setAttribute('al', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('ps', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.PointsMaterial({ color, size, map: GLOW, transparent: true, depthWrite: false, blending });
+  const D = bild('dunst');   // mit Himmelsbildern: echte Schwaden statt runder Tupfen, jeder Punkt mit eigenem Ausschnitt, der sich dreht und zum Rand hin ausfranst
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float al; attribute float ps; varying float vAl;').replace('gl_PointSize = size;', 'gl_PointSize = size * ps; vAl = al;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAl;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\n diffuseColor.a *= vAl;');
+    if (D) { sh.uniforms.dunst = { value: D }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFetz;').replace('gl_PointSize = size;', 'gl_PointSize = size * 1.35; float fz = float(gl_VertexID); vFetz = vec3(fract(fz * 0.618), fract(fz * 0.377), fz * 2.4 + position.y * 0.55);'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFetz; uniform sampler2D dunst;').replace('#include <map_particle_fragment>', 'vec2 fq = gl_PointCoord - 0.5; float fc = cos(vFetz.z), fs = sin(vFetz.z); fq = mat2(fc, fs, -fs, fc) * fq; float fr = dot(fq, fq) * 4.0, fa = texture2D(dunst, fq * 0.24 + vFetz.xy).r, fb = texture2D(dunst, fq * 0.60 + vFetz.yx).g; diffuseColor.a *= smoothstep(0.26, 0.80, fa * 0.72 + fb * 0.50 + 0.20 - fr * 0.55) * smoothstep(1.0, 0.45, fr) * 0.95; diffuseColor.rgb *= 0.74 + 0.62 * fb;'); }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float al; attribute float ps; varying float vAl;').replace(D ? 'gl_PointSize = size * 1.35;' : 'gl_PointSize = size;', D ? 'gl_PointSize = size * 1.35 * ps; vAl = al;' : 'gl_PointSize = size * ps; vAl = al;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAl;').replace(D ? 'diffuseColor.rgb *= 0.74' : '#include <map_particle_fragment>', D ? 'diffuseColor.a *= vAl; diffuseColor.rgb *= 0.74' : '#include <map_particle_fragment>\n diffuseColor.a *= vAl;');
   };
-  m.customProgramCacheKey = () => 'softpts';
+  m.customProgramCacheKey = () => D ? 'softfetzen' : 'softpts';
   const p = new THREE.Points(g, m); p.frustumCulled = false; return p;
 }
 

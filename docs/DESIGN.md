@@ -1045,6 +1045,25 @@ der Timer. Im Koop kommt die Zeit beim Mitspieler aus dem Schnappschuss des Host
 - **Grafikspeicher:** `grafikFrei()` nimmt beim Weltwechsel Bausteine, Figuren und Effekte anderer Ebenen von der Grafikkarte. Jede Ebene mit
   eigenen Gegnereffekten nennt sie in `export const fx`.
 
+## Himmel, Luft und Wetter (`himmel.js`, `luft.js`, `wetter.js`, `stimmungen.js`)
+
+Ein gemeinsames System für Schloss und alle Ebenen; die Zahlen je Stimmung (Himmelsfarben, Sonne, Mond, Wolken, Dunst) stehen in
+`stimmungen.js`, die Wetterlagen dort, wo die Welt gebaut wird (`mood1.js`, `mood2.js`, `world3.js`, `mood4.js`, `world5.js`, `glutthron.js`).
+
+- **Himmel:** Sonne mit Strahlenkranz (Frosttag: Halo und Nebensonnen, Herbst: Regenbogen), Mond, fünf Planeten, Milchstraße, Galaxien,
+  Sternbilder, Komet, Sternschnuppen, Schwarzes Loch, Sonnenfinsternis, Polarlicht. Kuppel und Schlossfenster zeigen denselben Nachthimmel.
+- **Luft:** `luft.js` erweitert den Nebel von three für alle Materialien auf einmal (Dunstfarbe zur Sonne hin, Bodennebel, Wolkenschatten).
+  Es muss vor jedem Material geladen sein, deshalb importiert `lader.js` es als Erstes. Auf der Quest rechnet es je Eckpunkt statt je Bildpunkt.
+- **Wetter:** jede Sorte (Regen, Schnee, Sand, Laub, Staub, Schwaden, Glut …) ist ein einziger Zeichenaufruf, die Bewegung läuft im Shader.
+  Die Dachkarte, ein kleines Höhenbild von oben, hält Innenräume trocken; sie wird nur neu gezeichnet, wenn man rund 11 m weiter ist.
+  `mesh.userData.dach = false` nimmt ein Objekt davon aus. Himmelsteile tragen `userData.himmel = true`, dann spiegeln sie sich im Wasser.
+- **Todesnebel:** eine wogende Wand je Ebene in eigener Farbe. `view.js` baut sie schon beim Vorwärmen (`baueNebelwand`), sonst hinge das
+  Bild, wenn sie aufzieht. Am Boden läuft sie weich aus; wer im Nebel steht, sieht die ferne Wand nur noch als Schemen.
+- **Koop:** keine eigenen Nachrichten, jedes Gerät rechnet sein Wetter selbst. „Blitze gedämpft“ gilt auch hier.
+- **Ohne Bilder** (`assets/himmel/` fehlt) erscheinen Himmel und Wetter wie früher.
+- **Last (Quest-Fassung):** gleich viele Dreiecke wie vorher, 2 bis 20 Aufrufe mehr. Bildzeit auf einem Rechner ohne Grafikkarte: Gewitter
+  und Sandsturm rund 15 % mehr, Schneesturm gleich. Wenn es auf der Brille ruckelt, zuerst `n` und `dichte` der Wetteraufrufe senken.
+
 ## Wasser
 
 `v2/js/wasser.js` zeichnet alle Gewässer: Teich und Moorlöcher (Ebene 1), zugefrorener See mit aufbrechenden Löchern (2), Pfützen (3), Oase (4). Je Wasser-Objekt ein Zeichenaufruf.

@@ -1,6 +1,9 @@
 import { dress, texture } from '../../sternensiegel/combat.js';
 // Darstellung der Simulation: animierte Kreaturen, Geschosse, Beute, Truhen, Zonen, Effekte.
 import * as THREE from 'three';
+import { SCHLEIER } from './luft.js';
+import { todesnebel } from './wetter.js';
+import { hatHimmel, istLeicht } from './himmel.js';
 import { RuneBridge } from './rune-bridge.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { hatMH } from './morgenhain.js';
@@ -53,6 +56,7 @@ const PROJ_LOOK = { glut: [0xff7a20, 0.5, 2], eis: [0xa8ecff, 0.4, 1], feuerball
   dorn: [0x7ae06a, 0.35, 1], phoenix: [0xffa030, 0.85, 3], speer: [0xbff0ff, 0.9, 2], kugel: [0x9ad0ff, 1.7, 2], klinge: [0xcfe8ff, 0.9, 1], kaefer: [0xc8ff5a, 0.4, 1], pfeil: [0xe8d8b0, 0.18, 1] };
 // Zonen am Boden: Farbe, Deckkraft der Scheibe, Partikel pro Sekunde
 const ZONE_LOOK = { heil: [0x6aff8a, 0.3, 14], gift: [0x9aff3a, 0.42, 14], brand: [0xd0501a, 0.4, 14], blizzard: [0x8fc8e0, 0.22, 34], wolke: [0x3f8a34, 0.28, 11], ranken: [0x3f9a3a, 0.4, 8], zeit: [0xd09aff, 0.1, 10], falle: [0xd09aff, 0, 0], turm: [0xd09aff, 0, 4], fwall: [0xff7a20, 0, 26], eiswall: [0xbfeaff, 0, 0] };
+const NEBELSCHEIN = [null, [0.42, 0.95, 0.62], [0.45, 0.80, 1.0], [0.30, 1.0, 0.80], [1.0, 0.72, 0.28], [1.0, 0.34, 0.12]];   // Glimmen in den Schwaden
 const NEBELFARBE = [null, 0x8fae9c, 0x9fbfd6, 0x7f9a9a, 0xc9a26c, 0x9a5a48];
 const KAMPFART = [null, 'natur', 'eis', 'erz', 'sand', 'glut'];   // Stoff der Bodenzeichen je Ebene (bosswerk.js)
 let THORNS = null, TRAP = null;
@@ -362,7 +366,7 @@ export class View {
   }
 
   // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
-  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
+  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
 
   createPick(kind, q, spell) {
     const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(3, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? stufe : ''), neu = fundDa(n);
@@ -612,12 +616,19 @@ export class View {
     u.t.value = this.time; u.an.value += ((zwei ? 1 : 0) - u.an.value) * Math.min(1, dt * 4); s.scale.setScalar(1 + v.strichT * 0.9); const g = zwei ? 0.86 + 0.14 * Math.sin(this.time * 5) : 1; v.bossFill.material.color.setRGB(1 + (zwei ? 0.35 * v.strichT : 0), g * (zwei ? 0.72 : 1), g * (zwei ? 0.62 : 1));
   }
   bossInfo() { if (this.bossId == null) return null; const v = this.enemies.get(this.bossId); return v && !v.dead ? { name: v.def.name, hp: v.hp } : null; }
+  // Todesnebel schon beim Vorwärmen bauen (samples): Sonst übersetzt die Brille seine Shader erst, wenn er mitten im Kampf aufzieht
+  baueNebelwand() {
+    if (!this.nebelwand && this.L.fog && hatHimmel(['dunst', 'decke_1_l', 'decke_1_d'])) this.nebelwand = todesnebel(new THREE.Color(...new THREE.Color(NEBELFARBE[this.ctx.ebene] ?? 0x9aa8a4).toArray().map(v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)), V(...(NEBELSCHEIN[this.ctx.ebene] || [0.6, 0.9, 1.0])), istLeicht());
+    return this.nebelwand;
+  }
   // Nebelring: steht am Rand des sicheren Bereichs; wer draußen ist, sieht kaum noch etwas
   updateFog(dt) {
     const F = this.L.fog, scene = this.scene; if (!F) return;
     this.schleier ||= new THREE.Color(NEBELFARBE[this.ctx.ebene] ?? 0x8a9694).multiplyScalar(0.85);
     if (!this.fogMesh) {
       if (!this.fogR) return;
+      if (this.baueNebelwand()) { this.fogMesh = this.nebelwand.wand; scene.add(this.fogMesh, this.nebelwand.fetzen); }
+      else {
       const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, R: { value: 1 }, muster: { value: this.bw.muster }, farbe: { value: new THREE.Color(NEBELFARBE[this.ctx.ebene] ?? 0x9aa8a4) } },
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: `uniform float t; uniform float R; uniform vec3 farbe; uniform sampler2D muster; varying vec3 vP;
@@ -628,15 +639,16 @@ export class View {
           float al = smoothstep(30.0, 8.0, h + (0.5 - n) * 40.0) * (0.72 + 0.4 * n), licht = smoothstep(0.28, 0.72, n * 0.7 + f * 0.3);
           vec3 c = mix(farbe * 0.62, mix(farbe, vec3(1.0), 0.45), licht) + farbe * smoothstep(0.55, 0.9, f) * 0.18;   // Kämme fangen Licht
           gl_FragColor = vec4(c, clamp(al, 0.0, 0.96)); }` });
-      this.fogMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 40, 72, 1, true).translate(0, 16, 0), mat); this.fogMesh.renderOrder = 900; this.fogMesh.frustumCulled = false; scene.add(this.fogMesh);
+      this.fogMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 40, 72, 1, true).translate(0, 16, 0), mat); this.fogMesh.renderOrder = 900; this.fogMesh.frustumCulled = false; scene.add(this.fogMesh); }
       this.fogBase = scene.fog ? { c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far } : null; this.fogShow = 0; this.fogOut = 0;
     }
     this.fogShow += ((this.fogR || this.fogShow) - this.fogShow) * Math.min(1, dt * 3);
     this.fogMesh.visible = this.fogR > 0; if (!this.fogR) { this.fogShow = 0; }
     const cam = this.ctx.camera.getWorldPosition(V()), d = Math.hypot(cam.x - F.x, cam.z - F.z);
-    this.fogMesh.position.set(F.x, this.L.heightAt(F.x, F.z) - 4, F.z); this.fogMesh.scale.set(this.fogShow || 1, 1, this.fogShow || 1); this.fogMesh.material.uniforms.t.value = this.time; this.fogMesh.material.uniforms.R.value = this.fogShow || 1;
+    if (this.nebelwand) this.nebelwand.stelle(F.x, this.L.heightAt(F.x, F.z), F.z, this.fogShow || 1); else this.fogMesh.position.set(F.x, this.L.heightAt(F.x, F.z) - 4, F.z), this.fogMesh.scale.set(this.fogShow || 1, 1, this.fogShow || 1); this.fogMesh.material.uniforms.t.value = this.time; this.fogMesh.material.uniforms.R.value = this.fogShow || 1;
     // draußen: dichter grauer Schleier
-    const out = this.fogR > 0 && d > this.fogR ? 1 : 0; this.fogOut += (out - this.fogOut) * Math.min(1, dt * 2.5);
+    const out = this.fogR > 0 && d > this.fogR ? 1 : 0; this.fogOut += (out - this.fogOut) * Math.min(1, dt * 2.5); SCHLEIER.set(...this.schleier.toArray().map(v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), this.fogOut < 0.004 ? 0 : this.fogOut);
+    this.nebelwand?.update(this.time, cam, this.fogOut);
     if (this.fogBase && scene.fog) { const k = this.fogOut; scene.fog.color.copy(this.fogBase.c).lerp(this.schleier, k); scene.fog.near = this.fogBase.n + (1.5 - this.fogBase.n) * k; scene.fog.far = this.fogBase.f + (16 - this.fogBase.f) * k; if (scene.background?.isColor && this.bgBase === undefined) this.bgBase = scene.background.clone(); if (this.bgBase) scene.background.copy(this.bgBase).lerp(this.schleier, k); }
   }
   inFog() { return (this.fogOut || 0) > 0.5; }
@@ -649,7 +661,7 @@ export class View {
 
   clear() {
     this.runeFX.clear(); this.bw.ab(); this.scene.remove(this.schatten); this.schatten.dispose();
-    if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
+    this.nebelwand?.weg(); this.nebelwand = null; if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.geometry.dispose(); this.fogMesh.material.dispose(); this.fogMesh = null; if (this.fogBase && this.scene.fog) { this.scene.fog.color.copy(this.fogBase.c); this.scene.fog.near = this.fogBase.n; this.scene.fog.far = this.fogBase.f; } if (this.bgBase) this.scene.background.copy(this.bgBase); }
     for (const v of this.enemies.values()) this.dropEnemy(v);
     for (const v of this.projs.values()) this.scene.remove(v.mesh);
     for (const v of this.predicted.values()) this.scene.remove(v.mesh);

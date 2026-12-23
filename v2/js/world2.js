@@ -60,7 +60,7 @@ export function buildWorld2(L, scene, Q = 1) {
   FOLIAGE.value = 0; FROST.value = 1;
   const r = makeRng((L.seed ^ 0x51ce) >>> 0), H = L.heightAt, C = L.castle;
   const group = still(new THREE.Group()); group.name = 'frost'; scene.add(group);
-  const mood = buildMood2(L, { group, scene, Q, r }), MD = mood.M;
+  const mood = buildMood2(L, { group, scene, Q, r, H: (x, z) => L.heightAt(x, z) }), MD = mood.M;
   const HD = RK.an, GZ = GRENZEN2(); RK.eis.value = MD.eclipse ? 0.5 : MD.night ? 0.55 : MD.storm ? 0.8 : 1;   // Reifkrone-Kit: Umschaltgrenzen, Lichtkante des Eises je Stimmung
   const mixers = [];   // bewegte Einzelmodelle (Eissperre, Minentor, Grubenlampen)
   const anim = (key) => { const a = spawnAnimated(key); if (a) mixers.push(a.mixer); return a; };
@@ -370,7 +370,7 @@ export function buildWorld2(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       for (const m of mixers) m.update(dt);
       FROST.value = 1; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
-      mood.update(dt, t, camPos);
+      mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
       iceMat.uniforms.t.value = t; decke?.update(dt, t, camPos, fx); if (loch?.mesh.visible) { loch.update(dt, t, camPos, fx); eisfisch?.update(dt, t, camPos, fx); }
       glows.material.size = 1.4 + Math.sin(t * 5) * 0.05;
       // Siegel: Ring füllt sich, gebrochen = Lichtsäule über dem gespaltenen Obelisken

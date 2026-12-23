@@ -1,5 +1,8 @@
 // Ebene 5 – Der Höllenschlund: sichtbare Welt. Eine große Vulkanhalle über einem Lavasee, rundum Lavafälle,
 // Plattform und Dämme aus Basaltsäulen. Fels ist mit eingebranntem Licht gefärbt (kein Echtzeitlicht nötig).
+import { Wetter } from './wetter.js';
+import { hatHimmel, istLeicht } from './himmel.js';
+import { nimmLuft } from './luft.js';
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { werte, lib, FOLIAGE, FROST, disposeGroup } from './assets.js';
@@ -490,6 +493,8 @@ export function buildWorld5(L, scene, Q = 1) {
   const sun = new THREE.DirectionalLight(0xffb888, 1.1); sun.position.set(10, 40, 25); group.add(sun);
   const core = new THREE.PointLight(0xff5a20, 14, 60, 1.1); core.position.set(0, 9, 0); group.add(core);
 
+  const W = hatHimmel(['dunst']) ? new Wetter(group, { leicht: istLeicht(), karte: false, wind: [0.5, 0.25], sonne: [0, -1, 0] }) : null, LUFT5 = { sonne: [0, -1, 0], glut: 0.16, farbe: [1.0, 0.34, 0.08], schaerfe: 1.3 };
+  W?.glut({ n: 260, hoehe: 13, tempo: 1.1 }).staub({ n: 260, farbe: [0.40, 0.31, 0.30], hell: 0.3, asche: true, groesse: 0.011, hoehe: 9, dichte: 0.85 }).schwaden({ n: 44, farbe: [0.46, 0.17, 0.09], dichte: 0.44, hoehe: 1.9, breite: 5, B: 48, y: 0.05, licht: 0.4 }).decke({ y: 27, sack: 7, R: 62, farbe: [0.20, 0.10, 0.10], hell: [1.0, 0.36, 0.10], glut: 0.75, dichte: 0.80, mass: 0.0080, zug: [0.010, 0.005], dreht: 0.010 });
   // ---- Zustand und Laufzeit
   let heatT = 1, exitOn = 0, exitTarget = 0, emit = 0;
   const tmp = V();
@@ -499,6 +504,7 @@ export function buildWorld5(L, scene, Q = 1) {
     dispose() { disposeGroup(group); },
     onObj(ev) { if (ev.k === 'l3portal') { exitTarget = 1; exit.visible = true; } else if (ev.k === 'l3phase') heatT = 1 + ev.p * 0.55; },
     update(dt, t, camPos, fx) {
+      nimmLuft(W ? { ...LUFT5, glut: 0.16 + (U.heat.value - 1) * 0.14 } : null, t); W?.update(dt, t, camPos);
       FROST.value = 0;
       U.t.value = t; U.heat.value += (heatT - U.heat.value) * Math.min(1, dt * 0.8);
       exitOn += (exitTarget - exitOn) * Math.min(1, dt * 1.5); exitDisc.material.uniforms.on.value = exitOn; exitGlow.material.opacity = exitOn * (0.45 + Math.sin(t * 3) * 0.1); exitDisc.rotation.z = t * 0.2;
