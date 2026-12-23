@@ -333,7 +333,7 @@ export function makeLayout3(seed = 49) {
     for (const [a, s] of [[p.a0, -1], [p.a1, 1]]) {
       const P = (da, q) => p.horiz ? { x: a + s * da, z: p.lat + q } : { x: p.lat + q, z: a + s * da };
       if (p.kind !== 'boden') { const l = P(0.9, (p.w / 2 - 0.5) * (a === p.a0 ? 1 : -1)); lamps.push({ x: l.x, y: 2.5, z: l.z, c: [1.0, 0.62, 0.3], k: 0.9, warn: true }); const st = P(0.45, -(p.w / 2 - 0.45) * (a === p.a0 ? 1 : -1)); props.push({ n: 'Fels_3', x: st.x, y: 0, z: st.z, rot: a, s: 1.1 }); }
-      if (p.kind === 'bruch') { const g = P(0.05, 0); props.push({ n: 'Gleis_Bruch', x: g.x, y: 0, z: g.z, rot: p.horiz ? (s < 0 ? -Math.PI / 2 : Math.PI / 2) : (s < 0 ? Math.PI : 0), s: 1 }); const w = P(1.6, (p.w / 2 - 0.7) * (a === p.a0 ? -1 : 1)); props.push({ n: 'Warnschild', x: w.x, y: 0, z: w.z, rot: p.horiz ? (s < 0 ? -Math.PI / 2 : Math.PI / 2) : (s < 0 ? Math.PI : 0), s: 1 }); }
+      if (p.kind === 'bruch') { const g = P(0.05, 0); props.push({ n: 'Gleis_Bruch', x: g.x, y: 0, z: g.z, rot: p.horiz ? (s < 0 ? -Math.PI / 2 : Math.PI / 2) : (s < 0 ? Math.PI : 0), s: 1 }); const w = P(1.6, (p.w / 2 - 0.7) * (a === p.a0 ? -1 : 1)); props.push({ n: 'Warnschild', x: w.x, y: 0, z: w.z, rot: p.horiz ? (s < 0 ? -Math.PI / 2 : Math.PI / 2) : (s < 0 ? Math.PI : 0), s: 1, solid: 0.3 }); }
     }
     // schwaches Leuchten aus der Tiefe, damit man den Abgrund erkennt
     lamps.push({ x: p.cx, y: -3.2, z: p.cz, c: [0.1, 0.5, 0.62], k: 1.0, R: 8, soft: 9, hidden: true, deep: true });
@@ -410,7 +410,7 @@ export function makeLayout3(seed = 49) {
       kristall: [['Kristall', 0, 0.5, 0.5], ['Kristall', 0.75, 0.36, 0.3], ['Kristall', -0.65, 0.32, 0.24], ['Leuchtpilz', 1.35, 0.3, 0.8], ['Fels_1', -1.3, 0.42, 0.7], ['Erzader', 0.2, -0.02, 1.0, 'w']],
       pilz: [['Leuchtpilz', 0, 0.35, 1.5], ['Leuchtpilz', 0.5, 0.6, 0.9], ['Leuchtpilz', -0.55, 0.3, 1.1], ['Leuchtpilz', 1.0, 0.28, 0.7], ['Leuchtpilz', -1.1, 0.55, 0.8], ['Knochen', 0.2, 0.85, 1], ['Fels_3', 1.5, 0.4, 0.6]],
       tropf: [['Stalagmit', 0, 0.45, 1.1], ['Stalagmit', 0.6, 0.3, 0.7], ['Stalagmit', -0.7, 0.6, 0.85], ['Stalagmit', 1.3, 0.5, 0.5], ['Stalaktit', 0.1, 0.5, 1.2, 't'], ['Stalaktit', -0.8, 0.8, 0.8, 't'], ['Fels_1', -1.5, 0.35, 0.6]],
-      kohle: [['Kohlehaufen', 0, 0.6, 0.6], ['Schubkarre', 1.25, 0.62, 1], ['Werkzeug', -0.9, 0.12, 1, 'w'], ['Helm', -1.3, 0.4, 1], ['Kohlehaufen', -0.3, 0.3, 0.35], ['BucketWooden_1', 0.5, 0.3, 1]],
+      kohle: [['Kohlehaufen', 0, 0.6, 0.6], ['Schubkarre', 1.25, 0.62, 1, 's'], ['Werkzeug', -0.9, 0.12, 1, 'w'], ['Helm', -1.3, 0.4, 1], ['Kohlehaufen', -0.3, 0.3, 0.35], ['BucketWooden_1', 0.5, 0.3, 1]],
       vorrat: [['Barrel', 0, 0.5, 1, 's'], ['CrateWooden', 0.95, 0.52, 1, 's'], ['Barrel', -0.85, 0.45, 0.9, 's'], ['BucketWooden_1', 1.75, 0.35, 1], ['Seilrolle', -1.7, 0.45, 1], ['Kerzen', 0.45, 1.0, 1, 'g']],
       schrein: [['Kerzen', 0, 0.3, 1.2, 'g'], ['Kerzen', 0.55, 0.42, 0.9], ['Marken', -0.5, 0.36, 1.2], ['Helm', 0.95, 0.3, 1], ['Proben', -0.95, 0.32, 1.1], ['Kristall', 0.2, 0.18, 0.18], ['Werkzeug', 0, 0.12, 1, 'w']],
       gebeine: [['Knochen', 0, 0.5, 1.2], ['Skull', 0.5, 0.35, 1.2], ['Knochen', -0.8, 0.32, 0.9], ['Kerzen', 0.9, 0.3, 0.9, 'g'], ['Balkenschutt', -1.6, 0.7, 0.6], ['Leuchtpilz', 1.5, 0.28, 0.7]],
