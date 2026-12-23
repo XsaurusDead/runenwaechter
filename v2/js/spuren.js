@@ -81,7 +81,12 @@ export class Spuren {
     zu();
   }
   // Kontaktschatten unter einem Ding: Mitte, Drehung, halbe Maße; läuft um rand Meter über den Umriss hinaus
-  schatten(x, z, rot, hx, hz, k = 1, rand = 0.35) { this.flaeche(F.schatten, x, z, Math.sin(rot), Math.cos(rot), hx + rand, hz + rand, 0, 1, k); }
+  // Große Flächen sind ein Gitter, das dem Gelände folgt: ein einzelnes Viereck taucht auf welligem Boden unter, dann hat der Schatten harte Kanten
+  schatten(x, z, rot, hx, hz, k = 1, rand = 0.35) {
+    const bx = hx + rand, bz = hz + rand, nx = Math.min(8, Math.ceil(bx / 0.55)), nz = Math.min(8, Math.ceil(bz / 0.55)); if (nx * nz < 2) return this.flaeche(F.schatten, x, z, Math.sin(rot), Math.cos(rot), bx, bz, 0, 1, k);
+    const o = this.P.length / 3, c = Math.cos(rot), w = Math.sin(rot);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx, v = j / nz, lx = (u * 2 - 1) * bx, lz = (v * 2 - 1) * bz, X = x + lx * c + lz * w, Z = z - lx * w + lz * c; this.P.push(X, this.H(X, Z) + 0.014, Z); this.U.push((F.schatten + 0.02 + 0.96 * u) / FELDER, v); this.A.push(k); if (i && j) { const q = o + j * (nx + 1) + i; this.I.push(q - nx - 2, q - 1, q - nx - 1, q - nx - 1, q - 1, q); } }
+  }
   // Schatten am Fuß einer Wand von a nach b; innen liegt links der Laufrichtung (breite in Metern)
   kante(ax, az, bx, bz, breite = 0.9, k = 1) { const l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l; this.flaeche(F.kante, (ax + bx) / 2 + dz * breite / 2, (az + bz) / 2 - dx * breite / 2, -dx, -dz, breite / 2, l / 2, 0, 1, k); }
   // n Fährten irgendwo im Umkreis r beginnen lassen; laenge schwankt um 30 %

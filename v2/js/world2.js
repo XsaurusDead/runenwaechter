@@ -215,10 +215,10 @@ export function buildWorld2(L, scene, Q = 1) {
   const glowPos = [], glowCol = [], gcol = (c, k = 1) => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
   // Vor hellem Schnee laufen Lichtkugeln ins Weiße und verdecken Pilze und Kristalle: bei Tag nur ein Hauch, im Schneesturm die Hälfte
   const hell = MD.glow < 0.9 ? 0.25 : MD.glow < 1.2 ? 0.55 : 1, addGlow = (x, y, z, c, k) => { glowPos.push(x, y, z); glowCol.push(...gcol(c, k * hell)); };
-  const srcL = [];
+  const srcL = [];   // hoch: die Lampe hängt über dem Leuchtkörper, sonst brennt sie den Schnee darunter aus
   for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, crystal = l.c === 'crystal';
     addGlow(l.x, y, l.z, c, (crystal ? 0.7 * MD.glow : 1) * Math.min(1.4, l.k));
-    if (!l.fire && !l.heart) srcL.push({ x: l.x, y, z: l.z, c, k: (crystal ? 4 * MD.glow : l.c === 'candle' ? 2.5 : 6) * l.k }); }
+    if (!l.fire && !l.heart) srcL.push({ x: l.x, y: y + (l.hoch || 0), z: l.z, c, k: (l.hoch ? 0.75 : 1) * (crystal ? 4 * MD.glow : l.c === 'candle' ? 2.5 : 6) * l.k }); }
   for (const c of L.crystals) addGlow(c.x, H(c.x, c.z) + 1.2 * c.s, c.z, c.c ? 0xd08aff : 0x7ae8ff, (hell < 1 ? 0.7 : 0.36) * MD.glow);
   for (const c of L.crystals.filter((c, i) => i % 3 === 0)) srcL.push({ x: c.x, y: H(c.x, c.z) + 1.5, z: c.z, c: c.c ? 0xc88aff : 0x6ad8ff, k: 4 * MD.glow });
   for (const o of L.small) if (o.glow) addGlow(o.x, H(o.x, o.z) + 0.4, o.z, 0x7affe0, (hell < 1 ? 0.3 : 0.12) * MD.glow);

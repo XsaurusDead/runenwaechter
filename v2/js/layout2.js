@@ -200,15 +200,15 @@ export function makeLayout2(seed = 4711) {
       // Gerippe eines Frostriesen: begehbarer Brustkorb, gehörnter Schädel mit glimmenden Augen, daneben ein Mammutschädel
       S('RF_Riesenrippen', o.x, o.z, o.rot, 1, -0.15);
       for (const sd of [-1, 1]) { const [ax, az] = o.toW(-4.6, sd * 3.0), [bx, bz] = o.toW(4.6, sd * 3.0); col.addSeg(ax, az, bx, bz, 0.4, 'knochen'); }
-      S('RF_Riesenschaedel', ...o.toW(-7.4, 0.4), o.rot - Math.PI / 2 + 0.3, 1.1, -0.2, 1.8, 'knochen'); { const [x, z] = o.toW(-7.4, 0.4); light(x, 1.7, z, 'crystal', 0.6); }
+      S('RF_Riesenschaedel', ...o.toW(-7.4, 0.4), o.rot - Math.PI / 2 + 0.3, 1.1, -1.2, 1.8, 'knochen'); { const [x, z] = o.toW(-7.4, 0.4); light(x, 0.9, z, 'crystal', 0.6); }
       S('RF_Mammutschaedel', ...o.toW(5.2, -5.0), o.rot + 2.4, 1, -0.2, 1.4, 'knochen');
-      chest('c_riese', ...o.toW(-1.0, 0), o.rot + 1);
+      chest('c_riese', ...o.toW(-10.3, 0.9), o.rot - Math.PI / 2);
       camp('l3_riese', o.x, o.z, ['frostwolf', 'frostwolf', 'frostritter']);
     } else if (k === 'steinkreis') {
       // Steinkreis: Runensteine mit pulsierenden Runen, in der Mitte ein leuchtender Bodenkreis, dahinter ein Altar
       o.stones = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + o.rot, x = o.x + Math.cos(a) * 6.3, z = o.z + Math.sin(a) * 6.3; o.stones.push({ x, z }); S('RF_Runenstein', x, z, Math.atan2(o.x - x, o.z - z), 0.95 + r() * 0.2, -0.1, 0.8, 'menhir'); light(x, 1.6, z, 'rune', 0.5); }
       S('RF_Runenkreis', o.x, o.z, o.rot, 1.15, -0.03);
-      S('RF_Frostaltar', ...o.toW(0, -3.2), o.rot, 1, -0.02, 1.0); { const [x, z] = o.toW(0, -3.2); light(x, 2.1, z, 'rune', 0.8); }
+      S('RF_Frostaltar', ...o.toW(0, -3.2), o.rot, 1, -0.02, 1.0); { const [x, z] = o.toW(0, -3.2); light(x, 2.1, z, 'rune', 0.8, { hoch: 1.3 }); }
       S('RF_Eisspiegel', ...o.toW(3.6, -2.4), o.rot - 0.6, 1, 0, 0.6);
       chest('c_kreis', o.x, o.z, r() * 6);
       camp('l3_kreis', o.x, o.z, ['schneegeist', 'schneegeist', 'schneegeist']);
