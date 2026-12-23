@@ -90,6 +90,7 @@ const SFX = {
   bwhieb: () => { noise(0.24, 0.3, 'bandpass', 500, 2300, 0, 1.6); tone('sine', 120, 60, 0.2, 0.18, 0.04); },
   bwwende: () => { tone('sawtooth', 48, 190, 1.5, 0.2); tone('sawtooth', 72, 285, 1.5, 0.12, 0.04); noise(1.6, 0.35, 'bandpass', 180, 2400, 0, 1.4); [196, 233, 294, 392].forEach((f, i) => tone('triangle', f, f * 1.02, 1.2, 0.07, 0.2 + i * 0.2)); },
   slam: () => { noise(0.7, 0.6, 'lowpass', 600, 40); tone('sine', 60, 25, 0.7, 0.5); },
+  buzz: () => { const f = 170 + Math.random() * 50; for (let i = 0; i < 3; i++) tone('sawtooth', f + (i % 2) * 26, f + 14 - (i % 2) * 20, 0.1, 0.022, i * 0.08); noise(0.3, 0.03, 'bandpass', 900, 700, 0, 4); },   // Käferschwarm
   spawn: () => { noise(0.6, 0.15, 'bandpass', 200, 900, 0, 4); },
   portal: () => { tone('sine', 200, 800, 1.2, 0.2); noise(1.2, 0.15, 'bandpass', 400, 2000, 0, 5); },
   chest: () => { tone('triangle', 330, 330, 0.15, 0.15); [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.1, 0.15 + i * 0.07)); },

@@ -47,7 +47,7 @@ export const FROST_FX = {
   alle:         { warnung: ['bannkreis', 'area'] },
 };
 export const FROST_FX_IDS = ['wolfsbiss', 'frostgeheul', 'eisklinge', 'geisterhauch', 'frostfunke', 'eisstachel', 'riesenstampf', 'eisbrocken',
-  'kolosshieb', 'eisdornen', 'kristallsalve', 'frostatem', 'eissturm', 'zapfenregen', 'bannkreis', 'phasensturm', 'sprungschlag'];
+  'kristallsalve', 'phasensturm', 'sprungschlag'];   // die übrigen Effekte des Kolosses ersetzt bosswerk.js
 
 // Lädt die Kreaturen, das Kit (volle oder leichte Fassung) und die Effekte. Aufruf im load() von level2.js:
 //   await loadFrost({ loadCreature, loadKit }, preloadRunes);

@@ -191,7 +191,7 @@ export const script2 = {
 
 // ================================================================ Darstellung der Angriffe (RuneFX)
 // Teile, die in einer Schleife laufen, brauchen eine Dauer; alle anderen spielen einmal
-const LOOPS = new Set(['geisterhauch/area', 'frostatem/area', 'eissturm/area', 'zapfenregen/area', 'zapfenregen/flight', 'bannkreis/area']);
+const LOOPS = new Set(['geisterhauch/area']);
 const CAM = new THREE.Vector3();
 function rf(view, id, part, o = {}) {
   if (!view.runeFX?.has(id, part)) return null;
@@ -263,55 +263,16 @@ export function register() {
     rf(view, ev.id, ev.p, o);
     if (ev.p !== 'cast' && view.near(o.at, 18)) sfx(ev.id === 'frostgeheul' ? 'ambush' : ev.id === 'phasensturm' || ev.id === 'sprungschlag' ? 'explode' : 'frost');
   });
-  // Ansage eines Flächenangriffs: Bannkreis am Boden (pulsiert und zieht sich zusammen)
-  registerFx('f3ring', (view, ev) => rf(view, 'bannkreis', 'area', { at: V(ev.x, view.L.heightAt(ev.x, ev.z) + 0.06, ev.z), scale: [ev.r, 1, ev.r], life: ev.d }));
-  // Eisdornen brechen aus dem Boden: ein großer in der Mitte, kleinere ringsum, dazu Staub
-  registerFx('f3spikes', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z), n = Math.round(2 + ev.r);
-    rf(view, 'eisdornen', 'impact', { at: V(ev.x, y, ev.z), scale: 0.9 + ev.r * 0.25 });
-    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random(), d = ev.r * (0.45 + Math.random() * 0.35), x = ev.x + Math.cos(a) * d, z = ev.z + Math.sin(a) * d; rf(view, 'eisdornen', 'impact', { at: V(x, view.L.heightAt(x, z), z), scale: 0.6 + Math.random() * 0.35 }); }
-    rf(view, 'riesenstampf', 'impact', { at: V(ev.x, y + 0.05, ev.z), scale: ev.r * 0.6 });
-    sfx('frost'); if (view.near(V(ev.x, y, ev.z), ev.r + 5)) view.ctx.shake(0.25);
-  });
-  // Zapfenregen: Warnkreis, fallender Eiszapfen, Zersplittern
-  registerFx('f3zapfen', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z), at = V(ev.x, y + 0.06, ev.z);
-    rf(view, 'zapfenregen', 'area', { at, scale: [ev.r, 1, ev.r], life: ev.d });
-    const fall = rf(view, 'zapfenregen', 'flight', { at: V(ev.x, y + 24, ev.z), dir: V(0, -1, 0), scale: 1.6, life: ev.d,
-      end: () => { rf(view, 'zapfenregen', 'impact', { at, scale: ev.r * 0.8 }); sfx('frost'); if (view.near(at, ev.r + 4)) view.ctx.shake(0.2); } });
-    if (fall) fall.follow = (f) => { const t = Math.min(1, f.age / ev.d); f.root.position.y = y - 0.2 + 24 * (1 - t * t); };   // die Spitze liegt im Ursprung des Modells
-  });
-  // Frostatem: Kegel aus Eisnebel vom Maul des Kolosses, folgt seinem Kopf
-  registerFx('f3atem', (view, ev) => {
-    const v = view.enemies.get(ev.id); if (!v) return;
-    const dirOf = () => { const fx = Math.sin(v.root.rotation.y), fz = Math.cos(v.root.rotation.y); return V(fx * ev.range, -ev.mouth + 0.6, fz * ev.range).normalize(); };
-    const f = rf(view, 'frostatem', 'area', { at: front(v, 1.6, ev.mouth), dir: dirOf(), scale: Math.hypot(ev.range, ev.mouth), life: ev.l });
-    if (f) f.follow = (s) => { if (v.die) { s.stop(); return; } s.root.position.copy(front(v, 1.6, ev.mouth)); view.runeFX.aim(s, dirOf()); };
-    sfx('frost');
-  });
-  // Eissturm um den Koloss (ab Phase 2), bis er fällt
-  registerFx('f3sturm', (view, ev) => {
-    const f = rf(view, 'eissturm', 'area', { at: V(0, -100, 0), scale: [ev.r, 1.6, ev.r], life: 900 });
-    if (f) f.follow = (s) => { const b = view.enemies.get(view.bossId); if (!b || b.die || b.dead) { s.stop(); return; } s.root.position.copy(b.root.position); };
-  });
   // Heulen der Wölfe (Hinterhalt, Rudel): Kälteringe am Ort, die Wölfe in der Nähe heulen mit
   registerFx('f3howl', (view, ev) => {
     rf(view, 'frostgeheul', 'area', { at: V(ev.x, view.L.heightAt(ev.x, ev.z) + 0.1, ev.z), scale: 7 });
     for (const v of view.enemies.values()) if (v.key === 'frostwolf' && !v.die && Math.hypot(v.root.position.x - ev.x, v.root.position.z - ev.z) < 14) { view.play(v, 'Howl', 0.1, true); v.holdT = 1.8; }
   });
-  // Ansage des Frostatems: blauer Keil am Boden
-  registerFx('f3wedge', (view, ev) => {
-    const y = view.L.heightAt(ev.x, ev.z) + 0.06;
-    const wedge = new THREE.Mesh(new THREE.CircleGeometry(ev.range, 20, Math.PI / 2 - ev.half, ev.half * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5ac8ff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    wedge.position.set(ev.x, y, ev.z); wedge.rotation.y = ev.a + Math.PI; wedge.renderOrder = 2;
-    view.ctx.beams.mesh(wedge, ev.d + 1.7, (o, k) => { const t = k * (ev.d + 1.7); o.material.opacity = t < ev.d ? 0.16 + 0.22 * Math.sin(t * 22) ** 2 : 0.2 * (1 - (t - ev.d) / 1.7); });
-    sfx('slamWarn');
-  });
 }
 
 export async function load({ loadCreature, loadKit, light }) {
   const kit = ladeReifkrone(loadKit, light), bewegt = (n) => kit.then(() => ladeBewegt(n, light, loadAnimated)).then(ok => ok || loadAnimated('NZ_' + n, `assets/nordlicht/NZ_${n}.glb`));
-  // Raureif: Bausteine, alle acht Kreaturen und die 17 Angriffseffekte
+  // Raureif: Bausteine, alle acht Kreaturen und die Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
   // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
   await Promise.all([kit, ladeWasser(light), loadFrost({ loadCreature, loadKit: (u) => kit.then(() => reifkroneDa() || lib.RF_Mauer ? null : loadKit(u)), light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),

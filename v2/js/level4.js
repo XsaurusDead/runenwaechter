@@ -166,7 +166,7 @@ export const script4 = {
 
 // ================================================================ Darstellung der Angriffe (Sonnengrab, RuneFX)
 // Teile, die in einer Schleife laufen, brauchen eine Dauer; alle anderen spielen einmal
-const LOOPS = new Set(['sandbann/area', 'sandwirbel/area', 'reliktstrahl/area', 'reliktstrahl/beam', 'sandregen/area', 'sandregen/flight', 'kaeferschwarm/flight', 'pfeilfalle/flight']);
+const LOOPS = new Set(['sandbann/area', 'reliktstrahl/area', 'reliktstrahl/beam', 'sandregen/area', 'sandregen/flight', 'kaeferschwarm/flight', 'pfeilfalle/flight']);
 const CAM = new THREE.Vector3();
 function rf(view, id, part, o = {}) {
   if (!view.runeFX?.has(id, part)) return null;
@@ -257,7 +257,6 @@ export function register() {
   registerFx('f4sand', (view, ev) => { rf(view, 'eingraben', 'impact', { at: ground(view, ev), scale: Math.max(0.6, ev.r * 0.7) }); sandBurst(view, ev, Math.round(8 + ev.r * 6), 3 + ev.r); sfx('slam'); });
   registerFx('f4staub', (view, ev) => { rf(view, 'mumienhieb', 'impact', { at: ground(view, ev, 0.6), scale: 1.2 }); sandBurst(view, ev, 10, 2); sfx('ambush'); });   // Grabstaub, wenn Mumien aufstehen
   registerFx('f4ausbruch', (view, ev) => { rf(view, 'eingraben', 'impact', { at: ground(view, ev), scale: ev.r * 0.8 }); sandBurst(view, ev, 40, 7); sfx('explode'); if (view.near(V(ev.x, 0, ev.z), ev.r + 5)) view.ctx.shake(0.5); });
-  registerFx('f4stampf', (view, ev) => { const at = ground(view, ev); rf(view, 'golemstampf', 'area', { at, scale: [ev.r, 1, ev.r] }); rf(view, 'golemstampf', 'impact', { at, scale: ev.r * 0.5 }); sfx('explode'); if (view.near(at, ev.r + 4)) view.ctx.shake(0.35); });
   // Sandregen (ab Phase 2): Warnkreis am Boden, ein Sandklumpen stürzt von der Decke, Aufprall
   registerFx('f4regen', (view, ev) => {
     const y = view.L.heightAt(ev.x, ev.z), at = V(ev.x, y + 0.06, ev.z), top = Math.min(22, (view.L.ceilAt?.(ev.x, ev.z) ?? y + 24) - y - 2);
@@ -266,8 +265,6 @@ export function register() {
       end: () => { rf(view, 'sandregen', 'impact', { at, scale: ev.r * 0.8 }); sandBurst(view, ev, 14, 3); sfx('slam'); if (view.near(at, ev.r + 4)) view.ctx.shake(0.2); } });
     if (fall) fall.follow = (f) => { const t = Math.min(1, f.age / ev.d); f.root.position.y = y + 0.5 + (top - 0.5) * (1 - t * t); };
   });
-  // Sandwirbel um die Spieler
-  registerFx('f4wirbel', (view, ev) => { rf(view, 'sandwirbel', 'area', { at: ground(view, ev), scale: [ev.r, 1.2, ev.r], life: ev.d }); sfx('frost'); });
   // Skarabäenschwarm: Käferwolke fliegt vom Boss zum Ziel und fällt dort über es her
   registerFx('f4schwarm', (view, ev) => {
     const a = V(ev.x, ev.y, ev.z), b = V(ev.tx, view.L.heightAt(ev.tx, ev.tz) + 1.0, ev.tz), dir = b.clone().sub(a);

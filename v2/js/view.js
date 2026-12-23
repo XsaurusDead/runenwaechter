@@ -517,7 +517,6 @@ export class View {
       if (!want && v.glimm) for (const m of v.mats) m.userData.dis?.uTon.value.copy(v.glimm);   // zweite Phase: der Körper glimmt in der Farbe des Bosses (bosswerk.js)
       if (v.bar) { v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
       if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; if (v.bossStrich) this.strich(v, dt); v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
-      if (v.key === 'wasp' && Math.random() < dt * 4) sfx('buzz');
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
       const sign = v.dead || this.runeFX.live.has(v.runeMark) ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
       if (sign !== (v.sign || 0)) { v.sign = sign; if (sign && !v.marker) { v.marker = glow(0xffffff, 0.55, 0.95); v.marker.material.map=texture('mark'); v.marker.position.y = (v.look.bar || v.def.hc * 2) + 0.75; v.marker.material.depthTest = false; v.root.add(v.marker); } if (v.marker) { v.marker.visible = !!sign; v.marker.material.color.set(sign === 1 ? 0xb04aff : 0xffe04a); } }

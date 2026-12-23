@@ -68,7 +68,7 @@ export const DESERT_EVENT_FX = {
 };
 
 export const DESERT_FX_IDS = ['mumienhieb', 'skorpionstich', 'kobragift', 'schakalbiss', 'grabfluch', 'chepesch', 'golemfaust', 'golemstampf',
-  'kaeferbiss', 'scherenhieb', 'eingraben', 'giftsalve', 'sandwirbel', 'kaeferschwarm', 'sandregen', 'totenruf', 'sandbann', 'pfeilfalle',
+  'kaeferbiss', 'eingraben', 'giftsalve', 'kaeferschwarm', 'sandregen', 'totenruf', 'sandbann', 'pfeilfalle',
   'reliktstrahl', 'einsturz'];
 
 // Bewegungsdaten des Kits im Format der MOV-Tabelle von rfmove.js:
