@@ -97,19 +97,20 @@ export function makeLayout4(seed = 9101) {
   // Pyramiden stehen auf einem ebenen Sockel (quadratisch, etwas größer als die Grundfläche); vor der großen liegt ein Vorplatz
   const pyrs = L.pyramids = [];
   const inSquare = (p, x, z, pad) => { const [lx, lz] = p.toL(x, z); return Math.abs(lx) < p.S / 2 + pad && lz > -p.S / 2 - pad && lz < p.S / 2 + pad + (p === G ? 18 : 2); };
-  const heightAt = (x, z) => {
+  const hoehe = (x, z, sand) => {
     let h = baseH(x, z);
     for (const p of pyrs) { const [lx, lz] = p.toL(x, z), m = Math.max(Math.abs(lx), Math.abs(lz)) - p.S / 2; if (m < 10) h += (p.y - h) * (1 - sm(4, 10, m)); }
     if (G.y != null) {
       const [lx, lz] = G.toL(x, z), m = Math.max(Math.abs(lx) - 13, lz - 50, 28 - lz); if (m < 6) h += (G.y - h) * (1 - sm(0, 6, m));
-      if (Math.abs(lx) < 4.1 && lz > 30.4 && lz < 46.05) h = G.y + 0.35;   // Prozessionsweg des Modells
+      if (!sand && Math.abs(lx) < 4.1 && lz > 30.4 && lz < 46.05) h = G.y + 0.35;   // Prozessionsweg des Modells
     }
     for (const q of L.quick || []) if (q.y != null) { const dq = Math.hypot(x - q.x, z - q.z); if (dq < q.r + 4.2) h += (q.y - h) * sm(q.r + 4.2, q.r + 1.2, dq); }
     // Eingestürzter Boden in der Halle der großen Pyramide (nach dem Sieg): tiefes Loch, unten das Portal
     if (L.holeOpen) { const dh = Math.hypot(x - G.hole.x, z - G.hole.z); if (dh < G.hole.r) h = G.y - 15.5; }
     return h;
   };
-  L.heightAt = heightAt;
+  const heightAt = (x, z) => hoehe(x, z, false);
+  L.heightAt = heightAt; L.sandAt = (x, z) => hoehe(x, z, true);   // sandAt: Netz des Sandes; unter dem Prozessionsweg läuft er eben weiter, sonst läge er genau auf Höhe des Pflasters
   const pad = (x, z, r2, b = 4) => flats.push({ x, z, r: r2, b, y: baseH(x, z) });   // ebnet den Sand unter einem Bauwerk
   const lowAt = (x, z, e) => { let y = heightAt(x, z); for (let i = 0; i < 8; i++) y = Math.min(y, heightAt(x + Math.cos(i * 0.7854) * e, z + Math.sin(i * 0.7854) * e)); return y; };   // tiefster Punkt unter einer Grundfläche
   L.walk = (x, z) => Math.hypot(x, z) < WALK4;

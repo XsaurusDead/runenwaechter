@@ -19,6 +19,8 @@ import { Merger, stoneBox, mtx } from './ice2.js';
 import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
+import { lichthoefe } from './lichthof.js';
+const WIRFT = /^(SG_(Amphoren|Bernstein|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
 import { sfx } from './audio.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
@@ -77,7 +79,7 @@ export function buildWorld4(L, scene, Q = 1) {
   for (const p of L.pyramids) { g.save(); g.translate(px(p.x), px(p.z)); g.rotate(-p.rot); const s = (p.S / 2 + 3) * pm; g.fillStyle = sc(0.9, 0.85); g.fillRect(-s, -s, s * 2, s * 2); g.strokeStyle = sc(0.62, 0.5); g.lineWidth = 2; for (let k = -s; k <= s; k += 1.6 * pm) { g.beginPath(); g.moveTo(k, -s); g.lineTo(k, s); g.stroke(); g.beginPath(); g.moveTo(-s, k); g.lineTo(s, k); g.stroke(); } g.restore(); }
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 196 : 160, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  const { HM, low, footR, onSlope } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
+  const { HM, low, footR, onSlope } = makeGround(L.sandAt || H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals();
     // Über dem Schacht der großen Pyramide bleibt der Sand offen (der Hallenboden des Modells deckt den Rand ab)
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
@@ -85,7 +87,7 @@ export function buildWorld4(L, scene, Q = 1) {
     geo.setIndex(keep); }
   const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 26, verdeckt);
   // Spuren im Sand: Schlangen, Käfer und Schakale zwischen den Dünen, Stiefel auf den Wegen, nackte Füße rund um die Lager der Mumien (eigener Zufall)
-  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
+  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3 || p === L.pyramids[0] && Math.abs(a) < 5 && b > 0 && b < p.S / 2 + 17; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
     for (let i = 0, k = 0, n = Q >= 1 ? 16 : 12; i < n && k < 200; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * 86, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!S.frei(x, z)) continue; const P = S.weg(x, z, q() * 6.283, 9 + q() * 8, { schritt: 0.09, schlinger: 0.02, welle: 0.15 + q() * 0.07, laenge: 1.2 }); if (P.length > 40) { S.rille('schlange', P, 0.24, 0.85); i++; } }
     S.streue(Q >= 1 ? 22 : 16, 'kaefer', 86, 7); S.streue(Q >= 1 ? 14 : 10, 'fuchs', 86, 22);
     for (const c of L.camps || []) for (let i = 0; i < 2; i++) S.laufe('barfuss', c.x + (q() - 0.5) * 6, c.z + (q() - 0.5) * 6, q() * 6.283, 8 + q() * 8);
@@ -232,6 +234,12 @@ export function buildWorld4(L, scene, Q = 1) {
   }
   merge.build(group);
   for (const b of [ceilB, fixed, deko, rooms, hall]) b.build(group);
+
+  // ================================================================ Lichtkreise auf dem Sand unter Feuerschalen, Laternen und Lagerfeuern (lichthof.js), Kontaktschatten unter allem, was draußen steht
+  lichthoefe(group, L.lights.filter(l => !l.pyr && !l.abs && !l.wall && l.y < 4.6 && !L.pyramids.some(p => { const [a, b] = p.toL(l.x, l.z); return Math.abs(a) < p.S / 2 && Math.abs(b) < p.S / 2; })).map(l => ({ x: l.x, z: l.z, r: l.fire ? 5.5 : 1.6 + 0.9 * l.y, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.fire ? 1.3 : Math.min(1.2, l.k), feuer: l.c === 'fire' || l.c === 'torch' })), { hoehe: HM, kraft: MD.night ? 0.42 : MD.storm ? 0.3 : MD.glow > 1.1 ? 0.34 : 0.2 });
+  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x99, ton: MD.night ? 0x5a5f92 : 0xa07c52, kraft: 0.85, rand: 0, weit: 45, frei: () => true });
+    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), mx = (B.min.x + B.max.x) / 2 * k, mz = (B.min.z + B.max.z) / 2 * k, hx = (B.max.x - B.min.x) / 2 * k * 0.86, hz = (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < 3.6) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9, 0.3 + 0.1 * Math.min(3, hx + hz)); }
+    S.build(group); }
 
   // ================================================================ Leuchtpunkte und Lichter
   for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff; addGlow(l.x, y, l.z, c, Math.min(1.4, l.glanz ?? l.k)); if (!l.fire && !l.pyr) srcL.push({ x: l.x, y, z: l.z, c, k: 6 * l.k }); if (l.fire && !L.fires.some(f => Math.hypot(f.x - l.x, f.z - l.z) < 1)) srcL.push({ x: l.x, y: y + 0.3, z: l.z, c, k: 7 * l.k }); }

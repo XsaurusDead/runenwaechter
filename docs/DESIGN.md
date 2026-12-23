@@ -1171,6 +1171,17 @@ die Mumienlager; auf den Wegen aller drei Ebenen wechseln sich Stiefelabdrücke 
 Abdrücke einer Ebene sind ein einziges Netz mit einem Zeichenaufruf und einem kleinen, gezeichneten Höhenbild; ab etwa 20 Metern
 blenden sie aus. Sie haben einen eigenen Zufall (`L.seed`), ändern also nichts an der übrigen Karte.
 
+Dasselbe Netz trägt die **Kontaktschatten**: Unter Kisten, Loren, Türstöcken, Tischen, Säulen, Grabsteinen, Zelten und allem anderen,
+was am Boden steht, liegt ein weicher dunkler Fleck in der Größe der Standfläche (`Spuren.schatten`, die Liste der Modelle heißt je
+Welt `WIRFT`). So steht alles sichtbar auf dem Boden, auch wo kein Schattenwurf hinreicht: in Mine, Schloss, Frosttal, Burghof und Wüste.
+
+### Lichthöfe (`lichthof.js`)
+
+Echte Punktlichter beleuchten nur die nächste Umgebung des Spielers. Damit eine Laterne auch aus der Ferne ihren Platz im Schnee oder Sand
+erhellt, liegt unter jeder Laterne, Feuerschale, Fackel und jedem Lagerfeuer ein weicher Lichtkreis, der dem Gelände folgt und bei
+offenem Feuer leise flackert. Alle Kreise einer Ebene sind ein Netz mit einem Zeichenaufruf; die Stärke richtet sich nach der Stimmung
+(nachts kräftig, bei Tag nur ein Hauch). Das Grasland malt seine Lichtpfützen in die Bodentextur, der Höllenschlund in seine Lichtkarte.
+
 ### Kammern der Pyramiden (`kammern.js` = Daten, `kammerwerk.js` = Zeichnen)
 
 Die drei Pyramiden mit Sonnenstein sind je Run ein **Sonnentempel** (Mosaik, Glutbecken, Gong, Banner), eine **Schreiberkammer** (Schriftrollenregale,

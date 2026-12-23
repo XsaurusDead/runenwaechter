@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { lib, StaticBatch, instantiate, buendeln } from './assets.js';
+import { Spuren } from './spuren.js';
 import { Colliders } from './collide.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -23,6 +24,7 @@ const UP = V(0, 1, 0);
 const mtx = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), typeof s === 'number' ? V(s, s, s) : s);
 
 // ---- Maße (Meter). Winkel a: 0 = Osten (+x), π/2 = Süden (+z), π = Westen, -π/2 = Norden
+const WIRFT = /^(Bookcase_2_hub|Sessel|Tisch_Rund|TableLarge|Chair_1|D_Chair|Pflanze_|MD_CandelabrumTall|Bench|CrateWooden|Barrel|Workbench|Cabinet|Stool|BedTwin1|NightstandShelf|BookStand|Spiegel|Cauldron|CageSmall|CandleStickStand|D_Pedestal2|Fernrohr|Wegweiser|ColumnRound|Kamin$|BookStack_2|Holzscheite)/;
 export const RL = 11.5, HL = 9.6;           // Radius der Halle und Höhe der Wand bis zum Kuppelfuß
 const DH = 7.2;                             // Höhe der Glaskuppel
 const GY = 4.5, GR = 9.0;                   // Empore: Bodenhöhe und Innenkante (Geländer)
@@ -241,7 +243,9 @@ export function buildHub(L, scene) {
   // Sternhof: retain existing layouts and only substitute models inside the castle.
   const orbit = [];
   const pivots = { Ekliptik:.391, Zeit:.209, Funken:.82, Irrlicht:.262, Blaetter:.426 };
+  const steht = [];   // Möbel auf Fliesen, Teppich oder Empore: bekommen vor dem Zusammenbauen einen Kontaktschatten
   const putM = (name, m, chunk = 'h', tints = null) => {
+    if (WIRFT.test(name) && (Math.abs(m.elements[13]) < 0.1 || Math.abs(m.elements[13] - GY) < 0.1)) steht.push([name, m]);
     if (hat(name)) return lege(fixed, name, m, chunk, tonAus(tints));   // Mondschloss: gleicher Name, gleiche Lage
     const alternate = lib['SH_'+name];
     if (alternate) {
@@ -723,6 +727,15 @@ export function buildHub(L, scene) {
   put('Feder',-14.27,.815,-4.41,0,.78,'r');
   put('Sanduhr',-15.15,.815,-4.06,0,.72,'r');
   for (const p of lib.SH_MD_BookOpen.parts) p.mat.side = THREE.DoubleSide;
+  { let y0 = 0; const S = new Spuren({ hoehe: () => y0 + 0.012, frei: () => true, seed: 11, ton: 0x6a5140, kraft: 1, rand: 0, weit: 30 }), v = V();
+    for (const [n, m] of steht) {
+      const B = boxOf(n), e = m.elements, kx = Math.hypot(e[0], e[2]), kz = Math.hypot(e[8], e[10]), hx = (B.max.x - B.min.x) / 2 * kx, hz = (B.max.z - B.min.z) / 2 * kz, offen = /Table|Tisch|Workbench|Bench|Stool|Chair|Sessel/.test(n); v.set((B.min.x + B.max.x) / 2, 0, (B.min.z + B.max.z) / 2).applyMatrix4(m); y0 = e[13] > 1 ? GY : 0;
+      const rund = /Pflanze|Candelabrum|CandleStickStand|ColumnRound|Fernrohr|Tisch_Rund/.test(n) ? (/Pflanze/.test(n) ? 0.5 : 0.8) : 0.95; S.schatten(v.x, v.z, Math.atan2(e[8], e[10]), hx * rund, hz * rund, offen ? 0.72 : 0.9, 0.14 + 0.1 * Math.min(2, hx + hz));
+    }
+    y0 = 0; for (const [x, z] of [DOLL, FIG]) S.schatten(x, z, 0, 0.46, 0.46, 0.95, 0.4); S.schatten(0, 0, 0, 0.66, 0.66, 0.95, 0.75);   // Puppensockel und Fuß des Globus
+    // Fuß der Wände in Laden und Zimmer; an der Wand zur Halle bleibt der Durchgang frei
+    for (const [q, tuer] of [[SHOP, 1], [ROOM, -1]]) { const x0 = Math.min(q.x0, q.x1) + 0.1, x1 = Math.max(q.x0, q.x1) - 0.1, z0 = q.z0 + 0.1, z1 = q.z1 - 0.1, E = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]; for (let i = 0; i < 4; i++) { const a = E[i], b = E[(i + 1) % 4]; if (i === (tuer > 0 ? 3 : 1)) { const d = 1.45, s = Math.sign(b[1] - a[1]); S.kante(...a, a[0], -d * s, 0.55, 0.6); S.kante(a[0], d * s, ...b, 0.55, 0.6); } else S.kante(...a, ...b, 0.55, 0.6); } }
+    S.build(group); }
   const chunks = fixed.build(group);
   void chunks;
 

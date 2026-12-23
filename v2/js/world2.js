@@ -20,6 +20,8 @@ import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.
 import { sfx } from './audio.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
+import { lichthoefe } from './lichthof.js';
+const WIRFT = /^(NZ_(Geroell|Holzstapel|Lore)|RF_(Baumstamm|Brunnen|Eisgrab|Eisspiegel|Frostaltar|Grabstein|Kandelaber|Kerzen|KristallMittel|Laterne|Mammutschaedel|Riesenschaedel|Runenstein|Saeule|SaeuleBruch|Sarkophag|Schatzhaufen|Statue|Steinmann|Stumpf|Thron|Wegweiser|Schwebekristall))$/;   // steht auf dem Boden
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -217,6 +219,12 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const c of L.crystals.filter((c, i) => i % 3 === 0)) srcL.push({ x: c.x, y: H(c.x, c.z) + 1.5, z: c.z, c: c.c ? 0xc88aff : 0x6ad8ff, k: 4 * MD.glow });
   for (const o of L.small) if (o.glow) addGlow(o.x, H(o.x, o.z) + 0.4, o.z, 0x7affe0, 0.3 * MD.glow);
   for (const [x, y, z] of addGlowLater) addGlow(x, y, z, MD.window, 0.55);
+  // Lichtkreise auf Schnee und Pflaster (lichthof.js) und Kontaktschatten unter allem, was im Tal und im Burghof steht
+  const imHof = (x, z) => Math.hypot(x - C.x, z - C.z) < C.r + 0.2, grund = (x, z) => imHof(x, z) ? Math.max(C.h + 0.075, HM(x, z)) : HM(x, z);
+  lichthoefe(group, L.lights.filter(l => (l.abs ? l.y - grund(l.x, l.z) : l.y) < 4.6).map(l => { const h = l.abs ? l.y - grund(l.x, l.z) : l.y; return { x: l.x, z: l.z, r: l.fire ? 5.5 : l.heart ? 6 : 1.5 + 0.75 * h, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.fire ? 1.4 : (l.c === 'candle' || l.c === 'gold' ? 1.3 : 1) * Math.min(1.2, l.k), feuer: l.fire || l.c === 'torch' }; }), { hoehe: grund, kraft: MD.glow < 0.9 ? 0.10 : MD.glow < 1.2 ? 0.24 : 0.42 });
+  { const S = new Spuren({ hoehe: grund, seed: L.seed ^ 0x77, ton: 0x56689a, kraft: MD.night || MD.eclipse ? 0.6 : 0.8, rand: 0, weit: 45, frei: () => true });
+    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.hang || (o.y != null && o.y > grund(o.x, o.z) + 0.4)) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Laterne|Kandelaber|Wegweiser|Banner/.test(o.n), mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss ? 0.24 : (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss ? 0.24 : (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < 3.2) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9, 0.3 + 0.1 * Math.min(3, hx + hz)); }
+    for (const c of L.chests) S.schatten(c.x, c.z, c.rot || 0, 0.6, 0.45, 0.9, 0.35); S.build(group); }
 
   // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
   // Gipfel krönen die Bergkette rundum

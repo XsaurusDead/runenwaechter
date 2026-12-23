@@ -20,6 +20,7 @@ import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, fels
 import { dampfstrahl, bruchwolke } from './erzkampf.js';
 import { instantiate } from './assets.js';
 import { RFT } from './rfmove.js';
+import { Spuren } from './spuren.js';
 
 // Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
 // Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
@@ -36,6 +37,7 @@ export async function loadErzLive() {
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), AX = V(1, 0, 0);
 const M4 = () => new THREE.Matrix4();
+const WIRFT = /^(Fels_|Barrel|BucketWooden|Holzstapel|Seilrolle|Kohlehaufen|Leuchtpilz|Stalagmit|Skull|CrateWooden|Balkenschutt|Helm|Schubkarre|Vesper|Prellbock|Geroell|Lore$|Lore_Kipp|Kerzen|Knochen|Foerderkorb|Felssaeule|Kristall|Amethyst|Dampfwinde|Bohrer|Feuerkorb|Geode|Feldbett|Kohleofen|Lampentisch|Warnschild|Wegweiser|Leiter|Werkzeug|Z_Ei|Z_Kokon)/;   // steht auf der Sohle und bekommt einen Kontaktschatten
 const mtx = (x, y, z, rot = 0, s = 1, lean = 0) => { const q = new THREE.Quaternion().setFromAxisAngle(UP, rot); if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(AX, lean)); return M4().compose(V(x, y, z), q, typeof s === 'number' ? V(s, s, s) : s); };
 const CHUNK = 15; // Rasterzellen je Gebiet (12 m)
 const LAMP = 3.4; // Stärke der Lampe am Spieler
@@ -331,7 +333,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const attach = (o, x, z) => { (chunkOf.get(ckey(x, z))?.group || group).add(o); return o; }; // bewegliche Teile hängen am Gebiet (gleiche Sichtweite)
 
   // ================================================================ Ausbau und Gerät (zusammengefasst je Gebiet und Material)
-  const batch = HD ? grubenbatch(range, verdeckt) : new StaticBatch({ range }), setze = (name, m) => batch.add(lib[name]?.hd === 'EH' ? name : 'EH_' + name, m);   // setze: Baustein aus Erzherz, Licht kommt aus dem Lichtfeld
+  const batch = HD ? grubenbatch(range, verdeckt) : new StaticBatch({ range }), steht = [], setze = (name, m) => { const n = lib[name]?.hd === 'EH' ? name : 'EH_' + name; if (Math.abs(m.elements[13]) < 0.3 && (WIRFT.test(name) || /^Tuerstock/.test(name))) steht.push([n, m]); return batch.add(n, m); };   // setze: Baustein aus Erzherz, Licht kommt aus dem Lichtfeld
   const tmpC = [0, 0, 0];
   // Geometrie mit einheitlichem gebackenem Licht am Standort versehen und einreihen
   function put(geo, mat, m, lx, ly, lz, k = 1, tint) {
@@ -620,6 +622,16 @@ export function buildWorld3(L, scene, Q = 1) {
   if (flat.size) werk.ausTeilen([...flat].map(([key, b]) => ({ key, geo: flatGeo(b) })), S.flat);
   flat.clear();   // die Sammellisten (60 MB) hingen sonst bis zum nächsten Weltbau im Speicher
   if (L.webs.length && hatEH('Spinnweben_1')) L.webs.forEach((w, i) => { const s = 0.85 + r() * 0.35, e = ecken.get(ort(w)), n = i % 2 && hatEH('Spinnweben_3') ? 'Spinnweben_3' : 'Spinnweben_1'; if (e) setze(n, e.clone().scale(V(s, s, s))); });   // vor dem Zusammenbauen, sonst fehlen sie; ohne stehenden Türstock keine Webe, sie hinge sonst hinter dem Fels
+  // Kontaktschatten unter allem, was auf der Sohle steht, und an den Füßen der Türstöcke; dazu Stiefelspuren im Kohlenstaub (eigener Zufall)
+  if (HD) {
+    const S = new Spuren({ hoehe: () => 0, seed: L.seed ^ 0x3d17, ton: 0x4a3a30, kraft: 0.9, rand: 0, weit: 26, frei: (x, z) => L.walkAt(x, z) && !L.pitAt(x, z, -0.5) && !L.col.resolve({ x, z }, 0.3) }), v = V();
+    for (const [n, m] of steht) {
+      const B = lib[n]?.box, e = m.elements; if (!B) continue; const kx = Math.hypot(e[0], e[2]), kz = Math.hypot(e[8], e[10]), rot = Math.atan2(e[8], e[10]), stelle = (x, z, hx, hz, k, rand) => { v.set(x, 0, z).applyMatrix4(m); if (!L.pitAt(v.x, v.z, -Math.max(hx, hz))) S.schatten(v.x, v.z, rot, hx, hz, k, rand); };
+      if (/Tuerstock/.test(n)) { for (const x of [B.min.x + 0.24, B.max.x - 0.24]) stelle(x, 0, 0.14, 0.14, 0.75, 0.26); continue; }
+      const hx = (B.max.x - B.min.x) / 2 * kx, hz = (B.max.z - B.min.z) / 2 * kz; stelle((B.min.x + B.max.x) / 2, (B.min.z + B.max.z) / 2, hx * 0.9, hz * 0.9, 0.85, 0.16 + 0.12 * Math.min(2, hx + hz));
+    }
+    S.streue(7, 'mensch', 60, 9); S.build(group);
+  }
   werk.fertig(); batch.build(group);
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
