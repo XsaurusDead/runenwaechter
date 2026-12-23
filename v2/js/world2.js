@@ -191,7 +191,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const special = new Set(['RF_Siegel']), addGlowLater = [];
   // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
   // je nach Stimmung warm (Nacht, Sturm) oder violett (Finsternis); bei Dunkelheit liegt um jedes Fenster ein Lichtschein
-  const WIN = new Set(['RF_Bergfried', 'RF_Mauerturm', 'RF_Turm', 'RF_Tor', 'RF_Tuermchen']), dark = MD.night || MD.storm || MD.eclipse;
+  const WIN = new Set(['RF_Bergfried', 'RF_Mauerturm', 'RF_Turm', 'RF_Tor', 'RF_Tuermchen', 'RF_Blockhuette']), dark = MD.night || MD.storm || MD.eclipse;
   const spots = new Map(), winSpots = (n) => { if (spots.has(n)) return spots.get(n); const cells = new Map();
     for (const p of lib[n].parts) { if (!/^(RF_Runen|RK_Fenster)$/.test(p.mat.name) || p.mov) continue; const P = p.geo.attributes.position, I = p.geo.index, cnt = I ? I.count : P.count;
       for (let t = 0; t < cnt; t += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k; x += P.getX(i) / 3; y += P.getY(i) / 3; z += P.getZ(i) / 3; } const key = `${Math.round(x / 1.1)},${Math.round(y / 1.1)},${Math.round(z / 1.1)}`, c = cells.get(key) || [0, 0, 0, 0]; c[0] += x; c[1] += y; c[2] += z; c[3]++; cells.set(key, c); } }
@@ -217,7 +217,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const hell = MD.glow < 0.9 ? 0.25 : MD.glow < 1.2 ? 0.55 : 1, addGlow = (x, y, z, c, k) => { glowPos.push(x, y, z); glowCol.push(...gcol(c, k * hell)); };
   const srcL = [];   // hoch: die Lampe hängt über dem Leuchtkörper, sonst brennt sie den Schnee darunter aus
   for (const l of L.lights) { const y = l.abs ? l.y : H(l.x, l.z) + l.y, c = typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, crystal = l.c === 'crystal';
-    addGlow(l.x, y, l.z, c, (crystal ? 0.7 * MD.glow : 1) * Math.min(1.4, l.k));
+    if (!l.nurSchein) addGlow(l.x, y, l.z, c, (crystal ? 0.7 * MD.glow : 1) * Math.min(1.4, l.k));   // nurSchein: beleuchtet nur die Umgebung, ohne Lichtkugel
     if (!l.fire && !l.heart) srcL.push({ x: l.x, y: y + (l.hoch || 0), z: l.z, c, k: (l.hoch ? 0.75 : 1) * (crystal ? 4 * MD.glow : l.c === 'candle' ? 2.5 : 6) * l.k }); }
   for (const c of L.crystals) addGlow(c.x, H(c.x, c.z) + 1.2 * c.s, c.z, c.c ? 0xd08aff : 0x7ae8ff, (hell < 1 ? 0.7 : 0.36) * MD.glow);
   for (const c of L.crystals.filter((c, i) => i % 3 === 0)) srcL.push({ x: c.x, y: H(c.x, c.z) + 1.5, z: c.z, c: c.c ? 0xc88aff : 0x6ad8ff, k: 4 * MD.glow });

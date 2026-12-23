@@ -8,8 +8,10 @@ import { GLOW } from './fx.js';
 const QUELLEN = {
   Pilzhaus: [-0.85, 3.8, -0.42, 4.2, 1.3, 0.8, 90], Blockhuette: [1.25, 5.1, -0.75, 6, 1.9, 0.85, 130], Koboldtuer: [-0.42, 1.5, -0.25, 0.9, 0.3, 0.55, 16],
   Kochtopf: [0, 1.02, 0, 1.3, 0.5, 0.6, 22], Quelle: [0, 0.3, 0, 1.7, 1.6, 0.42, 40], Weihrauch: [0, 1.72, 0, 1.5, 0.34, 0.75, 18], Opfertisch: [0.45, 1.05, 0.2, 0.9, 0.24, 0.6, 14],
+  Sandfall: [0, 0.6, 0, 2.4, 3.8, 0.6, 70],
 };
 const FARBE = { 1: 0xe2dfda, 2: 0xb9c6d6, 3: 0xa8a098, 4: 0xe6d8c0 };
+const TOENUNG = { nacht: 0x7e86a4, gewitter: 0x767c86, herbst: 0xd6c0b2, polarnacht: 0x62739c, finsternis: 0x5e5a90, schneesturm: 0xaab4c2, sternenhoehle: 0x5f6aa8, glutsand: 0xc99a78, sandsturm: 0xcdb28c };   // Rauch leuchtet nicht: im Dunkeln dunkler
 
 // Weiche Punkte mit eigener Größe und Deckkraft je Punkt
 export function softPoints(n, color, size, blending = THREE.NormalBlending) {
@@ -26,16 +28,16 @@ export function softPoints(n, color, size, blending = THREE.NormalBlending) {
   const p = new THREE.Points(g, m); p.frustumCulled = false; return p;
 }
 
-// Rauch einer Ebene; farbe: Tönung passend zur Stimmung (sonst je Ebene)
-export function raucher(ebene, L, world, farbe) {
+// Rauch einer Ebene
+export function raucher(ebene, L, world) {
   if (!FARBE[ebene] || !world.group) return; const q = [];
   for (const o of [...(L.statics || []), ...(L.leben || []), ...(L.props || [])]) {
     const Q = QUELLEN[(o.n || '').replace(/^[A-Z]{2}_/, '')]; if (!Q || q.some(p => p.o.x === o.x && p.o.z === o.z)) continue;
     const k = o.s || 1, c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), y = o.y ?? (L.heightAt ? L.heightAt(o.x, o.z) : 0) + (o.dy || 0);
-    q.push({ o, Q, k, x: o.x + (Q[0] * c + Q[2] * s) * k, y: y + Q[1] * k, z: o.z + (Q[2] * c - Q[0] * s) * k, d: 0 });
+    q.push({ o, Q, k, x: o.x + (Q[0] * c + Q[2] * s) * k, y: y + Q[1] * k * (o.sy || 1), z: o.z + (Q[2] * c - Q[0] * s) * k, d: 0 });
   }
   if (!q.length) return;
-  const JE = 9, MAX = Math.min(5, q.length), p = softPoints(JE * MAX, farbe ?? FARBE[ebene], 1), P = p.geometry.attributes.position, A = p.geometry.attributes.al, S = p.geometry.attributes.ps, nah = [];
+  const JE = 9, MAX = Math.min(5, q.length), p = softPoints(JE * MAX, TOENUNG[L.variant] ?? FARBE[ebene], 1), P = p.geometry.attributes.position, A = p.geometry.attributes.al, S = p.geometry.attributes.ps, nah = [];
   p.renderOrder = 2; p.visible = false; p.name = 'dunst'; world.group.add(p);
   const u0 = world.update, d0 = world.dispose;
   world.update = (dt, t, cam, fx) => {

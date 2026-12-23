@@ -74,6 +74,12 @@ export function windowSpots(name) {
 }
 const CHIMNEY = { RW_HouseA: [1.61, 6.3, -1.62], RW_HouseB: [-1.6, 6.3, 0.47] };
 
+// Pilzhäuser: ein eigener Scheibenstoff, der je nach Stimmung leuchtet
+let pilzglas = null;
+function pilzhausLicht(win) {
+  for (const p of lib.MH_Pilzhaus?.parts || []) if (p.mat === pilzglas || !p.mov && /_Fenster$/.test(p.mat.name)) { if (!pilzglas) { pilzglas = p.mat.clone(); pilzglas.name = 'MH_Fenster_pilz'; } p.mat = pilzglas; }
+  pilzglas?.emissive.setRGB(0.95, 0.38, 0.05).multiplyScalar(win);
+}
 // ---------------------------------------------------------------- Vorbereiten (vor dem Aufbau der festen Teile)
 const colDone = new WeakSet();
 export function prepareCozy1(L, H, r) {
@@ -81,6 +87,10 @@ export function prepareCozy1(L, H, r) {
   const addCol = !colDone.has(L.col); colDone.add(L.col);
   const busy = (x, z, d) => L.pathDist(x, z) < 1.3 || L.statics.some(s => Math.hypot(s.x - x, s.z - z) < (/^Candles/.test(s.n) ? Math.min(d, 0.28) : d)) || L.chests?.some(c => Math.hypot(c.x - x, c.z - z) < d + 0.5);
   const benchBox = lib.Bench?.box, benchLong = benchBox && !benchBox.isEmpty() ? (benchBox.max.x - benchBox.min.x >= benchBox.max.z - benchBox.min.z ? 'x' : 'z') : 'x';
+  pilzhausLicht(C.win);
+  for (const o of L.statics) if (/(^|_)Pilzhaus$/.test(o.n)) { const k = o.s || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), wo = (x, z) => [o.x + (x * c + z * s) * k, o.z + (z * c - x * s) * k], y = H(o.x, o.z);   // Laterne neben der Tür, Schein der Fenster
+    const [lx, lz] = wo(0.9, 1.05); out.lampen.push({ x: lx, y: y + 1.52 * k, z: lz });
+    for (const w of windowSpots('MH_Pilzhaus').filter((w, i, W) => !W.slice(0, i).some(q => Math.hypot(q.x - w.x, q.y - w.y, q.z - w.z) < 0.9))) { const [x, z] = wo(w.x, w.z); out.windows.push({ x, y: y + w.y * k, z, nx: w.nx * c + w.nz * s, nz: w.nz * c - w.nx * s }); } }
   const BS = 0.75, benchLen = (benchBox && !benchBox.isEmpty() ? Math.max(benchBox.max.x - benchBox.min.x, benchBox.max.z - benchBox.min.z) : 2.2) * BS;
   const kinds = ['RW_PoppyGroup', 'RW_StarGroup', 'RW_FlaxGroup'];
   let washN = 0; const benches = [];
