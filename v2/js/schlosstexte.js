@@ -1,4 +1,6 @@
 // Texte des Schlosses: Bücher zum Lesen, Weissagungen der Kristallkugel, sprechende Bilder und die Gespräche der Händler.
+import { FEST } from './festzeit.js';
+
 export const BUECHER = [
   ['Die ersten Runen', 'Am Anfang gab es nur eine Handvoll Zeichen, mit dem Finger in den Schnee gemalt. Wer sie sauber zog, dem gehorchten Feuer und Wind. Wer schluderte, dem rauchte der Hut. Daran hat sich nichts geändert: Zieh jede Rune groß und in einem Zug, dann rastet sie sicher ein.'],
   ['Kleine Kunde der Elemente', 'Feuer brennt nach, Eis verlangsamt, Sturm springt von einem zum nächsten. Natur heilt und fesselt, Schatten zehrt, Arkan trifft fast immer. Ein guter Runenwächter trägt mindestens zwei Elemente bei sich, denn manche Gegner lachen über das falsche.'],
@@ -29,3 +31,10 @@ export const LEUTE = {
   fadelia: { name: 'Fadelia', amt: 'Schneiderin', farbe: '#ff9ac0', gruss: ['Lass dich ansehen … ja, da geht noch was.', 'Stoffe aus fünf Welten, mein Schatz. Nadeln bitte liegen lassen.', 'Ein Held ohne Umhang? Setz dich, wir reden.', 'Auf dem Podest siehst du jedes Stück gleich angezogen.'], kauf: ['Es sitzt wie angegossen!', 'Hinreißend. Und feuerfest. Fast.', 'So geht man in einen Bosskampf!'], ade: ['Nicht knittern!', 'Komm wieder, wenn was reißt.'] },
   olwin: { name: 'Olwin', amt: 'Stabmacher', farbe: '#7fe0a0', gruss: ['Der Stab sucht sich den Zauberer. Ich kassiere nur.', 'Horch mal dran. Eiche flüstert, Esche singt.', 'Vorsicht, die Späne beißen. Was darf ich dir zeigen?', 'Ein Anhänger dazu? Er klimpert so schön.'], kauf: ['Gute Wahl. Er mag dich.', 'Frisch geölt und eingesungen.', 'Mit dem triffst du sogar den Mond.'], ade: ['Und nicht als Kochlöffel benutzen!', 'Pfleg ihn gut.'] },
 };
+// Wintergrüße in der Festzeit
+if (FEST) {
+  LEUTE.mirko.gruss.push('Frohe Festtage! Der Baum da hinten ist nicht verkäuflich. Ich habe gefragt.', 'Ein Zauber als Geschenk? Hält länger als Socken.');
+  LEUTE.fadelia.gruss.push('Frohes Fest, mein Schatz! Für den Winter empfehle ich etwas Gefüttertes.', 'Die Strümpfe am Kamin sind von mir. Dreimal darfst du raten, welcher deiner ist.');
+  LEUTE.olwin.gruss.push('Frohe Festtage! Keine Sorge, der Baum hat sich freiwillig gemeldet.', 'Unter der Tanne lehnt ein Geschenk. Ich verrate nichts. Es fegt gern.');
+  WEISSAGUNG.push('Ich sehe ein Päckchen unter einer Tanne. Es wartet auf dich.', 'Jemand wird heute eine Schneekugel schütteln.');
+}

@@ -65,8 +65,9 @@ export function macheKarte(h, M, group) {
     L.push(...hin); if (zm) L.push(zm); else if (ziel === 'halle') L.push(V(0, y1, y1 ? 11 : 4)); return L;
   }
   // Möbel im Weg? Dann außen herum: kürzester Weg auf einem feinen Raster, danach geglättet
-  const umwege = (L) => {
-    const O = [L[0]], tuer = (p) => TUEREN.some(t => Math.abs(t.y - p.y) < 0.6 && Math.hypot(t.x - p.x, t.z - p.z) < 0.35); for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], col = M.L.colFor(b.y); if (Math.abs(a.y - b.y) < 0.05 && !tuer(a) && !tuer(b)) { const q = rundum(a, b, col); if (q) O.push(...q); } O.push(b); } return O; };
+  const umwege = (W) => {
+    const tuer = (p) => TUEREN.some(t => Math.abs(t.y - p.y) < 0.6 && Math.hypot(t.x - p.x, t.z - p.z) < 0.35), steht = (p) => (p.y === 0 || p.y === OG) && !tuer(p) && M.L.colFor(p.y).nah(p.x, p.z, 0.27);   // steht: der Wegpunkt selbst liegt in einem Möbel, dann fällt er weg
+    const L = W.filter((p, i) => !i || i === W.length - 1 || !steht(p)), O = [L[0]]; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], col = M.L.colFor(b.y); if (Math.abs(a.y - b.y) < 0.05 && !tuer(a) && !tuer(b)) { const q = rundum(a, b, col); if (q) O.push(...q); } O.push(b); } return O; };
   const frei = (col, x0, z0, x1, z1, r = 0.26) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.12); for (let i = 1; i < n; i++) if (col.nah(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, r)) return false; return true; };
   function rundum(a, b, col) {
     if (frei(col, a.x, a.z, b.x, b.z)) return null; const s = 0.3, x0 = Math.min(a.x, b.x) - 3, z0 = Math.min(a.z, b.z) - 3, nx = Math.ceil((Math.max(a.x, b.x) + 3 - x0) / s), nz = Math.ceil((Math.max(a.z, b.z) + 3 - z0) / s), N = nx * nz, D = new Float32Array(N).fill(1e9), V0 = new Int32Array(N).fill(-1), Z = new Uint8Array(N), id = (p) => Math.min(nx - 1, Math.max(0, Math.round((p.x - x0) / s))) + nx * Math.min(nz - 1, Math.max(0, Math.round((p.z - z0) / s)));

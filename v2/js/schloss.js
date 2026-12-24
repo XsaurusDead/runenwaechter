@@ -25,15 +25,18 @@ import { macheSchlossdinge } from './schlossdinge.js';
 import { macheLeute } from './schlossleute.js';
 import { macheTrophaeen } from './trophaeen.js';
 import { macheKarte } from './schlosskarte.js';
+import { FEST } from './festzeit.js';
+import { schmuecke, groeber } from './winterfest.js';
 import { A, SEG, EC, OG, WANDH, KUPPEL, GEL, WAND, TR, RAUM, RAUMLISTE, TUEREN, FELD_EG, FELD_OG, BUEHNEN, zurMitte, pol, inWelt, makeHubLayout } from './schlossplan.js';
 
 export { makeHubLayout };
 const PI = Math.PI, G = PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 export const lage = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), typeof s === 'number' ? V(s, s, s) : Array.isArray(s) ? V(...s) : s);
-const KIT = /^(HB|SB|SM|SD|TP)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
+const KIT = /^(HB|SB|SM|SD|TP|WI)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
 
 export async function ladeSchloss(loadKit, leicht) {
-  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp'].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && n === 'tp' ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
+  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && n === 'tp' ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
+  if (FEST && leicht) groeber();
   const stoffe = new Set(); for (const [n, e] of Object.entries(lib)) if (KIT.test(n)) for (const p of e.parts) stoffe.add(p.mat);   // jeder Stoff einmal: alle Bausteine eines Kits teilen sich ihn
   for (const m of stoffe) { if (!m.emissiveMap) m.emissive.set(0); else m.emissiveIntensity = 1; if (m.normalMap) m.normalScale.set(1.6, 1.6 * Math.sign(m.normalScale.y || 1)); }
 }
@@ -200,6 +203,7 @@ export function buildHub(L, scene) {
   for (const t of TUEREN) if (t.platz !== undefined) { const b = B[t.nach]; b.schildform = B.flur.schildform; b.schilder.push({ m: b.M(0, 3.03, 0, PI).multiply(lage(0, 0, 0.085)), w: 0.87, h: 0.25, text: 'Zum Flur', icon: 'flur', farbe: RAUM[t.nach].farbe }); }   // innen über derselben Tür
   H.schilder.push({ m: lage(0, 4.29, -A, 0).multiply(lage(0, 0, 0.265)), w: 1.7, h: 0.36, text: 'Abenteuertor', icon: 'globus', farbe: '#ffd070' });
 
+  if (FEST) schmuecke(B);
   const M = { group, B, r, lage, V, L, H, tor };
   return vollende(M, L, group, B, r, T0, KRANZ);
 }

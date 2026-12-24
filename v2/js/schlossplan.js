@@ -2,6 +2,7 @@
 // Welt: x nach Osten, z nach Süden, y nach oben. Winkel a: 0 = Osten, π/2 = Süden, π = Westen, -π/2 = Norden.
 // Jeder Raum hat ein eigenes Maß: Ursprung in der Mitte seiner Türwand am Boden, x nach rechts (beim Hineingehen), z = 0 an der Tür, tiefer im Raum wird z negativ.
 import { Colliders } from './collide.js';
+import { FEST } from './festzeit.js';
 
 const PI = Math.PI, G = PI / 180;
 export const A = 13, SEG = 24, EC = A / Math.cos(PI / SEG);   // Halle: Abstand der 24 Wandfelder von der Mitte, Abstand der Ecken (Säulen)
@@ -141,8 +142,17 @@ HM.push(['SM_Sofa', -1.95, 9.35, PI / 2], ['SM_Sofa_T', -1.95, 9.35, PI / 2, { t
 for (const [g, n, o] of [[-30, 'MO_Sessel', { s: 0.42, ton: 0x7a2c34 }], [-15, 'MO_Tisch_Rund', { s: 0.42 }], [-150, 'MO_Sessel', { s: 0.42, ton: 0x2f5a48 }], [-165, 'MO_Tisch_Rund', { s: 0.42 }], [-60, 'MO_Standuhr', {}], [-120, 'MO_Harfe', {}], [15, 'MO_Pflanze_7', {}], [165, 'MO_Pflanze_6', {}]]) { const [x, z] = pol(n === 'MO_Standuhr' ? 12.1 : 11.55, g * G); HM.push([n, x, z, zurMitte(g * G), o]); }
 for (const [g, n, o] of [[-30, 'MO_BookStand', {}], [-150, 'MO_BookStand', {}], [30, 'MO_Sessel', { s: 0.42, ton: 0x7a5a2c }], [15, 'MO_Tisch_Rund', { s: 0.42 }], [150, 'MO_Sessel', { s: 0.42, ton: 0x4a2c7a }], [165, 'MO_Tisch_Rund', { s: 0.42 }], [195, 'MO_Pflanze_8', {}], [-60, 'MO_Pflanze_7', {}], [-120, 'MO_Pflanze_6', {}], [60, 'MO_CandleStickStand', {}], [120, 'MO_CandleStickStand', {}]]) { const [x, z] = pol(11.6, g * G); HM.push([n, x, z, zurMitte(g * G), { ...o, y: OG }]); }
 
+// Festschmuck (nur in der Festzeit, siehe festzeit.js und winterfest.js): die Tanne neben dem Kamin mit Geschenken, dazu Bäumchen in den Räumen
+export const BAUM = (() => { const w = 64 * G, [x, z] = pol(11.05, w); return { x, z, ry: zurMitte(w) }; })();
+if (FEST) {
+  const c = Math.cos(BAUM.ry), s = Math.sin(BAUM.ry), dazu = (n, x, z, ry) => HM.push([n, BAUM.x + c * x + s * z, BAUM.z - s * x + c * z, BAUM.ry + ry]);
+  dazu('WI_Baum', 0, 0, 0); dazu('WI_Geschenk_A', -1.04, 0.72, 0.5); dazu('WI_Geschenk_C', 0.42, 1.18, 0); dazu('WI_Geschenk_B', 1.10, 0.56, -0.6);
+  R.laden.moebel.push(['WI_Baeumchen', 4.0, -0.7, 0.4, { y: 0.9 }]); R.stab.moebel.push(['WI_Baeumchen', 4.8, -0.8, 1.2, { y: 0.9 }]); R.kostuem.moebel.push(['WI_Baeumchen', -0.55, -5.2, 2.0, { y: 1.06 }]); R.salon.moebel.push(['WI_Baeumchen', 3.3, -7.3, 0.8, { s: 1.8 }]);
+  for (let i = 0; i < 4; i++) { const r = R['zimmer' + i]; r.moebel.push(['WI_Baeumchen', 2.2 * r.u, -6.1, i * 1.3, { y: 0.6 }]); }
+}
+
 // ---------------------------------------------------------------- Kollision der Möbel: [halbe Länge in x, Halbmesser] oder Halbmesser
-const KOL = { SD_Rundbank: 1.04, SD_Saeule: 0.34, SD_Ruestung: 0.42, SM_Theke: [1.15, 0.42], SM_Zauberregal: [0.85, 0.28], SM_Stabregal: [0.85, 0.28], SM_Stoffregal: [0.85, 0.32], SM_Vitrine: [0.55, 0.4], SM_Drehbank: [0.7, 0.4], SM_Kleiderstange: [0.75, 0.25], SM_Puppe: 0.27, SM_Naehtisch: [0.35, 0.34], SM_Ankleidespiegel: [0.8, 0.3], SM_Podest: 1.05, SM_Bett: [0.15, 0.98], SM_Schrank: [0.5, 0.34], SM_Schreibtisch: [0.4, 0.36], SM_Truhe: [0.3, 0.28], SM_Sofa: [0.72, 0.46], SM_Trophaeenwand: [1.35, 0.26], SM_Museumssockel: 1.0, SM_Absperrung: 0.12, SM_Schachtisch: 0.55, SM_Zielscheibe: 0.42, SM_Korb: 0.42, SM_Eulenstange: 0.24, SM_TeleskopFuss: 0.98, SM_Orrery: 0.62, SM_Schautafel: 0.24,
+const KOL = { WI_Baum: 0.92, WI_Geschenk_A: 0.26, WI_Geschenk_B: 0.28, WI_Geschenk_C: 0.23, WI_Baeumchen: 0.16, SD_Rundbank: 1.04, SD_Saeule: 0.34, SD_Ruestung: 0.42, SM_Theke: [1.15, 0.42], SM_Zauberregal: [0.85, 0.28], SM_Stabregal: [0.85, 0.28], SM_Stoffregal: [0.85, 0.32], SM_Vitrine: [0.55, 0.4], SM_Drehbank: [0.7, 0.4], SM_Kleiderstange: [0.75, 0.25], SM_Puppe: 0.27, SM_Naehtisch: [0.35, 0.34], SM_Ankleidespiegel: [0.8, 0.3], SM_Podest: 1.05, SM_Bett: [0.15, 0.98], SM_Schrank: [0.5, 0.34], SM_Schreibtisch: [0.4, 0.36], SM_Truhe: [0.3, 0.28], SM_Sofa: [0.72, 0.46], SM_Trophaeenwand: [1.35, 0.26], SM_Museumssockel: 1.0, SM_Absperrung: 0.12, SM_Schachtisch: 0.55, SM_Zielscheibe: 0.42, SM_Korb: 0.42, SM_Eulenstange: 0.24, SM_TeleskopFuss: 0.98, SM_Orrery: 0.62, SM_Schautafel: 0.24,
   MO_Cauldron: 0.55, MO_Workbench: [0.65, 0.42], MO_Barrel: 0.38, MO_CrateWooden: 0.45, MO_Pflanze_8: 0.32, MO_Pflanze_7: 0.38, MO_Pflanze_6: 0.38, MO_Pflanze_4: 0.2, MO_Pflanze_3: 0.2, MO_CandleStickStand: 0.28, MO_CageSmall: 0.42, MO_NightstandShelf: 0.32, MO_Stool: 0.24, MO_Kamin: [1.25, 0.5], MO_Sessel: 1.15, MO_Tisch_Rund: 0.85, MO_D_Chair: 0.27, MO_Grammophon: 0.36, MO_Harfe: 0.4, MO_Standuhr: 0.34, MO_Bookcase_2_hub: [0.6, 0.2], MO_Bookcase_2_hub_B: [0.6, 0.2], MO_Bench: [1.15, 0.24], MO_MD_CandelabrumTall: 0.3, MO_Spiegel: [0.65, 0.22], MO_TableLarge: [0.95, 0.5], MO_Himmelsglobus: 0.7, MO_Aquarium: [0.35, 0.3], MO_Schaukelstuhl: 0.5, MO_BookStand: 0.32 };
 const HOCH = (o) => (o?.y || 0) > 0.05 && Math.abs((o?.y || 0) - OG) > 0.05;   // steht auf einem Möbel: keine eigene Kollision
 // Gerahmte Karten: Raum, x, y, z, Drehung, Breite, mit Ständer

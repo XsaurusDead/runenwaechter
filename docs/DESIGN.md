@@ -171,6 +171,11 @@ mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum 
   wenn niemand hinsieht); ein Besen, der rund um den Globus kehrt und jeden auf einen Rundflug bis unter die Glaskuppel mitnimmt (Abzug: schneller);
   ab und zu fällt ein Stern durch die Kuppel (aufheben bringt 5 Münzen, sonst kehrt ihn der Besen weg); Staubwedel, Kassenbuch und Strickzeug arbeiten allein.
   Erfolge „Sternsammler“, „Besenritt“, „Ritterschlag“.
+- **Festschmuck** (1. Dezember bis 6. Januar nach dem Datum des Geräts, sonst wird davon nichts geladen): Tanne am Kamin mit vier Lichtstimmungen
+  (antippen: Kerzenschein, Zuckerbunt, Polarlicht, Sternenlauf; Mitspieler sehen es), jeden Tag ein Päckchen mit 40 bis 70 Münzen (24. bis 26. Dezember,
+  Silvester und Neujahr 150), vier Strümpfe in den Farben der Schlafzimmer, Schneekugel (schütteln lässt es unter der Kuppel schneien), Girlanden an der Empore,
+  Kränze an den Zimmertüren, Bäumchen in Läden und Zimmern, eine Mütze für den alten Drachen und Wintergrüße der Ladenleute.
+  Abschalten: `AN = false` in `festzeit.js`; ausprobieren mit `?fest=1` oder `?fest=0`. Bewusst ohne eigene Erfolge, damit man das ganze Jahr alles schaffen kann.
 - Türen öffnen sich vor jedem Spieler und fallen hinter ihm zu. Katze streicheln, Bilder ansprechen, Bücher fangen, Feuer färben und mehr;
   was andere im Raum tun, sieht und hört man im Koop mit. Das Schloss ist die Lobby, bis der Host aufbricht.
 
@@ -1138,6 +1143,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 | `schlossspiel.js` | verbindet Schloss und Spiel: Zeiger, Abzug, Karte, Mitspieler, geteilte Dinge, Klänge nach Entfernung |
 | `sammlung.js` | Bewegliches aus dem Bausatz `sd`: Drachenskelett, Fundstücke, Mobiles, Stofftiere |
 | `haushalt.js` | Ritterrüstungen, Besen samt Rundflug (`ritt`), Sternenstaub, Staubwedel, Kassenbuch, Strickzeug |
+| `festzeit.js`, `winterfest.js` | Zeitraum des Festschmucks, Tanne, Tagesgeschenk, Strümpfe, Schneekugel und Schnee; auf der Quest beginnt jede Stufe eine gröber (`groeber`) |
 | `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
 | `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |
 | `schlosstueren.js`, `globus.js`, `schlossschilder.js`, `schlosskarte.js` | Türen, Weltenglobus, Schilder, Pergamentkarte mit Irrlicht |

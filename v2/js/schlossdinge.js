@@ -10,6 +10,8 @@ import { RAUM, RAUMLISTE, OG } from './schlossplan.js';
 import { LEVELS, DIFFS, profile, saveProfile, addStat, maxStat, stat, ACHIEVEMENTS, tierOf } from './progress.js';
 import { skipTrack, trackInfo } from './music.js';
 import { macheSammlung } from './sammlung.js';
+import { FEST } from './festzeit.js';
+import { macheWinterfest } from './winterfest.js';
 import { macheHaushalt } from './haushalt.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lose = (l) => l[Math.floor(Math.random() * l.length)], TMP = V(), dez = (v) => Math.round(v).toLocaleString('de-DE');
@@ -110,6 +112,8 @@ export function macheSchlossdinge(h, M, group, { leicht }) {
   const haus = macheHaushalt({ h, B, neu, sag, funken, bew, spaeter, merke, maske, seite, sicht: () => sicht, kam: KAM, leicht, st: () => { const s = profile.stats; return { runs: s.runs || 0, beutel: dez(profile.coins), verdient: dez(s.coinsEarned || 0), ausgegeben: dez(Math.max(0, (s.coinsEarned || 0) - profile.coins)), zauber: dez(s.shopSpells || 0) }; } });
   // ---------------------------------------------------------------- Drachenskelett, Fundstücke, Mobiles, Stofftiere
   macheSammlung({ B, neu, sag, ton, funken, bew, spaeter, fund, sicht: () => sicht, kam: KAM, leicht, schreck: haus.schreck });
+  // ---------------------------------------------------------------- Festschmuck, solange Festzeit ist
+  if (FEST) macheWinterfest({ h, B, neu, sag, funken, bew, spaeter, merke, sicht: () => sicht, kam: KAM, leicht, profile });
 
   // ---------------------------------------------------------------- Bilder sprechen, Bücher lassen sich fangen
   h.zauber.liste.forEach((q, i) => { if (!q.ort || !BILDWORTE[q.motiv]) return; const n = V(0, 0, 1).applyQuaternion(q.m.quaternion), p = q.ort.clone().addScaledVector(n, 0.05); let k = i; neu({ id: 'bild' + i, raum: q.raum, p, r: 0.52, hoch: -(q.hoch || 1) / 2 - 0.30, weite: 4, funke: false, text: 'Mit dem Bild sprechen', tu() { ton('kristall'); const W = BILDWORTE[q.motiv]; sag(W[k++ % W.length], p.clone().addScaledVector(n, 0.25).add(V(0, -(q.hoch || 1) / 2 - 0.05, 0)), { dauer: 5 }); merke('bilder'); } }); });
