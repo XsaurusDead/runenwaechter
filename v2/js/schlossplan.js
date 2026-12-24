@@ -42,7 +42,7 @@ raum('kostuem', { ...anHalle(45), name: 'Kostümschneiderei', sinn: 'Skins kaufe
   wand: { tuer: 'TTDTT', hinten: 'TTTTT', links: 'TFFT', rechts: 'TFFT' },
   moebel: [
     ['SM_Stoffregal', -4.3, -7.68, 0], ['SM_Stoffregal', -2.15, -7.68, 0], ['SM_Stoffregal', 0, -7.68, 0], ['SM_Theke', -1.5, -5.2, 0], ['SM_Podest', -1.5, -6.12, 0, { s: [0.52, 0.97, 0.52] }], ['SM_Kasse', -2.5, -5.25, 0, { y: 1.06 }],
-    ['SM_Podest', 3.2, -4.1, 0], ['SM_Ankleidespiegel', 4.1, -6.1, -0.5], ['SM_Naehtisch', -4.85, -3.9, PI / 2], ['MO_Stool', -4.0, -3.9, 0], ['SM_Kleiderstange', -4.75, -1.4, PI / 2, { s: 0.92 }], ['SM_Kleiderstange', 4.75, -1.35, PI / 2, { s: 0.92 }],
+    ['SM_Podest', 3.2, -4.1, 0], ['SM_Ankleidespiegel', 4.1, -6.1, -0.5], ['SD_Spiegelruecken', 4.1, -6.1, -0.5], ['SM_Naehtisch', -4.85, -3.9, PI / 2], ['MO_Stool', -4.0, -3.9, 0], ['SM_Kleiderstange', -4.75, -1.4, PI / 2, { s: 0.92 }], ['SM_Kleiderstange', 4.75, -1.35, PI / 2, { s: 0.92 }],
     ['SM_Puppe', 2.0, -7.2, 0.2], ['SM_Puppe_T', 2.0, -7.2, 0.2, { ton: 0x3a68b8 }], ['SM_Puppe', -2.7, -0.75, PI], ['SM_Puppe_T', -2.7, -0.75, PI, { ton: 0xb03a48 }], ['SM_Puppe', 2.7, -0.75, PI], ['SM_Puppe_T', 2.7, -0.75, PI, { ton: 0x4a9a58 }],
     ['MO_Teppich_Kamin', 0, -2.7, 0, { ton: 0xa83a68 }],
   ], haenge: [[0, -2.8], [3.2, -4.1]], wandlicht: [['links', -4], ['rechts', -4], ['tuer', -3.55], ['tuer', 3.55]] });
@@ -61,8 +61,14 @@ raum('ruhm', { ...anHalle(180), name: 'Ruhmeshalle', sinn: 'Erfolge und Trophäe
     ['SM_Absperrung', -1.3, -2.7, 0], ['SM_Absperrung', 1.3, -2.7, 0], ['SM_Absperrung', -1.3, -5.3, 0], ['SM_Absperrung', 1.3, -5.3, 0], ['SM_Kordel', -1.3, -4.6, PI / 2, { y: 0.9 }], ['SM_Kordel', -1.3, -3.4, PI / 2, { y: 0.9 }], ['SM_Kordel', 1.3, -4.6, PI / 2, { y: 0.9 }], ['SM_Kordel', 1.3, -3.4, PI / 2, { y: 0.9 }],
     ['MO_Bench', 4.6, -4.0, PI / 2], ['MO_Pflanze_8', -4.9, -0.8, 0], ['MO_Pflanze_8', 4.9, -0.8, 1], ['MO_MD_CandelabrumTall', -4.8, -6.9, 0, { s: 0.9 }], ['MO_MD_CandelabrumTall', 4.8, -6.9, 0, { s: 0.9 }], ['MO_Teppich_Laeufer', 0, -1.4, 0, { s: 0.7, ton: 0x8a2436 }],
   ], haenge: [[0, -4.0]], wandlicht: [['links', -1.0], ['links', -7.0], ['rechts', -4], ['tuer', -3.55], ['tuer', 3.55]] });
+// Fundstücke auf den Säulen im Museum: Modell, Stelle, Blickrichtung, Farbe der Fünkchen (Texte und Bewegung: sammlung.js)
+export const FUNDSTUECKE = [
+  ['SD_Ammonit', -3.9, 1.01, -1.5, PI / 2 - 0.3, 0xd8b080], ['SD_Eisblume', 3.9, 1.01, -1.5, -PI / 2 + 0.3, 0xa0e0ff], ['SD_Druse', -3.9, 1.01, -3.7, PI / 2, 0xc890ff], ['SD_Goldkaefer', 3.9, 1.01, -3.7, -PI / 2, 0xffd060],
+  ['SD_Phoenixfeder', -3.5, 1.01, -10.6, PI / 2, 0xff9a40], ['SD_Drachenei_T', 3.5, 1.01, -10.6, -PI / 2, 0x5ab4a6],
+];
 raum('museum', { ...anHalle(-135), b: 9, t: 18, h: 6.4, name: 'Museum der Kreaturen', sinn: 'Alle Gegner und Bosse', icon: 'museum', farbe: '#8fd0ff', tapete: 0x35506e, boden: 'Fliesen', decke: 'Balkendecke',
-  wand: { tuer: 'TDT', hinten: '', links: '', rechts: '' }, moebel: [], haenge: [[0, -3.2], [0, -9.2], [0, -14.6]], wandlicht: [['tuer', -2.6], ['tuer', 2.6]] });
+  wand: { tuer: 'TDT', hinten: '', links: '', rechts: '' }, haenge: [[0, -2.0], [0, -14.8]], wandlicht: [['tuer', -2.6], ['tuer', 2.6], ['links', -2.6], ['rechts', -2.6]],
+  moebel: [['SD_Rundbank', 0, -8.6, 0], ...FUNDSTUECKE.flatMap(([n, x, y, z, ry]) => [['SD_Saeule', x, z, x < 0 ? PI / 2 : -PI / 2], ...(/Drachenei|Goldkaefer/.test(n) ? [] : [[n, x, z, ry, { y }]])])] });
 // Schlafturm auf der Empore im Süden: Flur mit vier Zimmern
 raum('flur', { ...anHalle(90), y: OG, b: 5, t: 13, name: 'Schlafturm', sinn: 'Zimmer aller Magier', icon: 'flur', farbe: '#e8c890', tapete: 0x6e4a5c,
   wand: { tuer: 'hDh', hinten: 'hfh', links: 'TdThTdT', rechts: 'TdThTdT' },
@@ -71,6 +77,11 @@ raum('flur', { ...anHalle(90), y: OG, b: 5, t: 13, name: 'Schlafturm', sinn: 'Zi
     ['MO_Pflanze_8', -2.1, -12.5, 0, { s: 0.9 }], ['MO_Pflanze_8', 2.1, -12.5, 1, { s: 0.9 }],
   ], haenge: [[0, -3], [0, -10]], wandlicht: [['links', -1.0], ['links', -5.0], ['links', -8.0], ['links', -12.0], ['rechts', -1.0], ['rechts', -5.0], ['rechts', -8.0], ['rechts', -12.0]] });
 export const ZIMMER = [['Glutzimmer', 0xb0483a, 0xa02c34, '#ff9a70'], ['Sternenzimmer', 0x3a5a9a, 0x2c4aa0, '#80b4ff'], ['Waldzimmer', 0x4a7a4a, 0x2f7a48, '#90e090'], ['Mondzimmer', 0x6a4a94, 0x6a38a8, '#c8a0ff']];
+// Persönliches je Zimmer: Lampe auf dem Schreibtisch, Wandbord, Mobile über der Fensterbank, Stofftier (x ist gespiegelt wie das Zimmer)
+export const HAUSRAT = [
+  { lampe: 'SD_Lampe_Glut', bord: 'SD_Bord_A', mobile: ['SD_Mobile_Glut', 1.5, 3.98, -4.9], pluesch: ['SD_Pluesch_Drache', -1.45, 0.70, -5.15, 0.35] }, { lampe: 'SD_Lampe_Stern', bord: 'SD_Bord_B', mobile: ['SD_Mobile_Stern', 1.5, 3.98, -4.9], pluesch: ['SD_Pluesch_Eule', -1.45, 0.70, -5.15, 0.35] },
+  { lampe: 'SD_Lampe_Pilz', bord: 'SD_Bord_B', mobile: ['SD_Mobile_Wald', 1.5, 3.98, -4.9], pluesch: ['SD_Pluesch_Fuchs', -1.45, 0.70, -5.15, 0.35] }, { lampe: 'SD_Lampe_Mond', bord: 'SD_Bord_A', mobile: ['SD_Mobile_Mond', 1.5, 3.98, -4.9], pluesch: ['SD_Pluesch_Hase', -1.45, 0.70, -5.15, 0.35] },
+];
 ZIMMER.forEach(([name, tapete, stoff, farbe], i) => {
   const s = i % 2 ? 1 : -1, f = R.flur, [x, z] = inWelt(f, s * 2.9, i < 2 ? -3 : -10), u = -s;   // u: Zimmer links und rechts sind Spiegelbilder, damit alle Betten außen stehen
   raum('zimmer' + i, { x, z, ry: f.ry - s * PI / 2, y: OG, b: 6, t: 6, platz: i, name, sinn: 'Schlafzimmer · Spiegel und Magier', icon: 'bett', farbe, tapete, stoff, u, decke: i % 2 ? 'Decke' : 'Balkendecke',
@@ -79,6 +90,7 @@ ZIMMER.forEach(([name, tapete, stoff, farbe], i) => {
       ['SM_Bett', -1.95 * u, -4.72, 0], ['SM_Bett_T', -1.95 * u, -4.72, 0, { ton: stoff }], ['MO_NightstandShelf', -0.62 * u, -5.7, 0, { s: 0.7 }], ['MO_CandleStick', -0.62 * u, -5.7, 0, { y: 0.84 }],
       ['SM_Schrank', -2.66 * u, -1.15, u * PI / 2], ['SM_Schreibtisch', -2.6 * u, -2.7, u * PI / 2], ['MO_D_Chair', -1.75 * u, -2.7, -u * PI / 2, { s: 0.95 }], ['SM_Truhe', -1.95 * u, -3.15, 0, { s: 0.85 }],
       ['MO_Spiegel', 2.74 * u, -2.05, -u * PI / 2, { s: 0.95 }], ['SB_Fensterkissen_T', 1.5 * u, -6.0, 0, { ton: stoff, fest: 1 }], ['MO_Teppich_Rund', 0.55 * u, -2.6, 0, { s: 1.15, ton: stoff }], ['MO_Pflanze_7', 2.5 * u, -5.0, 0, { s: 0.7 }],
+      [HAUSRAT[i].lampe, -2.72 * u, -3.2, u * PI / 2, { y: 0.78 }], [HAUSRAT[i].bord, -2.93 * u, -2.7, u * PI / 2, { y: 1.72 }], ['SD_Lichterkette', -1.95 * u, -5.93, 0, { y: 3.12 }], ['SD_Pantoffeln_T', -0.72 * u, -4.15, u * 0.5, { ton: stoff }],
     ], haenge: [[0.2 * u, -3.0]], wandlicht: [[u > 0 ? 'rechts' : 'links', -0.55], [u > 0 ? 'links' : 'rechts', -3.95]] });
 });
 raum('sternwarte', { ...anHalle(-90), y: OG, t: 11, h: 5, name: 'Sternwarte', sinn: 'Teleskop, Sternbilder, Kristallkugel', icon: 'teleskop', farbe: '#9ab8ff', tapete: 0x2c3a78, decke: '', boden: 'Fliesen',
@@ -125,7 +137,7 @@ for (const [g, n, o] of [[-30, 'MO_Sessel', { s: 0.42, ton: 0x7a2c34 }], [-15, '
 for (const [g, n, o] of [[-30, 'MO_BookStand', {}], [-150, 'MO_BookStand', {}], [30, 'MO_Sessel', { s: 0.42, ton: 0x7a5a2c }], [15, 'MO_Tisch_Rund', { s: 0.42 }], [150, 'MO_Sessel', { s: 0.42, ton: 0x4a2c7a }], [165, 'MO_Tisch_Rund', { s: 0.42 }], [195, 'MO_Pflanze_8', {}], [-60, 'MO_Pflanze_7', {}], [-120, 'MO_Pflanze_6', {}], [60, 'MO_CandleStickStand', {}], [120, 'MO_CandleStickStand', {}]]) { const [x, z] = pol(11.6, g * G); HM.push([n, x, z, zurMitte(g * G), { ...o, y: OG }]); }
 
 // ---------------------------------------------------------------- Kollision der Möbel: [halbe Länge in x, Halbmesser] oder Halbmesser
-const KOL = { SM_Theke: [1.15, 0.42], SM_Zauberregal: [0.85, 0.28], SM_Stabregal: [0.85, 0.28], SM_Stoffregal: [0.85, 0.32], SM_Vitrine: [0.55, 0.4], SM_Drehbank: [0.7, 0.4], SM_Kleiderstange: [0.75, 0.25], SM_Puppe: 0.27, SM_Naehtisch: [0.35, 0.34], SM_Ankleidespiegel: [0.8, 0.3], SM_Podest: 1.05, SM_Bett: [0.15, 0.98], SM_Schrank: [0.5, 0.34], SM_Schreibtisch: [0.4, 0.36], SM_Truhe: [0.3, 0.28], SM_Sofa: [0.72, 0.46], SM_Trophaeenwand: [1.35, 0.26], SM_Museumssockel: 1.0, SM_Absperrung: 0.12, SM_Schachtisch: 0.55, SM_Zielscheibe: 0.42, SM_Korb: 0.42, SM_Eulenstange: 0.24, SM_TeleskopFuss: 0.98, SM_Orrery: 0.62, SM_Schautafel: 0.24,
+const KOL = { SD_Rundbank: 1.04, SD_Saeule: 0.34, SM_Theke: [1.15, 0.42], SM_Zauberregal: [0.85, 0.28], SM_Stabregal: [0.85, 0.28], SM_Stoffregal: [0.85, 0.32], SM_Vitrine: [0.55, 0.4], SM_Drehbank: [0.7, 0.4], SM_Kleiderstange: [0.75, 0.25], SM_Puppe: 0.27, SM_Naehtisch: [0.35, 0.34], SM_Ankleidespiegel: [0.8, 0.3], SM_Podest: 1.05, SM_Bett: [0.15, 0.98], SM_Schrank: [0.5, 0.34], SM_Schreibtisch: [0.4, 0.36], SM_Truhe: [0.3, 0.28], SM_Sofa: [0.72, 0.46], SM_Trophaeenwand: [1.35, 0.26], SM_Museumssockel: 1.0, SM_Absperrung: 0.12, SM_Schachtisch: 0.55, SM_Zielscheibe: 0.42, SM_Korb: 0.42, SM_Eulenstange: 0.24, SM_TeleskopFuss: 0.98, SM_Orrery: 0.62, SM_Schautafel: 0.24,
   MO_Cauldron: 0.55, MO_Workbench: [0.65, 0.42], MO_Barrel: 0.38, MO_CrateWooden: 0.45, MO_Pflanze_8: 0.32, MO_Pflanze_7: 0.38, MO_Pflanze_6: 0.38, MO_Pflanze_4: 0.2, MO_Pflanze_3: 0.2, MO_CandleStickStand: 0.28, MO_CageSmall: 0.42, MO_NightstandShelf: 0.32, MO_Stool: 0.24, MO_Kamin: [1.25, 0.5], MO_Sessel: 1.15, MO_Tisch_Rund: 0.85, MO_D_Chair: 0.27, MO_Grammophon: 0.36, MO_Harfe: 0.4, MO_Standuhr: 0.34, MO_Bookcase_2_hub: [0.6, 0.2], MO_Bookcase_2_hub_B: [0.6, 0.2], MO_Bench: [1.15, 0.24], MO_MD_CandelabrumTall: 0.3, MO_Spiegel: [0.65, 0.22], MO_TableLarge: [0.95, 0.5], MO_Himmelsglobus: 0.7, MO_Aquarium: [0.35, 0.3], MO_Schaukelstuhl: 0.5, MO_BookStand: 0.32 };
 const HOCH = (o) => (o?.y || 0) > 0.05 && Math.abs((o?.y || 0) - OG) > 0.05;   // steht auf einem Möbel: keine eigene Kollision
 // Gerahmte Karten: Raum, x, y, z, Drehung, Breite, mit Ständer

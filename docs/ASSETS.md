@@ -221,7 +221,8 @@ vom Projektinhaber bereitgestellt.
 ## Schloss-Bausätze (`v2/assets/schloss/`)
 
 Eigene Modelle für das Magierschloss, mit Blender-Skripten in `tools/schloss/` erzeugt (`stoffe.py` Stoffe, `bau.py` Räume, `halle.py` Bibliothek,
-`moebel.py` Einrichtung, `packe.sh` packt und legt sie ab): `hb` (Halle), `sb` (Räume und Türen), `sm` (Möbel), je als PC- und `_mobil`-Fassung mit
+`moebel.py` Einrichtung, `sammlung.py` Museum und Schlafzimmer, `packe.sh` packt und legt sie ab): `hb` (Halle), `sb` (Räume und Türen),
+`sm` (Möbel), `sd` (Drachenskelett, Fundstücke, Rundbank, Lampen, Mobiles, Stofftiere), je als PC- und `_mobil`-Fassung mit
 Fernstufen (`_fern.bin`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen. Möbel und Tiere
 aus „Mondschloss“ und „Lebenswelt“ (vom Projektinhaber bereitgestellt) stehen weiter in den Räumen, die Zauberbilder hängen in anderer Verteilung.
 

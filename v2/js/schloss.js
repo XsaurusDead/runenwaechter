@@ -30,10 +30,10 @@ import { A, SEG, EC, OG, WANDH, KUPPEL, GEL, WAND, TR, RAUM, RAUMLISTE, TUEREN, 
 export { makeHubLayout };
 const PI = Math.PI, G = PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 export const lage = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), typeof s === 'number' ? V(s, s, s) : Array.isArray(s) ? V(...s) : s);
-const KIT = /^(HB|SB|SM)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
+const KIT = /^(HB|SB|SM|SD)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
 
 export async function ladeSchloss(loadKit, leicht) {
-  await Promise.all(['hb', 'sb', 'sm'].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
+  await Promise.all(['hb', 'sb', 'sm', 'sd'].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
   const stoffe = new Set(); for (const [n, e] of Object.entries(lib)) if (KIT.test(n)) for (const p of e.parts) stoffe.add(p.mat);   // jeder Stoff einmal: alle Bausteine eines Kits teilen sich ihn
   for (const m of stoffe) { if (!m.emissiveMap) m.emissive.set(0); else m.emissiveIntensity = 1; if (m.normalMap) m.normalScale.set(1.6, 1.6 * Math.sign(m.normalScale.y || 1)); }
 }
@@ -59,6 +59,8 @@ function getoent(geo, ton) {
 }
 const FEIN = new Map(), fein = (geo, kante) => { const k = geo.uuid + kante; if (!FEIN.has(k)) FEIN.set(k, teile(geo, kante)); return FEIN.get(k); };
 const FLACH = /^(SB_(Parkett|Fliesen|Platten|Tapete_T|Laibung\d)|HB_(Boden|Medaillon|Wand_T))$/;
+// Leuchtende Stücke der Sammlung: Stelle des Lichts, Kraft, Farbe
+const LEUCHT = { SD_Lampe_Glut: [[0, 0.20, 0.10], 0.85, [1.0, 0.52, 0.22]], SD_Lampe_Stern: [[0, 0.26, 0.12], 0.80, [1.0, 0.82, 0.42]], SD_Lampe_Pilz: [[0, 0.16, 0.12], 0.80, [1.0, 0.66, 0.36]], SD_Lampe_Mond: [[0, 0.22, 0.12], 0.85, [0.62, 0.74, 1.0]], SD_Lichterkette: [[0, -0.25, 0.35], 0.7, [1.0, 0.80, 0.52]] };
 export class Raumbau {
   constructor(r, group) {
     this.r = r; this.id = r.id; this.g = still(new THREE.Group()); this.g.name = 'raum_' + r.id; group.add(this.g); this.licht = lichtVon(r.id);
@@ -82,6 +84,7 @@ export class Raumbau {
     const hallenboden = this.id === 'halle' && y > 4 ? 0 : 0, m = this.M(x, y + hallenboden, z, ry, s); this.setz(name, m, o.ton ?? null, o.wahl);
     if (!/_T$|Teppich|Kordel/.test(name) && (y < 0.1 || Math.abs(y - OG) < 0.1 && this.id === 'halle')) this.steht.push([b, m, /Table|Tisch|Theke|Bench|Stool|Chair|Sessel|Workbench|tisch|Podest|Sofa/.test(name), /Pflanze|Candel|CandleStickStand|Rund|Globus|Podest|sockel|Fuss|Orrery|Puppe|Korb|Barrel|Stool/.test(name)]);
     if (name.startsWith('MO_')) { const L = lichter(name.slice(3)); if (L.length) { const mid = V(); for (const l of L) { const q = V(...l).applyMatrix4(m); mid.add(q); this.schein(q, 0.34); } mid.multiplyScalar(1 / L.length); if (name !== 'MO_Kamin') this.lampe(mid.add(V(0, 0.05, 0)), 0.42 * L.length ** 0.7, { r: 0.35, weit: 4.5, feuer: 0.5 }); } }
+    const G = LEUCHT[name]; if (G) this.lampe(V(...G[0]).applyMatrix4(m), G[1], { c: G[2], r: 0.3, weit: 4.5, feuer: 0.1 }); if (name === 'SD_Lichterkette') for (let i = 1; i < 36; i += 2) { const s = Math.abs(Math.sin(PI * i / 12)); this.schein(V(-1.15 + 2.3 * i / 36, -0.22 * s ** 0.8 - 0.045, 0.035 + 0.02 * s).applyMatrix4(m), 0.15); }
     return m;
   }
   wandlampe(m) { this.setz('SM_Wandlampe', m); const p = V(0, 0.10, 0.23).applyMatrix4(m); this.lampe(V(0, 0.12, 0.34).applyMatrix4(m), 1.9, { r: 0.5, weit: 7 }); this.schein(p, 0.62); }

@@ -158,11 +158,13 @@ mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum 
   **Weltenglobus** wählt man Ebene und Schwierigkeit; im Norden steht das Abenteuertor. Kamin, Lesetische, Rollleitern, fliegende Bücher.
 - **Turm (oben, Süden):** Flur mit vier aneinandergrenzenden **Schlafzimmern**. Jeder Spieler wacht in seinem eigenen auf; das Türschild
   trägt seinen Namen. Spiegel mit echtem Spiegelbild, daneben die Tafel für Magier und Skin, dazu Bett, Schrank, Tagebuch und Tagestruhe.
-  In jedem Zimmer hängt neben der Tür ein eigenes lebendiges Bild: Phönixnest, Sternenwal, Pilzdorf und Mondkatze.
+  In jedem Zimmer hängt neben der Tür ein eigenes lebendiges Bild: Phönixnest, Sternenwal, Pilzdorf und Mondkatze. Dazu Persönliches
+  passend zum Thema: Stofftier auf dem Kissen (knuddeln), Mobile über der Fensterbank (anstupsen), Lampe, Wandbord, Lichterkette, Pantoffeln.
 - **Zauberladen** (Mirko): Zauber freischalten, verbessern, Startzauber wählen. **Stabmacherei** (Olwin): Stäbe, Anhänger, Leuchtspuren.
   **Kostümschneiderei** (Fadelia): Skins kaufen und anlegen, eine Figur führt sie vor. Die Tafeln klappen auf, sobald man die Händler anspricht.
 - **Ruhmeshalle:** je Erfolg eine Trophäe (Schatten, Bronze, Silber, Gold, Kristall), in der Mitte der Ehrenpokal.
 - **Museum der Kreaturen:** fünf Bühnen mit Vorhang, eine je Ebene, mit allen Gegnern und Bossen. Zeigen: Name, Leben, wie oft besiegt; Abzug: vorführen lassen.
+  Unter der Decke hängt ein Drachenskelett, das Besuchern nachschaut und plaudert; auf Säulen liegen sechs Fundstücke (Erfolg „Kurator“).
 - **Kaminsalon:** Zauberschach gegen die Burg oder einen Mitspieler, Funkenpfeile, Grammophon, Harfe, Tee.
 - **Sternwarte (oben):** Fernrohr mit Himmelswundern zum Finden, Planetenwerk, Eule. **Wintergarten (oben):** Alraunen, Aquarium, Pflanzen gießen.
 - Türen öffnen sich vor jedem Spieler und fallen hinter ihm zu. Katze streicheln, Bilder ansprechen, Bücher fangen, Feuer färben und mehr;
@@ -1130,6 +1132,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 | `schlossplan.js` | Grundriss: Räume, Türen, Möbel, Kollision je Stockwerk, Boden unter den Füßen, Startplätze, Orte der Tafeln |
 | `schloss.js`, `schlossraum.js` | baut Halle und Räume; Licht wird je Ecke eingerechnet (`belichte`), sichtbar ist nur, was man durch offene Türen sieht (`sichtbareRaeume`) |
 | `schlossspiel.js` | verbindet Schloss und Spiel: Zeiger, Abzug, Karte, Mitspieler, geteilte Dinge, Klänge nach Entfernung |
+| `sammlung.js` | Bewegliches aus dem Bausatz `sd`: Drachenskelett, Fundstücke, Mobiles, Stofftiere |
 | `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
 | `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |
 | `schlosstueren.js`, `globus.js`, `schlossschilder.js`, `schlosskarte.js` | Türen, Weltenglobus, Schilder, Pergamentkarte mit Irrlicht |

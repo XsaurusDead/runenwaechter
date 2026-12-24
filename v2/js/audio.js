@@ -137,6 +137,10 @@ const SFX = {
   klingel: () => { [1568, 2093].forEach((f, i) => { tone('sine', f, f, 0.9, 0.07, i * 0.13); tone('sine', f * 2.76, f * 2.76, 0.3, 0.02, i * 0.13); }); },
   tee: () => { noise(1.5, 0.05, 'bandpass', 900, 1700, 0, 3); for (let i = 0; i < 16; i++) { const f = 520 + i * 26 + Math.random() * 90; tone('sine', f, f * 1.25, 0.06, 0.035, 0.08 + i * 0.085); } },
   giessen: () => { noise(1.2, 0.09, 'highpass', 2600, 3400); for (let i = 0; i < 12; i++) { const f = 900 + Math.random() * 900; tone('sine', f, f * 1.4, 0.05, 0.022, i * 0.09); } },
+  klappern: () => { for (let i = 0; i < 16; i++) { const f = 620 + Math.random() * 980, w = i * 0.042 + Math.random() * 0.02; tone('triangle', f, f * 0.92, 0.045, 0.085, w); noise(0.025, 0.10, 'bandpass', f * 1.6, f, w, 4); } tone('sawtooth', 74, 46, 0.9, 0.05, 0.12); noise(0.9, 0.05, 'lowpass', 260, 120, 0.12); },
+  klopfen: () => { for (const w of [0, 0.19]) { noise(0.05, 0.20, 'lowpass', 900, 260, w); tone('sine', 230, 120, 0.09, 0.16, w); } },
+  quietsch: () => { tone('sine', 880, 1480, 0.09, 0.07); tone('sine', 1480, 1040, 0.14, 0.06, 0.09); noise(0.16, 0.03, 'bandpass', 1800, 1200, 0, 2); },
+  mobile: () => { [1046, 1318, 1568, 1318, 1760, 1568, 2093].forEach((f, i) => { tone('sine', f, f, 0.9, 0.05, i * 0.16); tone('triangle', f * 2, f * 2, 0.3, 0.014, i * 0.16); }); },
   kristall: () => { [1318, 1760, 2637].forEach((f, i) => { tone('sine', f, f * 1.004, 1.1, 0.045, i * 0.09); tone('sine', f * 1.007, f, 1.0, 0.025, i * 0.09 + 0.02); }); },
   wave: () => { tone('sawtooth', 110, 110, 0.8, 0.1); tone('sawtooth', 165, 165, 0.8, 0.08, 0.05); },
 };

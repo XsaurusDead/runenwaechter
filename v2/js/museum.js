@@ -6,6 +6,7 @@ import { lib, creatures, loadCreature, spawnCreature, figurStufen } from './asse
 import { ENEMIES } from './sim.js';
 import { BUEHNEN, BUEHNE } from './schlossplan.js';
 import { zeichen } from './schlossschilder.js';
+import { feuer } from './feuer.js';
 import { GLOW } from './fx.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -39,6 +40,7 @@ export function museumBau(b) {
   const r = b.r, h = r.b / 2, q = BUEHNE.b / 2;
   for (const s of [-1, 1]) { const M = (z0, z1) => b.M(s * h, 0, (z0 + z1) / 2, -s * PI / 2); b.feldwand(M(0, -5), 5, 'TTh'); b.feldwand(M(-10.2, -11), 0.8, 'h', false); b.feldwand(M(-16.2, -18), 1.8, 'T', false); b.feldwand(b.M(s * (h + q) / 2, 0, -18), h - q, 'T', false); }
   for (const z of [0, -18]) for (const s of [-1, 1]) b.setz('SB_Ecke', b.M(s * h, 0, z, z ? (s < 0 ? 0 : -PI / 2) : (s < 0 ? PI / 2 : PI)));
+  { const p = b.P(0, 1.0, -8.6); b.flammen.push(...feuer({ x: p.x, y: p.y, z: p.z, bx: 0.36, h: 0.55, funken: 6 })); b.lampe(b.P(0, 1.85, -8.6), 5.6, { c: [1.0, 0.56, 0.26], r: 0.6, weit: 9, feuer: 0.6 }); b.schein(b.P(0, 1.3, -8.6), 1.3); b.funken.push([b.P(0, 1.3, -8.6), 0.5]); }   // Feuerschale auf der Rundbank: wirft ihr Licht von unten an das Drachenskelett
   for (const n of BUEHNEN) {
     const W = b.M(n.x, 0, n.z, n.ry), an = (name, x, y, z, ry = 0, s = [1, 1, 1], ton = null) => b.setz(name, W.clone().multiply(lage(x, y, z, ry, s)), ton);
     for (let i = 0; i < 3; i++) b.oberwand(W, (i - 1) * BUEHNE.b / 3, BUEHNE.b / 3, BUEHNE.h, r.h - 0.38);
