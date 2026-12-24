@@ -1,5 +1,6 @@
 // Ebene 1: baut aus dem Layout die sichtbare Welt.
 import { baueArena } from './arenen.js';
+import { baumpilze } from './baumpilze.js';
 import * as THREE from 'three';
 import { feuer, feuerDa, feuerMesh } from './feuer.js';
 import { baueZelt } from './himmel.js';
@@ -103,6 +104,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Nichts wächst in der Stube: Pilze, Weizen, Büsche und Wegsteine, die in ein Haus oder einen Turm ragen, fallen weg (Breite des Modells zählt mit)
   for (const k of ['small', 'wheat', 'grass', 'bushes', 'stones', 'flowers']) L[k] = L[k].filter(q => { const B = lib[q.n]?.box; return !imHaus(L, q.x, q.z, B ? Math.max(0.25, Math.hypot(Math.max(-B.min.x, B.max.x), Math.max(-B.min.z, B.max.z)) * (q.s || 1) * (k === 'grass' || k === 'flowers' ? 0.62 : 1) + 0.05) : 0.25); });
   if (L.traps) { const zu = (o, d) => L.traps.some(t => Math.hypot(t.x - o.x, t.z - o.z) < d); L.small = L.small.filter(o => !zu(o, /Mushroom/.test(o.n) ? 0.8 + 0.7 * (o.s || 1) : 0.9)); L.bushes = L.bushes.filter(o => !zu(o, 1 + o.s)); }   // nichts wächst durch eine Falle oder verdeckt sie
+  const amStamm = baumpilze(L, H);
   prep.src = prep.src.filter(q => !q.cold || !imHaus(L, q.x, q.z, 0.5));   // auch der Schein der Leuchtpilze
   if (MD.pool) for (const w of cozyPrep.windows) if (w.y - H(w.x, w.z) < 3.2) prep.src.push({ x: w.x + w.nx * 1.3, z: w.z + w.nz * 1.3, y: 0.3, c: 0xffb468, k: 0.55, win: true });
   if (MD.pool) for (const l of cozyPrep.lampen) prep.src.push({ x: l.x, z: l.z, y: l.y - H(l.x, l.z), c: 0xffb060, k: 0.7 });
@@ -301,6 +303,7 @@ export function buildWorld1(source, scene, Q = 1) {
     fixed.add('WA_Steg', mtx(S.x, teichY, S.z, S.rot), ck(S.x, S.z)); let holz = 0;
     for (let k = 0; k < 13; k++) { const a = S.a + 0.42 + k * 0.42 + rs() * 0.16; if (a > S.a + 5.85) break; const w = rs(); if (w < 0.34) am('WA_Ufersteine_2', a, 0.05, teichY - 0.02, (rs() - 0.5) * 0.3, 0.9 + rs() * 0.4); else if (w < 0.55) am('WA_Ufersteine_1', a, 0.1, teichY - 0.02, rs() * 6.283, 0.9 + rs() * 0.5); else if (w < 0.86) am('WA_Rohrkolben_Gruppe', a, -0.45, teichY - 0.12, rs() * 6.283, 0.75 + rs() * 0.3); else if (!holz) { holz = 1; am('WA_Treibholz', a, -0.1, teichY, 1.2 + rs() * 0.6); } } }
   for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
+  for (const o of amStamm) klein.add(o.n, o.m, (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
   const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));

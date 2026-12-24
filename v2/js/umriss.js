@@ -14,7 +14,7 @@ export const UMRISS = {
   DeadTree_3: [12.49, [[-.2, .15, .04, -.16, .28]]], Dummy: [1.79, [[.16, .03, -.16, -.01, .18]]], FarmCrateApple: [.22, [[.25, .02, -.25, .02, .18]]],
   FarmCrateCarrot: [.27, [[.25, .02, -.25, .02, .18]]], FarmCrateEmpty: [.4, [[.25, -.02, -.25, -.02, .18]]], Feenpilze: [1.64, [[.42, .02, -.32, .02, .67]]],
   GiantPine_1: [15.37, [[-.04, .19, .11, -.16, .49]]], GiantPine_3: [11.51, [[-.16, .05, .24, -.12, .54]]], Heuballen: [1.37, [[.24, .08, -.22, -.04, .6]]], Heuhaufen: [2.4, [[-.03, -.03, 1.23]]],
-  Kaninchenbau: [.85, [[.34, .03, -.39, .03, .83]]], Mushroom_Oyster: [1.5, [[.71, .42, -.32, .28, .42], [1.19, .17, -.87, -.1, .06]]], Pilzhaus: [3.72, [[.03, .03, 1.68]]],
+  Kaninchenbau: [.85, [[.34, .03, -.39, .03, .83]]], Pilzhaus: [3.72, [[.03, .03, 1.68]]],
   Pine_2: [4.81, [[-.06, .02, .06, -.05, .19]]], Pine_4: [6.87, [[-.1, .07, .06, -.02, .22]]], Pine_5: [5.78, [[.07, .01, .16, -.15, .24]]], Pot2: [.59, [[-.05, .02, .06, -.04, .17]]],
   PropWagon: [1.35, [[.03, -.98, .03, -2.43, .66], [-.83, -1.78, -.83, -2.98, .08], [.71, -1.69, .88, -2.97, .08]]], RW_Menhir: [2.45, [[.02, -.02, .68]]],
   RW_Sign: [2.54, [[-.7, .24, .17, .01, .08], [.88, .23, .08]]], RW_Stump: [.65, [[-.03, .08, .03, -.07, .35]]], RW_Well: [3.95, [[.03, -.03, 1.09]]],
@@ -99,7 +99,7 @@ export const UMRISS = {
 };
 const flaeche = (F) => F.reduce((a, f) => a + (f.length === 3 ? Math.PI * f[2] * f[2] : Math.PI * f[4] * f[4] + 2 * f[4] * Math.hypot(f[2] - f[0], f[3] - f[1])), 0);
 // Feste Dinge, die beim Verteilen kein Hindernis bekommen; ab Kniehöhe bekommen sie hier eins
-const FEST = /^(Skull|Mushroom_Oyster|SG_Ankunft)$/, masse = (o) => UMRISS[o.n] || UMRISS['BW_' + o.n];
+const FEST = /^(Skull|SG_Ankunft)$/, masse = (o) => UMRISS[o.n] || UMRISS['BW_' + o.n];
 export function passeAn(L, col = L.col) {
   // Wände, deren sichtbare Kante woanders liegt als beim Verteilen angenommen: c.statt = [ax, az, bx, bz, Radius] oder null (gar keine Wand)
   const weg = new Set(); for (const c of [...col.all]) if (c.statt !== undefined) { weg.add(c); if (c.statt) col.addSeg(...c.statt, c.tag); }
