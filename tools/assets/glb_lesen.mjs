@@ -25,9 +25,9 @@ export function netzteil({ les, komma }, p) {
   return { I, P, Q: P.map(x => Math.round(x * 5000) / 5000), W, F, n };
 }
 // gf > 0: auch die Eckfarben zählen (gemalte Muster, die nur in den Ecken stecken: Streifen, Runen, Augenhöhlen)
-export const vereinfache = ({ I, Q, W, F, n }, ziel, fehler, gn, gu, gf = 0, alles = false) => {
+export const vereinfache = ({ I, Q, W, F, n }, ziel, fehler, gn, gu, gf = 0, alles = false, fest = null) => {   // fest: Uint8Array, diese Ecken bleiben stehen
   const mit = gf > 0 && F, c = mit ? 8 : 5, G = mit ? new Float32Array(n * 8) : W; if (mit) for (let v = 0; v < n; v++) { for (let e = 0; e < 5; e++) G[v * 8 + e] = W[v * 5 + e]; for (let e = 0; e < 3; e++) G[v * 8 + 5 + e] = F[v * 3 + e]; }
-  return S.simplifyWithAttributes(I, Q, 3, G, c, mit ? [gn, gn, gn, gu, gu, gf, gf, gf] : [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, alles ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Prune'])[0];
+  return S.simplifyWithAttributes(I, Q, 3, G, c, mit ? [gn, gn, gn, gu, gu, gf, gf, gf] : [gn, gn, gn, gu, gu], fest, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, alles ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Prune'])[0];
 };
 // Laub und Bretterwerk bestehen aus vielen einzelnen Formen, die der Vereinfacher nicht verbindet: Ecken in Würfeln der Kante w zusammenfassen, bis das Ziel erreicht ist
 export function klumpen(T, I, ziel, grenze, bunt = false) {   // bunt: jeden Würfel vertritt die Ecke, deren Farbe dem Mittel am nächsten kommt (sonst die erste)

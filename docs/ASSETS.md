@@ -167,15 +167,18 @@ Shader; ein eigenes Kit gibt es nicht.
 | `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
 | `kit_schonend.mjs` | verkleinert einzelne Bausteine eines GLB schonend und speichert sie als eigenes Kit ohne Bilder |
 | `kit_teilen.py` | teilt die `mondschloss`-Kits in den Teil fürs Schloss und den für die Häuser der Ebene 1 |
-| `fernstufen.mjs` | berechnet die Fernstufen des Schlosses (nach jeder Änderung an den `mondschloss`-Kits neu ausführen) |
+| `fernstufen.mjs` | berechnet die Fernstufen des Schlosses nach festen Regeln (Vorstufe; ausgeliefert ist die Auswahl von `bildstufen.mjs`) |
 | `stufen.mjs` | berechnet die Fernstufen der Ebenen-Pakete (Morgenhain): zwei kürzere Dreieckslisten je Baustein ohne eigene Fernfassung |
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
 | `weitdeckel.mjs` | begrenzt die dritte Stufe von Kleinteilen auf das, was ihre Bildgröße hergibt (nach `weitstufe.mjs`; danach `rueckseiten.mjs`). `mondschloss_mobil` hat seine dritte Stufe nur daraus: Schloss-Möbel stehen auch in den Häusern der Ebene 1 |
+| `horizont.mjs` | rechnet aus Weitstufe und Rückseiten die vierte Stufe „Horizont“ (`<kit>_horizont.bin`, ab 60 m, nur Quest, Ebene 1). Nach jeder Änderung an Kit, `_fern.bin` oder `_rueck.bin` als Letztes neu ausführen |
+| `bildstufen.mjs` | wählt die Fernstufen nach dem Bild: rechnet je Teil viele Fassungen, vergleicht sie aus zwölf Richtungen in der Bildgröße der jeweiligen Entfernung mit dem vollen Modell und nimmt die sparsamste ohne sichtbare Lücken. Die Schloss-Listen stammen daraus; danach `rueckseiten.mjs` |
 | `figurfern.mjs` | hängt an die GLB-Dateien der Magier und des Händlers kürzere Dreieckslisten für die Ferne (`primitive.extras.fern`), nach jeder Änderung an einer Figur neu ausführen: `node figurfern.mjs .011 …_mobil.glb` (Quest), `node figurfern.mjs .005,.011 ….glb` (PC) |
 | `pflanzenstufen.mjs` | schreibt die Fernlisten nur für die genannten Pflanzen eines Kits neu und lässt alle übrigen stehen: `node pflanzenstufen.mjs <kit>_fern.bin <kit>.glb .35 <Namen>` (PC), `.08` statt `.35` für die Quest; danach `rueckseiten.mjs` |
 | `einzelstufen.mjs` | schreibt die Fernlisten nur für die genannten Bausteine eines Kits neu, mit fester Zielzahl an Dreiecken: `node einzelstufen.mjs <kit>_fern.bin <kit>.glb Name=Stufe1 …` (mit eigener `_fern`-Fassung) oder `Name=Stufe1,Stufe2,Weit`; danach `rueckseiten.mjs` |
 | `rueckseiten.mjs` | sucht für ein Kit alle Dreiecke, deren Rückseite ein Spieler im Spiel sehen kann (`<kit>_rueck.bin`). `v2/js/rueckseiten.js` legt dafür beim Laden Gegenstücke an, sonst sähe man durch Kessel, Dächer und Säulenringe hindurch. Nach jeder Änderung an einem Kit und seiner `_fern.bin` neu ausführen, sonst gelten die alten Listen nicht mehr und das Kit bleibt einseitig |
-| `figurstufe.mjs` | kürzere Dreieckslisten für Figuren mit Skelett, mehrere Figuren in einer Datei |
+| `figurstufe.mjs` | kürzere Dreieckslisten für Figuren mit Skelett, mehrere Figuren in einer Datei. `KLEIN=0.008` hält Körperteile ab dieser Größe (Augen, Ohren, Federn, Stacheln), `ALT=<bisherige Liste>` rechnet nur die genannten Figuren neu |
+| `figurflick.sh` | findet in den leichten Figuren Texturpunkte, die nach dem Vereinfachen eine falsche Körperstelle zeigen, und malt sie richtig nach (`uvflick.mjs`, `uvflick.py`, `uvort.mjs`, `glbecken.mjs`) |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
 
 ## Bekannte Lücken

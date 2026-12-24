@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lib, StaticBatch, instantiate, weltbilder } from './assets.js';
 import { bild } from './hd.js';
-import { fernstufen } from './mondschloss.js';
+import { fernstufen, horizont } from './mondschloss.js';
 import { rueckseiten } from './rueckseiten.js';
 import { RFT } from './rfmove.js';
 import { feuer, feuerMesh, feuerDa } from './feuer.js';
@@ -43,7 +43,7 @@ const GLUTLICHT = `
   }`;
 // Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle), schwelle: ab wann · korn: Stärke der Feinzeichnung · satt: Glut dunkler unterlegt und kräftiger gefärbt · facette: leuchtende Flächen je nach Neigung und Blickwinkel heller oder dunkler, damit Kristalle Kanten zeigen
 const DATEN = {
-  1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], schwelle: '0.14, 0.5', glut: 1.0, korn: 0.30 },
+  1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], schwelle: '0.14, 0.5', glut: 1.0, korn: 0.30, horizont: true },
   2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20, figuren: true },
   3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 1.2, 0.3], schwelle: '0.2, 0.6', glut: 1.6, korn: 0.26, satt: 0.55, facette: 1, figuren: true },
   4: { r0: 4.75, R: 27.2, n: 16, kampf: [0.78, 0.085, 0.012], wahl: [-1.8, 0.8, 0.9], glut: 1.15, korn: 0.22, licht: TEMPELLICHT },
@@ -93,6 +93,7 @@ export async function ladeArena(nr, loadKit, leicht) {
   await fernstufen(`assets/arena/a${nr}_fern.bin`).catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
   if (d.figuren) await fernstufen(u.replace(/a\d/, '$&_figuren') + '_fern.bin').catch(e => console.warn('Fernstufen der Statuen fehlen:', nr, e));
   await rueckseiten(`assets/arena/a${nr}_rueck.bin`).catch(e => console.warn('Rückseiten der Arena fehlen:', nr, e));
+  if (leicht && d.horizont) await horizont(`assets/arena/a${nr}_horizont.bin`).catch(e => console.warn('Horizontstufe der Arena fehlt:', nr, e));   // offenes Gelände: die Arena steht oft weit hinten im Bild
   const m = new THREE.MeshLambertMaterial({ map: f, normalMap: r, emissiveMap: g }); m.normalScale.set(1.25, 1.25); m.name = `AR${nr}_Boden`; AR[nr] = { boden: runenstoff(m, d, true), stoffe, leicht }; return true;
 }
 
@@ -135,7 +136,8 @@ export function baueArena(L, group, { hoehe, grenzen, verdeckt, hof = 0.3, sicht
   const A = L.arenaBau; if (!A || !AR[A.nr]) return null; const d = DATEN[A.nr], g = new THREE.Group(), y0 = hoehe(A.x, A.z), hoch = (q) => y0 + 0.03 + (q.yb || 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), OBEN = new THREE.Vector3(0, 1, 0); g.name = 'arena'; group.add(g); MITTE.value.set(A.x, A.z); BODEN.value = y0 + 0.03;
   const lage = (q) => q.achsen ? new THREE.Matrix4().makeBasis(new THREE.Vector3(...q.achsen[0]).multiplyScalar(q.sx || 1), new THREE.Vector3().crossVectors(new THREE.Vector3(...q.achsen[1]), new THREE.Vector3(...q.achsen[0])), new THREE.Vector3(...q.achsen[1])).setPosition(q.x, y0 + 0.03 + q.y, q.z) : new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.sx || q.s || 1, q.sy || q.s || 1, q.s || 1));
   const B = new StaticBatch({ stufen: grenzen, cell: zelle, verdeckt }); for (const q of A.teile) if (lib[q.n]) { B.add(q.n, lage(q)); if (lib[q.n + 'Figur']) B.add(q.n + 'Figur', lage(q)); } else console.warn('Arena-Baustein fehlt:', q.n); if (A.nr === 2) for (const q of A.teile) if (q.n === 'AR2_Ritter') B.addGeo(nischenrand(), NISCHE, lage(q)); B.build(g);
-  if (A.laub?.length) { const W = new StaticBatch({ lod: ['near', 512], stufen: grenzen, verdeckt }), c = new THREE.Vector3(); for (const q of A.laub) { const e = lib[q.n]; if (!e) continue; for (const p of e.parts) if (/Leaves|Laub/.test(p.mat.name)) { p.geo.boundingBox || p.geo.computeBoundingBox(); p.geo.boundingBox.getCenter(c).multiplyScalar(-q.s); M.compose(new THREE.Vector3(q.x, y0 + q.y, q.z), Q.setFromAxisAngle(OBEN, q.rot || 0), new THREE.Vector3(q.s, q.s, q.s)).multiply(new THREE.Matrix4().makeTranslation(c.x / q.s, c.y / q.s, c.z / q.s)); W.addGeo(p.geo, p.mat, M, '', p.stufen); } } W.build(g); }
+  // Krone des Ahnenbaums; ab der zweiten Grenze (später als bei den Steinen, der Baum ist die Landmarke) das ferne Laub derselben Eiche
+  if (A.laub?.length) { const W = new StaticBatch({ lod: ['near', 512], stufen: grenzen && [grenzen[0], grenzen[1] + 17, (grenzen[2] || 1e9) + 18], verdeckt }), c = new THREE.Vector3(); for (const q of A.laub) { const e = lib[q.n], fernlaub = lib[q.n.replace(/_mittel$/, '_fern')]?.parts.find(p => /Leaves|Laub/.test(p.mat.name))?.geo; if (!e) continue; for (const p of e.parts) if (/Leaves|Laub/.test(p.mat.name)) { p.geo.boundingBox || p.geo.computeBoundingBox(); p.geo.boundingBox.getCenter(c).multiplyScalar(-q.s); M.compose(new THREE.Vector3(q.x, y0 + q.y, q.z), Q.setFromAxisAngle(OBEN, q.rot || 0), new THREE.Vector3(q.s, q.s, q.s)).multiply(new THREE.Matrix4().makeTranslation(c.x / q.s, c.y / q.s, c.z / q.s)); W.addGeo(p.geo, p.mat, M, '', p.stufen || (fernlaub && [p.geo, fernlaub])); } } W.build(g); }
   const netz = (geo) => { const m = new THREE.Mesh(geo, AR[A.nr].boden); m.position.set(A.x, y0 + 0.03, A.z); m.rotation.y = A.rot || 0; m.receiveShadow = true; g.add(m); return m; }, boden = netz(bodennetz(d, !!A.loch)); boden.updateMatrix(); boden.matrixAutoUpdate = false; boden.name = 'arenaboden';
   // Mitte, die nach dem Sieg einbricht: steht als ein Netz da, beim Einsturz übernehmen die einzelnen Platten
   let platten = null, sturz = -1, beben = 0; if (A.loch) { const T = scherben(d), halter = netz(new THREE.BufferGeometry()), ganz = []; halter.visible = false; platten = { halter, L: T.map(q => { const m = new THREE.Mesh(q.geo, AR[A.nr].boden); m.position.set(q.piv[0], 0, q.piv[1]); m.name = 'arenaplatte'; halter.add(m); const h = q.geo.clone().translate(q.piv[0], 0, q.piv[1]); ganz.push(h); return { m, q, v: 0, w: [Math.sin(q.spaet * 91) * 1.6, Math.cos(q.spaet * 57) * 1.2] }; }) }; platten.ganz = netz(mergeGeometries(ganz)); platten.ganz.name = 'arenamitte'; platten.ganz.updateMatrix(); platten.ganz.matrixAutoUpdate = false; for (const h of ganz) h.dispose(); }
