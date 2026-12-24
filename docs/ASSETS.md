@@ -543,3 +543,5 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).
+
+Feinschliff (Paket 37, vom Projektinhaber bereitgestellt): geglättete Leuchtbilder in allen zehn Dateien (`tools/arena/glutnach.py`, nach jedem Backen mit `packe.sh` erneut ausführen), Kristalle mit Kanten und Glanzlichtern (Ebene 3), Lavaströme aus den Drachenmäulern und höhere Rauchdecke (Ebene 5), Farbwechsel zum Bosskampf als Ring von der Mitte nach außen.

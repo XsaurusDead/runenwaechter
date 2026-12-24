@@ -41,11 +41,11 @@ const GLUTLICHT = `
     c += mix(vec3(0.30, 0.25, 0.44), vec3(0.34, 0.16, 0.26), k) * (0.62 + 0.38 * n.y) + vec3(0.26, 0.10, 0.04) * seite;
     return c * mix(0.80 + 0.20 * smoothstep(0.0, 1.6, p.y + (n.y > 0.5 ? 1.6 : 0.0)), 1.0, aussen);
   }`;
-// Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle) · korn: Stärke der Feinzeichnung · satt: Glut dunkler unterlegt und kräftiger gefärbt
+// Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle), schwelle: ab wann · korn: Stärke der Feinzeichnung · satt: Glut dunkler unterlegt und kräftiger gefärbt · facette: leuchtende Flächen je nach Neigung und Blickwinkel heller oder dunkler, damit Kristalle Kanten zeigen
 const DATEN = {
-  1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], glut: 1.0, korn: 0.30 },
+  1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], schwelle: '0.14, 0.5', glut: 1.0, korn: 0.30 },
   2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20 },
-  3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 0.8, 0.9], glut: 1.6, korn: 0.26 },
+  3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 1.2, 0.3], schwelle: '0.2, 0.6', glut: 1.6, korn: 0.26, satt: 0.55, facette: 1 },
   4: { r0: 4.75, R: 27.2, n: 16, kampf: [0.78, 0.085, 0.012], wahl: [-1.8, 0.8, 0.9], glut: 1.15, korn: 0.22, licht: TEMPELLICHT },
   5: { r0: 6.5, R: 30.3, n: 16, kampf: [1.0, 0.15, 0.03], wahl: [0.6, 0.0, 0.0], glut: 0.95, korn: 0.24, satt: 0.75, licht: GLUTLICHT },
 };
@@ -72,8 +72,12 @@ function runenstoff(m, d, boden) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         { vec3 an = abs(vArN); vec2 ku = ${boden ? 'vArW.xz' : 'an.y > an.x && an.y > an.z ? vArW.xz : an.x > an.z ? vArW.zy : vArW.xy'}; diffuseColor.rgb *= 1.0 + (texture2D(uKorn, ku * 0.71).g - 0.5) * uStark * 2.0 + (texture2D(uKorn, ku * 0.173).g - 0.5) * uStark; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        { float ab = distance(vArW.xz, uMitte), w = 0.5 + 0.5 * sin(ab * 0.55 - uZeit * mix(1.1, 3.4, uKampf)); w *= w; w *= w; float puls = 0.52 + 0.16 * sin(uZeit * 1.3 + ab * 0.2) + w * mix(0.45, 0.9, uKampf);
-          float hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), an = smoothstep(0.35, 0.8, dot(totalEmissiveRadiance / max(hell, 1e-4), uWahl)) * smoothstep(0.004, 0.03, hell);${d.satt ? ` diffuseColor.rgb *= 1.0 - 0.85 * smoothstep(0.05, 0.5, hell); totalEmissiveRadiance *= mix(vec3(1.0), totalEmissiveRadiance / max(hell, 1e-4), ${d.satt.toFixed(2)});` : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uFarbe * (0.08 + 0.75 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), an * uKampf * 0.9); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * uKampf) * mix(1.0, puls, an); }`);
+        { float ab = distance(vArW.xz, uMitte), w = 0.5 + 0.5 * sin(ab * 0.55 - uZeit * mix(1.1, 3.4, uKampf)); w *= w; w *= w;
+          float front = min(ab / ${d.R.toFixed(1)}, 1.25) * 0.55, kl = smoothstep(front, front + 0.28, uKampf), verlosch = 4.0 * kl * (1.0 - kl);   // Farbwechsel läuft als Ring von der Mitte nach außen; dazwischen verlöschen die Runen, statt sich zu Beige zu mischen
+          float puls = 0.52 + 0.16 * sin(uZeit * 1.3 + ab * 0.2) + w * mix(0.45, 0.9, uKampf);
+          float hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), an = smoothstep(${d.schwelle || '0.35, 0.8'}, dot(totalEmissiveRadiance / max(hell, 1e-4), uWahl)) * smoothstep(0.012, 0.07, hell);${d.satt ? ` diffuseColor.rgb *= 1.0 - 0.85 * smoothstep(0.05, 0.5, hell); totalEmissiveRadiance *= mix(vec3(1.0), totalEmissiveRadiance / max(hell, 1e-4), ${d.satt.toFixed(2)});` : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uFarbe * (0.08 + 0.75 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), an * kl * 0.9); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * kl) * mix(1.0, puls * (1.0 - 0.88 * verlosch), an);${d.facette ? `
+          vec3 fv = normalize(vViewPosition), fw = inverseTransformDirection(normal, viewMatrix); float fr = 1.0 - abs(dot(normal, fv)), fl = 0.5 + 0.5 * dot(fw, vec3(0.36, 0.80, 0.48)), gl = pow(max(dot(normal, normalize(fv + vec3(0.25, 0.75, 0.35))), 0.0), 60.0);
+          float fm = smoothstep(0.05, 0.35, hell); totalEmissiveRadiance *= mix(1.0, 0.32 + 0.66 * fl * fl + 0.55 * fr * fr, fm); totalEmissiveRadiance += (0.25 + totalEmissiveRadiance) * gl * 0.9 * fm;` : ''} }`);
     if (d.licht) s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uBoden, uWelt; uniform vec3 uTon;${d.licht}\nvoid main() {`).replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= 0.12; reflectedLight.directDiffuse *= uWelt; reflectedLight.indirectDiffuse += diffuseColor.rgb * uTon * arenalicht(vArW - vec3(uMitte.x, uBoden, uMitte.y), inverseTransformDirection(normal, viewMatrix), uKampf, uZeit);`);
   };
