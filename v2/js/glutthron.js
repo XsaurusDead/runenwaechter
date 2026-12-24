@@ -9,7 +9,7 @@ import { nimmLuft } from './luft.js';
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { lib, FOLIAGE, FROST, StaticBatch, disposeGroup } from './assets.js';
-import { kitHD, ladeHD, tauscheHD, fuerEbene, bild, lage } from './hd.js';
+import { kitHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild, lage } from './hd.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -21,11 +21,12 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
 const U = { t: RFT, heat: { value: 1 }, licht: { value: null }, richt: { value: null }, feld: { value: null }, fels: { value: null } };
 // Umschaltgrenzen in Metern: Kleinteile und Ränder, große Bauten, Hallenwand
-const GRENZEN = () => GT.leicht ? { fest: [5, 15], gross: [11, 27], wand: [9, 34] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
+const GRENZEN = () => GT.leicht ? { fest: [5, 15, 30], gross: [11, 27, 46], wand: [9, 34, 60] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
 
 export async function ladeGlutthron(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'glutthron', 'GT', leicht) || GT.feld) return;
-  await Promise.all([['boden', 'Boden'], ['fels', 'Fels'], ['feld', 'Lavafeld'], leicht ? null : ['relief', 'Boden_Relief'], leicht ? ['relief', 'Boden_Relief'] : null].filter(Boolean).map(([k, n]) => bild(`assets/glutthron/GT_${n}.jpg`).then(t => { if (t && (k === 'boden' || k === 'fels')) t.colorSpace = THREE.SRGBColorSpace; GT[k] = t; })));
+  await zusatzHD(loadKit, 'glutthron' + (leicht ? '_mobil_plus' : '_plus'), 'GT').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
+  await Promise.all([['boden', 'Boden'], ['fels', 'Fels'], ['feld', 'Lavafeld'], ['relief', leicht ? 'Boden_Relief' : 'Boden_Relief_fein']].map(([k, n]) => bild(`assets/glutthron/GT_${n}.jpg`).then(t => { if (t && (k === 'boden' || k === 'fels')) t.colorSpace = THREE.SRGBColorSpace; GT[k] = t; })));
   U.feld.value = GT.feld; U.fels.value = GT.fels;
 }
 // Stoffe, die ein Baustein nur in der Ferne (oder nah nur als bewegtes Teil) hat: hd.js ordnet die Fernfassungen je Stoff zu und ließe sie sonst weg.
@@ -304,7 +305,10 @@ export function baueGlutthron(L, scene, Q = 1) {
   }
   // Risse vom Rand und von den Becken zur Mitte: ein Netz, Glut wandert als Welle hindurch
   if (!KRONE) {
-    const pos = [], uv = [], band = (pts, w) => { let l = 0; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, q = Math.hypot(dx, dz) || 1, nx = -dz / q, nz = dx / q, spitz = (k) => w * Math.min(1, (k + 0.25) / 2.5) * (1 - k / pts.length * 0.85), wa = spitz(i), wb = spitz(i + 1), P = [[ax + nx * wa, az + nz * wa, 1, l], [ax - nx * wa, az - nz * wa, -1, l], [bx + nx * wb, bz + nz * wb, 1, l + q], [bx - nx * wb, bz - nz * wb, -1, l + q]]; for (const k of [0, 2, 1, 1, 2, 3]) { pos.push(P[k][0], 0, P[k][1]); uv.push(P[k][2], P[k][3]); } l += q; } };
+    const pos = [], uv = [], band = (roh, w) => {   // Ecken weich gerundet, benachbarte Stücke teilen sich ihre Kanten: keine Knicke, Lücken oder überstehenden Enden
+      let pts = roh; for (let k = 0; k < (fein ? 2 : 1); k++) { const q = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; if (i) q.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25]); if (i < pts.length - 2) q.push([ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]); } q.push(pts[pts.length - 1]); pts = q; }
+      const n = pts.length, je = (n - 1) / (roh.length - 1), K = []; let l = 0; for (let i = 0; i < n; i++) { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(n - 1, i + 1)], dx = bx - ax, dz = bz - az, q = Math.hypot(dx, dz) || 1, k = i / je, b = w * Math.min(1, (k + 0.25) / 2.5) * Math.max(0.02, 1 - k / (roh.length - 1) * 0.98); if (i) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); const [x, z] = pts[i]; K.push([x - dz / q * b, z + dx / q * b, 1, l], [x + dz / q * b, z - dx / q * b, -1, l]); }
+      for (let i = 0; i < n - 1; i++) for (const k of [0, 2, 1, 1, 2, 3]) { const p = K[i * 2 + k]; pos.push(p[0], 0, p[1]); uv.push(p[2], p[3]); } };
     const riss = (x, z, dir, len, w = 0.27) => { const pts = [[x, z]]; let a = dir; for (let s = 0; s < len; s += 0.55) { a += (r() - 0.5) * 1.25; x += Math.sin(a) * 0.55; z += Math.cos(a) * 0.55; if (Math.hypot(x, z) > PLAT_R - 0.6) break; pts.push([x, z]); if (r() < 0.10 && len > 4) riss(x, z, a + (r() < 0.5 ? 0.9 : -0.9), len * 0.4, w * 0.7); } if (pts.length > 2) band(pts, w); };
     for (const p of L.pools) for (let k = 0; k < 3; k++) { const a = Math.atan2(-p.x, -p.z) + (r() - 0.5) * 3.0; riss(p.x + Math.sin(a) * p.r, p.z + Math.cos(a) * p.r, a, 6 + r() * 7); } for (let i = 0; i < 11; i++) { const a = r() * 6.283; riss(Math.sin(a) * (PLAT_R - 0.9), Math.cos(a) * (PLAT_R - 0.9), a + Math.PI + (r() - 0.5), 5 + r() * 8); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, side: THREE.DoubleSide, uniforms: { t: U.t, heat: U.heat, uFeld: U.feld }, vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',

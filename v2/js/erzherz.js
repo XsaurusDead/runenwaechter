@@ -7,13 +7,13 @@
 //   Sichtfeld   Welche Rasterzellen sind vom Standort aus zu sehen? Was hinter dem Fels liegt, wird nicht gezeichnet.
 import * as THREE from 'three';
 import { lib, StaticBatch } from './assets.js';
-import { kitHD, hatHD, ladeHD, tauscheHD, fuerEbene, bild } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild } from './hd.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const EH = { fels: null, felsR: null, boden: null, bodenR: null, get an() { return kitHD('EH').an; }, get leicht() { return kitHD('EH').leicht; } };
 export const hatEH = (name) => hatHD('EH', name);
 // Umschaltgrenzen in Metern: enge Strecken, viele Kleinteile, daher deutlich kürzer als auf der Wiese
-export const GRENZEN_EH = () => EH.leicht ? [9, 19] : [24, 48];
+export const GRENZEN_EH = () => EH.leicht ? [9, 19] : [16, 36];
 // Diese Bausteine der alten Bausätze braucht die Mine: sind alle im neuen Kit, werden die alten gar nicht erst geladen
 const NAMEN = ['Fels_1', 'Fels_2', 'Fels_3', 'Geroell', 'Kohlehaufen', 'Erzader', 'Stalagmit', 'Stalaktit', 'Kristall', 'Felssaeule', 'Felswand', 'Leuchtpilz', 'Knochen', 'Skull', 'Portalbogen', 'Geode', 'Strecke', 'Gleis', 'Gleis_Bruch', 'Drehplatte', 'Druckplatte', 'Prellbock',
   'Lore', 'Lore_Ladung', 'Schubkarre', 'Dampfwinde', 'Bohrer', 'Dampfrohr', 'Foerderkorb', 'Grubenlampe', 'Grubenlampe_Gruen', 'Feuerkorb', 'Kette', 'Seilrolle', 'Leiter', 'Holzstapel', 'Balkenschutt', 'Barrel', 'BucketWooden_1', 'CrateWooden', 'Kerzen', 'Helm', 'Vesper', 'Vermessung', 'Proben', 'Marken', 'Werkzeug', 'Warnschild', 'Wegweiser'];
@@ -21,6 +21,7 @@ const punkt = (g) => { const o = new THREE.BufferGeometry(); for (const [k, a] o
 const GLEICHTAKT = /^EH_(Dampfrohr|Uhr|Grubentelefon|Foerderkorb|Lore|Schubkarre|Portalbogen|Geode)/;
 export async function ladeErzherz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'erzherz', 'EH', leicht)) return false;
+  await zusatzHD(loadKit, 'erzherz' + (leicht ? '_mobil_plus' : '_plus'), 'EH').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
   if (!EH.fels) {
     const fein = leicht ? '_mobil' : '', farbe = (u) => bild('assets/erzherz/' + u).then(t => { if (t) { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; } return t; });
     [EH.fels, EH.boden, EH.felsR, EH.bodenR] = await Promise.all([farbe(`EH_Fels${fein}.jpg`), farbe(`EH_Boden${fein}.jpg`), bild(`assets/erzherz/EH_Fels_Relief${fein}.jpg`), bild(`assets/erzherz/EH_Boden_Relief${fein}.jpg`)]);

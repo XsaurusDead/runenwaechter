@@ -25,6 +25,25 @@ export function ladeWasser(leicht = false) {
   })();
 }
 export const hatWasser = () => !!TEX, hatEis = () => !!TEX?.eis;
+// Kleine Becken und Brunnen, deren Wasser ein Teil des Modells ist: Der Stoff bekommt dieselben Wellenbilder wie die Teiche – Lichtnetz am Grund, Spiegelung des
+// Himmels je nach Blickwinkel und Glitzern. zeit: { value } in Sekunden. Ohne geladene Bilder bleibt der Stoff, wie er ist.
+export function beckenstoff(m, zeit, { oben = [0.95, 0.80, 0.52], glanz = 1 } = {}) {
+  if (m.userData.becken) return; m.userData.becken = true; const vor = m.onBeforeCompile, u = { oben: { value: new THREE.Color(...oben) }, glanz: { value: glanz } };
+  m.onBeforeCompile = (sh, r) => {
+    vor.call(m, sh, r); if (!TEX) return; Object.assign(sh.uniforms, { bWellen: { value: TEX.wellen }, bZeit: zeit, bOben: u.oben, bGlanz: u.glanz });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBeck;').replace('#include <project_vertex>', '#include <project_vertex>\n  vBeck = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+precision highp sampler2DArray; uniform sampler2DArray bWellen; uniform float bZeit, bGlanz; uniform vec3 bOben; varying vec3 vBeck;
+vec3 bWelle(vec2 p, float ab){ float f = fract(bZeit / ${DAUER.toFixed(1)} + ab) * ${BILDER.toFixed(1)}, i = floor(f); return mix(texture(bWellen, vec3(p, i)).xyz, texture(bWellen, vec3(p, mod(i + 1.0, ${BILDER.toFixed(1)}))).xyz, f - i); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { vec3 bA = bWelle(vBeck.xz * 0.62, 0.0), bB = bWelle(vec2(vBeck.x * 0.6 - vBeck.z * 0.8, vBeck.x * 0.8 + vBeck.z * 0.6) * 0.27 + 0.3, 0.4); vec2 bS = (bA.xy - 0.5) * 0.55 + (bB.xy - 0.5) * 0.45;
+    vec3 bV = normalize(cameraPosition - vBeck), bN = normalize(vec3(-bS.x, 1.0, -bS.y)), bR = reflect(-bV, bN); float bF = 0.03 + 0.72 * pow(1.0 - max(dot(bN, bV), 0.0), 3.6);
+    float bNetz = bWelle(vBeck.xz * 0.45 + bS * 0.22 - bV.xz * 0.10, 0.2).z, bK = smoothstep(0.35, 0.95, bNetz);
+    diffuseColor.rgb *= 0.62 + 0.42 * bNetz + 1.10 * bK; diffuseColor.rgb = mix(diffuseColor.rgb, bOben * 0.55, bF); totalEmissiveRadiance *= 0.55 + 1.5 * bK;
+    totalEmissiveRadiance += bGlanz * bOben * (bF * 0.16 + pow(max(dot(bR, normalize(vec3(0.35, 0.80, 0.28))), 0.0), 90.0) * 0.9 + pow(max(dot(bR, normalize(vec3(-0.55, 0.62, -0.40))), 0.0), 140.0) * 0.7); }`);
+  };
+  m.customProgramCacheKey = () => 'becken' + (TEX ? 1 : 0); m.needsUpdate = true;
+}
 // Himmelslicht und Sonne einer fertigen Welt
 export const lichtAus = (g) => ({ hemi: g.children.find(o => o.isHemisphereLight), sonne: g.children.find(o => o.isDirectionalLight) });
 

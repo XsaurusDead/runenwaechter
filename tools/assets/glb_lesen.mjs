@@ -29,3 +29,14 @@ export const vereinfache = ({ I, Q, W, F, n }, ziel, fehler, gn, gu, gf = 0) => 
   const mit = gf > 0 && F, c = mit ? 8 : 5, G = mit ? new Float32Array(n * 8) : W; if (mit) for (let v = 0; v < n; v++) { for (let e = 0; e < 5; e++) G[v * 8 + e] = W[v * 5 + e]; for (let e = 0; e < 3; e++) G[v * 8 + 5 + e] = F[v * 3 + e]; }
   return S.simplifyWithAttributes(I, Q, 3, G, c, mit ? [gn, gn, gn, gu, gu, gf, gf, gf] : [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, ['ErrorAbsolute', 'Prune'])[0];
 };
+// Laub und Bretterwerk bestehen aus vielen einzelnen Formen, die der Vereinfacher nicht verbindet: Ecken in Würfeln der Kante w zusammenfassen, bis das Ziel erreicht ist
+export function klumpen(T, I, ziel, grenze, bunt = false) {   // bunt: jeden Würfel vertritt die Ecke, deren Farbe dem Mittel am nächsten kommt (sonst die erste)
+  let best = I; for (let w = grenze * 0.4; w <= grenze * 2.01; w *= 1.12) {
+    const M = new Map(), W = new Uint32Array(T.n); for (const v of I) { const k = Math.round(T.P[v * 3] / w) + ',' + Math.round(T.P[v * 3 + 1] / w) + ',' + Math.round(T.P[v * 3 + 2] / w); if (!M.has(k)) M.set(k, v); W[v] = M.get(k); }
+    if (bunt && T.F) { const S = new Map(), D = new Map(); for (const v of I) { const s = S.get(W[v]) || [0, 0, 0, 0]; for (let e = 0; e < 3; e++) s[e] += T.F[v * 3 + e]; s[3]++; S.set(W[v], s); }
+      for (const v of I) { const s = S.get(W[v]), d = Math.abs(T.F[v * 3] - s[0] / s[3]) + Math.abs(T.F[v * 3 + 1] - s[1] / s[3]) + Math.abs(T.F[v * 3 + 2] - s[2] / s[3]), b = D.get(W[v]); if (!b || d < b[1]) D.set(W[v], [v, d]); } const alt = Uint32Array.from(W); for (const v of I) W[v] = D.get(alt[v])[0]; }
+    const N = [], da = new Set(); for (let t = 0; t < I.length; t += 3) { const a = W[I[t]], b = W[I[t + 1]], c = W[I[t + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (da.has(k)) continue; da.add(k); N.push(a, b, c); }
+    if (N.length && N.length < best.length) best = N; if (N.length <= ziel * 3) break;
+  }
+  return best;
+}

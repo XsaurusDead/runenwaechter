@@ -7,7 +7,7 @@ import { lader } from './lader.js';
 import { moveMaterial } from './rfmove.js';
 import { feuerImModell } from './feuer.js';
 import { registerRune } from './rune-player.js';
-import { kitHD, hatHD, ladeHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
 
 // boden, relief: Feinstruktur des Schnees · eis: Stärke der Lichtkante (die Stimmung setzt sie)
 export const RK = { boden: null, relief: null, eis: { value: 1 }, get an() { return kitHD('RK').an; }, get leicht() { return kitHD('RK').leicht; } };
@@ -17,7 +17,7 @@ const NZ = ['Eissperre', 'Geroell', 'Gipfel', 'Gleis', 'Grubenlampe', 'Hof', 'Ho
 // Kit vollständig? Dann lädt die Ebene die alten Bausätze gar nicht erst
 export const reifkroneDa = () => kitHD('RK').geladen && ['Mauer', 'Turm', 'Hof', 'See', 'Siegel', 'Tunnel'].every(n => lib['RK_' + n]);
 // Umschaltgrenzen in Metern: feste Dinge, Kleinkram und Pflanzen, Bäume
-export const GRENZEN2 = () => RK.leicht ? { fest: [9, 24], klein: [6, 14], baum: 10, wald: 34 } : { fest: [20, 50], klein: [12, 28], baum: 22, wald: 58 };
+export const GRENZEN2 = () => RK.leicht ? { fest: [9, 24, 40], klein: [6, 14, 26], baum: 10, wald: 34 } : { fest: [15, 40, 72], klein: [11, 26, 48], baum: 21, wald: 56 };
 
 // Eis: helle Lichtkante gegen den Himmel und ein zweiter, mit dem Blick verschobener Blick in die Textur – Risse und Blasen liegen dadurch tiefer
 function eisstoff(m) {
@@ -35,6 +35,7 @@ function eisstoff(m) {
 }
 export async function ladeReifkrone(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'reifkrone', 'RK', leicht) || RK.boden) return;
+  await zusatzHD(loadKit, 'reifkrone' + (leicht ? '_mobil_plus' : '_plus'), 'RK').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
   await Promise.all([bild('assets/reifkrone/RK_Boden.jpg').then(t => { RK.boden = t; }), leicht ? null : bild('assets/reifkrone/RK_Boden_Relief.jpg').then(t => { RK.relief = t; })]);
 }
 // Modelle mit eigenen Clips (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“): einzelne Dateien ohne Bilder, sie nehmen die Stoffe des Kits

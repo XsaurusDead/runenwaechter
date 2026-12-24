@@ -43,8 +43,8 @@ function laibung() {
 }
 export async function ladeMorgenhain(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'morgenhain', 'MH', leicht) || MH.boden) return;
-  // Quest: Bausteine, denen die leichte Fassung Gesicht oder Bemalung genommen hatte (Schädel, Töpfe, Trittplatte, Marktstände, Falter)
-  if (leicht) await zusatzHD(loadKit, 'morgenhain_mobil_plus', 'MH').catch(e => console.warn('Zusatz fehlt:', e));
+  // Bausteine, die näher am vollen Modell gebaut sind (runde Formen, Gesichter, Bemalung), ersetzen gleichnamige aus dem Hauptkit
+  await zusatzHD(loadKit, 'morgenhain' + (leicht ? '_mobil_plus' : '_plus'), 'MH').catch(e => console.warn('Zusatz fehlt:', e));
   hakenlaternen(); laibung();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }

@@ -478,6 +478,15 @@ Neu gebaute Bausätze `morgenhain`, `erzherz`, `duenenglanz` und `glutthron` (PC
 
 Zauberstäbe, Anhänger und Beute sind seit Paket 21 rundum geschlossen, dünne Teile (Federn, Blätter, Flügel) beidseitig. Relief aus GLB-Dateien: Eigene Materialien übernehmen `normalScale` vom geladenen Material (`m.normalScale.copy(s.normalScale)`), sonst liegt das Relief kopfüber im Licht.
 
+## Feinschliff der Bausteine (Paket 25, vom Projektinhaber bereitgestellt)
+
+Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen sind neu aus den vollen Modellen verkleinert.
+
+- `v2/assets/<ebene>_plus.glb` (PC) und `<ebene>_mobil_plus.glb` (Quest) ersetzen beim Laden gleichnamige Bausteine des Hauptkits (`zusatzHD` in `hd.js`). Bilder und Stoffe kommen vom Hauptkit. Kit und `_fern.bin` gehören immer zusammen.
+- **Baustein ändern:** Hauptkit und Zusatzkit prüfen. Steht der Name in einem `_plus`, gilt diese Fassung.
+- Pflanzen mit einzeln bewegten Zweigen bleiben im Hauptkit: Jeder Zweig wäre ein eigener Zeichenaufruf.
+- Werkzeuge: `tools/assets/voll_kit.mjs` (volle Modelle sammeln), `kit_schonend.mjs` (verkleinern, mit Gewichten für Lichtrichtung und Eckfarben), `kit_dazu.mjs` (Kits vereinen), `stufen.mjs`, `zwischenstufe.mjs` und `weitstufe.mjs` (Fernstufen).
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).

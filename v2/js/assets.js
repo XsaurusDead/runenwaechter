@@ -491,7 +491,7 @@ export class StaticBatch {
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
     const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
     const M = matrix.clone(); if (!stufen) { z.get(chunk).push({ geo, matrix: M, fern }); return; }
-    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 12 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 12 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 12 });
+    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, fern, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 12 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 12 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 12 });
   }
   build(parent) {
     const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, mehr: this.opts.mehr, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
