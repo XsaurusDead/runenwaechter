@@ -109,10 +109,13 @@ function dropWorlds() { holoMap?.forget(); herzblatt?.vergiss?.(); for (const a 
 // Jeder Run würfelt eine neue Karte. Zum Testen lässt sich der Seed festlegen: ?seed=123 (oder zur Laufzeit __g.seed = 123)
 const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, skip: +new URLSearchParams(location.search).get('skip') || 0, n: 0 };   // skip=N: nur jedes N-te Bild zeichnen (automatische Tests ohne Grafikkarte)
 const newSeed = () => TEST.seed || 1 + Math.floor(Math.random() * 2147483000);
+// Ab vier Punktlichtern sind es immer acht: Die Stoffe hängen an der Zahl der Lichter. So übersetzt ein Wechsel der Stimmung oder Ebene nicht jedes Mal
+// rund hundert gemeinsame Stoffe neu (Gegner, Zauber, Hände). Die leeren Lichter überspringt der Shader (threefix.js)
+function lichterFuellen(g) { let n = 0; g.traverse(o => { if (o.isPointLight) n++; }); for (; n > 3 && n < 8; n++) { const l = new THREE.PointLight(0, 0, 0.01); l.name = 'leer'; g.add(l); } }
 function buildLevel(id, seed) {
   const cur = WORLDS[id]; if (cur && (seed == null || cur.seed === seed)) return cur;
   dropWorlds(); setzeHD(id);
-  GESETZT.an = true; GESETZT.liste = []; let w; try { w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); } finally { GESETZT.an = false; } werteWeg(); w.seed = seed; w.layout.gesetzt = GESETZT.liste; GESETZT.liste = []; w.world.group.visible = false; WORLDS[id] = w; return w;
+  GESETZT.an = true; GESETZT.liste = []; let w; try { w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); } finally { GESETZT.an = false; } werteWeg(); w.seed = seed; w.layout.gesetzt = GESETZT.liste; GESETZT.liste = []; w.world.group.visible = false; lichterFuellen(w.world.group); WORLDS[id] = w; return w;
 }
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
 // Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst
