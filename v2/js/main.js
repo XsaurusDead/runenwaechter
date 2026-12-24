@@ -55,6 +55,7 @@ import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo, stimme } from
 import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
 import { ladeBosswerk } from './bosswerk.js';
+import { FASSUNG } from './umriss.js';
 import { ladeZauberwerk } from './zauberwerk.js';
 import { warmRuneFX } from './rune-bridge.js';
 import { runeGroups } from './rune-player.js';
@@ -117,7 +118,7 @@ function buildLevel(id, seed) {
 // Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst
 let rest = null; const KIT = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= Promise.all([ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= (FASSUNG.pc = !lightKits(), 0) || Promise.all([ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;

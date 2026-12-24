@@ -1030,6 +1030,10 @@ und Kopf folgen (Kreise und Strecken mit Radius, bis zu sieben je Modell). Die K
 - **Tafel `UMRISS`**: Name → Höhe und Formen im Maßstab 1, gemessen aus den Modellen (Dreiecke in Kniehöhe bis 1,8 m, Einsinktiefe
   mitgerechnet, danach mit möglichst wenigen Formen eingepasst). Modelle, die nicht in der Tafel stehen, behalten Kreis oder Strecke –
   neue Pakete funktionieren also auch ohne Eintrag. `passeAn` läuft am Ende von `makeLayout1/2/4` und nach `planeLeben`.
+- **Quest und PC:** `UMRISS` ist an den Quest-Modellen gemessen. Neun Felsen und Eisgebilde sind im PC-Bausatz anders gewachsen (bis
+  1 m); für sie steht die PC-Form in `UMRISS_PC`. `loadLevel` setzt `FASSUNG.pc`, und `pcFormen(L)` tauscht sie erst nach dem Verteilen
+  ein. So sind die Karten auf allen Geräten gleich, nur die Hindernisse passen zum jeweils sichtbaren Modell. Nach neuen Bausätzen
+  beide Fassungen nachmessen. Achtung: `RK_Aqua` ist fester, leuchtender Kristall und kein Wasser.
 - **`c.of`** nennt den Baustein eines Hindernisses; fehlt es, zählt dieselbe Mitte. **`c.genau`** = angepasste Form.
 - **`c.fern`** = gilt nur noch für Blicke und Schüsse (alte, einfache Form), nicht mehr für Schritte. War die alte Form viel zu groß
   (sichtbare Fläche unter 60 %), fällt sie ganz weg.

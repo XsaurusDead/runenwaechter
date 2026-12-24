@@ -3,7 +3,7 @@
 // Hindernissen, Wegen, Lagern, Fallen, Truhen), trägt es in die Listen der Karte ein (L.statics, L.small, L.leben) und legt Kollision an.
 // Eigener Würfel aus dem Karten-Seed: gleicher Seed = gleiche Plätze auf jedem Gerät, die übrige Karte bleibt, wie sie ist.
 // da(name) sagt, ob es den Baustein gibt; fehlt das Zusatzkit, bleibt die Karte leer wie bisher.
-import { passeAn } from './umriss.js';
+import { passeAn, pcFormen, FASSUNG } from './umriss.js';
 import { makeRng } from './rng.js';
 
 const TAU = Math.PI * 2, hyp = Math.hypot;
@@ -120,7 +120,7 @@ export function planeLeben(level, L, da = () => true) {
     }
   }
   for (const [n, liste] of Object.entries(LEUCHTET[level] || {})) for (const o of orte[n] || []) for (const [x, y, z, k, glanz = 0, c = 'lamp'] of liste) { const [a, b] = dreh(o, x * o.s, z * o.s); L.lights?.push({ x: a, y: y * o.s, z: b, c, k, nurSchein: !glanz, glanz }); }
-  TIERE[level]?.(L, r, orte, tiere, F, such); passeAn(L); return orte;
+  TIERE[level]?.(L, r, orte, tiere, F, such); passeAn(L); if (FASSUNG.pc) pcFormen(L); return orte;
 }
 // Lampen, Fenster und Kerzen der Bausteine: [x, y, z im Modell, Stärke, Lichtkugel (0 = nur Schein auf der Umgebung), Farbe]
 const LEUCHTET = {
