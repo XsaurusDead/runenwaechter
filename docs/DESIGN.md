@@ -158,6 +158,7 @@ mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum 
   **Weltenglobus** wählt man Ebene und Schwierigkeit; im Norden steht das Abenteuertor. Kamin, Lesetische, Rollleitern, fliegende Bücher.
 - **Turm (oben, Süden):** Flur mit vier aneinandergrenzenden **Schlafzimmern**. Jeder Spieler wacht in seinem eigenen auf; das Türschild
   trägt seinen Namen. Spiegel mit echtem Spiegelbild, daneben die Tafel für Magier und Skin, dazu Bett, Schrank, Tagebuch und Tagestruhe.
+  In jedem Zimmer hängt neben der Tür ein eigenes lebendiges Bild: Phönixnest, Sternenwal, Pilzdorf und Mondkatze.
 - **Zauberladen** (Mirko): Zauber freischalten, verbessern, Startzauber wählen. **Stabmacherei** (Olwin): Stäbe, Anhänger, Leuchtspuren.
   **Kostümschneiderei** (Fadelia): Skins kaufen und anlegen, eine Figur führt sie vor. Die Tafeln klappen auf, sobald man die Händler anspricht.
 - **Ruhmeshalle:** je Erfolg eine Trophäe (Schatten, Bronze, Silber, Gold, Kristall), in der Mitte der Ehrenpokal.

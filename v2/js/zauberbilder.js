@@ -1,4 +1,4 @@
-// Zauberbilder: jedes Gemälde im Magierschloss ist ein Fenster in eine kleine, lebendige Welt (Kits zauberbilder.glb und zauberbilder_mobil.glb).
+// Zauberbilder: jedes Gemälde im Magierschloss ist ein Fenster in eine kleine, lebendige Welt (Kits zauberbilder.glb und schlossbilder.glb, je auch als _mobil; die zweiten baut tools/bilder).
 // Ein Bild = ein Netz = ein Zeichenaufruf, Rahmen eingeschlossen. Die Welt liegt mit echter Tiefe hinter der Wand:
 //  - Ausschnitt: Der Shader verwirft alles, dessen Sehstrahl nicht durch die Rahmenöffnung geht (vier Ebenen durch Auge und Rahmenkante, linear in der Lage).
 //  - Tiefe: Die ganze Welt wird in die zwei Zentimeter zwischen Bildebene und Wand gedrückt. Bildlage und Stereo bleiben dabei echt, nur der Tiefenwert ändert sich.
@@ -16,7 +16,7 @@ export const zauberName = (kind, seed) => { if (ZB.szenen[kind]) return kind; co
 export async function ladeZauberbilder(leicht, einzeln = null) {
   if (ZB.an) return;
   try {
-    for (const u of einzeln ? einzeln.map(n => 'probe/' + n + '.glb') : ['assets/zauberbilder' + (leicht ? '_mobil' : '') + '.glb']) (await lader.loadAsync(u)).scene.traverse(o => { if (o.isMesh && o.userData.teile) ZB.szenen[o.name.replace('ZB_', '')] = { geo: o.geometry, ...o.userData }; });
+    for (const u of einzeln ? einzeln.map(n => 'probe/' + n + '.glb') : ['zauberbilder', 'schlossbilder'].map(n => 'assets/' + n + (leicht ? '_mobil' : '') + '.glb')) (await lader.loadAsync(u)).scene.traverse(o => { if (o.isMesh && o.userData.teile) ZB.szenen[o.name.replace('ZB_', '')] = { geo: o.geometry, ...o.userData }; });
     ZB.pinsel = pinselstrich(); ZB.an = true; ZB.weit = leicht ? 6.5 : 13;   // ab hier genügt die schlichte Fassung
   } catch (e) { console.warn('Zauberbilder fehlen, die alten Gemälde bleiben hängen', e); }
 }

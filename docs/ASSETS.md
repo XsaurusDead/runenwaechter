@@ -409,6 +409,7 @@ Zehn bewegte Gemälde mit echter Tiefe, vom Projektinhaber bereitgestellt.
 
 - `v2/assets/zauberbilder.glb` und `zauberbilder_mobil.glb` (Quest). Jedes Bild ist ein Netz und ein Zeichenaufruf samt Rahmen und enthält eine Dreiecksliste für nah und eine für fern (ab 13 m, Quest ab 6,5 m).
 - `v2/js/zauberbilder.js` lädt und bewegt sie. Gezeichnet werden nur Bilder in Räumen, die man gerade sieht (`schloss.js`).
+- `v2/assets/schlossbilder.glb` und `schlossbilder_mobil.glb` (Quest): die vier Bilder der Schlafzimmer (Phönixnest, Sternenwal, Pilzdorf, Mondkatze), selbst gebaut im selben Format mit `tools/bilder` (`rahmen.mjs`, `bauen.py`, danach `tools/assets/glb_pack.mjs --ordnung`). Der Goldrahmen stammt aus `zauberbilder.glb`, die Namensschilder aus den Umrissen der Schrift Liberation Serif Bold (SIL OFL).
 - Fehlt die Datei, hängen die früheren Gemälde an der Wand.
 
 ## Sternenwerk (alle Tafeln und Anzeigen)

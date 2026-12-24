@@ -194,6 +194,7 @@ export function buildHub(L, scene) {
   B.flur.schildform = { feld: [600, 172], hell: 1.0 };
   // Türschilder der Schlafzimmer tragen den Namen dessen, der darin wohnt
   for (const t of TUEREN) if (t.platz !== undefined) B.flur.schilder.push({ m: lage(t.x, t.y + 3.03, t.z, t.ry).multiply(lage(0, 0, 0.085)), w: 0.87, h: 0.25, text: RAUM[t.nach].name, icon: 'bett', farbe: RAUM[t.nach].farbe, platz: t.platz });
+  for (const t of TUEREN) if (t.platz !== undefined) { const b = B[t.nach]; b.schildform = B.flur.schildform; b.schilder.push({ m: b.M(0, 3.03, 0, PI).multiply(lage(0, 0, 0.085)), w: 0.87, h: 0.25, text: 'Zum Flur', icon: 'flur', farbe: RAUM[t.nach].farbe }); }   // innen über derselben Tür
   H.schilder.push({ m: lage(0, 4.29, -A, 0).multiply(lage(0, 0, 0.265)), w: 1.7, h: 0.36, text: 'Abenteuertor', icon: 'globus', farbe: '#ffd070' });
 
   const M = { group, B, r, lage, V, L, H, tor };
@@ -229,6 +230,7 @@ let STERNSTOFF = null; function sternstoff() {
 const BILDER = [   // Raum, Wand, Stelle, Höhe der Mitte, Motiv, Breite, Höhe
   ['laden', 'tuer', -2.5, 2.42, 'Alchemist', 0.86, 1.15], ['laden', 'tuer', 2.5, 2.42, 'Zauberin', 0.86, 1.13], ['stab', 'tuer', -2.5, 2.42, 'Muehle', 1.45, 1.06], ['salon', 'hinten', 0, 3.12, 'Drachenhort', 1.15, 0.83],
   ['flur', 'links', -6.5, 2.35, 'Magier', 0.72, 0.93], ['ruhm', 'tuer', -2.5, 2.42, 'Vulkan', 1.45, 1.06], ['sternwarte', 'tuer', -2.5, 2.42, 'Sternkarte', 0.95, 1.27], ['garten', 'tuer', -2.5, 2.42, 'See', 1.45, 1.06], ['salon', 'tuer', -2.5, 2.42, 'Mine', 1.4, 1.02],
+  ...['Phoenixnest', 'Sternenwal', 'Pilzdorf', 'Mondkatze'].map((motiv, i) => ['zimmer' + i, 'tuer', 1.95 * RAUM['zimmer' + i].u, 1.98, motiv, 0.85, 1.10]),   // jedes Schlafzimmer hat sein eigenes Bild
 ];
 function vollende(M, L, group, B, r, T0, KRANZ) {
   const { H, tor } = M;
