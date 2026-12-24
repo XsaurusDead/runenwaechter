@@ -1035,7 +1035,7 @@ function renderSlots() {
   }
 }
 function chooseSlot(n) {
-  if (n !== activeSlot()) { useSlot(n); applyEquip(); stations.refresh(); }
+  if (n !== activeSlot()) { useSlot(n); CHAIN = []; applyEquip(); stations.neuesProfil(); }
   if (slotInfo(n).empty) saveProfile();   // neuer Spielstand: gleich anlegen, damit er in der Liste nicht mehr „leer“ ist
   refreshMenu(); showPage('pgMain');
 }
@@ -1078,7 +1078,7 @@ $('keep').addEventListener('click', () => $('forget').close());
 $('erase').addEventListener('click', () => {
   if (!$('forget').open) return;
   $('forget').close();
-  if (delSlot === activeSlot()) { resetProfile(); applyEquip(); stations.refresh(); } else deleteSlot(delSlot);
+  if (delSlot === activeSlot()) { resetProfile(); CHAIN = []; applyEquip(); stations.neuesProfil(); } else deleteSlot(delSlot);
   refreshMenu(); if (!$('pgSlot').hidden) renderSlots();
 });
 (async () => {

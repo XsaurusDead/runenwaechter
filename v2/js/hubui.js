@@ -14,7 +14,7 @@ import {
 const EL = Object.keys(ELEMENT);
 const elColors = EL.map(e => hex(ELEMENT[e].color));
 const runeName = (id) => RUNES[id]?.name || id;
-const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const fmtTime = (s) => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const pct = (v) => Math.round(v * 100) + ' %';
 const dez = (v, n = 1) => v.toLocaleString('de-DE', { maximumFractionDigits: n }), pct1 = (v) => dez(v * 100) + ' %';
 const UP_MAX = UPGRADES.reduce((n, g) => n + g.max, 0);
@@ -215,6 +215,8 @@ export function makeStations(hub, ctx) {
   return {
     boards, state: S,
     refresh: all,
+    // Anderer Spielstand: Auswahl an allen Tafeln, Globus und Puppe kommen aus dem neuen Profil
+    neuesProfil() { Object.assign(S, { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopSel: null, skinChar: Math.max(0, CHARACTERS.findIndex(c => c.id === profile.char)), skinSel: null, slot: 0, msg: {} }); hub.setLevel(S.level); showDoll(); all(); },
     // Zeiger auf die Tafeln: gibt { point, board } zurück, wenn eine getroffen wird
     point(origin, dir) {
       let best = null, bd = 1e9, bb = null;

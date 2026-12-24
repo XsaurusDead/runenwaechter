@@ -215,6 +215,7 @@ function saubern(p) {
   if (!(p.erstattet > 0)) delete p.erstattet;
   for (const k of ['stats', 'ach', 'best']) for (const [id, v] of Object.entries(p[k])) if (typeof v === 'number' ? !Number.isFinite(v) : v == null) delete p[k][id];
   p.coins = Number.isFinite(p.coins) ? Math.max(0, Math.round(p.coins)) : 0; if (!Array.isArray(p.start)) p.start = [null, null]; p.start = [p.start[0], p.start[1]].map(id => SPELLS[id] ? id : null);
+  if (!CHARACTERS.some(c => c.id === p.char)) p.char = 'aldren'; for (const k of ['costume', 'skins']) for (const [id, v] of Object.entries(p[k])) if (v == null || typeof v === 'object') delete p[k][id];
   p.level = ganz(p.level, 1, LEVELS.length, 1); p.diff = ganz(p.diff, 0, DIFFS.length - 1, 0); return p;
 }
 function load(n = slot) {
