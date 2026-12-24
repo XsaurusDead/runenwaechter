@@ -92,6 +92,13 @@ export function dissolvable(m, geo, saum = null) {   // saum = [Farbe, Stärke]:
 
 // Truhen bekommen die Holztextur des Dorf-Pakets (die Modelle bringen dafür passende Koordinaten mit). In Ebene 1 stehen
 // die Morgenhain-Truhen an ihrer Stelle in lib (eigene Stoffe): dann erst in der nächsten Ebene, die diese Truhen braucht
+// Netze einer Truhe: nah, Zwischenstufe, Ferne. Alle auf denselben Ecken, die gröberen mit den Dreieckslisten aus der _fern.bin. Ohne Liste bleibt das nahe Netz.
+function truhenNetze(g) {
+  if (g.userData.truhe) return g.userData.truhe; const F = g.userData.fern; if (!F || !g.index) return [g, g, g]; if (!g.boundingSphere) g.computeBoundingSphere();
+  const netz = (I) => { if (!I?.length) return null; const n = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) n.setAttribute(k, a); n.setIndex(new THREE.BufferAttribute(I, 1)); n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox; return n; }, m = netz(F[0]) || g;
+  return g.userData.truhe = [g, m, netz(F[1]) || m];
+}
+const TRUHE_AB = [[16, 32], [9, 20]];   // Umschaltabstände in Metern: PC, Quest
 let chestWoodDone = false;
 function chestWood() {
   if (chestWoodDone || !lib.Truhe_Korpus || lib.Truhe_Korpus.hd) return;
@@ -151,7 +158,8 @@ export class View {
       const boss = c.id === this.L.bossChest?.id;
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
-      this.chests[c.id] = { g, lid, gl, opened: false, locked: boss, openT: -1 };
+      const netze = []; for (const w of [body, lid]) w.traverse(o => { if (o.isMesh) { const N = truhenNetze(o.geometry); if (N[2] !== o.geometry) netze.push([o, N]); } });
+      this.chests[c.id] = { g, lid, gl, netze, stufe: 0, opened: false, locked: boss, openT: -1 };
     }
   }
 
@@ -522,7 +530,10 @@ export class View {
     this.updateFog(dt);
     this.time += dt; this.frame = (this.frame || 0) + 1;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
-    for (const c of Object.values(this.chests)) c.g.visible = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z) < 45;
+    for (const c of Object.values(this.chests)) {
+      const d = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z), [a, b] = TRUHE_AB[+!!istLeicht()], q = d > b - (c.stufe > 1) ? 2 : d > a - (c.stufe > 0) ? 1 : 0; c.g.visible = d < 45;
+      if (q !== c.stufe) { c.stufe = q; for (const [o, N] of c.netze) o.geometry = N[q]; }
+    }
     for (const [id, v] of this.enemies) {
       v.t += dt; if ((v.die || v.gone != null) && v.skel) for (const s of v.skel) s.rast = false;
       if (v.die) { if (this.updateDeath(v, dt)) { this.dropEnemy(v); this.enemies.delete(id); } continue; }

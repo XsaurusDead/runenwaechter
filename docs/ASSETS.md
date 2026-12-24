@@ -522,6 +522,12 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 - `GT_Aschefarn` ist mit `SCHUTZ=0.012` verkleinert (`Aschefarn:1900:0.012:0.03:0.1`): Ohne den Schutz verliert der Vereinfacher die drei schwebenden Funken und halbiert die Glutkugeln.
 - `GT_Rippen` (Gerippe in der Lava) bleibt auf allen Entfernungen fein: Es ist 2,6-fach vergrößert, gröbere Stufen zeigen Knicke.
 
+## Truhen (Paket 33, vom Projektinhaber bereitgestellt)
+
+- `MH_Truhe_Korpus`/`_Deckel` und `EH_Truhe_Korpus`/`_Deckel` sind neu verziert (PC und Quest), `RK_Truhe` ist auf der Quest die PC-Stufe aus dem Baukasten.
+- Truhen liegen nicht im StaticBatch. `truhenNetze` in `view.js` nimmt die zwei Fernstufen aus der `_fern.bin`: Quest ab 9 und 20 m, PC ab 16 und 32 m (`TRUHE_AB`). Fehlt die Liste oder passt sie nicht zum Netz, bleibt die Truhe überall fein.
+- Die Rückseiten der Truhen sind einzeln neu gerechnet (`NUR=Truhe` für `tools/assets/rueckseiten.mjs`) und in die bestehenden `_rueck.bin` eingesetzt.
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).
