@@ -23,6 +23,7 @@ function hook(slot, call) {
     c.el = new Audio(); c.el.muted = true; c.el.srcObject = rs; c.el.play().catch(() => {});
     c.src = ctx.createMediaStreamSource(rs); c.gain = ctx.createGain(); c.gain.gain.value = 0;
     c.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    c.mess = ctx.createAnalyser(); c.mess.fftSize = 256; c.puffer = new Uint8Array(256); c.src.connect(c.mess);   // für die Lippen der Figur
     if (c.pan) c.src.connect(c.gain).connect(c.pan).connect(ctx.destination); else c.src.connect(c.gain).connect(ctx.destination);
   });
   call.on('close', () => { if (calls.get(slot) === c) drop(slot); });
@@ -58,6 +59,9 @@ export async function setMic(id) {
   listMics(); return true;
 }
 function level() { if (!meter) return 0; meter.getByteTimeDomainData(meterBuf); let m = 0; for (const v of meterBuf) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 60); }
+
+// Wie laut ein Mitspieler gerade spricht (0…1), unabhängig von der eingestellten Lautstärke; stumm geschaltet: 0
+export function stimme(slot) { const c = calls.get(slot); if (!c?.mess || !VOX.modus) return 0; c.mess.getByteTimeDomainData(c.puffer); let m = 0; for (const v of c.puffer) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 46); }
 
 // Liste aller Teilnehmer (Platz -> Peer-Kennung). Der höhere Platz ruft den niedrigeren an, so entsteht jede Verbindung genau einmal.
 export function voiceSync(map, slot) {

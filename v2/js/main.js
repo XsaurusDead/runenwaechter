@@ -51,7 +51,7 @@ import { VARIANTS } from './variant.js';
 import { makePost, TONE } from './post.js';
 import { FOLIAGE, FROST } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
-import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo } from './voice.js';
+import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo, stimme } from './voice.js';
 import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
 import { ladeBosswerk } from './bosswerk.js';
@@ -731,6 +731,7 @@ function updateAvatars(dt) {
     if (vr && alive && a.fig.arme?.gut) a.l = a.fig.arme.griff(1, a.l || V()); else a.l = vr ? (a.l || V()).set(lx, ly, lz) : null;
     mateBook(a, dt, buch, { hp: php ?? 100, maxHp: pmhp || 100, mana: pmana ?? 100, maxMana: pmmana || 100, stamina: pstam ?? 100 }, pspells, a.yaw);
     mateMap(a, dt, G.state === 'play' && (bits & 2), slot, y, yaw, list);
+    if (a.fig.blick) a.fig.blick.laut = alive && show ? stimme(slot) : 0;   // Lippen bewegen sich zur Stimme
     a.fig.schau(dt, Math.hypot(a.x - camera.matrixWorld.elements[12], a.z - camera.matrixWorld.elements[14]) < 9 ? AUGE.setFromMatrixPosition(camera.matrixWorld) : null, true);   // schaut dich an, wenn du in der Nähe bist
   }
   for (const [slot, a] of avatars) if (!seen.has(slot)) { a.fig.dispose(); a.stab.dispose(); scene.remove(a.orb); if (a.book) scene.remove(a.book.root); if (a.map) scene.remove(a.map.group); dashbild.weg(slot); avatars.delete(slot); }

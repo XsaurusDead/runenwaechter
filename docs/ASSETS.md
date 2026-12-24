@@ -420,6 +420,8 @@ Die zehn Magier und der Händler, neu modelliert, vom Projektinhaber bereitgeste
 
 - `v2/assets/magier/<Figur>.glb`: Modell mit acht Bewegungen und dem Schmuck der Skins (`Schmuck2` bis `Schmuck6`), je auch `_mobil` (Quest). `<Figur>_<Skin>.webp` ist das Farbbild des Grundskins.
 - `v2/assets/magier/Haendler*`: Händler Mirko.
+- **Gesichtsknochen** (`Kiefer`, `Mund`, `Winkel±1`, `Braue±1`, neben `Auge±1` und `Lid±1`): `blick.js` hebt darüber die Brauen, lächelt Umstehende an und bewegt die Lippen zur
+  Stimme des Mitspielers (`voice.js`, `stimme(slot)`). Ohne diese Knochen fällt nur die Mimik weg. Die Glanzpunkte in den Augen setzt ebenfalls `blick.js`, sie gehören nicht zum Modell.
 - `v2/assets/mages/` bleibt als Ersatz: Spielstände speichern diese Pfade, und fehlt eine neue Datei, erscheint das alte Modell.
 - **Nicht mit gltf-transform bearbeiten**: Blick und Skins suchen Knochen und Stoffe über ihre Namen.
 
