@@ -238,14 +238,15 @@ export class Rig {
     if (layout) {
       const head = this.headPos(), p = { x: head.x, z: head.z };
       // Mehrere Stockwerke: colFor(y) liefert die Kollision des Stockwerks, groundAt(x, z, y) den Boden unter den Füßen
-      (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3);
+      (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3); layout.schacht?.(p, this.dolly.position.y);
       this.dolly.position.x += p.x - head.x; this.dolly.position.z += p.z - head.z;
       // Fußhöhe ohne Sprung: der Boden wird für sie bestimmt, der Sprung kommt obendrauf
       let by = this.dolly.position.y - this.jumpY;
       const gy = layout.groundAt ? layout.groundAt(p.x, p.z, by) : layout.heightAt(p.x, p.z);
       // Große Höhensprünge (Leiter, Sturz) laufen mit begrenztem Tempo, alles andere folgt dem Boden weich
-      const dy = gy - by, air = this.jumpY > 0 || dasht;
-      if (Math.abs(dy) > 0.6) { if (dy > 0 || !air) by += Math.sign(dy) * Math.min(Math.abs(dy), (dy > 0 ? 2.1 : 5) * dt); }   // in der Luft fällt man noch nicht in die Tiefe: Lücken lassen sich überspringen
+      // Wer schon stürzt, stürzt weiter: ein Dash oder Sprung mitten im Fall hält ihn nicht in der Luft
+      const dy = gy - by, air = !this.sturz && (this.jumpY > 0 || dasht); this.sturz = dy < -0.6 && !air; this.sturzV = this.sturz ? Math.min(9, (this.sturzV || 3.5) + 6 * dt) : 0;
+      if (Math.abs(dy) > 0.6) { if (dy > 0 || !air) by += Math.sign(dy) * Math.min(Math.abs(dy), (dy > 0 ? 2.1 : this.sturzV) * dt); }   // in der Luft fällt man noch nicht in die Tiefe: Lücken lassen sich überspringen
       else by += dy * Math.min(1, dt * (dasht ? 22 : 10));
       // Sprung: einfache Wurfbahn
       if (this.jumpY > 0 || this.jumpV > 0) { this.jumpV -= 12.5 * dt; this.jumpY += this.jumpV * dt; if (this.jumpY <= 0) { this.jumpY = 0; this.jumpV = 0; this.on.land?.(); } }
@@ -297,19 +298,21 @@ export class Rig {
   dashSchritt(dt, layout) {
     const D = this.dashD, t = Math.min(dt, this.dashT), u = 1 - (this.dashT - t / 2) / D.T, s = D.v * (1.5 - u) * t; this.dashT -= dt; const n = Math.max(1, Math.ceil(s / 0.14)), e = s / n;
     this.dolly.updateMatrixWorld(true); const h = this.headPos(), col = layout ? (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col) : null, by = this.dolly.position.y - this.jumpY, hoch = (x, z) => layout ? (layout.groundAt ? layout.groundAt(x, z, by) : layout.heightAt(x, z)) : 0; let x = h.x, z = h.z, y = hoch(x, z);
-    for (let i = 0; i < n; i++) { const p = { x: x + D.x * e, z: z + D.z * e }; col?.resolve(p, 0.3); const ny = hoch(p.x, p.z); if (ny - y > e * 1.6 + 0.12 || (p.x - x) * D.x + (p.z - z) * D.z < e * 0.15) { this.dashT = Math.min(this.dashT, 0.04); break; } x = p.x; z = p.z; y = ny; }
+    for (let i = 0; i < n; i++) { const p = { x: x + D.x * e, z: z + D.z * e }; col?.resolve(p, 0.3); layout?.schacht?.(p, by); const ny = hoch(p.x, p.z); if (ny - y > e * 1.6 + 0.12 || (p.x - x) * D.x + (p.z - z) * D.z < e * 0.15) { this.dashT = Math.min(this.dashT, 0.04); break; } x = p.x; z = p.z; y = ny; }
     this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;
   }
 
   // Abspringen (nur vom Boden aus). Gibt zurück, ob der Sprung begonnen hat
-  jump(v = 5.0) { if (this.jumpY > 0 || this.jumpV > 0) return false; this.jumpV = v; return true; }
+  jump(v = 5.0) { if (this.jumpY > 0 || this.jumpV > 0 || this.sturz) return false; this.jumpV = v; return true; }
   get baseY() { return this.dolly.position.y - this.jumpY; }
 
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen
   // y (optional): Höhe des Stockwerks, sonst der Boden der Ebene
+  // yaw: wohin man danach blickt (in VR wird die Drehung des Kopfes im Raum abgezogen); null: Drehung beibehalten
   teleport(x, z, yaw, layout, y) {
-    this.jumpY = 0; this.jumpV = 0; this.dashT = 0;
-    this.dolly.rotation.set(0, yaw, 0); this.dolly.position.set(x, y ?? (layout ? layout.heightAt(x, z) : 0), z);
+    this.jumpY = 0; this.jumpV = 0; this.dashT = 0; this.sturz = false;
+    if (yaw != null && this.mode === 'vr') { const q = this.camera.quaternion, f = V(0, 0, -1).applyQuaternion(q); if (Math.hypot(f.x, f.z) < 0.35) f.set(0, -Math.sign(f.y), 0).applyQuaternion(q); yaw -= Math.atan2(-f.x, -f.z); }   // steil nach oben oder unten: der Scheitel zeigt, wohin man steht
+    this.dolly.rotation.set(0, yaw ?? this.dolly.rotation.y, 0); this.dolly.position.set(x, y ?? (layout ? layout.heightAt(x, z) : 0), z);
     this.dolly.updateMatrixWorld(true);
     const h = this.headPos(); this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;
     if (this.mode === 'desk') this.camera.rotation.set(0, 0, 0);

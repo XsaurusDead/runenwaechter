@@ -135,7 +135,7 @@ export const script4 = {
       else if (L.fires.some(f => Math.hypot(p.head.x - f.x, p.head.z - f.z) < f.r)) sim.io.sendTo(p.id, { t: 'heal', a: 3, quiet: 1 });
     }
     // Eingestürzter Boden: wer ins Loch fällt, stürzt durch das rote Portal in die Hölle
-    if (L.holeOpen) for (const p of players) { const d = Math.hypot(p.head.x - G.hole.x, p.head.z - G.hole.z); S.fall[p.id] = d < G.hole.r - 0.4 ? (S.fall[p.id] || 0) + dt : 0; if (S.fall[p.id] > 1.4) sim.finish(true); }
+    if (L.holeOpen) for (const p of players) { const d = Math.hypot(p.head.x - G.hole.x, p.head.z - G.hole.z); S.fall[p.id] = d < G.hole.r - 0.4 ? (S.fall[p.id] || 0) + dt : 0; if (S.fall[p.id] > 1.4 && p.head.y < G.y - 12 || S.fall[p.id] > 7) sim.finish(true); }   // erst unten am Portal, nicht schon im Sturz
   },
 
   // Gelegentlich streift ein Schakalrudel heran

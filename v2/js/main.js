@@ -222,7 +222,7 @@ function handleEvent(ev) {
       else if (ev.k === 'rolle') { if (menu.open && menu.spec.offerId === ev.id && ev.by !== me.id) { menu.hide(); G.sim?.onOffer(me.id, { id: ev.id, take: false }); announce([{ t: 'Ein Mitspieler hat den Zauber genommen', c: '#d8cce8' }], 2.2); }
         if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
-    case 'tp': rig.teleport(ev.x, ev.z, ev.yaw ?? rig.dolly.rotation.y, G.layout, ev.y); break; // die Ebene setzt den Spieler um (z. B. nach einem Sturz)
+    case 'tp': rig.teleport(ev.x, ev.z, ev.yaw ?? null, G.layout, ev.y); break; // die Ebene setzt den Spieler um (z. B. nach einem Sturz)
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
     case 'ann': announce(ev.l, ev.d); break;
     case 'done': endRun(ev); break;
@@ -264,6 +264,13 @@ function announce(lines, dur = 3) {
   annT = annMax = dur; announcer.mesh.visible = true; schwingen?.zeige(lines.find(l => l && l.c)?.c); annYaw = rig.headYaw(); placeFront(announcer.mesh, 2.4, 0.25, 1);
 }
 function placeFront(mesh, dist, dy, k, yaw = rig.headYaw()) { const h = rig.headPos(); mesh.position.lerp(V(h.x + Math.sin(yaw) * dist, h.y + dy, h.z + Math.cos(yaw) * dist), k); mesh.lookAt(h); }
+// Offene Fenster gehen mit, wenn der Boden den Spieler hebt oder senkt (Sturz in den Schacht, Leiter, Treppe); das Menü kommt nach, sobald es zu weit weg ist
+let folgY = 0;
+function fensterFolgen(dt) {
+  const y = rig.dolly.position.y, dy = y - folgY; folgY = y;
+  if (dy) for (const m of [menu.open && menu.mesh, settings.open && settings.mesh, G.listOpen && listPanel.mesh]) if (m) m.position.y += dy;
+  if (menu.open) { const h = rig.headPos(), q = menu.mesh.position; if (Math.hypot(q.x - h.x, q.z - h.z) > 2.3 || Math.abs(q.y - h.y) > 1.1) placeFront(menu.mesh, 1.15, -0.05, Math.min(1, dt * 8)); }
+}
 function openMenu(spec) { casting.cancel(); menu.show(spec); placeFront(menu.mesh, 1.15, -0.05, 1); }
 function toggleList() { if (G.state !== 'play' && G.state !== 'hub') return; G.listOpen = !G.listOpen; if (G.listOpen || !listPanel.werk) listPanel.mesh.visible = G.listOpen; else listPanel.werk.schliesse(); listT = 0; if (G.listOpen) listPanel.werk?.oeffne(); if (G.listOpen) placeFront(listPanel.mesh, 1.0, -0.05, 1, rig.headYaw() + 0.35); sfx('draw'); }
 
@@ -473,7 +480,7 @@ function toggleSettings(tab = 5) {
 let freiT = -99, freiP = null;
 function befreie() {
   const h = rig.headPos(), L = G.layout, S0 = L.start || L.spawn, nochmal = time - freiT < 40 && freiP && Math.hypot(h.x - freiP.x, h.z - freiP.z) < 6; if (!nochmal && rig.unstuck(L)) announce([{ t: 'Befreit', c: '#9aff9a' }, { t: 'Hängst du immer noch fest? Drück es gleich noch einmal, dann kommst du an den Anfang', c: '#d8cce8' }], 3);
-  else if (S0) { rig.teleport(S0.x, S0.z, rig.dolly.rotation.y, L); sfx('portal'); announce([{ t: 'Zurück am Anfang', c: '#9aff9a' }], 2); } else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5);
+  else if (S0) { rig.teleport(S0.x, S0.z, null, L); sfx('portal'); announce([{ t: 'Zurück am Anfang', c: '#9aff9a' }], 2); } else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5);
   const n = rig.headPos(); freiT = nochmal ? -99 : time; freiP = { x: n.x, z: n.z };
 }
 // Holo-Karte der Ebene: rechter Stick drücken (Browser: K). Zeigt Gelände, Wege, Bauten, dich, Mitspieler und goldene Punkte für ungeöffnete Truhen
@@ -841,7 +848,7 @@ function update(dt) {
     rig.dolly.position.set(Math.sin(a) * rr, 1.0 + Math.sin(time * 0.09) * 0.25, Math.cos(a) * rr); camera.rotation.x = 0.02 + Math.sin(time * 0.07) * 0.04;
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
-    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0); bewegeLeib(dt);
+    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0); fensterFolgen(dt); bewegeLeib(dt);
     FOLIAGE.value = 0; FROST.value = 0;   // Herbstlaub nur in der Herbst-Wiese, Schnee nur in der Eisebene
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
@@ -855,7 +862,7 @@ function update(dt) {
   } else {
     const frozen = (G.paused && !online()) || G.state === 'end' || fadeDir > 0, simOn = !(G.paused && !online()) && fadeDir <= 0;
     const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6);
-    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen); bewegeLeib(dt);
+    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen); fensterFolgen(dt); bewegeLeib(dt);
     if (simOn && G.sim) {
       // Ausdauer und Mana
       if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }
