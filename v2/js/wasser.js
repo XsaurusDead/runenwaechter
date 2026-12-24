@@ -320,7 +320,7 @@ export class Fische {
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray w_wellen; uniform float w_t, w_y, w_klar; uniform vec3 w_tief, w_flach, w_umgebung, w_sonnenFarbe; varying vec3 vWas;').replace('#include <opaque_fragment>', `float wT = max(w_y - vWas.y, 0.0); vec3 wV = normalize(cameraPosition - vWas); float wW = wT / max(sqrt(1.0 - (1.0 - wV.y * wV.y) * 0.5655), 0.42), wF = fract(w_t / ${DAUER.toFixed(1)}) * ${BILDER.toFixed(1)}; float wN = texture(w_wellen, vec3(vWas.xz * 0.31, floor(wF))).z;
             outgoingLight *= 0.75 + 1.6 * wN * smoothstep(0.02, 0.3, wT); vec3 wD = exp(-wW * (vec3(1.05) - w_flach / max(max(w_flach.r, max(w_flach.g, w_flach.b)), 0.05)) * 0.55 / w_klar - wW * 0.30 / w_klar); outgoingLight = outgoingLight * wD + mix(w_flach, w_tief, 0.6) * (w_umgebung + w_sonnenFarbe * 0.6) * (1.0 - dot(wD, vec3(0.333)));
             diffuseColor.a *= (1.0 - 0.95 * pow(1.0 - max(wV.y, 0.0), 4.2)) * smoothstep(2.4, 0.9, wW);\n#include <opaque_fragment>`); };
-        m.customProgramCacheKey = () => 'wasser-fisch' + n; const im = new THREE.InstancedMesh(geo, m, zahl); im.frustumCulled = false; im.renderOrder = 2; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(im); return im; });
+        m.customProgramCacheKey = () => 'wasser-fisch' + n; const im = new THREE.InstancedMesh(geo, m, zahl); im.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r + 2); im.renderOrder = 2; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(im); return im; });
       this.gruppen.push({ tier, netze, schwung, tempo, tiefe, schwarm, L, ziel: { x, z, zeit: 0 } });
     }
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.P = new THREE.Vector3(); this.S = new THREE.Vector3();
@@ -377,20 +377,20 @@ export function pfuetzen(parent, liste, { licht, lichter, farben, himmel, folgt 
 
 // Tier aus mehreren Gliedern, n-mal: je Glied ein Netz. glied(i, name, x, y, z) dreht ein Glied um seinen Drehpunkt, setze(i, lage) stellt das Tier hin
 class Glieder {
-  constructor(parent, name, n, beidseitig = false) {
-    this.n = n; this.teile = lib['WA_' + name].parts.map(p => { const m = EIGEN(p.still || p.mat); if (beidseitig) m.side = THREE.DoubleSide; const im = new THREE.InstancedMesh(p.geo, m, n); im.frustumCulled = false; im.renderOrder = 2; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(im); const v = p.mov?.piv || new THREE.Vector3(); return { im, k: String(p.node || '').replace(`WA_${name}_`, '').replace(/_\d+$/, ''), hin: new THREE.Matrix4().makeTranslation(v.x, v.y, v.z), zur: new THREE.Matrix4().makeTranslation(-v.x, -v.y, -v.z), w: Array.from({ length: n }, () => null) }; });
+  constructor(parent, name, n, kreis, beidseitig = false) {   // kreis: Kugel, in der sich alle bewegen
+    this.n = n; this.teile = lib['WA_' + name].parts.map(p => { const m = EIGEN(p.still || p.mat); if (beidseitig) m.side = THREE.DoubleSide; const im = new THREE.InstancedMesh(p.geo, m, n); im.boundingSphere = kreis; im.renderOrder = 2; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(im); const v = p.mov?.piv || new THREE.Vector3(); return { im, k: String(p.node || '').replace(`WA_${name}_`, '').replace(/_\d+$/, ''), hin: new THREE.Matrix4().makeTranslation(v.x, v.y, v.z), zur: new THREE.Matrix4().makeTranslation(-v.x, -v.y, -v.z), w: Array.from({ length: n }, () => null) }; });
     this.A = new THREE.Matrix4(); this.B = new THREE.Matrix4(); this.E = new THREE.Euler();
   }
   glied(i, k, x, y, z) { for (const p of this.teile) if (p.k === k) (p.w[i] ||= new THREE.Vector3()).set(x, y, z); }
   setze(i, M) { for (const p of this.teile) { const w = p.w[i]; if (w) p.im.setMatrixAt(i, this.B.multiplyMatrices(M, this.A.multiplyMatrices(p.hin, this.B.makeRotationFromEuler(this.E.set(w.x, w.y, w.z)))).multiply(p.zur)); else p.im.setMatrixAt(i, M); } }
-  fertig(da) { for (const p of this.teile) { p.im.visible = da; p.im.instanceMatrix.needsUpdate = true; } }
+  fertig(da, nah = true) { for (const p of this.teile) { p.im.visible = da && (nah || !/^(Fuss|Schwanz)/.test(p.k)); p.im.instanceMatrix.needsUpdate = true; } }
 }
 const hebe = (x, z, t) => TEX?.leicht ? 0 : 0.011 * Math.sin(x * 1.7 + z * 0.9 + t * 1.55) + 0.008 * Math.sin(x * -1.1 + z * 2.1 + t * 1.9) + 0.005 * Math.sin(x * 3.3 + z * 2.6 - t * 2.6);
 
 // Entenfamilie: die Ente zieht ihre Bahn, die Küken folgen in ihrer Spur; ab und zu gründeln sie. Kommt jemand ins Wasser, paddeln sie schneller davon.
 export class Enten {
   constructor(parent, see, { x, z, r, y, H, kueken = 3, frei = null }) {
-    this.see = see; this.o = { x, z, r, y, H, frei }; this.da = hatWA('Ente') && hatWA('Entlein'); if (!this.da) return; this.ente = new Glieder(parent, 'Ente', 1); this.kind = new Glieder(parent, 'Entlein', kueken);
+    this.see = see; this.o = { x, z, r, y, H, frei }; this.da = hatWA('Ente') && hatWA('Entlein'); if (!this.da) return; const kreis = new THREE.Sphere(new THREE.Vector3(x, y, z), r + 2); this.ente = new Glieder(parent, 'Ente', 1, kreis); this.kind = new Glieder(parent, 'Entlein', kueken, kreis);
     const a = Math.random() * 6.283; this.p = { x: x + Math.cos(a) * r * 0.4, z: z + Math.sin(a) * r * 0.4, w: a, v: 0.25, dw: 0, zeit: 0, dreh: 0, ph: 0, gr: 0, rast: 0 }; this.k = Array.from({ length: kueken }, (_, i) => ({ x: this.p.x - (i + 1) * 0.35, z: this.p.z, w: a, v: 0.2, ph: i * 2.1, gr: 0 })); this.spur = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(1, 1, 1);
   }
   stell(g, i, f, t, dt, gross) {
@@ -399,7 +399,7 @@ export class Enten {
     g.glied(i, 'Kopf', 0.10 * Math.sin(f.ph * 0.5) * (1 - u), 0.35 * Math.sin(t * 0.45 + i * 2) * Math.max(0, Math.sin(t * 0.21 + i)) * (1 - u) - (f.dw || 0) * 0.25, 0); g.glied(i, 'Schwanz', 0, 0.35 * Math.sin(t * 9 + i) * Math.max(0, Math.sin(t * 0.37 + i * 1.3) - 0.6) * 2.5, 0); g.glied(i, 'FussLinks', 0.7 * Math.sin(f.ph), 0, 0); g.glied(i, 'FussRechts', -0.7 * Math.sin(f.ph), 0, 0); g.setze(i, this.M);
   }
   update(dt, t, cam) {
-    if (!this.da) return; const o = this.o, p = this.p, da = Math.hypot(cam.x - o.x, cam.z - o.z) < o.r + 45; this.ente.fertig(da); this.kind.fertig(da); if (!da) return;
+    if (!this.da) return; const o = this.o, p = this.p, fern = Math.hypot(cam.x - o.x, cam.z - o.z) - o.r, da = fern < 45, nah = fern < 14; this.ente.fertig(da, nah); this.kind.fertig(da, nah); if (!da) return;
     if ((p.zeit -= dt) < 0) { p.zeit = 2 + Math.random() * 4; p.dreh = (Math.random() - 0.5) * 1.6; p.soll = Math.random() < 0.25 ? 0.04 : 0.16 + Math.random() * 0.2; if (p.soll < 0.05 && Math.random() < 0.6) { p.gr = 4; this.see.ring(p.x, p.z, 0.3); } }
     let dx = Math.sin(p.w + p.dreh), dz = Math.cos(p.w + p.dreh), hast = 0; const rx = p.x - o.x, rz = p.z - o.z, rr = Math.hypot(rx, rz); if (rr > o.r * 0.78 || o.y - o.H(p.x + dx * 0.8, p.z + dz * 0.8) < 0.2) { dx -= rx / rr * 2.4; dz -= rz / rr * 2.4; } for (const q of o.frei || []) { const ax = p.x - q.x, az = p.z - q.z, d = Math.hypot(ax, az); if (d < q.r + 0.8) { dx += ax / d * 3; dz += az / d * 3; } }
     const cx = p.x - cam.x, cz = p.z - cam.z, cd = Math.hypot(cx, cz); if (cd < 3.2) { dx += cx / cd * 3; dz += cz / cd * 3; hast = 1; p.gr = 0; } const d = Math.atan2(dx, dz) - p.w, dd = Math.atan2(Math.sin(d), Math.cos(d)); p.dw += (Math.max(-1.1, Math.min(1.1, dd * 0.9)) - p.dw) * Math.min(1, dt * 2); p.w += p.dw * dt; p.v += (((p.soll || 0.2) + hast * 0.7) * (p.gr > 0 ? 0.1 : 1) - p.v) * Math.min(1, dt * 1.6); p.x += Math.sin(p.w) * p.v * dt; p.z += Math.cos(p.w) * p.v * dt; this.stell(this.ente, 0, p, t, dt, 1);
@@ -411,7 +411,7 @@ export class Enten {
 // Libellen: stehen schwirrend in der Luft, schießen zum nächsten Halt, ruhen auch einmal auf einem Seerosenblatt. halte: [{ x, y, z }]
 export class Libellen {
   constructor(parent, halte, n = 4) {
-    this.da = hatWA('Libelle') && halte.length > 0; if (!this.da) return; this.g = new Glieder(parent, 'Libelle', n, true); this.halte = halte; this.l = Array.from({ length: n }, (_, i) => { const h = halte[i % halte.length]; return { x: h.x, y: h.y + 0.5, z: h.z, zx: h.x, zy: h.y + 0.5, zz: h.z, w: i, zeit: i * 0.7, sitzt: false, s: 1.15 + (i % 3) * 0.2 }; }); this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
+    this.da = hatWA('Libelle') && halte.length > 0; if (!this.da) return; const kreis = new THREE.Box3().setFromPoints(halte).getBoundingSphere(new THREE.Sphere()); kreis.radius += 3.5; this.g = new Glieder(parent, 'Libelle', n, kreis, true); this.halte = halte; this.l = Array.from({ length: n }, (_, i) => { const h = halte[i % halte.length]; return { x: h.x, y: h.y + 0.5, z: h.z, zx: h.x, zy: h.y + 0.5, zz: h.z, w: i, zeit: i * 0.7, sitzt: false, s: 1.15 + (i % 3) * 0.2 }; }); this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
   }
   update(dt, t, cam) {
     if (!this.da) return; const h0 = this.halte[0], da = Math.hypot(cam.x - h0.x, cam.z - h0.z) < 26; this.g.fertig(da); if (!da) return;
