@@ -18,7 +18,8 @@ import { hatHimmel, globusWolken } from './himmel.js';
 import { nimmLuft } from './luft.js';
 import { makeNightSky, nightWindowMaterial, MOON_DIR, NOISE } from './hubsky.js';
 import { RFT } from './rfmove.js';
-import { hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
+import { MO, hat, lege, tonAus, lichter, gruppe, zwischen, rahmen, teppich, macheHaendler, macheLeitern, macheTor } from './mondschloss.js';
+import { kassettendecke } from './kassetten.js';
 import { makeTier, oben } from './lebenswelt.js';
 import { zauberbilder } from './zauberbilder.js';
 import { canvasTex, normalFrom, plankTexture, mosaicTexture, rugTexture, paintingTexture, signTexture, makeFire } from './hubparts.js';
@@ -247,7 +248,8 @@ export function buildHub(L, scene) {
   const bookMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });   // einfarbige Möbel (Kamin, Sessel, Pflanzen) in einem Zeichenaufruf
   const runnerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(128, 128, (g, W, H) => { g.fillStyle = '#6a1626'; g.fillRect(0, 0, W, H); g.fillStyle = '#c9a240'; g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H); g.fillStyle = '#8a2234'; g.fillRect(18, 0, 5, H); g.fillRect(W - 23, 0, 5, H); g.fillStyle = 'rgba(255,220,160,0.25)'; for (let y = 0; y < H; y += 32) { g.beginPath(); g.moveTo(W / 2, y + 4); g.lineTo(W / 2 + 14, y + 16); g.lineTo(W / 2, y + 28); g.lineTo(W / 2 - 14, y + 16); g.closePath(); g.fill(); } }, { repeat: true }) });
-  const fixed = new StaticBatch({ cell: 3.5, verdeckt });
+  const weite = MO.leicht ? { stufen: [6, 9.5] } : {};   // Quest: Fernstufen etwas früher
+  const fixed = new StaticBatch({ cell: 3.5, verdeckt, ...weite });
   const flatCache = new Map();
   const baseName = (n) => n.replace(/\.\d+$/, '');
   const flatGeo = (p, tint) => {
@@ -354,11 +356,14 @@ export function buildHub(L, scene) {
     if (hat('Kuppelgesims')) putM('Kuppelgesims', mtx(0, HL, 0), 'g');
     else { fixed.addGeo(new THREE.TorusGeometry(RL - 0.12, 0.26, 8, 72).rotateX(Math.PI / 2), stone, mtx(0, HL, 0), 'g'); fixed.addGeo(new THREE.CylinderGeometry(RL - 0.02, RL - 0.02, 0.5, 72, 1, true), stone, mtx(0, HL - 0.42, 0), 'g'); }
   }
+  let kassetten = null;
   { // Empore: Dielen oben, Balkendecke unten, Stirnbrett
-    const top = new MB(), under = new MB();
-    ringFloor(top, GR, RL, 0, Math.PI * 2, GY, 2.2, 1); ringFloor(under, GR, RL, 0, Math.PI * 2, GY - 0.3, 2.2, -1);
+    const top = new MB(); ringFloor(top, GR, RL, 0, Math.PI * 2, GY, 2.2, 1);
     for (const s of STAIRS) ringFloor(top, RS0, RS1, s.aT, s.aE, GY, 2.2, 1);
-    add(top, planks, 'g'); add(under, planksDark, 'h');
+    add(top, planks, 'g');
+    // zwischen den Balken bemalte Kassetten, von den Laternen darunter beleuchtet (eine glatte Holzdecke lag hier ganz im Schwarzen)
+    const lampen = []; for (let i = 0; i < 16; i++) { const [x, z] = pol(GR + 0.75, i / 16 * Math.PI * 2 + 0.02); lampen.push([x, GY - (i === 12 ? 1.6 : 0.98), z, i]); }
+    kassetten = kassettendecke({ r0: GR, r1: RL, y: GY - 0.3, lampen, zeit: RFT, leicht: MO.leicht }); group.add(kassetten);
     const fascia = new MB(); arcWall(fascia, GR, 0, Math.PI * 2, GY - 0.32, GY + 0.02, 1.2, true); add(fascia, planksDark, 'h');
     for (let i = 0; i < 32; i++) { const a = (i + 0.5) / 32 * Math.PI * 2, m = mtx(Math.cos(a) * (GR + RL) / 2, GY - 0.42, Math.sin(a) * (GR + RL) / 2, -a + Math.PI / 2); if (hat('Deckenbalken')) putM('Deckenbalken', m, 'h'); else fixed.addGeo(new THREE.BoxGeometry(0.2, 0.24, RL - GR - 0.1), darkWood, m, 'h'); }
   }
@@ -654,7 +659,8 @@ export function buildHub(L, scene) {
       for (let i = 0; i < prof.length - 1; i++) { const y0 = prof[i][0], y1 = Math.min(DOORH, prof[i + 1][0]); if (y1 <= y0) continue; const half = Math.max(prof[i][1], prof[i + 1][1]) + 0.09; if (half >= DOOR - 0.02) continue;
         for (const [za, zb] of [[-DOOR, -half], [half, DOOR]]) for (const [dx, n] of [[-0.012, -s], [0.012, s]]) flatWall(wb, xs + dx * s, za, xs + dx * s, zb, y0, y1, 2.4, [n, 0, 0]); } }
     for (const z of [-DOOR, DOOR]) flatWall(wb, xr, z, xi, z, 0, DOORH, 2.4, [0, 0, -z]);   // Laibung des Durchgangs
-    flatRect(wb, Math.min(xr, xi), -DOOR, Math.max(xr, xi), DOOR, DOORH, 2.4, -1);
+    { const x0 = Math.min(xr, xi), x1 = Math.max(xr, xi), N = [-s * 0.86, -0.51, 0], u = (x, z) => [z / 2.4, x / 2.4];   // Sturz: zur Halle hin beleuchtet, sonst liegt über dem Bogen ein schwarzer Strich
+      wb.quad([x0, DOORH, -DOOR], [x1, DOORH, -DOOR], [x1, DOORH, DOOR], [x0, DOORH, DOOR], [0, -1, 0], [u(x0, -DOOR), u(x1, -DOOR), u(x1, DOOR), u(x0, DOOR)], [N, N, N, N]); }
     for (const [mb, mat] of [[fl, planks], [ce, planksDark], [wp, plaster], [wb, brick]]) add(mb, mat, ch + '0');   // reicht bis in den Durchgang, deshalb eine eigene Zelle
     for (let x = xa + 1.7; x < xb; x += 2.2) if (hat('Deckenbalken')) { const k = 4, l = (R.z1 - R.z0) / k; for (let i = 0; i < k; i++) putM('Deckenbalken', new THREE.Matrix4().compose(V(x, R.h - 0.15, R.z0 + (i + 0.5) * l), new THREE.Quaternion(), V(1.2, 1.25, l / 2.4)), ch); } else fixed.addGeo(new THREE.BoxGeometry(0.24, 0.3, R.z1 - R.z0), darkWood, mtx(x, R.h - 0.15, 0), ch);
   }
@@ -761,7 +767,7 @@ export function buildHub(L, scene) {
   void chunks;
 
   // ================================================================ Licht: warm von innen, kühl vom Mond
-  group.add(new THREE.HemisphereLight(0xffe6c4, 0x4a4258, 1.05));
+  group.add(new THREE.HemisphereLight(0xffe6c4, 0x927660, 1.05));
   const lights = [[0, 7.0, 0, 0xffd9a0, 26, 44], [0, 1.5, -RL + 1.9, 0xff9a4a, 11, 15], [15.6, 3.5, 0, 0xffcf90, 9, 15], [-15.2, 3.2, -0.8, 0xffc080, 9, 15]].map(([x, y, z, c, i, d]) => { const l = new THREE.PointLight(c, i, d, 0.9); l.position.set(x, y, z); l.userData.base = i; group.add(l); return l; });
   const moonLight = new THREE.DirectionalLight(0x9ab6ff, 0.55); moonLight.position.copy(MOON_DIR).multiplyScalar(40).add(V(0, HL, 0)); group.add(moonLight);
   // Mondlicht fällt durch die Kuppel: zarter Lichtkegel und heller Fleck auf dem Mosaik
@@ -773,7 +779,7 @@ export function buildHub(L, scene) {
     shaft.position.copy(mid); shaft.quaternion.setFromUnitVectors(UP, MOON_DIR); shaft.renderOrder = 6; group.add(shaft); mirror.userData.shaft = shaft;
     const spot = new THREE.Mesh(new THREE.CircleGeometry(3.0, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: GLOW, color: 0x7a9cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); spot.position.set(pool.x, 0.02, pool.z); spot.renderOrder = 4; group.add(spot); mirror.userData.spot = spot; }
   // Laternen unter der Empore: hängen an Ketten, mit Kerze darin (vorher schwebten hier nur Lichtpunkte)
-  const late = new StaticBatch({ cell: 3.5, verdeckt });   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
+  const late = new StaticBatch({ cell: 3.5, verdeckt, ...weite });   // was nach dem großen Zusammenfassen noch dazukommt (Laternen, Wachsstümpfe)
   { const iron = new THREE.MeshLambertMaterial({ color: 0xb48a3c, emissive: 0x5a3e12 }), parts = [], K = 1.7;   // Messing, das im Kerzenschein glänzt
     const P = (g, x, y, z) => { g.translate(x, y, z); g.scale(K, K, K); parts.push(g); };
     P(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0, 0.29, 0); P(new THREE.ConeGeometry(0.15, 0.11, 4).rotateY(Math.PI / 4), 0, 0.15, 0); P(new THREE.BoxGeometry(0.21, 0.025, 0.21), 0, -0.175, 0); P(new THREE.BoxGeometry(0.2, 0.018, 0.2), 0, 0.09, 0);
@@ -983,6 +989,7 @@ export function buildHub(L, scene) {
       wg.attributes.position.needsUpdate = true;
       for (const f of floaters) { const a = f.a + t * f.sp; f.o.position.set(Math.cos(a) * f.r, f.y + Math.sin(t * 0.6 + f.ph) * 0.25, Math.sin(a) * f.r); f.o.rotation.set(Math.sin(t * 0.4 + f.ph) * 0.25, -a + 1.2, Math.sin(t * 0.3 + f.ph) * 0.2); }
       dollT += dt; if (doll.model) drehT += dt; { const k = THREE.MathUtils.smootherstep(drehT % 17, 7.5, 14.5); doll.root.rotation.y = DOLLW + (doll.prunk ? Math.PI * 2 * k : 0); } if (dollT > (doll.prunk ? 4 : 5)) { dollT = 0; const G = doll.prunk ? SCHAU : GESTEN, n = G[geste++ % G.length]; if (n === 'Attack' || !doll.zeige(n)) doll.attack(); }
+      if (camPos) kassetten.visible = camPos.y < GY - 0.25;
       if (camPos) for (const c of tiere) c.update(dt, camPos, c.sichtbar(camPos)); rollen?.update(dt, camPos); if (camPos) zauber.update(dt, t, camPos, verdeckt);
       if (tor) { const d = camPos.y < 3.4 ? Math.hypot(camPos.x, camPos.z - RL) : 99; torSchild.visible = tor.portal.visible; if (tor.update(dt, t, d < (tor.offen ? 4.3 : 3.6), TORFARBE[selLevel] || TORFARBE[0]) && t - torT > 12) { torT = t; ton?.('portal'); } }
       if (zeigen(figure.root, FIG[0], FIG[1], camPos)) { const d = camPos.distanceTo(figure.root.position), nah = d < 3.4; figT += dt; if (nah && !figNah && figT > 14 && figure.zeige('Winken')) figT = 0; else if (nah && figT > 16) { figT = 0; figure.zeige(figure.prunk ? 'Pose' : 'Nicken'); } figNah = nah; figure.update(dt); figure.schau(dt, d < 8 ? camPos : null); }

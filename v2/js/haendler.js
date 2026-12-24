@@ -2,7 +2,7 @@
 // Kommt jemand in den Laden, winkt er. In der Nähe redet er, zeigt auf seine Regale, lacht oder nickt; allein wirft er seine Münze. Kopf und Augen folgen dem Gast.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { ladeMagier } from './mages.js';
+import { ladeMagier, inDerFerne } from './mages.js';
 import { Blick } from './blick.js';
 
 let quelle = null;
@@ -11,7 +11,7 @@ export const haendlerDa = () => !!quelle;
 export function macheMirko() {
   const root = new THREE.Group(), modell = SkeletonUtils.clone(quelle.scene), mixer = new THREE.AnimationMixer(modell), A = Object.fromEntries(Object.entries(quelle.clips).map(([n, c]) => [n, mixer.clipAction(c)])), blick = new Blick(modell, { kopf: 1 });
   let jetzt = null, rest = 0, pause = 3, letzte = '', nahe = false, ruhe = 0; const tmp = new THREE.Vector3();
-  modell.scale.setScalar(0.98); root.add(modell);
+  modell.scale.setScalar(0.98); inDerFerne(modell); root.add(modell);
   const spiele = (n, einmal) => { const a = A[n]; if (!a) return; a.reset(); a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!einmal; if (jetzt && jetzt !== a) a.crossFadeFrom(jetzt, einmal ? 0.18 : 0.3, false); a.play(); jetzt = a; rest = einmal ? a.getClip().duration - 0.05 : 0; };
   const zeige = (n) => { letzte = n; spiele(n, true); };
   spiele('Idle');

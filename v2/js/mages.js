@@ -17,7 +17,21 @@ const loader = lader, cache = new Map(), formen = new Map(), bilder = new THREE.
 export const magierLeicht = (l) => { leicht = l; ladePrunk(l); };
 // Leuchtfarbe je Skin
 const GLUT = { Saphir: 0x4ae0ff, Granat: 0xffd23a, Jade: 0x5effb8, Amethyst: 0xf08cff, Bernstein: 0x5cf0e4, Perlmutt: 0xfc60ea, Smaragd: 0x4cfcfc, Glut: 0xffc41c, Onyx: 0xbc78ff, Obsidian: 0xff5a1c, Eisblau: 0x6af4ff, Elfenbein: 0x3cfce8, Pflaume: 0xf880ff, Sakura: 0xff70c4, Grund: 0xffd070 };
-const form = (name) => { if (!formen.has(name)) formen.set(name, loader.loadAsync(`assets/magier/${name}${leicht ? '_mobil' : ''}.glb`).catch(e => { formen.delete(name); throw e; })); return formen.get(name); };
+const form = (name) => { if (!formen.has(name)) formen.set(name, loader.loadAsync(`assets/magier/${name}${leicht ? '_mobil' : ''}.glb`).then(fernlisten).catch(e => { formen.delete(name); throw e; })); return formen.get(name); };
+// Fernlisten (tools/assets/figurfern.mjs): kürzere Dreieckslisten auf denselben Ecken stecken in der Datei. Sie hängen hinter der vollen Liste im selben Netz,
+// vor jedem Zeichnen wählt die Entfernung den Abschnitt; danach steht er wieder auf der vollen Liste, weil sich alle Exemplare das Netz teilen.
+const FERNAB = () => leicht ? [5.5] : [8, 18];
+const fernlisten = async (g) => { const N = []; g.scene.traverse(o => { if (o.isMesh && o.geometry.userData.fern && !o.geometry.userData.listen) N.push(o.geometry); }); await Promise.all(N.map(async q => { try { q.userData.listen = (await Promise.all(q.userData.fern.map(i => g.parser.getDependency('accessor', i)))).map(a => a.array); } catch { /* ohne Listen bleibt die Figur fein */ } })); return g; };
+const listenDran = (scene) => scene.traverse(o => {
+  const g = o.geometry, L = o.isMesh && g.userData.listen; if (!L) return; delete g.userData.listen; const I = g.index.array, J = new I.constructor(I.length + L.reduce((s, l) => s + l.length, 0)), T = [[0, I.length]]; J.set(I); let ab = I.length; for (const l of L) { J.set(l, ab); T.push([ab, l.length]); ab += l.length; }
+  g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, I.length); g.userData.figurfern = [T, FERNAB()];
+});
+function fernVor(r, s, kamera, geo) { const [T, ab] = geo.userData.figurfern, a = this.matrixWorld.elements, c = kamera.matrixWorld.elements, d = Math.hypot(a[12] - c[12], a[13] - c[13], a[14] - c[14]); let k = 0; while (k < ab.length && k < T.length - 1 && d > ab[k] - (this.fernstufe > k ? 0.8 : 0)) k++; this.fernstufe = k; if (k) geo.setDrawRange(...T[k]); }
+function fernNach(r, s, kamera, geo) { if (this.fernstufe) geo.setDrawRange(0, geo.userData.figurfern[0][0][1]); }
+// Außerdem mit großzügiger Hüllkugel: Wer hinter einem steht, wird nicht gezeichnet
+export const inDerFerne = (figur) => figur.traverse(o => {
+  if (!o.isSkinnedMesh) return; const g = o.geometry; if (g.userData.figurfern) { o.onBeforeRender = fernVor; o.onAfterRender = fernNach; } if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere.clone(); o.boundingSphere.radius = o.boundingSphere.radius * 1.5 + 0.6; o.frustumCulled = true;
+});
 // Etwas eigenes Licht: Gesichter bleiben auch im Schatten lesbar
 const aufhellen = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.13;\n#include <opaque_fragment>'); };
 const farbbild = (u) => bilder.loadAsync(u).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = leicht ? 2 : 4; return t; });
@@ -29,18 +43,18 @@ export async function ladeMagier(name, skin, slot = 1) {
     const s = o.material; m ||= new THREE.MeshLambertMaterial({ map, normalMap: s.normalMap || null, emissiveMap: s.emissiveMap || null, emissive: s.emissiveMap ? GLUT[skin] ?? 0xffffff : 0, name: 'Runes' }); if (s.normalScale) m.normalScale.copy(s.normalScale); m.onBeforeCompile = aufhellen; m.customProgramCacheKey = () => 'magier';
     o.material = m; o.frustumCulled = false;
   });
-  for (const o of weg) o.removeFromParent(); kuerzeBeine(scene, name);
+  for (const o of weg) o.removeFromParent(); kuerzeBeine(scene, name); listenDran(scene);
   return { scene, clips: bewegungen(g), farbe: map, stoff: m, n: 0, neu: true };
 }
 // Prunk-Skin: ein eigenes Modell je Skin, Bilder und Bewegungen stecken darin
 export async function ladePrunkskin(name, skin) {
-  const key = prunkVon(name, skin); if (!key) throw new Error('kein Prunk-Skin'); const g = await loader.loadAsync(prunkDatei(key, leicht)); let haut = null;
+  const key = prunkVon(name, skin); if (!key) throw new Error('kein Prunk-Skin'); const g = await fernlisten(await loader.loadAsync(prunkDatei(key, leicht))); let haut = null;
   g.scene.traverse(o => { if (!o.isMesh) return; haut = o; o.frustumCulled = false; for (const t of ['map', 'normalMap', 'emissiveMap']) if (o.material[t]) o.material[t].anisotropy = leicht ? 2 : 4; });
   const weg = () => { for (const t of ['map', 'normalMap', 'emissiveMap']) { haut.material[t]?.dispose(); haut.material[t]?.source?.data?.close?.(); } haut.geometry.dispose(); haut.material.dispose(); };
   // Stabspitze: höchster Punkt, der am Knochen Staff hängt, gemessen von diesem Knochen aus (in Ruhelage sind alle Knochen ungedreht)
   const si = haut.skeleton.bones.findIndex(b => b.name === 'Staff'), J = haut.geometry.attributes.skinIndex, G = haut.geometry.attributes.skinWeight, P = haut.geometry.attributes.position, spitze = new THREE.Vector3(0, -9, 0);
   if (si >= 0) { for (let i = 0; i < P.count; i++) if (J.getX(i) === si && G.getX(i) > 0.9 && P.getY(i) > spitze.y) spitze.fromBufferAttribute(P, i); spitze.applyMatrix4(haut.skeleton.boneInverses[si]); spitze.y -= 0.10; }
-  kuerzeBeine(g.scene, key); return { scene: g.scene, clips: bewegungen(g), prunk: key, spitze, weg, n: 0, neu: true };
+  kuerzeBeine(g.scene, key); listenDran(g.scene); return { scene: g.scene, clips: bewegungen(g), prunk: key, spitze, weg, n: 0, neu: true };
 }
 // Beim Laufen kein Lidschlag aus der Bewegung: Sie dauert nur eine knappe Sekunde, die Figur würde ununterbrochen blinzeln. Das übernimmt blick.js
 const bewegungen = (g) => (stimmeAb(g.animations), Object.fromEntries(g.animations.map(c => { if (c.name === 'Move') c.tracks = c.tracks.filter(t => !t.name.startsWith('Lid')); return [c.name, c]; })));
@@ -75,7 +89,7 @@ export class MageFigure {
       if (this.file !== file) { if (src.neu && !src.n) raeume(src); return; } // inzwischen wurde ein anderer Skin gewählt
       const t = this.cur ? this.cur.time : 0;
       if (this.model) { this.free(); this.root.remove(this.model); } this.quelle = src; if (src.neu) nimm(src);
-      this.model = SkeletonUtils.clone(src.scene); eineHaut(this.model); this.model.scale.setScalar(this.scale); this.root.add(this.model);
+      this.model = SkeletonUtils.clone(src.scene); eineHaut(this.model); inDerFerne(this.model); this.model.scale.setScalar(this.scale); this.root.add(this.model);
       this.stoff = null; if (src.prunk) { this.model.traverse(o => { if (o.isMesh) o.material = this.stoff = prunkStoff(o.material, src.prunk); }); this.prunk = new Prunk(src.prunk, { mass: this.sockel }); this.prunk.root.scale.setScalar(this.scale / 0.9); this.root.add(this.prunk.root); }
       this.mixer = new THREE.AnimationMixer(this.model); this.actions = {}; for (const [n, c] of Object.entries(src.clips)) this.actions[n] = this.mixer.clipAction(c);
       this.blick = src.neu ? new Blick(this.model, { kopf: this.kopf ?? 0 }) : null; this.arme = new Arme(this.model, src.spitze); this.liegt = false; this.geste = null; this.attackT = 0;

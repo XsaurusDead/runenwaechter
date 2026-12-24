@@ -2,7 +2,7 @@
 //   MESHOPT=… node kit_schonend.mjs quelle.glb ziel.glb "Regex:Dreiecke:FehlerInMetern[:Normalen[:Farben]]" …      Regex ohne das MO_ davor; danach glb_pack.mjs ziel.glb
 //   Normalen (sonst 0.015) und Farben (sonst FARBE): Gewichte der Lichtrichtungen und Eckfarben. Für gemalte Säulen, Steine und Bänder 0.05–0.1 und 0.3–0.4: mit kleinen
 //   Werten verbindet der Vereinfacher schattige mit hellen Ecken, dann laufen dunkle Streifen über glatte Flächen.
-// So entstanden (Paket „Mondschloss“):
+// So entstanden (Paket „Mondschloss“; seit „Feinschliff 2“ steckt beides in den Hauptkits):
 //   mondschloss_mobil_plus.glb aus mondschloss.glb: Barrel:900:0.006 Flatterbuch:900:0.02 Bilderrahmen_Ecke:260:0.006 CoinPile:2600:0.008
 //     Haendler_Kopf:4600:0.004 "BookStack_[12]:900:0.005" "BookGroupSmall_[123]:800:0.005" Mug:700:0.004 Schilderkette:260:0.003 Kamin:7500:0.006
 //     Laterne:1100:0.0016 Pflanze_7:2600:0.01 Pflanze_6:2600:0.0012 Pflanze_4:1500:0.004 Pflanze_8:2600:0.012 Kerzenstumpf:260:0.004
@@ -11,7 +11,8 @@
 // Paket „Morgenhain“ (PFX=MH FARBE=0.03, danach glb_pack.mjs und stufen.mjs morgenhain_mobil_plus_fern.bin):
 //   morgenhain_mobil_plus.glb aus morgenhain.glb: Skull:900:0.005 Pot2:480:0.008 Pot1Broken:520:0.008 Pot2Broken:460:0.008 Pot3Broken:500:0.008
 //     Trittplatte:800:0.004 StallEmpty:1300:0.012 StallCartEmpty:1900:0.012 Falter:420:0.01
-import fs from 'fs'; import { lies, netzteil, vereinfache } from './glb_lesen.mjs';
+import fs from 'fs'; import { lies, netzteil, vereinfache, schuetze } from './glb_lesen.mjs';
+const SCHUTZ = +(process.env.SCHUTZ || 0);   // ab dieser Größe (m) verschwindet kein einzelner Körper; Leuchtstoffe und bewegte Teile nie
 const PFX = process.env.PFX || 'MO', FARBE = +(process.env.FARBE || 0);   // Vorsatz der Bausteine; Gewicht der Eckfarben
 const [src, ziel, ...AUFTRAG] = process.argv.slice(2), G = lies(src), { J, les } = G, views = [], acc = [], out = [], nodes = [], meshes = [], oben = []; let len = 0;
 const setz = (A, c, a, idx) => {
@@ -27,21 +28,21 @@ for (const auftrag of AUFTRAG) {
   const [re, zahl, fehler, gn = 0.015, gf = FARBE] = auftrag.split(':');
   for (const top of J.scenes[0].nodes) {
     if (!new RegExp('^' + PFX + '_(' + re + ')$').test(J.nodes[top].name)) continue; const vor = dreiecke(top), anteil = Math.min(1, +zahl / vor); let nach = 0;
-    const geh = (i) => {
-      const q = { ...J.nodes[i] }, id = nodes.length; nodes.push(q);
+    const geh = (i, oben_) => {
+      const q = { ...J.nodes[i] }, id = nodes.length, bew = oben_ || !!q.extras?.bewegung; nodes.push(q);
       if (q.mesh !== undefined) {
         const m = J.meshes[q.mesh], prims = [];
         for (const p of m.primitives) {
-          const T = netzteil(G, p), K = vereinfache(T, T.I.length / 3 * anteil, +fehler, +gn, 0.03, +gf); if (!K.length) continue; nach += K.length / 3;
+          const T = netzteil(G, p), K = SCHUTZ ? schuetze(T, vereinfache(T, T.I.length / 3 * anteil, +fehler, +gn, 0.03, +gf), +fehler, +gn, 0.03, +gf, SCHUTZ, bew || /Aqua|Glut|Gruen|Lila|Flamme|Feuer|Leucht/.test(J.materials[p.material].name)) : vereinfache(T, T.I.length / 3 * anteil, +fehler, +gn, 0.03, +gf); if (!K.length) continue; nach += K.length / 3;
           const neu = new Map(), D = new (new Set(K).size > 65535 ? Uint32Array : Uint16Array)(K.length); K.forEach((v, e) => { if (!neu.has(v)) neu.set(v, neu.size); D[e] = neu.get(v); }); const att = {};
           for (const [name, ai] of Object.entries(p.attributes)) { const { A, c, a } = les(ai), B = new A.constructor(neu.size * c); for (const [alt, w] of neu) for (let e = 0; e < c; e++) B[w * c + e] = A[alt * c + e]; att[name] = setz(B, c, a); }
           prims.push({ attributes: att, indices: setz(D, 1, { componentType: D.BYTES_PER_ELEMENT > 2 ? 5125 : 5123, type: 'SCALAR' }, true), material: p.material });
         }
         if (prims.length) { meshes.push({ name: m.name, primitives: prims }); q.mesh = meshes.length - 1; } else delete q.mesh;
       }
-      if (q.children) q.children = q.children.map(geh); return id;
+      if (q.children) q.children = q.children.map(k => geh(k, bew)); return id;
     };
-    oben.push(geh(top)); console.log(J.nodes[top].name, vor, '→', nach);
+    oben.push(geh(top, false)); console.log(J.nodes[top].name, vor, '→', nach);
   }
 }
 const stoffe = J.materials.map(m => { const q = structuredClone(m); delete q.normalTexture; delete q.emissiveTexture; if (q.pbrMetallicRoughness) delete q.pbrMetallicRoughness.baseColorTexture; return q; });

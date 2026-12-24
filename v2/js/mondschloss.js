@@ -22,11 +22,11 @@ export async function zusatz(loadKit, url) {
   await loadKit(url);
   for (const [n, e] of Object.entries(lib)) if (n.startsWith('MO_') && !vor.has(e)) for (const p of e.parts) { let q = stoff.get(key(p)); if (!q) { const w = stoff.get((p.still || p.mat).name + '|' + !p.mov); if (w) { const s = w.still || w.mat; q = { mat: p.mov ? moveMaterial(s) : s, still: s }; stoff.set(key(p), q); } } if (q) { p.mat = q.mat; if (p.still) p.still = q.still || q.mat; } }
 }
-// mondschloss_mobil_plus.glb: Bausteine, denen die leichte Fassung zu viel weggenommen hatte (Fassreifen, Bücher, Rahmenecken, Kopf des Händlers)
+export const MO = { leicht: false };
 export async function ladeMondschloss(loadKit, leicht) {
+  MO.leicht = !!leicht;
   const u = 'assets/mondschloss' + (leicht ? '_mobil' : '');
   try { await loadKit(u + '.glb'); } catch (e) { console.warn('Mondschloss-Kit fehlt, das Schloss bleibt beim alten Bausatz', e); return; }
-  for (const z of leicht ? ['assets/mondschloss_extra.glb', 'assets/mondschloss_mobil_plus.glb'] : ['assets/mondschloss_extra.glb']) await zusatz(loadKit, z).catch(e => console.warn('Zusatz fehlt:', z, e));
   await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen des Schlosses fehlen, alles bleibt fein', e)); await feuerFuer('MO', leicht);
 }
 

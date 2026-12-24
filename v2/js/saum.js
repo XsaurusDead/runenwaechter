@@ -13,7 +13,8 @@ export function kuerzeBeine(scene, name) {
   for (const o of netze) {
     const g = o.geometry, A = g.attributes.position, J = g.attributes.skinIndex, G = g.attributes.skinWeight, { istB, R } = ruhe(o, scene), n = A.count, oben = new Uint8Array(n);
     for (let i = 0; i < n; i++) { let s = 0, k = J.getX(i); if (istB[k]) s += G.getX(i); const k2 = J.getY(i); if (istB[k2]) s += G.getY(i); if (s < 0.3) continue; if (istB[J.getZ(i)]) s += G.getZ(i); if (istB[J.getW(i)]) s += G.getW(i); if (s > 0.5 && P.fromBufferAttribute(A, i).applyMatrix4(R[k]).y > y0) oben[i] = 1; }
-    const I = g.index.array, neu = new I.constructor(I.length); let m = 0; for (let t = 0; t < I.length; t += 3) { const a = I[t], c = I[t + 1], d = I[t + 2]; if (oben[a] && oben[c] && oben[d]) continue; neu[m] = a; neu[m + 1] = c; neu[m + 2] = d; m += 3; } if (m < I.length) g.setIndex(new THREE.BufferAttribute(neu.slice(0, m), 1));
+    const ohne = (I) => { const neu = new I.constructor(I.length); let m = 0; for (let t = 0; t < I.length; t += 3) { const a = I[t], c = I[t + 1], d = I[t + 2]; if (oben[a] && oben[c] && oben[d]) continue; neu[m] = a; neu[m + 1] = c; neu[m + 2] = d; m += 3; } return m < I.length ? neu.slice(0, m) : I; };
+    const neu = ohne(g.index.array); if (neu !== g.index.array) g.setIndex(new THREE.BufferAttribute(neu, 1)); if (g.userData.listen) g.userData.listen = g.userData.listen.map(ohne);
   }
 }
 // Zylinder um die Körpermitte: je Richtung und Höhe der größte Abstand von Gewand und Bein. Ergebnis: Höhe, über der das Gewand rundum geschlossen ist und außen liegt

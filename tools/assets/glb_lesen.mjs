@@ -25,9 +25,9 @@ export function netzteil({ les, komma }, p) {
   return { I, P, Q: P.map(x => Math.round(x * 5000) / 5000), W, F, n };
 }
 // gf > 0: auch die Eckfarben zählen (gemalte Muster, die nur in den Ecken stecken: Streifen, Runen, Augenhöhlen)
-export const vereinfache = ({ I, Q, W, F, n }, ziel, fehler, gn, gu, gf = 0) => {
+export const vereinfache = ({ I, Q, W, F, n }, ziel, fehler, gn, gu, gf = 0, alles = false) => {
   const mit = gf > 0 && F, c = mit ? 8 : 5, G = mit ? new Float32Array(n * 8) : W; if (mit) for (let v = 0; v < n; v++) { for (let e = 0; e < 5; e++) G[v * 8 + e] = W[v * 5 + e]; for (let e = 0; e < 3; e++) G[v * 8 + 5 + e] = F[v * 3 + e]; }
-  return S.simplifyWithAttributes(I, Q, 3, G, c, mit ? [gn, gn, gn, gu, gu, gf, gf, gf] : [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, ['ErrorAbsolute', 'Prune'])[0];
+  return S.simplifyWithAttributes(I, Q, 3, G, c, mit ? [gn, gn, gn, gu, gu, gf, gf, gf] : [gn, gn, gn, gu, gu], null, Math.min(I.length, Math.max(3, Math.ceil(ziel) * 3)), fehler, alles ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Prune'])[0];
 };
 // Laub und Bretterwerk bestehen aus vielen einzelnen Formen, die der Vereinfacher nicht verbindet: Ecken in Würfeln der Kante w zusammenfassen, bis das Ziel erreicht ist
 export function klumpen(T, I, ziel, grenze, bunt = false) {   // bunt: jeden Würfel vertritt die Ecke, deren Farbe dem Mittel am nächsten kommt (sonst die erste)
@@ -39,4 +39,19 @@ export function klumpen(T, I, ziel, grenze, bunt = false) {   // bunt: jeden Wü
     if (N.length && N.length < best.length) best = N; if (N.length <= ziel * 3) break;
   }
   return best;
+}
+// Kein Einzelteil verschwindet: Der Vereinfacher wirft kleine abgeschlossene Körper (Nieten, Kristalle, Funken, Blasen) als Ersten weg. Hier wird je zusammenhängendem Körper
+// verglichen; ist er fast weg, kommt er einzeln und mit einem Fehler passend zu seiner eigenen Größe zurück. klein: Körper darunter (Diagonale in Metern) dürfen fehlen,
+// außer bei wichtig (Leuchtstoffe und bewegte Teile). Dünne Stäbe fallen bei zu großem Fehler flach zusammen: dann wird feiner geteilt.
+export function schuetze(T, K, fehler, gn, gu, gf, klein = 0.01, wichtig = false, flaeche = 0) {   // flaeche: Körper mit weniger Oberfläche (m²) dürfen auch fehlen (Fernstufen)
+  const { I, Q, n } = T, V = Uint32Array.from({ length: n }, (_, i) => i), fund = (i) => { while (V[i] !== i) i = V[i] = V[V[i]]; return i; }, ort = new Map();
+  for (let v = 0; v < n; v++) { const k = Q[v * 3] + ',' + Q[v * 3 + 1] + ',' + Q[v * 3 + 2]; if (ort.has(k)) V[fund(v)] = fund(ort.get(k)); else ort.set(k, v); }
+  for (let t = 0; t < I.length; t += 3) { V[fund(I[t + 1])] = fund(I[t]); V[fund(I[t + 2])] = fund(I[t]); }
+  const fl = (L, t) => { const a = L[t] * 3, b = L[t + 1] * 3, c = L[t + 2] * 3, x = Q[b] - Q[a], y = Q[b + 1] - Q[a + 1], z = Q[b + 2] - Q[a + 2], u = Q[c] - Q[a], v = Q[c + 1] - Q[a + 1], w = Q[c + 2] - Q[a + 2]; return Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) / 2; };
+  const TE = new Map(); for (let t = 0; t < I.length; t += 3) { const k = fund(I[t]); let e = TE.get(k); if (!e) TE.set(k, e = { I: [], K: [], vor: 0, nach: 0, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); e.I.push(I[t], I[t + 1], I[t + 2]); e.vor += fl(I, t); for (let j = 0; j < 3; j++) for (let a = 0; a < 3; a++) { const x = Q[I[t + j] * 3 + a]; if (x < e.lo[a]) e.lo[a] = x; if (x > e.hi[a]) e.hi[a] = x; } }
+  for (let t = 0; t < K.length; t += 3) { const e = TE.get(fund(K[t])); e.K.push(K[t], K[t + 1], K[t + 2]); e.nach += fl(K, t); }
+  const aus = []; for (const e of TE.values()) { const d = Math.hypot(e.hi[0] - e.lo[0], e.hi[1] - e.lo[1], e.hi[2] - e.lo[2]);
+    if (e.nach > e.vor * 0.45 || e.vor < 1e-8 || (!wichtig && (d < klein || e.vor < flaeche))) { for (const x of e.K) aus.push(x); continue; }
+    let g = Math.min(Math.max(fehler, d * 0.03), d * (wichtig ? 0.07 : 0.10)), J = Uint32Array.from(e.I); let r = J; for (let runde = 0; runde < 7; runde++, g *= 0.6) { const N = vereinfache({ ...T, I: J }, 2, g, gn, gu, gf, true); let f = 0; for (let t = 0; t < N.length; t += 3) f += fl(N, t); if (f > e.vor * 0.4) { r = N; break; } } for (const x of r) aus.push(x); }
+  return Uint32Array.from(aus);
 }

@@ -169,6 +169,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `fernstufen.mjs` | berechnet die Fernstufen des Schlosses (nach jeder Änderung an den `mondschloss`-Kits neu ausführen) |
 | `stufen.mjs` | berechnet die Fernstufen der Ebenen-Pakete (Morgenhain): zwei kürzere Dreieckslisten je Baustein ohne eigene Fernfassung |
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
+| `figurfern.mjs` | hängt an die GLB-Dateien der Magier und des Händlers kürzere Dreieckslisten für die Ferne (`primitive.extras.fern`), nach jeder Änderung an einer Figur neu ausführen: `node figurfern.mjs .011 …_mobil.glb` (Quest), `node figurfern.mjs .005,.011 ….glb` (PC) |
 | `figurstufe.mjs` | kürzere Dreieckslisten für Figuren mit Skelett, mehrere Figuren in einer Datei |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
 
@@ -219,8 +220,7 @@ Weltkarte auf dem Globus, Bosse, Magier, Zauberstäbe, Trophäen, Gemälde und W
 |---|---|
 | `mondschloss.glb` | PC-Fassung (97 Bausteine), unverändert übernommen |
 | `mondschloss_mobil.glb` | leichte Fassung für Quest und niedrigere Grafikstufen, unverändert übernommen |
-| `mondschloss_extra.glb` | Himmelsglobus der Sternwarte, aus dem Einzelmodell verkleinert |
-| `mondschloss_mobil_plus.glb` | 25 Bausteine der leichten Fassung in besserer Qualität, neu aus der PC-Fassung (Kamin, Laterne, Pflanzen, Kessel, Banner, Käfig, Fassreifen, Bücher, Rahmen, Münzen, Kopf des Händlers …) |
+| `mondschloss/Kassetten.webp`, `Kassetten_mobil.webp` | vier Bilder der bemalten Decke unter der Empore (`kassetten.js`) |
 | `mondschloss_fern.bin`, `mondschloss_mobil_fern.bin` | Fernstufen: zwei kürzere Dreieckslisten je Teil |
 
 Die letzten vier entstehen mit `kit_schonend.mjs` und `fernstufen.mjs` (Aufrufe stehen in den Dateien). Der fertige Gemälderahmen des

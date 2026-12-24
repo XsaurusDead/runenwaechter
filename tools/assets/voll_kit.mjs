@@ -9,7 +9,7 @@ for (const n of N) {
   const { J: V, B } = lies(`${ordner}/${n}.glb`), nv = J.bufferViews.length, na = J.accessors.length, nm = J.meshes.length, nk = J.nodes.length; (V.extensionsUsed || []).forEach(x => ext.add(x));
   const bild = new Set((V.images || []).map(i => i.bufferView)); (V.bufferViews || []).forEach((v, i) => { const q = { ...v, buffer: 0 }; if (bild.has(i)) { q.byteOffset = 0; q.byteLength = 4; J.bufferViews.push(q); return; } const u = B.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), pad = (4 - u.length % 4) % 4; q.byteOffset = len; out.push(u, Buffer.alloc(pad)); len += u.length + pad; J.bufferViews.push(q); });
   for (const a of V.accessors) J.accessors.push({ ...a, bufferView: a.bufferView + nv });
-  for (const m of V.meshes) J.meshes.push({ ...m, primitives: m.primitives.map(p => ({ ...p, indices: p.indices + na, attributes: Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, i + na])), material: stoff(V.materials[p.material]) })) });
+  for (const m of V.meshes) J.meshes.push({ ...m, weights: undefined, primitives: m.primitives.map(p => ({ ...p, targets: undefined, indices: p.indices + na, attributes: Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, i + na])), material: stoff(V.materials[p.material]) })) });
   for (const q of V.nodes) { const k = { ...q }; if (k.mesh !== undefined) k.mesh += nm; if (k.children) k.children = k.children.map(i => i + nk); delete k.skin; J.nodes.push(k); }
   J.scenes[0].nodes.push(J.nodes.push({ ...(oben.get(n)?.extras ? { extras: oben.get(n).extras } : {}), name: n, children: V.scenes[0].nodes.map(i => i + nk) }) - 1);
 }
