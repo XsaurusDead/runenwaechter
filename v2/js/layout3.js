@@ -358,7 +358,7 @@ export function makeLayout3(seed = 49) {
     if (e) { const A = nodes[onPath.has(e.a) ? e.a : e.b], B = nodes[onPath.has(e.a) ? e.b : e.a], ux = Math.sign(B.x - A.x), uz = Math.sign(B.z - A.z), rot = ux ? Math.PI / 2 : 0, an = railNode.has(A.id) ? GS / 2 : 0, x0 = A.x + (uz ? an : 0), z0 = A.z + (ux ? an : 0);   // schließt an die Drehplatte an, wenn dort eine liegt
       gleise(x0, z0, ux, uz, an ? (ux || uz) * an + PLATTE : 1.4, 8.6); prop('Lore', x0 + ux * 5.6, z0 + uz * 5.6, rot, 1, 0.1, 0.6); props.push({ n: 'Prellbock', x: x0 + ux * 8.3, y: 0, z: z0 + uz * 8.3, rot, s: 1 }); } }
   // Stummel: Geröll bis unter die Firste, davor ein gebrochener Türstock
-  for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); seg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1 }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); props.push({ n: 'Balkenschutt', x: s.x - s.dx * 2.0 + s.dz * 0.6, y: 0, z: s.z - s.dz * 2.0 + s.dx * 0.6, rot: rot + 0.6, s: 0.8, fest: 1 }); }
+  for (const s of stubs) { const rot = Math.atan2(s.dx, s.dz); props.push({ n: 'Geroell', x: s.x, y: 0, z: s.z, rot: rot + Math.PI, s: 0.82, k: 2.4 }); seg(s.x - s.dz * 1.6 - s.dx * 1.3, s.z - s.dx * 1.6 - s.dz * 1.3, s.x + s.dz * 1.6 - s.dx * 1.3, s.z + s.dx * 1.6 - s.dz * 1.3, 0.4, 'ding'); frames.push({ x: s.x - s.dx * 2.6, z: s.z - s.dz * 2.6, rot: s.dx ? Math.PI / 2 : 0, w: 4 * GS, kind: 'bruch', tilt: 0.1, ende: true }); lamp(s.x - s.dx * 3.4, s.z - s.dz * 3.4, 2.5, true, 0.6); props.push({ n: 'Balkenschutt', x: s.x - s.dx * 2.0 + s.dz * 0.6, y: 0, z: s.z - s.dz * 2.0 + s.dx * 0.6, rot: rot + 0.6, s: 0.8, fest: 1 }); }
   for (const q of squeezes) { props.push({ n: 'Geroell', x: q.x, y: 0, z: q.z, rot: q.rot + Math.PI / 2, s: 0.5, k: 2 }); prop('Fels_2', q.x + 0.9, q.z + 0.6, 1, 0.8, 0).fest = 1; frames.push({ x: q.x, z: q.z, rot: q.rot ? 0 : Math.PI / 2, w: 2.4, kind: 'bruch', tilt: 0.2 }); }
   // Schluchten: Warnlampen an beiden Kanten, abgerissene Gleise, Geröll am Rand
   for (const p of pits) {
@@ -670,6 +670,16 @@ export function makeLayout3(seed = 49) {
     const s = Math.sin(f.rot), c = Math.cos(f.rot), dx = l.x - f.x, dz = l.z - f.z, t = dx * s + dz * c; if (Math.abs(t) > 0.4 || Math.abs(dx * c - dz * s) > f.w / 2) continue;
     const k = (t < 0 ? -0.45 : 0.45) - t; if (walkAt(l.x + s * k, l.z + c * k)) { l.x += s * k; l.z += c * k; }
   }
+  // Gebrochene Türstöcke: Der herabgestürzte Balken sperrt den Spieler dort, wo er unter Brusthöhe liegt. Am hohen Ende geht es darunter durch.
+  // Gesperrt wird nur, wenn daneben wirklich ein Durchgang bleibt. Drehung und Maßstab wie in world3.js (jeder zweite steht andersherum).
+  frames.forEach((f, nr) => { if (f.kind !== 'bruch') return;
+    const breit = f.w > 3.6, schmal = f.w < 2.8, sx = f.w / (breit ? 4 : schmal ? 2.4 : 3.2), sg = nr % 2 ? -1 : 1, h = f.w / 2, s = Math.sin(f.rot), c = Math.cos(f.rot), [a0, b0, a1, b1] = breit ? [-0.1, 0.36, 0.9, 0.55] : schmal ? [0, 0.33, 0.75, 0.52] : [-0.1, 0.32, 0.85, 0.53];
+    const ort = (x, z) => [f.x + sg * (x * sx * c + z * s), f.z + sg * (z * c - x * sx * s)], [ax, az] = ort(a0, b0), [bx, bz] = ort(a1, b1);
+    const Q = 0.1, nx = Math.floor((h - 0.3) / Q), nz = 16, zu = (i, k) => { const p = { x: f.x + (i * c + k * s) * Q, z: f.z + (k * c - i * s) * Q }; return colP.resolve(p, 0.38); };   // 8 cm Luft je Seite
+    const durch = () => { const da = new Set(), l = []; for (let i = -nx; i <= nx; i++) if (!zu(i, -nz)) { da.add(i + '|' + -nz); l.push([i, -nz]); }
+      for (const [i, k] of l) for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + di, z = k + dk, n = x + '|' + z; if (Math.abs(x) > nx || Math.abs(z) > nz || da.has(n) || zu(x, z)) continue; if (z === nz) return true; da.add(n); l.push([x, z]); } return false; };
+    if (!f.ende && !durch()) return;
+    const sperre = colP.addSeg(ax, az, bx, bz, 0.1, 'balken'); if (!f.ende && !durch()) sperre.off = true; });   // ende: dahinter liegt ohnehin nur die Halde
   return {
     name: 'Die verlassene Kohlemine', variant: VAR.id, variantName: VAR.name, level: 3, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },
