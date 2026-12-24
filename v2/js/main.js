@@ -61,6 +61,7 @@ import { ladeZauberwerk } from './zauberwerk.js';
 import { warmRuneFX } from './rune-bridge.js';
 import { runeGroups } from './rune-player.js';
 import { vorholen } from './vorladen.js';
+import { Reise, ladestand, geduldig, atemzug } from './reise.js';
 import { wasserVorbereiten } from './wasser.js';
 
 const $ = (id) => document.getElementById(id);
@@ -205,7 +206,7 @@ function handleEvent(ev) {
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; healLeft = manaLeft = 0; held = null; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
       break;
     case 'revive': if (!LP.alive) { LP.alive = true; LP.hp = Math.round(LP.maxHp * (ev.hp || 0.4)); LP.invuln = 1.5; sfx('heal'); announce([{ t: 'Du lebst wieder!', c: '#9aff9a' }], 2); } break;
-    case 'heal': { const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
+    case 'heal': { if (!LP.alive) break; const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
     case 'kh': {
       addStat('kills'); merkeSieg(ev.k); if (ev.k === 'phoenix') merkeSieg('azgor'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
       if (ev.cid) { const n = RUN.cid[ev.cid] = (RUN.cid[ev.cid] || 0) + 1; maxStat('chain', n); }
@@ -520,7 +521,7 @@ rig.on.key = (code, key) => {
 };
 
 // ================================================================ Welten, Ausrüstung, Schloss
-const warmer = new Warmer(renderer, scene, camera); let loadTok = 0;
+const warmer = new Warmer(renderer, scene, camera), reise = new Reise(rig, lightKits()); let loadTok = 0;
 // Gegnereffekte der anderen Ebenen (die eigenen Zauber gehören nie dazu)
 const fremdeFx = (id) => { const s = new Set(); for (const l of LEVELS) if (l.id !== id) for (const f of LEVEL_MODS[l.id].fx || []) s.add(f); for (const f of LEVEL_MODS[id]?.fx || []) s.delete(f); return s; };
 function setWorld(name) {
@@ -528,7 +529,7 @@ function setWorld(name) {
   if (G.worldName === 'hub' && name !== 'hub') burg.verlassen(); hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
-  if (name === 'hub') { dropWorlds(); loadTok++; }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
+  if (name === 'hub') { dropWorlds(); loadTok++; reise.ende(); }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
   grafikFrei(scene, runeGroups(fremdeFx(name)), name === 'hub' ? null : hub.group);
   if (name === 'hub') grafikHoch(hub.group, renderer);
 }
@@ -909,7 +910,7 @@ function update(dt) {
   setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); burg.vor(); G.world.update(dt, time, rig.headPos(), fx);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
-  werkTakt(dt, time, rig.headPos()); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
+  werkTakt(dt, time, rig.headPos()); reise.update(dt); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
   // Erfolge prüfen und ansagen
   achT -= dt;
   if (achT <= 0 && (G.state === 'hub' || G.state === 'play')) { achT = 1.5; if (statsDirty) checkAchievements(); }
@@ -936,6 +937,7 @@ function enterHub(mode) {
   if (mode === 'vr') rig.setVR(); else if (mode === 'desk') { rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); }
   MP.myRun = null;
   burg.betreten();   // jeder Spieler wacht in seinem eigenen Zimmer auf
+  setTimeout(() => { if (G.state === 'hub') reise.hole(profile.level); }, 5000);   // Bild der zuletzt gewählten Ebene für die Reise
   applyEquip(); stations.refresh(); checkAchievements();
   // Die ersten Besuche im Schloss: womit man etwas benutzt und wie man sich zurechtfindet
   if (mode && (profile.schlossHinweis || 0) < 3) { profile.schlossHinweis = (profile.schlossHinweis || 0) + 1; saveProfile(); const vr = mode === 'vr'; setTimeout(() => { if (G.state === 'hub' && annT <= 0) announce([{ t: 'Willkommen zu Hause', c: '#ffe2a0' }, { t: vr ? 'Zeigen und rechter Abzug: benutzen' : 'Zeigen und Klick: benutzen', c: '#ffffff' }, { t: vr ? 'Rechten Stick drücken: Schlosskarte' : 'Taste K: Schlosskarte', c: '#d8cce8' }], 7); }, 1600); }
@@ -954,11 +956,14 @@ function startRun(li, di) {
 // seed: Karte der Ebene (nur Mitspieler bekommen ihn vom Host; der Host würfelt für jede Ebene neu)
 async function beginLevel(lvl, diff, carry, seed) {
   const slots = carry ? G.slots : null, tok = ++loadTok;
-  announce([{ t: `${lvl.name} …`, c: '#d8cce8' }], 60);
-  // Laden mit Zeitgrenze: schlägt es fehl, geht es zurück ins Schloss statt im Schwarzen zu hängen
-  try { await Promise.race([loadLevel(lvl.id), new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), 60000))]); }
+  announcer.mesh.visible = false; annT = 0; reise.zeige(lvl, diff, online(), renderer.getDrawingBufferSize(new THREE.Vector2()).y);
+  // Laden, solange Daten kommen: reißt das Netz ab, geht es zurück ins Schloss statt im Schwarzen zu hängen
+  const zahl = (x) => x.toLocaleString('de-DE', { maximumFractionDigits: 0 }), schau = () => { const s = ladestand(lvl.id, lightKits()); reise.stand(s.k < 0.995 ? `Die Welt kommt herbei … ${zahl(s.da)} von ${zahl(s.alles)} MB` : 'Die Welt wird ausgepackt …', 0.70 * s.k); }, uhr = setInterval(schau, 200);
+  try { await geduldig(loadLevel(lvl.id)); }
   catch (e) { if (tok !== loadTok) return; levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
+  finally { clearInterval(uhr); }
   if (tok !== loadTok) return;   // inzwischen zurück im Menü oder Schloss
+  reise.stand('Berge, Bäume und Wege wachsen …', 0.76); await atemzug(); if (tok !== loadTok) return;
   if (MP.role !== 'client') seed = newSeed();
   if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log.clear(); }
   clearRun();
@@ -974,7 +979,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
   wasserVorbereiten(renderer);
-  await warmer.run({ skip: [hub.group], keys: levelMobs[lvl.id] || [], more: [...G.view.samples(), prunkMuster()], ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
+  await warmer.run({ stand: (k) => reise.stand('Kreaturen erwachen, Zauber laden sich auf …', 0.84 + 0.15 * k), skip: [hub.group], keys: levelMobs[lvl.id] || [], more: [...G.view.samples(), prunkMuster()], ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
@@ -985,7 +990,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   W.group?.userData.wetter?.vorab(renderer, rig.headPos());
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
   $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · C Dash · F Buch · K Karte · H/M Trank · Tab · Esc';
-  G.sim.start();
+  G.sim.start(); reise.stand('Es geht los!', 1); reise.ende();
   // Ist die Ebene in Gang, kommen die Dateien der nächsten schon in den Zwischenspeicher
   const next = LEVELS.find(l => l.id === lvl.id + 1 && l.built); if (next) setTimeout(() => { if (tok === loadTok && G.state === 'play') vorholen(next.id, lightKits()); }, 15000);
 }
@@ -994,7 +999,7 @@ function endRun(ev, silent = false) {
   G.state = 'end'; casting.cancel(); if (settings.open) settings.close(); if (!silent) setMusic('ende', { restart: true });
   if (ev.win) for (const a of avatars.values()) a.fig.zeige('Jubel');   // Sieg: die Mitspieler jubeln
   const gain = ev.win ? ev.reward + ev.coins : Math.floor(ev.coins / 2);
-  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.hp / LP.maxHp, epicSlots: G.slots.filter(s => s && s.rarity >= 2).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
+  recordRun({ level: G.level.id, diff: DIFFS.indexOf(G.diff), time: ev.time, win: ev.win, coins: gain, noDamage: !RUN.damaged, potions: RUN.potions, onlyBase: !RUN.usedSlot, hpFrac: LP.alive ? LP.hp / LP.maxHp : 1, epicSlots: G.slots.filter(s => s && s.rarity >= 2).length, players: 1 + (MP.role === 'host' ? MP.remotes.size : Math.max(0, MP.poses.length - 1)), fogBoss: !!RUN.fogBoss });
   // Marathon: alle drei Ebenen hintereinander in einem Run
   if (ev.win) { CHAIN.push(G.level.id); if (G.level.id === LEVELS.at(-1).id && LEVELS.every(l => CHAIN.includes(l.id))) maxStat('marathon', DIFFS.indexOf(G.diff) + 1); } else CHAIN = [];
   const news = checkAchievements(false); saveProfile();
@@ -1007,7 +1012,7 @@ function endRun(ev, silent = false) {
   for (const n of news.slice(0, 4)) lines.push({ t: `Erfolg: ${achLine(n)} – ${n.reward}`, c: '#9aff9a' });
   // Nach einem Sieg geht es auf Wunsch gleich in die nächste Ebene (Zauber, Tränke und Leben bleiben); sie wird schon jetzt geladen
   const next = ev.win ? LEVELS.find(l => l.id === G.level.id + 1 && l.built) : null, diff = G.diff;
-  if (next) loadLevel(next.id).catch(() => { /* beim Betreten wird es erneut versucht */ });
+  if (next) { reise.hole(next.id); loadLevel(next.id).catch(() => { /* beim Betreten wird es erneut versucht */ }); }
   const options = [];
   if (MP.role === 'client') { lines.push({ t: 'Der Host entscheidet, wie es weitergeht …', c: '#d8cce8' }); openMenu({ title: !ev.win ? 'Run gescheitert' : G.level.id === LEVELS.at(-1).id ? 'Der Höllenschlund ist bezwungen!' : 'Ebene geschafft!', color: ev.win ? 0xffe2a0 : 0xff8a7a, lines, options: [{ key: '9', label: 'Lobby verlassen', fn: () => leaveLobby('Du hast die Lobby verlassen.') }] }); return; }
   if (next) options.push({ key: '1', label: `Weiter: ${next.name}`, c: '#9aff9a', fn: () => transition(() => beginLevel(next, diff, true)) });
@@ -1020,7 +1025,7 @@ function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ 
 function backToMenu() {
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
   if (MP.role === 'client' && G.state === 'play') MP.stash = { run: MP.myRun, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };   // wer im selben Run wieder einsteigt (VR kurz verlassen), behält seine Zauber
-  clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
+  reise.ende(true); clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu(); showPage('pgMain');
 }

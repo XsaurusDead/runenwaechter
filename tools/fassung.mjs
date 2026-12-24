@@ -6,6 +6,10 @@ import fs from 'node:fs'; import path from 'node:path'; import { createHash } fr
 const wurzel = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), v2 = path.join(wurzel, 'v2'), seite = path.join(v2, 'index.html');
 const summe = (b) => createHash('sha256').update(b).digest('hex').slice(0, 10), DREI = 'https://cdn.jsdelivr.net/npm/three@0.180.0/';
 
+// Dateigrößen (kB) zu den Listen in vorrat.js: Daraus rechnet die Reisetafel den Ladestand
+{ const d = path.join(v2, 'js', 'vorrat.js'), alt = fs.readFileSync(d, 'utf8'), kopf = alt.split('export const KB')[0].trimEnd(), KB = {}; for (const m of kopf.matchAll(/'(assets\/[^']+)'/g)) { const f = path.join(v2, m[1]); if (fs.existsSync(f)) KB[m[1]] = Math.max(1, Math.round(fs.statSync(f).size / 1000)); }
+  const neu = kopf + '\nexport const KB = ' + JSON.stringify(KB).replace(/"/g, "'") + ';\n'; if (neu !== alt && !process.argv.includes('--pruefen')) fs.writeFileSync(d, neu); }
+
 // Alle Skripte, die main.js direkt oder über andere lädt
 const skripte = new Map(), addons = new Set();
 (function lies(datei) {

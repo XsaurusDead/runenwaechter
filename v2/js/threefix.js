@@ -15,4 +15,4 @@ M.onBeforeRender = function (r, s, c, geo) { if (!this.forceSinglePass && this.t
 		` + C.lights_fragment_begin.slice(i, j + b.length) + ' } }' + C.lights_fragment_begin.slice(j + b.length); }
 // Bilder holt das Spiel bis zu dreimal nach, wenn das Netz kurz aussetzt (für die Modelle macht das fetch in index.html)
 { const alt = THREE.ImageLoader.prototype.load;
-  THREE.ImageLoader.prototype.load = function (url, ok, lauf, fehl) { let n = 0; const los = () => alt.call(this, url, ok, lauf, (e) => { if (n < 3) setTimeout(los, 400 * 3 ** n++); else fehl?.(e); }); return los(); }; }
+  THREE.ImageLoader.prototype.load = function (url, ok, lauf, fehl) { let n = 0; const da = (b) => { const N = globalThis.NETZ, i = String(url).indexOf('assets/'); if (N && i >= 0) { N.da[String(url).slice(i)] = Infinity; N.n++; } ok?.(b); }, los = () => alt.call(this, url, da, lauf, (e) => { if (n < 3) setTimeout(los, 400 * 3 ** n++); else fehl?.(e); }); return los(); }; }

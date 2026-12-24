@@ -18,8 +18,8 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 export class Warmer {
   constructor(renderer, scene, camera) { this.r = renderer; this.scene = scene; this.camera = camera; this.job = null; }
-  // skip: Gruppen der Szene, die nicht zu sehen sein werden (Schloss oder Ebene); keys: Gegnerarten; more: weitere Objekte (Beute); ohne: Effekte, die hier nicht vorkommen
-  async run({ skip = [], keys = [], more = [], runes = true, ohne = new Set(), ready = null } = {}) {
+  // skip: Gruppen der Szene, die nicht zu sehen sein werden (Schloss oder Ebene); stand(0..1): so viele Shader sind fertig; keys: Gegnerarten; more: weitere Objekte (Beute); ohne: Effekte, die hier nicht vorkommen
+  async run({ skip = [], keys = [], more = [], runes = true, ohne = new Set(), ready = null, stand = null } = {}) {
     if (ready) await Promise.race([ready, wait(6000)]);
     const extra = new THREE.Group(); extra.name = 'vorwaermen';
     for (const k of keys) { const s = enemySample(k); if (s) extra.add(s); }
@@ -31,7 +31,7 @@ export class Warmer {
       const list = this.scene.children.filter(o => !skip.includes(o));
       const mats = [...this.r.compile({ traverse: (f) => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, this.camera, this.scene)];
       const done = (m) => { const q = this.r.properties.get(m).currentProgram; return !q || q.isReady(); };
-      for (let i = 0; i < 160 && !mats.every(done); i++) await wait(25);
+      for (let i = 0; i < 160; i++) { let n = 0; for (const m of mats) if (done(m)) n++; stand?.(n / Math.max(1, mats.length)); if (n === mats.length) break; await wait(25); }
       // 2. Ein Bild lang alles zeichnen: lädt Texturen und Geometrien hoch (siehe frame)
       await Promise.race([new Promise(res => { this.job = { list, res }; }), wait(3000)]);
     } finally { this.job = null; this.scene.remove(extra); extra.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); o.userData.dispose?.(); }); extra.clear(); }

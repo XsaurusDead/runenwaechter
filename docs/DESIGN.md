@@ -1223,6 +1223,8 @@ Ein gemeinsames System für Schloss und alle Ebenen; die Zahlen je Stimmung (Him
 ## Vorladen und Grafikspeicher
 
 - **Vorladen:** 15 Sekunden nach dem Start einer Ebene holt `v2/js/vorladen.js` die Dateien der nächsten in den Zwischenspeicher des Browsers, gedrosselt und ohne sie auszupacken. Dasselbe passiert mit der am Globus gewählten Ebene. Welche Dateien das sind, steht in `v2/js/vorrat.js`; nach jedem neuen Modellpaket `node tools/vorladen.cjs` laufen lassen, danach `node tools/fassung.mjs`.
+- **Reisetafel** (`v2/js/reise.js`): Zwischen Schloss und Ebene steht statt Schwarz das Rundbild der Ebene (dieselben Bilder wie im Museum), davor Name, Schwierigkeit, eine Glasröhre mit dem echten Ladestand und wechselnde Ratschläge (Texte in `RAT`: allgemein, Brille, Browser, Mehrspieler, je Ebene). `index.html` zählt die Bytes je Datei mit (`NETZ`), die Dateigrößen schreibt `fassung.mjs` als `KB` in `vorrat.js`. Danach folgen Weltbau und Shader. Ansehen: `reise.zeige(…)`.
+- **Abbruch beim Laden:** Erst wenn 45 Sekunden lang gar keine Daten mehr kommen, gilt eine Ebene als gescheitert und es geht zurück ins Schloss (früher: starr nach 60 Sekunden, was bei langsamem Netz nie gereicht hätte). Was schon da ist, liegt beim nächsten Versuch im Zwischenspeicher.
 - **Grafikspeicher:** Beim Weltwechsel nimmt `grafikFrei()` alles von der Grafikkarte, was nicht in der Szene ist. Bilder, die nur in Shader-Zusätzen stecken (Boden, Fels, Wasser), findet es dort nicht; sie melden sich über `weltbilder` in `assets.js` an (`bild()` in `hd.js` tut das von selbst).
 
 ## Bosskämpfe in zwei Phasen (Ebenen 1 bis 4)
