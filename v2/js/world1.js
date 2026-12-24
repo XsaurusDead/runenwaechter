@@ -347,7 +347,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (let f = 0; f < 3; f++) { const cx = (r() - 0.5) * 120, cz = (r() - 0.5) * 120, rad = 30 + r() * 30, hgt = 26 + r() * 14, n = 4 + Math.floor(r() * 4);
     for (let i = 0; i < n; i++) birds.push({ cx, cz, rad: rad + i * 1.8, hgt: hgt + (i % 3) * 1.2, ph: i * 0.22 + f * 2, sp: 0.16 + f * 0.03 }); }
   // alle Flügel in einem Zeichenaufruf (zwei Instanzen je Vogel)
-  const vogel = hatMH('Vogel') ? schwarm('MH_Vogel', birds.length, { beidseitig: true }) : null; if (vogel) group.add(vogel.gruppe);
+  const vogel = hatMH('Vogel') ? schwarm('MH_Vogel', birds.length, { beidseitig: true, grob: MH.leicht ? 3 : 2 }) : null; if (vogel) group.add(vogel.gruppe);
   const birdMesh = vogel ? null : new THREE.InstancedMesh(wing, birdMat, birds.length * 2); if (birdMesh) { birdMesh.frustumCulled = false; birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(birdMesh); }
   const bB = new THREE.Matrix4(), bR = new THREE.Matrix4(), bW = new THREE.Matrix4(), bS = new THREE.Matrix4().makeScale(0.7, 0.7, 0.7), bFlip = new THREE.Matrix4().makeScale(-1, 1, 1);
 

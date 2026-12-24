@@ -194,7 +194,7 @@ export class View {
     root.position.set(x, y, z); root.rotation.y = rot;
     const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, shs: def.radius * 3.2, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
     for (const m of c.mats) m.userData.base = m.emissive.clone();
-    c.root.traverse(o => { if (o.isMesh) dissolvable(o.material, o.geometry, look.saum); });
+    c.root.traverse(o => { if (o.isMesh) { dissolvable(o.material, o.geometry, look.saum); if (def.boss) o.frustumCulled = false; } });
     // look.spawn: wer erst während der Ebene erscheint (nicht beim Laden), spielt einmal seinen Auftritt (Mumie steigt aus dem Sarg …)
     if (look.spawn && this.time > 3 && c.actions[look.spawn]) { v.spawnClip = look.spawn; v.holdT = c.actions[look.spawn].getClip().duration; }
     const bx = c.box.getSize(V()); v.h = bx.y * look.s; v.tall = bx.y > Math.max(bx.x, bx.z) * 0.95;

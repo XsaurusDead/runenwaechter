@@ -141,6 +141,8 @@ export async function loadKit(url) {
   }
 }
 
+// Hüllkugel der Figuren: Vielfaches der Ruhehaltung, gemessen über alle Clips (fernster Punkt; meist Tod oder Aufstehen)
+const GRIFF = { mumie: 2.8, geist: 2.6, kumpel: 2.4, frog: 2.3 };
 export async function loadCreature(key, url) {
   const gltf = await loader.loadAsync(url);
   gltf.scene.traverse(o => {
@@ -177,6 +179,8 @@ export async function loadCreature(key, url) {
   const clips = {};
   for (const c of gltf.animations) clips[c.name.replace(/^.*\|/, '').replace(/^(Spider|Rat|Wasp|Snake|Frog)_/, '')] = c;
   const box = new THREE.Box3().setFromObject(gltf.scene);
+  // Hüllkugel aus der Ruhehaltung, weit genug für alle Bewegungen: Wer hinter dem Rücken steht, wird nicht gezeichnet. Bosse nehmen view.js davon aus
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh && o.boundingBox) { o.boundingSphere = o.boundingBox.getBoundingSphere(new THREE.Sphere()); o.boundingSphere.radius *= GRIFF[key] || 2.1; o.frustumCulled = true; } });
   creatures[key] = { scene: gltf.scene, clips, box };
 }
 

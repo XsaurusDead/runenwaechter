@@ -80,14 +80,17 @@ export function tauscheHD(pfx, ziel = (kurz) => kurz) {
 const up = V(0, 1, 0);
 export const lage = (x, y, z, rot = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), typeof s === 'number' ? V(s, s, s) : s);
 
-// Eigenes Netz nur mit der Weitstufe (eigene Ecken, damit es beim Aufräumen der Welt für sich freigegeben werden kann)
-function weitnetz(geo) { if (!geo.userData.weit) return geo; const g = geo.clone(); g.userData = {}; g.setIndex(new THREE.BufferAttribute(Uint16Array.from(geo.userData.weit), 1)); return g; }
+// Eigenes Netz nur mit einer Fernstufe (1, 2 oder 3 = Weitstufe; fehlt sie, die nächstfeinere), mit eigenen Ecken, damit es beim Aufräumen der Welt für sich freigegeben werden kann
+function weitnetz(geo, k) { const l = [geo.userData.fern?.[0], geo.userData.fern?.[1], geo.userData.weit].slice(0, k).filter(x => x?.length).pop(); if (!l) return geo; const g = geo.clone(); g.userData = {}; g.setIndex(new THREE.BufferAttribute(Uint16Array.from(l), 1)); return g; }
+
+// Flügel sind dünn und werden beidseitig gezeichnet: die Dreiecke der Unterseite sieht dann niemand
+function oberseite(geo) { const I = geo.index.array, N = geo.attributes.normal, l = []; for (let i = 0; i < I.length; i += 3) if (N.getY(I[i]) + N.getY(I[i + 1]) + N.getY(I[i + 2]) > 0) l.push(I[i], I[i + 1], I[i + 2]); if (l.length < I.length * 0.25) return geo; const g = geo.clone(); g.userData = {}; g.setIndex(new THREE.BufferAttribute(Uint16Array.from(l), 1)); return g; }
 
 // ---- Geflügeltes in Schwärmen (Vögel, Schmetterlinge): Leib je Tier, Flügel zweimal, gemeinsam gezeichnet
-// setze(i, lage, schlag): lage = Matrix4 des Tiers, schlag = Winkel der Flügel; weg(i) blendet es aus; grob: Weitstufe benutzen
-export function schwarm(baustein, n, { farben = null, beidseitig = false, grob = false } = {}) {
+// setze(i, lage, schlag): lage = Matrix4 des Tiers, schlag = Winkel der Flügel; weg(i) blendet es aus; grob: so viele Fernstufen gröber (0 bis 3)
+export function schwarm(baustein, n, { farben = null, beidseitig = false, grob = 0 } = {}) {
   const T = lib[baustein].parts, leib = T.find(p => !p.mov), f1 = T.find(p => /^Fluegel1(_|$)/.test(p.node)), g = new THREE.Group(), stoff = (p, tint) => { const m = (p.still || p.mat).clone(); m.userData = { shared: false }; if (beidseitig || tint) m.side = THREE.DoubleSide; return m; };
-  const netz = (p, zahl, tint) => { const im = new THREE.InstancedMesh(grob ? weitnetz(p.geo) : p.geo, stoff(p, tint), zahl); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); return im; };
+  const netz = (p, zahl, tint) => { const q = grob ? weitnetz(p.geo, grob) : p.geo, im = new THREE.InstancedMesh(tint && grob ? oberseite(q) : q, stoff(p, tint), zahl); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); return im; };
   const L = netz(leib, n), F = netz(f1, n * 2, !!farben), pv = f1.mov.piv, A = new THREE.Matrix4(), B = new THREE.Matrix4(), hin = new THREE.Matrix4().makeTranslation(pv.x, pv.y, pv.z), zur = new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z), spiegel = new THREE.Matrix4().makeScale(-1, 1, 1), NULL = new THREE.Matrix4().makeScale(0, 0, 0);
   if (farben) { const c = new THREE.Color(); for (let i = 0; i < n; i++) { c.set(farben[i % farben.length]); F.setColorAt(i * 2, c); F.setColorAt(i * 2 + 1, c); } }
   // Der zweite Flügel ist gespiegelt, seine Dreiecke laufen also andersherum: beidseitig zeichnen und das Licht trotzdem von der echten Oberseite rechnen

@@ -212,7 +212,7 @@ export function buildCozy1(L, prep, ctx) {
   }
   // Schmetterlinge am Tag: ein Vorrat, der sich die Blumen in der Nähe des Spielers sucht (ein Zeichenaufruf)
   let falter = null, falterHD = null; const FN = MH.leicht ? 14 : 22, fl = [], FARBEN = [0xfff6e0, 0xffe066, 0xffa040, 0x9ccaff, 0xf6b0d8, 0xffffff];
-  if (C.falter && L.flowers.length && hatMH('Falter')) { falterHD = schwarm('MH_Falter', FN, { farben: FARBEN, grob: MH.leicht }); group.add(falterHD.gruppe); for (let i = 0; i < FN; i++) fl.push({ home: null, ph: i * 1.7, sp: 0.7 + (i % 5) * 0.12 }); }
+  if (C.falter && L.flowers.length && hatMH('Falter')) { falterHD = schwarm('MH_Falter', FN, { farben: FARBEN, grob: MH.leicht ? 1 : 0 }); group.add(falterHD.gruppe); for (let i = 0; i < FN; i++) fl.push({ home: null, ph: i * 1.7, sp: 0.7 + (i % 5) * 0.12 }); }
   else if (C.falter && L.flowers.length) {
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0, 0, -0.06, 0.11, 0.0, 0.07, 0, 0, -0.06, 0.11, 0.0, 0.07, 0.09, 0, -0.05], 3)); wing.computeVertexNormals();
     falter = new THREE.InstancedMesh(wing, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), FN * 2); falter.frustumCulled = false; falter.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
