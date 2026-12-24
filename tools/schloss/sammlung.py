@@ -217,4 +217,80 @@ for i, w in ((0, 0.0), (-1, 0.55), (1, -0.55)):
     a.lage = M.Identity(4) if not i else T(i * 0.50, 0, 0, w) @ T(i * 0.36, 0, 0); b_ = 0.46 if not i else 0.34; bo = spitzbogen(b_, 0.16, 1.75, 2.35 if not i else 2.1, 7); bi = [(-x, z) for x, z in bo][::-1]; a.scheibe(bi, -0.045, 'eiche', T(0, 0, 0, pi)); a.quader((b_ * 2 - 0.02, 0.03, 0.09), 'eiche_q', T(0, 0.068, 0.62), fase=0.01); a.quader((b_ * 2 - 0.02, 0.03, 0.09), 'eiche_q', T(0, 0.068, 1.45), fase=0.01); a.quader((0.10, 0.026, 1.75), 'eiche', T(0, 0.064, 0.20), fase=0.01)
     if not i: a.quader((0.09, 0.07, 1.55), 'eiche', T(0, 0.30, 0.0, 0, 0.17), fase=0.012); a.quader((0.40, 0.10, 0.06), 'eiche_q', T(0, 0.30, 0.0), fase=0.012)
 a.lage = M.Identity(4)
+# ================================================================ Verzauberter Haushalt: Besen, Staubwedel, Kassenbuch mit Feder, Strickzeug, Ritterrüstungen
+stoff('stroh', [(0, '8a5a1c'), (0.5, 'c8923c'), (1, 'f0cc78')], 3.0, streck=(6, 6, 0.6), stueck=0.35, kante=('fff0b8', 0.6), kantenweite=0.006, fuge=('2c1806', 0.9), relief=0.8, tiefe=0.01)
+stoff('stahl', [(0, '424a5c'), (0.45, '7a859a'), (1, 'b4c0d2')], 2.0, stueck=0.12, kante=('f4faff', 0.85), kantenweite=0.012, fuge=('10131c', 0.85), fugenweite=0.5, relief=0.4, tiefe=0.01)
+a = Bau('SD_Besen', 40, haengt=1.0)   # Ursprung am Boden unter den Borsten
+a.rohr(kurve([(0, 0, 0.36), (0.012, 0.006, 0.70), (-0.010, 0.0, 1.05), (0.004, -0.004, 1.42)], 5), [0.0165, 0.0155, 0.0150, 0.0145], 'eiche', 8, rau=0.002); a.dreh([(0, 1.40), (0.020, 1.41), (0.021, 1.43), (0.012, 1.445), (0, 1.45)], 'gold', 10, T(0.004, -0.004, 0))
+r_ = random.Random(3); a.dreh([(0.085, 0.03), (0.080, 0.14), (0.052, 0.30), (0.030, 0.40), (0, 0.44)], 'stroh', 12, streck=0.72)
+for i in range(58): w = tau * i / 58 + r_.uniform(-0.05, 0.05); f_ = 0.72; u = r_.uniform(0.85, 1.12); a.rohr([(0.026 * math.cos(w), 0.026 * f_ * math.sin(w), 0.42), (0.056 * math.cos(w), 0.056 * f_ * math.sin(w), 0.28), (0.100 * u * math.cos(w + 0.06), 0.100 * u * f_ * math.sin(w + 0.06), 0.12), (0.118 * u * math.cos(w + 0.10), 0.118 * u * f_ * math.sin(w + 0.10), r_.uniform(0.0, 0.025))], [0.0060, 0.0085, 0.0085, 0.0035], 'stroh', 4, spitz=False)
+for z, r in ((0.395, 0.036), (0.345, 0.047), (0.295, 0.060)): a.dreh([(r - 0.004, -0.014), (r + 0.004, -0.008), (r + 0.004, 0.008), (r - 0.004, 0.014)], 'leder', 12, T(0, 0, z), streck=0.74)
+stern(a, T(0, -0.050, 0.345), 0.034, 0.015, 0.012, 'gold')
+a = Bau('SD_Staubwedel', 41, haengt=1.4)   # Ursprung in der Griffmitte, Federn nach oben
+a.dreh([(0, -0.20), (0.016, -0.195), (0.019, -0.17), (0.012, -0.14), (0.014, -0.05), (0.017, 0.03), (0.012, 0.09), (0.022, 0.11), (0.026, 0.13), (0, 0.15)], 'eiche', 9); a.dreh([(0.012, 0.085), (0.024, 0.095), (0.024, 0.11)], 'gold', 9)
+for i in range(22): w = i * 2.39996; n_ = 0.12 + 1.15 * math.sqrt(i / 21); feder(a, T(0, 0, 0.115, w) @ T(0, 0, 0, 0, n_), 0.20 - 0.03 * (n_ > 1), 0.052, ('pl_blau', 'pl_creme', 'pl_rot')[i % 3])
+def seite(x): return 0.022 + 0.034 * math.sin(pi * min(1, (x / 0.215)) ** 0.62) * (1 - 0.25 * x / 0.215)   # Wölbung einer Buchseite
+a = Bau('SD_Kontobuch', 42, haengt=1.0); a.quader((0.47, 0.32, 0.018), 'buch0', T(0, 0, 0), fase=0.006); a.rohr([(0, -0.16, 0.010), (0, 0.16, 0.010)], 0.012, 'buch0', 6)
+for s in (-1, 1):
+    X_ = [0.215 * i / 9 for i in range(10)]; b = bmesh.new(); A_ = [[b.verts.new((s * x, y, seite(x))) for x in X_] for y in (-0.145, 0.145)]; U_ = [[b.verts.new((s * x, y, 0.016)) for x in X_] for y in (-0.145, 0.145)]
+    for i in range(9): [b.faces.new(q if s > 0 else q[::-1]) for q in ((A_[0][i], A_[0][i + 1], A_[1][i + 1], A_[1][i]), (U_[0][i], U_[0][i + 1], A_[0][i + 1], A_[0][i]), (A_[1][i], A_[1][i + 1], U_[1][i + 1], U_[1][i]))]
+    b.faces.new((U_[0][9], U_[1][9], A_[1][9], A_[0][9]) if s > 0 else (A_[0][9], A_[1][9], U_[1][9], U_[0][9])); a.nimm(b, 'papier', None)
+    for j in range(11 if s < 0 else 7):
+        y = 0.115 - 0.021 * j; x0, x1 = (0.025, 0.155 + 0.03 * r_.random()); b = bmesh.new(); L_ = [(b.verts.new((s * x, y - 0.0028, seite(x) + 0.0012)), b.verts.new((s * x, y + 0.0028, seite(x) + 0.0012))) for x in np.linspace(x0, x1, 7)]; [b.faces.new((L_[i][0], L_[i + 1][0], L_[i + 1][1], L_[i][1])[::s]) for i in range(6)]; a.nimm(b, 'dunkel', None)
+a.dreh([(0.034, 0), (0.038, 0.008), (0.036, 0.045), (0.018, 0.058), (0.018, 0.068), (0.023, 0.072)], 'dunkel', 10, T(0.30, 0.06, 0)); a.dreh([(0.0, 0.060), (0.016, 0.0605)], 'knopf', 10, T(0.30, 0.06, 0)); a.dreh([(0.0385, 0.014), (0.0405, 0.020), (0.0380, 0.026)], 'gold', 10, T(0.30, 0.06, 0))
+a = Bau('SD_Schreibfeder', 43, haengt=1.0); feder(a, T(0, 0, 0.012), 0.30, 0.040, 'pl_weiss'); a.rohr([(0, 0, 0.0), (0, 0, 0.03)], [0.0012, 0.005], 'eisen', 5)
+a = Bau('SD_Schal', 44, haengt=1.0)   # hängt an den Nadeln (Ursprung oben)
+def masche(z):   # Querschnitt des Schals: Rippen vorn und hinten, leicht wellig fallend
+    br = 0.100 + 0.004 * math.sin(z * 19); y0 = 0.014 * math.sin(z * 13.0) + 0.006 * math.sin(z * 31); R_ = [(-br + 2 * br * k / 18, 0.0075 + 0.0035 * (k % 2)) for k in range(19)]; return [V((x, y0 - d, z)) for x, d in R_] + [V((x, y0 + d, z)) for x, d in R_[::-1]]
+for i in range(11):
+    b = bmesh.new(); X = [[b.verts.new(p) for p in masche(-0.058 * (i + k / 3))] for k in range(4)]; n_ = len(X[0]); [b.faces.new((A[(j + 1) % n_], A[j], B[j], B[(j + 1) % n_])[::-1]) for A, B in zip(X, X[1:]) for j in range(n_)]
+    if i in (0, 10): b.faces.new(X[0] if i == 0 else X[-1][::-1])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces) if i in (0, 10) else None; a.nimm(b, 'pl_rot' if i % 2 else 'pl_creme', None)
+for i in range(9): x = -0.088 + 0.022 * i; a.rohr([(x, 0.0, -0.635), (x + 0.004, 0.004, -0.67), (x - 0.003, 0.006, -0.705)], [0.007, 0.006, 0.004], 'pl_creme', 5); a.dreh([(0.0075, -0.005), (0.0115, 0), (0.0075, 0.005)], 'pl_rot', 7, T(x, 0, 0.004, 0, 0, pi / 2))
+a = Bau('SD_Nadel', 45, haengt=1.0); a.rohr([(-0.15, 0, 0), (0.17, 0, 0), (0.20, 0, 0)], [0.0055, 0.0055, 0.001], 'eiche', 7); a.dreh([(0, -0.012), (0.011, -0.006), (0.011, 0.006), (0, 0.012)], 'gold', 8, T(-0.155, 0, 0, 0, 0, pi / 2))
+a = Bau('SD_Wolle', 46); K = Ton(0.004); K.ei((0, 0, 0.078), (0.078, 0.078, 0.076), 'pl_rot'); forme(a, K, 420, 0.012)
+for i in range(11): L_ = T(0, 0, 0.078, r_.uniform(0, tau), r_.uniform(0, pi), r_.uniform(0, pi)); a.rohr([L_ @ V((0.079 * math.cos(w), 0.079 * math.sin(w), 0.018 * ((i % 3) - 1))) for w in (tau * j / 14 for j in range(15))], 0.0042, 'pl_rot', 4, spitz=False, zu=r_.random())
+a.rohr(kurve([(0.05, -0.05, 0.03), (0.12, -0.07, 0.004), (0.17, 0.0, 0.004), (0.24, 0.02, 0.004)], 4), 0.004, 'pl_rot', 4)
+def ring_(a, r, z, L, streck=1.0, mat='gold', d=0.006): a.dreh([(r - d, z - d), (r + d * 0.8, z - d * 0.6), (r + d * 0.8, z + d * 0.6), (r - d, z + d)], mat, 14, L, streck=streck)
+a = Bau('SD_Ruestung', 47); st = 'stahl'; a.quader((0.66, 0.54, 0.05), 'eiche', fase=0.012); a.quader((0.60, 0.48, 0.045), 'eiche', T(0, 0, 0.05), fase=0.012); a.quader((0.605, 0.485, 0.010), 'gold', T(0, 0, 0.058), fase=0.003)
+for s in (-1, 1):
+    L = T(s * 0.125, 0.01, 0, s * 0.10); K = Ton(0.012); K.kap((0, 0.045, 0.132), (0, -0.13, 0.118), 0.050, 0.036, st); K.kap((0, 0.02, 0.17), (0, -0.05, 0.13), 0.050, 0.044, st)
+    a.lage = L; forme(a, K, 420, 0.009); [ring_(a, 0.052 - 0.004 * j, 0, T(0, -0.045 - 0.035 * j, 0.120, 0, pi / 2), mat=st, d=0.004) for j in range(3)]
+    a.dreh([(0.056, 0.165), (0.066, 0.19), (0.072, 0.31), (0.060, 0.45)], st, 14); ring_(a, 0.060, 0.172, None); ring_(a, 0.063, 0.445, None); a.quader((0.012, 0.012, 0.24), st, T(0, -0.068, 0.19), fase=0.004)
+    a.dreh([(0, -0.075), (0.045, -0.062), (0.074, -0.02), (0.074, 0.02), (0.045, 0.062), (0, 0.075)], st, 14, T(0, -0.012, 0.505)); a.dreh([(0.0, 0), (0.05, 0.004), (0.058, 0.016), (0.0, 0.026)], st, 10, T(s * 0.070, 0, 0.505, 0, 0, s * pi / 2)); a.dreh([(0, 0), (0.016, 0.003), (0, 0.012)], 'gold', 8, T(0, -0.084, 0.505, 0, pi / 2))
+    a.dreh([(0.066, 0.545), (0.080, 0.60), (0.094, 0.76), (0.094, 0.86)], st, 14); ring_(a, 0.069, 0.552, None); a.lage = M.Identity(4)
+a.dreh([(0.09, 0.70), (0.18, 0.80), (0.17, 0.95)], 'dunkel', 14, streck=0.75)
+for j in range(4): z = 0.965 - 0.055 * j; r = 0.185 + 0.016 * j; a.dreh([(r - 0.012, z + 0.045), (r, z + 0.020), (r + 0.012, z - 0.020), (r + 0.004, z - 0.026)], st, 20, streck=0.76)
+ring_(a, 0.186, 1.005, None, 0.76, 'leder', 0.012); a.quader((0.05, 0.014, 0.042), 'gold', T(0, -0.150, 0.985), fase=0.005)
+a.quader((0.205, 0.010, 0.47), 'pl_blau', T(0, -0.196, 0.52, 0, 0.055), fase=0.003); [a.quader((0.012, 0.013, 0.47), 'gold', T(s * 0.096, -0.196, 0.52, 0, 0.055), fase=0.002) for s in (-1, 1)]; a.quader((0.205, 0.013, 0.012), 'gold', T(0, -0.196, 0.52, 0, 0.055), fase=0.002); stern(a, T(0, -0.212, 0.72, 0, 0.055), 0.058, 0.025, 0.010, 'gold')
+a.dreh([(0.158, 1.00), (0.172, 1.05), (0.206, 1.18), (0.208, 1.29), (0.170, 1.39), (0.105, 1.445)], st, 22, streck=0.74, kante=lambda i: 1.0 + 0.07 * max(0, 1 - abs((i - 16.5) / 2.2))); ring_(a, 0.162, 1.012, None, 0.75); stern(a, T(0, -0.166, 1.245, 0, -0.04), 0.050, 0.021, 0.014, 'gold')
+a.dreh([(0.112, 1.425), (0.102, 1.46), (0.106, 1.505)], st, 16, streck=0.92); ring_(a, 0.106, 1.505, None, 0.92)
+for s in (-1, 1):
+    for j, (dz, rr) in enumerate(((0.0, 0.098), (-0.045, 0.090), (-0.085, 0.080))): a.dreh([(rr, -0.012), (rr * 0.99, 0.02), (rr * 0.78, 0.062 if j == 0 else 0.030), (rr * (0.36 if j == 0 else 0.75), 0.090 if j == 0 else 0.034), (0, 0.098)][:5 if j == 0 else 4], st, 14, T(s * (0.232 + 0.010 * j), 0, 1.355 + dz, 0, 0, s * 0.32)); ring_(a, rr, -0.010, T(s * (0.232 + 0.010 * j), 0, 1.355 + dz, 0, 0, s * 0.32), d=0.004)
+def arm_(a, S, E, H):   # Oberarm, Ellbogen, Unterarm, Handschuh
+    S, E, H = V(S), V(E), V(H); L = ausrichten(S, E - S); l = (E - S).length; a.dreh([(0.052, 0.02), (0.060, l * 0.45), (0.050, l * 0.85)], st, 12, L); a.dreh([(0, -0.055), (0.050, -0.030), (0.060, 0), (0.050, 0.030), (0, 0.055)], st, 12, ausrichten(E, E - S)); L = ausrichten(E, H - E); l = (H - E).length; a.dreh([(0.044, 0.03), (0.054, l * 0.35), (0.046, l * 0.80), (0.060, l * 0.86), (0.064, l * 0.90)], st, 12, L); ring_(a, 0.062, l * 0.90, L, d=0.004)
+    K = Ton(0.012); d = (H - E).normalized(); K.ei(tuple(H + d * 0.012), (0.044, 0.044, 0.042), 'leder'); [K.kap(tuple(H + V((dx, -0.030, dz * 0.022))), tuple(H + V((dx * 0.4, -0.052, dz * 0.022))), 0.0135, 0.012, 'leder') for dz in (-1.5, -0.5, 0.5, 1.5) for dx in (0.022,)]; forme(a, K, 380, 0.008)
+arm_(a, (0.252, 0.0, 1.33), (0.318, 0.045, 1.095), (0.190, -0.130, 1.030))
+a = Bau('SD_Ruestung_Arm', 48, haengt=1.0); arm_(a, (0, 0, 0), (-0.055, 0.035, -0.235), (-0.045, -0.170, -0.235))   # rechter Arm mit Hellebarde, Ursprung in der Schulter (Körper: -0.252, 0, 1.33)
+SX, SY = -0.030, -0.205; a.rohr([(SX, SY, -1.235), (SX, SY, -0.40), (SX, SY, 0.30), (SX, SY, 0.80)], 0.0145, 'eiche', 8, spitz=False); a.dreh([(0.0, 0), (0.017, 0.004), (0.019, 0.05), (0.0145, 0.055)], 'gold', 9, T(SX, SY, -1.237)); a.dreh([(0.0, 0.0), (0.020, 0.0), (0.022, 0.16), (0.016, 0.20), (0.026, 0.215), (0.016, 0.24), (0.013, 0.30), (0.0, 0.46)], st, 6, T(SX, SY, 0.66), streck=0.6)
+B_ = [(0.0, -0.075), (0.05, -0.055), (0.115, -0.125), (0.158, -0.055), (0.170, 0.0), (0.158, 0.055), (0.115, 0.125), (0.05, 0.055), (0.0, 0.075)]; a.platte(B_, -0.006, 0.006, st, T(SX, SY, 0.765, 0, pi / 2), fase=0.004, unten=True); a.platte([(0.0, 0.035), (-0.055, 0.022), (-0.120, -0.045), (-0.045, -0.018), (0.0, -0.035)], -0.006, 0.006, st, T(SX, SY, 0.765, 0, pi / 2), fase=0.003, unten=True)
+for i in range(9): w = tau * i / 9; a.rohr([(SX + 0.016 * math.cos(w), SY + 0.016 * math.sin(w), 0.655), (SX + 0.034 * math.cos(w), SY + 0.034 * math.sin(w), 0.60), (SX + 0.030 * math.cos(w), SY + 0.030 * math.sin(w), 0.53)], [0.008, 0.011, 0.003], 'pl_rot', 5)
+ring_(a, 0.017, 0.655, T(SX, SY, 0))
+a = Bau('SD_Ruestung_Helm', 49, haengt=1.5); a.lage = M.Scale(1.18, 4)   # Ursprung am Hals (Körper: 0, 0, 1.49)
+HS = 1.10; a.dreh([(0.100, 0.0), (0.106, 0.02), (0.114, 0.07), (0.118, 0.128)], st, 24, streck=HS); a.dreh([(0.1195, 0.126), (0.1195, 0.170)], 'knopf', 24, streck=HS); a.dreh([(0.119, 0.168), (0.118, 0.195), (0.102, 0.240), (0.070, 0.272), (0.030, 0.286), (0, 0.288)], st, 24, streck=HS); ring_(a, 0.106, 0.008, None, HS)
+def schale(a, z0, z1, w1, r, mat='stahl', nz=6, nw=16):   # gewölbte Platte vor dem Gesicht: r(w, t) Halbmesser über Winkel und Höhe
+    X = [[V((r(w, i / nz) * math.sin(w), -HS * r(w, i / nz) * math.cos(w), z0 + (z1 - z0) * i / nz)) for w in (w1 * (2 * j / nw - 1) for j in range(nw + 1))] for i in range(nz + 1)]; b = bmesh.new(); Y = [[b.verts.new(p) for p in z] for z in X]
+    [b.faces.new((Y[i][j], Y[i][j + 1], Y[i + 1][j + 1], Y[i + 1][j])) for i in range(nz) for j in range(nw)]; a.nimm(b, mat, None)
+    for z in (X[0], X[-1]): a.rohr(z, 0.0045, mat, 5)
+    for k in (0, -1): a.rohr([z[k] for z in X], 0.0045, mat, 5)
+    return X
+bug = lambda w, t_: 0.121 + 0.070 * max(0, 1 - abs(w) / 1.15) ** 1.25 * math.sin(pi * (0.10 + 0.74 * t_)) + 0.004 * (1 - t_); schale(a, 0.018, 0.128, 1.62, bug, nw=20)
+stirn = lambda w, t_: 0.124 - 0.010 * t_ ** 2 + 0.030 * max(0, 1 - abs(w) / 1.0) * (1 - t_) ** 1.6; X_ = schale(a, 0.170, 0.226, 1.62, stirn, nz=4); a.rohr(X_[0], 0.0065, 'gold', 6)
+[a.dreh([(0, 0), (0.026, 0.004), (0.024, 0.014), (0.012, 0.022), (0, 0.024)], 'gold', 12, T(s * 0.122, -0.005, 0.146, 0, 0, s * pi / 2)) for s in (-1, 1)]; [a.dreh([(0, -0.013), (0.013, 0), (0, 0.013)], 'seele', 8, T(s * 0.040, -0.118, 0.149)) for s in (-1, 1)]
+for s in (-1, 1):
+    for z in range(2):
+        for i in range(4): w = s * (0.30 + 0.17 * i); t_ = 0.34 + 0.22 * z; r = bug(w, t_) + 0.001; a.dreh([(0.0052, -0.002), (0.0, 0.0022)], 'knopf', 6, T(r * math.sin(w), -HS * r * math.cos(w), 0.018 + 0.110 * t_, w, pi / 2))
+a.rohr([(0, HS * 0.122 * math.cos(w), 0.150 + 0.143 * math.sin(w)) for w in (pi * (0.0 + 0.80 * i / 12) for i in range(13))][::-1], 0.0085, 'gold', 6); a.dreh([(0.022, 0.0), (0.027, 0.012), (0.019, 0.034), (0.023, 0.040)], 'gold', 10, T(0, 0.030, 0.278))
+for i in range(13): u = (i - 6) / 6; h = 0.10 * (1 - 0.35 * u * u) * (1 + 0.12 * r_.uniform(-1, 1)); a.rohr(kurve([(0.004 * u, 0.030, 0.310), (0.020 * u, 0.050, 0.345 + h * 0.45), (0.050 * u, 0.115, 0.345 + h * 0.60), (0.066 * u, 0.185, 0.300 + h * 0.30), (0.060 * u, 0.225, 0.215 - 0.03 * abs(u)), (0.050 * u, 0.235 + 0.02 * r_.random(), 0.150 + 0.05 * r_.random())], 3), [0.007, 0.018, 0.022, 0.020, 0.014, 0.003], 'pl_rot', 6, zu=0.25 + 0.5 * r_.random())
+a.lage = M.Identity(4)
 if __name__ == '__main__': fertig('SD', 'sd', 2048)

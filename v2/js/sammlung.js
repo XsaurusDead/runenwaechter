@@ -24,7 +24,7 @@ export function stueck(b, name, m, { elter = b.g, ton = null, grob = 0 } = {}) {
   return g;
 }
 
-export function macheSammlung({ B, neu, sag, ton, funken, bew, spaeter, fund, sicht, kam, leicht }) {
+export function macheSammlung({ B, neu, sag, ton, funken, bew, spaeter, fund, sicht, kam, leicht, schreck }) {
   const da = (r) => sicht().has(r), T = V();
   // ---------------------------------------------------------------- Drachenskelett: hängt an Ketten und schwingt um die Decke
   if (lib.SD_Skelett) {
@@ -32,7 +32,7 @@ export function macheSammlung({ B, neu, sag, ton, funken, bew, spaeter, fund, si
     const hals = V(0, 0.66, 2.72), kopf = stueck(b, 'SD_Schaedel', ort(...hals.toArray()), { elter: leib, grob: leicht ? 1 : 0 }), kiefer = stueck(b, 'SD_Kiefer', ort(0, -0.10, 0.05), { elter: kopf, grob: leicht ? 1 : 0 });
     const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute([-0.112, 0.024, 0.30, 0.112, 0.024, 0.30], 3)); const glut = new THREE.PointsMaterial({ map: GLOW, color: 0x60c8ff, size: 0.42, opacity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), augen = new THREE.Points(ag, glut); augen.raycast = () => {}; kopf.add(augen);
     let ruck = 0, rede = 0, wach = 0; const maul = V(), blick = () => maul.set(0, -0.05, 0.42).applyMatrix4(kopf.matrixWorld);
-    neu({ id: 'skelett', raum: 'museum', p: blick, r: 0.8, hoch: -1.75, weite: 8.5, text: 'Den alten Drachen grüßen', geteilt: true, tu(o, d, fremd) { if (fremd === false) fund(0); ruck = 1; rede = 2.6; ton('klappern'); blick(); funken(maul, 22, 0xd8ccb0, { speed: 0.5, life: 1.6, gravity: 0.7, spread: 0.8 }); sag(lose(DRACHE), V(maul.x, maul.y - 0.75, maul.z), { dauer: 5.5, id: 'skelett' }); } });
+    neu({ id: 'skelett', raum: 'museum', p: blick, r: 0.8, hoch: -1.75, weite: 8.5, text: 'Den alten Drachen grüßen', geteilt: true, tu(o, d, fremd) { if (fremd === false) fund(0); ruck = 1; rede = 2.6; schreck?.(); ton('klappern'); blick(); funken(maul, 22, 0xd8ccb0, { speed: 0.5, life: 1.6, gravity: 0.7, spread: 0.8 }); sag(lose(DRACHE), V(maul.x, maul.y - 0.75, maul.z), { dauer: 5.5, id: 'skelett' }); } });
     bew.push((dt, t) => {
       if (!da('museum')) return; ruck = Math.max(0, ruck - dt * 0.8); rede = Math.max(0, rede - dt); const r = ruck * ruck;
       haken.rotation.set(Math.sin(t * 0.43 + 1) * 0.007 + Math.sin(t * 31) * 0.006 * r, quer, Math.sin(t * 0.57) * 0.011 + Math.sin(t * 27) * 0.012 * r);

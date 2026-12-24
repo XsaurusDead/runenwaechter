@@ -25,10 +25,11 @@ export class Dinge {
   }
   still(titel) { for (const b of this.blasen) if (!titel || b.schluessel === titel) b.t = Math.min(b.t, 0.3); }
   // Zeiger: Strahl o, d; kopf: Betrachter; S: sichtbare Räume. Gibt den Punkt zurück oder null
+  // Berühren geht vor, aber nur auf Handbreite: sonst fängt ein großes Ding neben einem jede Zeigerichtung ab
   zeige(o, d, kopf, raum) {
     let best = null, bw = 1e9; for (const q of this.L) {
       if (q.raum !== raum && !(q.auch?.includes(raum)) || q.kann && !q.kann()) continue; const p = this.ort(q); if (!p) continue; const weit = kopf.distanceTo(p); if (weit > q.weite) continue; const hand = o.distanceTo(p); A.subVectors(p, o); const t = A.dot(d); let w;
-      if (hand < q.r + 0.06) w = hand / q.r - 2; else { if (t <= 0) continue; const quer = Math.sqrt(Math.max(0, A.lengthSq() - t * t)), R = q.r + t * 0.022; if (quer > R) continue; w = quer / R + t * 0.12; } if (w < bw) { bw = w; best = q; }
+      const nah = Math.min(q.r, 0.3); if (hand < nah + 0.06) w = hand / nah - 2; else { if (t <= 0) continue; const quer = Math.sqrt(Math.max(0, A.lengthSq() - t * t)), R = q.r + t * 0.022; if (quer > R) continue; w = quer / R + t * 0.12; } if (w < bw) { bw = w; best = q; }
     }
     if (best !== this.ziel) { this.ziel = best; } if (!best) return null; const p = this.ort(best); return this.punkt.copy(p);
   }

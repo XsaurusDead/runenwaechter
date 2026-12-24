@@ -194,6 +194,9 @@ export const ACHIEVEMENTS = [
   A('buchfaenger', 'Bücherfänger', 'Fliegende Bücher gefangen', 'buchfang', [3, 20, 60]),
   A('gaertner', 'Grüner Daumen', 'Pflanzen im Wintergarten gegossen', 'gegossen', [5, 30]),
   A('forscher', 'Kreaturenforscher', 'Verschiedene Kreaturen besiegt (siehe Museum)', 'studien', [5, 15, 30]),
+  A('sternsammler', 'Sternsammler', 'Gefallene Sterne vor dem Besen aufgehoben', 'sternstaub', [5, 25, 100]),
+  A('besenritt', 'Besenritt', 'Rundflüge auf dem Schlossbesen', 'besenflug', [1, 10]),
+  A('ritterschlag', 'Ritterschlag', 'Verschiedene Ritterrüstungen gegrüßt', 'ritter', [2, 6]),
   A('kurator', 'Kurator', 'Fundstücke im Museum bestaunt', 'funde', [3, 7]),
 ];
 const ACH = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));

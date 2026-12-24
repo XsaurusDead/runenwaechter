@@ -433,7 +433,7 @@ rig.on.rad = (v) => { if (leftHeld && !menu.open && !settings.open) herzblatt.bl
 rig.on.list = toggleList;      // Y links (Browser: Tab)
 // Springen: A rechts (Browser: Leertaste). Kostet etwas Ausdauer; in der Luft lässt sich weiter zielen und zaubern
 rig.on.jump = () => {
-  if ((G.state !== 'play' && G.state !== 'hub') || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
+  if ((G.state !== 'play' && G.state !== 'hub') || burg.ritt || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
   if (G.state === 'play' && LP.stamina < 8) { sfx('locked'); return; }
   if (!rig.jump()) return;
   if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - 8); LP.stamPause = Math.max(LP.stamPause, 0.6); }
@@ -442,7 +442,7 @@ rig.on.jump = () => {
 // Dash: B rechts (Browser: C). Kurzer Satz in Laufrichtung; solange er läuft (und einen Wimpernschlag danach) zählt kein Treffer. Die Treffer kommen bei jedem Spieler selbst an, deshalb gilt das auch im Koop
 const dashbild = new Dashbild(scene, fx); let dashPause = 0, dashFrei = true;
 rig.on.dash = () => {
-  if ((G.state !== 'play' && G.state !== 'hub') || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
+  if ((G.state !== 'play' && G.state !== 'hub') || burg.ritt || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
   if (dashPause > 0) return; if (G.state === 'play' && LP.stamina < DASH.kraft) { sfx('locked'); return; }
   if (!rig.dash(DASH.weg * (LP.slowT > 0 ? 0.7 : 1), DASH.dauer)) return;
   dashPause = DASH.pause; dashFrei = false; LP.dash = DASH.dauer + DASH.schutz; LP.wich = 0; if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - DASH.kraft); LP.stamPause = Math.max(LP.stamPause, 0.6); }
@@ -738,9 +738,9 @@ function updateAvatars(dt) {
     if (dashbild.mit(slot, !!(bits & 32) && !!alive, dt, x, y, z, 0x9fe8ff) && Math.hypot(x - rig.dolly.position.x, z - rig.dolly.position.z) < 18) sfx('dash');
     // Gefallen: Der Körper bleibt liegen, wo er fiel (mit dem Rest seines Schwungs). Wer weitergeht, während er auf Hilfe wartet, ist als Seelenlicht zu sehen
     if (alive) a.fall = null; else { const F = a.fall ||= { x: a.x, z: a.z, y, yaw: a.yaw, vx: a.vx || 0, vz: a.vz || 0 }, b = Math.exp(-dt * 4), q = { x: F.x + F.vx * 0.6 * dt, z: F.z + F.vz * 0.6 * dt }; if (Math.hypot(F.vx, F.vz) > 0.05) { G.layout?.col?.resolve(q, 0.35); F.x = q.x; F.z = q.z; } F.vx *= b; F.vz *= b; a.yaw = F.yaw; a.dreh = 0; }
-    a.augen = y; const kx = a.fall?.x ?? a.x, kz = a.fall?.z ?? a.z; a.fig.root.position.set(kx, bodenBei(kx, kz, a.fall?.y ?? y), kz); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
+    a.augen = y; const kx = a.fall?.x ?? a.x, kz = a.fall?.z ?? a.z; const erde = bodenBei(kx, kz, a.fall?.y ?? y), flug = ph === 0 ? y - erde - 1.62 : 0, luft = flug * THREE.MathUtils.smoothstep(flug, 0.35, 0.9); a.fig.root.position.set(kx, erde + luft, kz); a.fig.root.rotation.set(a.fig.tot(!alive) || alive ? 0 : -1.45, a.yaw, 0);   // Runenmagier fallen selbst um
     if (a.stab.schalte(a.verlauf.jetzt, yaw)) { if (!vr) a.fig.wirf(); else a.fig.prunk?.stoss(a.fig.spitze()); a.blitz = 1; } a.blitz = Math.max(0, (a.blitz || 0) - dt * 2.5);
-    a.fig.tempo = THREE.MathUtils.clamp(a.v / 2.7, 0.55, 1.9) * (zurueck ? -1 : 1); a.fig.update(dt, a.lauf); a.fig.air(alive ? jy || 0 : 0, dt);
+    a.fig.tempo = THREE.MathUtils.clamp(a.v / 2.7, 0.55, 1.9) * (zurueck ? -1 : 1); a.fig.update(dt, a.lauf && luft < 0.3); a.fig.air(alive ? jy || 0 : 0, dt); if (luft > 0.3 && a.fig.model) a.fig.model.rotation.x = 0.26;
     // Kopf und Arme zeigen die echte Haltung des Mitspielers: Hände gegenüber den Augen, in den Raum der Figur gedreht
     const buch = !!vr && !!alive && !!(bits & 1), malt = a.stab.st ? 1 : 0, s = Math.sin(a.yaw), c = Math.cos(a.yaw), raum = (o, px, py, pz) => o.set(px * c - pz * s, py, px * s + pz * c);
     if (alive) a.fig.limbs(dt, { yawRel: THREE.MathUtils.clamp(kurz(yaw - a.yaw), -1.3, 1.3), pitch, r: bits & 4 ? raum(a.hr ||= V(), rx - x, ry - y, rz - z) : null, l: bits & 8 ? raum(a.hl ||= V(), lx - x, ly - y, lz - z) : null, ziel: raum(a.hz ||= V(), zx, zy, zz), daumen: raum(a.hd ||= V(), dx, dy, dz), zeichnet: malt, haelt: buch, frei: a.stab.fertig });
@@ -857,7 +857,7 @@ function update(dt) {
     rig.dolly.position.set(Math.sin(a) * rr, 1.0 + Math.sin(time * 0.09) * 0.25, Math.cos(a) * rr); camera.rotation.x = 0.02 + Math.sin(time * 0.07) * 0.04;
     rig.dolly.updateMatrixWorld(true);
   } else if (G.state === 'hub') {
-    rig.update(dt, rig.mode === 'vr' ? 2.9 : 4.2, 1.7, true, hubLayout, (G.paused && !online()) || fadeDir > 0); fensterFolgen(dt); bewegeLeib(dt);
+    burg.schritt(dt, rig.mode === 'vr' ? 2.9 : 4.2, (G.paused && !online()) || fadeDir > 0); fensterFolgen(dt); bewegeLeib(dt);
     FOLIAGE.value = 0; FROST.value = 0;   // Herbstlaub nur in der Herbst-Wiese, Schnee nur in der Eisebene
     for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;

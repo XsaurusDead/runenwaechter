@@ -167,6 +167,10 @@ mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum 
   Unter der Decke hängt ein Drachenskelett, das Besuchern nachschaut und plaudert; auf Säulen liegen sechs Fundstücke (Erfolg „Kurator“).
 - **Kaminsalon:** Zauberschach gegen die Burg oder einen Mitspieler, Funkenpfeile, Grammophon, Harfe, Tee.
 - **Sternwarte (oben):** Fernrohr mit Himmelswundern zum Finden, Planetenwerk, Eule. **Wintergarten (oben):** Alraunen, Aquarium, Pflanzen gießen.
+- **Verzauberter Haushalt:** sechs Ritterrüstungen, die den Kopf nach Besuchern drehen und auf Zuruf salutieren (die im Flur rühren sich nur,
+  wenn niemand hinsieht); ein Besen, der rund um den Globus kehrt und jeden auf einen Rundflug bis unter die Glaskuppel mitnimmt (Abzug: schneller);
+  ab und zu fällt ein Stern durch die Kuppel (aufheben bringt 5 Münzen, sonst kehrt ihn der Besen weg); Staubwedel, Kassenbuch und Strickzeug arbeiten allein.
+  Erfolge „Sternsammler“, „Besenritt“, „Ritterschlag“.
 - Türen öffnen sich vor jedem Spieler und fallen hinter ihm zu. Katze streicheln, Bilder ansprechen, Bücher fangen, Feuer färben und mehr;
   was andere im Raum tun, sieht und hört man im Koop mit. Das Schloss ist die Lobby, bis der Host aufbricht.
 
@@ -1133,6 +1137,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 | `schloss.js`, `schlossraum.js` | baut Halle und Räume; Licht wird je Ecke eingerechnet (`belichte`), sichtbar ist nur, was man durch offene Türen sieht (`sichtbareRaeume`) |
 | `schlossspiel.js` | verbindet Schloss und Spiel: Zeiger, Abzug, Karte, Mitspieler, geteilte Dinge, Klänge nach Entfernung |
 | `sammlung.js` | Bewegliches aus dem Bausatz `sd`: Drachenskelett, Fundstücke, Mobiles, Stofftiere |
+| `haushalt.js` | Ritterrüstungen, Besen samt Rundflug (`ritt`), Sternenstaub, Staubwedel, Kassenbuch, Strickzeug |
 | `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
 | `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |
 | `schlosstueren.js`, `globus.js`, `schlossschilder.js`, `schlosskarte.js` | Türen, Weltenglobus, Schilder, Pergamentkarte mit Irrlicht |

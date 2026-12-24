@@ -5,7 +5,7 @@ import { lib } from './assets.js';
 import { ACHIEVEMENTS, tierOf, tierLabel, tierReward, stat } from './progress.js';
 import { RAUM } from './schlossplan.js';
 
-const FORM = { kills: 'Schild', bossKills: 'Krone', flawless: 'Schild', speed: 'Sanduhr', nebel: 'Auge', purist: 'Buch', noPotion5: 'Kristall', survivor: 'Schild', shopSpells: 'Buch', coinsEarned: 'Pokal', legendFound: 'Stern', fullBook: 'Buch', revives: 'Stern', coop4: 'Pokal', chests: 'Krone', chain: 'Kristall', sniper: 'Auge', casts: 'Buch', clean: 'Stern', kartograf: 'Auge', marathon: 'Krone', katze: 'Pokal', schach: 'Krone', sterne: 'Stern', wurfBest: 'Schild', gelesen: 'Buch', buchfang: 'Buch', gegossen: 'Kristall', bilder: 'Auge', studien: 'Auge', funde: 'Kristall' };
+const FORM = { kills: 'Schild', bossKills: 'Krone', flawless: 'Schild', speed: 'Sanduhr', nebel: 'Auge', purist: 'Buch', noPotion5: 'Kristall', survivor: 'Schild', shopSpells: 'Buch', coinsEarned: 'Pokal', legendFound: 'Stern', fullBook: 'Buch', revives: 'Stern', coop4: 'Pokal', chests: 'Krone', chain: 'Kristall', sniper: 'Auge', casts: 'Buch', clean: 'Stern', kartograf: 'Auge', marathon: 'Krone', katze: 'Pokal', schach: 'Krone', sterne: 'Stern', wurfBest: 'Schild', gelesen: 'Buch', buchfang: 'Buch', gegossen: 'Kristall', bilder: 'Auge', studien: 'Auge', funde: 'Kristall', sternstaub: 'Stern', besenflug: 'Pokal', ritter: 'Schild' };
 const formVon = (a) => FORM[a.stat] || (a.id.startsWith('el_') ? 'Kristall' : a.id.startsWith('treue_') ? 'Stern' : 'Pokal'), STUFE = [[0.055, 0.055, 0.07], [0.62, 0.30, 0.13], [0.70, 0.76, 0.86], [1.0, 0.70, 0.18], [0.75, 0.55, 1.0]], TM = new THREE.Matrix4(), F = new THREE.Color();
 
 export function macheTrophaeen(h, M) {
