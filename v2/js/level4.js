@@ -145,10 +145,12 @@ export const script4 = {
     sim.roamT = (60 + sim.rng() * 30) / sim.diff.spawn;
     if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
     const pl = players[Math.floor(sim.rng() * players.length)]; if (sim.bosskampf(pl.head.x, pl.head.z)) return;
-    if (sim.L.pyramids.some(p => { const [lx, lz] = p.toL(pl.head.x, pl.head.z); return Math.abs(lx) < p.S / 2 && Math.abs(lz) < p.S / 2; })) return;
+    // Weder für jemanden in einer Pyramide noch mitten in eine hinein (auch nicht in die große): Dort säße das Rudel hinter Mauern fest
+    const drin = (x, z, m) => [...sim.L.pyramids, sim.L.great].some(p => { const [lx, lz] = p.toL(x, z); return Math.abs(lx) < p.S / 2 + m && Math.abs(lz) < p.S / 2 + m; });
+    if (drin(pl.head.x, pl.head.z, 0)) return;
     for (let tries = 0; tries < 12; tries++) {
       const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
-      if (Math.hypot(x, z) > sim.L.R - 16 || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
+      if (Math.hypot(x, z) > sim.L.R - 16 || drin(x + 1.5, z + 1.5, 4) || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
       for (const k of sim.scaleMobs(['schakal', 'schakal', 'schakal'])) { const e = sim.spawn(k, x + sim.rng() * 3, z + sim.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
       sim.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) }); sim.io.emit({ t: 'fx', k: 'f4howl', x: r2(x), z: r2(z) });
       return;

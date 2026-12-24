@@ -60,6 +60,7 @@ export class Sim {
     this.chan = {}; this.ice = [];
     // Ablauf der Ebene (Ziele, Boss, Ausgang) steckt im Skript des Layouts: start, update, onBossDead, chestLocked
     this.S = layout.script || {};
+    this.geh = layout.walkAt || layout.walk || null;   // begehbarer Boden (Mine, Gletschertal, Höllenschlund)
     this.nav = layout.offen ? new Nav(layout) : null;   // Wegsuche um Mauern; Mine und Lavahalle führen ihre Gegner selbst
     // Nebel: zieht nach fogStart Sekunden auf und schrumpft in fogDur Sekunden auf die Boss-Arena (layout.fog = { x, z, r0, r1 })
     this.fogStart = opts.fogStart ?? 900; this.fogDur = opts.fogDur ?? 240; this.fogR = 0; this.fogStage = 0; this.fogTick = 0;
@@ -104,6 +105,10 @@ export class Sim {
   spawn(key, x, z, o = {}) {
     const def = ENEMIES[key];
     const p = { x, z }; if (!def.fly) this.col.resolve(p, def.radius);
+    // Rudel, Hinterhalte und Wellen streuen um einen Punkt: Wer dabei über der Gletscherspalte, im Gestein, über der Lava oder in einem Hindernis landet,
+    // kommt auf den nächsten freien Platz daneben (erst in Sichtweite des Punkts, damit niemand hinter einer Wand erscheint)
+    if (!def.fly && !def.boss) { const schlecht = (a, b) => this.geh && !this.geh(a, b) || this.col.nah(a, b, def.radius * 0.8);
+      if (schlecht(p.x, p.z)) suche: for (let n = 0; n < 2; n++) for (let d = 1; d <= 9; d++) for (let i = 0; i < 12; i++) { const w = i * 0.5236, a = x + Math.cos(w) * d, b = z + Math.sin(w) * d; if (schlecht(a, b) || Math.hypot(a, b) > this.L.R - 3 || !n && this.col.blocked(x, z, a, b)) continue; p.x = a; p.z = b; break suche; } }
     const e = {
       id: this.nid++, key, ki: ENEMY_KEYS.indexOf(key), def, x: p.x, z: p.z, y: 0, fly: def.fly || 0, rot: this.rng() * 6.28,
       hp: 0, maxHp: 0, st: 8, stT: 0, windT: 1, wind: 0, cool: 0.5 + this.rng(), slowT: 0, stunT: 0, kx: 0, kz: 0,
@@ -533,8 +538,8 @@ export class Sim {
       for (const o of this.enemies) { const ox = e.x - o.x, oz = e.z - o.z, min = e.def.radius + o.def.radius + 0.1; if (ox > min || ox < -min || oz > min || oz < -min || o === e || o.st === 5 || o.fly) continue; const od = Math.sqrt(ox * ox + oz * oz); if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
       for (const p of this.io.players()) { if (!p.inGame || !p.alive) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
       if (e.x !== e.qx || e.z !== e.qz || rest) { POS.x = e.x; POS.z = e.z; e.bumped = this.col.resolve(POS, e.def.radius);
-        // Mine: Stoß, Sturmangriff oder Gedränge schieben niemanden durch die dünne Felswand, sonst steht er dahinter im Gestein. Dann gilt der letzte freie Platz
-        if (this.L.walkAt) { if (this.L.walkAt(POS.x, POS.z)) { e.gx = POS.x; e.gz = POS.z; } else if (e.gx !== undefined) { POS.x = e.gx; POS.z = e.gz; e.kx = e.kz = 0; e.bumped = true; } }
+        // Stoß, Sturmangriff oder Gedränge schieben niemanden durch die dünne Felswand der Mine oder in die Gletscherspalte, sonst steht er dort für immer. Dann gilt der letzte freie Platz
+        if (this.geh) { if (this.geh(POS.x, POS.z)) { e.gx = POS.x; e.gz = POS.z; } else if (e.gx !== undefined) { POS.x = e.gx; POS.z = e.gz; e.kx = e.kz = 0; e.bumped = true; } }
         e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
     } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     if (e.x !== e.hx || e.z !== e.hz || rest) { e.hx = e.x; e.hz = e.z; e.hy = this.H(e.x, e.z); }
