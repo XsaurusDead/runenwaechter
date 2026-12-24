@@ -7,7 +7,6 @@ import { rueckseiten } from './rueckseiten.js';
 import { moveMaterial } from './rfmove.js';
 import { lib, buendeln, instanzMat } from './assets.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const hat = (name) => !!lib['MO_' + name];
 // Fernstufen (mondschloss_fern.bin, …_mobil_fern.bin): je Teil zwei kürzere Dreieckslisten auf denselben Ecken, für Möbel ab 6,5 m und ab 11 m Entfernung (cells.js).
 // Aufbau: Länge des Kopfs, Kopf als JSON [[Baustein, Teil, Ecken, Indizes, Anfang 1, Länge 1, Anfang 2, Länge 2], …], dann 16-Bit-Indizes. Passt etwas nicht, bleibt das Teil fein.
@@ -32,6 +31,12 @@ export async function ladeMondschloss(loadKit, leicht) {
   await rueckseiten(u + '_rueck.bin').catch(e => console.warn('Rückseiten des Schlosses fehlen', e)); await feuerFuer('MO', leicht);
 }
 
+// Möbel, die nur in den Häusern und Türmen des Graslands stehen (tools/assets/kit_teilen.py): mit Ebene 1 geladen
+export async function ladeHausrat(loadKit, leicht) {
+  const u = 'assets/mondschloss_haus' + (leicht ? '_mobil' : ''); try { await zusatz(loadKit, u + '.glb'); } catch (e) { console.warn('Hausrat fehlt, die Häuser bleiben schlichter', e); return; }
+  await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen des Hausrats fehlen', e)); await rueckseiten(u + '_rueck.bin').catch(e => console.warn('Rückseiten des Hausrats fehlen', e)); await feuerFuer('MO', leicht);
+}
+
 // ---- Teile eines Bausteins. Einfärbbarer Stoff (Material MO_Farbstoff) bekommt den Farbton in die Ecken gerechnet: ein Material für alles.
 const TINT = new Map();
 function getoent(geo, c) {
@@ -44,8 +49,6 @@ export const teile = (name, ton = null) => lib['MO_' + name].parts.map(p => ({ .
 export const lichter = (name) => lib['MO_' + name]?.licht || [];
 // Baustein in einen StaticBatch legen
 export const lege = (batch, name, m, chunk, ton = null) => { for (const p of teile(name, ton)) batch.addGeo(p.geo, p.mat, m, chunk, p.stufen); };
-// Farbton aus { Materialname: Farbe }, wie ihn put() im Schloss übergibt
-export const tonAus = (tints) => tints ? Object.values(tints)[0] : null;
 
 // ---- Baustein als eigene Gruppe, die das Spiel selbst bewegt (fliegendes Buch, Luftschiff, Lichterkranz, Händler).
 // rfmove.js würfelt den Takt sonst aus dem Standort; wandert der Drehpunkt, würde er springen. Ein negativer Maßstab (rfD.w) schaltet das ab.
@@ -62,51 +65,8 @@ export function gruppe(name, { ton = null, takt = 0, wahl = null } = {}) {
   return g;
 }
 
-// ---- Balken zwischen zwei Punkten mit einem Baustein, der in x (Handlauf, 1 m) oder z (Deckenbalken, 2,4 m) liegt; oben bleibt oben
-export function zwischen(a, b, laenge, achse = 'x', sy = 1, sq = 1) {
-  const d = b.clone().sub(a), l = d.length(); d.normalize(); const q = V(0, 1, 0).cross(d).normalize(), o = d.clone().cross(q);
-  const B = achse === 'x' ? new THREE.Matrix4().makeBasis(d, o, q.negate()) : new THREE.Matrix4().makeBasis(q, o, d);
-  if (B.determinant() < 0) B.scale(V(1, 1, achse === 'x' ? -1 : 1));
-  B.scale(achse === 'x' ? V(l / laenge, sy, sq) : V(sq, sy, l / laenge)); return B.setPosition(a.clone().add(b).multiplyScalar(0.5));
-}
-
-// ---- Bilderrahmen: vier Leisten, vier Ecken für ein Bild von w × h Metern (m = Lage der Bildmitte)
-export function rahmen(batch, m, w, h, chunk) {
-  const setz = (name, x, y, k, sx = 1) => lege(batch, name, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(V(x, y, 0.014), new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), k * Math.PI / 2), V(sx, 1, 1))), chunk);
-  setz('Bilderrahmen_Leiste', 0, -h / 2 - 0.04, 0, w); setz('Bilderrahmen_Leiste', w / 2 + 0.04, 0, 1, h); setz('Bilderrahmen_Leiste', 0, h / 2 + 0.04, 2, w); setz('Bilderrahmen_Leiste', -w / 2 - 0.04, 0, 3, h);
-  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => setz('Bilderrahmen_Ecke', x * (w / 2 + 0.04), y * (h / 2 + 0.04), k));
-}
-
-// ---- Teppich: passender Baustein zum Seitenverhältnis, auf das gewünschte Maß gezogen (w in x, l in z)
-const TEPPICHE = [['Teppich_Gross', 3.0, 6.0], ['Teppich_Kamin', 2.7, 3.0], ['Teppich_Laeufer', 2.0, 3.6]];
-export function teppich(batch, w, l, m, chunk, ton) {
-  const [n, a, b] = TEPPICHE.reduce((x, y) => Math.abs(Math.log(y[2] / y[1] * w / l)) < Math.abs(Math.log(x[2] / x[1] * w / l)) ? y : x);
-  lege(batch, n, m.clone().scale(V(w / a, 1, l / b)), chunk, ton);
-}
-
-// Einzelne Teile eines Bausteins um einen Drehpunkt bewegen (Arm, Türflügel)
+// Einzelne Teile eines Bausteins um einen Drehpunkt bewegen (Türflügel)
 function gelenk(name, wahl, x, y, z) { const g = new THREE.Group(), k = gruppe(name, { wahl }); g.position.set(x, y, z); k.position.set(-x, -y, -z); g.add(k); return g; }
-
-// ---- Händler: Körper und Kopf getrennt, damit er dem Spieler nachschaut (gleiche Schnittstelle wie makeWizard).
-// Clip „Winken“ des Pakets: Drehung des linken Arms, alle 0,15 s ein Wert (Quaternion mal 100). Er winkt, wenn jemand in den Laden kommt.
-const WINKEN = [[0, 0, 0, 100], [-8, 0, -2, 100], [-28, 2, -5, 96], [-60, 8, -10, 79], [-73, 12, -11, 67], [-76, 12, -10, 63], [-77, 6, -5, 64], [-76, 11, -9, 63], [-74, 20, -16, 62], [-74, 22, -18, 61], [-75, 16, -13, 63], [-77, 5, -4, 64], [-76, 7, -6, 64], [-75, 16, -13, 63], [-74, 22, -18, 61], [-75, 16, -13, 63], [-76, 7, -6, 64], [-77, 5, -4, 64], [-76, 11, -9, 63], [-75, 17, -14, 62], [-73, 12, -11, 67], [-60, 8, -10, 79], [-28, 2, -5, 96], [-8, 0, -2, 100], [0, 0, 0, 100]].map(q => new THREE.Quaternion(...q).normalize());
-export function macheHaendler() {
-  const links = (p) => p.node === 'MO_Haendler_Arm_L', root = new THREE.Group(), body = gruppe('Haendler_Koerper', { wahl: p => !links(p) }), arm = gelenk('Haendler_Koerper', links, -0.19, 1.372, 0), head = gruppe('Haendler_Kopf'), tmp = V();
-  let wink = 99, ruhe = 0, nahe = false;
-  head.position.y = 1.5; body.add(arm); root.add(body, head); root.scale.setScalar(0.98);
-  return {
-    root, head, arm, winke() { wink = 0; },
-    update(dt, t, ziel) {
-      body.rotation.z = Math.sin(t * 1.1) * 0.012; body.scale.y = 1 + Math.sin(t * 1.7) * 0.005; head.position.y = 1.5 * body.scale.y; head.position.x = -Math.sin(body.rotation.z) * 1.5;
-      let yaw = Math.sin(t * 0.4) * 0.15, pitch = 0, weit = 99;
-      if (ziel) { root.worldToLocal(tmp.copy(ziel)); weit = Math.hypot(tmp.x, tmp.z); yaw = THREE.MathUtils.clamp(Math.atan2(tmp.x, tmp.z), -1.0, 1.0); pitch = THREE.MathUtils.clamp(-Math.atan2(tmp.y - 1.63, weit), -0.4, 0.4); }
-      if (weit < 6.5) { if (!nahe && t > ruhe) { wink = 0; ruhe = t + 25; } nahe = true; } else if (weit > 7.5) nahe = false;
-      wink += dt; const f = wink / 0.15, i = Math.floor(f); if (i < WINKEN.length - 1) arm.quaternion.slerpQuaternions(WINKEN[i], WINKEN[i + 1], f - i); else arm.quaternion.identity();
-      const k = Math.min(1, dt * 4); head.rotation.y += (yaw - head.rotation.y) * k; head.rotation.x += (pitch - head.rotation.x) * k;
-    },
-    dispose() { root.removeFromParent(); },
-  };
-}
 
 // ---- Rollleitern (Clip „Rollen“): alle zusammen ein Aufruf je Teil. Ab und zu gleitet eine wie von Geisterhand am Regal entlang, nie dicht am Spieler.
 // liste: [{ a, y, m, col }] – Winkel, Stockwerk, Lage in Ruhe, Kreis der Kollision; R: Radius der Laufbahn, F: Radius der Füße

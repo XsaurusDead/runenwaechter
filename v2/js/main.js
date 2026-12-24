@@ -93,8 +93,8 @@ let Q = QUALITY[quality];
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
 magierLeicht(lightKits()); stabLeicht(lightKits()); beuteLeicht(lightKits()); haendeLeicht(lightKits()); spurLeicht(lightKits());
-let loaded = 0; const total = 7; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([ladeSchloss(loadKit, lightKits()).then(tick), loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(() => ladeSchlossleben(loadKit, lightKits())).then(tick), ladeZauberbilder(lightKits()), ladeHimmel(lightKits(), bilderFuer(0)), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+let loaded = 0; const total = 4; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
+await Promise.all([ladeSchloss(loadKit, lightKits()).then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(() => ladeSchlossleben(loadKit, lightKits())).then(tick), ladeZauberbilder(lightKits()), ladeHimmel(lightKits(), bilderFuer(0)), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -122,7 +122,9 @@ function buildLevel(id, seed) {
 // Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst
 let rest = null; const KIT = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= (FASSUNG.pc = !lightKits(), 0) || Promise.all([ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
+// Kleinteile aus dem ersten Bausatz (Flaschen, Käfige, Holz- und Steinstoffe), die Ebene 1 noch braucht
+let klein = null; const ladeKlein = () => klein ||= Promise.all(['stage1_schloss', 'hub'].map(n => loadKit(`assets/${n}.glb`))).catch(e => { klein = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= (FASSUNG.pc = !lightKits(), 0) || Promise.all([ladeKlein(), ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;

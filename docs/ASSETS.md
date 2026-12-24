@@ -166,6 +166,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `hub_manifest.py` + `kit.py` | baut `v2/assets/hub.glb` (Möbel des Schlosses, zum Teil vereinfacht) |
 | `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
 | `kit_schonend.mjs` | verkleinert einzelne Bausteine eines GLB schonend und speichert sie als eigenes Kit ohne Bilder |
+| `kit_teilen.py` | teilt die `mondschloss`-Kits in den Teil fürs Schloss und den für die Häuser der Ebene 1 |
 | `fernstufen.mjs` | berechnet die Fernstufen des Schlosses (nach jeder Änderung an den `mondschloss`-Kits neu ausführen) |
 | `stufen.mjs` | berechnet die Fernstufen der Ebenen-Pakete (Morgenhain): zwei kürzere Dreieckslisten je Baustein ohne eigene Fernfassung |
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
@@ -202,7 +203,8 @@ inzwischen das „Zauberwerk“ (unten); die alten Modelle bleiben als Ersatz li
 `v2/assets/weltkarte.jpg` (Weltkarte des Globus): die Karte aus diesem Paket (Material `SH_Weltkarte`), im Projekt
 ergänzt um ein Wappen mit Schneeflocke auf dem Eis-Kontinent (Ebene 2) und einen größeren Wüsten-Kontinent im Südosten
 (Küste, Dünen, Pyramiden, Oase, Höhleneingänge, Wappen mit Pyramide; Ebene 4). Erzeugt mit `tools/globus/weltkarte.py`
-aus `sternhof.glb`; das Skript gibt auch Breite und Länge der Wappen für die Marker aus.
+aus `sternhof.glb`; das Skript gibt auch Breite und Länge der Wappen für die Marker aus. Das Kit selbst lädt das Spiel seit dem neuen
+Schloss nicht mehr (die Weltkugel entsteht in `globus.js`); es bleibt als Quelle der Karte im Projekt.
 
 ## Glutkrone
 
@@ -229,13 +231,13 @@ Weltkarte auf dem Globus, Bosse, Magier, Zauberstäbe, Trophäen, Gemälde und W
 
 | Datei in `v2/assets/` | Inhalt |
 |---|---|
-| `mondschloss.glb` | PC-Fassung (97 Bausteine), unverändert übernommen |
-| `mondschloss_mobil.glb` | leichte Fassung für Quest und niedrigere Grafikstufen, unverändert übernommen |
+| `mondschloss.glb`, `mondschloss_mobil.glb` | PC- und Quest-Fassung: die 56 Bausteine, die in den Räumen des Schlosses stehen |
+| `mondschloss_haus.glb`, `mondschloss_haus_mobil.glb` | 17 Bausteine, die nur in Häusern und Türmen des Graslands stehen, ohne eigene Bilder; lädt mit Ebene 1 |
 | `mondschloss/Kassetten.webp`, `Kassetten_mobil.webp` | vier Bilder der bemalten Decke unter der Empore des früheren Schlosses (derzeit nicht verwendet) |
-| `mondschloss_fern.bin`, `mondschloss_mobil_fern.bin` | Fernstufen: zwei kürzere Dreieckslisten je Teil |
+| `mondschloss*_fern.bin`, `mondschloss*_rueck.bin` | Fernstufen (kürzere Dreieckslisten je Teil) und Rückseiten je Kit |
 
-Die letzten vier entstehen mit `kit_schonend.mjs` und `fernstufen.mjs` (Aufrufe stehen in den Dateien). Der fertige Gemälderahmen des
-Pakets ist im Spiel aus Leiste und Ecke zusammengesetzt, damit er zu jedem Bild passt. Fehlt das Kit, baut das Spiel das alte Schloss.
+Geteilt mit `tools/assets/kit_teilen.py` (dort stehen auch die 25 Bausteine des früheren Schlosses, die niemand mehr braucht). Die
+vollständigen Kits (97 Bausteine) und ihre Fernstufen liegen in der Git-Geschichte (Stand `8d13314`); nach einer Änderung dort neu teilen.
 
 ## Feuer (alle Ebenen und das Schloss)
 
@@ -386,10 +388,10 @@ unverändert). `v2/js/lader.js` ist der gemeinsame Lader mit dem passenden Decod
   `--flach` lässt bei flach schattierten Modellen die Normalen weg (Kreaturen, Magier, Raureif, Sonnengrab, Nordlicht,
   Sonnenfeuer), `--ordnung` erhält die Reihenfolge der Ecken (nötig, wo der Code Teile nach ihr einfärbt, etwa Buchrücken).
   Ungepackte Dateien lädt das Spiel genauso.
-- `stage1.glb` ist in zwei Dateien geteilt (`tools/assets/glb_teilen.mjs`): `stage1_schloss.glb` mit den 20 Bausteinen, die das
-  Schloss braucht (auch die Wände holen dort ihr Material: `MI_Brick`, `MI_UnevenBrick`, `MI_Plaster`), lädt vor dem Hauptmenü.
-  Der Rest wird nur noch gebraucht, wenn ein hochaufgelöstes Kit fehlt. Nutzt das Spiel sonst irgendwo einen weiteren Baustein des
-  Grasland-Kits, gehört er in `stage1_schloss.glb`; ohne ihn meldet die Konsole „Baustein fehlt“.
+- `stage1.glb` ist in zwei Dateien geteilt (`tools/assets/glb_teilen.mjs`): `stage1_schloss.glb` mit 20 Bausteinen und den Stoffen
+  `MI_Brick`, `MI_UnevenBrick`, `MI_Plaster` und `MI_WoodTrim`, lädt mit `hub.glb` vor der ersten Ebene (`ladeKlein` in `main.js`), nicht
+  schon vor dem Hauptmenü. Der Rest wird nur noch gebraucht, wenn ein hochaufgelöstes Kit fehlt. Nutzt das Spiel sonst irgendwo einen
+  weiteren Baustein des Grasland-Kits, gehört er in `stage1_schloss.glb`; ohne ihn meldet die Konsole „Baustein fehlt“.
 - Blender kann die gepackten Dateien nicht öffnen. Die ungepackten Fassungen liegen in der Git-Geschichte (Stand `97ce436`).
 
 ## Wasser (Ebene 1 bis 4)

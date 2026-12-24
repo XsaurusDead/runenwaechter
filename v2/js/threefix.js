@@ -13,3 +13,6 @@ M.onBeforeRender = function (r, s, c, geo) { if (!this.forceSinglePass && this.t
 { const C = THREE.ShaderChunk, a = 'getPointLightInfo( pointLight, geometryPosition, directLight );', i = C.lights_fragment_begin.indexOf(a), b = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', j = C.lights_fragment_begin.indexOf(b, i);
   if (i > 0 && j > i) C.lights_fragment_begin = C.lights_fragment_begin.slice(0, i) + `{ vec3 zumLicht = pointLight.position - geometryPosition; if ( pointLight.color != vec3( 0.0 ) && ( pointLight.distance <= 0.0 || dot( zumLicht, zumLicht ) < pointLight.distance * pointLight.distance ) ) {
 		` + C.lights_fragment_begin.slice(i, j + b.length) + ' } }' + C.lights_fragment_begin.slice(j + b.length); }
+// Bilder holt das Spiel bis zu dreimal nach, wenn das Netz kurz aussetzt (für die Modelle macht das fetch in index.html)
+{ const alt = THREE.ImageLoader.prototype.load;
+  THREE.ImageLoader.prototype.load = function (url, ok, lauf, fehl) { let n = 0; const los = () => alt.call(this, url, ok, lauf, (e) => { if (n < 3) setTimeout(los, 400 * 3 ** n++); else fehl?.(e); }); return los(); }; }

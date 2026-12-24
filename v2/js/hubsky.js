@@ -171,33 +171,3 @@ export function makeNightSky(center, R = 90) {
     },
   };
 }
-
-// Fenster mit Nachtblick: Sterne, Mond und ferne Berge, darüber Sprossen. arch = Rundbogen oben.
-export function nightWindowMaterial(seed = 1, { moon = false, arch = true } = {}) {
-  if (hatHimmel(FENSTERBILDER)) return fensterStoff({ arch });
-  return new THREE.ShaderMaterial({
-    fog: false, uniforms: { t: { value: 0 }, seed: { value: seed }, moon: { value: moon ? 1 : 0 }, arch: { value: arch ? 1 : 0 } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float t; uniform float seed; uniform float moon; uniform float arch; varying vec2 vU;
-      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + seed * 17.3) * 43758.5453); }
-      void main(){ vec2 u = vU;
-        // Rundbogen: oben außerhalb des Bogens ist Mauerwerk (nicht zeichnen)
-        if (arch > 0.5) { float top = 0.78; if (u.y > top) { vec2 q = vec2((u.x - 0.5) / 0.5, (u.y - top) / (1.0 - top)); if (dot(q, q) > 1.0) discard; } }
-        vec3 col = mix(vec3(0.10, 0.09, 0.22), vec3(0.015, 0.03, 0.09), pow(u.y, 0.7));
-        // Sterne in einem Raster, jeder mit eigener Phase
-        vec2 g = u * vec2(16.0, 26.0); vec2 id = floor(g), f = fract(g) - 0.5;
-        float r1 = h2(id), r2 = h2(id + 7.7); vec2 o = vec2(h2(id + 1.3), h2(id + 4.1)) - 0.5;
-        float star = smoothstep(0.09 * (0.5 + r2), 0.0, length(f - o * 0.7)) * step(0.55, r1);
-        col += vec3(0.9, 0.93, 1.0) * star * (0.62 + 0.38 * sin(t * (0.4 + r2) + r1 * 40.0));
-        if (moon > 0.5) { float md = distance(u * vec2(1.0, 1.6), vec2(0.68, 1.12)); col = mix(col, vec3(0.95, 0.94, 0.86), smoothstep(0.085, 0.075, md)); col += vec3(0.35, 0.42, 0.6) * exp(-md * 9.0) * 0.5; }
-        // Berge am Horizont
-        float m = 0.16 + 0.06 * sin(u.x * 7.0 + seed) + 0.04 * sin(u.x * 17.0 + seed * 2.0) + 0.02 * sin(u.x * 41.0);
-        col = mix(col, vec3(0.02, 0.025, 0.05), smoothstep(m + 0.004, m - 0.004, u.y));
-        float m2 = 0.09 + 0.05 * sin(u.x * 4.0 + seed * 3.0) + 0.02 * sin(u.x * 23.0);
-        col = mix(col, vec3(0.008, 0.01, 0.02), smoothstep(m2 + 0.004, m2 - 0.004, u.y));
-        // Sprossen
-        vec2 s = abs(fract(u * vec2(3.0, 5.0)) - 0.5); float bar = step(0.47, max(s.x, s.y));
-        col = mix(col, vec3(0.05, 0.035, 0.025), bar);
-        gl_FragColor = vec4(col, 1.0); }`,
-  });
-}

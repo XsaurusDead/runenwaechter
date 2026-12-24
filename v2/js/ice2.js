@@ -1,8 +1,8 @@
-// Ebene 2 – was die Raureif-Bausteine ergänzt, im Code gebaut: Eis-Material mit Lichtkante, Tunnel der Eishöhle, Mauerreste der
+// Ebene 2 – was die Raureif-Bausteine ergänzt, im Code gebaut: Eis-Material mit Lichtkante, Mauerreste der
 // Ruine, die Eissperre im Schlosstor und die Anordnung der Prunktreppe (Läufe, Geländer, Pfeiler) und der Plateau-Brüstung.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lib, libMat, frostMaterial } from './assets.js';
+import { lib } from './assets.js';
 import { hatRK } from './reifkrone.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -24,27 +24,11 @@ export function iceMaterial(color = 0x9fd8f4, o = {}) {
   m.userData.rim = rim; m.userData.rimK = rimK; m.userData.frost = [0.15, 0.8];
   return m;
 }
-// Mauerwerk aus dem Dorf-Paket, hell und kühl getönt (der Frost-Shader legt Schnee auf alle Oberseiten)
-let STONE = null, ROOF = null, GOLD = null;
-export function castleMats() {
-  if (!STONE) {
-    const b = libMat('MI_UnevenBrick') || libMat('MI_Brick'); const s = b ? b.clone() : new THREE.MeshLambertMaterial({ color: 0xdce6f0 });
-    s.color = new THREE.Color().setRGB(1.32, 1.42, 1.62); s.name = 'Eisstein'; s.userData = { shared: true, frost: [0.5, 1.0] }; STONE = frostMaterial(s);   // hell, kühl, fast weiß
-    const rf = new THREE.MeshLambertMaterial({ color: 0x3f74c4, flatShading: true, emissive: 0x081a3a }); rf.name = 'Eisdach'; rf.userData = { shared: true, frost: [0.0, 0.55] }; ROOF = frostMaterial(rf);
-    GOLD = new THREE.MeshLambertMaterial({ color: 0xf0c050, emissive: 0x3a2808 }); GOLD.userData.shared = true;
-  }
-  return { stone: STONE, roof: ROOF, gold: GOLD };
-}
 
 // ---------------------------------------------------------------- Geometrie-Helfer (Texturkoordinaten nach Maß, 2 m je Kachel)
 export function stoneBox(w, h, d, tile = 2) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, n = g.attributes.normal;
   for (let i = 0; i < uv.count; i++) { const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); const [su, sv] = nx > 0.5 ? [d, h] : ny > 0.5 ? [w, d] : [w, h]; uv.setXY(i, uv.getX(i) * su / tile, uv.getY(i) * sv / tile); }
-  return g;
-}
-export function stoneCyl(r0, r1, h, seg = 10, tile = 2, open = false) {
-  const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1, open), uv = g.attributes.uv, circ = Math.PI * 2 * Math.max(r0, r1);
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * circ / tile, uv.getY(i) * h / tile);
   return g;
 }
 // Sammelt Geometrien je Material und baut am Ende je Material ein Netz
@@ -53,22 +37,6 @@ export class Merger {
   add(geo, mat, matrix) { const g = (geo.index ? geo.toNonIndexed() : geo.clone()); if (matrix) g.applyMatrix4(matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); (this.m.get(mat) || this.m.set(mat, []).get(mat)).push(g); }
   build(parent) { for (const [mat, list] of this.m) { const mesh = new THREE.Mesh(mergeGeometries(list), mat); mesh.matrixAutoUpdate = false; mesh.updateMatrix(); parent.add(mesh); list.forEach(g => g.dispose()); } this.m.clear(); }
 }
-
-// ---------------------------------------------------------------- Eishöhle: Tunnel aus Eisbögen (lokal längs z, Eingang bei +z)
-export function caveTunnel(merger, ice, o, H) {
-  const half = o.len / 2, R = o.wIn / 2 + 1.1, y0 = H(o.x, o.z) - 0.2;
-  for (let t = -half; t <= half + 0.01; t += 1.5) {
-    const ring = Math.max(0.8, 1 - Math.max(0, Math.abs(t) - half + 2) * 0.12);
-    for (let k = 0; k <= 8; k++) {
-      const a = Math.PI * k / 8, bx = Math.cos(a) * R * ring, by = Math.sin(a) * R * 0.92 * ring + 0.2, sz = 1.15 + ((k * 7 + Math.round(t * 3)) % 5) * 0.12;
-      const [wx, wz] = o.toW(bx, t), g = new THREE.BoxGeometry(sz, sz * 0.9, 1.6), m = new THREE.Matrix4().compose(V(wx, y0 + by, wz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 * Math.sin(k + t), o.rot, a - Math.PI / 2 + Math.sin(k * 3 + t) * 0.15, 'YXZ')), V(1, 1, 1));
-      merger.add(g, ice, m);
-    }
-  }
-  // Rückwand
-  for (let k = 0; k < 6; k++) { const [wx, wz] = o.toW((k - 2.5) * 0.95, -half - 0.3), g = new THREE.BoxGeometry(1.1, 3.6 - Math.abs(k - 2.5) * 0.4, 1.2); merger.add(g, ice, mtx(wx, y0 + 1.6, wz, o.rot)); }
-}
-
 
 // ---------------------------------------------------------------- Prunktreppe und Brüstung aus Raureif-Teilen
 // Gibt eine Liste [Baustein, Matrix]: drei Treppenläufe (RF_Treppe, auf Länge und Höhe gestreckt), dazwischen und daneben

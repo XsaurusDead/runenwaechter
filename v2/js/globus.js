@@ -1,6 +1,5 @@
 // Der Weltenglobus in der Mitte der Bibliothek: dreht sich zur gewählten Ebene, mit Wolken, Mond, Luftschiffen und Drachen. Wer auf ein Wappen zeigt und abdrückt, wählt die Ebene.
 import * as THREE from 'three';
-import { instantiate } from './assets.js';
 import { GLOW } from './fx.js';
 import { LEVELS } from './progress.js';
 import { hatHimmel, globusWolken } from './himmel.js';
@@ -11,21 +10,20 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // lichtgruppe: dort hängt das Licht des Globus (die Zahl der Lichter muss gleich bleiben, auch wenn die Halle gerade nicht gezeichnet wird)
 export function macheGlobus(group, r, lichtgruppe = group) {
   const globe = new THREE.Group(); globe.name = 'globus'; group.add(globe); const darkWood = new THREE.MeshLambertMaterial({ color: 0x4a2c18 }), gold = new THREE.MeshLambertMaterial({ color: 0xd8a848 });
-  { const base = hat('D_Pedestal2') ? gruppe('D_Pedestal2') : instantiate('SH_D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
+  if (hat('D_Pedestal2')) { const base = gruppe('D_Pedestal2'); base.scale.set(0.76, 0.52, 0.76); globe.add(base); }
   const GYC = 2.7, GRAD = 1.28;
-  const compass = instantiate('SH_Globus'); compass.position.y = GYC; globe.add(compass);
-  const ball = compass.children.find(m => m.material.name === 'SH_Weltkarte');
-  const map = ball.material.map;
-  ball.material = new THREE.MeshPhongMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.38, shininess: 31, specular: 0x1b2533 });
-  for (const mesh of compass.children) if (mesh !== ball) mesh.material.side = THREE.DoubleSide;
+  const compass = new THREE.Group(); compass.position.y = GYC; globe.add(compass); if (hat('Globusgestell')) compass.add(gruppe('Globusgestell'));
+  // Weltkugel: Osten liegt in Richtung -z, Norden im Bild oben. Bis die Karte da ist, zeigt sie Meerblau
+  const weltform = new THREE.SphereGeometry(1.28, 80, 44).rotateY(Math.PI); { const q = weltform.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, 1 - q.getY(i)); }
+  const meer = document.createElement('canvas'); meer.width = meer.height = 2; { const q = meer.getContext('2d'); q.fillStyle = '#2a5a86'; q.fillRect(0, 0, 2, 2); } const map = new THREE.CanvasTexture(meer);
+  const ball = new THREE.Mesh(weltform, new THREE.MeshPhongMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.38, shininess: 31, specular: 0x1b2533 }));
   // nod neigt die Kugel zum Betrachter (hohe und tiefe Breiten), tilt ist die feste Achsneigung, ball dreht sich um die Achse
   const nod = new THREE.Group(); nod.position.y = GYC; globe.add(nod);
   const tilt = new THREE.Group(); tilt.rotation.z = 0.41; nod.add(tilt); tilt.add(ball);
-  if (hat('Globusgestell')) { for (const mesh of [...compass.children]) compass.remove(mesh); compass.add(gruppe('Globusgestell')); }   // die Weltkugel selbst bleibt
-  // Weltkarte mit allen fünf Regionen (Frostkontinent mit Wappen, Wüstenkontinent im Südosten); bis sie geladen ist, bleibt die alte
+  // Weltkarte mit allen fünf Regionen (Frostkontinent mit Wappen, Wüstenkontinent im Südosten)
   new THREE.TextureLoader().load('assets/weltkarte.jpg', (tx) => {
-    tx.flipY = false; tx.colorSpace = map.colorSpace; tx.wrapS = map.wrapS; tx.wrapT = map.wrapT; tx.anisotropy = Math.max(4, map.anisotropy || 1);
-    ball.material.map = tx; ball.material.emissiveMap = tx; ball.material.needsUpdate = true; map.dispose();
+    tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+    ball.material.map = tx; ball.material.emissiveMap = tx; map.dispose();
   });
   const RING = new THREE.RingGeometry(0.82, 1, 40);
   const markers = LEVELS.map(l => {
