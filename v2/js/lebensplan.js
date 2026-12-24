@@ -105,7 +105,7 @@ const NAME = { 1: (n) => n, 2: (n) => 'RF_' + n, 4: (n) => 'SG_' + n };
 export function planeLeben(level, L, da = () => true) {
   const r = makeRng(((L.seed || 4711) ^ 0x1eb3) >>> 0), orte = {}, tiere = []; L.lebensTiere = tiere;
   const dreh = (o, x, z) => { const s = Math.sin(o.rot), c = Math.cos(o.rot); return [o.x + x * c + z * s, o.z - x * s + z * c]; };   // Punkt im Modell -> Karte
-  const anlegen = (o, k, cols = [L.col]) => { for (const [x, z, rad] of typeof k === 'number' ? [[0, 0, k]] : k || []) { const [a, b] = dreh(o, x * (o.s || 1), z * (o.s || 1)); for (const c of cols) c.addCircle(a, b, rad * (o.s || 1), 'prop'); } };
+  const anlegen = (o, k, cols = [L.col]) => { for (const [x, z, rad] of typeof k === 'number' ? [[0, 0, k]] : k || []) { const [a, b] = dreh(o, x * (o.s || 1), z * (o.s || 1)); for (const c of cols) c.addCircle(a, b, rad * (o.s || 1), 'prop').of = o; } };
   if (level === 3) planeMine(L, r, da, anlegen, orte, tiere); else if (level === 5) planeSchlund(L, r, da, anlegen, tiere);
   if (!PLAN[level]) return orte;
   const F = aufnehmen(L), such = sucher(L, F, r), nn = NAME[level];

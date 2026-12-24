@@ -662,7 +662,9 @@ export function makeLayout3(seed = 49) {
         for (const [du, dv] of [[0.95, -0.1], [-0.95, -0.1], [1.05, 0.35], [-1.05, 0.35], [0.8, 0.75], [-0.8, 0.75]]) { const u = du * sd0, p = { n: 'Kerzen', x: c.x + u * co + dv * si, y: 0, z: c.z - u * si + dv * co, rot: q() * 6.28, s: 1.25 + q() * 0.2, solid: 0 }; if (da || !walkAt(p.x, p.z) || pitAt(p.x, p.z) || !taken.fit(p, 0.15, 0.03, (x, z) => inside(taken.of('Kerzen', x, z, p.rot, p.s), 0.05))) continue;
           taken.add(taken.of('Kerzen', p.x, p.z, p.rot, p.s), 'Kerzen'); props.push(p); lamps.push({ x: p.x, y: 0.75, z: p.z, c: warm, k: 1.2, R: 7.5, soft: 4.5, hidden: true }); da = true; } } }
     // Kollision erst jetzt: sie gehört zu dem, was wirklich dasteht
-    for (const p of props) if (p.solid) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); }
+    for (const p of props) if (p.solid) {
+      if (p.n === 'Geroell') { const c = Math.cos(p.rot), w = Math.sin(p.rot), k = p.s, x = p.x - w * 0.3 * k, z = p.z - c * 0.3 * k; seg(x - c * 1.0 * k, z + w * 1.0 * k, x + c * 1.0 * k, z - w * 1.0 * k, 1.05 * k, 'ding'); }   // Halde liegt längs am Stoß
+      else if (p.n !== 'Balkenschutt' || p.s > 0.8) circle(p.x, p.z, p.solid * (p.n === 'Holzstapel' ? Math.min(1, p.s) : 1), 'ding'); } }   // über kniehohe Balken steigt man hinweg
   // Keine Lampe hängt im Querbalken eines Türstocks: ein Stück den Gang entlang rücken
   for (const l of lamps) for (const f of l.hidden || l.crystal ? [] : frames) {
     const s = Math.sin(f.rot), c = Math.cos(f.rot), dx = l.x - f.x, dz = l.z - f.z, t = dx * s + dz * c; if (Math.abs(t) > 0.4 || Math.abs(dx * c - dz * s) > f.w / 2) continue;

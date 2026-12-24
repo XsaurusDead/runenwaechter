@@ -146,7 +146,7 @@ export function makeLayout2(seed = 4711) {
       for (const sd of [-1, 1]) { const [ax, az] = o.toW(sd * (o.wIn / 2 + 0.3), -o.len / 2), [bx, bz] = o.toW(sd * (o.wIn / 2 + 0.3), o.len / 2); col.addSeg(ax, az, bx, bz, 0.35, 'wall').statt = [...o.toW(sd * 3.62, -o.len / 2 - 0.2), ...o.toW(sd * 3.62, o.len / 2), 0.35]; }   // statt: Innenseite der Eiswand
       { const [ax, az] = o.toW(-o.wIn / 2, -o.len / 2 - 0.2), [bx, bz] = o.toW(o.wIn / 2, -o.len / 2 - 0.2); col.addSeg(ax, az, bx, bz, 0.35, 'wall').statt = null; }   // hinten nur beim Verteilen geschlossen: der Tunnel ist sichtbar offen und durchlaufbar
       S('RF_Hoehle', ...o.toW(0, o.len / 2 - 0.4), o.rot, 1, -0.1);
-      for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 3.6, o.len / 2 - 0.4); col.addCircle(x, z, 1.3, 'wall'); }   // Seiten des Höhlenmauls
+      for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 3.6, o.len / 2 - 0.4); col.addCircle(x, z, 1.3, 'wall').statt = [...o.toW(sd * 4.2, o.len / 2 - 0.9), ...o.toW(sd * 4.2, o.len / 2 + 0.3), 0.9]; }   // Seiten des Höhlenmauls
       const [chx, chz] = o.toW(0, -o.len / 2 + 1.6); chest('c_hoehle', chx, chz, o.rot + Math.PI);
       S('RF_Eisgrab', ...o.toW(1.6, -3.5), o.rot - 0.7, 0.7, -0.1, 0.6);
       for (const [lx, lz] of [[-1.6, -1.4], [1.55, 0.5], [-1.5, 3.4], [1.5, -6.3]]) S('RF_Tropfeis', ...o.toW(lx, lz), r() * 6, 0.55 + r() * 0.2, -0.1, 0.45);
