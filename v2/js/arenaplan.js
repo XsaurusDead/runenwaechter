@@ -23,7 +23,7 @@ export function ahnenhain(L, offen, r) {
     if (n === 'Bruch') { const [x, z] = K.lokal(q.x, q.z, q.rot, 0, 0.9); wand(...K.lokal(q.x, q.z, q.rot, -3.1, 0.75), ...K.lokal(q.x, q.z, q.rot, 1.2, 0.55), 0.62); schatten.push({ x, z, r: 2.6, k: 0.5 }); }
     if (i < 5 && i % 2 === 0) { const [x, z] = K.ort(s * (w0 + tw * (i + 0.5)), R - 0.95); teile.push({ n: 'AR1_Girlande', x, z, rot: K.blick(s * (w0 + tw * (i + 0.5))), s: 1, y: 5.35 }); }
   });
-  { const q = T('AR1_Ahnenbaum', PI, R + 1.7); L.ahne = { x: q.x, z: q.z, r: 9.5 }; const ort = (a, b) => K.lokal(q.x, q.z, q.rot, a, b); L.col.addCircle(q.x, q.z, 2.75, 'wall'); for (const [a, b, rad] of [[-2.3, 2.6, 0.8], [2.3, 2.6, 0.8], [0, 1.9, 1.5]]) L.col.addCircle(...ort(a, b), rad, 'wall');
+  { const q = T('AR1_Ahnenbaum', PI, R + 1.7); L.ahne = { x: q.x, z: q.z, r: 9.5 }; const ort = (a, b) => K.lokal(q.x, q.z, q.rot, a, b); L.col.addCircle(q.x, q.z, 2.75, 'wall'); for (const [a, b, rad] of [[-2.3, 2.6, 0.8], [2.3, 2.6, 0.8], [0, 1.7, 1.15]]) L.col.addCircle(...ort(a, b), rad, 'wall');
     WURZELN.forEach(([w, l], i) => { const c = Math.cos(w), s = Math.sin(w), k = 0.9 * (-1) ** i, p = (e, f) => ort(c * e - s * k * f, -(s * e + c * k * f)), P = [p(2.6, 0.1), p(3.6, 0.25), p(2.4 + l * 0.45, 0.7), p(2.4 + l * 0.72, 0.98)]; for (let j = 0; j < 3; j++) L.col.addSeg(...P[j], ...P[j + 1], [0.62, 0.5, 0.36][j], 'wall'); });
     KRONEN.forEach(([a, h, b, s], i) => { const [x, z] = K.lokal(q.x, q.z, q.rot, a, b); laub.push({ n: 'MH_Oak_mittel', x, y: h, z, s: s * 0.95, rot: i * 2.4 }); }); schatten.push({ x: q.x, z: q.z, r: 6.2, k: 0.8 }); }
   // Deckung: vier Stelen auf zwei Dritteln des Radius
