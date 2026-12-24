@@ -15,6 +15,7 @@ import { registerRuneProj } from './rune-bridge.js';
 import { preloadRunes } from './rune-player.js';
 import { AZGOR_FILES_LIGHT, AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
 import { GT, ladeGlutthron, baueGlutthron } from './glutthron.js';
+import { ladeArena } from './arenen.js';
 import { GT_FILES, GT_FX_IDS, ladeGegner, gegnerAnmelden } from './glutgegner.js';
 export const fx = [...AZGOR_FX_IDS, ...GT_FX_IDS];   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 
@@ -258,7 +259,7 @@ let LEICHT = false;
 export async function load({ loadCreature, loadKit, light }) {
   const alt = () => GT.da || lib.GK_Becken ? null : loadKit('assets/glutkrone.glb');   // die bisherige Halle nur, wenn das Kit fehlt
   LEICHT = !!light; let ritter;
-  await Promise.all([ladeGlutthron(loadKit, light).then(alt), ladeHimmel(light, bilderFuer(5)), ladeMini(loadCreature, 'glutritter', 'glutthron/EmberKnight', 'brute', light).then(f => (ritter = f)), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]); ritter(); await ladeLebenswelt(5, { loadKit, light });
+  await Promise.all([ladeGlutthron(loadKit, light).then(alt), ladeArena(5, loadKit, light), ladeHimmel(light, bilderFuer(5)), ladeMini(loadCreature, 'glutritter', 'glutthron/EmberKnight', 'brute', light).then(f => (ritter = f)), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]); ritter(); await ladeLebenswelt(5, { loadKit, light });
   if (light) await figurStufen('assets/creatures/azgoroth_mobil_fern.bin', AZGOR_FILES_LIGHT, 24).catch(e => console.warn('Fernstufe des Endbosses fehlt', e));
   await figurStufen(`assets/glutthron/figuren${light ? '_mobil' : ''}_fern.bin`, { ...GT_FILES, glutritter: 'EmberKnight', ...Object.fromEntries(FAUNA[5].map(id => [id, id])) }, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   gangart('imp', { weit: 1.8 }); gangart('hound', { weit: 1.8 }); gangart('brute', { weit: 1.55, sprung: 0.15 }); gangart('glutritter', { weit: 1.5, sprung: 0.1 });

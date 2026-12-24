@@ -203,4 +203,4 @@ for b in BAUTEN: b.netz()
 zaehle()
 if WAS == 'schau':
     licht(2.4, ('c8c0b8', 0.9)); NUR = os.environ.get('NUR'); bogenfoto(f'{ZIEL}/a3_schau{os.environ.get("NR", "")}.jpg', NUR.split(',') if NUR else None, spalten=int(os.environ.get('SP', '3')), b=int(os.environ.get('B', '1500')), h=int(os.environ.get('H', '1000')))
-else: B_ = backe('AR3', int(os.environ.get('BILD', '2048'))); ausgabe('AR3', B_, 'a3')
+else: K_ = int(os.environ.get('BILD', '4096')); B_ = backe('AR3', K_, rand=K_ // 512); ausgabe('AR3', B_, 'a3')   # PC 4096, Quest 2048 (ausgabe verkleinert)

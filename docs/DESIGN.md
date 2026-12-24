@@ -987,7 +987,7 @@ bleibt frei, Einrichtung steht am Rand, Säulen und Felsen als Deckung liegen au
 ## Kampfarenen der Bosse (`arenen.js`, `arenaplan.js`, `tools/arena/`)
 
 Jede Boss-Arena ist ein eigener Ort mit eigenem Baukasten. Alle Bausteine einer Arena teilen sich **einen** Stoff (Farb-, Relief- und
-Glutbild, 2048²; der Sonnentempel am PC 4096²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Einrichtung steht am Rand, Deckung auf etwa zwei Dritteln des Radius.
+Glutbild, am PC 4096², auf der Quest 2048²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Einrichtung steht am Rand, Deckung auf etwa zwei Dritteln des Radius.
 
 | Ebene | Arena | Bausteine |
 |---|---|---|
@@ -995,6 +995,7 @@ Glutbild, 2048²; der Sonnentempel am PC 4096²), also einen Zeichenaufruf je Ka
 | 2 | Winterhof (Burghof von Hrimgar) | Glasfenster (zwei Motive), Ritternische, gefrorener Wasserfall, Strebepfeiler mit Laterne, Säule mit Eiskrone und blauem Feuer (Deckung), Laternenkette, Thron vor Eisfächer, Feuerbecken, Kristallgruppe |
 | 3 | Halle der Zwergenkönige (Wächterhalle von Morl) | Zwergenkönig auf Kriegshammer, Schmelzofen mit Gesicht und Gussstrahl, Kristallader, Königstor (Schauseite auch zum Stollen), Nordnische, Pfeiler mit Laterne, Rippe und Kassettenstück der Kuppel, Kristallkrone, tragende Säule (Deckung), Kette, Feuerbecken, Amboss mit Goldbarren |
 | 4 | Sonnentempel (große Pyramide, Kheret) | Wandbild, Osirisnische, Tor, Löwenbrunnen mit Sandfall, Nordwand mit Strahlenbogen, Pilaster, Obelisk, Ecksockel mit Götterkoloss (Anubis, Horus, Sachmet, Thot), Papyrussäule (Deckung) mit Gebälk und Ampeln, geflügelter Skarabäus, Thron mit Kobras, Feuerschale, Goldschatz, Sonnenbarke, Gratrippe |
+| 5 | Krone der Drachen (Plattform über dem Lavasee, Azgoroth und Phönix) | Brüstung mit Stacheln und Glutkugeln, Hörnertor, Schwelle, Drachenschädel (32 m breit) mit Lavastrom, Feuerschale, Reißzahn (Deckung), Beckenrand der Lavabecken, Riesenkralle, Kette, Feuerkorb, Feuerpylon, Drachenstatue, zwei Arkaden eines zerborstenen Kolosseums |
 
 - **Modelle** (`tools/arena/a<N>.py`, Werkzeug `werk.py`): Blender als Python-Modul (`pip install bpy --target <Ordner>`, `BPY=<Ordner>`). `python3 a1.py schau`
   macht Vorschaubilder, `python3 a1.py backe` backt und schreibt das GLB. Vorderseite ist −y (im Spiel +z, zur Mitte). Gravuren kommen aus `zeichen.py`.
@@ -1011,6 +1012,10 @@ Glutbild, 2048²; der Sonnentempel am PC 4096²), also einen Zeichenaufruf je Ka
 - **Vorladen**: `tools/arena/vorrat.py <N>` trägt die Dateien der Arena in `vorrat.js` ein.
 - **Packen** (`packe.sh <N>`, braucht `MESHOPT`): GLB für PC und Quest, Fernstufen (`stufen.mjs`: gröbere Dreieckslisten auf denselben Ecken, Efeu und Farn
   werden ausgedünnt) und Bodenbilder nach `assets/arena/`. Kit und `_fern.bin` gehören immer zusammen.
+- **Krone der Drachen** (`drachenkrone` in `arenaplan.js`, gebaut in `glutthron.js`): Die Plattform hat 24 Randstücke zu 15° (Tor im Süden, Schwelle vor dem Schädel im
+  Norden). Zwölf Schalen stehen alle 30°, sechs Reißzähne (Deckung, `L.cover`) auf Radius 18,5 bei ±45°, ±90°, ±135°, sechs Lavabecken (`L.pools`) dazwischen auf 20,8. Außerhalb
+  im See: Krallen (35), Ketten und Körbe (32,9), Statuen und Pylone (34,6), Arkaden (46,5). Portal und Truhe erscheinen vor dem Rachen des Schädels. Fehlt der Baukasten, baut
+  `glutthron.js` die alte Plattform. Das Licht rechnet `GLUTLICHT` in `arenen.js` (Schädel, Pylone, Schalen, Becken, Lavaschein von unten); `satt` in `DATEN` hält die Glut farbig.
 - **Grundriss** (`arenaplan.js`, nur Zahlen): setzt Bausteine, Feuer, Kronen, Hindernisse und Truhe in `L.arenaBau`. Winkel zählen vom Eingang aus.
 - **Im Spiel** (`arenen.js`): Runen pulsieren in Wellen von der Mitte nach außen; im Bosskampf wechseln sie die Farbe und schlagen schneller
   (`setzeKampf`, `DATEN[N].kampf`). Feinzeichnung aus der Nähe kommt aus einem kachelbaren Rauschbild.

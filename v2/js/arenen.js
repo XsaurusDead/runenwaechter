@@ -25,12 +25,28 @@ const TEMPELLICHT = `
     c += mix(vec3(0.135, 0.175, 0.38), vec3(0.25, 0.10, 0.20), k) * (0.62 + 0.38 * n.y) + mix(vec3(0.30, 0.21, 0.11), vec3(0.28, 0.10, 0.05), k) * max(0.0, 0.5 - 0.5 * n.y) * exp(-max(p.y, 0.0) * 0.10);
     return c * (0.80 + 0.20 * smoothstep(0.0, 1.6, p.y + (n.y > 0.5 ? 1.6 : 0.0)));
   }`;
-// Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle) · korn: Stärke der Feinzeichnung
+// Licht der Krone der Drachen (Ebene 5): Lava glüht von unten und rundum, aus dem Rachen des Schädels im Norden kommt das Hauptlicht, zwei große Pylonfeuer im Osten
+// und Westen, zwölf Schalen (alle 30°, durch Spiegeln auf eine zurückgeführt), violetter Schein von oben. p = Ort ab Plattformmitte
+const GLUTLICHT = `
+  vec3 arenalicht(vec3 p, vec3 n, float k, float t) {
+    float r = length(p.xz), aussen = smoothstep(29.4, 31.6, r), unten = 0.5 - 0.5 * n.y, seite = 1.0 - abs(n.y), fl = 1.0 + 0.10 * sin(t * 9.0 + p.x * 0.7) * sin(t * 5.3 + p.z * 0.6);
+    vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.z < 0.0 ? -1.0 : 1.0), q = p.xz * s, m = n.xz * s; vec3 P = vec3(34.6 - q.x, 6.8 - p.y, -q.y); float p2 = dot(P, P), pl = max(0.0, dot(vec3(m.x, n.y, m.y), P) / sqrt(p2) * 0.85 + 0.15);
+    if (q.x > q.y) { q = q.yx; m = m.yx; } vec2 B = vec2(7.96, 19.22) - q; float becken = exp(-max(0.0, length(B) - 2.0) * 0.55) * exp(-max(0.0, p.y) * 0.5) * smoothstep(-15.0, -11.0, p.z);
+    float o = dot(q, vec2(0.8660254, -0.5)); if (o > 0.0) { q -= 2.0 * o * vec2(0.8660254, -0.5); m -= 2.0 * dot(m, vec2(0.8660254, -0.5)) * vec2(0.8660254, -0.5); }
+    vec3 A = vec3(7.325 - q.x, 2.5 - p.y, 27.34 - q.y); float a2 = dot(A, A), al = max(0.0, dot(vec3(m.x, n.y, m.y), A) / sqrt(a2) * 0.8 + 0.2);
+    vec3 S = vec3(0.0, 8.0, -29.0) - p; float s2 = dot(S, S), sl = max(0.0, dot(n, S) / sqrt(s2) * 0.82 + 0.18), puls = 1.0 + k * 0.24 * sin(t * 4.2 - r * 0.12);
+    vec3 glut = mix(vec3(1.0, 0.44, 0.15), vec3(1.0, 0.24, 0.07), k), c = glut * puls * (sl * mix(0.34, 1.0, smoothstep(-33.0, -29.0, p.z)) * 330.0 / (190.0 + s2)) + vec3(1.0, 0.52, 0.20) * fl * (al * 10.0 / (2.4 + a2) + pl * 170.0 / (70.0 + p2));
+    c += vec3(1.0, 0.27, 0.05) * puls * (becken * (0.55 + 0.45 * seite) + exp(-(p.y + 2.6) * 0.13) * (unten * 1.05 + seite * 0.55) * mix(0.16, 1.0, aussen));
+    c += mix(vec3(0.30, 0.25, 0.44), vec3(0.34, 0.16, 0.26), k) * (0.62 + 0.38 * n.y) + vec3(0.26, 0.10, 0.04) * seite;
+    return c * mix(0.80 + 0.20 * smoothstep(0.0, 1.6, p.y + (n.y > 0.5 ? 1.6 : 0.0)), 1.0, aussen);
+  }`;
+// Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle) · korn: Stärke der Feinzeichnung · satt: Glut dunkler unterlegt und kräftiger gefärbt
 const DATEN = {
   1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], glut: 1.0, korn: 0.30 },
   2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20 },
   3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 0.8, 0.9], glut: 1.6, korn: 0.26 },
   4: { r0: 4.75, R: 27.2, n: 16, kampf: [0.78, 0.085, 0.012], wahl: [-1.8, 0.8, 0.9], glut: 1.15, korn: 0.22, licht: TEMPELLICHT },
+  5: { r0: 6.5, R: 30.3, n: 16, kampf: [1.0, 0.15, 0.03], wahl: [0.6, 0.0, 0.0], glut: 0.95, korn: 0.24, satt: 0.75, licht: GLUTLICHT },
 };
 const AR = {}, MITTE = { value: new THREE.Vector2() }, BODEN = { value: 0 };
 export const KAMPF = { value: 0 }, LICHTTON = { value: new THREE.Color(1, 1, 1) }, WELTLICHT = { value: 1 };   // 0…1 Bosskampf · Färbung des eigenen Lichts je Stimmung · Anteil der Punktlichter und der Sonne draußen
@@ -56,7 +72,7 @@ function runenstoff(m, d, boden) {
         { vec3 an = abs(vArN); vec2 ku = ${boden ? 'vArW.xz' : 'an.y > an.x && an.y > an.z ? vArW.xz : an.x > an.z ? vArW.zy : vArW.xy'}; diffuseColor.rgb *= 1.0 + (texture2D(uKorn, ku * 0.71).g - 0.5) * uStark * 2.0 + (texture2D(uKorn, ku * 0.173).g - 0.5) * uStark; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float ab = distance(vArW.xz, uMitte), w = 0.5 + 0.5 * sin(ab * 0.55 - uZeit * mix(1.1, 3.4, uKampf)); w *= w; w *= w; float puls = 0.52 + 0.16 * sin(uZeit * 1.3 + ab * 0.2) + w * mix(0.45, 0.9, uKampf);
-          float hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), an = smoothstep(0.35, 0.8, dot(totalEmissiveRadiance / max(hell, 1e-4), uWahl)) * smoothstep(0.004, 0.03, hell); diffuseColor.rgb = mix(diffuseColor.rgb, uFarbe * (0.08 + 0.75 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), an * uKampf * 0.9); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * uKampf) * mix(1.0, puls, an); }`);
+          float hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), an = smoothstep(0.35, 0.8, dot(totalEmissiveRadiance / max(hell, 1e-4), uWahl)) * smoothstep(0.004, 0.03, hell);${d.satt ? ` diffuseColor.rgb *= 1.0 - 0.85 * smoothstep(0.05, 0.5, hell); totalEmissiveRadiance *= mix(vec3(1.0), totalEmissiveRadiance / max(hell, 1e-4), ${d.satt.toFixed(2)});` : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uFarbe * (0.08 + 0.75 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), an * uKampf * 0.9); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * uKampf) * mix(1.0, puls, an); }`);
     if (d.licht) s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uBoden, uWelt; uniform vec3 uTon;${d.licht}\nvoid main() {`).replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= 0.12; reflectedLight.directDiffuse *= uWelt; reflectedLight.indirectDiffuse += diffuseColor.rgb * uTon * arenalicht(vArW - vec3(uMitte.x, uBoden, uMitte.y), inverseTransformDirection(normal, viewMatrix), uKampf, uZeit);`);
   };
@@ -103,10 +119,10 @@ function standschatten(l, hoch) {
 }
 
 // Arena in die Welt setzen. hoehe(x, z): Geländehöhe · grenzen: Entfernungen der gröberen Fassungen · hof: Kraft der Lichtkreise unter den Feuern
-export function baueArena(L, group, { hoehe, grenzen, verdeckt, hof = 0.3, sicht = 1e9, laubstoff = null } = {}) {
+export function baueArena(L, group, { hoehe, grenzen, verdeckt, hof = 0.3, sicht = 1e9, laubstoff = null, zelle = 9 } = {}) {
   const A = L.arenaBau; if (!A || !AR[A.nr]) return null; const d = DATEN[A.nr], g = new THREE.Group(), y0 = hoehe(A.x, A.z), hoch = (q) => y0 + 0.03 + (q.yb || 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), OBEN = new THREE.Vector3(0, 1, 0); g.name = 'arena'; group.add(g); MITTE.value.set(A.x, A.z); BODEN.value = y0 + 0.03;
   const lage = (q) => q.achsen ? new THREE.Matrix4().makeBasis(new THREE.Vector3(...q.achsen[0]).multiplyScalar(q.sx || 1), new THREE.Vector3().crossVectors(new THREE.Vector3(...q.achsen[1]), new THREE.Vector3(...q.achsen[0])), new THREE.Vector3(...q.achsen[1])).setPosition(q.x, y0 + 0.03 + q.y, q.z) : new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.sx || q.s || 1, q.sy || q.s || 1, q.s || 1));
-  const B = new StaticBatch({ stufen: grenzen, cell: 9, verdeckt }); for (const q of A.teile) if (lib[q.n]) B.add(q.n, lage(q)); else console.warn('Arena-Baustein fehlt:', q.n); B.build(g);
+  const B = new StaticBatch({ stufen: grenzen, cell: zelle, verdeckt }); for (const q of A.teile) if (lib[q.n]) B.add(q.n, lage(q)); else console.warn('Arena-Baustein fehlt:', q.n); B.build(g);
   if (A.laub?.length) { const W = new StaticBatch({ lod: ['near', 512], stufen: grenzen, verdeckt }), c = new THREE.Vector3(); for (const q of A.laub) { const e = lib[q.n]; if (!e) continue; for (const p of e.parts) if (/Leaves|Laub/.test(p.mat.name)) { p.geo.boundingBox || p.geo.computeBoundingBox(); p.geo.boundingBox.getCenter(c).multiplyScalar(-q.s); M.compose(new THREE.Vector3(q.x, y0 + q.y, q.z), Q.setFromAxisAngle(OBEN, q.rot || 0), new THREE.Vector3(q.s, q.s, q.s)).multiply(new THREE.Matrix4().makeTranslation(c.x / q.s, c.y / q.s, c.z / q.s)); W.addGeo(p.geo, p.mat, M, '', p.stufen); } } W.build(g); }
   const netz = (geo) => { const m = new THREE.Mesh(geo, AR[A.nr].boden); m.position.set(A.x, y0 + 0.03, A.z); m.rotation.y = A.rot || 0; m.receiveShadow = true; g.add(m); return m; }, boden = netz(bodennetz(d, !!A.loch)); boden.updateMatrix(); boden.matrixAutoUpdate = false; boden.name = 'arenaboden';
   // Mitte, die nach dem Sieg einbricht: steht als ein Netz da, beim Einsturz übernehmen die einzelnen Platten

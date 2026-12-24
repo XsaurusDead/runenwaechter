@@ -144,4 +144,4 @@ for sx in (-1, 1):
 for b in BAUTEN: b.netz()
 zaehle()
 if WAS == 'schau': licht(3.2); bogenfoto(f'{ZIEL}/a1_schau.jpg', os.environ.get('NUR', '').split(',') if os.environ.get('NUR') else None, b=int(os.environ.get('B', 1500)), h=int(os.environ.get('H', 950)), proben=24)
-else: B_ = backe('AR1', int(os.environ.get('BILD', 2048))); ausgabe('AR1', B_, 'a1')
+else: K_ = int(os.environ.get('BILD', '4096')); B_ = backe('AR1', K_, rand=K_ // 512); ausgabe('AR1', B_, 'a1')   # PC 4096, Quest 2048 (ausgabe verkleinert)

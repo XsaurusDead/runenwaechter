@@ -317,7 +317,7 @@ const AIR = {
   // Sonnenfinsternis: über der Mitte wächst eine schwarze Sonne; nur im Schatten der Basaltsäulen übersteht man den Ausbruch
   finster(sim, e, T, st, f) {
     e.atk = 19; e.tm.finster = (30 - st * 4) * f; e.gcd = 1.5; const K = werk(sim, e), D = 3.45;
-    sim.io.emit({ t: 'ann', l: ['Sonnenfinsternis!', { t: 'Versteckt euch hinter den Basaltsäulen', c: '#ffd070' }], d: 3 });
+    sim.io.emit({ t: 'ann', l: ['Sonnenfinsternis!', { t: 'Versteckt euch hinter den Drachenzähnen', c: '#ffd070' }], d: 3 });
     flyTo(sim, e, 0, 0, 4.4, 0.9, () => { e.lockFace = true; K.fx('finster', { x: 0, z: 0, d: r2(D), r: PLAT_R - 0.5 });
       sim.setWind(e, D, () => { e.lockFace = false;
         for (const p of sim.alive()) { if (Math.hypot(p.head.x, p.head.z) > PLAT_R + 1 || behind(sim, e, p)) continue; sim.hurtPlayer(p, e.def.dmg * 1.7, 'Sonnenfinsternis'); }

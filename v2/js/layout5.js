@@ -2,6 +2,7 @@
 // Aufbau von Süden nach Norden: Felsvorsprung mit Ankunftsportal -> Damm -> Felsinsel -> Damm -> große Plattform über dem Lavasee.
 import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
+import { drachenkrone } from './arenaplan.js';
 
 export const LAVA_Y = -2.6;      // Höhe des Lavasees
 export const PLAT_R = 30;        // Radius der Boss-Plattform
@@ -19,7 +20,6 @@ export function neu(x, z) {
 }
 
 export function makeLayout5(seed = 9031) {
-  const r = makeRng(seed);
   const island = { ...INSEL, y: 1.2 }, ledge = { ...VORSPRUNG, y: 2.6 };
   const HW = 2.3; // halbe Breite der Dämme
   const dams = [{ z0: PLAT_R - 0.8, z1: island.z - 5.7, y0: 0, y1: island.y }, { z0: island.z + 5.7, z1: ledge.z - ledge.r + 0.7, y0: island.y, y1: ledge.y }];
@@ -65,10 +65,9 @@ export function makeLayout5(seed = 9031) {
   const stelen = [[-6.7, 64.6], [6.7, 64.6], [-6.9, 58.0], [6.9, 58.0]].map(p => neu(...p)).map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-5.0, 67.2, 0.4], [5.1, 67.0, 2.1], [-7.2, 63.1, 1.2], [7.2, 63.3, 4.0], [4.0, 55.3, 5.2]].map(([x, z, rot]) => [...neu(x, z), rot]).map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
   for (const o of stelen) col.addCircle(o.x, o.z, 0.5, 'deko'); for (const o of schwerter) col.addCircle(o.x, o.z, 0.42, 'deko');
   // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
-  const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0.5], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]].map(([x, z, ...o]) => [x, z + GANGZ, ...o]);
-  for (const [x, z, , , , rad] of gangDeco) col.addCircle(x, z, rad, 'deko');
+  const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]].map(([x, z, ...o]) => [x, z + GANGZ, ...o]);
+  for (const [x, z, , , , rad] of gangDeco) if (rad) col.addCircle(x, z, rad, 'deko');
   for (const k of [-1, 1]) { col.addCircle(room.x + k * 4.2, room.z - 2.5, 1.1, 'deko'); col.addCircle(...neu(k * 6.58, 61.54), 0.9, 'deko'); }   // Feuerbecken im Spawnraum, Drusen am Vorsprung
-  col.addCircle(room.x - 6.6, room.z - 1.4, 0.6, 'deko');   // Trümmer
   for (const k of [-1, 1]) col.addCircle(k * 2.42, 135.2 + GANGZ, 0.42, 'deko');   // Säulen des Ankunftsportals
   // Fackeln in den Gängen (abwechselnd links und rechts) und rund um den Spawnraum: [x, z, Drehung], ganz auf dem Boden, mit Kollision
   const gangLights = [];
@@ -128,25 +127,14 @@ export function makeLayout5(seed = 9031) {
       }
     });
   }
-  // Basaltsäulen-Gruppen als Deckung auf der Plattform
-  const cover = [];
-  for (const [a, d] of [[0.55, 18.5], [1.85, 20.5], [2.9, 17.5], [4.1, 20], [5.35, 18], [1.2, 10.5], [4.75, 11]]) {
-    const x = Math.sin(a) * d, z = Math.cos(a) * d, rad = d < 12 ? 1.15 : 1.5 + r() * 0.35;
-    cover.push({ x, z, r: rad, h: 2.6 + r() * 2.2, seed: Math.floor(r() * 1e6) }); col.addCircle(x, z, rad, 'saeule');
-  }
-  // Lavabecken im Plattformboden (Gefahr, begehbar)
-  const pools = [[1.2, 24, 2.3], [2.45, 24, 2.0], [3.78, 23.4, 2.4], [4.65, 25, 2.1], [5.9, 24, 1.9], [0.15, 13, 1.5], [3.2, 9.5, 1.7]].map(([a, d, rad]) => ({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: rad }));
-
-  return {
-    name: 'Der Höllenschlund', level: 5, R: 150, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, cover, pools, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)), gangSchmuck, gangGlut, gangLicht, gangEcken,
+  const L = {
+    name: 'Der Höllenschlund', level: 5, R: 150, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, room, gang, CHW, gangLights, gangDeco: gangDeco.map(d => d.slice(0, 5)), gangSchmuck, gangGlut, gangLicht, gangEcken,
     ceil: 30,
     neu, start: { x: 0, z: 129.5 + GANGZ, yaw: 0 },
     arrival: { x: 0, z: 135.2 + GANGZ },                // Ankunftsportal an der Südwand des Spawnraums
     wachen: [{ x: ledge.x, z: ledge.z, st: 0, p: 0 }],   // erst Vharok, dann kommt der Drache (Wegmal auf der Karte)
     bossSpot: { x: 0, z: -3 }, center: { x: 0, z: 0 },
-    exit: { x: 7.5, z: -23.5 },                   // Portal nach Hause (erscheint nach dem Sieg)
     chests: [{ id: 'l3a', x: -4.4, z: island.z + 0.7, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: island.z - 0.7, rot: -Math.PI / 2 }],
-    bossChest: { id: 'l3boss', x: -7.5, z: -23.5, rot: 0 },
     // Vharok, der Glutritter, bewacht den Vorsprung: Duellstelen und Glutschwerter säumen den Rand (minibosse.js)
     miniDeko: [...stelen, ...schwerter],
     camps: [
@@ -159,4 +147,7 @@ export function makeLayout5(seed = 9031) {
     fog: { x: 0, z: 0, r0: 160, r1: 19 },
     reward: 320,
   };
+  for (const c of L.chests) col.addCircle(c.x, c.z, 0.5, 'chest');
+  drachenkrone(L, PLAT_R);   // Einrichtung der Arena: Deckung, Lavabecken, Portal nach Hause, Truhe (arenaplan.js)
+  return L;
 }

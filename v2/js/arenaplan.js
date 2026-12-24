@@ -122,3 +122,27 @@ export function sonnentempel(L, G, { light, col }) {
   L.bossChest = { id: 'c_boss', x: cx - 4.3, z: cz - 17.9, rot: 0.35 }; col.addCircle(L.bossChest.x, L.bossChest.z, 0.55, 'chest');
   L.arenaBau = { nr: 4, x: cx, z: cz, rot: 0, R: HALLE4.r, loch: true, teile, feuer, laub: [], schatten, barke: { x: cx, z: cz, y: 11.2 }, sand };
 }
+
+// ---- Ebene 5: Krone der Drachen. Runde Plattform (Halbmesser 30) über dem Lavasee: gezinnte Brüstung mit Glutkugeln, Hörnertor im Süden, im Norden ein riesiger
+// Drachenschädel, aus dessen Rachen Lava strömt. Zehn Krallen greifen von außen um die Plattform, dazwischen Ketten mit Feuerkörben, Wächterdrachen und Feuerpylone,
+// dahinter die Bögen eines zerborstenen Kolosseums. Winkel in Grad ab Süden (x = sin, z = cos); L.cover dient dem Kampf als Deckung, L.pools brennt
+export function drachenkrone(L, R) {
+  const col = L.col, teile = [], feuer = [], schatten = [], GR = PI / 180, ort = (w, d) => [Math.sin(w * GR) * d, Math.cos(w * GR) * d], T = (n, w, d, o = {}) => { const [x, z] = ort(w, d); teile.push({ n: 'AR5_' + n, x, z, rot: (w + 180) * GR, s: 1, y: 0, ...o }); return [x, z]; };
+  for (let k = 0; k < 24; k++) T(k === 0 ? 'Tor' : k === 12 ? 'Schwelle' : 'Rand', k * 15, R + 0.45);
+  // Feuerschalen am Fuß der Krallen, Reißzähne als Deckung, Lavabecken dazwischen
+  for (let w = 15; w < 360; w += 30) { const [x, z] = T('Schale', w, 28.3); col.addCircle(x, z, 0.96, 'feuer'); schatten.push({ x, z, r: 1.5, k: 0.5 }); feuer.push({ x, z, y: 1.38, b: 1.35, h: 2.5, funken: 9 }); }
+  L.cover = []; for (const w of [45, 90, 135, 225, 270, 315]) { const [x, z] = T('Zahn', w, 18.5); L.cover.push({ x, z, r: 1.62, h: 5.3, seed: w * 7919 }); col.addCircle(x, z, 1.7, 'saeule'); schatten.push({ x, z, r: 2.7 }); }
+  L.pools = [22.5, 67.5, 112.5, 247.5, 292.5, 337.5].map(w => { const [x, z] = T('Becken', w, 20.8); return { x, z, r: 2.0 }; });
+  // Außen: Krallen, Ketten mit Körben, Drachenstatuen, Pylone, Arkaden, Schädel
+  for (const s of [-1, 1]) {
+    for (const w of [15, 45, 75, 105, 135]) T('Kralle', s * w, 35); for (const w of [60, 90, 120]) T('Kette', s * w, 32.9);
+    for (const w of [60, 120]) { const [x, z] = T('Korb', s * w, 32.9, { y: 9.05 }); feuer.push({ x, z, y: 5.0, b: 0.95, h: 1.7, funken: 5 }); }
+    for (const w of [30, 150]) T('Waechter', s * w, 34.6); { const [x, z] = T('Pylon', s * 90, 34.6); feuer.push({ x, z, y: 5.15, b: 3.0, h: 5.2, funken: 16 }); }
+    [30, 62, 112, 151].forEach((w, i) => T((i + (s < 0)) % 2 ? 'Rang2' : 'Rang1', s * w, 46.5));
+  }
+  T('Schaedel', 180, 32.9, { s: 1.6 });
+  // Kleinkram am Fuß der Brüstung (GT-Bausteine der Welt): [Name, x, z, Drehung, Größe]
+  L.arenaDeko = [['Schaedel', 7.5, 0.6, 1.1], ['Klinge', 24, 2, 0.95], ['Helm', 27, 0.4, 0.9], ['Splitter', 36, 1, 0.9], ['Schild', 53, 0, 0.9], ['Truemmer', 65, 2, 0.8], ['Schaedel', 82, 4, 1.0], ['Splitter', 97, 2.2, 0.8], ['Klinge', 118, 5, 1], ['Urne', 128, 0, 0.9], ['Truemmer', 146, 1, 0.9], ['Helm', 156, 3, 0.9], ['Schaedel', 206, 1, 1.0], ['Splitter', 217, 5, 0.9], ['Truemmer', 232, 2, 0.75], ['Klinge', 244, 0.7, 1], ['Schaedel', 262, 2, 1.15], ['Urne', 276, 0, 0.95], ['Helm', 293, 5, 0.9], ['Schild', 307, 0, 0.9], ['Splitter', 322, 3, 0.8], ['Truemmer', 337, 1, 0.8], ['Schaedel', 351, 5.4, 1.0]].map(([n, w, rot, s]) => { const [x, z] = ort(w, 29.1); if (n === 'Schild' || n === 'Urne') col.addCircle(x, z, 0.34, 'deko'); return [n, x, z, n === 'Schild' || n === 'Klinge' ? (w + 180) * GR : rot, s]; });
+  L.exit = { x: 0, z: -26.4 }; L.bossChest = { id: 'l3boss', x: -4.4, z: -25.6, rot: 0.32 }; col.addCircle(L.bossChest.x, L.bossChest.z, 0.55, 'chest'); schatten.push({ x: L.bossChest.x, z: L.bossChest.z, r: 1.1 });
+  L.arenaBau = { nr: 5, x: 0, z: 0, rot: 0, R, teile, feuer, laub: [], schatten };
+}
