@@ -44,10 +44,10 @@ const GLUTLICHT = `
 // Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle), schwelle: ab wann · korn: Stärke der Feinzeichnung · satt: Glut dunkler unterlegt und kräftiger gefärbt · facette: leuchtende Flächen je nach Neigung und Blickwinkel heller oder dunkler, damit Kristalle Kanten zeigen
 const DATEN = {
   1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], schwelle: '0.14, 0.5', glut: 1.0, korn: 0.30 },
-  2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20 },
-  3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 1.2, 0.3], schwelle: '0.2, 0.6', glut: 1.6, korn: 0.26, satt: 0.55, facette: 1 },
+  2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20, figuren: true },
+  3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 1.2, 0.3], schwelle: '0.2, 0.6', glut: 1.6, korn: 0.26, satt: 0.55, facette: 1, figuren: true },
   4: { r0: 4.75, R: 27.2, n: 16, kampf: [0.78, 0.085, 0.012], wahl: [-1.8, 0.8, 0.9], glut: 1.15, korn: 0.22, licht: TEMPELLICHT },
-  5: { r0: 6.5, R: 30.3, n: 16, kampf: [1.0, 0.15, 0.03], wahl: [0.6, 0.0, 0.0], glut: 0.95, korn: 0.24, satt: 0.75, licht: GLUTLICHT },
+  5: { r0: 6.5, R: 30.3, n: 16, kampf: [1.0, 0.15, 0.03], wahl: [0.6, 0.0, 0.0], glut: 0.95, korn: 0.24, satt: 0.75, licht: GLUTLICHT, figuren: true },
 };
 const AR = {}, MITTE = { value: new THREE.Vector2() }, BODEN = { value: 0 };
 export const KAMPF = { value: 0 }, LICHTTON = { value: new THREE.Color(1, 1, 1) }, WELTLICHT = { value: 1 };   // 0…1 Bosskampf · Färbung des eigenen Lichts je Stimmung · Anteil der Punktlichter und der Sonne draußen
@@ -87,12 +87,18 @@ function runenstoff(m, d, boden) {
 export async function ladeArena(nr, loadKit, leicht) {
   if (AR[nr]) return true; const u = `assets/arena/a${nr}${leicht ? '_mobil' : ''}`, d = DATEN[nr];
   try { await loadKit(u + '.glb'); } catch (e) { console.warn('Arena-Kit fehlt:', u, e); return false; }
+  if (d.figuren) await loadKit(u.replace(/a\d/, '$&_figuren') + '.glb').catch(e => console.warn('Statuen der Arena fehlen:', nr, e));   // tools/arena/figuren<N>.py: eigenes Bild; „<Baustein>Figur“ steht am Platz des Bausteins
   const [f, r, g] = await Promise.all(['farbe', 'relief', 'glut'].map(k => bild(`assets/arena/boden${nr}_${k}${leicht && k !== 'farbe' ? '_mobil' : ''}.webp`))); for (const t of [f, g]) if (t) t.colorSpace = THREE.SRGBColorSpace; for (const t of [f, r, g]) if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = leicht ? 4 : 8; }
   const stoffe = new Set(), P = `AR${nr}_`; for (const [n, e] of Object.entries(lib)) if (n.startsWith(P)) for (const p of e.parts) stoffe.add(p.mat); for (const m of stoffe) runenstoff(m, d, false);
   await fernstufen(`assets/arena/a${nr}_fern.bin`).catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
+  if (d.figuren) await fernstufen(u.replace(/a\d/, '$&_figuren') + '_fern.bin').catch(e => console.warn('Fernstufen der Statuen fehlen:', nr, e));
   await rueckseiten(`assets/arena/a${nr}_rueck.bin`).catch(e => console.warn('Rückseiten der Arena fehlen:', nr, e));
   const m = new THREE.MeshLambertMaterial({ map: f, normalMap: r, emissiveMap: g }); m.normalScale.set(1.25, 1.25); m.name = `AR${nr}_Boden`; AR[nr] = { boden: runenstoff(m, d, true), stoffe, leicht }; return true;
 }
+
+// Ritternische (Ebene 2): Zwischen Rückwand und Bogen klaffte ringsum ein Spalt, durch den der helle Himmel schien. Dieser Rand schließt ihn
+const NISCHE = new THREE.MeshLambertMaterial({ color: 0x2a3454 }); NISCHE.name = 'AR2_Nischenrand'; let RAND = null;
+const nischenrand = () => { if (RAND) return RAND; const bogen = (F, w) => { F.moveTo(-w, 0.98); F.lineTo(-w, 4.1); F.absarc(0, 4.1, w, Math.PI, 0, true); F.lineTo(w, 0.98); F.closePath(); return F; }, F = bogen(new THREE.Shape(), 2.45); F.holes.push(bogen(new THREE.Path(), 1.66)); RAND = new THREE.ShapeGeometry(F, 14).translate(0, 0, -0.035); RAND.userData.shared = true; return RAND; };
 
 // Bodennetz: n Sektoren (abwechselnd gespiegelt) aus dem linken Halbbild, die Mitte aus dem Viertel rechts oben
 function bodennetz(d, ohneMitte = false) {
@@ -128,7 +134,7 @@ function standschatten(l, hoch) {
 export function baueArena(L, group, { hoehe, grenzen, verdeckt, hof = 0.3, sicht = 1e9, laubstoff = null, zelle = 9 } = {}) {
   const A = L.arenaBau; if (!A || !AR[A.nr]) return null; const d = DATEN[A.nr], g = new THREE.Group(), y0 = hoehe(A.x, A.z), hoch = (q) => y0 + 0.03 + (q.yb || 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), OBEN = new THREE.Vector3(0, 1, 0); g.name = 'arena'; group.add(g); MITTE.value.set(A.x, A.z); BODEN.value = y0 + 0.03;
   const lage = (q) => q.achsen ? new THREE.Matrix4().makeBasis(new THREE.Vector3(...q.achsen[0]).multiplyScalar(q.sx || 1), new THREE.Vector3().crossVectors(new THREE.Vector3(...q.achsen[1]), new THREE.Vector3(...q.achsen[0])), new THREE.Vector3(...q.achsen[1])).setPosition(q.x, y0 + 0.03 + q.y, q.z) : new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.sx || q.s || 1, q.sy || q.s || 1, q.s || 1));
-  const B = new StaticBatch({ stufen: grenzen, cell: zelle, verdeckt }); for (const q of A.teile) if (lib[q.n]) B.add(q.n, lage(q)); else console.warn('Arena-Baustein fehlt:', q.n); B.build(g);
+  const B = new StaticBatch({ stufen: grenzen, cell: zelle, verdeckt }); for (const q of A.teile) if (lib[q.n]) { B.add(q.n, lage(q)); if (lib[q.n + 'Figur']) B.add(q.n + 'Figur', lage(q)); } else console.warn('Arena-Baustein fehlt:', q.n); if (A.nr === 2) for (const q of A.teile) if (q.n === 'AR2_Ritter') B.addGeo(nischenrand(), NISCHE, lage(q)); B.build(g);
   if (A.laub?.length) { const W = new StaticBatch({ lod: ['near', 512], stufen: grenzen, verdeckt }), c = new THREE.Vector3(); for (const q of A.laub) { const e = lib[q.n]; if (!e) continue; for (const p of e.parts) if (/Leaves|Laub/.test(p.mat.name)) { p.geo.boundingBox || p.geo.computeBoundingBox(); p.geo.boundingBox.getCenter(c).multiplyScalar(-q.s); M.compose(new THREE.Vector3(q.x, y0 + q.y, q.z), Q.setFromAxisAngle(OBEN, q.rot || 0), new THREE.Vector3(q.s, q.s, q.s)).multiply(new THREE.Matrix4().makeTranslation(c.x / q.s, c.y / q.s, c.z / q.s)); W.addGeo(p.geo, p.mat, M, '', p.stufen); } } W.build(g); }
   const netz = (geo) => { const m = new THREE.Mesh(geo, AR[A.nr].boden); m.position.set(A.x, y0 + 0.03, A.z); m.rotation.y = A.rot || 0; m.receiveShadow = true; g.add(m); return m; }, boden = netz(bodennetz(d, !!A.loch)); boden.updateMatrix(); boden.matrixAutoUpdate = false; boden.name = 'arenaboden';
   // Mitte, die nach dem Sieg einbricht: steht als ein Netz da, beim Einsturz übernehmen die einzelnen Platten
