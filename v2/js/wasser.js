@@ -391,7 +391,7 @@ export class Springfisch {
 export function pfuetzen(parent, liste, { licht, lichter, farben, himmel, folgt = 9, regen = 0 }) {
   if (!TEX || !liste.length) return null; const T = 0.05;
   const see = new Wasser(parent, { flaechen: liste.map((p, i) => { const a = p.x * 3.7 + p.z * 1.9; return { x: p.x, z: p.z, r: p.r, y: p.y + 0.014, frei: p.r * 0.35, tiefe: (x, z) => { const dx = x - p.x, dz = z - p.z, w = Math.atan2(dz, dx), q = Math.hypot(dx, dz) / p.r; return T * (0.95 - q * q * (1 + 0.24 * Math.sin(w * 2 + a) + 0.17 * Math.sin(w * 3 + a * 2.3) + 0.09 * Math.sin(w * 6 + a * 1.7))); } }; }),
-    licht, lichter, farben, himmel, regen, hub: 0.3, lichtGlanz: 0.6, schaum: 0, saum: 0.016, fein: TEX.leicht ? 0.3 : 0.25, folgt, spiegelR: 5, nah: 1e6, spiegel: folgt > 0 && !TEX.leicht });
+    licht, lichter, farben, himmel, regen, hub: 0.3, lichtGlanz: 0.6, schaum: 0, saum: 0.016, fein: TEX.leicht ? 0.49 : 0.42, folgt, spiegelR: 5, nah: 1e6, spiegel: folgt > 0 && !TEX.leicht });
   see.haupt = { ...see.haupt, r: 0 }; see.mesh.frustumCulled = false; const tropf = [];
   return { see, update(dt, t, cam, fx) { see.update(dt, t, cam, fx); if (Math.random() < dt * 1.6) { const n = liste.filter(p => Math.abs(p.x - cam.x) < 9 && Math.abs(p.z - cam.z) < 9); if (n.length) { const p = n[Math.floor(Math.random() * n.length)], a = Math.random() * 6.283, q = Math.random() * p.r * 0.5; see.ring(p.x + Math.cos(a) * q, p.z + Math.sin(a) * q, 0.13); } } } };
 }
