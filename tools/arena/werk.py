@@ -98,7 +98,7 @@ def stoff(name, rampe, skala=1.0, stueck=0.16, ton=0.0, fein=0.5, koerner=0.35, 
 def weg(m, welcher): a = m['wege']; t = m.node_tree; t.links.new(t.nodes[a[welcher]].outputs[0], t.nodes[a[3]].inputs[0])
 
 # ------------------------------------------------------------------ Formen
-BAUTEN = []
+BAUTEN, SCHARF = [], {}   # SCHARF: Stoffname -> Faktor für die Bildschärfe (Schriftbänder, Bilder)
 class Bau:
     """Ein Baustein: Stücke sammeln, am Ende ein Netz. Jedes Stück bekommt eine Zufallszahl („zu“) für seinen Farbton."""
     def __init__(s, name, saat=1, **mehr): s.name, s.r, s.P, s.F, s.m, s.z, s.G, s.glatt, s.mehr, s.lage = name, random.Random(saat), [], [], [], [], [], [], mehr, M.Identity(4); s.D, s.fein, s.B, s.bn, s.blatt = [], 1.0, [], 0, -1; s.stoffe = []; BAUTEN.append(s)
@@ -109,7 +109,7 @@ class Bau:
         L = s.lage @ (lage if lage is not None else M.Identity(4)); o = len(s.P); z = s.r.random() if zu is None else zu; k = s.stoffnr(mat); bm.verts.index_update(); uv = bm.loops.layers.uv.get('G'); um = L.determinant() < 0
         s.P += [L @ v.co for v in bm.verts]
         for f in bm.faces:
-            l = list(f.loops); l = l[::-1] if um else l; s.F.append([o + q.vert.index for q in l]); s.G.append([tuple(q[uv].uv) for q in l] if uv else [(-1, -1)] * len(l)); s.m.append(k); s.z.append(z); s.glatt.append(glatt); s.D.append(s.fein); s.B.append(s.blatt)
+            l = list(f.loops); l = l[::-1] if um else l; s.F.append([o + q.vert.index for q in l]); s.G.append([tuple(q[uv].uv) for q in l] if uv else [(-1, -1)] * len(l)); s.m.append(k); s.z.append(z); s.glatt.append(glatt); s.D.append(s.fein * SCHARF.get(mat, 1.0)); s.B.append(s.blatt)
         bm.free(); return s
     # --- Grundformen
     def graviere(s, b, g):
@@ -141,6 +141,8 @@ class Bau:
         return s.nimm(b, mat, lage, zu)
     def dreh(s, profil, mat, n=16, lage=None, zu=None, kante=None, rau=0.0, bogen=None, streck=1.0, innen=False):
         """Drehkörper: profil = [(Radius, Höhe), …] von unten nach oben; kante(winkelnummer) -> Faktor für Riefen; bogen = (a0, a1) nur ein Stück"""
+        fluss = sum((r0 + r1) ** 2 * (z1 - z0) for (r0, z0), (r1, z1) in zip(profil, profil[1:]))
+        if fluss < -1e-6 and not innen: profil = profil[::-1]   # von oben nach unten angegeben: sonst schauten die Flächen nach innen
         b = bmesh.new(); a0, a1 = bogen or (0, tau); m = n + 1 if bogen else n; R = []
         for r, z in profil:
             if r < 1e-4: R.append([b.verts.new((0, 0, z))]); continue
@@ -153,6 +155,7 @@ class Bau:
         return s.nimm(b, mat, lage, zu)
     def rohr(s, punkte, radien, mat, n=8, lage=None, zu=None, rau=0.0, f=1.3, spitz=True, riefen=0.0, dreh=0.0, flach=1.0):
         """Schlauch entlang einer Kurve (Catmull-Rom schon aufgelöst): Wurzeln, Äste, Hörner, Ketten"""
+        if hasattr(radien, '__len__') and len(radien) != len(punkte): radien = lauf(list(radien), len(punkte))   # wenige Stützwerte über die ganze Länge verteilen
         b = bmesh.new(); P = [V(p) for p in punkte]; k = len(P); R = []; t0 = (P[1] - P[0]).normalized(); nn = t0.orthogonal().normalized() if abs(t0.z) > 0.95 else V((0, 0, 1)).cross(t0).normalized()
         for i, p in enumerate(P):
             t = (P[min(i + 1, k - 1)] - P[max(i - 1, 0)]).normalized(); nn = (nn - t * nn.dot(t)).normalized(); bn = t.cross(nn); r = radien[i] if hasattr(radien, '__len__') else radien
@@ -329,9 +332,9 @@ def bogenfoto(datei, namen=None, abstand=1.6, spalten=4, **k):   # alle Baustein
 def zaehle(): 
     for b in BAUTEN: me = b.o.data; me.calc_loop_triangles(); xs = [v.co for v in me.vertices]; print(f"{b.name:22s} {len(me.loop_triangles):6d} Dreiecke  {max(p.x for p in xs) - min(p.x for p in xs):5.1f} x {max(p.y for p in xs) - min(p.y for p in xs):5.1f} x {max(p.z for p in xs):5.1f}  -{b.weg}", flush=True)
 
-def backe(gruppe, kante=2048, glutkante=1024, rand=4, proben=(6, 2, 2), dichte=None):
+def backe(gruppe, kante=2048, glutkante=None, rand=4, proben=(6, 2, 2), dichte=None):
     """alle Bausteine auf eine gemeinsame Bildlage packen und Farbe, Relief, Glut hineinbacken. dichte: Name -> Faktor für die Bildschärfe"""
-    t0 = time.time(); O = [b.o for b in BAUTEN if b.o]; vl = bpy.context.view_layer
+    glutkante = glutkante or kante // 2; t0 = time.time(); O = [b.o for b in BAUTEN if b.o]; vl = bpy.context.view_layer
     for i, o in enumerate(O):   # für das Backen weit auseinander, damit sie sich nicht beschatten
         o.location = (0, 0, 0)
     bpy.ops.object.select_all(action='DESELECT')
@@ -387,7 +390,8 @@ def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None):   # Fernstufen ma
             for a, w in (q.mehr.get('extras') or {}).items(): n[a] = w if isinstance(w, str) else json.dumps(w)
     for q in BAUTEN: q.o.name = 'alt_' + q.name
     for q in L: q.name = q.name.split('.')[0]
-    for anh, mass in (('', {}), ('_mobil', {'relief': 1024})):   # Quest: gleiche Netze und Farbe, Relief und Glut kleiner
-        for a, k in mass.items(): B[a].scale(k, k)
+    for anh, mass in (('', {}), ('_mobil', {'farbe': 2048, 'relief': 1024, 'glut': 1024})):   # Quest: gleiche Netze und Farbe, Relief und Glut kleiner
+        for a, k in mass.items():
+            if B.get(a) and B[a].size[0] > k: B[a].scale(k, k)
         datei = f'{ZIEL}/{name or gruppe}{anh}.glb'; bpy.ops.export_scene.gltf(filepath=datei, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=86, export_extras=True, export_yup=True, export_apply=False, export_normals=True, export_tangents=False, export_materials='EXPORT', export_animations=False)
         print('geschrieben', datei, os.path.getsize(datei) // 1024, 'KB', flush=True)

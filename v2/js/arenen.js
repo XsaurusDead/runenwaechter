@@ -3,6 +3,7 @@
 // Wellen laufen von der Mitte nach außen; im Bosskampf wechseln die Runen die Farbe und schlagen schneller. Der Grundriss kommt aus layoutN.js:
 //   L.arenaBau = { nr, x, z, rot, R, teile: [{ n, x, z, rot, s, y }], feuer: [{ x, z, y, b, h }], laub: [{ x, y, z, s, n }], schatten: [{ x, z, r }] }
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lib, StaticBatch, instantiate, weltbilder } from './assets.js';
 import { bild } from './hd.js';
 import { fernstufen } from './mondschloss.js';
@@ -10,13 +11,30 @@ import { RFT } from './rfmove.js';
 import { feuer, feuerMesh, feuerDa } from './feuer.js';
 import { lichthoefe } from './lichthof.js';
 
+// Eigenes Licht des Sonnentempels (Ebene 4): Die Halle ist achtfach gespiegelt, darum genügt ein Achtel. Sonne der Barke in der Mitte (Säulen werfen lange Schatten nach
+// außen), Feuerschalen vor den Ecken und Seiten, nachtblauer Schein von der Decke, warmer Widerschein vom Boden. p = Ort ab Hallenmitte, n = Richtung der Fläche
+const TEMPELLICHT = `
+  vec3 arenalicht(vec3 p, vec3 n, float k, float t) {
+    vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.z < 0.0 ? -1.0 : 1.0), q = p.xz * s, m = n.xz * s; if (q.y > q.x) { q = q.yx; m = m.yx; }
+    vec3 L = vec3(0.0, 13.6, 0.0) - p; float d2 = dot(L, L), nl = max(0.0, dot(n, L) / sqrt(d2) * 0.86 + 0.14);
+    float laengs = dot(q, vec2(0.92388, 0.38268)), quer = abs(q.y * 0.92388 - q.x * 0.38268), weich = 0.12 + max(0.0, laengs - 18.0) * 0.07, schatten = 1.0 - 0.72 * (1.0 - smoothstep(1.12 - weich, 1.12 + weich, quer * 18.0 / max(laengs, 18.0))) * smoothstep(18.4, 19.4, laengs) * (1.0 - smoothstep(11.6, 12.4, p.y));
+    float puls = 1.0 + k * 0.22 * sin(t * 4.2), fl = 1.0 + 0.10 * sin(t * 9.0 + p.x) * sin(t * 5.3 + p.z);
+    vec3 c = mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.42, 0.20), k) * (nl * schatten * puls * mix(215.0, 175.0, k) / (60.0 + d2));
+    vec3 A = vec3(20.4 - q.x, 2.3 - p.y, 14.0 - q.y), B = vec3(21.3 - q.x, 2.3 - p.y, 4.9 - q.y); float a2 = dot(A, A), b2 = dot(B, B); vec3 nf = vec3(m.x, n.y, m.y);
+    c += vec3(1.0, 0.50, 0.18) * fl * (max(0.0, dot(nf, A) / sqrt(a2) * 0.8 + 0.2) * 10.5 / (2.2 + a2) + max(0.0, dot(nf, B) / sqrt(b2) * 0.8 + 0.2) * 9.0 / (2.2 + b2));
+    c += mix(vec3(0.135, 0.175, 0.38), vec3(0.25, 0.10, 0.20), k) * (0.62 + 0.38 * n.y) + mix(vec3(0.30, 0.21, 0.11), vec3(0.28, 0.10, 0.05), k) * max(0.0, 0.5 - 0.5 * n.y) * exp(-max(p.y, 0.0) * 0.10);
+    return c * (0.80 + 0.20 * smoothstep(0.0, 1.6, p.y + (n.y > 0.5 ? 1.6 : 0.0)));
+  }`;
 // Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle) · korn: Stärke der Feinzeichnung
 const DATEN = {
   1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], glut: 1.0, korn: 0.30 },
   2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20 },
   3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 0.8, 0.9], glut: 1.6, korn: 0.26 },
+  4: { r0: 4.75, R: 27.2, n: 16, kampf: [0.78, 0.085, 0.012], wahl: [-1.8, 0.8, 0.9], glut: 1.15, korn: 0.22, licht: TEMPELLICHT },
 };
-const AR = {}, KAMPF = { value: 0 }, MITTE = { value: new THREE.Vector2() }; let ziel = 0, KORN = null;
+const AR = {}, MITTE = { value: new THREE.Vector2() }, BODEN = { value: 0 };
+export const KAMPF = { value: 0 }, LICHTTON = { value: new THREE.Color(1, 1, 1) }, WELTLICHT = { value: 1 };   // 0…1 Bosskampf · Färbung des eigenen Lichts je Stimmung · Anteil der Punktlichter und der Sonne draußen
+let ziel = 0, KORN = null;
 export const arenaDa = (nr) => !!AR[nr];
 export const arenaStoffe = (nr) => AR[nr] ? [AR[nr].boden, ...AR[nr].stoffe] : [];   // für Welten mit eigenem Licht (Mine)
 export const setzeKampf = (an) => { ziel = an ? 1 : 0; };
@@ -29,7 +47,7 @@ function kornbild() {   // Feinzeichnung für Stein aus der Nähe: kachelbares R
 }
 // Lambert-Stoff um Runenpuls und Feinzeichnung erweitern
 function runenstoff(m, d, boden) {
-  m.emissive.set(0xffffff); m.emissiveIntensity = d.glut; m.userData.shared = true; m.userData.arena = true; const eigen = { uKampf: KAMPF, uMitte: MITTE, uZeit: RFT, uKorn: { value: kornbild() }, uFarbe: { value: new THREE.Color(...d.kampf) }, uWahl: { value: new THREE.Vector3(...d.wahl) }, uStark: { value: d.korn } };
+  m.emissive.set(0xffffff); m.emissiveIntensity = d.glut; m.userData.shared = true; m.userData.arena = true; const eigen = { uKampf: KAMPF, uMitte: MITTE, uZeit: RFT, uKorn: { value: kornbild() }, uBoden: BODEN, uTon: LICHTTON, uWelt: WELTLICHT, uFarbe: { value: new THREE.Color(...d.kampf) }, uWahl: { value: new THREE.Vector3(...d.wahl) }, uStark: { value: d.korn } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eigen);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vArW, vArN;').replace('#include <project_vertex>', '#include <project_vertex>\nvArW = (modelMatrix * vec4(transformed, 1.0)).xyz; vArN = mat3(modelMatrix) * objectNormal;');
@@ -39,8 +57,10 @@ function runenstoff(m, d, boden) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float ab = distance(vArW.xz, uMitte), w = 0.5 + 0.5 * sin(ab * 0.55 - uZeit * mix(1.1, 3.4, uKampf)); w *= w; w *= w; float puls = 0.52 + 0.16 * sin(uZeit * 1.3 + ab * 0.2) + w * mix(0.45, 0.9, uKampf);
           float hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), an = smoothstep(0.35, 0.8, dot(totalEmissiveRadiance / max(hell, 1e-4), uWahl)) * smoothstep(0.004, 0.03, hell); diffuseColor.rgb = mix(diffuseColor.rgb, uFarbe * (0.08 + 0.75 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), an * uKampf * 0.9); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * uKampf) * mix(1.0, puls, an); }`);
+    if (d.licht) s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uBoden, uWelt; uniform vec3 uTon;${d.licht}\nvoid main() {`).replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= 0.12; reflectedLight.directDiffuse *= uWelt; reflectedLight.indirectDiffuse += diffuseColor.rgb * uTon * arenalicht(vArW - vec3(uMitte.x, uBoden, uMitte.y), inverseTransformDirection(normal, viewMatrix), uKampf, uZeit);`);
   };
-  m.customProgramCacheKey = () => 'arena' + (boden ? 'b' : 't'); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => 'arena' + (boden ? 'b' : 't') + (d.licht ? d.r0 : ''); m.needsUpdate = true; return m;
 }
 
 export async function ladeArena(nr, loadKit, leicht) {
@@ -53,14 +73,27 @@ export async function ladeArena(nr, loadKit, leicht) {
 }
 
 // Bodennetz: n Sektoren (abwechselnd gespiegelt) aus dem linken Halbbild, die Mitte aus dem Viertel rechts oben
-function bodennetz(d) {
+function bodennetz(d, ohneMitte = false) {
   const { R, r0, n } = d, P = [], N = [], U = [], I = [], al = Math.PI * 2 / n, W = Math.max(2, Math.round(24 * 2 / n)), radien = [r0]; { let r = r0; while (r < R - 0.01) { r = Math.min(R, r + Math.max(0.9, r * 0.22)); if (R - r < 0.6) r = R; radien.push(r); } }
   const pu = 1 / 2048, ecke = (x, z, u, v) => { P.push(x, 0, z); N.push(0, 1, 0); U.push(u, v); return P.length / 3 - 1; };
   for (let k = 0; k < n; k++) { const o = P.length / 3, B = radien.length; for (let i = 0; i <= W; i++) for (const r of radien) { const a = (k + i / W) * al, u = k % 2 ? 1 - i / W : i / W; ecke(Math.cos(a) * r, -Math.sin(a) * r, pu + u * (0.5 - 2 * pu), pu + (r - r0) / (R - r0) * (1 - 2 * pu)); }
     for (let i = 0; i < W; i++) for (let j = 0; j < B - 1; j++) { const a = o + i * B + j, b = a + B; I.push(a, a + 1, b + 1, a, b + 1, b); } }
-  const m = ecke(0, 0, 0.75, 0.75), E = n * W, q = (0.25 - pu) / r0, erst = P.length / 3; for (let i = 0; i < E; i++) { const a = i / E * Math.PI * 2, x = Math.cos(a) * r0, y = Math.sin(a) * r0; ecke(x, -y, 0.75 + x * q, 0.75 + y * q); } for (let i = 0; i < E; i++) I.push(m, erst + i, erst + (i + 1) % E);
+  if (!ohneMitte) { const m = ecke(0, 0, 0.75, 0.75), E = n * W, q = (0.25 - pu) / r0, erst = P.length / 3; for (let i = 0; i < E; i++) { const a = i / E * Math.PI * 2, x = Math.cos(a) * r0, y = Math.sin(a) * r0; ecke(x, -y, 0.75 + x * q, 0.75 + y * q); } for (let i = 0; i < E; i++) I.push(m, erst + i, erst + (i + 1) % E); }
   { let o = P.length / 3; const S = 72; for (let i = 0; i <= S; i++) { const a = i / S * Math.PI * 2, u = pu + (0.5 - 2 * pu) * Math.abs((i / S * n) % 2 - 1); for (const [r, y] of [[R, 0], [R + 0.06, -0.14]]) { P.push(Math.cos(a) * r, y, -Math.sin(a) * r); N.push(Math.cos(a) * 0.7, 0.7, -Math.sin(a) * 0.7); U.push(u, 0.997); } } for (let i = 0; i < S; i++) { const a = o + i * 2; I.push(a, a + 1, a + 3, a, a + 3, a + 2); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+}
+// Mitte des Bodens als Platten (drei Ringe), die einzeln abstürzen können: [{ geo, piv, spaet }], Ursprung jeder Platte in ihrer Mitte
+function scherben(d) {
+  const L = [], q = (0.25 - 1 / 2048) / d.r0, dick = 0.34, zu = (() => { let s = 4711; return () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, (s >>> 0) / 4294967296); })(), S = 4;
+  for (const [r0, r1, n] of [[0, 1.55, 3], [1.55, 3.15, 7], [3.15, d.r0, 12]]) { const w = Array.from({ length: n }, (_, i) => (i + 0.32 * zu()) / n * Math.PI * 2 + r1);
+    for (let i = 0; i < n; i++) {
+      const a0 = w[i], a1 = i + 1 < n ? w[i + 1] : w[0] + Math.PI * 2, R = []; for (let k = 0; k <= S; k++) { const a = a0 + (a1 - a0) * k / S; R.push([Math.cos(a) * r1, Math.sin(a) * r1]); } if (r0) for (let k = S; k >= 0; k--) { const a = a0 + (a1 - a0) * k / S; R.push([Math.cos(a) * r0, Math.sin(a) * r0]); } else R.push([0, 0]);
+      const am = (a0 + a1) / 2, rm = r0 ? (r0 + r1) / 2 : r1 * 0.55, px = Math.cos(am) * rm, py = Math.sin(am) * rm, P = [], N = [], U = [], I = [], pu = (x, y, h, nx, ny, nz) => { P.push(x - px, h, py - y); N.push(nx, ny, nz); U.push(0.75 + x * q, 0.75 + y * q); return P.length / 3 - 1; }, m = R.length;
+      for (const oben of [1, 0]) { const o = P.length / 3; for (const [x, y] of R) pu(oben ? x : px + (x - px) * 0.86, oben ? y : py + (y - py) * 0.86, oben ? 0 : -dick, 0, oben ? 1 : -1, 0); const dr = (a, b, c) => oben ? I.push(o + a, o + b, o + c) : I.push(o + a, o + c, o + b); if (r0) for (let k = 0; k < S; k++) { dr(k, k + 1, m - 2 - k); dr(k, m - 2 - k, m - 1 - k); } else for (let k = 0; k < S; k++) dr(m - 1, k, k + 1); }
+      for (let k = 0; k < m; k++) { const [x, y] = R[k], [u, v] = R[(k + 1) % m], l = Math.hypot(u - x, v - y) || 1, nx = (v - y) / l, nz = (u - x) / l, f = (a, b) => [px + (a - px) * 0.86, py + (b - py) * 0.86], [x2, y2] = f(x, y), [u2, v2] = f(u, v), o = pu(x, y, 0, nx, 0, nz); pu(u, v, 0, nx, 0, nz); pu(u2, v2, -dick, nx, 0, nz); pu(x2, y2, -dick, nx, 0, nz); I.push(o, o + 2, o + 1, o, o + 3, o + 2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); L.push({ geo: g, piv: [px, -py], spaet: 0.05 + zu() * 0.55 + r0 * 0.05 });
+    } }
+  return L;
 }
 // weiche Standschatten unter Säulen, Stelen, Schalen: ein Netz
 function standschatten(l, hoch) {
@@ -71,13 +104,20 @@ function standschatten(l, hoch) {
 
 // Arena in die Welt setzen. hoehe(x, z): Geländehöhe · grenzen: Entfernungen der gröberen Fassungen · hof: Kraft der Lichtkreise unter den Feuern
 export function baueArena(L, group, { hoehe, grenzen, verdeckt, hof = 0.3, sicht = 1e9, laubstoff = null } = {}) {
-  const A = L.arenaBau; if (!A || !AR[A.nr]) return null; const d = DATEN[A.nr], g = new THREE.Group(), y0 = hoehe(A.x, A.z), hoch = (q) => y0 + 0.03 + (q.yb || 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), OBEN = new THREE.Vector3(0, 1, 0); g.name = 'arena'; group.add(g); MITTE.value.set(A.x, A.z);
-  const lage = (q) => new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.sx || q.s || 1, q.sy || q.s || 1, q.s || 1));
+  const A = L.arenaBau; if (!A || !AR[A.nr]) return null; const d = DATEN[A.nr], g = new THREE.Group(), y0 = hoehe(A.x, A.z), hoch = (q) => y0 + 0.03 + (q.yb || 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), OBEN = new THREE.Vector3(0, 1, 0); g.name = 'arena'; group.add(g); MITTE.value.set(A.x, A.z); BODEN.value = y0 + 0.03;
+  const lage = (q) => q.achsen ? new THREE.Matrix4().makeBasis(new THREE.Vector3(...q.achsen[0]).multiplyScalar(q.sx || 1), new THREE.Vector3().crossVectors(new THREE.Vector3(...q.achsen[1]), new THREE.Vector3(...q.achsen[0])), new THREE.Vector3(...q.achsen[1])).setPosition(q.x, y0 + 0.03 + q.y, q.z) : new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.sx || q.s || 1, q.sy || q.s || 1, q.s || 1));
   const B = new StaticBatch({ stufen: grenzen, cell: 9, verdeckt }); for (const q of A.teile) if (lib[q.n]) B.add(q.n, lage(q)); else console.warn('Arena-Baustein fehlt:', q.n); B.build(g);
   if (A.laub?.length) { const W = new StaticBatch({ lod: ['near', 512], stufen: grenzen, verdeckt }), c = new THREE.Vector3(); for (const q of A.laub) { const e = lib[q.n]; if (!e) continue; for (const p of e.parts) if (/Leaves|Laub/.test(p.mat.name)) { p.geo.boundingBox || p.geo.computeBoundingBox(); p.geo.boundingBox.getCenter(c).multiplyScalar(-q.s); M.compose(new THREE.Vector3(q.x, y0 + q.y, q.z), Q.setFromAxisAngle(OBEN, q.rot || 0), new THREE.Vector3(q.s, q.s, q.s)).multiply(new THREE.Matrix4().makeTranslation(c.x / q.s, c.y / q.s, c.z / q.s)); W.addGeo(p.geo, p.mat, M, '', p.stufen); } } W.build(g); }
-  const boden = new THREE.Mesh(bodennetz(d), AR[A.nr].boden); boden.position.set(A.x, y0 + 0.03, A.z); boden.rotation.y = A.rot || 0; boden.updateMatrix(); boden.matrixAutoUpdate = false; boden.name = 'arenaboden'; boden.receiveShadow = true; g.add(boden);
+  const netz = (geo) => { const m = new THREE.Mesh(geo, AR[A.nr].boden); m.position.set(A.x, y0 + 0.03, A.z); m.rotation.y = A.rot || 0; m.receiveShadow = true; g.add(m); return m; }, boden = netz(bodennetz(d, !!A.loch)); boden.updateMatrix(); boden.matrixAutoUpdate = false; boden.name = 'arenaboden';
+  // Mitte, die nach dem Sieg einbricht: steht als ein Netz da, beim Einsturz übernehmen die einzelnen Platten
+  let platten = null, sturz = -1, beben = 0; if (A.loch) { const T = scherben(d), halter = netz(new THREE.BufferGeometry()), ganz = []; halter.visible = false; platten = { halter, L: T.map(q => { const m = new THREE.Mesh(q.geo, AR[A.nr].boden); m.position.set(q.piv[0], 0, q.piv[1]); m.name = 'arenaplatte'; halter.add(m); const h = q.geo.clone().translate(q.piv[0], 0, q.piv[1]); ganz.push(h); return { m, q, v: 0, w: [Math.sin(q.spaet * 91) * 1.6, Math.cos(q.spaet * 57) * 1.2] }; }) }; platten.ganz = netz(mergeGeometries(ganz)); platten.ganz.name = 'arenamitte'; platten.ganz.updateMatrix(); platten.ganz.matrixAutoUpdate = false; for (const h of ganz) h.dispose(); }
   if (A.schatten?.length) g.add(standschatten(A.schatten, hoch));
   let flammen = null; if (A.feuer?.length && feuerDa()) { flammen = feuerMesh(A.feuer.flatMap(f => feuer({ x: f.x, y: y0 + 0.03 + f.y, z: f.z, bx: f.b, h: f.h, ton: f.ton, funken: f.funken }))); flammen.name = 'arenafeuer'; g.add(flammen); }
   if (hof && A.feuer?.length) lichthoefe(g, A.feuer.map(f => ({ x: f.x, z: f.z, r: f.hof || 5, c: f.farbe || 0xff9a40, k: 1, feuer: 1 })), { hoehe: () => y0 + 0.03, kraft: hof });
-  return { gruppe: g, boden, update(dt, t, cam) { KAMPF.value += (ziel - KAMPF.value) * Math.min(1, dt * 1.4); const w = Math.hypot(cam.x - A.x, cam.z - A.z); g.visible = w < sicht; if (flammen) flammen.visible = w < 95; } };
+  return { gruppe: g, boden, update(dt, t, cam) { KAMPF.value += (ziel - KAMPF.value) * Math.min(1, dt * 1.4); const w = Math.hypot(cam.x - A.x, cam.z - A.z); g.visible = w < sicht; if (flammen) flammen.visible = w < 95;
+      if (beben > 0) { beben -= dt; const m = platten.ganz, k = Math.max(0, beben) > 0 ? 0.035 : 0; m.position.y = y0 + 0.03 - k * Math.abs(Math.sin(beben * 47)); m.rotation.x = k * 0.10 * Math.sin(beben * 39); m.rotation.z = k * 0.10 * Math.sin(beben * 53); m.updateMatrix(); }
+      if (sturz >= 0) { sturz += dt; let da = false; for (const l of platten.L) { if (sturz < l.q.spaet) { da = true; continue; } if (l.m.position.y < -16) { l.m.visible = false; continue; } da = true; l.v -= 9.8 * dt; l.m.position.y += l.v * dt; l.m.rotation.x += l.w[0] * dt; l.m.rotation.z += l.w[1] * dt; } if (!da) { platten.halter.visible = false; sturz = -1; } } },
+    beben(d) { if (platten) beben = d; },
+    einsturz() { if (!platten) return; beben = 0; platten.ganz.visible = false; platten.halter.visible = true; sturz = 0; },
+    heil() { if (!platten) return; sturz = -1; beben = 0; platten.ganz.position.y = y0 + 0.03; platten.ganz.rotation.x = platten.ganz.rotation.z = 0; platten.ganz.updateMatrix(); platten.ganz.visible = true; platten.halter.visible = false; for (const l of platten.L) { l.v = 0; l.m.visible = true; l.m.position.set(l.q.piv[0], 0, l.q.piv[1]); l.m.rotation.set(0, 0, 0); } } };
 }

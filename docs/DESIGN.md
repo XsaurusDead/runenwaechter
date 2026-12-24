@@ -987,13 +987,14 @@ bleibt frei, Einrichtung steht am Rand, Säulen und Felsen als Deckung liegen au
 ## Kampfarenen der Bosse (`arenen.js`, `arenaplan.js`, `tools/arena/`)
 
 Jede Boss-Arena ist ein eigener Ort mit eigenem Baukasten. Alle Bausteine einer Arena teilen sich **einen** Stoff (Farb-, Relief- und
-Glutbild 2048²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Einrichtung steht am Rand, Deckung auf etwa zwei Dritteln des Radius.
+Glutbild, 2048²; der Sonnentempel am PC 4096²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Einrichtung steht am Rand, Deckung auf etwa zwei Dritteln des Radius.
 
 | Ebene | Arena | Bausteine |
 |---|---|---|
 | 1 | Ahnenhain (Lager des Waldriesen) | Trilith, Nische mit Standbild, Bruch, Wurzeltor, hohle Ahneneiche, Runenstele, Feuerschale, Thron, Laternengirlande |
 | 2 | Winterhof (Burghof von Hrimgar) | Glasfenster (zwei Motive), Ritternische, gefrorener Wasserfall, Strebepfeiler mit Laterne, Säule mit Eiskrone und blauem Feuer (Deckung), Laternenkette, Thron vor Eisfächer, Feuerbecken, Kristallgruppe |
 | 3 | Halle der Zwergenkönige (Wächterhalle von Morl) | Zwergenkönig auf Kriegshammer, Schmelzofen mit Gesicht und Gussstrahl, Kristallader, Königstor (Schauseite auch zum Stollen), Nordnische, Pfeiler mit Laterne, Rippe und Kassettenstück der Kuppel, Kristallkrone, tragende Säule (Deckung), Kette, Feuerbecken, Amboss mit Goldbarren |
+| 4 | Sonnentempel (große Pyramide, Kheret) | Wandbild, Osirisnische, Tor, Löwenbrunnen mit Sandfall, Nordwand mit Strahlenbogen, Pilaster, Obelisk, Ecksockel mit Götterkoloss (Anubis, Horus, Sachmet, Thot), Papyrussäule (Deckung) mit Gebälk und Ampeln, geflügelter Skarabäus, Thron mit Kobras, Feuerschale, Goldschatz, Sonnenbarke, Gratrippe |
 
 - **Modelle** (`tools/arena/a<N>.py`, Werkzeug `werk.py`): Blender als Python-Modul (`pip install bpy --target <Ordner>`, `BPY=<Ordner>`). `python3 a1.py schau`
   macht Vorschaubilder, `python3 a1.py backe` backt und schreibt das GLB. Vorderseite ist −y (im Spiel +z, zur Mitte). Gravuren kommen aus `zeichen.py`.
@@ -1003,6 +1004,10 @@ Glutbild 2048²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Ein
   gezeichnet; durch das Tor bleibt alles sichtbar. Spart im Hof rund ein Drittel der Dreiecke.
 - **Halle in der Mine**: Fels und Sohle werden im Umkreis der Halle weggelassen (`inHalle` in `world3.js`), dahinter bleibt ein Felsring stehen. Baukasten und Boden lesen das
   Lichtfeld der Grube (`grubenlicht`), die Lampen dazu setzt `koenigshalle` in `arenaplan.js`. Das Spinnennest liegt nie neben dem Königstor.
+- **Sonnentempel** (`sonnenhalle.js`): Die große Pyramide verliert im Spiel ihr altes Innenleben (`hohlePyramide` lässt die Dreiecke der Halle weg und rückt den Schacht
+  in die Mitte). Decke mit funkelnden Goldsternen, Sonnenbarke mit Lichtkegel und Sandfälle sind eigene Shader. Boden und Bausteine haben eigenes Licht
+  (`TEMPELLICHT` in `arenen.js`: Sonne der Barke mit Säulenschatten, Feuerschalen, nachtblauer Deckenschein; im Kampf rot). Nach dem Sieg bricht das Mittelbild in
+  22 Platten ein (`einsturz()`), darunter liegt der Schacht zum Höllenschlund.
 - **Vorladen**: `tools/arena/vorrat.py <N>` trägt die Dateien der Arena in `vorrat.js` ein.
 - **Packen** (`packe.sh <N>`, braucht `MESHOPT`): GLB für PC und Quest, Fernstufen (`stufen.mjs`: gröbere Dreieckslisten auf denselben Ecken, Efeu und Farn
   werden ausgedünnt) und Bodenbilder nach `assets/arena/`. Kit und `_fern.bin` gehören immer zusammen.

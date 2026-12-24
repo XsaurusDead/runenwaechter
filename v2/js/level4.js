@@ -25,6 +25,7 @@ export const fx = DESERT_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen
 import { makeLayout4 } from './layout4.js';
 import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { buildWorld4 } from './world4.js';
+import { ladeArena, arenaDa } from './arenen.js';
 import { DG, SZ, hatDG, ladeDuenenglanz, kreaturDG } from './duenenglanz.js';   // hochaufgelöste Fassung: Kit, Kreaturen, Boden
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -160,6 +161,7 @@ export const script4 = {
     sim.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(90 * sim.diff.coins) });
     sim.io.emit({ t: 'obj', k: 'unlock', id: L.bossChest.id });
     // Der Boden der Halle bricht ein – unten glüht das rote Portal
+    sim.later(0.5, () => sim.io.emit({ t: 'obj', k: 'w4beben' }));
     sim.later(2.2, () => { L.holeOpen = true; sim.io.emit({ t: 'obj', k: 'w4einsturz' }); rfx(sim, 'einsturz', 'impact', L.great.hole.x, L.great.hole.z, { y: r2(L.great.y + 0.1), s: L.great.hole.r }); sim.io.emit({ t: 'ann', l: ['Der Boden bricht ein!', { t: 'Unten glüht ein rotes Portal – springt hinein, es führt in den Höllenschlund', c: '#ff9a70' }], d: 7 }); });
     sim.io.emit({ t: 'ann', l: [`${e.def.name.split(',')[0]} ist besiegt!`, { t: 'Die Truhe am Thron ist entsiegelt', c: '#ffd890' }], d: 3 });
   },
@@ -243,7 +245,7 @@ export function register() {
   registerFx('f4rf', (view, ev) => {
     const o = { at: V(ev.x, ev.y ?? view.L.heightAt(ev.x, ev.z) + 0.05, ev.z) };
     if (ev.s != null) o.scale = ev.s; if (ev.a != null) o.yaw = ev.a; if (ev.l != null) o.life = ev.l; if (ev.d) o.dir = V(...ev.d);
-    rf(view, ev.id, ev.p, o);
+    if (ev.id !== 'einsturz' || !arenaDa(4)) rf(view, ev.id, ev.p, o);   // im Sonnentempel bricht das Bodenbild selbst in Platten
     if (ev.p !== 'cast' && view.near(o.at, 18)) sfx(ev.id === 'totenruf' ? 'ambush' : ev.id === 'golemstampf' || ev.id === 'eingraben' || ev.id === 'einsturz' ? 'explode' : 'slam');
   });
   // Warnkreis eines Flächenangriffs: Sandglyphen kreisen, der Innenring zieht sich zusammen (Sandbann); ohne Effekt ein Ring
@@ -302,7 +304,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Dünenglanz: alle Bausteine, dazu zehn Kreaturen und 20 Angriffseffekte. Die früheren Bausätze („Sonnengrab“, die Zusatzmodelle aus
   // „Sonnenfeuer“ samt Sonnentor mit Clip „Open“) werden nur geholt, wenn das neue Kit fehlt.
   const neu = ladeDuenenglanz(loadKit, light), alt = (da, fn) => neu.then(() => DG.da || da() ? null : fn());
-  await Promise.all([ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, preloadRunes),
+  await Promise.all([ladeArena(4, loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, preloadRunes),
     ...SZ.map(n => alt(() => lib['SZ_' + n], () => loadKit(`assets/sonnenfeuer/SZ_${n}.glb`))), alt(() => animated.SZ_Sonnentor, () => loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb'))]);
   await figurStufen(`assets/duenenglanz/figuren${light ? '_mobil' : ''}_fern.bin`, DESERT_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   await ladeLebenswelt(4, { loadKit, light });
@@ -316,7 +318,7 @@ export function build(scene, Q, seed) {
   layout.relicsDone = 0;
   layout.goal = (s) => s.boss === 'dead' ? (layout.holeOpen ? 'Ziel: Spring in das Loch in der Halle – unten wartet das rote Portal zur Hölle' : 'Ziel: Plündere die Truhe am Thron') : s.boss === 'fight' ? 'Ziel: Besiege Kheret, den Skarabäuskönig' : layout.relicsDone >= layout.relics.length ? 'Ziel: Das Tor ist offen – betritt die große Pyramide im Norden' : `Ziel: Erwecke die Sonnensteine in den Pyramiden (${layout.relicsDone}/${layout.relics.length}) – folge den Lichtzeichen`;
   planeWelt(4, layout); const world = buildWorld4(layout, scene, Q);
-  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'w4relikt') malEreignis(layout.relics, ev); if (ev.k === 'w4relikt' && ev.st === 2) layout.relicsDone = Math.max(layout.relicsDone, ev.n || 0); if (ev.k === 'w4tor') { layout.relicsDone = layout.relics.length; layout.relics.forEach((q, i) => malEreignis(layout.relics, { i, st: 2 })); layout.gateCol.off = true; } if (ev.k === 'w4einsturz') layout.holeOpen = true; onObj0(ev); };
+  const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'w4beben') sfx('slam'); if (ev.k === 'w4relikt') malEreignis(layout.relics, ev); if (ev.k === 'w4relikt' && ev.st === 2) layout.relicsDone = Math.max(layout.relicsDone, ev.n || 0); if (ev.k === 'w4tor') { layout.relicsDone = layout.relics.length; layout.relics.forEach((q, i) => malEreignis(layout.relics, { i, st: 2 })); layout.gateCol.off = true; } if (ev.k === 'w4einsturz') layout.holeOpen = true; onObj0(ev); };
   const reset0 = world.reset; world.reset = () => { layout.relicsDone = 0; maleNeu(layout.relics); layout.gateCol.off = false; layout.holeOpen = false; reset0(); };
   belebe(4, layout, world);   // Erdmännchen, Kamele, Geckos, Ibisse, Steppenroller
   return { layout, world };

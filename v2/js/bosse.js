@@ -78,7 +78,7 @@ export const morlPlan = ({ sees, steer }) => ({
 // 0 Scherenhieb, 1 Eingraben, 2 Giftsalve, 3 Sandwirbel, 4 Schwarm, 5 Brüllen, 6 Sonnenstrahl, 7 Hornsturm, 8 Himmelssturz, 9 Sandstoß, 10 Sandwoge, 11 Scherentanz
 export const kheretPlan = ({ blast, lob, rfx }) => ({
   thema: 'sand', farbe: '#ffd890', nah: 3.2,
-  mitte: (sim) => ({ x: sim.L.great.x, z: sim.L.great.z, r: sim.L.great.hi - 1 }), frei: (sim, x, z) => { const G = sim.L.great, [lx, lz] = G.toL(x, z); return Math.abs(lx) < G.hi - 2 && Math.abs(lz) < G.hi - 2; },
+  mitte: (sim) => ({ x: sim.L.great.x, z: sim.L.great.z, r: 23 }), frei: (sim, x, z) => { const [lx, lz] = sim.L.great.toL(x, z); return Math.hypot(lx, lz) < 22.5 && !(lz < -18.2 && Math.abs(lx) < 7.6); },   // Achteck des Sonnentempels ohne den Thron
   wende: { atk: 5, w: 1.2, r: 6.5, titel: 'Die Sonne des Königs erwacht!', text: 'Kheret ruft Sand und Licht zu Hilfe – achtet auf den Boden', fn: (K, T) => { K.welle(K.e.x, K.e.z, 15, 0.6, { v: 8 }); alle(K, p => K.zange(p, 0.6, { d: 1.6, nach: 0.9, art: 'hand' })); } },
   angriffe: [
     { id: 'hieb', p: 1, atk: 0, d: [0, 4.8], cd: 1.7, w: 3, fn: (K) => K.hol(0.65, () => K.hieb(5.2, 1, { hoch: 1.4 })) },

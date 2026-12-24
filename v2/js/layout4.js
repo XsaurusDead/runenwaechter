@@ -12,6 +12,7 @@ import { Footprints } from './placing.js';
 import { Wiese } from './wiese.js';
 import { richteKammern } from './kammern.js';
 import { passeAn } from './umriss.js';
+import { sonnentempel } from './arenaplan.js';
 
 export const R4 = 132;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const WALK4 = R4 - 10;          // begehbarer Radius
@@ -34,7 +35,8 @@ const SG_ALL = ['Pyramide', 'PyramideKlein', 'Stufenpyramide', 'Pylon', 'Obelisk
   'Goldmaske', 'Insignien', 'Ankh', 'Skarabaeus', 'HorusAuge', 'Schluessel', 'Salbgefaesse', 'Kelch', 'Schmuck', 'Bastet', 'Siegelstein', 'Portal',
   'Sonnenkreis', 'Sternkarte', 'Gong', 'Hallensaeule', 'Einsturzboden', 'Hoellenportal', 'Ankunft', 'Pfeilfalle', 'Kamel', 'Riesengerippe'];
 // Diese stehen nicht als feste Bausteine, sondern bewegen sich (Welt) oder sind Truhen (Ansicht)
-const SG_LIVE = new Set(['Pyramide', 'PyramideKlein', 'Truhe', 'Siegelstein', 'Einsturzboden', 'Hoellenportal', 'Portal', 'Ankunft']);
+const SG_LIVE = new Set(['Pyramide', 'PyramideKlein', 'Truhe', 'Siegelstein', 'Einsturzboden', 'Hoellenportal', 'Portal', 'Ankunft', 'Thron']);   // der Thron der alten Halle: jetzt AR4_Thron
+const SG_KAMMER = new Set(['Banner', 'Gong', 'Seelenwaage', 'Sternkarte']);   // kommen erst mit richteKammern() in die kleinen Pyramiden
 
 // Grundflächen der Bausteine [x0, x1, z0, z1] in Metern bei Größe 1 (gemessen; Palmen nur mit dem Stamm): damit nichts ineinander steht
 const FOOT4 = {
@@ -72,7 +74,7 @@ export function makeLayout4(seed = 9101) {
   const gx = rnd(-14, 14), gz = -74 + rnd(-4, 3);
   const G = L.great = frame({ id: 'gross', x: gx, z: gz, rot: 0, S: 60, H: 40, door: 4.2, kind: 'gross', sc: 1 });
   G.hi = 26;                                            // halbe Breite der Halle innen
-  G.hole = { x: gx, z: gz - 4, r: 4.6 };                // hier bricht der Boden ein
+  G.hole = { x: gx, z: gz, r: 4.6 };                    // hier bricht der Boden ein: das Medaillon in der Mitte (der Schacht des Modells zieht mit um, sonnenhalle.js)
   L.start = { x: rnd(-14, 14), z: 104 }; L.start.yaw = Math.atan2(L.start.x - gx, L.start.z - gz);
   L.arrival = { n: 'SG_Ankunft', x: L.start.x + Math.sin(L.start.yaw) * 3.4, z: L.start.z + Math.cos(L.start.yaw) * 3.4, rot: L.start.yaw + Math.PI };   // rot glühender Durchgang aus der Mine (Öffnung zur Höhle)
   L.boss = { key: 'skarabaeus', x: gx, z: gz - 12 };
@@ -184,7 +186,7 @@ export function makeLayout4(seed = 9101) {
     const h = p.S / 2, hi = p.hi, dw = p.door / 2 + 0.3, W2 = (lx, lz) => p.toW(lx, lz), big = p === G;
     // q2: wo die Wand wirklich sichtbar ist (außen beginnt die Schräge erst hinter der Grundkante, innen steht die Hallenwand)
     const kanten = (q, gap) => [[-q, -q, q, -q], [-q, -q, -q, q], [q, -q, q, q], [-q, q, -gap, q], [gap, q, q, q]].map(([a, b, c, d]) => [...W2(a, b), ...W2(c, d), 0.45]), ring = (q, gap, q2) => { const N = kanten(q2, gap); kanten(q, gap).forEach((k, i) => { col.addSeg(...k, 'wand').statt = N[i]; }); };
-    ring(h, dw, h - 0.5); ring(hi, dw, hi + 0.38);
+    ring(h, dw, h - 0.5); if (!big) ring(hi, dw, hi + 0.38);   // die Wände der großen Halle setzt sonnentempel()
     const outer = big ? 34 : h + 1.2 * p.sc;
     for (const sd of [-1, 1]) col.addSeg(...W2(sd * dw, hi), ...W2(sd * dw, outer), 0.4, 'wand');   // Gang (bei der großen durch den Portalbau)
     if (big) {
@@ -255,28 +257,12 @@ export function makeLayout4(seed = 9101) {
     G.gate = { x: W2(0, G.S / 2 + 2)[0], z: W2(0, G.S / 2 + 2)[1] };
     for (let i = 0; i < 3; i++) { const [x, z] = W2(0, hi + 1.0 + i * 1.6); L.plates.push({ id: 'pfeil' + i, x, z, r: 0.9, side: i % 2 ? 1 : -1 }); S('SG_Druckplatte', x, z, G.rot, 0.9, 0.08); }
     for (const sd of [-1, 1]) inP(G, 'SG_Pfeilfalle', sd * 2.45, hi + 2.6, -sd * Math.PI / 2, 1, 0, { dy: 0.08, room: null });
-    // Acht Säulen (Deckung) weit außen, so weit es die 16 m hohen Schäfte unter der Schräge zulassen: die Mitte bleibt frei zum Kämpfen
-    for (const [lx, lz] of [[-5.7, -14.4], [5.7, -14.4], [-17.2, -9.2], [17.2, -9.2], [-17.2, 8.5], [17.2, 8.5], [-7, 17.2], [7, 17.2]]) { const [x, z] = W2(lx, lz), a = Math.atan2(lz, lx); L.pillars.push({ x, z, r: 1.3, h: 16, pyr: 'gross' }); S('SG_Hallensaeule', x, z, -a, 1, 0, 1.4, 'saeule', { y: G.y }); }
-    const [tx, tz] = W2(0, -21); L.throne = { x: tx, z: tz }; inP(G, 'SG_Thron', 0, -21, 0, 1.25, 1.7);
-    L.bossChest = { id: 'c_boss', x: W2(-5, -18.5)[0], z: W2(-5, -18.5)[1], rot: 0.5 }; col.addCircle(L.bossChest.x, L.bossChest.z, 0.55, 'chest');
-    inP(G, 'SG_Sonnenkreis', 0, -14.5, 0, 1, 0, { dy: 0.04 });
-    for (const sd of [-1, 1]) {
-      inP(G, 'SG_Kolossstatue', sd * 12, -15.6, 0, 1, 0, { seg: [3.4, 2.2] });
-      inP(G, 'SG_Anubis', sd * 4.2, -22.4, 0, 1, 0.85); inP(G, 'SG_Horus', sd * 19.5, -19.5, -sd * 0.5, 1.1, 0.8);
-      for (const [fx, fz] of [[sd * 6.6, -17.5], [sd * 20.5, 6]]) { inP(G, 'SG_Feuerschale', fx, fz, 0, 1.1, 0.8); const [x, z] = W2(fx, fz); light(x, 2.4, z, 'fire', 1.3); }
-      for (const t of [-13, 13]) onWall(G, 'SG_Wandrelief', sd > 0 ? 'o' : 'w', t, 0.15, 1.1);
-      onWall(G, 'SG_Banner', sd > 0 ? 'o' : 'w', 0, 0.35, 0.9); onWall(G, 'SG_Banner', 'n', sd * 9, 0.35, 0.9); onWall(G, 'SG_Banner', 's', sd * 9, 0.35, 0.9);
-    }
-    for (const sd of [-1, 1]) { inP(G, 'SZ_Glutbecken', sd * 5.5, 21.5, 0, 1.1, 1.0); const [x, z] = W2(sd * 5.5, 21.5); light(x, 2.6, z, 'fire', 1.2); }   // Glutbecken (Sonnenfeuer) am Halleneingang
-    onWall(G, 'SG_Sternkarte', 's', 16, 0.4, 1); onWall(G, 'SG_Wandrelief', 'n', -16, 0.15, 1.1); onWall(G, 'SG_Wandrelief', 'n', 16, 0.15, 1.1);
-    // Geflügelte Sonne an der Schräge über dem Thron (zur Halle geneigt)
-    inP(G, 'SG_Sonnenscheibe', 0, -17.6, 0, 1.4, 0, { dy: 14.6, rx: 0.6435 });
-    inP(G, 'SG_Sonnenbarke', -17.5, 15.5, Math.PI / 2, 1, 0, { seg: [2.7, 0.7] }); inP(G, 'SG_Gong', 17.5, 16.5, -Math.PI * 0.75, 1, 0.9); inP(G, 'SG_Seelenwaage', 22.3, -3.5, -Math.PI / 2, 1, 0.9);
-    inP(G, 'SG_Schatzhaufen', -9, -21.5, 0.3, 1, 1.0); inP(G, 'SG_Opfertisch', 6.5, -21.8, 0, 1, 0, { seg: [0.8, 0.45] }); inP(G, 'SG_Weihrauch', 2.6, -18.5, 0, 1, 0.3);
-    // Sonnenportal: erscheint nach dem Sieg an der Wand neben dem Eingang (Kollision der Pfosten gilt immer, dort läuft man nicht)
-    { const [x, z] = W2(-15, 23.3); G.portal = { x, z, rot: G.rot + Math.PI }; G.portal.pfosten = [-1, 1].map(sd => col.addCircle(...W2(-15 + sd * 2.2, 23.3), 0.7, 'saeule')); for (const c of G.portal.pfosten) c.off = true; }   // halten erst auf, wenn das Portal aus dem Boden steigt (world4.js)
-    // Lichter: die acht Wandfackeln und die Feuerschalen des Modells
-    for (const [lx, lz] of [[13, -25.65], [-13, -25.65], [-25.65, -13], [-25.65, 13], [-13, 25.65], [13, 25.65], [25.65, 13], [25.65, -13]]) { const [x, z] = W2(lx, lz); light(x, 2.6, z, 'torch', 0.9, { wall: 1, pyr: 'gross' }); }
+    sonnentempel(L, G, { light, col });   // Halle: Grundriss, Einrichtung und Hindernisse in arenaplan.js
+    // Sonnenportal: steigt nach dem Sieg zwischen den Säulen vor dem Koloss des Thot aus dem Boden
+    { const [x, z] = W2(-15.6, 15.6), w = Math.PI * 0.75; G.portal = { x, z, rot: G.rot + w }; G.portal.pfosten = [-1, 1].map(sd => col.addCircle(...W2(-15.6 + sd * 2.2 * Math.cos(w), 15.6 - sd * 2.2 * Math.sin(w)), 0.7, 'saeule')); for (const c of G.portal.pfosten) c.off = true; }   // halten erst auf, wenn das Portal aus dem Boden steigt (world4.js)
+    // Vorplatz: Riesensäulen und Kolosse aus der alten Halle säumen den Prozessionsweg
+    for (const sd of [-1, 1]) { const st = (n, lx, lz, rot, s, cr, o) => S(n, ...W2(lx, lz), G.rot + rot, s, 0, cr, 'saeule', o); st('SG_Kolossstatue', sd * 15.5, 34.6, 0, 1, 0, { seg: [3.4, 2.2] }); st(sd < 0 ? 'SG_Anubis' : 'SG_Horus', sd * 10.6, 41.0, -sd * 0.5, 1, 0.85); st('SG_Hallensaeule', sd * 12.4, 46.6, 0, 0.8, 1.2); }
+    S('SG_Sonnenbarke', ...W2(19.4, 41.6), G.rot + 1.25, 1, 0, 0, 'saeule', { seg: [2.7, 0.7] });
     for (const sd of [-1, 1]) { const [x, z] = W2(sd * 6.3, 39.5); light(x, 2.4, z, 'fire', 1.2); }
   }
 
@@ -426,7 +412,7 @@ export function makeLayout4(seed = 9101) {
 
   // ---------------------------------------------------------------- Jeder Baustein mindestens einmal: was fehlt, kommt an den Rand
   const have = new Set(L.statics.map(s => s.n));
-  for (const n of SG_ALL) { if (SG_LIVE.has(n) || have.has('SG_' + n)) continue;
+  for (const n of SG_ALL) { if (SG_LIVE.has(n) || SG_KAMMER.has(n) || have.has('SG_' + n)) continue;
     for (let i = 0; i < 200; i++) { const a = r() * 6.283, d = rnd(WALK4 - 26, WALK4 - 6), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3) || !put(0.3, 'SG_' + n, x, z, Math.atan2(-x, -z), 1, 0, 1.2, 'ding')) continue; pad(x, z, 2.5); sites.push({ x, z, r: 4 }); break; } }
   richteKammern(L, { inP, onWall, light });
   L.sgMissing = SG_ALL.filter(n => !SG_LIVE.has(n) && !L.statics.some(s => s.n === 'SG_' + n));

@@ -12,14 +12,7 @@ export function richteKammern(L, { inP: setze, onWall, light }) {
   const q = makeRng((L.seed ^ 0x4a3e7) >>> 0), themen = q.shuffle(['sonne', 'schreiber', 'garten']); let nr = 0;
   const lampe = (p, lx, lz, k = 0.45) => { inP(p, 'SZ_Lotuslaterne', lx, lz, q() * 6.283, 1, 0.38); const [x, z] = p.toW(lx, lz); light(x, 1.15, z, 'lamp', k, { pyr: p.id, glanz: 0.16 }); };
   for (const p of L.pyramids) {
-    if (p === L.great) {
-      // Thronhalle: Läufer vom Tor bis vor das Mosaik, an den Wänden Grabbeigaben; die Mitte bleibt für den Kampf frei
-      inP(p, 'WH_Laeufer_rot', 0, 15.2, 0, 2.1, 0, { dy: 0.026 }); const h = p.hi;
-      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { inP(p, 'SG_Sandhaufen', a * (h - 1.0), b * (h - 1.0), q() * 6.283, 2.3 + q() * 0.6, 0, { sy: 0.2 + q() * 0.1, dy: -0.03 }); const w = q(), dreh = q() * 6.283; if (a < 0 || b > 0) inP(p, 'SG_Amphoren', a * (h - 1.6), b * (h - 4.4 - w), dreh, 0.95, 0.9); }
-      for (const sd of [-1, 1]) { inP(p, 'SG_Sarkophag', sd * (h - 1.4), -2.4, sd * Math.PI / 2, 1, 0, { seg: [1.3, 0.7] }); inP(p, 'SG_Goldsarg', sd * (h - 0.75), 2.6, -sd * Math.PI / 2, 1, 0.45); inP(p, 'SG_Kanopen', sd * (h - 0.6), 9.4, -sd * Math.PI / 2, 1, 0.5); inP(p, 'SG_Uschebti', sd * (h - 0.6), -9.2, -sd * Math.PI / 2, 1, 0.45); lampe(p, sd * 2.6, 22.6); }
-      inP(p, 'SG_Schatzhaufen', 21.5, -23.2, 0.6, 1.1, 1.1); inP(p, 'SG_Schatzhaufen', 23.6, -21.4, 2.1, 0.8, 0.85); inP(p, 'SG_Schatzhaufen', -22.6, -22.8, 4.0, 1.0, 1.0); inP(p, 'SG_Kisten', 10.4, h - 0.9, Math.PI - 0.05, 1, 0, { seg: [1.2, 0.5] }); inP(p, 'SG_Kisten', -24.4, -6.0, Math.PI / 2 + 0.1, 0.95, 0, { seg: [1.2, 0.5] });
-      continue;
-    }
+    if (p === L.great) continue;   // der Sonnentempel hat seine eigene Einrichtung (arenaplan.js)
     const hi = p.hi, sc = p.sc, eck = hi - 0.5;
     // Vom Sand verweht: Haufen in den Ecken und am Eingang, flach gedrückt (man geht darüber)
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (q() < 0.8) inP(p, 'SG_Sandhaufen', a * (eck - 0.15), b * (eck - 0.15), q() * 6.283, 1.25 + q() * 0.6, 0, { sy: 0.16 + q() * 0.12, dy: -0.03 });
@@ -55,7 +48,7 @@ export function richteKammern(L, { inP: setze, onWall, light }) {
     } else if (p.kind === 'gruft') {
       inP(p, 'SG_Amphoren', hi * 0.84, hi * 0.86, q() * 6, 0.75, 0.75); inP(p, 'SG_Goldsarg', -hi * 0.46, hi - 0.6, Math.PI, 1, 0.45); inP(p, 'SG_Kanopen', hi * 0.55, hi * 0.9, Math.PI, 1, 0.5); inP(p, 'SG_Weihrauch', -hi * 0.43, hi * 0.36, 0, 1, 0.3);
       for (const [a, b] of [[-0.75, 0.42], [-0.28, 0.42], [0.36, 0.44]]) inP(p, 'SG_Oellampe', a * hi, b * hi, q() * 6.283, 0.9);
-      inP(p, 'SG_Teppich', hi * 0.45, -hi * 0.55, Math.PI / 2 - 0.2, 0.9); lampe(p, hi * 0.72, -hi * 0.78); onWall(p, 'SG_Banner', 'n', hi * 0.02, 0.02, 0.62 * sc);
+      inP(p, 'SG_Teppich', hi * 0.45, -hi * 0.55, Math.PI / 2 - 0.2, 0.9); lampe(p, hi * 0.72, -hi * 0.78); onWall(p, 'SG_Banner', 'n', hi * 0.02, 0.02, 0.62 * sc); onWall(p, 'SG_Sternkarte', 'n', hi * 0.46, 0.45, 0.55);
     }
     // Aus einem Riss in der Schräge rieselt Sand auf einen Haufen (nicht im Garten)
     if (p.thema !== 'garten' && p.thema !== 'sonne') { const d = 1.5, a = p.kind === 'gruft' ? -1 : 1, b = p.kind === 'gruft' ? 1 : -1, h = decke(d, sc); if (p.kind !== 'schatz') { inP(p, 'SG_Sandfall', a * (hi - d - 0.4), b * (hi - d - (p.kind === 'gruft' ? 2.4 : 0.6)), 0, 0.3, 0, { sy: h / 12.85 / 0.3 }); } }

@@ -86,3 +86,39 @@ export function koenigshalle(A, saeulen, portal, { seg, circle, lamps }) {
     for (const g of [33.75, 123.75]) { const a = -PI / 2 + s * g / 180 * PI, [x, z] = O(a, 17.1), rot = ein(a) + s * 0.25; T('Amboss', x, z, rot); for (const [u, v, r] of [[0, 0, 0.72], [-0.85, 0.35, 0.45]]) { const [p, q] = lokal(x, z, rot, u, v); circle(p, q, r, 'ding'); } schatten.push({ x, z, r: 1.5, k: 0.5 }); } }
   return { nr: 3, x: cx, z: cz, rot: 0, R: A.r, teile, feuer, laub: [], schatten };
 }
+
+// Ebene 4: Sonnentempel in der großen Pyramide. Achteck: Wandflächen auf den vier Seiten 24,4 m vor der Mitte (je drei Stücke zu 7,73 m), vor den vier Ecken Sockel mit
+// Götterkolossen (Vorderkante 25,5 m); darüber die Schräge der Pyramide (Höhe 3,9 + (26 − q) / 0,75, darum sind die Wandstücke auf 0,9 gestaucht). Acht Papyrussäulen
+// mit Gebälk (Deckung im Kampf), im Norden der Thron unter dem geflügelten Skarabäus, in der Mitte das Medaillon, das nach dem Sieg einbricht.
+export const HALLE4 = { r: 23, saeulen: 18 };
+export function sonnentempel(L, G, { light, col }) {
+  const cx = G.x, cz = G.z, teile = [], feuer = [], schatten = [], F = 0.9, W2 = Math.SQRT1_2, T = (n, x, z, rot, o = {}) => { teile.push({ n: 'AR4_' + n, x: cx + x, z: cz + z, rot, s: 1, y: 0, ...o }); };
+  const wand = (a, b, r, tag = 'wand') => col.addSeg(cx + a[0], cz + a[1], cx + b[0], cz + b[1], r, tag), rund = (x, z, r, tag) => col.addCircle(cx + x, cz + z, r, tag);
+  const ort = (rot, t, q) => [Math.cos(rot) * t - Math.sin(rot) * q, -Math.sin(rot) * t - Math.cos(rot) * q];   // t entlang der Wand, q Abstand von der Mitte; rot = Blick zur Mitte
+  const becken = (x, z, y = 0) => { T('Schale', x, z, x + z, { y }); if (!y) rund(x, z, 0.92, 'feuer'); schatten.push({ x: cx + x, z: cz + z, r: 1.6, yb: y, k: 0.5 }); feuer.push({ x: cx + x, z: cz + z, y: y + 1.32, b: 1.15, h: 1.7, funken: 8, hof: 0.01 }); };
+  // Seiten: Norden Thronwand zwischen zwei Nischen, Süden Tor zwischen zwei Wandbildern, Osten und Westen Sandbecken
+  const S = [[0, ['Nische', 'Nord', 'Nische']], [PI, ['Wand', 'Tor', 'Wand']], [-PI / 2, ['Wand', 'Sandfall', 'Nische']], [PI / 2, ['Nische', 'Sandfall', 'Wand']]], sand = [];
+  for (const [rot, n] of S) {
+    n.forEach((k, i) => { const t = (i - 1) * 7.73, [x, z] = ort(rot, t, 24.9); T(k, x, z, rot, { sy: F }); if (k === 'Nische') wand(ort(rot, t - 1.4, 24.15), ort(rot, t + 1.4, 24.15), 0.5); if (k === 'Sandfall') { wand(ort(rot, -1.05, 24.35), ort(rot, 1.05, 24.35), 1.15); sand.push({ rot, q: 23.32 }); schatten.push({ x: cx + ort(rot, 0, 24)[0], z: cz + ort(rot, 0, 24)[1], r: 3, k: 0.5 }); } });
+    for (const s of [-1, 1]) { const [x, z] = ort(rot, s * 3.865, 24.9); T('Pilaster', x, z, rot, { sy: F }); rund(...ort(rot, s * 3.865, 24.75), 0.72, 'wand'); if (rot === PI) { wand(ort(rot, s * 2.76, 24.6), ort(rot, s * 11.7, 24.6), 0.5); wand(ort(rot, s * 2.68, 24.6), ort(rot, s * 2.68, 26.2), 0.42); } }
+    if (rot !== PI) wand(ort(rot, -11.7, 24.6), ort(rot, 11.7, 24.6), 0.5);
+  }
+  // Ecken: Sockel, Koloss, Gold; davor zwei Feuerschalen, an den Knicken des Achtecks Obelisken
+  [['Anubis', -1, -1], ['Horus', 1, -1], ['Sachmet', 1, 1], ['Thot', -1, 1]].forEach(([kopf, sx, sz]) => {
+    const rot = Math.atan2(-sx, -sz), D = (l, d) => { const [x, z] = ort(rot, l, d); return [x, z]; };   // l seitlich, d Abstand von der Mitte
+    T('Ecke', ...D(0, 25.5), rot, { sy: F }); for (const n of ['Koloss', kopf]) T(n, ...D(0, 26.55), rot, { s: 0.88, y: 0.03 }); for (const s of [-1, 1]) T('Schatz', ...D(s * 4.55, 28.0), rot + s * 0.5 + (s > 0 ? PI : 0), { y: 1.25, s: 0.92 });
+    wand(D(-9.2, 26), D(9.2, 26), 0.5); for (const s of [-1, 1]) becken(...D(s * 4.5, 24.3)); { const [x, z] = D(0, 23.6); light(cx + x, 2.6, cz + z, 'fire', 1.0, { pyr: 'gross', glanz: 0 }); }
+    for (const [x, z] of [[sx * 23.15, sz * 11.0], [sx * 11.0, sz * 23.15]]) { T('Obelisk', x, z, 0); rund(x, z, 0.98, 'saeule'); schatten.push({ x: cx + x, z: cz + z, r: 1.7 }); }
+    const h = 1 / Math.hypot(26 * Math.SQRT2, 34.667), a = [-26 * h * sx, 34.667 * h, -26 * h * sz], k = a[1] * W2, m = Math.hypot(a[0], a[2]); T('Grat', sx * 25.0, sz * 25.0, 0, { y: 5.2, sx: 1.42, achsen: [a, [-a[1] * sx * W2, -m, -a[1] * sz * W2]] });
+  });
+  // Säulenkranz mit Gebälk und Ampeln
+  for (let i = 0; i < 8; i++) { const a = (i + 0.5) * PI / 4, b = i * PI / 4, x = Math.cos(a) * HALLE4.saeulen, z = Math.sin(a) * HALLE4.saeulen, q = HALLE4.saeulen * Math.cos(PI / 8), rot = Math.atan2(-Math.cos(a), -Math.sin(a)), rb = Math.atan2(-Math.cos(b), -Math.sin(b));
+    T('Saeule', x, z, rot); rund(x, z, 1.5, 'saeule'); L.pillars.push({ x: cx + x, z: cz + z, r: 1.3, h: 12, pyr: 'gross' }); schatten.push({ x: cx + x, z: cz + z, r: 2.7 }); T('Gebaelk', Math.cos(b) * q, Math.sin(b) * q, rb);
+    for (const t of i === 6 ? [-4.2, 4.2] : [-3.4, 0, 3.4]) { const [u, v] = ort(rb, t, q); T('Ampel', u, v, rb, { y: 11.02 + (t ? 0 : -0.0), s: 1 }); } }
+  // Thron, Kobras, Skarabäus über dem Thron; Sonnenbarke schwebt in der Mitte
+  T('Thron', 0, -24.6, 0); wand([-3.5, -21.3], [3.5, -21.3], 1.8); wand([-4.0, -23.4], [4.0, -23.4], 1.2); T('Skarabaeus', 0, -24.46, 0, { y: -0.33 }); L.throne = { x: cx, z: cz - 23 };
+  for (const s of [-1, 1]) { T('Kobra', s * 6.35, -21.7, 0); rund(s * 6.35, -21.7, 0.98, 'saeule'); schatten.push({ x: cx + s * 6.35, z: cz - 21.7, r: 1.8 }); becken(s * 9.9, -20.9); becken(s * 4.1, 21.5); becken(s * 21.2, 5.0); becken(s * 21.2, -5.0); }
+  for (const [x, z] of [[-9.9, -20.9], [9.9, -20.9], [-4.1, 21.5], [4.1, 21.5], [-21, 0], [21, 0]]) light(cx + x, 2.6, cz + z, 'fire', 0.9, { pyr: 'gross', glanz: 0 });
+  L.bossChest = { id: 'c_boss', x: cx - 4.3, z: cz - 17.9, rot: 0.35 }; col.addCircle(L.bossChest.x, L.bossChest.z, 0.55, 'chest');
+  L.arenaBau = { nr: 4, x: cx, z: cz, rot: 0, R: HALLE4.r, loch: true, teile, feuer, laub: [], schatten, barke: { x: cx, z: cz, y: 11.2 }, sand };
+}
