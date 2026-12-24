@@ -28,7 +28,7 @@ raum('laden', { ...anHalle(-45), t: 10, name: 'Zauberladen', sinn: 'Zauber kaufe
     ['SM_Zauberregal', -3.4, -9.7, 0], ['SM_Zauberregal', -1.13, -9.7, 0], ['SM_Zauberregal', 1.13, -9.7, 0], ['SM_Zauberregal', 3.4, -9.7, 0],
     ['MO_Cauldron', -4.1, -2.6, 0], ['MO_Workbench', 4.75, -5.0, -PI / 2], ['MO_ShelfSmallBottles', 4.9, -5.45, -PI / 2, { y: 0.92 }], ['MO_Potion_1', 4.6, -4.4, 0, { y: 0.92 }], ['MO_Potion_2', 4.75, -4.7, 1, { y: 0.92 }], ['MO_Bottle_1', 4.55, -4.95, 1, { y: 0.92 }], ['MO_SmallBottles_1', 4.5, -5.5, 0.4, { y: 0.92 }],
     ['MO_Barrel', 4.85, -0.95, 0.4], ['MO_Barrel', 4.0, -0.7, 1.4], ['MO_CrateWooden', -4.85, -0.8, 0.15], ['MO_Pflanze_8', -4.8, -8.9, 0], ['MO_Pflanze_7', 4.75, -8.7, 0], ['MO_CandleStickStand', -4.8, -5.0, 0], ['MO_CageSmall', 4.75, -2.6, 0.5], ['MO_CandleStickTriple_hub', 0.75, -6.75, 0, { y: 1.06 }],
-    ['MO_Teppich_Gross', 0, -3.7, PI / 2, { s: 0.72, ton: 0x6a4ab0 }],
+    ['TP_Teppich_Laden', 0, -3.7, 0],
   ], haenge: [[0, -4.2]], wandlicht: [['links', -5], ['rechts', -5], ['tuer', -3.55], ['tuer', 3.55]] });
 raum('stab', { ...anHalle(0), name: 'Stabmacherei', sinn: 'Stäbe, Anhänger und Leuchtspuren', icon: 'stab', farbe: '#7fe0a0', tapete: 0x4a7a5c,
   wand: { tuer: 'TTDTT', hinten: 'TTTTT', links: 'TFFT', rechts: 'TFFT' }, decke: 'Balkendecke',
@@ -36,7 +36,7 @@ raum('stab', { ...anHalle(0), name: 'Stabmacherei', sinn: 'Stäbe, Anhänger und
     ['SM_Stabregal', -4.3, -7.7, 0], ['SM_Stabregal', -2.15, -7.7, 0], ['SM_Stabregal', 0, -7.7, 0], ['SM_Stabregal', 2.15, -7.7, 0], ['SM_Stabregal', 4.3, -7.7, 0],
     ['SM_Theke', 0, -5.0, 0], ['SM_Podest', 0, -5.98, 0, { s: [0.52, 0.97, 0.52] }], ['SM_Kasse', -1.05, -5.05, 0, { y: 1.06 }], ['MO_CandleStick', 1.2, -5.1, 0, { y: 1.06 }], ['MO_BookStack_2', 0.75, -5.05, 0.6, { y: 1.06 }],
     ['SM_Vitrine', -4.35, -3.4, PI / 2], ['SM_Drehbank', 4.7, -5.3, -PI / 2], ['MO_NightstandShelf', 3.15, -3.4, -0.6], ['MO_Stool', 3.6, -5.3, 0], ['MO_Barrel', -4.8, -0.85, 0], ['MO_CrateWooden', 4.8, -0.8, 0.1], ['MO_Holzscheite', 4.5, -7.0, 0.8], ['MO_Holzscheite', 4.75, -1.65, 0.2],
-    ['MO_Teppich_Kamin', 0, -2.7, PI / 2, { ton: 0x2f7a52 }],
+    ['TP_Teppich_Stab', 0, -2.7, 0],
   ], haenge: [[0, -2.7]], wandlicht: [['links', -4], ['rechts', -4], ['tuer', -3.55], ['tuer', 3.55]] });
 raum('kostuem', { ...anHalle(45), name: 'Kostümschneiderei', sinn: 'Skins kaufen und anziehen', icon: 'kostuem', farbe: '#ff9ac0', tapete: 0xa85a78,
   wand: { tuer: 'TTDTT', hinten: 'TTTTT', links: 'TFFT', rechts: 'TFFT' },
@@ -44,7 +44,7 @@ raum('kostuem', { ...anHalle(45), name: 'Kostümschneiderei', sinn: 'Skins kaufe
     ['SM_Stoffregal', -4.3, -7.68, 0], ['SM_Stoffregal', -2.15, -7.68, 0], ['SM_Stoffregal', 0, -7.68, 0], ['SM_Theke', -1.5, -5.2, 0], ['SM_Podest', -1.5, -6.12, 0, { s: [0.52, 0.97, 0.52] }], ['SM_Kasse', -2.5, -5.25, 0, { y: 1.06 }],
     ['SM_Podest', 3.2, -4.1, 0], ['SM_Ankleidespiegel', 4.1, -6.1, -0.5], ['SD_Spiegelruecken', 4.1, -6.1, -0.5], ['SM_Naehtisch', -4.85, -3.9, PI / 2], ['MO_Stool', -4.0, -3.9, 0], ['SM_Kleiderstange', -4.75, -1.4, PI / 2, { s: 0.92 }], ['SM_Kleiderstange', 4.75, -1.35, PI / 2, { s: 0.92 }],
     ['SM_Puppe', 2.0, -7.2, 0.2], ['SM_Puppe_T', 2.0, -7.2, 0.2, { ton: 0x3a68b8 }], ['SM_Puppe', -2.7, -0.75, PI], ['SM_Puppe_T', -2.7, -0.75, PI, { ton: 0xb03a48 }], ['SM_Puppe', 2.7, -0.75, PI], ['SM_Puppe_T', 2.7, -0.75, PI, { ton: 0x4a9a58 }],
-    ['MO_Teppich_Kamin', 0, -2.7, 0, { ton: 0xa83a68 }],
+    ['TP_Teppich_Kostuem', 0, -2.7, 0],
   ], haenge: [[0, -2.8], [3.2, -4.1]], wandlicht: [['links', -4], ['rechts', -4], ['tuer', -3.55], ['tuer', 3.55]] });
 raum('salon', { ...anHalle(135), name: 'Kaminstube', sinn: 'Schach, Musik und Zielwerfen', icon: 'schach', farbe: '#ffb070', tapete: 0x9a4a3a,
   wand: { tuer: 'TTDTT', hinten: 'FTTTF', links: 'TTTT', rechts: 'TFFT' }, decke: 'Balkendecke',
@@ -52,14 +52,14 @@ raum('salon', { ...anHalle(135), name: 'Kaminstube', sinn: 'Schach, Musik und Zi
     ['MO_Kamin', 0, -7.42, 0], ['SM_Sofa', 0, -3.55, PI], ['SM_Sofa_T', 0, -3.55, PI, { ton: 0xa83a30 }], ['MO_Sessel', -2.35, -5.0, 1.15, { s: 0.42, ton: 0x9a3a2c }], ['MO_Sessel', 2.35, -5.0, -1.15, { s: 0.42, ton: 0x9a3a2c }], ['MO_Tisch_Rund', 0, -4.9, 0, { s: 0.42 }], ['MO_Teeservice', 0, -4.9, 0, { y: 0.47 }],
     ['SM_Schachtisch', -3.6, -2.2, 0], ['MO_D_Chair', -3.6, -1.1, PI], ['MO_D_Chair', -3.6, -3.3, 0], ['MO_Grammophon', 4.85, -6.6, -1.0], ['MO_Harfe', -4.6, -6.5, 0.9], ['MO_Standuhr', -5.15, -4.4, PI / 2], ['SM_Zielscheibe', 4.75, -4.0, -PI / 2],
     ['SM_Korb', 1.95, -6.75, 0.3], ['SM_Korb_T', 1.95, -6.75, 0.3, { ton: 0xb04a3a }], ['MO_Holzscheite', -1.95, -7.3, 0.2], ['MO_Holzscheite', -2.3, -7.25, 0.5], ['MO_Bookcase_2_hub', 3.6, -0.32, PI], ['MO_Bookcase_2_hub_B', 2.35, -0.32, PI, { s: [0.7, 1, 1] }], ['MO_Pflanze_6', -4.8, -0.85, 0], ['MO_Pflanze_7', 4.8, -7.4, 0, { s: 0.8 }],
-    ['SM_Kissen_T', -0.95, -6.15, 0.4, { ton: 0x3a6a9a }], ['SM_Kissen_T', 0.35, -6.35, 0.9, { ton: 0xc08a3a }], ['MO_Teppich_Gross', 0, -4.8, PI / 2, { s: 0.85, ton: 0x9a2f2a }],
+    ['SM_Kissen_T', -0.95, -6.15, 0.4, { ton: 0x3a6a9a }], ['SM_Kissen_T', 0.35, -6.35, 0.9, { ton: 0xc08a3a }], ['TP_Teppich_Salon', 0, -4.8, 0],
   ], feuer: [[0, -7.42, 0, 1]], haenge: [[0, -2.2]], wandlicht: [['links', -5.4], ['rechts', -6.0], ['tuer', -3.55], ['hinten', -2.4], ['hinten', 2.4]] });
 raum('ruhm', { ...anHalle(180), name: 'Ruhmeshalle', sinn: 'Erfolge und Trophäen', icon: 'pokal', farbe: '#ffc83a', tapete: 0x8a6a2c, boden: 'Fliesen',
   wand: { tuer: 'TTDTT', hinten: 'TTTTT', links: 'TTTT', rechts: 'TFFT' },
   moebel: [
     ['SM_Trophaeenwand', -3.35, -7.76, 0], ['SM_Trophaeenwand', 0, -7.76, 0], ['SM_Trophaeenwand', 3.35, -7.76, 0], ['SM_Museumssockel', 0, -4.0, 0, { s: 0.75 }],
     ['SM_Absperrung', -1.3, -2.7, 0], ['SM_Absperrung', 1.3, -2.7, 0], ['SM_Absperrung', -1.3, -5.3, 0], ['SM_Absperrung', 1.3, -5.3, 0], ['SM_Kordel', -1.3, -4.6, PI / 2, { y: 0.9 }], ['SM_Kordel', -1.3, -3.4, PI / 2, { y: 0.9 }], ['SM_Kordel', 1.3, -4.6, PI / 2, { y: 0.9 }], ['SM_Kordel', 1.3, -3.4, PI / 2, { y: 0.9 }],
-    ['MO_Bench', 4.6, -4.0, PI / 2], ['MO_Pflanze_8', -4.9, -0.8, 0], ['MO_Pflanze_8', 4.9, -0.8, 1], ['MO_MD_CandelabrumTall', -4.8, -6.9, 0, { s: 0.9 }], ['MO_MD_CandelabrumTall', 4.8, -6.9, 0, { s: 0.9 }], ['MO_Teppich_Laeufer', 0, -1.4, 0, { s: 0.7, ton: 0x8a2436 }],
+    ['MO_Bench', 4.6, -4.0, PI / 2], ['MO_Pflanze_8', -4.9, -0.8, 0], ['MO_Pflanze_8', 4.9, -0.8, 1], ['MO_MD_CandelabrumTall', -4.8, -6.9, 0, { s: 0.9 }], ['MO_MD_CandelabrumTall', 4.8, -6.9, 0, { s: 0.9 }], ['TP_Teppich_Kurz', 0, -1.45, 0, { s: 0.7 }],
   ], haenge: [[0, -4.0]], wandlicht: [['links', -1.0], ['links', -7.0], ['rechts', -4], ['tuer', -3.55], ['tuer', 3.55]] });
 // Fundstücke auf den Säulen im Museum: Modell, Stelle, Blickrichtung, Farbe der Fünkchen (Texte und Bewegung: sammlung.js)
 export const FUNDSTUECKE = [
@@ -73,7 +73,7 @@ raum('museum', { ...anHalle(-135), b: 9, t: 18, h: 6.4, name: 'Museum der Kreatu
 raum('flur', { ...anHalle(90), y: OG, b: 5, t: 13, name: 'Schlafturm', sinn: 'Zimmer aller Magier', icon: 'flur', farbe: '#e8c890', tapete: 0x6e4a5c,
   wand: { tuer: 'hDh', hinten: 'hfh', links: 'TdThTdT', rechts: 'TdThTdT' },
   moebel: [
-    ['MO_Teppich_Laeufer', 0, -3.3, 0, { s: [0.85, 1, 1.55], ton: 0x7a2436 }], ['MO_Teppich_Laeufer', 0, -9.4, 0, { s: [0.85, 1, 1.55], ton: 0x7a2436 }], ['MO_NightstandShelf', -2.25, -6.5, PI / 2, { s: 0.85 }], ['MO_NightstandShelf', 2.25, -6.5, -PI / 2, { s: 0.85 }],
+    ['TP_Teppich_Laeufer', 0, -3.3, 0], ['TP_Teppich_Laeufer', 0, -9.4, 0], ['MO_NightstandShelf', -2.25, -6.5, PI / 2, { s: 0.85 }], ['MO_NightstandShelf', 2.25, -6.5, -PI / 2, { s: 0.85 }],
     ['MO_Pflanze_8', -2.1, -12.5, 0, { s: 0.9 }], ['MO_Pflanze_8', 2.1, -12.5, 1, { s: 0.9 }],
   ], haenge: [[0, -3], [0, -10]], wandlicht: [['links', -1.55], ['links', -5.0], ['links', -8.0], ['links', -12.0], ['rechts', -1.55], ['rechts', -5.0], ['rechts', -8.0], ['rechts', -12.0]] });
 // Ritterrüstungen: Raum, x, z, Blickrichtung, wer darin steckt (Helm und Waffenarm bewegt haushalt.js)
@@ -94,7 +94,7 @@ ZIMMER.forEach(([name, tapete, stoff, farbe], i) => {
     moebel: [
       ['SM_Bett', -1.95 * u, -4.72, 0], ['SM_Bett_T', -1.95 * u, -4.72, 0, { ton: stoff }], ['MO_NightstandShelf', -0.62 * u, -5.7, 0, { s: 0.7 }], ['MO_CandleStick', -0.62 * u, -5.7, 0, { y: 0.84 }],
       ['SM_Schrank', -2.66 * u, -1.15, u * PI / 2], ['SM_Schreibtisch', -2.6 * u, -2.7, u * PI / 2], ['MO_D_Chair', -1.75 * u, -2.7, -u * PI / 2, { s: 0.95 }], ['SM_Truhe', -1.95 * u, -3.15, 0, { s: 0.85 }],
-      ['MO_Spiegel', 2.74 * u, -2.05, -u * PI / 2, { s: 0.95 }], ['SB_Fensterkissen_T', 1.5 * u, -6.0, 0, { ton: stoff, fest: 1 }], ['MO_Teppich_Rund', 0.55 * u, -2.6, 0, { s: 1.15, ton: stoff }], ['MO_Pflanze_7', 2.5 * u, -5.0, 0, { s: 0.7 }],
+      ['MO_Spiegel', 2.74 * u, -2.05, -u * PI / 2, { s: 0.95 }], ['SB_Fensterkissen_T', 1.5 * u, -6.0, 0, { ton: stoff, fest: 1 }], ['TP_Teppich_Zimmer', 0.55 * u, -2.6, 0], ['TP_Teppich_Zimmer_T', 0.55 * u, -2.6, 0, { ton: stoff }], ['MO_Pflanze_7', 2.5 * u, -5.0, 0, { s: 0.7 }],
       [HAUSRAT[i].lampe, -2.72 * u, -3.2, u * PI / 2, { y: 0.78 }], [HAUSRAT[i].bord, -2.93 * u, -2.7, u * PI / 2, { y: 1.72 }], ['SD_Lichterkette', -1.95 * u, -5.93, 0, { y: 3.12 }], ['SD_Pantoffeln_T', -0.72 * u, -4.15, u * 0.5, { ton: stoff }],
     ], haenge: [[0.2 * u, -3.0]], wandlicht: [[u > 0 ? 'rechts' : 'links', -0.55], [u > 0 ? 'links' : 'rechts', -3.95]] });
 });
@@ -103,12 +103,12 @@ raum('sternwarte', { ...anHalle(-90), y: OG, t: 11, h: 5, name: 'Sternwarte', si
   moebel: [
     ['SM_TeleskopFuss', 0, -6.2, 0], ['SM_Orrery', -3.7, -3.1, 0], ['MO_Himmelsglobus', 3.8, -2.9, 0.5, { s: 0.55, y: 0.83 }], ['MO_TableLarge', -4.55, -7.4, PI / 2, { s: 0.85 }], ['MO_Armillar', -4.5, -6.75, 0.4, { y: 0.69 }], ['MO_Scroll_2', -4.5, -7.5, 0.5, { y: 0.69 }], ['MO_BookStack_1', -4.6, -8.15, 0, { y: 0.69 }], ['MO_Sanduhr', -4.35, -7.95, 0, { y: 0.69 }],
     ['SM_Eulenstange', 4.6, -9.6, -0.6], ['SM_Kissen_T', 2.9, -9.3, 0.3, { ton: 0x3a4aa0 }], ['SM_Kissen_T', 2.2, -9.9, 1.0, { ton: 0x7a58b0 }], ['SM_Kissen_T', -2.4, -9.7, 0.5, { ton: 0x4a70b8 }],
-    ['SM_Schachtisch', 4.45, -6.4, 0, { s: 0.8, ohneBrett: 1 }], ['SM_Kristallfuss', 4.45, -6.4, 0, { y: 0.585 }], ['MO_Teppich_Rund', 4.45, -6.4, 0, { s: 0.95, ton: 0x4a3a90 }],
+    ['SM_Schachtisch', 4.45, -6.4, 0, { s: 0.8, ohneBrett: 1 }], ['SM_Kristallfuss', 4.45, -6.4, 0, { y: 0.585 }], ['TP_Teppich_Sterne', 4.45, -6.4, 0],
   ], haenge: [], wandlicht: [['links', -1.0], ['rechts', -1.0], ['tuer', -3.55], ['tuer', 3.55], ['hinten', -2.6], ['hinten', 2.6]] });
 raum('garten', { ...anHalle(0), y: OG, t: 9, name: 'Wintergarten', sinn: 'Kräuter, Alraunen, Aquarium', icon: 'blatt', farbe: '#8fe070', tapete: 0x4c8a58, decke: 'Glas', boden: 'Platten',
   wand: { tuer: 'TTDTT', hinten: 'FFfFF', links: 'FFhFF', rechts: 'FFhFF' },
   moebel: [
-    ['MO_Aquarium', -4.75, -4.5, PI / 2], ['MO_Workbench', 4.7, -4.5, -PI / 2], ['MO_Alraunen', 4.6, -4.0, -PI / 2, { y: 0.92 }], ['MO_Alraunen', 4.6, -5.05, -PI / 2, { y: 0.92 }], ['MO_Bench', 0, -7.6, 0], ['MO_Schaukelstuhl', -2.6, -6.9, 0.6], ['MO_Teppich_Rund', 0, -4.4, 0, { s: 1.5, ton: 0x5a9a48 }],
+    ['MO_Aquarium', -4.75, -4.5, PI / 2], ['MO_Workbench', 4.7, -4.5, -PI / 2], ['MO_Alraunen', 4.6, -4.0, -PI / 2, { y: 0.92 }], ['MO_Alraunen', 4.6, -5.05, -PI / 2, { y: 0.92 }], ['MO_Bench', 0, -7.6, 0], ['MO_Schaukelstuhl', -2.6, -6.9, 0.6], ['TP_Teppich_Garten', 0, -4.4, 0],
     ['MO_Pflanze_8', -4.8, -8.3, 0, { s: 1.25 }], ['MO_Pflanze_7', -3.7, -8.2, 1, { s: 1.1 }], ['MO_Pflanze_6', 4.6, -8.1, 2, { s: 1.15 }], ['MO_Pflanze_8', 3.5, -8.3, 3, { s: 1.1 }], ['MO_Pflanze_4', -4.9, -1.0, 0, { s: 1.4 }], ['MO_Pflanze_6', -4.0, -0.9, 1], ['MO_Pflanze_7', 4.2, -0.9, 2], ['MO_Pflanze_8', 4.95, -1.6, 0, { s: 1.1 }], ['MO_Pflanze_3', -4.9, -6.7, 2, { s: 1.3 }], ['MO_Pflanze_3', 4.95, -7.0, 1, { s: 1.3 }],
     ['SM_Museumssockel', 0, -4.4, 0, { s: 0.62 }], ['MO_Pflanze_6', 0, -4.4, 0.6, { s: 1.3, y: 0.21 }],
   ], ampeln: [[-3.2, -2.6], [3.2, -2.6], [-3.2, -6.0], [3.2, -6.0]], haenge: [], wandlicht: [['tuer', -3.55], ['tuer', 3.55], ['links', -4.5], ['rechts', -4.5]] });
@@ -137,7 +137,7 @@ for (let k = 0; k < SEG; k++) {
 const tisch = [-22.5, -67.5, -112.5, -157.5].map(g => [...pol(6.7, g * G), zurMitte(g * G) + PI / 2, g]);
 const HM = R.halle.moebel;
 for (const [x, z, ry] of tisch) { HM.push(['MO_TableLarge', x, z, ry, { s: 0.86 }]); for (const s of [-1, 1]) for (const q of [-0.62, 0.62]) { const c = Math.cos(ry), n = Math.sin(ry), lx = q, lz = s * 0.78; HM.push(['MO_D_Chair', x + c * lx + n * lz, z - n * lx + c * lz, ry + (s > 0 ? PI : 0), { s: 0.92 }]); } }
-HM.push(['SM_Sofa', -1.95, 9.35, PI / 2], ['SM_Sofa_T', -1.95, 9.35, PI / 2, { ton: 0x2f4a86 }], ['SM_Sofa', 1.95, 9.35, -PI / 2], ['SM_Sofa_T', 1.95, 9.35, -PI / 2, { ton: 0x2f4a86 }], ['MO_Teppich_Kamin', 0, 9.6, 0, { ton: 0x26407a, s: 1.05 }], ['MO_Tisch_Rund', 0, 9.2, 0, { s: 0.44 }], ['SM_Kissen_T', -0.7, 10.7, 0.3, { ton: 0xa83a48 }], ['SM_Kissen_T', 0.75, 10.75, 0.8, { ton: 0xc08a3a }]);
+HM.push(['SM_Sofa', -1.95, 9.35, PI / 2], ['SM_Sofa_T', -1.95, 9.35, PI / 2, { ton: 0x2f4a86 }], ['SM_Sofa', 1.95, 9.35, -PI / 2], ['SM_Sofa_T', 1.95, 9.35, -PI / 2, { ton: 0x2f4a86 }], ['TP_Teppich_Halle', 0, 9.6, 0], ['MO_Tisch_Rund', 0, 9.2, 0, { s: 0.44 }], ['SM_Kissen_T', -0.7, 10.7, 0.3, { ton: 0xa83a48 }], ['SM_Kissen_T', 0.75, 10.75, 0.8, { ton: 0xc08a3a }]);
 for (const [g, n, o] of [[-30, 'MO_Sessel', { s: 0.42, ton: 0x7a2c34 }], [-15, 'MO_Tisch_Rund', { s: 0.42 }], [-150, 'MO_Sessel', { s: 0.42, ton: 0x2f5a48 }], [-165, 'MO_Tisch_Rund', { s: 0.42 }], [-60, 'MO_Standuhr', {}], [-120, 'MO_Harfe', {}], [15, 'MO_Pflanze_7', {}], [165, 'MO_Pflanze_6', {}]]) { const [x, z] = pol(n === 'MO_Standuhr' ? 12.1 : 11.55, g * G); HM.push([n, x, z, zurMitte(g * G), o]); }
 for (const [g, n, o] of [[-30, 'MO_BookStand', {}], [-150, 'MO_BookStand', {}], [30, 'MO_Sessel', { s: 0.42, ton: 0x7a5a2c }], [15, 'MO_Tisch_Rund', { s: 0.42 }], [150, 'MO_Sessel', { s: 0.42, ton: 0x4a2c7a }], [165, 'MO_Tisch_Rund', { s: 0.42 }], [195, 'MO_Pflanze_8', {}], [-60, 'MO_Pflanze_7', {}], [-120, 'MO_Pflanze_6', {}], [60, 'MO_CandleStickStand', {}], [120, 'MO_CandleStickStand', {}]]) { const [x, z] = pol(11.6, g * G); HM.push([n, x, z, zurMitte(g * G), { ...o, y: OG }]); }
 

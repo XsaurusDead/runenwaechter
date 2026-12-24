@@ -4,11 +4,20 @@ import * as THREE from 'three';
 import { lib } from './assets.js';
 import { raumstoff, belichte, istRaumstoff } from './schlossraum.js';
 import { GLOW } from './fx.js';
+import { MO } from './mondschloss.js';
 
 const AUF = 0.95, ZU = 1.25;   // Sekunden zum Öffnen und Schließen
 const weich = (t) => t * t * (3 - 2 * t);
 // Kurve beim Öffnen: kurzes Zögern, Schwung, leichtes Überschwingen
 const schwung = (t) => t <= 0 ? 0 : t >= 1 ? 1 : (() => { const k = Math.max(0, (t - 0.10) / 0.90), e = 1 - (1 - k) ** 3; return e + Math.sin(k * Math.PI) * 0.055 * k; })();
+
+// Fernstufen: alle Listen hintereinander in einem Index, vor dem Zeichnen wird je nach Abstand der passende Abschnitt gewählt
+const auge = new THREE.Vector3(), ort = new THREE.Vector3();
+function mitStufen(m, fern) {
+  const g = m.geometry; if (!fern?.length || !g.index) return; const L = [g.index.array, ...fern.filter(l => l?.length)], von = []; let n = 0; for (const l of L) { von.push([n, l.length]); n += l.length; }
+  const I = new Uint16Array(n); L.forEach((l, i) => I.set(l, von[i][0])); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(...von[0]); const D = MO.leicht ? [6, 10] : [9, 15];
+  m.onBeforeRender = (r, s, cam) => { const d = auge.setFromMatrixPosition(cam.matrixWorld).distanceTo(ort.setFromMatrixPosition(m.matrixWorld)), k = Math.min(von.length - 1, d > D[1] ? 2 : d > D[0] ? 1 : 0); g.setDrawRange(...von[k]); };
+}
 
 export function macheTueren(liste, lichtFuer, group) {
   const T = liste.map((d) => {
@@ -16,7 +25,7 @@ export function macheTueren(liste, lichtFuer, group) {
     const e = lib['SB_' + d.art], fluegel = [];
     for (const s of d.art === 'Fluegel' ? [-1, 1] : [-1]) {
       const g = new THREE.Group(); g.position.x = s * d.halb * (d.art === 'Blatt' ? 0.992 : 0.995); if (s > 0) g.scale.x = -1; root.add(g); g.updateWorldMatrix(true, false);
-      for (const p of e?.parts || []) { const geo = p.geo.clone(), mat = raumstoff(p.mat); if (istRaumstoff(mat)) { const [lampen, raum] = lichtFuer(d); belichte(geo, lampen, raum, null, g.matrixWorld); } geo.userData = {}; const m = new THREE.Mesh(geo, mat); g.add(m); }
+      for (const p of e?.parts || []) { const geo = p.geo.clone(), mat = raumstoff(p.mat); if (istRaumstoff(mat)) { const [lampen, raum] = lichtFuer(d); belichte(geo, lampen, raum, null, g.matrixWorld); } geo.userData = {}; const m = new THREE.Mesh(geo, mat); mitStufen(m, p.geo.userData.fern); g.add(m); }
       fluegel.push({ g, s });
     }
     const rune = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: d.farbe || 0x8ad0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); rune.position.set(0, d.art === 'Fluegel' ? 1.55 : 1.6, 0.09); rune.scale.setScalar(0.9); root.add(rune);

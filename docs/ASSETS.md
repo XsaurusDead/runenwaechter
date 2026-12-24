@@ -172,7 +172,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
 | `weitdeckel.mjs` | begrenzt die dritte Stufe von Kleinteilen auf das, was ihre Bildgröße hergibt (nach `weitstufe.mjs`; danach `rueckseiten.mjs`). `mondschloss_mobil` hat seine dritte Stufe nur daraus: Schloss-Möbel stehen auch in den Häusern der Ebene 1 |
 | `horizont.mjs` | rechnet aus Weitstufe und Rückseiten die vierte Stufe „Horizont“ (`<kit>_horizont.bin`, ab 60 m, nur Quest, Ebene 1). Nach jeder Änderung an Kit, `_fern.bin` oder `_rueck.bin` als Letztes neu ausführen |
-| `bildstufen.mjs` | wählt die Fernstufen nach dem Bild: rechnet je Teil viele Fassungen, vergleicht sie aus zwölf Richtungen in der Bildgröße der jeweiligen Entfernung mit dem vollen Modell und nimmt die sparsamste ohne sichtbare Lücken. Die Schloss-Listen stammen daraus; danach `rueckseiten.mjs` |
+| `bildstufen.mjs` | wählt die Fernstufen nach dem Bild: rechnet je Teil viele Fassungen, vergleicht sie aus zwölf Richtungen in der Bildgröße der jeweiligen Entfernung mit dem vollen Modell und nimmt die sparsamste ohne sichtbare Lücken. Die Listen des Schlosses und aller Ebenen-Kits der Quest stammen daraus; `MEHR=a.bin,b.bin` lässt weitere Listen mit antreten (etwa aus `tools/arena/stufen.mjs` mit eigenen `STUFEN`); danach `rueckseiten.mjs` |
 | `figurfern.mjs` | hängt an die GLB-Dateien der Magier und des Händlers kürzere Dreieckslisten für die Ferne (`primitive.extras.fern`), nach jeder Änderung an einer Figur neu ausführen: `node figurfern.mjs .011 …_mobil.glb` (Quest), `node figurfern.mjs .005,.011 ….glb` (PC) |
 | `pflanzenstufen.mjs` | schreibt die Fernlisten nur für die genannten Pflanzen eines Kits neu und lässt alle übrigen stehen: `node pflanzenstufen.mjs <kit>_fern.bin <kit>.glb .35 <Namen>` (PC), `.08` statt `.35` für die Quest; danach `rueckseiten.mjs` |
 | `einzelstufen.mjs` | schreibt die Fernlisten nur für die genannten Bausteine eines Kits neu, mit fester Zielzahl an Dreiecken: `node einzelstufen.mjs <kit>_fern.bin <kit>.glb Name=Stufe1 …` (mit eigener `_fern`-Fassung) oder `Name=Stufe1,Stufe2,Weit`; danach `rueckseiten.mjs` |
@@ -223,7 +223,13 @@ vom Projektinhaber bereitgestellt.
 Eigene Modelle für das Magierschloss, mit Blender-Skripten in `tools/schloss/` erzeugt (`stoffe.py` Stoffe, `bau.py` Räume, `halle.py` Bibliothek,
 `moebel.py` Einrichtung, `sammlung.py` Museum und Schlafzimmer, `packe.sh` packt und legt sie ab): `hb` (Halle), `sb` (Räume und Türen),
 `sm` (Möbel), `sd` (Drachenskelett, Fundstücke, Rundbank, Lampen, Mobiles, Stofftiere, Ritterrüstung, Besen, Staubwedel, Kassenbuch, Strickzeug), je als PC- und `_mobil`-Fassung mit
-Fernstufen (`_fern.bin`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen. Möbel und Tiere
+Fernstufen (`_fern.bin`; auch die Türflügel nutzen sie, siehe `mitStufen` in `schlosstueren.js`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen.
+
+`tp` sind die Teppiche: elf gewebte Muster mit Kordel, Fransen und Quasten, je Raum ein eigenes Wappen. Gezeichnet in `tools/schloss/teppich/muster.js`
+(`zeichne.cjs` legt die Bilder ab), gewebt und zu Netzen gemacht von `weben.py`, gepackt mit `tools/assets/glb_pack.mjs`. PC und Quest haben verschiedene Netze,
+deshalb zwei Fernlisten (`tp_fern.bin`, `tp_mobil_fern.bin`, beide aus `bildstufen.mjs`). `TP_Teppich_Zimmer_T` ist das Feld, das die Farbe des Zimmers annimmt.
+
+Möbel und Tiere
 aus „Mondschloss“ und „Lebenswelt“ (vom Projektinhaber bereitgestellt) stehen weiter in den Räumen, die Zauberbilder hängen in anderer Verteilung.
 
 ## Mondschloss

@@ -4,7 +4,7 @@
 //   MESHOPT=… (0.22, zum Lesen) MESHNEU=… (ab 1.0) node stufen.mjs a1.glb a1_fern.bin
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { lies, netzteil } from '../assets/glb_lesen.mjs';
 const { MeshoptSimplifier: M } = await import(pathToFileURL(path.resolve(process.env.MESHNEU || 'node_modules/meshoptimizer', 'meshopt_simplifier.js')).href); await M.ready;
-const STUFEN = [[0.42, 0.018, 0.55], [0.14, 0.06, 0.2], [0.05, 0.14, 0.08]];   // Anteil, erlaubter Fehler in Metern, Anteil der Blätter
+const STUFEN = process.env.STUFEN ? JSON.parse(process.env.STUFEN) : [[0.42, 0.018, 0.55], [0.14, 0.06, 0.2], [0.05, 0.14, 0.08]];   // Anteil, erlaubter Fehler in Metern, Anteil der Blätter
 const TREU = /Regal/;   // Bücherregale: die losen Bücher bleiben alle stehen, aus der Ferne nur ihre Rücken (vorn = +z)
 const [kit, ziel] = process.argv.slice(2), G = lies(kit), { J } = G, kopf = [], daten = [], S = [0, 0, 0, 0]; let ab = 0;
 // zusammenhängende Stücke; Ecken an derselben Stelle gelten als eine (Kanten und Bildnähte trennen sonst jede Fase ab)
