@@ -1253,7 +1253,8 @@ Sterbebewegung nur auf Schwanz, Zunge oder Schere auflägen; `look.sinkt` lässt
 **Karte** (`holomap.js`, `karteninhalt.js`): zeigt die gespielte Ebene als lebende Miniatur. Während des Aufbaus einer Welt merkt sich
 `GESETZT` in `assets.js` jedes gesetzte Bauteil, `karteninhalt(L)` baut daraus einmal je Karte das kleine Land. `ladeKarte(id, leicht)`
 hält immer nur die Miniaturen einer Ebene. `beginLevel` baut die Karte hinter der Schwarzblende (`holoMap.bereite(L)`), damit ihre
-Shader mit vorgewärmt werden. Im Ring laufen Himmelsrichtungen und Nebeluhr, das Schild nennt Zeit und Entfernung zum Ziel oder den Ort,
+Shader mit vorgewärmt werden. Die Kampfarenen der Ebenen 1, 2, 3 und 5 hängt `mitArena` an das Netz der Ebene (`assets/arena/a<N>_karte.bin`, gebaut von
+`tools/arena/karte.mjs`: Bausteine und gemalter Boden mit Farben und Glut in den Ecken); die Halle der Ebene 4 liegt in der Pyramide. Im Ring laufen Himmelsrichtungen und Nebeluhr, das Schild nennt Zeit und Entfernung zum Ziel oder den Ort,
 auf den der Zauberstab zeigt.
 
 **Buch** (`kodex.js`, Anbindung in `herzblatt.js`): drei Kapitel, gewählt durch Antippen der Lesezeichen mit der Zauberstabspitze.

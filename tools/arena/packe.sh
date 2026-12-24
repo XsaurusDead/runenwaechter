@@ -1,4 +1,5 @@
 #!/bin/bash
+# Danach: MESHOPT=… node karte.mjs <Nr> (Miniaturen für die Weltenkarte, nicht für Ebene 4) und python3 vorrat.py <Nr>
 # Fertige Arena ins Spiel legen: packe.sh <Nr> (GLB packen, Bodenbilder als WebP). ZIEL = Ordner aus werk.py/boden.py, MESHOPT = Pfad zu meshoptimizer
 set -e; N=$1; ZIEL=${ZIEL:-/tmp/claude-0/s/960853017375/scratchpad/bl/aus}; O=$(cd "$(dirname "$0")/../.." && pwd)/v2/assets/arena; mkdir -p "$O"
 if [ -z "$NURBODEN" ]; then cp "$ZIEL/a$N.glb" "$ZIEL/a${N}_mobil.glb" "$O/"; node "$(dirname "$0")/../assets/glb_pack.mjs" "$O/a$N.glb" "$O/a${N}_mobil.glb"; node "$(dirname "$0")/stufen.mjs" "$O/a${N}_mobil.glb" "$O/a${N}_fern.bin" $STUFEN; fi
