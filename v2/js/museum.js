@@ -94,15 +94,16 @@ export function macheMuseum(b, { leicht = false, siege = () => 0, ton = () => {}
     const dunkel = new THREE.Mesh(deckel(), new THREE.MeshBasicMaterial({ color: 0x0c0a12, side: THREE.DoubleSide })); innen.add(dunkel);
     S0.push({ n, D, g, v, innen, k: 0, ziel: 0, stand: 'leer', figuren: [], bild: null, wechsel: 0, mitte: b.P(...(([x, z]) => [x, 0, z])(im(n, 0, 1.2))) });
   }
-  // Laden: Rundbild, dann eine Figur nach der anderen, damit nichts ruckelt
+  // Laden: Rundbild, dann eine Figur nach der anderen, damit nichts ruckelt. Bricht ab, sobald das Schloss verlassen wird (M.ruht): in den Ebenen darf nichts mehr nachladen
   const lade = async (s) => {
     s.stand = 'lädt'; const t = await new THREE.TextureLoader().loadAsync(`assets/schloss/buehne_${s.n.lvl}${leicht ? '_mobil' : ''}.webp`).catch(e => { console.warn('Rundbild fehlt', s.n.lvl); return null; }); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; s.bild = new THREE.Mesh(kulisse(), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide })); s.innen.add(s.bild); }
-    const eigene = {}; for (const [k, [datei]] of Object.entries(s.D.wesen)) { const key = 'mus_' + k; if (!creatures[key]) await loadCreature(key, pfad(datei)).catch(e => console.warn('Figur fehlt', k, e.message)); if (creatures[key]) eigene[key] = datei.split('/').pop() + (datei.startsWith('creatures/') && leicht ? 'Quest' : ''); await new Promise(r => setTimeout(r, 12)); }
+    const eigene = {}; for (const [k, [datei]] of Object.entries(s.D.wesen)) { if (M.ruht) break; const key = 'mus_' + k; if (!creatures[key]) await loadCreature(key, pfad(datei)).catch(e => console.warn('Figur fehlt', k, e.message)); if (creatures[key]) eigene[key] = datei.split('/').pop() + (datei.startsWith('creatures/') && leicht ? 'Quest' : ''); await new Promise(r => setTimeout(r, 12)); }
+    if (M.ruht) { for (const k in s.D.wesen) delete creatures['mus_' + k]; s.stand = 'da'; frei(s); return; }
     if (leicht || s.D.fern) await figurStufen(`assets/${s.D.fern[0]}${leicht ? '_mobil' : ''}_fern.bin`, eigene, leicht ? s.D.fern[1] : 11).catch(() => {}); if (leicht && s.n.lvl === 5) await figurStufen('assets/creatures/azgoroth_mobil_fern.bin', eigene, 7).catch(() => {});
     for (const [k, [, x, z, ry, H, y, zeigt]] of Object.entries(s.D.wesen)) { if (!creatures['mus_' + k]) continue; const c = spawnCreature('mus_' + k), h = c.box.max.y - c.box.min.y, f = H / h; c.root.scale.setScalar(f); c.root.position.set(x, y, z); c.root.rotation.y = ry; s.innen.add(c.root); const d = ENEMIES[k], w = { k, c, def: d, x, y, z, ry, H, zeigt: zeigt.filter(a => c.actions[a]), cur: null, naechste: 3 + Math.random() * 9, name: d?.name || k, art: ART(d, k), p: V(x, y + H * 0.5, z).applyMatrix4(s.g.matrixWorld), radius: Math.max(0.28, H * 0.42) }; spiele(w, 'Idle'); w.c.mixer.update(Math.random() * 3); s.figuren.push(w); }
     if (s.n.lvl === 5) gestalt(s, 'azgor');
-    const ren = M.renderer; if (ren && M.scene && M.kamera) { const sicht = s.innen.visible; s.innen.visible = true; await ren.compileAsync(s.innen, M.kamera, M.scene).catch(() => {}); s.innen.visible = sicht; s.innen.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'emissiveMap']) if (o.material[k]) s.hoch.push(o.material[k]); }); }
-    s.stand = 'da';
+    const ren = M.renderer; if (!M.ruht && ren && M.scene && M.kamera) { const sicht = s.innen.visible; s.innen.visible = true; await ren.compileAsync(s.innen, M.kamera, M.scene).catch(() => {}); s.innen.visible = sicht; s.innen.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'emissiveMap']) if (o.material[k]) s.hoch.push(o.material[k]); }); }
+    s.stand = 'da'; if (M.ruht) frei(s);
   };
   const frei = (s) => { if (s.stand !== 'da') return; for (const w of s.figuren) { w.c.root.traverse(o => { if (o.isMesh) { for (const k of ['map', 'normalMap', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); o.geometry.dispose(); o.skeleton?.dispose(); } }); w.c.mixer.stopAllAction(); s.innen.remove(w.c.root); delete creatures['mus_' + w.k]; } if (s.bild) { s.bild.material.map.dispose(); s.bild.material.dispose(); s.innen.remove(s.bild); s.bild = null; } s.figuren = []; s.hoch = []; s.stand = 'leer'; s.k = 0; s.innen.visible = false; };
   for (const s of S0) s.hoch = [];
@@ -124,12 +125,13 @@ export function macheMuseum(b, { leicht = false, siege = () => 0, ton = () => {}
     treffer(o, d, weit = 9) { strahl.origin.copy(o); strahl.direction.copy(d); let best = null, bd = weit; for (const s of S0) { if (s.k < 0.6) continue; for (const w of s.figuren) { if (w.weg) continue; kugel.center.copy(w.p); kugel.radius = w.radius; const h = strahl.intersectSphere(kugel, tmp); if (!h) continue; const e = h.distanceTo(o); if (e < bd) { bd = e; best = { w, s, punkt: h.clone(), weit: e }; } } } return best; },
     zeige(t) { if (!t) return; zeigT = 0.35; if (gezeigt !== t.w) { gezeigt = t.w; maleTafel(t.w); } },
     vorfuehren(t) { const { w, s } = t; if (!w.zeigt.length) { ton('click'); return; } if ((w.k === 'azgor' || w.k === 'phoenix') && w.dran >= 1) { gestalt(s, w.k === 'azgor' ? 'phoenix' : 'azgor'); w.dran = 0; M.blitz = s; ton('explode'); return; } w.dran = (w.dran || 0) + 1; const c = w.zeigt[(w.reihe = (w.reihe ?? -1) + 1) % w.zeigt.length]; spiele(w, c, true); ton(w.def?.boss ? 'slamWarn' : w.def?.ai === 'critter' ? 'blatt' : 'ambush'); },
-    raeume() { for (const s of S0) frei(s); },
+    raeume() { M.ruht = true; for (const s of S0) frei(s); },
     update(dt, t, cam, S, fx) {
+      M.ruht = false;
       const hier = S.has('museum'); leer = hier ? 0 : leer + dt; if (!hier) { if (leer > 20) for (const s of S0) frei(s); return; } zeit.value = t; takt++;
       const nah = S0.map(s => [Math.hypot(cam.x - s.mitte.x, cam.z - s.mitte.z), s]).sort((a, q) => a[0] - q[0]);
       nah.forEach(([d, s], i) => {
-        if (s.stand === 'leer' && (d < 9 || i === 0) && i < (leicht ? 3 : 5) && !M.beschaeftigt) { M.beschaeftigt = true; s.stand = 'lädt'; warte = lade(s).catch(e => { console.warn('Bühne', e); s.stand = 'leer'; }).finally(() => { M.beschaeftigt = false; }); }
+        if (s.stand === 'leer' && (d < 9 || i === 0 && d < 17) && i < (leicht ? 3 : 5) && !M.beschaeftigt) { M.beschaeftigt = true; s.stand = 'lädt'; warte = lade(s).catch(e => { console.warn('Bühne', e); s.stand = 'leer'; }).finally(() => { M.beschaeftigt = false; }); }
         if (leicht && s.stand === 'da' && i > 2 && d > 11 && s.k === 0) frei(s);
         if (s.hoch.length && M.renderer) M.renderer.initTexture(s.hoch.pop());   // je Bild ein Farbbild auf die Karte, solange der Vorhang noch zu ist
         const war = s.ziel; s.ziel = s.stand === 'da' && !s.hoch.length && i < 2 && d < (war ? 5.4 : 4.3) || (M.alle && s.stand === 'da') ? 1 : 0; if (war !== s.ziel) ton(s.ziel ? 'vorhangAuf' : 'vorhangZu', s);
