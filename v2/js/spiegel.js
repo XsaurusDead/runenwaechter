@@ -77,8 +77,8 @@ export function macheSpiegel(liste, { group, raeume, quellen = () => [], leicht 
   for (const m of [grund, glas]) { m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.raycast = () => {}; buehne.add(m); } glas.renderOrder = 30;
   const ich = new Ebenbild(group, leicht), GM = new THREE.Matrix4(), O = V(), D = V();
   const feste = (s) => { const L = []; raeume[s.raum].g.traverse(o => { if ((o.isMesh || o.isPoints) && (o.visible || o.userData.zellen) && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isSprite && !/scheiben|Zauberbild/.test(o.name) && !o.userData.ohneSpiegel) L.push(new Zwilling(o, s.R, !!o.userData.zellen || o.matrixWorld.equals(EINS), leicht ? 2 : 1)); }); return L; };
-  const dazu = (s, wurzeln) => {   // bewegliche Zwillinge abgleichen: neue anlegen, verschwundene entfernen
-    const da = new Set(); for (const w of wurzeln) { if (!w) continue; const geh = (o, wurzel) => { if (!wurzel && !o.visible) return; if ((o.isMesh || o.isPoints || o.isSprite) && !o.isInstancedMesh && !o.userData.ohneSpiegel && o.material && (o.material.visible ?? true)) { da.add(o); if (!s.beweglich.has(o)) { const z = new Zwilling(o, s.R, false, 1); s.beweglich.set(o, z); buehne.add(z.o); const vor = z.o.onBeforeRender; z.o.onBeforeRender = (...a) => { z.lege(s.R); vor?.apply?.(z.o, a); }; } } for (const c of o.children) geh(c, false); }; geh(w, true); }
+  const dazu = (s, wurzeln, alle = false) => {   // bewegliche Zwillinge abgleichen: neue anlegen, verschwundene entfernen
+    const da = new Set(); for (const w of wurzeln) { if (!w) continue; const geh = (o, wurzel) => { if (!wurzel && !o.visible && !alle) return; if ((o.isMesh || o.isPoints || o.isSprite) && !o.isInstancedMesh && !o.userData.ohneSpiegel && o.material && (o.material.visible ?? true)) { da.add(o); if (!s.beweglich.has(o)) { const z = new Zwilling(o, s.R, false, 1); s.beweglich.set(o, z); buehne.add(z.o); const vor = z.o.onBeforeRender; z.o.onBeforeRender = (...a) => { z.lege(s.R); vor?.apply?.(z.o, a); }; } } for (const c of o.children) geh(c, false); }; geh(w, true); }
     for (const [o, z] of s.beweglich) if (!da.has(o)) { buehne.remove(z.o); s.beweglich.delete(o); }
   };
   const schalte = (s) => { if (aktiv === s) return; if (aktiv) { for (const z of aktiv.feste) buehne.remove(z.o); for (const z of aktiv.beweglich.values()) buehne.remove(z.o); aktiv.beweglich.clear(); } aktiv = s; buehne.visible = !!s; pruef = 0; if (!s) { ich.yaw = null; return; }
@@ -86,7 +86,7 @@ export function macheSpiegel(liste, { group, raeume, quellen = () => [], leicht 
   return {
     liste: S, ich, buehne, get aktiv() { return aktiv; }, haltung: null, look: null,
     // im Voraus für alle Räume bauen (Vorwärmen der Shader), danach wieder abbauen
-    async probe(fn, mehr = []) { for (let i = 0; i < 240 && !ich.fig.model; i++) await new Promise(r => setTimeout(r, 25)); const s = S[0]; this.probt = true; schalte(s); buehne.visible = true; dazu(s, [ich.fig.root, ich.stab.g, ...quellen(s.raum), ...mehr]); try { return await fn(buehne); } finally { this.probt = false; schalte(null); } },
+    async probe(fn, mehr = []) { for (let i = 0; i < 240 && !ich.fig.model; i++) await new Promise(r => setTimeout(r, 25)); const s = S[0]; this.probt = true; schalte(s); buehne.visible = true; dazu(s, [ich.fig.root, ich.stab.g, ich.stab.bahn, ...quellen(s.raum), ...mehr], true); try { return await fn(buehne); } finally { this.probt = false; schalte(null); } },
     update(dt, t, cam, sicht, fx, raum, blick) {
       if (this.probt) return;
       let s = null; for (const q of S) if (q.raum === raum) { O.copy(cam).applyMatrix4(q.inv); D.subVectors(q.mitte, cam); const d = D.length(); if (O.z > 0.02 && d < 7 && (d < 1.6 || D.dot(blick) / d > 0.15)) s = q; } schalte(s); if (!s) return; glas.material.uniforms.t.value = t;
