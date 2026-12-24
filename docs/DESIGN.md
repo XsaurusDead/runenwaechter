@@ -869,8 +869,8 @@ etwas neben ihnen, spielen sie ihren Besiegt-Clip (Flieger stürzen) und kommen 
 
 **Reihenfolge:** 1 Offenes Grasland → 2 Das Frostschloss → 3 Die verlassene Kohlemine → 4 Die versunkene Wüste →
 5 Der Höllenschlund (Endboss). Die Ebenen hängen als Reise zusammen: Hinter dem Portaltor des Graslands wirbelt ein
-Eisportal (im Frostschloss steht man vor dem Raureif-Portal), am Fuß des Schlossbergs liegt ein alter, mit Brettern und Eis
-verschlossener Mineneingang – er bricht auf, wenn Hrimgar fällt, und führt in die Mine. Nach dem Grubenwächter lodert in der
+Eisportal (im Frostschloss steht man vor dem Raureif-Portal), in der aufgebrochenen Wand des Schlosshofs, also mitten in der
+Kampfarena, steckt ein alter, mit Brettern und Eis verschlossener Mineneingang – er bricht auf, wenn Hrimgar fällt, und führt in die Mine. Nach dem Grubenwächter lodert in der
 Wächterhalle ein rot-orange glühender Durchgang auf (in der Wüste kommt man durch denselben roten Bogen an). In der großen
 Pyramide bricht nach dem Boss der Boden ein: Wer hineinspringt, fällt durch das rote Portal in den Höllenschlund.
 Freischaltung: Ebene 2 nach dem Grasland, 3 nach dem Frostschloss, 4 nach der Mine, 5 nach der Wüste. Neuer Erfolg
@@ -916,7 +916,7 @@ Ebenen ein Sockel mit Banner in der Farbe der Region.
 **Frostschloss mit „Nordlicht“.** Kit, Figuren und Effekte der Ebene 2 kommen aus dem Paket „Nordlicht“ (gleiche Namen wie
 Raureif, auf der Quest die leichtere Mobil-Fassung des Kits). Seine Zusatzmodelle prägen die Karte: Eishöhle und Wachtruine
 gibt es jetzt in jeder Karte (Tunnel und Mauern aus Nordlicht), der See, die Gletscherspalte und der Schlosshof sind
-Nordlicht-Modelle, die Eissperre im Torbau zieht beim Öffnen ihre Eisspieße ein, das Minentor am Schlossberg zerbricht nach dem
+Nordlicht-Modelle, die Eissperre im Torbau zieht beim Öffnen ihre Eisspieße ein, das Minentor in der Hofwand zerbricht nach dem
 Sieg über Hrimgar, Grubenlampen schwingen am Stollen und Gipfel krönen die Bergkette. Das Polarlicht der Polarnacht ist ein
 eigener Shader: fünf lange Vorhänge hoch über den Bergen mit scharfem grünem Saum, darüber violett verglühend, senkrechten
 Lichtstrahlen, die flackern und driften, Faltenwurf, der am Band entlangwandert, und Helligkeitswellen; additiv mit Bloom.

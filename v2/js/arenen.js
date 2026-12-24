@@ -44,7 +44,7 @@ const GLUTLICHT = `
 // Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle), schwelle: ab wann · korn: Stärke der Feinzeichnung · satt: Glut dunkler unterlegt und kräftiger gefärbt · facette: leuchtende Flächen je nach Neigung und Blickwinkel heller oder dunkler, damit Kristalle Kanten zeigen
 const DATEN = {
   1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], schwelle: '0.14, 0.5', glut: 1.0, korn: 0.30, horizont: true },
-  2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20, figuren: true },
+  2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20, figuren: true, extra: ['mine'] },
   3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 1.2, 0.3], schwelle: '0.2, 0.6', glut: 1.6, korn: 0.26, satt: 0.55, facette: 1, figuren: true },
   4: { r0: 4.75, R: 27.2, n: 16, kampf: [0.78, 0.085, 0.012], wahl: [-1.8, 0.8, 0.9], glut: 1.15, korn: 0.22, licht: TEMPELLICHT },
   5: { r0: 6.5, R: 30.3, n: 16, kampf: [1.0, 0.15, 0.03], wahl: [0.6, 0.0, 0.0], glut: 0.95, korn: 0.24, satt: 0.75, licht: GLUTLICHT, figuren: true },
@@ -87,10 +87,12 @@ function runenstoff(m, d, boden) {
 export async function ladeArena(nr, loadKit, leicht) {
   if (AR[nr]) return true; const u = `assets/arena/a${nr}${leicht ? '_mobil' : ''}`, d = DATEN[nr];
   try { await loadKit(u + '.glb'); } catch (e) { console.warn('Arena-Kit fehlt:', u, e); return false; }
+  for (const k of d.extra || []) await loadKit(u.replace(/a\d/, '$&_' + k) + '.glb').catch(e => console.warn('Zusatzstück der Arena fehlt:', nr, k, e));   // einzelne Bausteine mit eigenem Bild
   if (d.figuren) await loadKit(u.replace(/a\d/, '$&_figuren') + '.glb').catch(e => console.warn('Statuen der Arena fehlen:', nr, e));   // tools/arena/figuren<N>.py: eigenes Bild; „<Baustein>Figur“ steht am Platz des Bausteins
   const [f, r, g] = await Promise.all(['farbe', 'relief', 'glut'].map(k => bild(`assets/arena/boden${nr}_${k}${leicht && k !== 'farbe' ? '_mobil' : ''}.webp`))); for (const t of [f, g]) if (t) t.colorSpace = THREE.SRGBColorSpace; for (const t of [f, r, g]) if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = leicht ? 4 : 8; }
   const stoffe = new Set(), P = `AR${nr}_`; for (const [n, e] of Object.entries(lib)) if (n.startsWith(P)) for (const p of e.parts) stoffe.add(p.mat); for (const m of stoffe) runenstoff(m, d, false);
   await fernstufen(`assets/arena/a${nr}_fern.bin`).catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
+  for (const k of d.extra || []) await fernstufen(`assets/arena/a${nr}_${k}_fern.bin`).catch(e => console.warn('Fernstufen des Zusatzstücks fehlen:', nr, k, e));
   if (d.figuren) await fernstufen(u.replace(/a\d/, '$&_figuren') + '_fern.bin').catch(e => console.warn('Fernstufen der Statuen fehlen:', nr, e));
   await rueckseiten(`assets/arena/a${nr}_rueck.bin`).catch(e => console.warn('Rückseiten der Arena fehlen:', nr, e));
   if (leicht && d.horizont) await horizont(`assets/arena/a${nr}_horizont.bin`).catch(e => console.warn('Horizontstufe der Arena fehlt:', nr, e));   // offenes Gelände: die Arena steht oft weit hinten im Bild

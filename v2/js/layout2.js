@@ -231,9 +231,11 @@ export function makeLayout2(seed = 4711) {
   const yawOut = (a) => Math.atan2(Math.cos(a), Math.sin(a));   // Vorderseite (+Z) zeigt nach außen
   const Y = (dy) => ({ y: C.h + dy });                             // Höhe auf dem Plateau
   C.N = N; C.towers = [];
+  // Der alte Mineneingang steckt in der Hofmauer, je nach Karte links (Westen, Stück 4) oder rechts (Osten, Stück 13); er bricht auf, wenn Hrimgar fällt
+  const mineSeite = L.mineSeite = r() < 0.5 ? -1 : 1, mineStueck = mineSeite < 0 ? 4 : 13;
   for (let i = 0; i < N; i++) {
     const [x0, z0] = P(i), [x1, z1] = P(i + 1), am = (ang(i) + ang(i + 1)) / 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, chord = Math.hypot(x1 - x0, z1 - z0), ox = Math.cos(am), oz = Math.sin(am);
-    if (i === 0 || i === N - 1 || i === N / 2 - 1 || i === N / 2) continue;   // am Tor und am Bergfried keine Mauerstücke
+    if (i === 0 || i === N - 1 || i === N / 2 - 1 || i === N / 2 || i === mineStueck) continue;   // am Tor, am Bergfried und am Minentor keine Mauerstücke
     S('RF_Mauer', mx, mz, yawOut(am), 1, 0, 0, 'ding', { ...Y(0), sx: chord / 7.75 });
     col.addSeg(x0, z0, x1, z1, 0.8, 'wall');
   }
@@ -243,7 +245,7 @@ export function makeLayout2(seed = 4711) {
   S('RF_Tor', cx, C.gate.z, 0, 1, 0, 0, 'ding', Y(0));
   const gx = C.gate.w / 2 + 0.4;
   for (const sd of [-1, 1]) { col.addSeg(cx + sd * gx, C.gate.z + 0.25, cx + sd * 6.1, C.gate.z + 0.25, 1.45, 'wall'); const [px, pz] = P(sd < 0 ? 1 : N - 1); col.addSeg(cx + sd * 6.3, C.gate.z - 0.4, px, pz, 0.8, 'wall'); }
-  L.gateCol = col.addSeg(cx - C.gate.w / 2 - 0.3, C.gate.z, cx + C.gate.w / 2 + 0.3, C.gate.z, 0.45, 'frosttor');
+  L.gateCol = col.addSeg(cx - C.gate.w / 2 - 0.3, C.gate.z, cx + C.gate.w / 2 + 0.3, C.gate.z, 0.45, 'frosttor'); L.gateCol.genau = true;
   S('RF_Rosette', cx, C.gate.z - 1.0, Math.PI, 0.8, 0, 0, 'ding', Y(4.95)); light(cx, C.h + 6.1, C.gate.z - 1.6, 'rune', 0.9, { abs: 1 });
   for (const sd of [-1, 1]) S('RF_Banner', cx + sd * 3.5, C.gate.z - 1.06, Math.PI, 1, 0, 0, 'ding', Y(3.4));
   S('RF_Kronleuchter', cx, C.gate.z + 0.2, 0, 0.8, 0, 0, 'ding', { ...Y(4.85), hang: 1 }); light(cx, C.h + 3.0, C.gate.z + 0.2, 'rune', 0.8, { abs: 1 });
@@ -254,26 +256,24 @@ export function makeLayout2(seed = 4711) {
   // Der Hof selbst: Fassade, Säulen (Deckung), Feuerbecken, Thron, Truhe des Bosses
   winterhof(L, light, makeRng((seed ^ 0xa2e2) >>> 0));
   L.heartCol = col.addCircle(C.heart.x, C.heart.z, 1.6, 'herz'); light(C.heart.x, C.h + 2.6, C.heart.z, 'heart', 1.6, { abs: 1, heart: 1 });
-  S('RF_Zauberbuch', cx - 18.4, cz + 1.5, Math.PI / 2, 1, 0, 0.5, 'ding', Y(0)); S('RF_Trank', cx - 18.0, cz + 2.4, 0, 1.3, 0, 0, 'ding', Y(0)); S('RF_Trank', cx - 18.6, cz + 2.6, 0, 1.1, 0, 0, 'ding', Y(0));
-  S('RF_Eisspiegel', cx + 18.6, cz + 1.2, -Math.PI / 2, 1, 0, 0.6, 'ding', Y(0));
+  { const b = mineSeite < 0 ? 10.6 : 1.5, e = mineSeite > 0 ? 10.6 : 1.2, q = (z) => (z > 5 ? 17.0 : 18.4), rb = Math.atan2(q(b), -b), re = Math.atan2(-q(e), -e);   // auf der Seite des Minentors rücken Lesepult oder Spiegel weiter nach Süden
+    S('RF_Zauberbuch', cx - q(b), cz + b, b > 5 ? rb : Math.PI / 2, 1, 0, 0.5, 'ding', Y(0)); S('RF_Trank', cx - q(b) + 0.4, cz + b + 0.9, 0, 1.3, 0, 0, 'ding', Y(0)); S('RF_Trank', cx - q(b) - 0.2, cz + b + 1.1, 0, 1.1, 0, 0, 'ding', Y(0));
+    S('RF_Eisspiegel', cx + q(e) + 0.2, cz + e, e > 5 ? re : -Math.PI / 2, 1, 0, 0.6, 'ding', Y(0)); }
   // Plateau vor dem Tor: Brunnen links und rechts, Statuen am oberen Ende der Treppe
   for (const sd of [-1, 1]) { const a = Math.PI / 2 + sd * 0.87, x = cx + Math.cos(a) * (C.P - 4.2), z = cz + Math.sin(a) * (C.P - 4.2); S('RF_Brunnen', x, z, r() * 6, 1, 0, 2.0, 'wall', Y(0)); light(x, C.h + 3.2, z, 'rune', 0.6, { abs: 1 }); }
   for (const sd of [-1, 1]) S('RF_Statue', cx + sd * (C.stairs.w / 2 + 2.4), C.stairs.z0 - 2.2, Math.PI, 1, 0, 0.8, 'wall', Y(0));
-  // Kleiner Mineneingang am Fuß des Schlossbergs (seitlich der Treppe): mit Brettern und Eis verschlossen, bis Hrimgar fällt –
-  // dann geht es dort hinab in die Kohlemine (Ebene 3). Vorderseite (+Z) zeigt vom Schlossberg weg.
-  { const side = r() < 0.5 ? -1 : 1, a = Math.PI / 2 + side * 0.82, Rm = C.P + 8.4, x = cx + Math.cos(a) * Rm, z = cz + Math.sin(a) * Rm;
-    const M = L.mine = frame({ x, z, rot: Math.atan2(Math.cos(a), Math.sin(a)) }); sites.push({ x, z, r: 8 });
-    const W = (lx, lz) => M.toW(lx, lz);
-    for (const sd of [-1, 1]) { col.addCircle(...W(sd * 2.55, 0), 0.45, 'wall'); }
-    const schutt = [-1, 1].map(sd => col.addCircle(...W(sd * 4.5, -0.9), 1.7, 'wall'));
-    col.addSeg(...W(-2.6, -1.5), ...W(2.6, -1.5), 0.4, 'wall');   // dahinter der Berg
-    L.mineCol = col.addSeg(...W(-2.1, 0.15), ...W(2.1, 0.15), 0.3, 'mine');
-    // Frost-Minenteile aus „Nordlicht“ (die Grubenlampen schwingen, das Minentor davor setzt die Welt)
-    S('NZ_Portalbogen', x, z, M.rot, 0.92, -0.05);
-    for (const lz of [1.3, 3.7, 6.1]) S('NZ_Gleis', ...W(0, lz), M.rot, 1, -0.02);
-    M.lamps = []; for (const sd of [-1, 1]) { const [lx, lz] = W(sd * 2.25, 0.95); M.lamps.push({ x: lx, z: lz }); light(lx, 3.0, lz, 'lamp', 0.8); }
-    S('NZ_Lore', ...W(3.3, 2.8), M.rot + 0.35, 1, -0.02, 0.6); S('NZ_Holzstapel', ...W(-3.7, 2.3), M.rot + 0.2, 1, -0.02, 0.8);
-    for (const sd of [-1, 1]) schutt[(sd + 1) / 2].of = S('NZ_Geroell', ...W(sd * 4.6, -1.0), M.rot + sd * 0.4, 0.8, -0.1);
+  // Alter Mineneingang in der aufgebrochenen Hofmauer (Wandstück AR2_Mine): mit Brettern und Eis verschlossen, bis Hrimgar fällt – dann geht es dort
+  // hinab in die Kohlemine (Ebene 3). Vorderseite (+Z) zeigt zur Hofmitte. Außen lehnt ein Eisfels an der Mauer, in ihm steckt der Stollen.
+  { const x = cx + mineSeite * 22.2, z = cz, M = L.mine = frame({ x, z, rot: Math.atan2(-mineSeite, 0) }), W = (lx, lz) => M.toW(lx, lz);
+    for (const sd of [-1, 1]) { col.addSeg(...W(sd * 2.75, 0.5), ...W(sd * 4.4, 0.3), 0.62, 'wall'); col.addSeg(...W(sd * 2.62, 0.1), ...W(sd * 2.62, -1.5), 0.42, 'wall'); }
+    col.addSeg(...W(-2.6, -1.5), ...W(2.6, -1.5), 0.4, 'wall');   // hinten im Stollen
+    L.mineCol = col.addSeg(...W(-2.1, 0.15), ...W(2.1, 0.15), 0.3, 'mine'); L.mineCol.genau = true;   // genau: bleibt, obwohl der Portalbogen am selben Fleck steht (umriss.js ersetzt sonst die Sperre durch dessen Pfosten)
+    S('NZ_Portalbogen', x, z, M.rot, 0.9, 0, 0, 'ding', Y(-0.05));
+    for (const lz of [-1.05, 1.35, 3.75, 6.15]) S('NZ_Gleis', ...W(0, lz), M.rot, 1, 0, 0, 'ding', Y(0.045));
+    M.lamps = []; for (const sd of [-1, 1]) { const [lx, lz] = W(sd * 2.2, 0.95); M.lamps.push({ x: lx, z: lz }); light(lx, C.h + 3.0, lz, 'lamp', 0.8, { abs: 1 }); }
+    S('NZ_Lore', ...W(3.5, 2.5), M.rot + 0.35, 1, 0, 0.75, 'wall', Y(0.04)); S('NZ_Holzstapel', ...W(-3.6, 2.4), M.rot + 0.2, 0.9, 0, 0.75, 'wall', Y(0.04));
+    { const [ex, ez] = W(0, -5.75); S('RF_Eisklippe', ex, ez, M.rot + Math.PI, 0.92, 0, 0, 'ding', { ...Y(-0.15), sx: 0.86, sy: 1.16, sz: 1.25 }); col.addSeg(...W(-3.4, -5.4), ...W(3.4, -5.4), 2.0, 'wall'); }
+    for (const [lx, lz, s, q] of [[-3.5, -6.6, 1.25, 0.6], [3.4, -6.7, 1.4, 2.2], [0.3, -7.5, 1.0, 4.0]]) { const [ex, ez] = W(lx, lz); S('RK_FelsGross', ex, ez, M.rot + q, s, 0, 1.5 * s, 'rock', Y(-0.1)); }
   }
   // Brüstung am Plateaurand und Klippenfuß: ganz herum, nur an der Treppe offen
   const ring = (rad, rr, gapHalf, r2 = 0) => { const M = 40; for (let i = 0; i < M; i++) { const a0 = i / M * 6.283, a1 = (i + 1) / M * 6.283, m = (a0 + a1) / 2, gx3 = Math.abs(Math.cos(m) * rad); if (Math.sin(m) > 0 && gx3 < gapHalf) continue; const k = col.addSeg(cx + Math.cos(a0) * rad, cz + Math.sin(a0) * rad, cx + Math.cos(a1) * rad, cz + Math.sin(a1) * rad, rr, 'wall'); if (r2) k.statt = [cx + Math.cos(a0) * r2, cz + Math.sin(a0) * r2, cx + Math.cos(a1) * r2, cz + Math.sin(a1) * r2, 0.4]; } };   // r2: wo die Klippe wirklich kniehoch ansteigt

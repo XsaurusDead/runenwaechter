@@ -300,10 +300,13 @@ export function buildWorld2(L, scene, Q = 1) {
   const heart = instantiate('RF_Herzkristall'); heart.position.set(C.heart.x, C.h, C.heart.z); group.add(heart);
   // Ankunft: das Raureif-Portal hinter dem Startpunkt (aus dem Grasland kommt man hier heraus)
   const portal = instantiate('RF_Portal'); { const sy = L.start.yaw, px = L.start.x + Math.sin(sy) * 3.2, pz = L.start.z + Math.cos(sy) * 3.2; portal.position.set(px, H(px, pz) - 0.1, pz); portal.rotation.y = sy; } group.add(portal);
-  // Mineneingang am Fuß des Schlossbergs: dunkler Stollen, Bretter und Eiskruste davor; nach dem Sieg über Hrimgar bricht er auf
+  // Mineneingang in der aufgebrochenen Hofmauer: dunkler Stollen, Bretter und Eiskruste davor; nach dem Sieg über Hrimgar bricht er auf
   const mine = (() => { const M = L.mine; if (!M) return null; const g = new THREE.Group(), y = H(M.x, M.z); g.position.set(M.x, y, M.z); g.rotation.y = M.rot; group.add(g);
     const stollen = hatRK('Stollen') ? instantiate('RK_Stollen') : null; if (stollen) g.add(stollen);
-    const dark = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 3.2).translate(0, 1.7, -1.75), new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.BackSide })); g.add(dark);
+    const eis = []; stollen?.traverse(o => { if (o.isMesh && /RK_Eis/.test(o.material.name)) eis.push(o); });   // der Eisvorhang im Stollen zerspringt mit dem Tor
+    const dark = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 3.2).translate(0, 1.66, -1.75), new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.BackSide })); g.add(dark);
+    { const s = new THREE.Shape([[-3.3, 0], [3.3, 0], [3.3, 5.7], [-3.3, 5.7]].map(q => new THREE.Vector2(...q))); s.holes.push(new THREE.Path([[-1.98, 0], [-1.98, 3.2], [1.98, 3.2], [1.98, 0]].map(q => new THREE.Vector2(...q))));   // dunkler Fels rund um den Stollen: sonst schiene über dem Tor der Himmel durch
+      const wand = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshLambertMaterial({ color: 0x1c2740, side: THREE.DoubleSide })); wand.position.z = -1.55; g.add(wand); }
     const wood = new THREE.MeshLambertMaterial({ color: 0x6a4a2c }); wood.userData.frost = [0.2, 0.9]; const woodF = frostMaterial(wood);
     const tor = anim('NZ_Minentor'); if (tor) { tor.root.position.z = 0.3; g.add(tor.root); }
     const planks = []; if (!tor) for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.32, 0.08), woodF); b.position.set((Math.random() - 0.5) * 0.2, 0.5 + i * 0.68, 0.32); b.rotation.z = (i % 2 ? 1 : -1) * (0.08 + Math.random() * 0.12); g.add(b); planks.push({ m: b, p0: b.position.clone(), r0: b.rotation.z, v: new THREE.Vector3() }); }
@@ -311,7 +314,7 @@ export function buildWorld2(L, scene, Q = 1) {
     for (const q of M.lamps || []) { const l = anim('NZ_Grubenlampe'); if (!l) break; l.root.position.set(q.x, H(q.x, q.z) + 3.62, q.z); group.add(l.root); l.actions.Idle?.play(); }
     const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff9a40, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 })); glowS.position.set(0, 1.6, -1.2); glowS.scale.setScalar(3.2); g.add(glowS);
     const light = new THREE.PointLight(0xff9a50, 0, 12, 1.4); light.position.set(0, 1.8, -0.6); g.add(light);
-    return { g, planks, crust, glowS, light, tor, open: 0, t: 0 }; })();
+    return { g, planks, crust, glowS, light, tor, eis, open: 0, t: 0 }; })();
   // Hofboden: Nordlicht-Hof (34 m, Schneeflocken-Ring) – ohne ihn helle Platten im Kreis (in der Mitte liegen die Mosaikplatten)
   const arena = baueArena(L, group, { hoehe: () => C.h, verdeckt, grenzen: HD && !RK.leicht ? [22, 48] : [11, 26, 48], hof: MD.glow < 0.9 ? 0.16 : MD.glow < 1.2 ? 0.28 : 0.45 });
   if (arena); else if (lib.NZ_Hof) fixed.add('NZ_Hof', mtx(C.x, C.h + 0.02, C.z, 0, (C.r + 0.2) / 17), 'schloss');
@@ -351,7 +354,7 @@ export function buildWorld2(L, scene, Q = 1) {
     for (const s of seals) { s.st = 0; s.model.visible = true; s.broken.visible = false; s.ringMat.uniforms.p.value = 0; s.ringMat.uniforms.on.value = 0; s.beam.material.opacity = 0; }
     barrierK = 1; openSperre(false); barrier.gate.visible = !sperre; barrier.gate.scale.set(1, 1, 1); barrier.barrierMat.opacity = 0.72; for (const rn of barrier.runes) rn.material.color.set(0x8aa0b8);
     key.visible = true; key.scale.setScalar(1.5); key.position.y = C.h + 1.0; keyGone = 0; heart.visible = true; heart.scale.setScalar(1); heartGone = 0; if (L.heartCol) L.heartCol.off = false;
-    if (mine) { mine.open = 0; mine.t = 0; if (mine.tor) { mine.tor.actions.Break?.stop(); mine.tor.mixer.update(0); } mine.crust.visible = !mine.tor; mine.crust.material.opacity = 0.55; mine.glowS.material.opacity = 0; mine.light.intensity = 0; for (const q of mine.planks) { q.m.visible = true; q.m.position.copy(q.p0); q.m.rotation.set(0, 0, q.r0); q.v.set(0, 0, 0); } }
+    if (mine) { mine.open = 0; mine.t = 0; for (const o of mine.eis) o.visible = true; if (mine.tor) { mine.tor.actions.Break?.stop(); mine.tor.mixer.update(0); } mine.crust.visible = !mine.tor; mine.crust.material.opacity = 0.55; mine.glowS.material.opacity = 0; mine.light.intensity = 0; for (const q of mine.planks) { q.m.visible = true; q.m.position.copy(q.p0); q.m.rotation.set(0, 0, q.r0); q.v.set(0, 0, 0); } }
     for (const d of drops) { d.st = 0; d.v = 0; d.m.position.y = d.y0; d.m.rotation.set(0, 0, 0); d.m.visible = true; }
     for (const u of iceMat.uniforms.thin.value) if (u.w > 0.5) u.w = 0; L.thin.forEach((q, i) => lochAuf(i, false)); eisfisch?.aus(); for (const p of thinPlates) p.visible = true; for (const gy of geysers) { gy.st = 0; gy.t = 0; if (gy.f) gy.f.scale.setScalar(0.02); }
   };
@@ -368,7 +371,7 @@ export function buildWorld2(L, scene, Q = 1) {
       if (ev.k === 'geysir') { const gy = geysers[ev.i]; if (gy) { gy.st = ev.st; gy.t = 0; } return; }
       if (ev.k === 'zapfen') { const d = drops[ev.i]; if (!d) return; if (ev.st === 1 && d.st === 0) d.st = 1; else if (ev.st === 2 && d.st < 2) { d.st = 2; d.v = 0; } return; }
       if (ev.k === 'f3portal') { heartGone = 0.001; if (L.heartCol) L.heartCol.off = true; return; }
-      if (ev.k === 'f3mine' && mine && !mine.open) { mine.open = 1; mine.t = 0; if (mine.tor?.actions.Break) { const a = mine.tor.actions.Break; a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } for (const q of mine.planks) q.v.set((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, 3 + Math.random() * 3); sfx('explode'); return; }
+      if (ev.k === 'f3mine' && mine && !mine.open) { mine.open = 1; mine.t = 0; for (const o of mine.eis) o.visible = false; if (mine.tor?.actions.Break) { const a = mine.tor.actions.Break; a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } for (const q of mine.planks) q.v.set((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, 3 + Math.random() * 3); sfx('explode'); return; }
     },
     update(dt, t, camPos, fx) {
       for (const m of mixers) m.update(dt);
@@ -389,7 +392,7 @@ export function buildWorld2(L, scene, Q = 1) {
       // Mineneingang bricht auf: Bretter fliegen, die Eiskruste zerspringt, drinnen glimmt warmes Licht
       if (mine && mine.open) { mine.t += dt; for (const q of mine.planks) { if (!q.m.visible) continue; q.v.y -= 9.8 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += dt * 4; if (q.m.position.y < -0.5) q.m.visible = false; }
         mine.crust.material.opacity = Math.max(0, 0.55 - mine.t * 1.2); mine.crust.visible = mine.crust.material.opacity > 0; mine.glowS.material.opacity = Math.min(0.85, mine.t * 0.6) * (0.85 + Math.sin(t * 7) * 0.08); mine.light.intensity = Math.min(1, mine.t * 0.6) * (7 + Math.sin(t * 9) * 1.2);
-        if (fx && mine.t < 0.4 && Math.random() < 0.7) fx.emit(tmp.set(L.mine.x, H(L.mine.x, L.mine.z) + 1.5, L.mine.z), 6, 0xd8f4ff, { speed: 4, life: 0.9, gravity: 6 }); }
+        if (fx && mine.t < 0.5 && Math.random() < 0.8) fx.emit(tmp.set(L.mine.x, H(L.mine.x, L.mine.z) + 1 + Math.random() * 1.6, L.mine.z), 9, Math.random() < 0.6 ? 0xd8f4ff : 0x7ad0ff, { speed: 5, life: 1.0, gravity: 6 }); }
       // Geysire: Warnung (Blubbern, Fontäne zuckt), dann Ausbruch
       for (const gy of geysers) { gy.t += dt; if (!gy.f) continue;
         if (gy.st === 1) { gy.f.scale.setScalar(0.08 + 0.05 * Math.abs(Math.sin(gy.t * 14))); if (fx && Math.random() < dt * 22) fx.emit(tmp.set(gy.x + (Math.random() - 0.5) * 0.6, gy.y + 0.4, gy.z + (Math.random() - 0.5) * 0.6), 1, 0xe8f8ff, { speed: 1.5, life: 0.5, gravity: 3 }); }

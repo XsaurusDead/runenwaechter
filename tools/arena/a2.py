@@ -189,8 +189,43 @@ for i in range(7): w = a.r.random() * tau; d = a.r.random() * 0.45; a.rohr([(mat
 # Kristallgruppe am Rand
 a = Bau('AR2_Kristall', 33); kristalle(a, [(0, 0, -0.1, 0.5, 3.6, 0.05, 0.05), (-0.75, -0.1, -0.1, 0.36, 2.5, 0.1, -0.3), (0.7, -0.15, -0.1, 0.34, 2.2, 0.12, 0.34), (0.2, -0.65, -0.1, 0.26, 1.5, 0.45, 0.1), (-0.45, -0.6, -0.1, 0.2, 1.1, 0.5, -0.25), (1.15, -0.4, -0.1, 0.18, 0.9, 0.35, 0.6), (-1.25, -0.3, -0.1, 0.2, 1.1, 0.25, -0.6), (0.3, 0.5, -0.1, 0.32, 2.4, -0.25, 0.15)]); kristalle(a, [(0.45, -0.35, 0, 0.16, 1.9, 0.2, 0.2), (-0.3, -0.35, 0, 0.14, 1.6, 0.25, -0.12)], 'eisglut'); a.haube((3.4, 2.2, 0.4), 'schnee', T(0, -0.1, -0.05))
 
+# Minentor: die Schaufassade ist aufgebrochen, dahinter steckt der alte Stollen (Tor, Bogen und Schienen setzt das Spiel davor). Eigener Baukasten a2_mine.glb: python3 a2.py mine
+if WAS.startswith('mine'):
+    BAUTEN.clear()
+    stoff('holz', [(0, '3a2414'), (0.5, '6e4a2a'), (1, 'a47a4c')], 1.6, stueck=0.18, kante=('d8b888', 0.6), fuge=('140a04', 0.85), relief=0.6, tiefe=0.05, streck=(5, 5, 0.6), belag=('b8cce6', 'ffffff', 0.22, 0.4))
+    stoff('brocken', MAR, 1.1, ader=('7488ac', 0.03, 0.5, 0.9), **{**st, 'stueck': 0.35, 'relief': 0.8, 'tiefe': 0.09})
+    stoff('fels', [(0, '2c3a5a'), (0.4, '4c6288'), (0.75, '7c96bc'), (1, 'b8cce4')], 1.0, **{**st, 'relief': 0.9, 'tiefe': 0.12})
+    a = Bau('AR2_Mine', 47, rueck=0.3, dichte=1.15); R_ = a.r
+    LOCH = [(-2.62, 0.0), (-2.78, 0.7), (-2.60, 1.35), (-2.86, 2.1), (-2.66, 2.9), (-2.44, 3.6), (-1.95, 4.05), (-1.42, 4.62), (-0.75, 4.55), (-0.2, 5.0), (0.45, 4.72), (1.05, 4.86), (1.5, 4.35), (2.12, 4.1), (2.40, 3.45), (2.72, 2.8), (2.58, 2.0), (2.82, 1.3), (2.62, 0.6), (2.66, 0.0)]
+    a.scheibe([(-BREIT / 2, 0.0), *LOCH, (BREIT / 2, 0.0), (BREIT / 2, HOCH + 0.02), (-BREIT / 2, HOCH + 0.02)], -0.42, 'wand')
+    for sx in (-1, 1):   # Sockel nur noch links und rechts
+        a.quader((1.05, 1.12, 0.28), 'marmor', T(sx * 3.32, -0.56, -0.1), fase=0.05, seg=2); a.quader((1.0, 0.86, 0.72), 'fries', T(sx * 3.34, -0.43, 0.16), fase=0.03, grav=dict(b=BREIT, h=0.62, z=0.05)); a.quader((0.92, 0.96, 0.14), 'marmor', T(sx * 3.38, -0.48, 0.88), fase=0.04, seg=2)
+        a.quader((0.46, 0.16, 3.0), 'lapis', T(sx * 3.40, -0.45, 1.5), fase=0.04); a.quader((0.30, 0.1, 2.5), 'rune', T(sx * 3.40, -0.54, 1.7), fase=0.02, grav=dict(b=0.34, h=2.45, z=0.02)); a.quader((0.66, 0.36, 0.2), 'gold', T(sx * 3.40, -0.5, 4.5), fase=0.05)
+    # Bruchkante: verkantete Quader, dahinter der Hals aus Fels bis in den Stollen
+    W = kurve([(x, 0, z) for x, z in LOCH], 3); N_ = len(W)
+    for i in range(0, N_, 2):
+        x, _, z = W[i]; x1, _, z1 = W[min(i + 1, N_ - 1)]; w = math.atan2(z1 - z, x1 - x); nx, nz = -math.sin(w), math.cos(w); d = R_.uniform(0.02, 0.2); g = (R_.uniform(0.42, 0.72), R_.uniform(0.5, 0.8), R_.uniform(0.30, 0.46))
+        a.quader(g, 'brocken', T(x + nx * d, -0.36 + R_.uniform(-0.10, 0.12), max(0.0, z + nz * d - 0.16), R_.uniform(-0.18, 0.18), R_.uniform(-0.14, 0.14), -w + R_.uniform(-0.3, 0.3)), fase=0.05, rau=0.05, teil=1)
+    for y, gr, rr in ((0.05, 0.95, 0.38), (0.75, 1.15, 0.5), (1.5, 1.25, 0.6)):
+        for i in range(1, N_, 3): x, _, z = W[i]; l = math.hypot(x, z - 1.6) or 1; a.fels((gr * R_.uniform(0.85, 1.25), 1.0, gr * R_.uniform(0.8, 1.2)), 'fels', T(x + x / l * rr, y + R_.uniform(-0.12, 0.12), z + (z - 1.6) / l * rr - 0.35, R_.random() * 6), fein=2, rau=0.32, schnitte=6)
+    # Eis bricht aus der Wand: Kristalle links, rechts und über dem Loch, Zapfen am Rand, leuchtende Risse im Stein
+    kristalle(a, [(-3.05, -0.75, 0.0, 0.30, 2.1, 0.22, -0.16), (-2.75, -1.0, 0.0, 0.20, 1.25, 0.42, 0.05), (-3.45, -0.95, 0.0, 0.18, 1.0, 0.35, -0.4), (3.1, -0.8, 0.0, 0.27, 1.7, 0.25, 0.2), (2.8, -1.05, 0.0, 0.17, 0.95, 0.5, -0.05), (3.5, -0.95, 0.0, 0.2, 1.2, 0.3, 0.42)]); kristalle(a, [(-2.95, -1.05, 0.0, 0.13, 0.85, 0.5, -0.25), (3.0, -1.1, 0.0, 0.12, 0.7, 0.5, 0.3)], 'eisglut')
+    kristalle(a, [(-2.05, -0.5, 4.15, 0.17, 0.95, 0.75, -0.75), (-1.35, -0.5, 4.75, 0.21, 1.15, 0.8, -0.35), (-0.45, -0.52, 5.0, 0.15, 0.8, 0.9, -0.1), (0.55, -0.5, 4.95, 0.22, 1.2, 0.75, 0.2), (1.45, -0.5, 4.6, 0.16, 0.9, 0.8, 0.55), (2.25, -0.5, 3.95, 0.18, 1.0, 0.7, 0.85)]); kristalle(a, [(-0.9, -0.52, 4.75, 0.11, 0.7, 0.95, -0.2), (1.05, -0.52, 4.9, 0.12, 0.75, 0.9, 0.35)], 'eisglut')
+    for p, q, n, l in (((-2.3, -0.55, 3.75), (-1.3, -0.6, 4.65), 6, 0.8), ((-1.2, -0.6, 4.62), (0.0, -0.6, 4.85), 7, 1.0), ((0.1, -0.6, 4.85), (1.3, -0.6, 4.72), 7, 0.9), ((1.4, -0.6, 4.45), (2.3, -0.55, 3.7), 6, 0.7)): a.zapfen(p, q, n, 'eis', (0.25, l), 0.065)
+    for P in ([(-2.75, 2.5), (-3.05, 2.9), (-2.95, 3.5), (-3.3, 4.1), (-3.2, 4.9)], [(-1.7, 4.45), (-1.95, 5.0), (-1.7, 5.4), (-2.1, 5.95)], [(0.2, 5.05), (0.05, 5.4), (0.35, 5.7), (0.2, 6.0)], [(1.8, 4.3), (2.2, 4.8), (2.1, 5.3), (2.6, 5.9)], [(2.75, 2.4), (3.1, 2.7), (3.0, 3.3), (3.45, 3.7)], [(-2.95, 3.5), (-2.6, 4.1), (-2.7, 4.6)], [(2.2, 4.8), (2.75, 5.0), (2.95, 5.4)]): Q = kurve([(x, -0.44, z) for x, z in P], 3); a.rohr(Q, lauf([0.055, 0.04, 0.012], len(Q)), 'eisglut', 5, flach=0.6)
+    # Grubenholz: schräge Stützen, Querbalken mit Zapfen und Klammern, darüber die Zunfttafel mit gekreuzten Hacken
+    for sx in (-1, 1): a.quader((0.34, 0.34, 4.9), 'holz', T(sx * 3.12, -0.92, -0.05, 0, 0, -sx * 0.10), fase=0.05, rau=0.02); a.quader((0.46, 0.46, 0.16), 'silber', T(sx * 2.72, -0.92, 4.0, 0, 0, -sx * 0.10), fase=0.04); a.quader((0.24, 0.24, 1.5), 'holz', T(sx * 2.35, -0.96, 3.75, 0, 0, sx * 0.85), fase=0.04)
+    a.quader((6.3, 0.40, 0.42), 'holz', T(0.03, -0.96, 4.72, 0, 0, 0.012), fase=0.06, rau=0.02); [a.quader((0.14, 0.48, 0.52), 'silber', T(x, -0.96, 4.68), fase=0.03) for x in (-2.35, -0.95, 0.95, 2.35)]; kissen(a, 6.0, 0.42, 0.18, T(0, -0.96, 5.12))
+    a.lage = T(0, -1.12, 5.02, 0, -0.10); a.platte([(-0.95, -0.55), (0.95, -0.55), (1.05, 0.25), (0.0, 0.72), (-1.05, 0.25)], 0.0, 0.14, 'holz', T(0, 0.0, 0.62, 0, pi / 2), fase=0.04, unten=True)
+    for sx in (-1, 1): L_ = T(0, -0.21, 0.62, 0, 0, sx * 0.75); a.rohr([(0, 0, -0.80), (0, 0, 0.60)], 0.05, 'holz', 7, L_, spitz=False); a.rohr(kurve([(-0.40, 0, 0.44), (-0.2, 0, 0.53), (0, 0, 0.55), (0.2, 0, 0.53), (0.40, 0, 0.44)], 4), lauf([0.012, 0.055, 0.085, 0.055, 0.012], 17), 'silber', 6, L_)
+    a.kristall(0.10, 0.34, 'eisglut', T(0, -0.30, 0.46, 0, 0), 6, spitze=0.5); a.leiste([(-0.95, 0.07), (0.95, 0.07), (1.05, 0.87), (0.0, 1.34), (-1.05, 0.87)], [(0.0, -0.10), (0.0, -0.20), (0.07, -0.20), (0.07, -0.10)], 'silber', zu_=True); a.lage = M.Identity(4)
+    # Schutt und Schnee am Boden
+    for x, y, g in ((-2.3, -1.25, 0.5), (-3.3, -1.5, 0.62), (2.45, -1.35, 0.55), (3.35, -1.45, 0.45), (-2.75, -1.75, 0.3), (2.9, -1.85, 0.28)): a.quader((g * 1.2, g, g * 0.75), 'brocken', T(x, y, -0.06, R_.random() * 6, R_.uniform(-0.25, 0.25), R_.uniform(-0.2, 0.2)), fase=0.05, rau=0.05, teil=1)
+    kissen(a, 1.6, 1.0, 0.34, T(-3.05, -1.05, -0.02)); kissen(a, 1.5, 0.9, 0.30, T(3.1, -1.05, -0.02)); krone(a, False, 2)
+
 for b in BAUTEN: b.netz()
 zaehle()
-if WAS == 'schau':
+if WAS == 'mine': B_ = backe('AR2M', int(os.environ.get('BILD', '2048')), rand=4); ausgabe('AR2M', B_, 'a2_mine')
+elif WAS.endswith('schau'):
     licht(3.0, ('a8c0e8', 0.9)); NUR = os.environ.get('NUR'); bogenfoto(f'{ZIEL}/a2_schau.jpg', NUR.split(',') if NUR else None, spalten=int(os.environ.get('SP', '3')), b=int(os.environ.get('B', '1500')), h=int(os.environ.get('H', '1000')))
 else: K_ = int(os.environ.get('BILD', '4096')); B_ = backe('AR2', K_, rand=K_ // 512); ausgabe('AR2', B_, 'a2')   # PC 4096, Quest 2048 (ausgabe verkleinert)

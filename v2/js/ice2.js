@@ -45,6 +45,10 @@ export class Merger {
 export function stairParts(C) {
   const S = C.stairs, out = [], n = 3, len = S.z1 - S.z0, L = len / n, rise = C.h - S.y1, h = rise / n, slope = rise / len;
   for (let k = 0; k < n; k++) out.push(['RF_Treppe', mtxS(S.x, S.y1 + k * h, S.z1 - k * L, 0, 1, h / 2.5, L / 5.5)]);
+  // Oben läuft der Treppenbelag flach bis zum Burgtor weiter: Die Schneedecke hängt am Plateaurand etwas durch, ohne ihn stünde die oberste Stufe wie eine Kante vor.
+  // Unten setzt ein flaches Stück den Absatz auf den Weg
+  const weg = S.z0 + 0.25 - C.gate.z - 1.2, m = Math.max(1, Math.round(weg / 4.6));
+  for (let i = 0; i < m; i++) out.push(['RF_Treppe', mtxS(S.x, C.h + 0.04, S.z0 + 0.25 - i * weg / m, 0, 1, 0.012, weg / m / 5.5)]);
   const yAt = (z) => S.y1 + (S.z1 - z) * slope;
   const pieces = Math.ceil(len / 2.4), pl = len / pieces;
   for (const sd of [-1, 1]) for (let i = 0; i < pieces; i++) {

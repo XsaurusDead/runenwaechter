@@ -156,10 +156,10 @@ export const script2 = {
       else if (L.fires.some(f => Math.hypot(p.head.x - f.x, p.head.z - f.z) < f.r)) sim.io.sendTo(p.id, { t: 'heal', a: 3, quiet: 1 });
     }
     // Portal nach Hause
-    // Mineneingang am Fuß des Schlossbergs: verschlossen, bis Hrimgar fällt; dann geht es dort hinab in die Kohlemine
+    // Alter Mineneingang in der Hofmauer: verschlossen, bis Hrimgar fällt; dann geht es dort hinab in die Kohlemine
     if (L.mine) for (const p of players) { const [lx, lz] = L.mine.toL(p.head.x, p.head.z);
       if (sim.bossState === 'dead') { if (Math.abs(lx) < 2.0 && lz < 0.9 && lz > -1.3) sim.finish(true); }
-      else if (Math.hypot(lx, lz) < 5 && (S.hintT['m' + p.id] || 0) < sim.time) { S.hintT['m' + p.id] = sim.time + 9; sim.io.sendTo(p.id, { t: 'hint', m: 'Ein alter Mineneingang, mit Brettern und Eis verschlossen. Erst wenn Hrimgar fällt, bricht das Eis.' }); } }
+      else if (sim.bossState !== 'fight' && Math.hypot(lx, lz) < 5 && (S.hintT['m' + p.id] || 0) < sim.time) { S.hintT['m' + p.id] = sim.time + 9; sim.io.sendTo(p.id, { t: 'hint', m: 'Ein alter Mineneingang, mit Brettern und Eis verschlossen. Erst wenn Hrimgar fällt, bricht das Eis.' }); } }
   },
 
   // Gelegentlich streift ein Rudel heran
@@ -183,7 +183,7 @@ export const script2 = {
     const L = sim.L;
     sim.spawnPickup('trank', e.x, y, e.z, {}); sim.spawnPickup('trank', e.x, y, e.z, {});
     sim.spawnPickup('muenzen', e.x, y, e.z, { v: Math.round(80 * sim.diff.coins) });
-    sim.io.emit({ t: 'ann', l: [`${e.def.name.split(',')[0]} ist besiegt!`, { t: 'Die Truhe am Thron ist entsiegelt. Unten am Schlossberg bricht das Eis vom alten Mineneingang – dort geht es weiter', c: '#bfe8ff' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [`${e.def.name.split(',')[0]} ist besiegt!`, { t: `Die Truhe am Thron ist entsiegelt. In der ${L.mineSeite < 0 ? 'West' : 'Ost'}wand des Hofs bricht das Eis vom alten Mineneingang – dort geht es weiter`, c: '#bfe8ff' }], d: 7 });
     sim.io.emit({ t: 'obj', k: 'unlock', id: L.bossChest.id });
     sim.io.emit({ t: 'obj', k: 'f3portal' }); if (L.heartCol) L.heartCol.off = true;   // das Herz zerspringt
     if (L.mineCol) L.mineCol.off = true; sim.io.emit({ t: 'obj', k: 'f3mine' });   // der Mineneingang bricht auf
@@ -294,7 +294,7 @@ export function build(scene, Q, seed) {
   layout.keyHint = 'Das Schlosstor ist von drei Frostsiegeln versiegelt';
   layout.sealsBroken = 0;
   // Zieltext für die Zauberliste. s = { key, boss }
-  layout.goal = (s) => s.boss === 'dead' ? 'Ziel: Plündere die Truhe am Thron und steig in den Mineneingang am Fuß des Schlossbergs' : s.boss === 'fight' ? 'Ziel: Besiege Hrimgar, den Frostkoloss' : layout.sealsBroken >= layout.seals.length ? 'Ziel: Das Tor ist offen – betritt den Hof des Frostschlosses im Norden' : `Ziel: Brich die Frostsiegel im Tal (${layout.sealsBroken}/${layout.seals.length}) – folge den Lichtkreisen`;
+  layout.goal = (s) => s.boss === 'dead' ? `Ziel: Plündere die Truhe am Thron und geh durch den Mineneingang in der ${layout.mineSeite < 0 ? 'West' : 'Ost'}wand des Hofs` : s.boss === 'fight' ? 'Ziel: Besiege Hrimgar, den Frostkoloss' : layout.sealsBroken >= layout.seals.length ? 'Ziel: Das Tor ist offen – betritt den Hof des Frostschlosses im Norden' : `Ziel: Brich die Frostsiegel im Tal (${layout.sealsBroken}/${layout.seals.length}) – folge den Lichtkreisen`;
   planeWelt(2, layout); const world = buildWorld2(layout, scene, Q);
   const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'siegel') malEreignis(layout.seals, ev); if (ev.k === 'siegel' && ev.st === 2) layout.sealsBroken = Math.max(layout.sealsBroken, ev.n || 0); if (ev.k === 'frosttor') { layout.sealsBroken = layout.seals.length; layout.seals.forEach((q, i) => malEreignis(layout.seals, { i, st: 2 })); layout.gateCol.off = true; } if (ev.k === 'f3mine' && layout.mineCol) layout.mineCol.off = true; if (ev.k === 'f3portal' && layout.heartCol) layout.heartCol.off = true; onObj0(ev); };   // Kollision auch beim Mitspieler freigeben
   const reset0 = world.reset; world.reset = () => { layout.sealsBroken = 0; maleNeu(layout.seals); layout.gateCol.off = false; if (layout.heartCol) layout.heartCol.off = false; if (layout.mineCol) layout.mineCol.off = false; reset0(); };
