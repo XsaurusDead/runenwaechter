@@ -142,5 +142,51 @@ def arena2():
     k = f.r < 2.1; C = np.where(k[..., None], lap, C); H = np.where(k, 0.044, H)
     for rr, br in ((2.1, 0.05), (3.0, 0.05), (5.2, 0.06), (5.97, 0.05)): k = 1 - ss(br * 0.6, br, np.abs(f.r - rr)); H = H * (1 - k) + 0.058 * k; C = mix(C, metall(f, GOLD), k)
     f.H, f.C = H, C; schreibe('boden2', S, fertig(f)); zeig('boden2', R, r0, n)
+# ------------------------------------------------------------------ Arena 3: Halle der Zwergenkönige – verschlungene Sterne aus Basalt und Messing, ringsum eine Gussrinne
+def arena3():
+    R, r0, n = 19.5, 5.6, 16; al = tau / n; GRA = ['39404b', '58626f', '7d8894', 'a2abb2']; BAS = ['12151b', '20252f', '333b48', '4c5665']; GOLD = lin('b9802f'); TUER = lin('3cf0d4')
+    metall = lambda f, c, s=0: c * (0.62 + 0.75 * fbm(f.x * 14, f.y * 14, 4, 5 + s))[..., None]
+    def stein(f, D, N, farben, s, ton=0.6, riss=0.35): return pflaster(f, D, N, farben, s, 0.022, 0.05, 0.045, ton, riss, None, '0c0d10', 'dfe6ea')
+    basalt = lambda f, s=0: mix(lin('151921') * np.ones_like(f.C), lin('3a4350'), ss(0.25, 0.8, fbm(f.x * 2.4, f.y * 2.4, 5, 4 + s) * 0.7 + fbm(f.x * 13, f.y * 13, 3, s) * 0.3))
+    f = Feld('polar', 1024, 2048, R, r0, al); a = f.a / al; x, y = f.r * np.cos(f.a), f.r * np.sin(f.a); a2 = al - f.a; x2, y2 = f.r * np.cos(a2), f.r * np.sin(a2)
+    G = [5.6, 6.9, 8.3, 9.8, 11.4, 13.0, 14.7, 15.8, 16.1, 16.95, 18.3, 19.8]; L = [1.1, 1.3, 1.5, 1.7, 1.9, 2.1, 9.9, 9.9, 9.9, 1.9, 2.0]; D, N = f.ringe(G, L, 7, 0.0); H, C = stein(f, D, N, GRA, 2); st = fbm(f.x * 9, f.y * 9, 4, 9); bas = basalt(f)
+    # Türkisfeld in den Rauten der Sterne
+    ec, es = math.cos(al), math.sin(al); P = lambda r, w: (r * math.cos(w), r * math.sin(w)); patina = mix(lin('0e3a3a') * np.ones_like(C), lin('2a8078'), ss(0.3, 0.75, fbm(f.x * 2.6, f.y * 2.6, 5, 6))) * (0.8 + 0.4 * st)[..., None]
+    for X, Y, r1, l, b in ((x, y, 12.15, 0.95, 0.42), (x2, y2, 12.15, 0.95, 0.42), (x, y, 7.05, 0.62, 0.36), (x2, y2, 7.05, 0.62, 0.36)):
+        d = (np.abs(X - r1) / l + np.abs(Y) / b - 1) * 0.38; H, C = einlage(f, H, C, d, 0, patina, metall(f, GOLD), None, -0.004, 0.03); d = (np.abs(X - r1) / l + np.abs(Y) / b - 0.42) * 0.38; k = 1 - ss(-0.02, 0.02, d); C = mix(C, lin('74f0dc'), k * 0.9); f.G += k[..., None] * TUER * 0.8
+    # zwei verschlungene Achtsterne: Spitzen auf r 14,1, innere Ecken auf r 5,9
+    def band(H, C, d, br, glut):
+        k = 1 - ss(br + 0.10, br + 0.16, d); H = H * (1 - k) + 0.012 * k; C = C * (1 - 0.72 * k)[..., None]   # Schattenfuge, damit das obere Band über dem unteren liegt
+        m = 1 - ss(br - 0.012, br + 0.012, d); H = H * (1 - m) + (0.052 + 0.004 * st) * m; C = mix(C, bas, m); k = 1 - ss(0.022, 0.040, np.abs(d - br + 0.05)); H = H * (1 - k) + 0.062 * k; C = mix(C, metall(f, GOLD), k)
+        k = 1 - ss(0.022, 0.040, d); H -= k * 0.02; C = mix(C, lin('74f0dc') if glut else metall(f, GOLD, 1), k); f.G = f.G * (1 - m)[..., None] + ((k[..., None] * TUER * 0.95) if glut else 0); return H, C
+    (px, py), (qx, qy) = P(14.1, 0), P(6.05, al); d1 = strecke(x, y, px, py, qx, qy)[0]; d2 = strecke(x2, y2, px, py, qx, qy)[0]; kreuz = np.hypot(f.r - 8.75, (a - 0.5) * al * f.r)
+    H, C = band(H, C, d2, 0.27, False); H, C = band(H, C, d1, 0.27, True)
+    # Gussrinne: flüssiges Metall unter einem Messingrost, an den Achsen Brücken aus Basalt
+    m = ss(14.72, 14.76, f.r) * (1 - ss(15.78, 15.82, f.r)); g = fbm(f.x * 1.6, f.y * 1.6, 5, 12); z1, z2, z3 = zellen(f.x * 2.2 + (g - 0.5) * 2, f.y * 2.2, 13); kr = ss(0.05, 0.42, z2 + (g - 0.5) * 0.7); heiss = np.clip(1 - kr * 0.72 + (g - 0.5) * 0.5, 0, 1); C = mix(C, mix(mix(lin('3a1206') * np.ones_like(C), lin('ff6a14'), heiss), lin('ffd070'), ss(0.82, 1.0, heiss) * 0.75), m); H = H * (1 - m) + m * (-0.05 + 0.012 * kr); f.G = f.G * (1 - m)[..., None] + (m * (0.18 + 0.82 * heiss))[..., None] * mix(lin('ff4a08') * np.ones_like(C), lin('ffb840'), heiss) * 1.0
+    nb = 13; q = np.abs(((a * nb) % 1) - 0.5) * al * f.r / nb; rost = np.maximum(1 - ss(0.035, 0.055, q), 1 - ss(0.03, 0.05, np.abs(f.r - 15.27))) * m; H = H * (1 - rost) + 0.05 * rost; C = mix(C, metall(f, lin('9a6424'), 3), rost); f.G *= (1 - rost)[..., None]
+    for X, Y in ((x, y), (x2, y2)): d = np.maximum(np.abs(Y) - 0.62, np.abs(f.r - 15.27) - 0.60); mm = 1 - ss(-0.012, 0.012, d); f.G *= (1 - mm)[..., None]; H, C = einlage(f, H, C, d, 0, bas, metall(f, GOLD, 2), None, 0.006, 0.04)
+    q = Z.Blatt(256); Z.rune(q, 4, 0.5, 0.5, 0.74, 0.085); ru = f.bildlage(q.feld(1), 0.5 + y / 1.1, 0.5 + (f.r - 15.27) / 1.1); q = Z.Blatt(256); Z.rune(q, 8, 0.5, 0.5, 0.74, 0.085); ru = np.maximum(ru, f.bildlage(q.feld(1), 0.5 + y2 / 1.1, 0.5 + (f.r - 15.27) / 1.1)); H -= ru * 0.02; C = mix(C, lin('74f0dc'), ru * 0.9); f.G += ru[..., None] * TUER * 0.9
+    for rr in (14.68, 15.86): k = 1 - ss(0.055, 0.08, np.abs(f.r - rr)); H = H * (1 - k) + 0.060 * k; C = mix(C, metall(f, GOLD, 2), k); f.G *= (1 - k)[..., None]
+    # Mäander aus Messing 16,1–16,95
+    m = ss(16.10, 16.13, f.r) * (1 - ss(16.92, 16.95, f.r)); H = H * (1 - m) + m * (0.044 + 0.004 * st); C = mix(C, bas, m); q = Z.Blatt(1536, 192); w = 6
+    for i in range(w): u = i / w; q.linie([(u, 0.84), (u + 0.045, 0.84), (u + 0.045, 0.18), (u + 0.128, 0.18), (u + 0.128, 0.60), (u + 0.088, 0.60), (u + 0.088, 0.42)], 0.0075); q.linie([(u + 0.045, 0.84), (u + 1 / w, 0.84)], 0.0075)
+    k = f.bildlage(q.feld(1), a, (f.r - 16.12) / 0.82) * m; H += k * 0.012; C = mix(C, metall(f, GOLD, 4), k); k = 1 - ss(0.03, 0.05, np.abs(f.r - 16.97)); H = H * (1 - k) + 0.058 * k; C = mix(C, metall(f, GOLD, 5), k)
+    au = ss(16.98, 17.02, f.r); Hb, Cb = stein(f, D, N, BAS, 6); C = mix(C, Cb, au); staub = ss(0.5, 0.75, fbm(f.x * 0.7, f.y * 0.7, 5, 3) + 0.35 * ss(16.5, 19.2, f.r) - 0.12) * 0.45; C = mix(C, lin('6a5a48') * (0.7 + 0.6 * st)[..., None], staub * (1 - np.clip(f.G.max(-1) * 3, 0, 1)))
+    k = 1 - ss(0.045, 0.065, np.abs(f.r - 5.68)); H = H * (1 - k) + 0.060 * k; C = mix(C, metall(f, GOLD, 6), k); f.G *= (1 - k)[..., None]; f.H, f.C = H, C * (1 - 0.45 * ss(18.0, 19.4, f.r))[..., None]; S = fertig(f)
+    # Mitte: Achteck mit gekreuzten Hämmern und Krone, Runenring
+    f = Feld('flach', 1024, 1024, halb=r0); D, N = f.ringe([0, 3.5, 4.35, 4.42, 5.6], [9, 9, 9, 1.4], 8, 0.0); H, C = stein(f, D, N, GRA, 3); st = fbm(f.x * 9, f.y * 9, 4, 9); bas = basalt(f, 3); patina = mix(lin('0e3a3a') * np.ones_like(C), lin('2a8078'), ss(0.3, 0.75, fbm(f.x * 2.6, f.y * 2.6, 5, 6))) * (0.8 + 0.4 * st)[..., None]
+    w = (f.a % (tau / 16)) - tau / 32; achteck = f.r * np.cos(((f.a + pi / 8) % (pi / 4)) - pi / 8); m = f.r < 4.38; H = np.where(m, 0.046 + 0.004 * st, H); C = np.where(m[..., None], bas, C)
+    q = Z.Blatt(2048, 128); [Z.rune(q, (5 * i + 2) % 12, (i + 0.5) / 24, 0.5, 0.60, 7 / 2048) for i in range(24)]; k = f.bildlage(q.feld(0.9), 1 - ((f.a / tau - 0.25) % 1), (f.r - 3.62) / 0.70); H -= k * 0.02; C = mix(C, lin('74f0dc'), k * 0.9); f.G += k[..., None] * TUER * 0.9
+    H, C = einlage(f, H, C, achteck - 3.36, 0, patina, metall(f, GOLD), None, 0, 0.055); H, C = einlage(f, H, C, achteck - 3.05, 0, bas, metall(f, GOLD, 1), None, 0.004, 0.03)
+    q = Z.Blatt(1024); s2 = 0.5 / r0; hm = lambda g, w_, y0: [(0.5 + s2 * g * (u * math.cos(w_) - v * math.sin(w_)), 0.5 + s2 * (y0 + g * (u * math.sin(w_) + v * math.cos(w_)))) for u, v in HAMMER]
+    HAMMER = [(-0.5, -0.80), (0.5, -0.80), (0.58, -0.66), (0.58, -0.36), (0.5, -0.22), (0.09, -0.22), (0.09, 0.86), (0.16, 0.90), (0.16, 1.02), (-0.16, 1.02), (-0.16, 0.90), (-0.09, 0.86), (-0.09, -0.22), (-0.5, -0.22), (-0.58, -0.36), (-0.58, -0.66)]
+    lagen = []
+    for w_ in (-0.68, 0.68): q = Z.Blatt(1024); q.flaeche(hm(2.0, w_, 0.28)); q2 = Z.Blatt(1024); q2.flaeche(hm(2.0, w_, 0.28)); q2.linie(hm(2.0, w_, 0.28), 0.016, zu=True); lagen.append((q.feld(0.8), q2.feld(1.6)))
+    for g_, rand in lagen: k = np.clip(rand - g_, 0, 1); H = H * (1 - k) + 0.02 * k; C = C * (1 - 0.8 * k)[..., None]; H = H * (1 - g_) + 0.060 * g_; C = mix(C, metall(f, GOLD, 7) * 0.75, g_)
+    q = Z.Blatt(1024); [q.linie([hm(2.0, w_, 0.28)[0] and (0.5 + s2 * 2.0 * (u * math.cos(w_) - v * math.sin(w_)), 0.5 + s2 * (0.28 + 2.0 * (u * math.sin(w_) + v * math.cos(w_)))) for u, v in l], 0.007) for w_ in (-0.68, 0.68) for l in ([(-0.30, -0.70), (-0.30, -0.32)], [(0.30, -0.70), (0.30, -0.32)], [(-0.18, -0.51), (0.18, -0.51)])]; k = q.feld(0.8); H -= k * 0.02; C = mix(C, lin('74f0dc'), k); f.G += k[..., None] * TUER
+    q = Z.Blatt(1024); kr = [(-0.72, -1.55), (-0.72, -2.25), (-0.38, -1.92), (0, -2.55), (0.38, -1.92), (0.72, -2.25), (0.72, -1.55)]; q.flaeche([(0.5 + s2 * u, 0.5 + s2 * v) for u, v in kr]); k = q.feld(0.9); H = H * (1 - k) + 0.058 * k; C = mix(C, metall(f, GOLD, 8) * 0.75, k); [None for _ in ()]
+    q = Z.Blatt(1024); [q.kreis(0.5 + s2 * u, 0.5 + s2 * v, 0.010) for u, v in ((-0.4, -1.72), (0, -1.76), (0.4, -1.72), (0, 2.35), (-1.9, 0.9), (1.9, 0.9))]; k = q.feld(0.8); C = mix(C, lin('74f0dc'), k); f.G += k[..., None] * TUER
+    for rr, br in ((3.52, 0.045), (4.40, 0.06), (5.52, 0.05)): k = 1 - ss(br * 0.6, br, np.abs(f.r - rr)); H = H * (1 - k) + 0.060 * k; C = mix(C, metall(f, GOLD, 9), k)
+    f.H, f.C = H, C; schreibe('boden3', S, fertig(f)); zeig('boden3', R, r0, n)
 if __name__ == '__main__':
     for a in sys.argv[1:]: globals()['arena' + a]()

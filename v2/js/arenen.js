@@ -14,9 +14,11 @@ import { lichthoefe } from './lichthof.js';
 const DATEN = {
   1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], glut: 1.0, korn: 0.30 },
   2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20 },
+  3: { r0: 5.6, R: 19.5, n: 16, kampf: [1.0, 0.07, 0.015], wahl: [-1.8, 0.8, 0.9], glut: 1.6, korn: 0.26 },
 };
 const AR = {}, KAMPF = { value: 0 }, MITTE = { value: new THREE.Vector2() }; let ziel = 0, KORN = null;
 export const arenaDa = (nr) => !!AR[nr];
+export const arenaStoffe = (nr) => AR[nr] ? [AR[nr].boden, ...AR[nr].stoffe] : [];   // für Welten mit eigenem Licht (Mine)
 export const setzeKampf = (an) => { ziel = an ? 1 : 0; };
 
 function kornbild() {   // Feinzeichnung für Stein aus der Nähe: kachelbares Rauschen
@@ -36,7 +38,7 @@ function runenstoff(m, d, boden) {
         { vec3 an = abs(vArN); vec2 ku = ${boden ? 'vArW.xz' : 'an.y > an.x && an.y > an.z ? vArW.xz : an.x > an.z ? vArW.zy : vArW.xy'}; diffuseColor.rgb *= 1.0 + (texture2D(uKorn, ku * 0.71).g - 0.5) * uStark * 2.0 + (texture2D(uKorn, ku * 0.173).g - 0.5) * uStark; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float ab = distance(vArW.xz, uMitte), w = 0.5 + 0.5 * sin(ab * 0.55 - uZeit * mix(1.1, 3.4, uKampf)); w *= w; w *= w; float puls = 0.52 + 0.16 * sin(uZeit * 1.3 + ab * 0.2) + w * mix(0.45, 0.9, uKampf);
-          float an = clamp(dot(totalEmissiveRadiance, uWahl), 0.0, 1.0), hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * uKampf) * mix(1.0, puls, step(0.02, an)); }`);
+          float hell = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), an = smoothstep(0.35, 0.8, dot(totalEmissiveRadiance / max(hell, 1e-4), uWahl)) * smoothstep(0.004, 0.03, hell); diffuseColor.rgb = mix(diffuseColor.rgb, uFarbe * (0.08 + 0.75 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), an * uKampf * 0.9); totalEmissiveRadiance = mix(totalEmissiveRadiance, uFarbe * hell * 1.15, an * uKampf) * mix(1.0, puls, an); }`);
   };
   m.customProgramCacheKey = () => 'arena' + (boden ? 'b' : 't'); m.needsUpdate = true; return m;
 }
@@ -47,7 +49,7 @@ export async function ladeArena(nr, loadKit, leicht) {
   const [f, r, g] = await Promise.all(['farbe', 'relief', 'glut'].map(k => bild(`assets/arena/boden${nr}_${k}${leicht && k !== 'farbe' ? '_mobil' : ''}.webp`))); for (const t of [f, g]) if (t) t.colorSpace = THREE.SRGBColorSpace; for (const t of [f, r, g]) if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = leicht ? 4 : 8; }
   const stoffe = new Set(), P = `AR${nr}_`; for (const [n, e] of Object.entries(lib)) if (n.startsWith(P)) for (const p of e.parts) stoffe.add(p.mat); for (const m of stoffe) runenstoff(m, d, false);
   await fernstufen(`assets/arena/a${nr}_fern.bin`).catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
-  const m = new THREE.MeshLambertMaterial({ map: f, normalMap: r, emissiveMap: g }); m.normalScale.set(1.25, 1.25); m.name = `AR${nr}_Boden`; AR[nr] = { boden: runenstoff(m, d, true), leicht }; return true;
+  const m = new THREE.MeshLambertMaterial({ map: f, normalMap: r, emissiveMap: g }); m.normalScale.set(1.25, 1.25); m.name = `AR${nr}_Boden`; AR[nr] = { boden: runenstoff(m, d, true), stoffe, leicht }; return true;
 }
 
 // Bodennetz: n Sektoren (abwechselnd gespiegelt) aus dem linken Halbbild, die Mitte aus dem Viertel rechts oben

@@ -6,10 +6,11 @@ import { Footprints } from './placing.js';
 import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
 import { pickVariant } from './variant.js';
+import { koenigshalle } from './arenaplan.js';
 
 export const GS = 0.8;                         // Rasterweite (m)
 const SP = 14, NX = 7, NZ = 6;                 // Knotenabstand in Rasterzellen, Zahl der Kreuze
-const HALLE = 19, NEST = 10;                   // Halbmesser der Wächterhalle (m), halbe Breite des Kristallnests (Zellen)
+const HALLE = 19, FELS = 20.7, NEST = 10;                   // Halbmesser der Wächterhalle (m) und des Hohlraums im Fels dahinter, halbe Breite des Kristallnests (Zellen)
 const X0 = -56, Z0 = -80, CW = 140, CH = 170;  // Rasterursprung und -größe
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const PIT_FALL = 6.5;                   // so tief fällt der Spieler in eine Schlucht
@@ -106,7 +107,7 @@ export function makeLayout3(seed = 49) {
   const nodeX = (n) => (n % NX - (NX - 1) / 2) * SP * GS, nodeZ = (n) => (Math.floor(n / NX) - (NZ - 1) / 2) * SP * GS;
   const isOld = (n) => maze.oldEast ? n % NX >= 5 : n % NX <= 1;
   const nodes = []; for (let n = 0; n < N; n++) nodes.push({ id: n, x: nodeX(n), z: nodeZ(n), old: isOld(n), deg: maze.deg(n) });
-  const entry = { id: N, x: nodeX(S), z: nodeZ(S) + SP * GS + 0.4 }, arena = { id: N + 1, x: nodeX(G), z: nodeZ(G) - SP * GS - HALLE + 2.4, r: HALLE };
+  const entry = { id: N, x: nodeX(S), z: nodeZ(S) + SP * GS + 0.4 }, arena = { id: N + 1, x: nodeX(G) + GS / 2, z: nodeZ(G) - SP * GS - HALLE + 2.4, r: HALLE };
   nodes.push(entry, arena);
   const onPath = new Set(path), pathEdge = new Set(); for (let i = 0; i + 1 < path.length; i++) pathEdge.add(ekey(path[i], path[i + 1]));
   const byKey = new Set(bypass.map(([a, b]) => ekey(a, b))), cutKey = cut ? ekey(cut[0], cut[1]) : '';
@@ -147,8 +148,10 @@ export function makeLayout3(seed = 49) {
   const deep = [...dead].filter(n => !special.has(n)).sort((a, b) => depth(b) - depth(a) || a - b).slice(0, 2);
   const chambers = [{ n: station, kind: 'station', h: 5 }, ...(deep[0] != null ? [{ n: deep[0], kind: 'floez', h: 4 }] : []), ...(deep[1] != null ? [{ n: deep[1], kind: 'lager', h: 4 }] : [])].filter(c => !special.has(c.n) || c.kind !== 'station');
   // Nest der Kristallwitwe: große Kammer auf dem richtigen Weg, etwa nach zwei Dritteln (gerade Stelle im Weg: ihr Lager ersetzt die Gruppe dort)
-  let nest = null; for (let o = 0; o < 40 && nest == null; o++) { const k = 2 * Math.round((path.length * 0.68 + (o % 2 ? -2 : 2) * ((o % 20 + 1) >> 1)) / 2), n = path[k]; if (n == null || k < 3 || k > path.length - 3 || special.has(n) || n === station || adj[station].has?.(n) || [...adj[station]].includes(n) || o < 20 && maze.stubs.some(s => s[0] === n) || chambers.some(c => c.n === n || [...adj[n]].includes(c.n))) continue; nest = n; }
+  const neben = (n) => n === G - 1 || n === G + 1;   // läge neben dem Königstor und bräche in die Wächterhalle durch
+  let nest = null; for (let o = 0; o < 40 && nest == null; o++) { const k = 2 * Math.round((path.length * 0.68 + (o % 2 ? -2 : 2) * ((o % 20 + 1) >> 1)) / 2), n = path[k]; if (n == null || neben(n) || k < 3 || k > path.length - 3 || special.has(n) || n === station || adj[station].has?.(n) || [...adj[station]].includes(n) || o < 20 && maze.stubs.some(s => s[0] === n) || chambers.some(c => c.n === n || [...adj[n]].includes(c.n))) continue; nest = n; }
   // Kurzer Weg ohne passende Stelle: dann zwischen zwei Gruppen (ungerade Stelle), damit Veshra auf keiner Karte fehlt; die Gruppen direkt daneben entfallen
+  if (nest == null) for (let k = path.length - 3; k > 2 && nest == null; k--) { const n = path[k]; if (!neben(n) && !special.has(n) && n !== station && ![...adj[station]].includes(n) && !chambers.some(c => c.n === n || [...adj[n]].includes(c.n))) nest = n; }
   if (nest == null) for (let k = path.length - 3; k > 2 && nest == null; k--) { const n = path[k]; if (!special.has(n) && n !== station && ![...adj[station]].includes(n) && !chambers.some(c => c.n === n || [...adj[n]].includes(c.n))) nest = n; }
   const nestK = nest == null ? -9 : path.indexOf(nest);
   if (nest != null) chambers.push({ n: nest, kind: 'nest', h: NEST });
@@ -158,9 +161,10 @@ export function makeLayout3(seed = 49) {
   // Eingangshalle (Süden) und Wächterhalle (Norden)
   drift(nodes[S].x, nodes[S].z, entry.x, entry.z, 5); rect(cx(entry.x) - 5, cz(entry.z) - 3, cx(entry.x) + 5, cz(entry.z) + 5);
   drift(nodes[G].x, nodes[G].z, arena.x, arena.z, 5);
-  for (let j = cz(arena.z - arena.r) - 1; j <= cz(arena.z + arena.r) + 1; j++) for (let i = cx(arena.x - arena.r) - 1; i <= cx(arena.x + arena.r) + 1; i++) { const x = X0 + (i + 0.5) * GS, z = Z0 + (j + 0.5) * GS; if (Math.hypot(x - arena.x, (z - arena.z) * 1.04) < arena.r) set(i, j); }
-  const pillars = [];
-  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, x = arena.x + Math.cos(a) * HALLE * 0.62, z = arena.z + Math.sin(a) * HALLE * 0.62; rect(cx(x) - 1, cz(z) - 1, cx(x) + 1, cz(z) + 1, 0); pillars.push({ x: X0 + cx(x) * GS, z: Z0 + cz(z) * GS }); }
+  for (let j = cz(arena.z - FELS) - 3; j <= cz(arena.z + FELS) + 3; j++) for (let i = cx(arena.x - FELS) - 3; i <= cx(arena.x + FELS) + 3; i++) { const x = X0 + (i + 0.5) * GS, z = Z0 + (j + 0.5) * GS; if (Math.hypot(x - arena.x, z - arena.z) < FELS) set(i, j); else if (Math.hypot(x - arena.x, z - arena.z) < FELS + 1.6 && !(z > arena.z && Math.abs(x - arena.x) < 3.8)) set(i, j, 0); }   // ringsum bleibt Fels stehen
+  for (let j = cz(arena.z + 21); j <= cz(arena.z + 25.2); j++) for (let i = cx(arena.x) - 4; i <= cx(arena.x) + 4; i++) set(i, j);   // Vorhof: hier weitet sich der Stollen vor dem Königstor
+  const pillars = [];   // vier tragende Säulen auf den Schrägen
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, x = arena.x + Math.cos(a) * HALLE * 0.62, z = arena.z + Math.sin(a) * HALLE * 0.62; for (let j = cz(z) - 2; j <= cz(z) + 2; j++) for (let i = cx(x) - 2; i <= cx(x) + 2; i++) if (Math.hypot(X0 + (i + 0.5) * GS - x, Z0 + (j + 0.5) * GS - z) < 0.82) set(i, j, 0); pillars.push({ x, z }); }
   // Nischen: kleine Ausbrüche in den Stößen, damit die Strecken nicht wie mit dem Lineal gezogen wirken
   for (let j = 2; j < CH - 2; j++) for (let i = 2; i < CW - 2; i++) { if (grid[i + j * CW] || r() > 0.06) continue; const nb = walk(i + 1, j) + walk(i - 1, j) + walk(i, j + 1) + walk(i, j - 1); if (nb === 1 && !(walk(i + 1, j + 1) && walk(i - 1, j - 1)) && !(walk(i - 1, j + 1) && walk(i + 1, j - 1))) grid[i + j * CW] = 2; }
   for (let k = 0; k < grid.length; k++) if (grid[k] === 2) grid[k] = 1;
@@ -273,12 +277,13 @@ export function makeLayout3(seed = 49) {
   // Ausgangszustand der Fallen (neuer Run auf derselben Karte)
   const resetHazards = () => { for (const p of pits) setPit(p.id, p.kind !== 'boden'); for (const c of carts) for (const k of c.stop) k.off = true; };
 
-  // ---- Firsthöhe: Strecken 3,2 m, Kammern höher, die Wächterhalle wölbt sich bis 11 m
+  // ---- Firsthöhe: Strecken 3,2 m, Kammern höher, die Kuppel der Wächterhalle steigt bis 12 m
   const ceilAt = (x, z) => {
     let h = 3.15;
     for (const c of chambers) { const nd = nodes[c.n], d = Math.max(Math.abs(x - nd.x), Math.abs(z - nd.z)); if (d < c.h * GS + 0.5) h = Math.max(h, 3.15 + (c.kind === 'nest' ? 3.2 : 1.5) * Math.min(1, (c.h * GS + 0.5 - d) / 2)); }
     for (const g of grotten) { const d = Math.max(Math.abs(x - g.x), Math.abs(z - g.z)); if (d < 2.4) h = Math.max(h, 3.15 + 0.9 * Math.min(1, (2.4 - d) / 1.2)); }
-    const da = Math.hypot(x - arena.x, z - arena.z); if (da < arena.r + 1) h = Math.max(h, 3.15 + 7.8 * Math.max(0, Math.cos(Math.min(1, da / (arena.r + 1)) * Math.PI / 2)));
+    const da = Math.hypot(x - arena.x, z - arena.z); if (da < 19.7) h = Math.max(h, 7.0 + 5.2 * Math.sqrt(Math.max(0, 1 - (da / 19.25) ** 2)));   // Kassettenkuppel
+    { const d = Math.max(Math.abs(x - arena.x) - 2.4, Math.abs(z - arena.z - 23.6) - 1.4); if (z > arena.z + 21 && d < 1.6) h = Math.max(h, 3.15 + 1.9 * Math.min(1, (1.6 - d) / 1.6)); }   // Vorhof des Königstors
     const de = Math.max(Math.abs(x - entry.x), Math.abs(z - entry.z - 0.8)); if (de < 4.2) h = Math.max(h, 3.15 + 1.2 * Math.min(1, (4.2 - de) / 1.5));
     for (const p of pits) { const d = Math.max(Math.abs(x - p.cx) - (p.x1 - p.x0) / 2, Math.abs(z - p.cz) - (p.z1 - p.z0) / 2); if (d < 1.6) h = Math.max(h, 3.15 + 1.1 * Math.min(1, (1.6 - d) / 1.6)); }
     return h;
@@ -383,23 +388,16 @@ export function makeLayout3(seed = 49) {
   lamp(entry.x - 2.2, entry.z + 0.5, 3.4, false, 1.3); lamp(entry.x + 2.2, entry.z + 1.6, 3.4, false, 1.1);
   prop('CrateWooden', entry.x - 3.2, entry.z + 2.9, 0.3, 1, 0, 0.5); prop('Barrel', entry.x - 3.2, entry.z + 1.8, 0, 1, 0, 0.4); prop('Foerderkorb', entry.x + 2.75, entry.z + 2.65, Math.PI, 0.8, 0, 1.05); props.push({ n: 'Werkzeug', x: entry.x + 3.88, y: 0, z: entry.z + 0.2, rot: Math.PI / 2, s: 1, flat: true }); prop('Holzstapel', entry.x - 3.3, entry.z - 0.6, Math.PI / 2, 1, 0, 0.6); prop('Seilrolle', entry.x + 3.0, entry.z - 1.3, 0.5, 1, 0);   // Förderkorb: der Schachtkorb, mit dem man eingefahren ist
   gleise(nodes[S].x + GS / 2, nodes[S].z, 0, 1, railNode.has(S) ? GS / 2 + PLATTE : 0, SP * GS);
-  // Wächterhalle: Kristalle an den Felssäulen, Portal an der Nordwand
-  const portal = { x: arena.x, z: arena.z - arena.r + 1.7 };
-  for (const p of pillars) { props.push({ n: 'Felssaeule', x: p.x, y: 0, z: p.z, rot: p.x * 3, s: 1.15 }); props.push({ n: 'Kristall', x: p.x + Math.sign(arena.x - p.x) * 1.25, y: 0, z: p.z + Math.sign(arena.z - p.z) * 0.9, rot: p.z, s: 1.1 }); lamps.push({ x: p.x + Math.sign(arena.x - p.x) * 1.3, y: 1.0, z: p.z + Math.sign(arena.z - p.z) * 0.9, c: [0.22, 0.95, 0.82], k: 1.5, crystal: true }); }
-  for (const [a, s] of [[213, 1.5], [325, 1.4], [165, 1.1], [13, 1.3], [119, 1.0], [58, 1.1], [240, 1.2], [299, 1.25], [143, 1.35], [36, 1.45]]) { const dx = Math.cos(a / 57.3) * (HALLE - 1.35), dz = Math.sin(a / 57.3) * (HALLE - 1.35); props.push({ n: 'Kristall', x: arena.x + dx, y: 0, z: arena.z + dz, rot: dx + dz, s }); lamps.push({ x: arena.x + dx * 0.93, y: 1.1, z: arena.z + dz * 0.93, c: [0.22, 0.95, 0.82], k: 1.3 * s, crystal: true }); }
-  for (let k = 0; k < 14; k++) { const a = k * 0.7 + 0.3, d = 4.5 + (k % 4) * 3.6; props.push({ n: 'Stalaktit', x: arena.x + Math.cos(a) * d, y: ceilAt(arena.x + Math.cos(a) * d, arena.z + Math.sin(a) * d) - 0.1, z: arena.z + Math.sin(a) * d, rot: a, s: 1.6 + (k % 3) * 0.6, top: true }); }
+  // Wächterhalle: Halle der Zwergenkönige (arenaplan.js), der Durchgang zur Wüste steht in der Nordnische
+  const portal = { x: arena.x, z: arena.z - arena.r + 0.2 }, halle = koenigshalle(arena, pillars, portal, { seg, circle, lamps });
   lamps.push({ x: portal.x, y: 2.2, z: portal.z + 1.4, c: [1.0, 0.38, 0.12], k: 1.8, hidden: true });   // rot glimmender Durchgang zur Wüste
-  // weiches Grundlicht der Halle (kein Leuchtpunkt), damit der Kampf lesbar bleibt
-  lamps.push({ x: arena.x, y: 5.5, z: arena.z, c: [0.3, 0.75, 0.8], k: 3.4, R: HALLE + 7, soft: 150, hidden: true, crystal: true });
-  gleise(nodes[G].x + GS / 2, nodes[G].z, 0, -1, railNode.has(G) ? PLATTE - GS / 2 : 0, 12);
-  lamp(nodes[G].x + GS / 2, nodes[G].z - 5, 2.55, false, 1);
+  gleise(nodes[G].x + GS / 2, nodes[G].z, 0, -1, railNode.has(G) ? PLATTE - GS / 2 : 0, 7.4);
+  lamp(nodes[G].x + GS / 2, nodes[G].z - 4.2, 2.55, false, 1);
 
-  // ---- Erzlicht-Ergänzungen: Dampfwinde an der Verladestation, Felsbohrer an der Abbaufront, Amethystdrusen in Nischen der
-  // Wächterhalle (mit Schieferwand dahinter), Schmelzfeuer an Rastplätzen. Nichts davon würfelt: gleiche Karte je Seed wie zuvor.
+  // ---- Erzlicht-Ergänzungen: Dampfwinde an der Verladestation, Felsbohrer an der Abbaufront, Schmelzfeuer an Rastplätzen. Nichts davon würfelt: gleiche Karte je Seed wie zuvor.
   const fires = [];
   const clearAround = (x, z, rad) => { for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (!p.top && !p.wall && p.n !== 'Lore' && Math.hypot(p.x - x, p.z - z) < rad) props.splice(i, 1); } };
   const fire = (x, z) => { prop('Feuerkorb', x, z, (x * 7 + z * 3) % 6.283, 1, 0, 0.5); lamps.push({ x, y: 1.35, z, c: [1.0, 0.5, 0.18], k: 1.5, crystal: true }); fires.push({ x, y: 1.25, z }); };
-  for (const sd of [-1, 1]) fire(portal.x + sd * 3.0, portal.z + 1.0);   // Feuerkörbe am Durchgang zur Wüste: das Ziel ist quer durch die Halle zu sehen
   for (const c of chambers) {
     const nd = nodes[c.n], used = [...adj[c.n]].map(q => [Math.sign(nodes[q].x - nd.x), Math.sign(nodes[q].z - nd.z)]);
     for (const q of stubs) if (q.a === c.n) used.push([q.dx, q.dz]);
@@ -420,19 +418,6 @@ export function makeLayout3(seed = 49) {
     if (c.kind === 'lager') { clearAround(nd.x, nd.z, 1.0); fire(nd.x + 0.3, nd.z - 0.2); }
   }
   fire(entry.x - 2.1, entry.z + 3.4);
-  for (const a of [Math.PI + 0.13, -0.15]) {   // Drusen in der Wächterhalle, links und rechts, dahinter Schieferwand als Nische
-    const ux = Math.cos(a), uz = Math.sin(a), d = arena.r - 2.0, x = arena.x + ux * d, z = arena.z + uz * d;
-    props.push({ n: 'Felswand', x: arena.x + ux * (arena.r - 0.35), y: 0, z: arena.z + uz * (arena.r - 0.35), rot: Math.atan2(-ux, -uz), s: 1.05 });
-    props.push({ n: 'Geode', x, y: 0, z, rot: Math.atan2(-ux, -uz), s: 1 }); circle(x, z, 1.0, 'ding');
-    lamps.push({ x: x - ux * 0.8, y: 1.2, z: z - uz * 0.8, c: [0.6, 0.32, 1.0], k: 1.5, crystal: true });
-  }
-  // Einrichtung am Rand der Wächterhalle: Feuerkörbe ringsum, Dampfwinde und Felsbohrer aus der alten Abbauzeit, Loren, Kohle und Tropfsteine. Die Mitte bleibt frei
-  { const an = (g, ab = 1.6) => { const ux = Math.cos(g / 57.3), uz = Math.sin(g / 57.3), d = HALLE - ab; return { x: arena.x + ux * d, z: arena.z + uz * d, ux, uz, rot: Math.atan2(-ux, -uz) }; };
-    for (const g of [73, 107, 28, 152, 205, 335, 232, 308]) { const p = an(g, 1.5); fire(p.x, p.z); }
-    { const p = an(46, 1.9), q = p.rot + Math.PI, c = Math.cos(q), s = -Math.sin(q); props.push({ n: 'Dampfwinde', x: p.x, y: 0, z: p.z, rot: q, s: 1.1 }); for (const o of [-0.75, 0.85]) circle(p.x + c * o, p.z + s * o, 0.9, 'ding'); lamps.push({ x: p.x - p.ux, y: 1.8, z: p.z - p.uz, c: [0.75, 0.83, 1.0], k: 0.9, crystal: true, leuchte: true }); }
-    { const p = an(131, 2.5); props.push({ n: 'Bohrer', x: p.x, y: 0, z: p.z, rot: p.rot, s: 1 }); circle(p.x, p.z, 0.9, 'ding'); circle(p.x + p.ux * 1.2, p.z + p.uz * 1.2, 0.8, 'ding'); lamps.push({ x: p.x - p.ux * 1.4, y: 2.4, z: p.z - p.uz * 1.4, c: [1.0, 0.72, 0.4], k: 1.1, R: 7, soft: 3, hidden: true }); }
-    for (const [g, n, s, r0, ab] of [[82, 'Lore', 1, 0.6, 1.7], [98.5, 'Kohlehaufen', 1.3, 0.8, 1.6], [64, 'Holzstapel', 1.1, 0.7, 1.4], [115, 'Schubkarre', 1, 0.5, 1.9], [20.5, 'Stalagmit', 1.6, 0.55, 1.2], [174, 'Stalagmit', 1.8, 0.6, 1.2], [198, 'Stalagmit', 1.5, 0.5, 1.2], [342, 'Stalagmit', 1.7, 0.6, 1.2], [222, 'Fels_2', 1.5, 0.9, 1.5], [317, 'Fels_1', 1.4, 0.9, 1.5], [252, 'Stalagmit', 1.9, 0.6, 1.2], [288, 'Stalagmit', 1.6, 0.55, 1.2], [157, 'Fels_3', 1.6, 0.6, 1.4], [6, 'Fels_1', 1.2, 0.8, 1.3]]) { const p = an(g, ab); prop(n, p.x, p.z, n === 'Lore' ? p.rot + Math.PI / 2 : p.rot, s, n === 'Lore' ? 0.1 : 0, r0); if (n === 'Lore') props.push({ n: 'Lore_Ladung', x: p.x, y: 0.1, z: p.z, rot: p.rot + Math.PI / 2, s: 1 }); }
-    for (const [g, d, s] of [[100, 6, 1.6], [20, 5, 1.3], [250, 8, 1.7], [170, 11, 1.4], [320, 12, 1.5]]) decals.push({ k: s > 1.45 ? 'russ' : 'pfuetze', x: arena.x + Math.cos(g / 57.3) * d, z: arena.z + Math.sin(g / 57.3) * d, s, rot: g }); }
   // ---- Reviere und Gruppen: die Mine ist in Abschnitte geteilt (Kristallgang, Pilzgrund, Tropfsteinstrecke, Kohlerevier, Vorratsstrecke,
   // im alten Teil Gebeine). Je Strecke stehen ein bis zwei feste Zusammenstellungen von Bausteinen am Stoß; Gleis, Fallen und Kammern bleiben frei.
   // Eigener Würfel: die übrige Karte bleibt je Seed unverändert.
@@ -484,7 +469,7 @@ export function makeLayout3(seed = 49) {
   // ---- Beute: Truhe in jeder Sackgasse (an der Rückwand, frei anzuzielen), Bosstruhe in der Halle
   const chests = dead.map((n, k) => { const nd = nodes[n], nb = nodes[[...adj[n]][0] ?? (cut[0] === n ? cut[1] : cut[0])], dx = Math.sign(nd.x - nb.x), dz = Math.sign(nd.z - nb.z), back = (nd.chamber ? nd.h * GS : 1.6) - 0.75; return { id: 'm' + k, x: nd.x + dx * back, z: nd.z + dz * back, rot: Math.atan2(-dx, -dz), node: n }; });
   for (const c of chests) for (let i = props.length - 1; i >= 0; i--) if (Math.hypot(props[i].x - c.x, props[i].z - c.z) < 1.5 && !props[i].top && !props[i].wall) props.splice(i, 1);
-  const bossChest = { id: 'mboss', x: arena.x + 4.4, z: portal.z + 1.2, rot: 0.5 };
+  const bossChest = { id: 'mboss', x: arena.x + 4.9, z: arena.z - 15.6, rot: -0.3 };
 
   // ---- Gegner: Gruppen an Kreuzen. Sackgassen sind bewacht, im alten Teil hausen Skorpione
   const camps = [], ambush = [];
@@ -687,7 +672,7 @@ export function makeLayout3(seed = 49) {
     name: 'Die verlassene Kohlemine', variant: VAR.id, variantName: VAR.name, level: 3, seed, R: 150, col, colP, colFor: () => colP, heightAt, groundAt, ceil: 5.0, reward: 200,
     start: { x: entry.x, z: entry.z + 2.2, yaw: 0 },
     grid, X0, Z0, CW, CH, GS, walk, walkAt, pitCell, ceilAt, cx, cz, pitAt, setPit, resetHazards,
-    maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, grotten, squeezes, pillars, entry, arena, portal,
+    maze: { ...maze, nodes, nearNode, entry, arena }, nodes, edges, chambers, stubs, grotten, squeezes, pillars, entry, arena, portal, arenaBau: halle,
     taken, frames, rails, props, lamps, webs, signs, planks, seams, decals, pits, plates, vents, carts,
     miniDeko, chests, bossChest, camps, ambush, fires, pendels, drops, lavaStrips, cracks, wisps, shafts, critters: [],
     dead: dead.map((n) => ({ n, x: nodes[n].x, z: nodes[n].z })),

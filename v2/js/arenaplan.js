@@ -59,3 +59,30 @@ export function winterhof(L, light, r) {
   L.bossChest = { id: 'c_boss', x: cx - 6.0, z: cz - 17.6, rot: 0.5 }; L.col.addCircle(L.bossChest.x, L.bossChest.z, 0.5, 'chest');
   L.arenaBau = { nr: 2, x: cx, z: cz, rot: 0, R: C.r, teile, feuer, laub: [], schatten };
 }
+
+// Ebene 3: Halle der Zwergenkönige. 16 Wandstücke (Rückseite bei r = 19,7), Pfeiler auf den Ecken, Kassettenkuppel mit Kristallkrone, vier tragende Säulen als Deckung.
+// A = Mitte, saeulen = Plätze der vier Säulen, seg/kreis_ = Hindernisse anlegen, lamps = Lichter der Grube
+export function koenigshalle(A, saeulen, portal, { seg, circle, lamps }) {
+  const { x: cx, z: cz } = A, N = 16, RI = 19.7, ec = RI / Math.cos(PI / N), teile = [], feuer = [], schatten = [], T = (n, x, z, rot, o = {}) => { teile.push({ n: 'AR3_' + n, x, z, rot, s: 1, y: 0, ...o }); };
+  const ein = (a) => Math.atan2(-Math.cos(a), -Math.sin(a)), O = (a, r) => [cx + Math.cos(a) * r, cz + Math.sin(a) * r], lokal = (x, z, rot, a, b) => [x + a * Math.cos(rot) + b * Math.sin(rot), z - a * Math.sin(rot) + b * Math.cos(rot)];
+  const schein = (x, y, z, c, k, R, soft, o = {}) => lamps.push({ x, y, z, c, k, R, soft, hidden: true, ...o }), GOLD = [1.0, 0.66, 0.36], GLUT = [1.0, 0.45, 0.14], TUER = [0.24, 0.95, 0.84];
+  const F = ['Ofen', 'Koenig', 'Ader', 'Koenig', 'Ofen', 'Ader', 'Koenig'], wand = (P, ab, r) => { const [x0, z0] = lokal(...P, ab[0], ab[2]), [x1, z1] = lokal(...P, ab[1], ab[2]); seg(x0, z0, x1, z1, r, 'wall'); };
+  for (let k = 0; k < N; k++) {
+    const a = -PI / 2 + k / N * 2 * PI, [x, z] = O(a, RI), rot = ein(a), P = [x, z, rot], n = k === 0 ? 'Nord' : k === N / 2 ? 'Tor' : F[Math.min(k, N - k) - 1]; T(n, x, z, rot); T('Kuppel', x, z, rot);
+    if (n === 'Tor') for (const s of [-1, 1]) { wand(P, [s * 2.55, s * 4.0, 0.35], 0.5); wand([x, z, rot], [s * 2.52, s * 2.52, -0.1], 0.5); wand(P, [s * 2.5, s * 2.5, -1.3], 0.48); wand(P, [s * 2.5, s * 2.5, -2.3], 0.48); wand(P, [s * 2.6, s * 6.4, -2.35], 0.4); }
+    else if (n === 'Nord') { for (const s of [-1, 1]) { wand(P, [s * 3.4, s * 4.0, 0.35], 0.5); wand(P, [s * 3.0, s * 3.0, -0.1], 0.5); } wand(P, [-2.8, 2.8, -0.75], 0.45); }
+    else { wand(P, [-3.9, 3.9, 0.35], 0.5); if (n === 'Koenig') wand(P, [-0.95, 0.95, 1.0], 0.72); if (n === 'Ofen') wand(P, [-1.05, 1.05, 0.95], 0.95); if (n === 'Ader') wand(P, [-2.6, 2.6, 0.75], 0.5); }
+    if (n === 'Ofen') { const [u, v] = O(a, RI - 2.4); schein(u, 1.5, v, GLUT, 4.2, 12, 9); schatten.push({ x: O(a, RI - 1.2)[0], z: O(a, RI - 1.2)[1], r: 2.4, k: 0.45 }); }
+    if (n === 'Ader') { const [u, v] = O(a, RI - 2.2); schein(u, 2.5, v, TUER, 2.4, 11, 8); }
+    { const b = a + PI / N, [X, Z] = O(b, ec), [p, q] = O(b, ec - 0.8), [u, v] = O(b, ec - 1.9); T('Pfeiler', X, Z, ein(b)); T('Rippe', X, Z, ein(b)); circle(p, q, 0.86, 'wall'); lamps.push({ x: u, y: 4.35, z: v, c: GOLD, k: 1.35, R: 10, soft: 7, crystal: true }); schatten.push({ x: p, z: q, r: 1.7, k: 0.5 }); }
+  }
+  T('Krone', cx, cz, 0); schein(cx, 5.5, cz, [0.92, 0.90, 0.82], 10, A.r + 9, 190);
+  // tragende Säulen: Deckung im Kampf, je zwei Ketten zur Krone
+  for (const p of saeulen) { const a = Math.atan2(p.z - cz, p.x - cx), rot = ein(a), l = Math.hypot(p.x - cx, p.z - cz); T('Saeule', p.x, p.z, rot); circle(p.x, p.z, 1.46, 'saeule'); schatten.push({ x: p.x, z: p.z, r: 3.1 }); const [u, v] = O(a, l - 2.0); schein(u, 1.4, v, TUER, 1.4, 8, 4.5);
+    const r0 = 2.9, r1 = l - 1.0, [mx, mz] = O(a, (r0 + r1) / 2); T('Kette', mx, mz, rot + PI / 2, { y: 9.5, sx: (r1 - r0) / 8 }); }
+  // Feuerbecken an Tor, Durchgang und unter den Königen der Mitte; Ambosse neben den Schmelzöfen
+  const becken = (x, z, rot) => { T('Becken', x, z, rot); circle(x, z, 0.95, 'ding'); schatten.push({ x, z, r: 1.7 }); feuer.push({ x, z, y: 1.3, b: 1.1, h: 1.6, funken: 10, hof: 5.5 }); schein(x, 2.0, z, [1.0, 0.52, 0.2], 2.4, 10, 6); };
+  for (const s of [-1, 1]) { becken(cx + s * 3.1, portal.z + 1.6, 0); becken(cx + s * 3.6, cz + 17.0, 0); for (const g of [-11.25, 11.25]) { const [x, z] = O((s < 0 ? PI : 0) + g / 180 * PI, 17.0); becken(x, z, 0); }
+    for (const g of [33.75, 123.75]) { const a = -PI / 2 + s * g / 180 * PI, [x, z] = O(a, 17.1), rot = ein(a) + s * 0.25; T('Amboss', x, z, rot); for (const [u, v, r] of [[0, 0, 0.72], [-0.85, 0.35, 0.45]]) { const [p, q] = lokal(x, z, rot, u, v); circle(p, q, r, 'ding'); } schatten.push({ x, z, r: 1.5, k: 0.5 }); } }
+  return { nr: 3, x: cx, z: cz, rot: 0, R: A.r, teile, feuer, laub: [], schatten };
+}

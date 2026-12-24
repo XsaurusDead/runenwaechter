@@ -24,6 +24,7 @@ import { dampfstrahl, bruchwolke } from './erzkampf.js';
 import { instantiate } from './assets.js';
 import { RFT } from './rfmove.js';
 import { Spuren } from './spuren.js';
+import { baueArena, arenaDa, arenaStoffe } from './arenen.js';
 
 // Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
 // Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
@@ -226,7 +227,7 @@ export function buildWorld3(L, scene, Q = 1) {
   const group = still(new THREE.Group()); group.name = 'mine'; scene.add(group);
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
   const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
-  const mehr = { v: 0, nebel: 0 }, mehrMax = Math.max(0, 2 * L.arena.r + 7 - range);   // in der Wächterhalle sieht man bis zur Wand gegenüber
+  const mehr = { v: 0, nebel: 0 };   // in der Wächterhalle und vor ihrem Tor sieht man bis zur Wand gegenüber
   // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler
   // Alle Stimmungen mit warmem Öllicht: dunkle, warme Schatten statt kaltem Blau; jede hat dazu ihren eigenen Ton
   const VARC = { standard: { fog: 0x0e0a08, bg: 0x090706, amb: [0.046, 0.036, 0.027], near: 2.5, far: 1, lamp: 0xffd0a0, hemi: [0x8a7058, 0x1a1410, 0.32], dust: 0xd8b888, glow: 1.6, lk: 1.45, soft: 6.5, tint: 0xf4dcc4, tintF: 0xf0dcc8 },
@@ -310,11 +311,14 @@ export function buildWorld3(L, scene, Q = 1) {
   const TR = 3.2, TF = 2.4; // Meter je Wiederholung der Fels- und der Sohlentextur
   const tri = (b, a, c, d, mode) => { for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(v.r, v.g, v.b); if (mode === 1) b.uv.push((v.x + v.z) / TR, v.y / TR); else if (mode === 2) b.uv.push(v.x / TF, v.z / TF); else b.uv.push(v.x / TR, v.z / TR); } };
   const schale = HD ? felsschale(L, calm) : null, quad = HD ? schale.quad : (b, p0, p1, p2, p3, mode) => { tri(b, p0, p1, p2, mode); tri(b, p0, p2, p3, mode); };
+  // Halle der Zwergenkönige: Mauer, Kuppel und Boden kommen aus dem Baukasten. 1 = kein Fels und keine Sohle, 2 = nur Sohle (Rand, Nische und Torlaibung)
+  const AH = L.arena, bau3 = L.arenaBau && arenaDa(3), inHalle = (i, j) => { if (!bau3) return 0; const x = X0 + (i + 0.5) * GS - AH.x, z = Z0 + (j + 0.5) * GS - AH.z, d = Math.hypot(x, z); return d < 18.6 ? 1 : d < 21.2 || z > 0 && Math.abs(x) < 3.4 && z < 22.2 ? 2 : 0; };
   for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) {
-    if (!walk(i, j)) continue;
+    if (!walk(i, j)) continue; const halle = inHalle(i, j); if (halle === 1) continue;
     bucket(i, j); const b = HD ? schale.bucket(i, j) : bucket(i, j), pit = pitCell(i, j);
     if (pit) quad(b.rock, pvert(i, j, 3), pvert(i, j + 1, 3), pvert(i + 1, j + 1, 3), pvert(i + 1, j, 3), 0);
     else quad(b.floor, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), 2);
+    if (halle) continue;
     quad(b.rock, vert(i, j, TOP), vert(i + 1, j, TOP), vert(i + 1, j + 1, TOP), vert(i, j + 1, TOP), 0);
     // Stöße zu den vier Nachbarn (Ecken so geordnet, dass die Fläche in den Gang zeigt), in Schluchten zusätzlich die Wand nach unten
     const sides = [[i, j, i + 1, j, 0, -1], [i + 1, j, i + 1, j + 1, 1, 0], [i + 1, j + 1, i, j + 1, 0, 1], [i, j + 1, i, j, -1, 0]];
@@ -638,6 +642,9 @@ export function buildWorld3(L, scene, Q = 1) {
     S.streue(7, 'mensch', 60, 9); S.build(group);
   }
   werk.fertig(); batch.build(group);
+  // Halle der Zwergenkönige: Baukasten, Boden und Feuer lesen dasselbe Lichtfeld wie der Fels
+  if (HD) for (const m of arenaStoffe(3)) grubenlicht(m, 0.3);
+  const halle = baueArena(L, group, { hoehe: () => 0, verdeckt, grenzen: EH.leicht ? [11, 24] : [20, 40], hof: 0.34, sicht: 75 });
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
   if (L.webs.length && !hatEH('Spinnweben_1')) {
@@ -854,7 +861,8 @@ export function buildWorld3(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
-      { const k = Math.max(0, Math.min(1, (L.arena.r + 3 - Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z)) / 5)); const w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far; mehr.v = mehrMax * w; mehr.nebel = Math.max(0, 2 * L.arena.r + 8 - f) * w; fog.far = f + mehr.nebel; }
+      halle?.update(dt, t, camPos);
+      { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; }
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);

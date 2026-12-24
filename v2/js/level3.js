@@ -9,6 +9,7 @@ import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { makeLayout3, PIT_EDGE } from './layout3.js';
 import { buildWorld3, loadErzLive } from './world3.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
+import { ladeArena } from './arenen.js';
 import { ladeLebenswelt, planeWelt, belebe, LEBENSTIERE } from './lebenswelt.js';
 import { lib, creatures, figurStufen } from './assets.js';
 import { gangart } from './gang.js';
@@ -242,7 +243,7 @@ export async function load({ loadKit, loadCreature, light }) {
   const hd = (k, f) => loadCreature(k, `assets/erzherz/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`));   // Erzherz-Fassung, sonst die bisherige
   const ganz = await ladeErzherz(loadKit, light);   // vollständig? Dann braucht die Mine die alten Bausätze nicht mehr
   LEICHT = !!light; let witwe;
-  await Promise.all([ladeWasser(light), ladeHimmel(light, bilderFuer(3)), ladeMini(loadCreature, 'witwe', 'erzherz/CrystalWidow', 'skorpion', light).then(f => (witwe = f)), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); witwe(); await ladeLebenswelt(3, { loadKit, light });
+  await Promise.all([ladeWasser(light), ladeHimmel(light, bilderFuer(3)), ladeMini(loadCreature, 'witwe', 'erzherz/CrystalWidow', 'skorpion', light).then(f => (witwe = f)), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ladeArena(3, loadKit, light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); witwe(); await ladeLebenswelt(3, { loadKit, light });
   await figurStufen(`assets/erzherz/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, witwe: 'CrystalWidow', ...Object.fromEntries(FAUNA[3].map(id => [id, id])) }, light ? 14 : 20).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   for (const k of [...Object.keys(FILES), 'witwe', ...FAUNA[3], ...LEBENSTIERE[3]]) if (creatures[k]) creatures[k].stoff = figurenlicht;
   gangart('kumpel', { weit: 1.6 }); gangart('skorpion', { weit: 1.5, sprung: 0 }); gangart('waechter', { weit: 1.5, sprung: 0 }); gangart('witwe', { weit: 1.5, sprung: 0 });
