@@ -172,7 +172,7 @@ export function makeLayout2(seed = 4711) {
       S('RF_Sarkophag', ...o.toW(-1.1, -1.0), o.rot + Math.PI / 2, 1, 0, 0, 'ding', { seg: [1.2, 0.6] });
       for (const [lx, lz] of [[-2.6, 1.6], [2.4, 1.9], [6.4, 3.2]]) S('RF_Grabstein', ...o.toW(lx, lz), o.rot + (r() - 0.5) * 0.5, 0.9 + r() * 0.2, -0.05, 0.4);
       S('RF_Eisgrab', ...o.toW(-6.2, -3.4), o.rot + 2.2, 0.9, -0.1, 1.0);
-      chest('c_ruine', ...o.toW(2.0, -2.5), o.rot - 0.3);
+      chest('c_ruine', ...o.toW(2.0, -2.05), o.rot - 0.3);
       camp('l3_ruine', ...o.toW(0, 1), ['frostritter', 'frostwolf', 'frostwolf']);
     } else if (k === 'lager') {
       // Verlassenes Expeditionslager: Fellzelte, Lagerfeuer (wärmt und heilt) mit Kochtopf, Schlafplätze, Schlitten, Kisten, Fässer,
@@ -186,7 +186,7 @@ export function makeLayout2(seed = 4711) {
       S('RF_Waffenstaender', ...o.toW(-1.55, -3.3), o.rot, 1, 0, 0.6);
       for (const [lx, lz, rr] of [[-6.8, -3.5, 1.2], [-7.3, -0.6, 1.6], [6.9, -1.0, -1.5]]) S('RF_Zaun', ...o.toW(lx, lz), o.rot + rr, 1, 0, 0, 'ding', { seg: [1.5, 0.15] });
       S('RF_Glocke', ...o.toW(-1.0, 6.8), o.rot, 0.9, -0.05, 0.9);
-      chest('c_lager', ...o.toW(0.4, -3.4), o.rot);
+      chest('c_lager', ...o.toW(0.4, -2.95), o.rot);
       camp('l3_lager', ...o.toW(0, 6), ['frostwolf', 'frostwolf', 'frostwolf']);
     } else if (k === 'quelle') {
       // Heiße Quellen: dampfende Becken mitten im Schnee – wer drinsteht, wird geheilt

@@ -83,7 +83,7 @@ export function housePieces(type, r, art) {
   if (r() < 0.6) add('PropVine1', hw - 1.1, 2.4, hl + 0.12, 0);
   // Einrichtung und Stellflächen (stuben.js): eigene Liste, wird nur aus der Nähe und durch die Tür gezeichnet; die Truhe steht hinten in der Mitte
   if (type === 'C') { r(); r(); }   // zwei Würfe der früheren Einrichtung: ohne sie würde jede Karte anders ausfallen
-  const inner = [type === 'C' ? { x: 1.1, z: -1.2, rot: -Math.PI / 2 } : { x: -0.2, z: -hl + 1.0, rot: 0 }], { furniture, moebel, rauchfang } = stube(type, art);
+  const inner = [type === 'C' ? { x: 0.98, z: -1.2, rot: -Math.PI / 2 } : { x: -0.2, z: -hl + 1.0, rot: 0 }], { furniture, moebel, rauchfang } = stube(type, art);
   return { pieces: P, furniture, moebel, rauchfang, segs, inner, w: T.w, l: T.l };
 }
 
@@ -299,7 +299,7 @@ export function makeLayout1(seed = 1337) {
     ];
     { const [x, z] = T.toW(1.32, -1.35); L.col.addCircle(x, z, 0.4, 'prop'); } { const [x, z] = T.toW(1.25, -0.3); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(0.35, -1.3); L.col.addCircle(x, z, 0.45, 'prop'); } { const [x, z] = T.toW(-1.55, 0.95); L.col.addCircle(x, z, 0.35, 'prop'); }
     { const [x, z] = T.toW(0.75, 1.4); L.colUp.addCircle(x, z, 0.32, 'prop'); } { const [x0, z0] = T.toW(1.6, -0.4), [x1, z1] = T.toW(1.6, 1.0); L.colUp.addSeg(x0, z0, x1, z1, 0.25, 'prop'); }
-    const [cx, cz] = T.toW(0.9, -1.2); L.chests.push({ id: 'c_' + T.id, x: cx, z: cz, y: T.y + FLOOR2 + 0.02, rot: T.rot, tower: T.id }); L.colUp.addCircle(cx, cz, 0.45, 'chest');
+    const [cx, cz] = T.toW(0.9, -0.95); L.chests.push({ id: 'c_' + T.id, x: cx, z: cz, y: T.y + FLOOR2 + 0.02, rot: T.rot, tower: T.id }); L.colUp.addCircle(cx, cz, 0.45, 'chest');
     // außen: Feuerstelle, Holz, Karren
     SL(T, 'Cart', -4.2, 2.5, 0.7, 1, 0, 1.1); SL(T, 'CrateWooden', 3.2, 1.2, 0.2, 1, 0, 0.5); SL(T, 'Barrel', 3.1, 2.2, 0, 1, 0, 0.4); SL(T, 'WeaponStand', -3.4, -1.2, 1.4, 1, 0, 0.7);
   }
@@ -315,7 +315,7 @@ export function makeLayout1(seed = 1337) {
   { const Z = L.shrine;
     SL(Z, 'FloorSquareLarge', 0, 0, 0, 2.2, 0.05); SL(Z, 'StatueStag', 0, -4.2, Math.PI / 2 + 0.35, 0.9, -0.1, 1.0); SL(Z, 'StatueFox', -4.4, -1.2, 0.6, 1.0, -0.1, 0.8); SL(Z, 'StatueFox', 4.4, -1.2, -0.6, 1.0, -0.1, 0.8);
     for (const [lx, lz] of [[-3, 3], [3, 3], [-3, -3], [3, -3]]) SL(Z, 'ColumnRoundShort', lx, lz, 0, 1, -0.1, 0.4);
-    SL(Z, 'Candles_1', -1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'Candles_2', 1.2, -1.8, 0, 1.6, 0.08); SL(Z, 'FlagWall2', -3, -2.65, 0, 0.68, 1.62); SL(Z, 'FlagWall2', 3, -2.65, 0, 0.68, 1.62);
+    SL(Z, 'Candles_1', -1.35, -1.8, 0, 1.6, 0.08); SL(Z, 'Candles_2', 1.4, -1.8, 0, 1.6, 0.08); SL(Z, 'FlagWall2', -3, -2.65, 0, 0.68, 1.62); SL(Z, 'FlagWall2', 3, -2.65, 0, 0.68, 1.62);
     const [cx, cz] = Z.toW(0, -1.7); L.shrineChest = { id: 'c_schrein', x: cx, z: cz, rot: Z.rot }; L.chests.push(L.shrineChest); L.col.addCircle(cx, cz, 0.45, 'chest');
     L.shrineLights = [[-3, 3], [3, 3], [-3, -3], [3, -3]].map(([lx, lz]) => { const [x, z] = Z.toW(lx, lz); return { x, z, y: 2.3 }; }); }
   // Jägerhütte: Holz und Werkzeug
