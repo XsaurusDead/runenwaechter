@@ -259,14 +259,17 @@ Mund und Zähne aus einem gemeinsamen Baukasten (Quelle beim Projektinhaber). Ko
 Dreiecke, damit sie auch in der leichten Fassung lesbar bleiben.
 
 Nach jeder Änderung an einem Kit die Fernstufen neu rechnen (`MESHOPT` wie bei `glb_pack.mjs`); passen Ecken- und Dreieckszahl nicht mehr,
-übergeht das Spiel den Eintrag. Die ersten beiden Stufen der leichten Fassung kamen mit dem Paket und sind eine Spur gröber als die Vorgaben von
-`stufen.mjs`.
+übergeht das Spiel den Eintrag. Die Listen aller fünf Ebenen sind ausgewählt: Jeder Baustein wurde in sechs Einstellungen gerechnet, abgebildet und
+mit der nahen Fassung verglichen, je Stufe liegt die beste in der Datei. Wer nur einzelne Bausteine ändert, rechnet mit diesen Gewichten neu; ohne sie
+verlaufen Ziegel und Muster, und dünne Flächen verschwinden. Dieselben Umgebungswerte gelten für `zwischenstufe.mjs` und `weitstufe.mjs` und für alle Ebenen.
 
 ```bash
+export GU=0.3 GF=0.1 SCHUTZ=0.08,0.14 OHNEKLUMPEN=1   # Texturlage und Eckfarben zählen mit; Flächen ab 8 bzw. 14 cm Kantenlänge bleiben stehen
 node tools/assets/stufen.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/morgenhain_mobil.glb
+export SCHUTZ=0.14
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_fern.bin v2/assets/morgenhain_mobil.glb
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_mobil_plus_fern.bin v2/assets/morgenhain_mobil_plus.glb
-node tools/assets/stufen.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb
+SCHUTZ=0.08,0.14 node tools/assets/stufen.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb
 node tools/assets/weitstufe.mjs v2/assets/morgenhain_fern.bin v2/assets/morgenhain.glb 0.3 0.12
 cd v2/assets/morgenhain
 node ../../../tools/assets/figurstufe.mjs figuren_mobil_fern.bin 0.28 0.05 *_mobil.glb

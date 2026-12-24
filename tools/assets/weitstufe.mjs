@@ -2,7 +2,8 @@
 // auf denselben Ecken. Ergänzt eine vorhandene <kit>_fern.bin (stufen.mjs / fernstufen.mjs) um zwei Werte je Eintrag [.., Anfang, Länge];
 // Einträge nur mit Weitstufe (Bausteine mit eigener _fern-Fassung, Waldrand) haben als ersten Anfang -1. Geladen von fernstufen() in mondschloss.js.
 //   MESHOPT=… node weitstufe.mjs kit_fern.bin kit.glb [Anteil Fehler Laubanteil]     (Fehler in Metern; nach stufen.mjs und nach jeder Änderung am Kit ausführen)
-import fs from 'fs'; import { lies, netzteil, vereinfache, klumpen } from './glb_lesen.mjs';
+import fs from 'fs'; import { lies, netzteil, vereinfache, klumpen, schuetze } from './glb_lesen.mjs';
+const GU = +(process.env.GU || 0.01), GF = +(process.env.GF || 0), SCH = +(process.env.SCHUTZ || 0);   // Gewichte der Texturlage und der Eckfarben; SCHUTZ (m): Flächen ab dieser Kantenlänge fallen nie weg (Fahnentuch, Kistenwände, Böden)
 const [bin, kit, a = 0.3, f = 0.14, laub = 0.45] = process.argv.slice(2).map((x, i) => i > 1 ? +x : x), G = lies(kit), { J } = G, namen = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
 const roh = fs.readFileSync(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), wo = new Map(), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0, zahl = 0;
 const lege = (N) => { const o = ab; daten.push(Buffer.from(Uint16Array.from(N).buffer)); ab += N.length; return [o, N.length]; };
@@ -14,8 +15,8 @@ for (const top of J.scenes[0].nodes) {
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const { P } of L) P.forEach((x, i) => { lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); }); const d = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
   L.forEach((T, i) => {
     const e = wo.get(name + '|' + i), I = e ? Uint32Array.from(I0.subarray(...(([, , , , , , o, l]) => [o, o + l])(alt.find(q => q[0] === name && q[1] === i)))) : T.I, z = I.length / 3; if (z < 24 || T.n > 65535) return;
-    const g = Math.min(f, 0.015 + 0.025 * d); let N = vereinfache({ ...T, I }, z * a, g, 0.01, 0.01); if (N.length > I.length * 0.6) { const M = klumpen(T, I, z * (T.laub ? laub : a), T.laub ? g * 1.6 * Math.max(1, 0.45 / laub) : g * 0.6); if (M.length < N.length && (T.laub || M.length < I.length * 0.45)) N = M; }
-    if (N.length > I.length * 0.8) return; vor += z; nach += N.length / 3; zahl++; if (e) e.push(...lege(N)); else kopf.push([name, i, T.n, T.I.length, -1, 0, -1, 0, ...lege(N)]);
+    const g = Math.min(f, 0.015 + 0.025 * d); let N = vereinfache({ ...T, I }, z * a, g, 0.01, GU, GF); if (N.length > I.length * 0.6) { const M = klumpen(T, I, z * (T.laub ? laub : a), T.laub ? g * 1.6 * Math.max(1, 0.45 / laub) : g * 0.6); if (M.length < N.length && (T.laub || M.length < I.length * 0.45)) N = M; }
+    if (SCH) N = schuetze({ ...T, I }, N, g, 0.01, GU, GF, SCH, false, SCH * SCH); if (N.length > I.length * 0.8) return; vor += z; nach += N.length / 3; zahl++; if (e) e.push(...lege(N)); else kopf.push([name, i, T.n, T.I.length, -1, 0, -1, 0, ...lege(N)]);
   });
 }
 const K = Buffer.from(JSON.stringify(kopf)), pad = (4 - K.length % 4) % 4, H = Buffer.alloc(4); H.writeUInt32LE(K.length + pad); fs.writeFileSync(bin, Buffer.concat([H, K, Buffer.alloc(pad, 32), ...daten]));

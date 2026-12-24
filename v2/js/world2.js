@@ -126,7 +126,7 @@ export function buildWorld2(L, scene, Q = 1) {
             vec3 vd = normalize(cameraPosition - vSW); float glint = step(0.993, h) * pow(max(0.0, dot(reflect(-vd, vec3(0.0, 1.0, 0.0)), uSun)), 3.0);
             float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); if (RK.boden) schneeboden(sh); };
     groundMat.customProgramCacheKey = () => 'schnee' + (RK.boden ? 'rk' : '') + (RK.relief ? 'r' : ''); }
-  const blick = hofblick(L), verdeckt = blick.zelle; kacheln(group, geo, groundMat, 26, verdeckt);
+  const blick = hofblick(L), verdeckt = blick.zelle; kacheln(group, geo, groundMat, 16, verdeckt, { n: SEG + 1, stufen: RK.leicht ? [26, 60] : [52, 110] });
   // Spuren im Schnee: Fuchs, Hase und Hirsch zwischen den Bäumen, Wölfe um ihre Lager, Stiefel auf den Wegen, Kufen hinter dem Schlitten (eigener Zufall)
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5b0e, ton: 0x7a92cc, frei: (x, z) => L.walk(x, z) && Math.hypot(x, z) < 82 && !L.col.resolve({ x, z }, 0.26) && Math.hypot(x - L.lake.x, z - L.lake.z) > L.lake.r + 1 && Math.hypot(x - C.x, z - C.z) > C.P - 0.5 && !L.springs.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 0.8) && neigung(H, x, z) < 0.62 }), q = S.r;
     S.streue(Q >= 1 ? 16 : 12, 'fuchs', 74, 20); S.streue(Q >= 1 ? 16 : 12, 'hase', 74, 18); S.streue(Q >= 1 ? 12 : 9, 'hirsch', 74, 24);

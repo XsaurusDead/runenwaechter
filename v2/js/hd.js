@@ -13,7 +13,7 @@ import { moveMaterial } from './rfmove.js';
 import { feuerFuer } from './feuer.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const RUECK = /^(morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
+const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
 export const kitHD = (pfx) => KITS[pfx] ||= { geladen: false, an: false, leicht: false };
 export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];

@@ -106,7 +106,7 @@ export function sonnentempel(L, G, { light, col }) {
   // Ecken: Sockel, Koloss, Gold; davor zwei Feuerschalen, an den Knicken des Achtecks Obelisken
   [['Anubis', -1, -1], ['Horus', 1, -1], ['Sachmet', 1, 1], ['Thot', -1, 1]].forEach(([kopf, sx, sz]) => {
     const rot = Math.atan2(-sx, -sz), D = (l, d) => { const [x, z] = ort(rot, l, d); return [x, z]; };   // l seitlich, d Abstand von der Mitte
-    T('Ecke', ...D(0, 25.5), rot, { sy: F }); for (const n of ['Koloss', kopf]) T(n, ...D(0, 26.55), rot, { s: 0.88, y: 0.03 }); for (const s of [-1, 1]) T('Schatz', ...D(s * 4.55, 28.0), rot + s * 0.5 + (s > 0 ? PI : 0), { y: 1.25, s: 0.92 });
+    T('Ecke', ...D(0, 25.5), rot, { sy: F, sx: 1.02 }); for (const n of ['Koloss', kopf]) T(n, ...D(0, 26.55), rot, { s: 0.88, y: 0.03 }); for (const s of [-1, 1]) T('Schatz', ...D(s * 4.55, 28.0), rot + s * 0.5 + (s > 0 ? PI : 0), { y: 1.25, s: 0.92 });
     wand(D(-9.2, 26), D(9.2, 26), 0.5); for (const s of [-1, 1]) becken(...D(s * 4.5, 24.3)); { const [x, z] = D(0, 23.6); light(cx + x, 2.6, cz + z, 'fire', 1.0, { pyr: 'gross', glanz: 0 }); }
     for (const [x, z] of [[sx * 23.15, sz * 11.0], [sx * 11.0, sz * 23.15]]) { T('Obelisk', x, z, 0); rund(x, z, 0.98, 'saeule'); schatten.push({ x: cx + x, z: cz + z, r: 1.7 }); }
     const h = 1 / Math.hypot(26 * Math.SQRT2, 34.667), a = [-26 * h * sx, 34.667 * h, -26 * h * sz], k = a[1] * W2, m = Math.hypot(a[0], a[2]); T('Grat', sx * 25.0, sz * 25.0, 0, { y: 5.2, sx: 1.42, achsen: [a, [-a[1] * sx * W2, -m, -a[1] * sz * W2]] });

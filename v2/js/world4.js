@@ -97,7 +97,7 @@ export function buildWorld4(L, scene, Q = 1) {
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
     for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(I[t + k]) / 3; cz += p.getZ(I[t + k]) / 3; } if (Math.hypot(cx - hx, cz - hz) > G.hole.r + 1.4 && !(TEMPEL && Math.max(Math.abs(cx - G.x), Math.abs(cz - G.z)) < 25)) keep.push(I[t], I[t + 1], I[t + 2]); }
     geo.setIndex(keep); }
-  const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 26, verdeckt);
+  const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 16, verdeckt, { n: SEG + 1, stufen: DG.leicht ? [26, 60] : [52, 110] });
   // Spuren im Sand: Schlangen, Käfer und Schakale zwischen den Dünen, Stiefel auf den Wegen, nackte Füße rund um die Lager der Mumien (eigener Zufall)
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3 || p === L.pyramids[0] && Math.abs(a) < 5 && b > 0 && b < p.S / 2 + 17; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
     for (let i = 0, k = 0, n = Q >= 1 ? 16 : 12; i < n && k < 200; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * 86, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!S.frei(x, z)) continue; const P = S.weg(x, z, q() * 6.283, 9 + q() * 8, { schritt: 0.09, schlinger: 0.02, welle: 0.15 + q() * 0.07, laenge: 1.2 }); if (P.length > 40) { S.rille('schlange', P, 0.24, 0.85); i++; } }
@@ -111,7 +111,7 @@ export function buildWorld4(L, scene, Q = 1) {
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z) - BU * deckenbuckel(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg.computeVertexNormals();
     const cm = lam(0xffffff, { vertexColors: true, flatShading: !HD, side: THREE.DoubleSide }); if (HD) feinstruktur(cm, { decke: true });
-    kacheln(group, cg, cm, 50, verdeckt);
+    kacheln(group, cg, cm, 34, verdeckt, { n: N + 1, stufen: [60, 130], fehler: [0.25, 0.7] });
     // Tropfsteine
     // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
     const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;

@@ -8,7 +8,7 @@ import fs from 'fs'; import { lies, netzteil } from './glb_lesen.mjs';
 const [ziel, kit, fern, ...orte] = process.argv.slice(2), NUR = process.env.NUR ? new RegExp(process.env.NUR) : null, LAUT = !!process.env.LAUT, AB = +(process.env.AB || 8e-5);
 const G = lies(kit), { J } = G, STAND = {}; for (const f of orte) for (const [n, l] of Object.entries(JSON.parse(fs.readFileSync(f)))) (STAND[n] ||= []).push(...l);
 const FERN = new Map(); if (fern && fs.existsSync(fern)) { const B = fs.readFileSync(fern), kl = B.readUInt32LE(0), D = new Uint16Array(B.buffer.slice(B.byteOffset + 4 + kl, B.byteOffset + B.length)); for (const [n, i, e, z, ...L] of JSON.parse(B.subarray(4, 4 + kl))) FERN.set(n + '|' + i, { e, z, L: [0, 1, 2].map(k => L[k * 2 + 1] ? D.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]) : null) }); }
-const LUFT = /Flamme|Staub|Strahl|Fenster|Licht|Glanz|Stern|Himmel|Glas/, ZWEI = /Leaves|Grass|Laub/, WAND = /^MO_(Kamin|Spiegel|PegRack|Fensterrahmen|Shelf|Cabinet|Bookcase|Bilderrahmen|Schild$|Wandleuchte|Banner.Cloth)/, UNTEN = /^MO_Teppich/, INNEN = /^MO_Kuppel/;   // durchsichtig oder leuchtend: verdeckt nichts · Laub ist ohnehin beidseitig
+const LUFT = /Flamme|Staub|Strahl|Licht|Stern|Glas/, ZWEI = /Leaves|Grass|Laub/, WAND = /^MO_(Kamin|Spiegel|PegRack|Fensterrahmen|Shelf|Cabinet|Bookcase|Bilderrahmen|Schild$|Wandleuchte|Banner.Cloth)/, UNTEN = /^MO_Teppich/, INNEN = /^MO_Kuppel/;   // durchsichtig oder leuchtend: verdeckt nichts · Laub ist ohnehin beidseitig
 const WEITE = [[0.6, 2, 5, 11], [5, 10], [11, 20], [20, 32]], STRAHLEN = 10;
 
 // ---- Baum über Dreiecke: verdeckt(o, z) sagt, ob zwischen Auge o und Punkt z etwas steht oder am Punkt selbst eine Vorderseite liegt

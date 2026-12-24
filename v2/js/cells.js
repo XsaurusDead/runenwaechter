@@ -83,12 +83,37 @@ export class Zellwerk {
 }
 
 // Ein großes festes Netz (Gelände, Höhlendecke) in Kacheln teilen: ordnet nur die Dreiecke um. Die Lage des Netzes muss schon eingerechnet sein.
-export function kacheln(parent, geo, mat, feld, verdeckt) {
-  const A = geo.attributes.position.array, I = geo.index?.array || Uint32Array.from({ length: A.length / 3 }, (_, i) => i), n = I.length / 3, K = new Int32Array(n), zahl = new Map();
-  for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, k = (Math.floor((A[a] + A[b] + A[c]) / 3 / feld) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) / 3 / feld) + 512; K[t] = k; zahl.set(k, (zahl.get(k) || 0) + 3); }
+// fern = { n, stufen: [ab1, ab2] }: Gitternetz mit n Ecken je Zeile (PlaneGeometry). Ab diesen Entfernungen (m) fasst jede Kachel innen 2×2 bzw. 4×4 Felder zusammen,
+// soweit sich die Höhe dadurch um höchstens 8 bzw. 25 cm ändert (fehler: [m, m]);
+// ihre Randecken bleiben stehen, deshalb schließen Kacheln verschiedener Stufen ohne Ritzen aneinander. Nur zusätzliche Dreieckslisten, dieselben Ecken und Normalen.
+export function kacheln(parent, geo, mat, feld, verdeckt, fern = null) {
+  const A = geo.attributes.position.array, I = geo.index?.array || Uint32Array.from({ length: A.length / 3 }, (_, i) => i), n = I.length / 3, K = new Int32Array(n), zahl = new Map(), N = fern?.n;
+  const Z = N ? Math.max(4, Math.round(feld / Math.hypot(A[3] - A[0], A[5] - A[2]) / 4) * 4) : 0;   // Felder je Kachel, durch vier teilbar
+  for (let t = 0; t < n; t++) {
+    const p = I[t * 3], q = I[t * 3 + 1], r = I[t * 3 + 2], a = p * 3, b = q * 3, c = r * 3;
+    const k = N ? Math.floor(Math.min(p % N, q % N, r % N) / Z) * 1024 + Math.floor(Math.floor(Math.min(p, q, r) / N) / Z) : (Math.floor((A[a] + A[b] + A[c]) / 3 / feld) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) / 3 / feld) + 512; K[t] = k; zahl.set(k, (zahl.get(k) || 0) + 3);
+  }
   const J = new I.constructor(I.length), wo = new Map(), teile = []; let s = 0; for (const [key, count] of zahl) { wo.set(key, s); teile.push({ key, start: s, count }); s += count; }
   for (let t = 0; t < n; t++) { const o = wo.get(K[t]); J[o] = I[t * 3]; J[o + 1] = I[t * 3 + 1]; J[o + 2] = I[t * 3 + 2]; wo.set(K[t], o + 3); }
-  geo.setIndex(new THREE.BufferAttribute(J, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g, { verdeckt }), m = w.netz(geo, mat, teile); w.fertig(); return m;
+  let L = J; if (N) {
+    const rand = new Set(), L2 = Array.from(J), letzte = N - 1;   // Randecken von Löchern im Netz: Kanten, die nur ein Dreieck hat
+    { const E = new Map(); for (let t = 0; t < J.length; t += 3) for (let e = 0; e < 3; e++) { const a = J[t + e], b = J[t + (e + 1) % 3], k = Math.min(a, b) * 1048576 + Math.max(a, b); E.set(k, (E.get(k) || 0) + 1); } for (const [k, z] of E) if (z === 1) { rand.add(Math.floor(k / 1048576)); rand.add(k % 1048576); } }
+    const nach = (v, w) => { if (rand.has(v)) return v; const x = v % N, y = (v - x) / N, i = x % Z, j = y % Z; if (!i || !j || x === letzte || y === letzte) return v; const r = (e, g, m) => { const o = g - e, u = Math.min(Z, m - o); let q = Math.round(e / w) * w; if (q < w) q = w; if (q > u - w) q = Math.max(w, u - w); return q >= u ? g : o + q; }, z = r(j, y, letzte) * N + r(i, x, letzte); return rand.has(z) ? v : z; };
+    // größter Höhenunterschied zwischen dem feinen Netz und einer groben Liste
+    const abweichung = (l) => { let m = 0; for (let k = 0; k < l.length; k += 3) { const a = l[k], b = l[k + 1], c = l[k + 2], ax = a % N, bx = b % N, cx = c % N, ay = (a - ax) / N, by = (b - bx) / N, cy = (c - cx) / N, f = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (!f) continue; const ha = A[a * 3 + 1], hb = A[b * 3 + 1] - ha, hc = A[c * 3 + 1] - ha;
+      for (let y = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy); y <= y1; y++) for (let x = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx); x <= x1; x++) { const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / f, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / f; if (u < 0 || v < 0 || u + v > 1) continue; const d = Math.abs(ha + u * hb + v * hc - A[(y * N + x) * 3 + 1]); if (d > m) m = d; } } return m; };
+    const grenze = fern.fehler || [0.08, 0.25];
+    for (const t of teile) {
+      let loch = false; for (let k = t.start; k < t.start + t.count && !loch; k++) { const v = J[k], x = v % N; loch = rand.has(v) && x > 0 && x < letzte && v >= N && v < N * letzte; }
+      const D = [t.start, t.count]; t.fern = [...D, ...D]; if (loch) continue;   // Kacheln am Rand eines Lochs bleiben fein
+      for (const w of [2, 4]) {
+        const l = []; for (let k = t.start; k < t.start + t.count; k += 3) { const a = nach(J[k], w), b = nach(J[k + 1], w), c = nach(J[k + 2], w); if (a !== b && b !== c && a !== c) l.push(a, b, c); }
+        const m = abweichung(l); if (m > grenze[1]) break; const ab = L2.length; for (const v of l) L2.push(v); if (m <= grenze[0]) { t.fern[0] = ab; t.fern[1] = l.length; } t.fern[2] = ab; t.fern[3] = l.length;
+      }
+    }
+    L = new I.constructor(L2);
+  }
+  geo.setIndex(new THREE.BufferAttribute(L, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g, { verdeckt, stufen: fern?.stufen }), m = w.netz(geo, mat, teile); w.fertig(); return m;
 }
 
 // Instanzen nach Feldern sortieren (an Ort und Stelle), damit je Bild nur die Felder in Reichweite durchgesehen werden. Je Feld: Mitte x, Mitte z, von, bis
