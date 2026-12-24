@@ -528,6 +528,12 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 - Truhen liegen nicht im StaticBatch. `truhenNetze` in `view.js` nimmt die zwei Fernstufen aus der `_fern.bin`: Quest ab 9 und 20 m, PC ab 16 und 32 m (`TRUHE_AB`). Fehlt die Liste oder passt sie nicht zum Netz, bleibt die Truhe überall fein.
 - Die Rückseiten der Truhen sind einzeln neu gerechnet (`NUR=Truhe` für `tools/assets/rueckseiten.mjs`) und in die bestehenden `_rueck.bin` eingesetzt.
 
+## Gleise, Wanduhr und Wegweiser der Mine (Pakete 34 und 35, vom Projektinhaber bereitgestellt)
+
+- `EH_Gleis` hat ein Schotterbett zwischen den Schwellen, auf der Quest dazu Fuß, Steg und Kopf der Schiene. `EH_Gleis_Bruch` ist nur am PC feiner. Länge, Spurweite und Schwellenabstand sind gleich.
+- `EH_Uhr` liegt jetzt in beiden Zusatzbausätzen (`erzherz_plus`, `erzherz_mobil_plus`): drei Zahnräder, Minutenstriche, Gewichte an Ketten. `EH_Wegweiser` ist auf der Quest die PC-Fassung (die Laterne hatte dort keine Streben).
+- Die Rückseiten dieser Teile sind einzeln neu gerechnet und eingesetzt.
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).
