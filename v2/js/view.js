@@ -112,6 +112,7 @@ function chestWood() {
 const FX_EXT = {};
 export function registerLooks(defs) { Object.assign(LOOK, defs); }
 export function registerProjLooks(defs) { Object.assign(PROJ_LOOK, defs); }
+const VORAB = new Map(); export function registerMuster(ebene, name, fn) { VORAB.set(name, { ebene, fn, netz: null }); } // Netze, die erst mitten im Kampf entstehen: ihr Shader wird schon beim Laden übersetzt
 export function registerFx(kind, fn) { FX_EXT[kind] = fn; } // fn(view, ev) für Ereignisse { t: 'fx', k: kind }
 
 // Weicher Schatten unter den Gegnern (eine Textur für alle, bleibt über alle Runs bestehen)
@@ -380,7 +381,7 @@ export class View {
   }
 
   // Beute und Lebensbalken zum Vorwärmen (siehe warm.js)
-  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : [])]; }
+  samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : []), ...[...VORAB.values()].filter(q => q.ebene === this.ctx.ebene).map(q => q.netz ??= q.fn())]; }
 
   createPick(kind, q, spell) {
     const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(3, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? stufe : ''), neu = fundDa(n);

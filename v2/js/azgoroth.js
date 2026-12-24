@@ -237,9 +237,12 @@ function scheibe(view, x, y, z, r, d, farbe, deck) {
 }
 // Schatten des herabstürzenden Drachen: weicher dunkler Fleck, der erst mit ihm über den Boden zieht und dann in der Mitte wächst
 let SCHATTEN = null;
-function schatten(view, ev) {
+const schattenNetz = () => {
   if (!SCHATTEN) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 2, 32, 32, 32); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.55, 'rgba(0,0,0,0.75)'); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); SCHATTEN = new THREE.CanvasTexture(c); }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: SCHATTEN, transparent: true, depthWrite: false, opacity: 0, fog: false })); m.renderOrder = 1; view.scene.add(m); const t0 = view.time;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: SCHATTEN, transparent: true, depthWrite: false, opacity: 0, fog: false })); m.renderOrder = 1; return m;
+};
+function schatten(view, ev) {
+  const m = schattenNetz(), t0 = view.time; view.scene.add(m);
   const y = boden(view, ev.x, ev.z) + 0.03; m.position.set(ev.x, y, ev.z); m.frustumCulled = false;
   m.onBeforeRender = () => { const k = Math.min(1, (view.time - t0) / ev.d); m.material.opacity = 0.15 + 0.6 * k * k; const s = ev.r * (0.35 + 0.65 * k); m.scale.set(s, 1, s); m.updateMatrixWorld(); };
   setTimeout(() => { view.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }, ev.d * 1000 + 120);
@@ -288,8 +291,9 @@ export const AZGOR_EVENTS = {
   l5tornado(view, ev) { sfx('slamWarn'); const p = [ev.x, boden(view, ev.x, ev.z), ev.z]; once(view, 'feuertornado', 'cast', { at: p, scale: [ev.r, 1, ev.r], end: () => loop(view, 'feuertornado', 'area', { at: p, scale: ev.r, life: ev.d, follow: (f, dt) => { p[0] += (ev.vx || 0) * dt; p[2] += (ev.vz || 0) * dt; p[1] = boden(view, p[0], p[2]); f.root.position.fromArray(p); }, end: () => once(view, 'feuertornado', 'impact', { at: p, scale: ev.r }) }) }); },
 };
 
-// Aufruf in register(), nach registerBossFx(): azgorRegister({ registerLooks, registerFx, registerRuneProj });
-export function azgorRegister({ registerLooks, registerFx, registerRuneProj }) {
+// Aufruf in register(), nach registerBossFx(): azgorRegister({ registerLooks, registerFx, registerRuneProj, registerMuster });
+export function azgorRegister({ registerLooks, registerFx, registerRuneProj, registerMuster }) {
+  registerMuster?.(5, 'sturzschatten', schattenNetz);
   registerLooks?.({ azgor: AZGOR_LOOK, phoenix: PHOENIX_LOOK });
   if (registerFx) for (const [k, f] of Object.entries(AZGOR_EVENTS)) registerFx(k, f);
   registerRuneProj?.('hglut', 'hoellenglut', 1.35, 1.6, 0xff6a20);
