@@ -3,18 +3,12 @@ import * as art from '../../sternensiegel/atelier.js';
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
 import { Leuchtspur } from './spur.js';
-import { matchRunes, prefixScore, RUNES } from './runes.js';
+import { waehle, malEbene } from './runenwahl.js';
 import { SPELLS, zeitK } from './spells.js';
 import { upOf } from './progress.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-// Schwellen fürs Einrasten (strenger seit der Spiralen-Rückmeldung): Mindestgüte, Abstand zur zweitbesten Rune und wie lange
-// die Stabspitze am Ende stillstehen muss. Kann die Zeichnung noch der Anfang einer anderen ausgerüsteten Rune sein, rastet
-// sie erst nach längerem Verweilen ein (oder beim Loslassen, dann zählt die fertige Zeichnung).
-const LOCK_SCORE = 0.83, LOCK_MARGIN = 0.045, BASE_SCORE = 0.7, BASE_MARGIN = 0.025;
-const DWELL = { base: 0.14, line: 0.18, rune: 0.24, closed: 0.08, wait: 0.5, waitLine: 0.32 };
-
 export class Casting {
   constructor(game) {
     this.g = game; this.rig = game.rig;
@@ -36,7 +30,10 @@ export class Casting {
     this.state = 'draw'; this.pts3 = []; this.pts2 = []; this.len = 0; this.still = 0; this.anchor = null; this.evalT = 0; this.locked = null; this.guess = null; this.t = 0;
     const qd = this.rig.dolly.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.q0.copy(this.rig.camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(qd);
-    this.right = V(1, 0, 0).applyQuaternion(this.q0); this.up = V(0, 1, 0).applyQuaternion(this.q0);
+    // Zeichenfläche quer zum Blick. Oben ist oben im Raum, nicht am schief gehaltenen Kopf (außer man schaut fast senkrecht)
+    const vorn = V(0, 0, -1).applyQuaternion(this.q0), kopf = V(0, 1, 0).applyQuaternion(this.q0);
+    this.up = Math.abs(vorn.y) > 0.9 ? kopf : V(0, 1, 0).addScaledVector(vorn, -vorn.y).normalize(); this.right = vorn.clone().cross(this.up).normalize();
+    this.basis = { v: vorn, h: this.up, k: this.rig.dolly.worldToLocal(this.rig.camera.getWorldPosition(V())) };
     const vr = this.rig.mode === 'vr', spur = this.g.trail?.()?.id || 'standard';
     if (vr) this.spur.beginne(spur, this.rig.dolly, this.right, this.up, V(0, 1, 0)); else this.spur.beginne(spur, this.rig.camera, V(1, 0, 0), V(0, 1, 0), V(0, 1, 0).applyQuaternion(this.rig.camera.getWorldQuaternion(new THREE.Quaternion()).invert()), false);
     this.rig.pulse('right', 0.15, 30); sfx('draw');
@@ -66,29 +63,10 @@ export class Casting {
   reset() { this.state = 'idle'; this.locked = null; this.spur.verpuffe(); this.beam.visible = false; this.dot.visible = false; this.rig.glimmen(0.1); this.rig.wandGlow.material.color.set(this.rig.wandBase ?? 0xb48cff); this.drawMouse(null); }
 
   evaluate(final) {
-    const eq = this.g.equipped().filter(e => e);
-    const minLen = this.rig.mode === 'vr' ? 0.14 : 45;
-    if (this.len < minLen || this.pts2.length < 4) return null;
-    const ids = [...new Set(eq.map(e => SPELLS[e.id].rune))];
-    const res = matchRunes(this.pts2, ids);
-    this.guess = res;
-    if (!res.id) return null;
-    // Basiszauber (die beiden eigenen des Magiers) sind bewusst nachsichtig: sie müssen im Getümmel sicher gelingen.
-    // Gefundene Zauber verlangen weiterhin eine sauber gezeichnete Rune.
-    const isBase = eq.some(e => e.key[0] === 'b' && SPELLS[e.id].rune === res.id);
-    // Je eindeutiger (großer Abstand zur zweitbesten Rune), desto weniger Formtreue wird verlangt – höchstens 0,07 weniger
-    const ease = Math.min(0.07, Math.max(0, res.margin - 0.2) * 0.35);
-    if (res.score < (isBase ? BASE_SCORE : LOCK_SCORE) - ease || res.margin < (isBase ? BASE_MARGIN : LOCK_MARGIN)) return null;
-    const rune = RUNES[res.id], entry = eq.find(e => SPELLS[e.id].rune === res.id);
-    if (!final) {
-      // Noch am Zeichnen? Passt die Zeichnung fast so gut zum Anfang einer anderen ausgerüsteten Rune (z. B. die erste Windung
-      // einer Spirale zum Kreis), wird weitergezeichnet statt eingerastet
-      const longer = ids.some(id => id !== res.id && prefixScore(this.pts2, id) > res.score - 0.05);
-      const need = longer ? (rune.line != null ? DWELL.waitLine : DWELL.wait)
-        : (rune.closed && res.closed && res.score > 0.88 ? DWELL.closed : isBase ? DWELL.base : rune.line != null ? DWELL.line : DWELL.rune) * zeitK(upOf(entry.id));   // Verbesserung „Zauberzeit“
-      if (this.still < need) return null;
-    }
-    return { entry, res };
+    const eq = this.g.equipped().filter(e => e), vr = this.rig.mode === 'vr';
+    if (this.len < (vr ? 0.14 : 45) || this.pts2.length < 4) return null;
+    const schraeg = vr ? malEbene(this.pts3, this.basis) : null, { res, treffer } = waehle(schraeg ? [this.pts2, schraeg] : [this.pts2], eq, this.still, final, id => zeitK(upOf(id)));
+    this.guess = res; return treffer ? { entry: treffer, res } : null;
   }
 
   update(dt) {
