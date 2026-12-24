@@ -78,12 +78,12 @@ export function koenigshalle(A, saeulen, portal, { seg, circle, lamps }) {
   }
   T('Krone', cx, cz, 0); schein(cx, 5.5, cz, [0.92, 0.90, 0.82], 10, A.r + 9, 190);
   // tragende Säulen: Deckung im Kampf, je zwei Ketten zur Krone
-  for (const p of saeulen) { const a = Math.atan2(p.z - cz, p.x - cx), rot = ein(a), l = Math.hypot(p.x - cx, p.z - cz); T('Saeule', p.x, p.z, rot); circle(p.x, p.z, 1.46, 'saeule'); schatten.push({ x: p.x, z: p.z, r: 3.1 }); const [u, v] = O(a, l - 2.0); schein(u, 1.4, v, TUER, 1.4, 8, 4.5);
+  for (const p of saeulen) { const a = Math.atan2(p.z - cz, p.x - cx), rot = ein(a), l = Math.hypot(p.x - cx, p.z - cz); T('Saeule', p.x, p.z, rot); circle(p.x, p.z, 1.46, 'saeule'); for (const [u, v] of [[1.12, 1.04], [-1.12, 1.04], [1.12, -1.04], [-1.12, -1.04]]) { const [x, z] = lokal(p.x, p.z, rot, u, v); circle(x, z, 0.32, 'saeule'); } schatten.push({ x: p.x, z: p.z, r: 3.1 }); const [u, v] = O(a, l - 2.0); schein(u, 1.4, v, TUER, 1.4, 8, 4.5);
     const r0 = 2.9, r1 = l - 1.0, [mx, mz] = O(a, (r0 + r1) / 2); T('Kette', mx, mz, rot + PI / 2, { y: 9.5, sx: (r1 - r0) / 8 }); }
   // Feuerbecken an Tor, Durchgang und unter den Königen der Mitte; Ambosse neben den Schmelzöfen
   const becken = (x, z, rot) => { T('Becken', x, z, rot); circle(x, z, 0.95, 'ding'); schatten.push({ x, z, r: 1.7 }); feuer.push({ x, z, y: 1.3, b: 1.1, h: 1.6, funken: 10, hof: 5.5 }); schein(x, 2.0, z, [1.0, 0.52, 0.2], 2.4, 10, 6); };
   for (const s of [-1, 1]) { becken(cx + s * 3.1, portal.z + 1.6, 0); becken(cx + s * 3.6, cz + 17.0, 0); for (const g of [-11.25, 11.25]) { const [x, z] = O((s < 0 ? PI : 0) + g / 180 * PI, 17.0); becken(x, z, 0); }
-    for (const g of [33.75, 123.75]) { const a = -PI / 2 + s * g / 180 * PI, [x, z] = O(a, 17.1), rot = ein(a) + s * 0.25; T('Amboss', x, z, rot); for (const [u, v, r] of [[0, 0, 0.72], [-0.85, 0.35, 0.45]]) { const [p, q] = lokal(x, z, rot, u, v); circle(p, q, r, 'ding'); } schatten.push({ x, z, r: 1.5, k: 0.5 }); } }
+    for (const g of [33.75, 123.75]) { const a = -PI / 2 + s * g / 180 * PI, [x, z] = O(a, 17.1), rot = ein(a) + s * 0.25; T('Amboss', x, z, rot); for (const [u, v, r] of [[0, 0, 0.72], [-0.85, 0.35, 0.45], [1.05, 0.2, 0.42]]) { const [p, q] = lokal(x, z, rot, u, v); circle(p, q, r, 'ding'); } schatten.push({ x, z, r: 1.5, k: 0.5 }); } }
   return { nr: 3, x: cx, z: cz, rot: 0, R: A.r, teile, feuer, laub: [], schatten };
 }
 
