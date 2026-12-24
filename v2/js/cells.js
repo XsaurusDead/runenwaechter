@@ -6,7 +6,7 @@ import { still } from './scenegraph.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const WERKE = new Set(), M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
-export const ZELLEN = { alles: false };   // true: alles zeichnen (Vorwärmen, Prüfwerkzeuge)
+export const ZELLEN = { alles: false, grob: 0 };   // alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung)
 let ext, extGl = null;
 const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle
 
@@ -74,7 +74,7 @@ export class Zellwerk {
     }
     for (const m of this.netze) {
       const z = m.userData.zellen, von = z.von, zahl = z.zahl, by = z.byte; let q = 0, ende = -1;
-      for (let k = 0; k < n; k++) { const c = S[k], w = W ? W[c] : 0, a = von[w][c], l = zahl[w][c]; if (a === undefined) continue; if (a === ende) z.anzahl[q - 1] += l; else { z.ab[q] = a * by; z.anzahl[q++] = l; } ende = a + l; }
+      for (let k = 0; k < n; k++) { const c = S[k], w = W ? Math.max(W[c], ZELLEN.grob) : 0, a = von[w][c], l = zahl[w][c]; if (a === undefined) continue; if (a === ende) z.anzahl[q - 1] += l; else { z.ab[q] = a * by; z.anzahl[q++] = l; } ende = a + l; }
       z.n = q; m.visible = q > 0; if (q) m.geometry.setDrawRange(z.ab[0] / by, z.anzahl[0]);
     }
   }

@@ -450,6 +450,15 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   // Kohleflöz: schwarzes, kantiges Band am Stoß. Jede Bruchfläche fängt das Licht anders (Glanzkohle)
   const coalMat = findMat('Mine_Kohle', 0x17181e), coalGlint = findMat('Mine_Kohleglanz', 0x2c3442);
+  // Hinter den Brocken liegt eine zerklüftete Kohleschicht, sonst schiene zwischen ihnen der braune Fels durch. Gleicher Stoff wie die Brocken, also kein eigener Zeichenaufruf
+  const schicht = new Map(), kohleschicht = (name, nr) => {
+    const teil = lib['EH_' + name]?.parts.find(p => p.geo.attributes.uv && p.geo.attributes.color); if (!teil) return null; const k = name + nr % 4; if (schicht.has(k)) return schicht.get(k);
+    const G = teil.geo.attributes, X = [-0.58, -0.3, 0, 0.3, 0.58], Y = [0.36, 0.66, 1.0, 1.4, 1.8], P = [], I = [], z01 = (i, j, q) => { const s = Math.sin(i * 12.9898 + j * 78.233 + (nr % 4) * 37.7 + q * 4.1) * 43758.5453; return s - Math.floor(s); };
+    for (let j = 0; j < 5; j++) for (let i = -1; i < 6; i++) { const rand = i < 0 || i > 4, u = Math.max(0, Math.min(4, i)); P.push(X[u] + (u % 4 ? (z01(u, j, 1) - 0.5) * 0.12 : 0), Y[j] + (z01(u % 4 ? u : 0, j, 2) - 0.5) * (j % 4 ? 0.12 : 0.24), rand ? -0.3 : j % 4 ? -0.05 + z01(u % 4 ? u : 0, j, 3) * 0.06 : -0.12); }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const a = j * 7 + i; I.push(a, a + 1, a + 8, a, a + 8, a + 7); }
+    const g = new THREE.BufferGeometry(), n = P.length / 3, F = new Float32Array(n * G.color.itemSize).fill(0.13), T = new Float32Array(n * 2); if (G.color.itemSize === 4) for (let i = 3; i < F.length; i += 4) F[i] = 1; for (let i = 0; i < n; i++) { T[i * 2] = G.uv.getX(0); T[i * 2 + 1] = G.uv.getY(0); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(F, G.color.itemSize)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); const e = { geo: g, mat: teil.mat }; schicht.set(k, e); return e;
+  };
   for (const s of L.seams) {
     const along = s.horiz ? [1, 0] : [0, 1], out = s.horiz ? [0, s.side] : [s.side, 0];
     const wx = s.x + out[0] * (s.w / 2), wz = s.z + out[1] * (s.w / 2), n = Math.ceil(s.len / 0.42), pos = [], shine = [];
@@ -457,7 +466,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (hatEH('Floez_1')) {   // Meterstücke, Schauseite in den Gang; an Öffnungen bleibt die Wand frei
       const N = Math.max(1, Math.round(s.len)), sx = s.len / N, rot = Math.atan2(-out[0], -out[1]);
       for (let i = 0; i < N; i++) { const t = -s.len / 2 + (i + 0.5) * sx, frei = (q, d) => { const w = pt(t + q * sx, 0, d); return L.walkAt(w[0], w[2]); }; let d = 0.2; while (d > -1.8 && frei(0, d)) d -= 0.1;   // bis an den echten Fels
-        if (d === 0.2 || d <= -1.8 || frei(-0.42, d - 0.12) || frei(0.42, d - 0.12)) continue; const w = pt(t, 0, d + 0.07); setze('Floez_' + (1 + (i + Math.round(s.x) & 1)), mtx(w[0], 0, w[2], rot, V(sx * 1.04, 1, 1))); }
+        if (d === 0.2 || d <= -1.8 || frei(-0.42, d - 0.12) || frei(0.42, d - 0.12)) continue; const w = pt(t, 0, d + 0.07); const name = 'Floez_' + (1 + (i + Math.round(s.x) & 1)), m = mtx(w[0], 0, w[2], rot, V(sx * 1.04, 1, 1)), k = kohleschicht(name, i); setze(name, m); if (k) batch.addGeo(k.geo, k.mat, m); }
       continue;
     }
     let prev = null;
