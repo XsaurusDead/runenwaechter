@@ -253,6 +253,10 @@ High-Poly-Pakete je Ebene“). Fehlt das Kit, eine Fernstufe oder eine einzelne 
 weiter. Die alten Bausätze `stage1.glb` und `windhain.glb` (zusammen 7,7 MB) bleiben dafür im Projekt, werden aber nur noch geladen,
 wenn das hochaufgelöste Kit einer Ebene ausfällt (`loadLevel` in `main.js`, `load` in `level1.js`).
 
+Gegner, Tiere und Minibosse aller fünf Ebenen haben ausgearbeitete Gesichter: Augäpfel mit Iris und Pupille in Höhlen mit Lidern, Brauen, Nase,
+Mund und Zähne aus einem gemeinsamen Baukasten (Quelle beim Projektinhaber). Kopf und Gesicht bekommen beim Vereinfachen einen festen Anteil der
+Dreiecke, damit sie auch in der leichten Fassung lesbar bleiben.
+
 Nach jeder Änderung an einem Kit die Fernstufen neu rechnen (`MESHOPT` wie bei `glb_pack.mjs`); passen Ecken- und Dreieckszahl nicht mehr,
 übergeht das Spiel den Eintrag. Die ersten beiden Stufen der leichten Fassung kamen mit dem Paket und sind eine Spur gröber als die Vorgaben von
 `stufen.mjs`.
