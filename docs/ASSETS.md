@@ -171,6 +171,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
 | `figurfern.mjs` | hängt an die GLB-Dateien der Magier und des Händlers kürzere Dreieckslisten für die Ferne (`primitive.extras.fern`), nach jeder Änderung an einer Figur neu ausführen: `node figurfern.mjs .011 …_mobil.glb` (Quest), `node figurfern.mjs .005,.011 ….glb` (PC) |
 | `pflanzenstufen.mjs` | schreibt die Fernlisten nur für die genannten Pflanzen eines Kits neu und lässt alle übrigen stehen: `node pflanzenstufen.mjs <kit>_fern.bin <kit>.glb .35 <Namen>` (PC), `.08` statt `.35` für die Quest; danach `rueckseiten.mjs` |
+| `einzelstufen.mjs` | schreibt die Fernlisten nur für die genannten Bausteine eines Kits neu, mit fester Zielzahl an Dreiecken: `node einzelstufen.mjs <kit>_fern.bin <kit>.glb Name=Stufe1 …` (mit eigener `_fern`-Fassung) oder `Name=Stufe1,Stufe2,Weit`; danach `rueckseiten.mjs` |
 | `rueckseiten.mjs` | sucht für ein Kit alle Dreiecke, deren Rückseite ein Spieler im Spiel sehen kann (`<kit>_rueck.bin`). `v2/js/rueckseiten.js` legt dafür beim Laden Gegenstücke an, sonst sähe man durch Kessel, Dächer und Säulenringe hindurch. Nach jeder Änderung an einem Kit und seiner `_fern.bin` neu ausführen, sonst gelten die alten Listen nicht mehr und das Kit bleibt einseitig |
 | `figurstufe.mjs` | kürzere Dreieckslisten für Figuren mit Skelett, mehrere Figuren in einer Datei |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
@@ -502,6 +503,11 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 
 - Bäume und Büsche der Ebenen 1 und 2, Weide, Apfelbaum und Schmucktanne (`lebenswelt/w1`, `w2`) sowie Agave, Papyrus, Rohrkolben und Palmen der Ebene 4 haben neue mittlere und ferne Fassungen (`…_mittel`, `…_fern`). Stämme, Höhen und Kronenmaße sind gleich geblieben.
 - Jede `…_fern`-Fassung hat in der `_fern.bin` des Kits eine Weitstufe: Der Kern der Krone bleibt ganz, die meisten Einzelblätter fallen weg. Fehlt sie oder passt sie nicht zum Netz, wird der Wald am Horizont voll gezeichnet (Ebene 1, Quest: über 100.000 Dreiecke mehr). Nach jedem Tausch einer Pflanze `pflanzenstufen.mjs` ausführen.
+
+## Wüste auf der Quest (Paket 30, vom Projektinhaber bereitgestellt)
+
+- 43 Bausteine der Ebene 4 haben in `duenenglanz_mobil` und `duenenglanz_mobil_plus` eine feinere nahe Fassung. Ab der ersten Fernstufe zeichnen sie ungefähr so viele Dreiecke wie vorher (`einzelstufen.mjs`), die `…_fern`-Fassungen sind unverändert. Der Grundriss liegt jetzt näher am PC-Modell, die Hindernisse in `umriss.js` gelten weiter.
+- `DG_Uferstein1` bis `3` haben im Quest-Kit eine mittlere Fassung (`…_mittel`). Ufersteine und Schilf liegen in Zellen von 8 m statt alle in einer, sonst wird das ganze Ufer fein gezeichnet, sobald man an einer Stelle davorsteht (`steht` in `world4.js`).
 
 ## Kampfarenen (`v2/assets/arena/`)
 

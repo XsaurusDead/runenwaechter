@@ -249,7 +249,7 @@ export function buildWorld4(L, scene, Q = 1) {
   // Ufer der Oase: Steine und Kies einzeln an der wirklichen Wasserlinie, dazwischen offener Strand; Schilf im flachen Wasser
   if (hatDG('Uferstein1')) {
     const ru = makeRng((L.seed ^ 0x51a7) >>> 0), linie = (a) => { let d = oasis.r * 0.5; while (d < oasis.r && HM(oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d) < oasenY) d += 0.12; return d; };
-    const steht = (n, a, d, s, y) => { const x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; fixed.add(n, y == null ? onSlope(x, z, Math.atan2(-Math.cos(a), -Math.sin(a)) + (ru() - 0.5) * 0.7 + (ru() < 0.5 ? Math.PI : 0), s, 0.5, -0.05) : M4(x, y, z, ru() * 6.283, s), ck(oasis.x, oasis.z)); };
+    const steht = (n, a, d, s, y) => { const x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; fixed.add(n, y == null ? onSlope(x, z, Math.atan2(-Math.cos(a), -Math.sin(a)) + (ru() - 0.5) * 0.7 + (ru() < 0.5 ? Math.PI : 0), s, 0.5, -0.05) : M4(x, y, z, ru() * 6.283, s), `u${cell(x, 8)},${cell(z, 8)}`); };   // kleine Zellen: nur das nahe Ufer ist fein
     for (let a = ru() * 0.4, ende = a + 6.283, strand = 0; a < ende; ) { const d = linie(a), k = ru();
       if (strand > 0) { strand--; if (ru() < 0.5) steht('DG_Uferstein3', a, d + 0.3 + ru() * 0.7, 0.6 + ru() * 0.4); a += 1.7 / d; continue; }   // Strand: nur vereinzelt Kies
       const n = k < 0.36 ? 'DG_Uferstein1' : k < 0.66 ? 'DG_Uferstein2' : 'DG_Uferstein3', s = 0.7 + ru() * 0.5; steht(n, a, d + 0.05 + ru() * 0.35, s); a += (n === 'DG_Uferstein3' ? 1.3 : 2.0) * s / d; if (ru() < 0.16) strand = 2 + Math.floor(ru() * 2); }
