@@ -992,11 +992,14 @@ Glutbild 2048²), also einen Zeichenaufruf je Kachel. Die Mitte bleibt frei, Ein
 | Ebene | Arena | Bausteine |
 |---|---|---|
 | 1 | Ahnenhain (Lager des Waldriesen) | Trilith, Nische mit Standbild, Bruch, Wurzeltor, hohle Ahneneiche, Runenstele, Feuerschale, Thron, Laternengirlande |
+| 2 | Winterhof (Burghof von Hrimgar) | Glasfenster (zwei Motive), Ritternische, gefrorener Wasserfall, Strebepfeiler mit Laterne, Säule mit Eiskrone und blauem Feuer (Deckung), Laternenkette, Thron vor Eisfächer, Feuerbecken, Kristallgruppe |
 
 - **Modelle** (`tools/arena/a<N>.py`, Werkzeug `werk.py`): Blender als Python-Modul (`pip install bpy --target <Ordner>`, `BPY=<Ordner>`). `python3 a1.py schau`
   macht Vorschaubilder, `python3 a1.py backe` backt und schreibt das GLB. Vorderseite ist −y (im Spiel +z, zur Mitte). Gravuren kommen aus `zeichen.py`.
 - **Boden** (`boden.py <N>`): Höhenfeld in Metern, daraus Farbe, Relief und Glut. Linke Bildhälfte = ein Sektor (im Spiel abwechselnd gespiegelt), rechts
   oben das Mittelbild. `<name>_oben.jpg` zeigt den fertigen Boden von oben.
+- **Sicht im Burghof** (`hofblick.js`): Die Ringmauer verdeckt vom Hof aus das tiefer liegende Tal und vom Tal aus den Hofboden. Solche Zellen werden nicht
+  gezeichnet; durch das Tor bleibt alles sichtbar. Spart im Hof rund ein Drittel der Dreiecke.
 - **Packen** (`packe.sh <N>`, braucht `MESHOPT`): GLB für PC und Quest, Fernstufen (`stufen.mjs`: gröbere Dreieckslisten auf denselben Ecken, Efeu und Farn
   werden ausgedünnt) und Bodenbilder nach `assets/arena/`. Kit und `_fern.bin` gehören immer zusammen.
 - **Grundriss** (`arenaplan.js`, nur Zahlen): setzt Bausteine, Feuer, Kronen, Hindernisse und Truhe in `L.arenaBau`. Winkel zählen vom Eingang aus.

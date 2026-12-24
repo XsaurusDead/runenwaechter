@@ -105,7 +105,7 @@ function felderSortiert(mats, kugel, n) {
 
 // Einzelne Bäume (oder andere Instanzen) bis zu einer Entfernung: ein Aufruf je Baumart und Teil, gefüllt nur mit dem, was zu sehen ist
 export class Streuwerk {
-  constructor(parent, dist, ab = 0, verdeckt = null) { this.parent = parent; this.dist = dist; this.ab = ab; this.verdeckt = verdeckt; this.arten = []; WERKE.add(this); }   // ab: nähere Instanzen entfallen (die feinere Stufe zeichnet sie) · verdeckt(cx, cy, cz, x, z, r): true, wenn die Instanz hinter einer Mauer liegt
+  constructor(parent, dist, ab = 0, verdeckt = null) { this.parent = parent; this.dist = dist; this.ab = ab; this.verdeckt = verdeckt; this.arten = []; WERKE.add(this); }   // ab: nähere Instanzen entfallen (die feinere Stufe zeichnet sie) · verdeckt(cx, cy, cz, x, z, r, y): true, wenn die Instanz hinter einer Mauer liegt
   // mats: Float32Array mit 16 Werten je Instanz, kugel: [Höhe der Mitte, Radius] je Instanz
   art(teile, mats, kugel) {
     const n = mats.length / 16, felder = felderSortiert(mats, kugel, n), attr = new THREE.InstancedBufferAttribute(new Float32Array(mats), 16).setUsage(THREE.DynamicDrawUsage), netze = teile.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return im; });
@@ -121,7 +121,7 @@ export class Streuwerk {
         const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; if (d2 > R2 || d2 < A2) continue;
         const y = Q[i * 16 + 13] + a.kugel[i * 2], r = a.kugel[i * 2 + 1]; let da = true;
         for (let p = 0; p < 24; p += 4) if (P[p] * x + P[p + 1] * y + P[p + 2] * z + P[p + 3] < -r) { da = false; break; }
-        if (!da || zu?.(cx, cy, cz, x, z, r)) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;
+        if (!da || zu?.(cx, cy, cz, x, z, r, y)) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;
       } }
       if (neu || n > a.z) { const T = a.attr.array; for (let k = 0; k < n; k++) { const o = L[k] * 16; for (let e = 0; e < 16; e++) T[k * 16 + e] = Q[o + e]; } a.attr.clearUpdateRanges(); a.attr.addUpdateRange(0, n * 16); a.attr.needsUpdate = n > 0; }
       a.z = n; for (const m of a.netze) { m.count = n; m.visible = n > 0; }

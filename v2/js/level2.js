@@ -28,6 +28,7 @@ import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { ladeReifkrone, ladeFrosteffekte, ladeBewegt, reifkroneDa } from './reifkrone.js';
 import { gangart } from './gang.js';
 import { buildWorld2 } from './world2.js';
+import { ladeArena } from './arenen.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -283,7 +284,7 @@ export async function load({ loadCreature, loadKit, light }) {
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : bewegt(n)),
     creatures.stag ? null : loadCreature('stag', `assets/morgenhain/stag${light ? '_mobil' : ''}.glb`).catch(() => loadCreature('stag', 'assets/creatures/stag.glb'))]);   // der Hirsch lebt auch hier
   await figurStufen(`assets/reifkrone/figuren${light ? '_mobil' : ''}_fern.bin`, FROST_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
-  await ladeLebenswelt(2, { loadKit, light });
+  await Promise.all([ladeLebenswelt(2, { loadKit, light }), ladeArena(2, loadKit, light)]);
   gangart('frostwolf', { weit: 1.7 }); gangart('frostritter', { weit: 1.6 }); gangart('eisskorpion', { weit: 1.5, sprung: 0 }); gangart('frostriese', { weit: 1.5, sprung: 0 }); gangart('koloss', { weit: 1.45, sprung: 0 });
 }
 

@@ -13,6 +13,7 @@ import { lichthoefe } from './lichthof.js';
 // Boden: R außen, r0 Mittelbild, n Sektoren; glut: Farbe im Kampf · wahl: welche Glut mitwechselt (Anteil der Farbkanäle) · korn: Stärke der Feinzeichnung
 const DATEN = {
   1: { r0: 4.7, R: 18.7, n: 12, kampf: [1.0, 0.34, 0.06], wahl: [-1.6, 1.6, 0], glut: 1.0, korn: 0.30 },
+  2: { r0: 6.0, R: 22.6, n: 12, kampf: [0.78, 0.22, 1.0], wahl: [-1.8, 0.7, 0.9], glut: 1.0, korn: 0.20 },
 };
 const AR = {}, KAMPF = { value: 0 }, MITTE = { value: new THREE.Vector2() }; let ziel = 0, KORN = null;
 export const arenaDa = (nr) => !!AR[nr];
@@ -69,7 +70,7 @@ function standschatten(l, hoch) {
 // Arena in die Welt setzen. hoehe(x, z): Geländehöhe · grenzen: Entfernungen der gröberen Fassungen · hof: Kraft der Lichtkreise unter den Feuern
 export function baueArena(L, group, { hoehe, grenzen, verdeckt, hof = 0.3, sicht = 1e9, laubstoff = null } = {}) {
   const A = L.arenaBau; if (!A || !AR[A.nr]) return null; const d = DATEN[A.nr], g = new THREE.Group(), y0 = hoehe(A.x, A.z), hoch = (q) => y0 + 0.03 + (q.yb || 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), OBEN = new THREE.Vector3(0, 1, 0); g.name = 'arena'; group.add(g); MITTE.value.set(A.x, A.z);
-  const lage = (q) => new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.s || 1, q.sy || q.s || 1, q.s || 1));
+  const lage = (q) => new THREE.Matrix4().compose(new THREE.Vector3(q.x, y0 + 0.03 + (q.y || 0), q.z), Q.setFromAxisAngle(OBEN, q.rot || 0).clone(), new THREE.Vector3(q.sx || q.s || 1, q.sy || q.s || 1, q.s || 1));
   const B = new StaticBatch({ stufen: grenzen, cell: 9, verdeckt }); for (const q of A.teile) if (lib[q.n]) B.add(q.n, lage(q)); else console.warn('Arena-Baustein fehlt:', q.n); B.build(g);
   if (A.laub?.length) { const W = new StaticBatch({ lod: ['near', 512], stufen: grenzen, verdeckt }), c = new THREE.Vector3(); for (const q of A.laub) { const e = lib[q.n]; if (!e) continue; for (const p of e.parts) if (/Leaves|Laub/.test(p.mat.name)) { p.geo.boundingBox || p.geo.computeBoundingBox(); p.geo.boundingBox.getCenter(c).multiplyScalar(-q.s); M.compose(new THREE.Vector3(q.x, y0 + q.y, q.z), Q.setFromAxisAngle(OBEN, q.rot || 0), new THREE.Vector3(q.s, q.s, q.s)).multiply(new THREE.Matrix4().makeTranslation(c.x / q.s, c.y / q.s, c.z / q.s)); W.addGeo(p.geo, p.mat, M, '', p.stufen); } } W.build(g); }
   const boden = new THREE.Mesh(bodennetz(d), AR[A.nr].boden); boden.position.set(A.x, y0 + 0.03, A.z); boden.rotation.y = A.rot || 0; boden.updateMatrix(); boden.matrixAutoUpdate = false; boden.name = 'arenaboden'; boden.receiveShadow = true; g.add(boden);

@@ -387,7 +387,7 @@ def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None):   # Fernstufen ma
             for a, w in (q.mehr.get('extras') or {}).items(): n[a] = w if isinstance(w, str) else json.dumps(w)
     for q in BAUTEN: q.o.name = 'alt_' + q.name
     for q in L: q.name = q.name.split('.')[0]
-    for anh, mass in (('', {}), ('_mobil', {'relief': 1024, 'glut': 512})):   # Quest: gleiche Netze und Farbe, Relief und Glut kleiner
+    for anh, mass in (('', {}), ('_mobil', {'relief': 1024})):   # Quest: gleiche Netze und Farbe, Relief und Glut kleiner
         for a, k in mass.items(): B[a].scale(k, k)
         datei = f'{ZIEL}/{name or gruppe}{anh}.glb'; bpy.ops.export_scene.gltf(filepath=datei, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=86, export_extras=True, export_yup=True, export_apply=False, export_normals=True, export_tangents=False, export_materials='EXPORT', export_animations=False)
         print('geschrieben', datei, os.path.getsize(datei) // 1024, 'KB', flush=True)

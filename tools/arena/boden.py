@@ -97,5 +97,50 @@ def arena1():
     kr = Z.Blatt(1024).kreis(0.5, 0.5, 0.435, 0.012).kreis(0.5, 0.5, 0.478, 0.006).feld(1); H -= kr * 0.03; C = C * (1 - 0.5 * kr)[..., None]
     q = Z.Blatt(1024); [q.linie([(0.5 + math.cos(w) * d, 0.5 + math.sin(w) * d) for d in (0.446, 0.468)], 0.007) for w in (tau * i / 48 for i in range(48))]; k = q.feld(0.8); H -= k * 0.02; C = mix(C, lin('c8f080'), k * 0.4); f.G += k[..., None] * lin('7cf034') * 0.5
     f.H, f.C = H, C; schreibe('boden1', S, fertig(f)); zeig('boden1', R, r0, n)
+# ------------------------------------------------------------------ Arena 2: Winterhof – Marmormosaik mit einer riesigen Schneeflocke aus Eis
+def strecke(x, y, x0, y0, x1, y1): dx, dy = x1 - x0, y1 - y0; t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1); return np.hypot(x - x0 - t * dx, y - y0 - t * dy), t
+def einlage(f, H, C, d, breite, stoff_, rand, glut=None, tief=0.0, r2=0.035):   # Einlegearbeit: d = Abstand (m, innen negativ); Metallrand außen herum
+    m = 1 - ss(-0.012, 0.012, d); k = (1 - ss(r2 * 0.55, r2, np.abs(d))); H = H * (1 - m) + (0.045 + tief) * m; C = mix(C, stoff_, m); H = H * (1 - k) + 0.056 * k; C = mix(C, rand, k)
+    if glut is not None: f.G += (m * (1 - k))[..., None] * glut
+    return H, C
+def arena2():
+    R, r0, n = 22.6, 6.0, 12; al = tau / n; HELL = ['9fb2cc', 'c0cfe0', 'dde7f1', 'f2f7fc']; BLAU = ['1a3170', '274a9c', '3c66bc', '6a92d8']; GOLD = lin('e2b658'); SILBER = lin('dfeaf6')
+    def marmor(f, D, N, farben, s, ton=0.55, riss=0.22): return pflaster(f, D, N, farben, s, 0.014, 0.03, 0.045, ton, riss, None, '4a5f8c', 'ffffff')
+    def metall(f, c, s=0): q = fbm(f.x * 14, f.y * 14, 4, 5 + s); return c * (0.72 + 0.55 * q)[..., None]
+    def eisfl(f, s=0):   # Eisfläche: tiefes Blau mit hellen Rissen
+        g = fbm(f.x * 0.9 + 3, f.y * 0.9, 4, s); a, b, _ = zellen(f.x * 0.9 + (g - 0.5) * 2, f.y * 0.9, s + 2); a2, b2, _ = zellen(f.x * 2.6 + (g - 0.5) * 3, f.y * 2.6, s + 3); q = np.maximum(1 - ss(0.0, 0.05, b), (1 - ss(0.0, 0.07, b2)) * 0.5); C = mix(mix(lin('1d5aa6') * np.ones_like(f.C), lin('58b4e6'), ss(0.3, 0.7, g)), lin('f4fdff'), np.clip(q * 0.85 + ss(0.62, 0.8, fbm(f.x * 3, f.y * 3, 5, s + 1)) * 0.5, 0, 1)); return C, q
+    f = Feld('polar', 1024, 2048, R, r0, al); a = f.a / al; x, y = f.r * np.cos(f.a), f.r * np.sin(f.a); a2 = al - f.a; x2, y2 = f.r * np.cos(a2), f.r * np.sin(a2)   # x/y längs der Achse a = 0, x2/y2 längs a = al
+    G = [6.0, 7.3, 8.6, 10.0, 11.5, 13.1, 14.8, 16.6, 18.4, 19.1, 20.9, 23]; L = [1.05, 1.1, 1.3, 1.3, 1.5, 1.5, 1.7, 1.8, 0.95, 9.9, 1.6]; D, N = f.ringe(G, L, 4, 0.0); H, C = marmor(f, D, N, HELL, 2)
+    # dunkle Rauten zwischen den Armen
+    st = fbm(f.x * 8, f.y * 8, 4, 9); ek, eq = eisfl(f, 1); lap = mix(lin('12276a') * np.ones_like(C), lin('2f58b4'), ss(0.3, 0.75, fbm(f.x * 2.2, f.y * 2.2, 5, 4))) * (0.8 + 0.4 * st)[..., None]; ad = 1 - ss(0.0, 0.02, np.abs(fbm(f.x * 1.6, f.y * 1.6, 5, 6) - 0.5)); lap = mix(lap, GOLD, ad * 0.6)
+    raute = np.maximum(np.abs(x2 - 12.6) / 3.6 + np.abs(y2) / 1.25 - 1, -9) * 1.0; H, C = einlage(f, H, C, raute, 0, lap, metall(f, GOLD), None); raute2 = np.abs(x2 - 12.6) / 2.3 + np.abs(y2) / 0.72 - 1; H, C = einlage(f, H, C, raute2 * 0.6, 0, ek, metall(f, SILBER), None)
+    # Schneeflockenarm längs a = 0 (rundum sechs Arme), kleiner Arm längs a = al
+    d = 9.0 * np.ones_like(f.r)
+    def arm(d, x, y, r1, br, zw):
+        e, t = strecke(x, np.abs(y), 6.2, 0, r1, 0); d = np.minimum(d, e - br * (1.15 - 0.45 * t)); q = np.abs(x - r1) + np.abs(y) * 1.5; d = np.minimum(d, (q - br * 3.2) * 0.7)
+        for wo, l in zw: e, t = strecke(x, np.abs(y), wo, 0, wo + l * 0.5, l * 0.866); d = np.minimum(d, e - br * (0.85 - 0.4 * t)); q = np.abs(x - wo - l * 0.5) + np.abs(np.abs(y) - l * 0.866); d = np.minimum(d, (q - br * 1.7) * 0.7)
+        return d
+    d = arm(d, x, y, 17.3, 0.30, ((8.0, 1.5), (10.2, 2.3), (12.7, 2.7), (15.0, 1.7))); H, C = einlage(f, H, C, d, 0, ek, metall(f, SILBER), None, -0.004, 0.05); innen = ss(-0.05, -0.17, d); f.G += (innen * (0.30 + 0.7 * eq))[..., None] * lin('30b8ff') * 0.8
+    d2 = arm(9.0 * np.ones_like(f.r), x2, y2, 8.9, 0.16, ((7.3, 0.7), (8.1, 0.5))); H, C = einlage(f, H, C, d2, 0, ek, metall(f, GOLD), None, 0, 0.035); f.G += (ss(-0.03, -0.10, d2) * (0.35 + 0.6 * eq))[..., None] * lin('30b8ff') * 0.7
+    # Runenband 18,4–19,1 und Goldleisten
+    band = ss(18.42, 18.46, f.r) * (1 - ss(19.04, 19.08, f.r)); q = Z.Blatt(2048, 128); [Z.rune(q, (5 * i + 2) % 12, (i + 0.5) / 9, 0.5, 0.62, 11 / 2048) for i in range(9)]; ru = f.bildlage(q.feld(1.3), a, (f.r - 18.42) / 0.66) * band; C = mix(C, lap, band); H = H * (1 - band) + band * 0.044 - ru * 0.02; C = mix(C, lin('e6fbff'), ru * 0.9); f.G += ru[..., None] * lin('48ccff') * 0.95
+    for rr, br in ((18.38, 0.05), (19.12, 0.05), (20.9, 0.035), (6.05, 0.06), (7.3, 0.03)): k = 1 - ss(br * 0.6, br, np.abs(f.r - rr)); H = H * (1 - k) + 0.056 * k; C = mix(C, metall(f, GOLD, 2), k)
+    # äußerer Ring: blaue Steine, Schnee von der Mauer her
+    au = ss(20.93, 20.97, f.r); Hb, Cb = marmor(f, D, N, BLAU, 6); C = mix(C, Cb, au); raut = np.abs(((a * 12) % 1) - 0.5) * 2 * 0.42 + np.abs(f.r - 20.0) - 0.52; m = (f.r > 19.2) & (f.r < 20.85); H, C = einlage(f, H, C, np.where(m, raut, 9), 0, lap, metall(f, GOLD, 1), None, 0, 0.022)
+    schnee = ss(0.45, 0.62, ss(19.6, 22.2, f.r) * 0.95 + (fbm(f.x * 0.55, f.y * 0.55, 5, 3) - 0.5) * 1.15); fl = fbm(f.x * 18, f.y * 18, 4, 5); C = mix(C, mix(lin('c2d4ec') * np.ones_like(C), lin('ffffff'), ss(0.3, 0.7, fl * 0.5 + fbm(f.x * 2, f.y * 2, 4, 2) * 0.5)), schnee); H = H * (1 - schnee * 0.7) + schnee * (0.05 + 0.05 * fbm(f.x * 2.2, f.y * 2.2, 4, 7) + 0.006 * fl); f.G *= (1 - schnee)[..., None]
+    reif = ss(0.60, 0.78, fbm(f.x * 0.8 + 9, f.y * 0.8, 5, 8) + (1 - np.clip(H / 0.045, 0, 1)) * 0.18) * 0.55; C = mix(C, lin('eef6ff'), reif * (1 - schnee)); f.H, f.C = H, C * (1 - 0.35 * ss(21.4, 22.6, f.r))[..., None]; S = fertig(f)
+    # Mitte: gefrorener Spiegel mit Goldring, zwölf Lapisfeldern und feiner Flocke; in der Mitte steht das Herz (r 1,9)
+    f = Feld('flach', 1024, 1024, halb=r0); D, N = f.ringe([0, 2.1, 3.0, 5.2, 6.05], [9, 1.5, 9, 1.05], 8, 0.0); H, C = marmor(f, D, N, HELL, 3); st = fbm(f.x * 8, f.y * 8, 4, 9); ek, eq = eisfl(f, 5); lap = mix(lin('12276a') * np.ones_like(C), lin('2f58b4'), ss(0.3, 0.75, fbm(f.x * 2.2, f.y * 2.2, 5, 4))) * (0.8 + 0.4 * st)[..., None]; ad = 1 - ss(0.0, 0.02, np.abs(fbm(f.x * 1.6, f.y * 1.6, 5, 6) - 0.5)); lap = mix(lap, GOLD, ad * 0.6)
+    m = (f.r > 3.0) & (f.r < 5.2); C = np.where(m[..., None], ek, C); H = np.where(m, 0.036 + 0.004 * eq, H); f.G += (m * (0.10 + 0.55 * eq))[..., None] * lin('2098e0') * 0.6
+    q = Z.Blatt(1024); s6 = lambda w, d, o=0.0: (0.5 + (math.cos(w) * d - math.sin(w) * o) / 12, 0.5 + (math.sin(w) * d + math.cos(w) * o) / 12)
+    for k in range(12):
+        w = tau * k / 12; gr = k % 2 == 0; q.linie([s6(w, 2.2), s6(w, 5.0 if gr else 4.1)], 0.012 if gr else 0.008)
+        for wo, l in (((3.1, 0.7), (3.8, 0.85), (4.4, 0.5)) if gr else ((3.3, 0.45),)): [q.linie([s6(w, wo), s6(w, wo + l * 0.5, e * l * 0.866)], 0.009 if gr else 0.006) for e in (-1, 1)]
+        q.kreis(*s6(w, 5.0 if gr else 4.1), 0.011 if gr else 0.008)
+    g = q.feld(0.9); H = H * (1 - g) + 0.054 * g; C = mix(C, lin('f4fcff'), g); f.G += g[..., None] * lin('48ccff') * 0.7
+    for k in range(12): w = tau * (k + 0.5) / 12; u, v = f.x * math.cos(w) + f.y * math.sin(w), -f.x * math.sin(w) + f.y * math.cos(w); H, C = einlage(f, H, C, (np.abs(u - 5.62) / 0.36 + np.abs(v) / 0.62 - 1) * 0.3, 0, lap, metall(f, GOLD), None, 0, 0.022)
+    k = f.r < 2.1; C = np.where(k[..., None], lap, C); H = np.where(k, 0.044, H)
+    for rr, br in ((2.1, 0.05), (3.0, 0.05), (5.2, 0.06), (5.97, 0.05)): k = 1 - ss(br * 0.6, br, np.abs(f.r - rr)); H = H * (1 - k) + 0.058 * k; C = mix(C, metall(f, GOLD), k)
+    f.H, f.C = H, C; schreibe('boden2', S, fertig(f)); zeig('boden2', R, r0, n)
 if __name__ == '__main__':
     for a in sys.argv[1:]: globals()['arena' + a]()

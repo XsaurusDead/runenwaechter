@@ -22,6 +22,8 @@ import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
+import { baueArena } from './arenen.js';
+import { hofblick } from './hofblick.js';
 let laternenglas = null;
 const WIRFT = /^(NZ_(Geroell|Holzstapel|Lore)|RF_(Baumstamm|Brunnen|Eisgrab|Eisspiegel|Frostaltar|Grabstein|Kandelaber|Kerzen|KristallMittel|Laterne|Mammutschaedel|Riesenschaedel|Runenstein|Saeule|SaeuleBruch|Sarkophag|Schatzhaufen|Statue|Steinmann|Stumpf|Thron|Wegweiser|Schwebekristall|Iglu|Blockhuette|Schneeburg|Schneemann|Eisschwan|Totempfahl|Schmucktanne|Nordlichtbaum))$/;   // steht auf dem Boden
 
@@ -124,7 +126,7 @@ export function buildWorld2(L, scene, Q = 1) {
             vec3 vd = normalize(cameraPosition - vSW); float glint = step(0.993, h) * pow(max(0.0, dot(reflect(-vd, vec3(0.0, 1.0, 0.0)), uSun)), 3.0);
             float tw = 0.5 + 0.5 * sin(dot(vd, vec3(40.0)) + h * 50.0); totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * glint * tw * uSpark * 1.6; }`); if (RK.boden) schneeboden(sh); };
     groundMat.customProgramCacheKey = () => 'schnee' + (RK.boden ? 'rk' : '') + (RK.relief ? 'r' : ''); }
-  kacheln(group, geo, groundMat, 26);
+  const blick = hofblick(L), verdeckt = blick.zelle; kacheln(group, geo, groundMat, 26, verdeckt);
   // Spuren im Schnee: Fuchs, Hase und Hirsch zwischen den Bäumen, Wölfe um ihre Lager, Stiefel auf den Wegen, Kufen hinter dem Schlitten (eigener Zufall)
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5b0e, ton: 0x7a92cc, frei: (x, z) => L.walk(x, z) && Math.hypot(x, z) < 82 && !L.col.resolve({ x, z }, 0.26) && Math.hypot(x - L.lake.x, z - L.lake.z) > L.lake.r + 1 && Math.hypot(x - C.x, z - C.z) > C.P - 0.5 && !L.springs.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 0.8) && neigung(H, x, z) < 0.62 }), q = S.r;
     S.streue(Q >= 1 ? 16 : 12, 'fuchs', 74, 20); S.streue(Q >= 1 ? 16 : 12, 'hase', 74, 18); S.streue(Q >= 1 ? 12 : 9, 'hirsch', 74, 24);
@@ -138,7 +140,7 @@ export function buildWorld2(L, scene, Q = 1) {
     ring.computeVertexNormals(); const N = ring.attributes.normal;
     for (let i = 0; i < P.count; i++) { const k = Math.max(0, Math.min(1, (N.getY(i) - 0.55) / 0.25)), rock = [0.5, 0.56, 0.66], snow = [0.93, 0.95, 0.99]; col.push(...rock.map((v, j) => v + (snow[j] - v) * k)); }
     ring.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    kacheln(group, ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !HD }), 90);
+    kacheln(group, ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !HD }), 90, verdeckt);
     if (HD) { const l = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 300 + r() * 90; l.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: 70 + r() * 90, w: 46 + r() * 44 }); } group.add(new THREE.Mesh(bergkette(l, r, RK.leicht ? 0.6 : 1), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
     else {
     const peaks = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 300 + r() * 90, h = 70 + r() * 90, w = 40 + r() * 40, cg = new THREE.ConeGeometry(w, h, 6 + Math.floor(r() * 3), 3).translate(Math.cos(a) * d, h / 2 + 10, Math.sin(a) * d).toNonIndexed(), cc = [];
@@ -187,7 +189,7 @@ export function buildWorld2(L, scene, Q = 1) {
   const eisfisch = loch && hatWA('Eisfisch') ? new Springfisch(group, loch, 'Eisfisch', lake.y + 0.1, () => L.thin.filter((q, i) => eis[i].visible), 2.4) : null;
 
   // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
-  const fixed = new StaticBatch(HD ? { stufen: GZ.fest } : { frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: !HD, lod: ['near', 48], range: 48, stufen: HD ? GZ.klein : undefined }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12, stufen: HD ? GZ.klein : undefined });
+  const fixed = new StaticBatch(HD ? { stufen: GZ.fest, verdeckt } : { frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: !HD, lod: ['near', 48], range: 48, stufen: HD ? GZ.klein : undefined, verdeckt }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12, stufen: HD ? GZ.klein : undefined, verdeckt });
   const ice = frostMaterial(iceMaterial(0xa6dcf6)), iceDeep = iceMaterial(0x5aa8e0, { emissive: 0x0a3050, rimK: 1.1, side: THREE.DoubleSide }), merge = new Merger();
   const special = new Set(['RF_Siegel']), addGlowLater = [];
   // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
@@ -311,7 +313,8 @@ export function buildWorld2(L, scene, Q = 1) {
     const light = new THREE.PointLight(0xff9a50, 0, 12, 1.4); light.position.set(0, 1.8, -0.6); g.add(light);
     return { g, planks, crust, glowS, light, tor, open: 0, t: 0 }; })();
   // Hofboden: Nordlicht-Hof (34 m, Schneeflocken-Ring) – ohne ihn helle Platten im Kreis (in der Mitte liegen die Mosaikplatten)
-  if (lib.NZ_Hof) fixed.add('NZ_Hof', mtx(C.x, C.h + 0.02, C.z, 0, (C.r + 0.2) / 17), 'schloss');
+  const arena = baueArena(L, group, { hoehe: () => C.h, verdeckt, grenzen: HD && !RK.leicht ? [22, 48] : [11, 26], hof: MD.glow < 0.9 ? 0.16 : MD.glow < 1.2 ? 0.28 : 0.45 });
+  if (arena); else if (lib.NZ_Hof) fixed.add('NZ_Hof', mtx(C.x, C.h + 0.02, C.z, 0, (C.r + 0.2) / 17), 'schloss');
   else { const cvs = document.createElement('canvas'); cvs.width = cvs.height = 1024; const q = cvs.getContext('2d'), c0 = 512, sc = 512 / (C.r + 1.3);
     q.fillStyle = '#cfd8e4'; q.fillRect(0, 0, 1024, 1024);
     for (let ring2 = 1; ring2 < 14; ring2++) { const rr = ring2 * 1.3 * sc, n = Math.max(6, Math.round(ring2 * 7)); for (let k = 0; k < n; k++) { const a0 = k / n * 6.283, a1 = (k + 1) / n * 6.283; q.fillStyle = `rgb(${200 + (k * 13 + ring2 * 7) % 30},${210 + (k * 7) % 24},${222 + (k * 5 + ring2) % 22})`; q.beginPath(); q.arc(c0, c0, rr, a0 + 0.01, a1 - 0.01); q.arc(c0, c0, rr - 1.3 * sc + 3, a1 - 0.01, a0 + 0.01, true); q.closePath(); q.fill(); } }
@@ -321,7 +324,7 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Frostwald: Bäume je großem Gebiet zusammengefasst (wenige Zeichenaufrufe), wiegen sich im Wind (Raureif-Bewegung)
   // Reifkrone: nah und mittel als Instanzen (je Baum umgeschaltet, wiegen sich), dahinter die Fernfassung in großen Netzen
-  const trees = HD ? new StaticBatch({ lod: ['far', GZ.wald] }) : new StaticBatch({ frost: true }), waldNah = HD ? new Scatter(GZ.baum) : null, waldMitte = HD ? new Scatter(GZ.wald, GZ.baum) : null;
+  const trees = HD ? new StaticBatch({ lod: ['far', GZ.wald], verdeckt }) : new StaticBatch({ frost: true }), waldNah = HD ? new Scatter(GZ.baum) : null, waldMitte = HD ? new Scatter(GZ.wald, GZ.baum) : null; if (waldNah) waldNah.verdeckt = waldMitte.verdeckt = blick.kugel;
   for (const t of L.trees) { if (!lib[t.n]) continue;
     if (HD) { const y = low(t.x, t.z, 0.55 * t.s) - 0.12; waldNah.add(t.n, t.x, y, t.z, t.rot, t.s); waldMitte.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); trees.add(lib[t.n + '_fern'] ? t.n + '_fern' : t.n, mtx(t.x, y, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); continue; }
     trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); }
@@ -370,7 +373,7 @@ export function buildWorld2(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       for (const m of mixers) m.update(dt);
       FROST.value = 1; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
-      mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
+      arena?.update(dt, t, camPos); mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
       iceMat.uniforms.t.value = t; decke?.update(dt, t, camPos, fx); if (loch?.mesh.visible) { loch.update(dt, t, camPos, fx); eisfisch?.update(dt, t, camPos, fx); }
       glows.material.size = 1.4 + Math.sin(t * 5) * 0.05;
       // Siegel: Ring füllt sich, gebrochen = Lichtsäule über dem gespaltenen Obelisken

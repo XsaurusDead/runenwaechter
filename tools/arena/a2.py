@@ -65,7 +65,7 @@ stoff('schnee', [(0, 'c4d6ec'), (0.5, 'e6effa'), (1, 'ffffff')], 1.0, stueck=0.0
 stoff('glas1', MAR, 1.0, stueck=0, relief=0.3, tiefe=0.02, gemaelde=dict(farbe=F1[0], glut=F1[1]), fuge=('0a1030', 0.5)); stoff('glas2', MAR, 1.0, stueck=0, relief=0.3, tiefe=0.02, gemaelde=dict(farbe=F2[0], glut=F2[1]), fuge=('0a1030', 0.5))
 stoff('tuch', [(0, '10245c'), (1, '2c4cae')], 1.0, stueck=0, relief=0.5, tiefe=0.04, gemaelde=dict(farbe=wappen()), fuge=('060a20', 0.7)); stoff('samt', [(0, '1a1050'), (0.5, '3a2090'), (1, '6a48c8')], 2.0, stueck=0.05, kante=('b8a0ff', 0.5), fuge=('08041c', 0.8), relief=0.4, tiefe=0.03)
 stoff('rune', LAP, 1.4, **{**lp, 'ader': None, 'gravur': dict(bild=G_RUNE, farbe='e8fbff', tiefe=0.7, glut='64dcff', deck=0.95)}); stoff('auge', [(0, '80f0ff'), (1, 'ffffff')], 1.0, glut=('70e8ff', 'd8ffff'))
-stoff('laterne', [(0, 'ffc860'), (1, 'fff0b8')], 2.0, glut=('ffa040', 'ffe098'), fuge=('301808', 0.4))
+stoff('kohle', [(0, '14161e'), (0.5, '2a2c38'), (1, '4a4a58')], 3.0, stueck=0.2, kante=('ffb060', 0.5), fuge=('000000', 0.8), ader=('ff9a3c', 0.05, 0.9, 1.6, 'ff7a20')); stoff('laterne', [(0, 'ffc860'), (1, 'fff0b8')], 2.0, glut=('ffa040', 'ffe098'), fuge=('301808', 0.4))
 
 # ---- Bauglieder
 def kissen(a, br, t, h, lage): a.haube((br, t, h), 'schnee', lage)
@@ -89,7 +89,7 @@ def krone(a, wimperg=None, saat=0):   # oben: Gesims, Zinnenkamm aus Eis und Sch
     kissen(a, BREIT - 0.9, 0.7, 0.16, T(0, -0.5, HOCH + 0.44))
 
 # Strebepfeiler an den Ecken des Hofs: verdeckt die Fuge zweier Wandstücke, trägt Fiale und Laterne
-a = Bau('AR2_Strebe', 3, dichte=1.1)
+a = Bau('AR2_Strebe', 3, dichte=1.25, rueck=0.3)
 a.quader((1.55, 1.45, 0.34), 'marmor', T(0, -0.70, -0.1), fase=0.06, seg=2); a.quader((1.28, 1.22, 1.0), 'sockel_f', T(0, -0.61, 0.22), fase=0.05, grav=dict(b=1.05, h=0.95, z=0.02)); a.quader((1.42, 1.34, 0.18), 'gold', T(0, -0.66, 1.2), fase=0.05)
 a.quader((1.05, 1.02, 3.3), 'marmor', T(0, -0.51, 1.36), fase=0.07, seg=2); a.quader((0.42, 0.16, 2.5), 'rune', T(0, -1.02, 1.8), fase=0.03, grav=dict(b=0.42, h=2.4, z=0.05)); [a.rohr([(sx * 0.46, -1.02, 1.4), (sx * 0.46, -1.02, 4.6)], 0.10, 'silber', 7, spitz=False) for sx in (-1, 1)]
 a.quader((1.3, 1.25, 0.3), 'marmor', T(0, -0.62, 4.62), fase=0.07, seg=2); a.quader((1.12, 1.08, 0.12), 'gold', T(0, -0.6, 4.9), fase=0.03); a.quader((0.92, 0.9, 1.7), 'marmor', T(0, -0.52, 5.0), fase=0.06, seg=2); a.quader((1.16, 1.14, 0.2), 'marmor', T(0, -0.55, 6.66), fase=0.06, seg=2)
@@ -98,11 +98,12 @@ a.kristall(0.52, 2.5, 'eis', T(0, -0.55, 6.8), 8, spitze=0.72, fuss=1.0); krista
 a.rohr(kurve([(0, -1.05, 4.3), (0, -1.5, 4.45), (0, -1.75, 4.2), (0, -1.75, 4.0)], 4), 0.045, 'gold', 6); a.quader((0.34, 0.34, 0.07), 'gold', T(0, -1.75, 3.93), fase=0.02); a.quader((0.25, 0.25, 0.42), 'laterne', T(0, -1.75, 3.51), fase=0.03); [a.quader((0.035, 0.035, 0.42), 'gold', T(sx * 0.14, -1.75 + sy * 0.14, 3.51), fase=0) for sx in (-1, 1) for sy in (-1, 1)]; a.quader((0.36, 0.36, 0.06), 'gold', T(0, -1.75, 3.46), fase=0.02); a.kristall(0.09, 0.3, 'eisglut', T(0, -1.75, 3.48, 0, pi), 5)
 
 # Fensterstück: großes Spitzbogenfenster mit Glasmalerei und Ziergiebel
-def fenster(name, glas_, saat):
-    a = Bau(name, saat, rueck=0.3); sockelzone(a); w, zs, zk, zt = 1.55, 1.45, 3.55, 5.55; bo = spitzbogen(w, zs, zk, zt, 9)
+w, zs, zk, zt = 1.55, 1.45, 3.55, 5.55; bo = spitzbogen(w, zs, zk, zt, 9)
+for nr in ('1', '2'): a = Bau('AR2_Glas' + nr, 40, dichte=1.5); a.scheibe(bo, -0.09, 'glas' + nr, uv=(-w, zs, w, zt))
+def fenster(name, saat):
+    a = Bau(name, saat, rueck=0.3); sockelzone(a)
     a.wandloch(spitzbogen(w + 0.42, zs - 0.35, zk, zt + 0.52, 9), -BREIT / 2, BREIT / 2, 1.0, HOCH + 0.02, -0.42, 'wand')
     a.leiste(spitzbogen(w + 0.42, zs - 0.35, zk, zt + 0.52, 9), [(-0.02, -0.1), (-0.02, -0.52), (0.13, -0.58), (0.16, -0.40)], 'marmor'); a.leiste(spitzbogen(w + 0.16, zs, zk, zt + 0.2, 9), [(0.24, -0.08), (0.24, -0.36), (0.12, -0.44), (0.0, -0.36), (0.0, -0.08)], 'lapis'); a.leiste(bo, [(0.18, -0.06), (0.18, -0.26), (0.09, -0.33), (0.0, -0.26), (0.0, -0.06)], 'gold')
-    a.fein = 1.7; a.scheibe(bo, -0.09, glas_, uv=(-w, zs, w, zt)); a.fein = 1.0
     # Maßwerk: zwei Stäbe, Flocke im Bogenfeld
     for x in (-0.515, 0.515): a.quader((0.10, 0.16, 2.75), 'marmor', T(x, -0.17, zs), fase=0.03)
     a.leiste(spitzbogen(0.46, 3.6, 3.62, 4.3, 5), [(0.07, -0.08), (0.07, -0.22), (-0.03, -0.22), (-0.03, -0.08)], 'marmor'); [a.leiste([(x * 1.03 + sx, z - 0.16) for x, z in spitzbogen(0.46, 3.6, 3.62, 4.2, 5)], [(0.07, -0.08), (0.07, -0.22), (-0.03, -0.22), (-0.03, -0.08)], 'marmor') for sx in (-1.02, 1.02)]
@@ -110,10 +111,10 @@ def fenster(name, glas_, saat):
     G = [(-2.35, 5.05), (0, 7.75), (2.35, 5.05)]; a.leiste(G, [(0.0, -0.45), (0.0, -0.98), (0.26, -0.98), (0.26, -0.45)], 'marmor'); a.leiste([(x * 0.96, z - 0.06) for x, z in G], [(-0.02, -0.5), (-0.02, -0.88), (0.05, -0.92), (0.07, -0.5)], 'gold'); a.scheibe([(-1.5, 6.0), (1.5, 6.0), (0, 7.62)], -0.62, 'lapis'); a.scheibe([(-0.6, 6.05), (0.6, 6.05), (0.6, 7.25), (-0.6, 7.25)], -0.63, 'sockel_f'); a.quader((3.3, 0.55, 0.12), 'marmor', T(0, -0.62, 5.98), fase=0.02)
     a.kristall(0.16, 0.95, 'eisglut', T(0, -0.70, 7.95), 6, spitze=0.6); a.quader((0.36, 0.5, 0.24), 'gold', T(0, -0.70, 7.78), fase=0.05); [a.kristall(0.10, 0.42, 'eis', T(sx * t * 2.35, -0.72, 7.98 - t * 2.7, 0, 0, sx * 0.35), 5) for sx in (-1, 1) for t in (0.3, 0.55, 0.8)]
     # schlanke Dienste neben dem Fenster
-    for sx in (-1, 1): a.dreh([(0.20, 1.0), (0.20, 1.12), (0.13, 1.2), (0.12, 4.75), (0.2, 4.9), (0.24, 5.05)], 'silber', 9, T(sx * 2.3, -0.66, 0)); a.dreh([(0.17, 2.95), (0.19, 3.02), (0.17, 3.1)], 'gold', 9, T(sx * 2.3, -0.66, 0)); a.quader((0.34, 0.16, 3.2), 'lapis', T(sx * 3.02, -0.45, 1.5), fase=0.04); a.leiste(spitzbogen(0.24, 1.42, 4.5, 4.98, 4), [(0.0, -0.42), (0.0, -0.56), (0.09, -0.56), (0.09, -0.42)], 'gold', T(sx * 3.02, 0, 0))
+    for sx in (-1, 1): a.dreh([(0.20, 1.0), (0.20, 1.12), (0.13, 1.2), (0.12, 4.75), (0.2, 4.9), (0.24, 5.05)], 'silber', 9, T(sx * 2.3, -0.66, 0)); a.dreh([(0.17, 2.95), (0.19, 3.02), (0.17, 3.1)], 'gold', 9, T(sx * 2.3, -0.66, 0)); a.quader((0.34, 0.16, 3.2), 'lapis', T(sx * 3.02, -0.45, 1.5), fase=0.04); a.leiste(spitzbogen(0.24, 1.42, 4.5, 4.98, 4), [(0.0, -0.42), (0.0, -0.56), (0.09, -0.56), (0.09, -0.42)], 'gold', lage=T(sx * 3.02, 0, 0))
     a.quader((2 * w + 0.7, 0.62, 0.16), 'marmor', T(0, -0.52, zs - 0.42), fase=0.04, seg=2); kissen(a, 2 * w + 0.4, 0.45, 0.26, T(0, -0.48, zs - 0.28)); a.zapfen((-w - 0.2, -0.80, zs - 0.4), (w + 0.2, -0.80, zs - 0.4), 11, 'eis', (0.12, 0.42), 0.04)
     kissen(a, 2.4, 0.5, 0.3, T(-2.5, -0.85, 0.12)); kissen(a, 1.7, 0.45, 0.24, T(2.9, -0.88, 0.12)); kissen(a, 1.4, 0.4, 0.15, T(-2.9, -0.55, 1.0)); kissen(a, 1.4, 0.4, 0.14, T(2.9, -0.55, 1.0)); krone(a, True, saat); return a
-fenster('AR2_Fenster', 'glas1', 5); fenster('AR2_Rosenfenster', 'glas2', 6)
+fenster('AR2_Fenster', 5)
 
 # Ritternische: Standbild des Eiskönigs auf Sockel in einer goldgerahmten Rundbogennische
 a = Bau('AR2_Ritter', 9, rueck=0.3); sockelzone(a); w = 1.72; bo = rundbogen(w, 1.0, 4.1, 14); a.wandloch(rundbogen(w + 0.4, 1.0, 4.1, 14), -BREIT / 2, BREIT / 2, 1.0, HOCH + 0.02, -0.42, 'wand')
@@ -135,7 +136,7 @@ a.quader((2.2, 1.5, 0.3), 'marmor', T(0, -0.72, 0.98), fase=0.05, seg=2); a.quad
 kissen(a, 1.5, 0.4, 0.22, T(-2.9, -0.6, 1.0)); kissen(a, 1.5, 0.4, 0.2, T(2.9, -0.6, 1.0)); kissen(a, 2.0, 0.5, 0.3, T(-2.4, -0.85, 0.12)); kissen(a, 2.2, 0.5, 0.26, T(2.4, -0.85, 0.12)); krone(a, False)
 
 # Gefrorener Wasserfall: Wolfskopf, Eisvorhang, Becken
-a = Bau('AR2_Eisfall', 13, rueck=0.3); sockelzone(a); w = 1.75; bo = rundbogen(w, 1.0, 4.0, 14); a.wandloch(rundbogen(w + 0.4, 1.0, 4.0, 14), -BREIT / 2, BREIT / 2, 1.0, HOCH + 0.02, -0.42, 'wand'); a.scheibe(bo, 0.0, 'nische'); a.leiste(rundbogen(w + 0.4, 1.0, 4.0, 14), [(-0.02, -0.02), (-0.02, -0.54), (0.14, -0.6), (0.18, -0.40)], 'marmor'); a.leiste(rundbogen(w + 0.18, 1.0, 4.0, 14), [(0.22, -0.02), (0.22, -0.42), (0.11, -0.5), (0.0, -0.42), (0.0, -0.02)], 'silber')
+a = Bau('AR2_Eisfall', 13, rueck=0.3, dichte=0.9); sockelzone(a); w = 1.75; bo = rundbogen(w, 1.0, 4.0, 14); a.wandloch(rundbogen(w + 0.4, 1.0, 4.0, 14), -BREIT / 2, BREIT / 2, 1.0, HOCH + 0.02, -0.42, 'wand'); a.scheibe(bo, 0.0, 'nische'); a.leiste(rundbogen(w + 0.4, 1.0, 4.0, 14), [(-0.02, -0.02), (-0.02, -0.54), (0.14, -0.6), (0.18, -0.40)], 'marmor'); a.leiste(rundbogen(w + 0.18, 1.0, 4.0, 14), [(0.22, -0.02), (0.22, -0.42), (0.11, -0.5), (0.0, -0.42), (0.0, -0.02)], 'silber')
 for k in range(15):
     x = (k - 7) * 0.19 + a.r.uniform(-0.05, 0.05); q = 1 - abs(k - 7) / 9; z0 = 4.55 + 0.7 * q + a.r.uniform(-0.1, 0.1); y = -0.28 - 0.25 * q; r = a.r.uniform(0.13, 0.24); ze = a.r.choice((0.55, 0.7, 1.6, 0.6)) if k % 3 else 0.5
     W = kurve([(x * 0.7, y + 0.15, z0), (x * 0.85, y - 0.12, z0 - 0.5), (x * 1.0, y - 0.22, (z0 + ze) / 2), (x * 1.12, y - 0.35 - 0.2 * q, ze)], 4); a.rohr(W, lauf([r * 0.6, r, r * 1.05, r * (1.35 if ze < 1 else 0.1)], len(W)), 'eisfall', 7, rau=0.05, riefen=0.14, dreh=0.4)
@@ -149,7 +150,7 @@ for sx in (-1, 1): a.quader((0.6, 0.2, 2.9), 'lapis', T(sx * 2.95, -0.42, 1.35),
 kissen(a, 1.4, 0.4, 0.2, T(-2.9, -0.6, 1.0)); kissen(a, 1.4, 0.4, 0.18, T(2.9, -0.6, 1.0)); krone(a, False, 1)
 
 # Säule im Hof: Deckung, oben Eiskrone mit blauem Feuer
-a = Bau('AR2_Saeule', 17, dichte=1.15); a.dreh([(1.42, -0.1), (1.40, 0.16), (1.28, 0.24), (0, 0.24)], 'marmor', 8, rau=0.01); a.dreh([(1.15, 0.22), (1.12, 1.05), (0, 1.05)], 'lapis', 8)
+a = Bau('AR2_Saeule', 17, dichte=1.2); a.dreh([(1.42, -0.1), (1.40, 0.16), (1.28, 0.24), (0, 0.24)], 'marmor', 8, rau=0.01); a.dreh([(1.15, 0.22), (1.12, 1.05), (0, 1.05)], 'lapis', 8)
 for i in range(8): w = tau * (i + 0.5) / 8; a.lage = T(math.cos(w) * 1.055, math.sin(w) * 1.055, 0.28, w + pi / 2); a.quader((0.62, 0.05, 0.68), 'sockel_f', T(0, 0, 0.02), fase=0.02, grav=dict(b=0.62, h=0.66, z=0.01)); a.lage = M.Identity(4)
 a.dreh([(1.2, 1.02), (1.24, 1.1), (1.2, 1.2), (0.98, 1.26), (0.92, 1.36), (0.86, 1.42)], 'gold', 24); riefe = lambda i: 1.0 if i % 2 else 0.90; a.dreh([(0.80, 1.38), (0.74, 2.6)], 'marmor', 32, kante=riefe); a.dreh([(0.80, 2.56), (0.86, 2.62), (0.86, 2.78), (0.80, 2.84)], 'gold', 24); a.dreh([(0.76, 2.8), (0.74, 4.0)], 'lapis', 24)
 for i in range(6): w = tau * i / 6; a.lage = T(math.cos(w) * 0.735, math.sin(w) * 0.735, 2.86, w + pi / 2); a.quader((0.34, 0.05, 1.1), 'rune', None, fase=0.015, grav=dict(b=0.36, h=1.08, z=0.0, uv=(0, 0.08, 1, 0.60))); a.lage = M.Identity(4)
@@ -160,15 +161,17 @@ for w, r, h, n in ((0.5, 0.26, 1.9, 0.20), (0.95, 0.18, 1.25, 0.45), (0.15, 0.2,
 for w in (0.55, 2.7, 4.6): a.fels((1.1, 0.8, 0.4), 'schnee', T(math.cos(w) * 1.4, math.sin(w) * 1.4, -0.05, w), rau=0.12, schnitte=0)
 
 # Thron des Frostriesen: Podest, Sitz, Lehne mit Flocke, dahinter ein Fächer aus Eis
-a = Bau('AR2_Thron', 21, dichte=0.95)
+a = Bau('AR2_Thron', 21, dichte=0.95, rueck=0.4)
 for i, (r, h) in enumerate(((4.9, 0.24), (4.2, 0.48), (3.5, 0.72))): a.dreh([(r, h - 0.34), (r, h - 0.05), (r - 0.05, h), (0, h)], 'marmor' if i != 1 else 'lapis', 26, T(0, -0.1, 0), bogen=(pi, tau), streck=0.95); a.dreh([(r + 0.012, h - 0.17), (r + 0.03, h - 0.12), (r + 0.012, h - 0.07)], 'gold', 26, T(0, -0.1, 0), bogen=(pi, tau), streck=0.95)
 a.quader((1.9, 4.75, 0.04), 'samt', T(0, -2.5, 0.72), fase=0.01); a.quader((3.0, 2.3, 0.9), 'marmor', T(0, -1.75, 0.70), fase=0.08, seg=2); a.quader((2.6, 0.14, 0.62), 'fries', T(0, -2.9, 0.84), fase=0.03, grav=dict(b=2.6 * 1.6, h=0.58, z=0.02)); a.quader((3.2, 2.5, 0.16), 'gold', T(0, -1.75, 1.56), fase=0.05); a.haube((2.3, 1.9, 0.30), 'samt', T(0, -1.75, 1.72))
 for sx in (-1, 1):
     a.quader((0.55, 2.3, 1.15), 'silber', T(sx * 1.55, -1.75, 1.7), fase=0.09, seg=2); a.quader((0.7, 2.5, 0.2), 'gold', T(sx * 1.55, -1.78, 2.82), fase=0.06); a.fels((0.75, 0.75, 0.75), 'eisglut', T(sx * 1.55, -2.7, 3.0), fein=2, rau=0.0, schnitte=9); kristalle(a, [(sx * 1.55, -2.95, 0.7, 0.18, 1.15, 0.25, sx * 0.1), (sx * 1.85, -2.7, 0.7, 0.14, 0.85, 0.2, sx * 0.4)])
     a.rohr([(sx * 1.45, -0.72, 1.6), (sx * 1.45, -0.72, 7.4)], 0.24, 'silber', 8, spitz=False); [a.dreh([(0.3, z), (0.34, z + 0.08), (0.3, z + 0.16)], 'gold', 10, T(sx * 1.45, -0.72, 0)) for z in (3.0, 5.0, 7.2)]; a.kristall(0.3, 1.7, 'eisglut', T(sx * 1.45, -0.72, 7.35), 6, spitze=0.6)
 a.quader((2.7, 0.34, 6.0), 'lapis', T(0, -0.62, 1.6), fase=0.05); a.fein = 1.4; a.scheibe([(-1.1, 4.6), (1.1, 4.6), (1.1, 6.8), (-1.1, 6.8)], -0.815, 'sockel_f'); a.quader((1.6, 0.16, 2.2), 'samt', T(0, -0.86, 2.0), fase=0.07, seg=2); a.fein = 1.0; a.leiste(spitzbogen(1.3, 1.6, 6.9, 8.6, 8), [(0.0, -0.5), (0.0, -1.0), (0.24, -1.0), (0.24, -0.5)], 'gold'); a.scheibe(spitzbogen(1.3, 7.2, 7.2, 8.5, 8), -0.7, 'lapis'); a.kristall(0.34, 1.9, 'eisglut', T(0, -0.72, 8.7), 8, spitze=0.6)
+a.fein = 0.55
 for i in range(23):   # Fächer
     t = i / 22 * 2 - 1; w = t * 1.42; l = (9.6 - 3.4 * abs(t) ** 1.5) * (1.0 if i % 2 == 0 else 0.76) * a.r.uniform(0.93, 1.06); r = 0.50 - 0.12 * abs(t); a.kristall(r, l, 'eis' if i % 2 == 0 else 'eisfall', T(t * 2.6, -0.28 - (0.0 if i % 2 == 0 else 0.22), 0.3, 0, 0.0, w * 0.82) @ M.Diagonal((1, 0.62, 1, 1)), 6, spitze=0.34, fuss=0.55)
+a.fein = 0.7
 for sx in (-1, 1): kristalle(a, [(sx * 3.7, -0.9, 0.0, 0.42, 2.8, 0.1, sx * 0.28), (sx * 4.4, -0.8, 0.0, 0.32, 1.9, 0.15, sx * 0.55), (sx * 3.2, -1.3, 0.2, 0.26, 1.6, 0.25, sx * 0.1), (sx * 4.0, -1.6, 0.0, 0.2, 1.0, 0.35, sx * 0.35)]); kissen(a, 1.8, 1.0, 0.3, T(sx * 4.1, -1.2, 0.0))
 
 # Laternenkette zwischen Säule und Mauer (Länge 1, wird gestreckt)
@@ -181,7 +184,7 @@ a.zapfen((-4.2, 0, -0.1), (-1.8, 0, -0.72), 4, 'eis', (0.12, 0.35), 0.03); a.zap
 
 # Feuerbecken: goldene Schale auf Eisblüte
 a = Bau('AR2_Becken', 29, dichte=1.1); a.dreh([(0.85, -0.05), (0.82, 0.16), (0.6, 0.24), (0.34, 0.34), (0.26, 0.6), (0.36, 0.78), (0.3, 0.86)], 'marmor', 12); a.dreh([(0.28, 0.82), (0.55, 0.92), (0.85, 1.12), (0.98, 1.36), (1.04, 1.40), (1.0, 1.44), (0.88, 1.36), (0.7, 1.24), (0, 1.18)], 'gold', 20); [a.kristall(0.14, 0.75, 'eis', T(math.cos(w) * 0.55, math.sin(w) * 0.55, 0.2, 0, -math.sin(w) * 0.5, math.cos(w) * 0.5), 5) for w in (tau * i / 8 for i in range(8))]
-for i in range(7): w = a.r.random() * tau; d = a.r.random() * 0.45; a.rohr([(math.cos(w) * d - 0.35, math.sin(w) * d, 1.28), (math.cos(w) * d + 0.35, math.sin(w) * d + 0.2, 1.37)], 0.07, 'silber', 5)
+for i in range(7): w = a.r.random() * tau; d = a.r.random() * 0.45; a.rohr([(math.cos(w) * d - 0.35, math.sin(w) * d, 1.28), (math.cos(w) * d + 0.35, math.sin(w) * d + 0.2, 1.37)], 0.07, 'kohle', 5)
 
 # Kristallgruppe am Rand
 a = Bau('AR2_Kristall', 33); kristalle(a, [(0, 0, -0.1, 0.5, 3.6, 0.05, 0.05), (-0.75, -0.1, -0.1, 0.36, 2.5, 0.1, -0.3), (0.7, -0.15, -0.1, 0.34, 2.2, 0.12, 0.34), (0.2, -0.65, -0.1, 0.26, 1.5, 0.45, 0.1), (-0.45, -0.6, -0.1, 0.2, 1.1, 0.5, -0.25), (1.15, -0.4, -0.1, 0.18, 0.9, 0.35, 0.6), (-1.25, -0.3, -0.1, 0.2, 1.1, 0.25, -0.6), (0.3, 0.5, -0.1, 0.32, 2.4, -0.25, 0.15)]); kristalle(a, [(0.45, -0.35, 0, 0.16, 1.9, 0.2, 0.2), (-0.3, -0.35, 0, 0.14, 1.6, 0.25, -0.12)], 'eisglut'); a.haube((3.4, 2.2, 0.4), 'schnee', T(0, -0.1, -0.05))
