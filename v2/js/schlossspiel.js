@@ -51,8 +51,8 @@ export function verbindeSchloss(hub, D) {
       if (art === 'museum' && M) { hub.museum.vorfuehren(M); return true; } if (karte.offen) { karte.zu(); return true; } return false;
     },
     karte() { return !ritt.an && karte.umschalten(rig.headPos(), vorn()); },
-    // Nachricht eines Mitspielers: { t: 'hub', k: 'ding' | 'schach', d }
-    empfange(m) { if (!drin() || (m.k !== 'ding' && m.k !== 'schach') || !m.d || typeof m.d !== 'object') return; try { dinge.fremd({ k: m.k, d: m.d }); } catch (e) { console.warn('Schloss-Nachricht', e); } },
+    // Nachricht eines Mitspielers: { t: 'hub', k: 'ding' | 'schach' | 'uebung', d }
+    empfange(m) { if (!drin() || !['ding', 'schach', 'uebung'].includes(m.k) || !m.d || typeof m.d !== 'object') return; try { if (m.k === 'uebung') hub.uebung?.fremd(m.d.p, m.d.m); else dinge.fremd({ k: m.k, d: m.d }); } catch (e) { console.warn('Schloss-Nachricht', e); } },
     // Neuer Mitspieler: der Stand der Schachpartie
     stand: () => ({ t: 'hub', k: 'schach', d: dinge.schach.stand }),
     vor() { sammle(); },

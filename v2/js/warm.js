@@ -19,30 +19,33 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 export class Warmer {
   constructor(renderer, scene, camera) { this.r = renderer; this.scene = scene; this.camera = camera; this.job = null; }
   // skip: Gruppen der Szene, die nicht zu sehen sein werden (Schloss oder Ebene); stand(0..1): so viele Shader sind fertig; keys: Gegnerarten; more: weitere Objekte (Beute); ohne: Effekte, die hier nicht vorkommen
-  async run({ skip = [], keys = [], more = [], runes = true, ohne = new Set(), ready = null, stand = null } = {}) {
+  // abseits: nur die Zusatzobjekte und mit (Gruppen, die schon in der Szene hängen und gerade nichts zeigen), weit unter dem Boden, während man schon spielt (ein Bild lang etwas mehr Arbeit, zu sehen ist nichts)
+  // Aufträge laufen nacheinander: Ein Start in die Ebene wartet einen laufenden ab
+  run(o = {}) { const p = (this.folge || Promise.resolve()).then(() => this.lauf(o)); this.folge = p.catch(() => {}); return p; }
+  async lauf({ skip = [], keys = [], more = [], runes = true, ohne = new Set(), ready = null, stand = null, abseits = false, mit = [] }) {
     if (ready) await Promise.race([ready, wait(6000)]);
-    const extra = new THREE.Group(); extra.name = 'vorwaermen';
+    const extra = new THREE.Group(); extra.name = 'vorwaermen'; if (abseits) extra.position.y = -80;
     for (const k of keys) { const s = enemySample(k); if (s) extra.add(s); }
     for (const o of more) extra.add(o);
     if (runes) for (const g of runeSamples(ohne)) extra.add(g);
     this.scene.add(extra);
     try {
       // 1. Shader im Hintergrund übersetzen lassen (die Brille zeigt so lange weiter flüssig das schwarze Bild)
-      const list = this.scene.children.filter(o => !skip.includes(o));
+      const list = abseits ? [extra, ...mit] : this.scene.children.filter(o => !skip.includes(o));
       const mats = [...this.r.compile({ traverse: (f) => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, this.camera, this.scene)];
       const done = (m) => { const q = this.r.properties.get(m).currentProgram; return !q || q.isReady(); };
       for (let i = 0; i < 160; i++) { let n = 0; for (const m of mats) if (done(m)) n++; stand?.(n / Math.max(1, mats.length)); if (n === mats.length) break; await wait(25); }
       // 2. Ein Bild lang alles zeichnen: lädt Texturen und Geometrien hoch (siehe frame)
-      await Promise.race([new Promise(res => { this.job = { list, res }; }), wait(3000)]);
+      await Promise.race([new Promise(res => { this.job = { list, res, abseits }; }), wait(3000)]);
     } finally { this.job = null; this.scene.remove(extra); extra.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); o.userData.dispose?.(); }); extra.clear(); }
   }
   // Von der Hauptschleife statt des normalen Zeichnens aufgerufen, solange ein Auftrag wartet
   frame(render) {
-    const { list, res } = this.job, undo = []; this.job = null;
+    const { list, res, abseits } = this.job, undo = []; this.job = null;
     // Gruppen mit Lichtern bleiben, wie sie sind: Eine andere Zahl von Lichtern ergäbe andere Shader
     const show = (o) => { if (!o.visible) { if (hasLight(o)) return; o.visible = true; undo.push(() => { o.visible = false; }); } if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); } for (const c of o.children) show(c); };
     for (const o of list) if (o.visible) show(o);
-    ZELLEN.alles = true;
+    ZELLEN.alles = !abseits;
     try { render(); } finally { ZELLEN.alles = false; for (const f of undo) f(); res(); }
   }
 }

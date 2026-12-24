@@ -1,7 +1,7 @@
 import * as art from '../../sternensiegel/atelier.js';
 import * as ss from '../../sternensiegel/control.js';
 // Tafeln im Schloss: Globus (Ebene, Schwierigkeit), Spiegel im eigenen Zimmer (Magier, Kostüm), Trophäenwand (Erfolge) stehen immer offen;
-// Zauberladen und Startzauber (Mirko), Stabmacherei (Olwin) und Skin-Laden (Fadelia) klappen auf, wenn man mit den Händlern spricht (hub.tafeln, schlossleute.js).
+// Zauberladen und Startzauber (Mirko), Stabmacherei (Olwin) und Skin-Laden (Fadelia) sind offen, sobald der Laden zu sehen ist (hub.tafeln, schlossleute.js).
 import { Board, hex } from './board.js';
 import { SPELLS, RARITY, UPGRADES, ELEMENT, CHARACTERS, FINDABLE, spellStats, rarityChances, wirkung } from './spells.js';
 import { RUNES } from './runes.js';

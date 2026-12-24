@@ -1,4 +1,4 @@
-// Die drei Händler im Schloss und ihre Auslagen. Wer sie anspricht (rechter Abzug), bekommt eine Begrüßung, und ihre Tafeln klappen auf; beim Weggehen klappen sie wieder zu.
+// Die drei Händler im Schloss und ihre Auslagen. Ihre Tafeln sind schon offen, wenn man den Laden betritt; beim ersten Besuch erklärt der Händler, was man hier tun kann. Ansprechen (rechter Abzug): plaudern.
 // Mirko (Zauberladen), Olwin (Stabmacherei) und Fadelia (Kostümschneiderei) · dazu die Puppe auf dem Podest und der schwebende Stab mit Anhänger und Leuchtspur über der Vitrine.
 import * as THREE from 'three';
 import { GLOW } from './fx.js';
@@ -35,15 +35,16 @@ function figur(file, { mass = 0.9, farbe = null } = {}) {
 
 export function macheLeute(h, M, group) {
   const { B } = M, D = h.dinge, P = [], ton = (n) => h.ton?.(n);
-  // tafeln: Zustand der aufklappenden Tafeln, hubui.js liest ihn (k = 0 zu … 1 offen)
+  // tafeln: Zustand der aufklappenden Tafeln, hubui.js liest ihn (k = 0 zu … 1 offen). Offen, solange der Laden zu sehen ist: Wer hineinschaut, sieht gleich, was es gibt
   const tafeln = {}; let mit = null;
   const person = (id, raum, x, z, ry, hoch, tf, mach) => {
     const b = B[raum], w = LEUTE[id], q = { id, raum, w, tf, hoch, wer: null, p: b.P(x, 0.22, z), i: Math.floor(Math.random() * 4), setze() { if (this.wer) return; this.wer = mach(); this.wer.root.position.copy(this.p); this.wer.root.rotation.y = b.r.ry + ry; this.wer.root.traverse(o => { o.raycast = () => {}; }); b.g.add(this.wer.root); } }; P.push(q); for (const k of tf) tafeln[k] = { soll: false, k: 0, raum };
-    D.neu({ id: 'person_' + id, raum, p: V(q.p.x, q.p.y + hoch * 0.72, q.p.z), r: 0.55, hoch: hoch * 0.28 + 0.12, weite: 5.4, text: () => mit === q ? `${w.name} verabschieden` : `Mit ${w.name} sprechen (${w.amt})`, tu() { if (mit === q) ende(true); else beginne(q); } }); return q;
+    D.neu({ id: 'person_' + id, raum, p: V(q.p.x, q.p.y + hoch * 0.72, q.p.z), r: 0.55, hoch: hoch * 0.28 + 0.12, weite: 5.4, text: `Mit ${w.name} plaudern (${w.amt})`, tu() { if (mit !== q) beginne(q); else rede(q); } }); return q;
   };
   const mund = (q, y = 0.60) => V(q.p.x, q.p.y + q.hoch + y, q.p.z), sag = (q, text, dauer = 5) => D.sag(text, mund(q), { titel: `${q.w.name}, ${q.w.amt}`, id: 'person', farbe: q.w.farbe, dauer });
-  const beginne = (q) => { if (mit) ende(false); mit = q; for (const k of q.tf) tafeln[k].soll = true; q.i++; q.wer?.zeige(Math.random() < 0.5 ? 'Winken' : 'Reden'); sag(q, q.w.gruss[q.i % q.w.gruss.length], 6); ton('klingel'); ton('blatt'); };
-  const ende = (gruss) => { const q = mit; if (!q) return; mit = null; for (const k of q.tf) tafeln[k].soll = false; if (gruss) { q.wer?.zeige('Winken'); sag(q, lose(q.w.ade), 3); } else D.D.still('person'); ton('blatt'); };
+  const rede = (q) => { q.i++; q.wer?.zeige(Math.random() < 0.5 ? 'Winken' : 'Reden'); sag(q, q.w.gruss[q.i % q.w.gruss.length], 6); ton('klingel'); };
+  const beginne = (q) => { if (mit) ende(false); mit = q; if (q.kennt) { rede(q); return; } q.kennt = true; q.wer?.zeige('Winken'); sag(q, q.w.hilfe, 9); ton('klingel'); };
+  const ende = (gruss) => { const q = mit; if (!q) return; mit = null; if (gruss) { q.wer?.zeige('Winken'); sag(q, lose(q.w.ade), 3); } else D.D.still('person'); };
   person('mirko', 'laden', 0, -7.9, 0, 1.72, ['laden', 'pult'], () => haendlerDa() ? macheMirko() : figur('assets/mages/Orin/Orin_Elfenbein.glb'));
   person('olwin', 'stab', 0, -5.98, 0, 1.72, ['stab'], () => figur('assets/mages/Aldren/Aldren_Saphir.glb', { mass: 0.9, farbe: { dreh: -112, satt: 0.72, hell: 0.92 } }));
   person('fadelia', 'kostuem', -1.5, -6.12, 0, 1.68, ['skins'], () => figur('assets/mages/Sylva/Sylva_Jade.glb', { mass: 0.9, farbe: { dreh: 178, satt: 1.0, hell: 1.05 } }));
@@ -74,8 +75,8 @@ export function macheLeute(h, M, group) {
     // Alle Figuren gleich laden (Aufwärmen), sonst erst beim ersten Blick in den Raum
     async lade() { for (const q of P) q.setze(); for (let i = 0; i < 240 && !(P.every(q => q.wer.da !== false) && puppe.model); i++) await new Promise(r => setTimeout(r, 25)); for (const q of P) q.wer.update(0, 0, null); return P.map(q => q.wer.root).concat(puppe.root); },
     update(dt, t, cam, S) {
-      if (mit && (h.raum !== mit.raum || A.copy(cam).sub(mit.p).setY(0).length() > 6.2)) ende(h.raum === mit.raum || S.has(mit.raum));
-      for (const k in tafeln) { const T = tafeln[k]; T.k = Math.max(0, Math.min(1, T.k + (T.soll ? dt : -dt) * 2.6)); T.da = S.has(T.raum); }
+      if (mit && h.raum !== mit.raum) ende(S.has(mit.raum)); if (!mit) { const q = P.find(p => p.raum === h.raum); if (q?.wer) beginne(q); }
+      for (const k in tafeln) { const T = tafeln[k], auf = S.has(T.raum); if (auf && !T.soll && h.raum !== T.raum && T.k === 0) ton('blatt'); T.soll = auf; T.k = Math.max(0, Math.min(1, T.k + (T.soll ? dt : -dt) * 2.6)); T.da = S.has(T.raum); }
       for (const q of P) if (S.has(q.raum)) { q.setze(); q.wer.update(dt, t, cam); }
       if (S.has('kostuem')) { pt += dt; if (puppe.model) dreh += dt; const k = THREE.MathUtils.smootherstep(dreh % 17, 7.5, 14.5); puppe.root.rotation.y = PW + (puppe.prunk ? PI * 2 * k : 0); if (pt > (puppe.prunk ? 4 : 5)) { pt = 0; const G = puppe.prunk ? G2 : G1, n = G[geste++ % G.length]; if (n === 'Attack' || !puppe.zeige(n)) puppe.attack(); } puppe.update(dt); puppe.schau(dt, cam.distanceTo(puppe.root.position) < 6 ? cam : null); }
       if (S.has('stab') && !lager.length) lege();

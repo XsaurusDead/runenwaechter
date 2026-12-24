@@ -150,7 +150,7 @@ damit der Standardangriff schnell geht. Genaue Formen werden beim Bau gegen die 
 
 ## 6. Hub: das Magierschloss
 
-Zwei Stockwerke mit vierzehn Räumen rund um eine große Bibliothek. Alles, was sich benutzen lässt, geht mit dem **rechten Abzug** (Browser:
+Zwei Stockwerke mit fünfzehn Räumen rund um eine große Bibliothek. Alles, was sich benutzen lässt, geht mit dem **rechten Abzug** (Browser:
 Klick); in den Ebenen zaubert derselbe Abzug. Ein Druck auf den rechten Stick (Browser: K) öffnet die **Schlosskarte**: beide Stockwerke
 mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum zeigt und abdrückt, den führt ein Irrlicht dorthin.
 
@@ -161,12 +161,16 @@ mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum 
   In jedem Zimmer hängt neben der Tür ein eigenes lebendiges Bild: Phönixnest, Sternenwal, Pilzdorf und Mondkatze. Dazu Persönliches
   passend zum Thema: Stofftier auf dem Kissen (knuddeln), Mobile über der Fensterbank (anstupsen), Lampe, Wandbord, Lichterkette, Pantoffeln.
 - **Zauberladen** (Mirko): Zauber freischalten, verbessern, Startzauber wählen. **Stabmacherei** (Olwin): Stäbe, Anhänger, Leuchtspuren.
-  **Kostümschneiderei** (Fadelia): Skins kaufen und anlegen, eine Figur führt sie vor. Die Tafeln klappen auf, sobald man die Händler anspricht.
+  **Kostümschneiderei** (Fadelia): Skins kaufen und anlegen, eine Figur führt sie vor. Die Tafeln sind beim Betreten schon offen, und der Händler erklärt beim ersten Besuch, was man hier tun kann.
 - **Ruhmeshalle:** je Erfolg eine Trophäe (Schatten, Bronze, Silber, Gold, Kristall), in der Mitte der Ehrenpokal.
 - **Museum der Kreaturen:** fünf Bühnen mit Vorhang, eine je Ebene, mit allen Gegnern und Bossen. Zeigen: Name, Leben, wie oft besiegt; Abzug: vorführen lassen.
   Unter der Decke hängt ein Drachenskelett, das Besuchern nachschaut und plaudert; auf Säulen liegen sechs Fundstücke (Erfolg „Kurator“).
 - **Kaminsalon:** Zauberschach gegen die Burg oder einen Mitspieler, Funkenpfeile, Grammophon, Harfe, Tee.
 - **Sternwarte (oben):** Fernrohr mit Himmelswundern zum Finden, Planetenwerk, Eule. **Wintergarten (oben):** Alraunen, Aquarium, Pflanzen gießen.
+- **Übungssaal (oben, Westen):** Wer in den **Bannkreis** tritt, zaubert mit dem rechten Abzug wie in den Ebenen, Ziel sind drei **Strohpuppen** auf Federn.
+  An der Tafel neben dem Kreis wählt man einen der 30 Zauber und eine Seltenheit, auch solche, die einem noch nicht gehören; die beiden Basiszauber des Magiers
+  sind immer dabei. Kein Manaverbrauch, höchstens eine Sekunde Abklingzeit. Die **Schiefertafel** zeichnet die Rune vor, daneben die eigene mit Genauigkeit und
+  Schaden. Umgehauene Puppen schnellen nach zwei Sekunden wieder hoch (Erfolg „Übungsmeister“). Mitspieler im Saal sehen die Zauber.
 - **Verzauberter Haushalt:** sechs Ritterrüstungen, die den Kopf nach Besuchern drehen und auf Zuruf salutieren (die im Flur rühren sich nur,
   wenn niemand hinsieht); ein Besen, der rund um den Globus kehrt und jeden auf einen Rundflug bis unter die Glaskuppel mitnimmt (Abzug: schneller);
   ab und zu fällt ein Stern durch die Kuppel (aufheben bringt 5 Münzen, sonst kehrt ihn der Besen weg); Staubwedel, Kassenbuch und Strickzeug arbeiten allein.
@@ -1143,6 +1147,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 | `schlossspiel.js` | verbindet Schloss und Spiel: Zeiger, Abzug, Karte, Mitspieler, geteilte Dinge, Klänge nach Entfernung |
 | `sammlung.js` | Bewegliches aus dem Bausatz `sd`: Drachenskelett, Fundstücke, Mobiles, Stofftiere |
 | `haushalt.js` | Ritterrüstungen, Besen samt Rundflug (`ritt`), Sternenstaub, Staubwedel, Kassenbuch, Strickzeug |
+| `uebung.js` | Übungssaal: eigene kleine `Sim` und eigene `View` (entstehen beim ersten Betreten, `weg()` räumt sie beim Verlassen des Schlosses ab), Pendel der Puppen, Schiefertafel. `casting.g` zeigt im Bannkreis auf einen eigenen Spielstand `UG`, danach wieder auf `G` |
 | `festzeit.js`, `winterfest.js` | Zeitraum des Festschmucks, Tanne, Tagesgeschenk, Strümpfe, Schneekugel und Schnee; auf der Quest beginnt jede Stufe eine gröber (`groeber`) |
 | `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
 | `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |

@@ -32,10 +32,10 @@ import { A, SEG, EC, OG, WANDH, KUPPEL, GEL, WAND, TR, RAUM, RAUMLISTE, TUEREN, 
 export { makeHubLayout };
 const PI = Math.PI, G = PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 export const lage = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), typeof s === 'number' ? V(s, s, s) : Array.isArray(s) ? V(...s) : s);
-const KIT = /^(HB|SB|SM|SD|TP|WI)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
+const KIT = /^(HB|SB|SM|SD|TP|WI|UE)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
 
 export async function ladeSchloss(loadKit, leicht) {
-  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && n === 'tp' ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
+  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', 'ue', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && n === 'tp' ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
   if (FEST && leicht) groeber();
   const stoffe = new Set(); for (const [n, e] of Object.entries(lib)) if (KIT.test(n)) for (const p of e.parts) stoffe.add(p.mat);   // jeder Stoff einmal: alle Bausteine eines Kits teilen sich ihn
   for (const m of stoffe) { if (!m.emissiveMap) m.emissive.set(0); else m.emissiveIntensity = 1; if (m.normalMap) m.normalScale.set(1.6, 1.6 * Math.sign(m.normalScale.y || 1)); }
@@ -50,6 +50,7 @@ const LICHT = {
   ruhm: { oben: [0.32, 0.28, 0.21], unten: [0.30, 0.24, 0.16], lampe: GOLD, k: 1.15 }, museum: { oben: [0.20, 0.22, 0.29], unten: [0.18, 0.17, 0.18], lampe: GOLD, k: 1.0 },
   flur: { oben: [0.25, 0.21, 0.20], unten: [0.25, 0.19, 0.15], lampe: WARM, k: 0.95 }, zimmer: { oben: [0.25, 0.21, 0.20], unten: [0.25, 0.19, 0.15], lampe: WARM, k: 0.95 },
   sternwarte: { oben: [0.20, 0.25, 0.42], unten: [0.17, 0.17, 0.22], lampe: WARM, k: 0.75 }, garten: { oben: [0.27, 0.35, 0.42], unten: [0.21, 0.25, 0.17], lampe: GOLD, k: 0.85 },
+  uebung: { oben: [0.26, 0.26, 0.27], unten: [0.26, 0.205, 0.155], lampe: GOLD, k: 1.0 },
 };
 for (const q of Object.values(LICHT)) { q.oben = q.oben.map(x => x * 1.28); q.unten = q.unten.map(x => x * 1.30); q.k *= 1.16; }
 export const lichtVon = (id) => LICHT[id.startsWith('zimmer') ? 'zimmer' : id];
@@ -85,7 +86,7 @@ export class Raumbau {
     const s = o.s ?? 1, e = lib[name]; if (!e) return fehlt(name); let y = o.y ?? 0; const sy = Array.isArray(s) ? s[1] : s, b = e.box;
     if (/Teppich/.test(name)) y += 0.012; else if (y === 0 && b.min.y < -0.008 && b.min.y > -0.08) y -= b.min.y * sy;
     const hallenboden = this.id === 'halle' && y > 4 ? 0 : 0, m = this.M(x, y + hallenboden, z, ry, s); this.setz(name, m, o.ton ?? null, o.wahl);
-    if (!/_T$|Teppich|Kordel/.test(name) && (y < 0.1 || Math.abs(y - OG) < 0.1 && this.id === 'halle')) this.steht.push([b, m, /Table|Tisch|Theke|Bench|Stool|Chair|Sessel|Workbench|tisch|Podest|Sofa/.test(name), /Pflanze|Candel|CandleStickStand|Rund|Globus|Podest|sockel|Fuss|Orrery|Puppe|Korb|Barrel|Stool/.test(name)]);
+    if (!/_T$|Teppich|Kordel|Bannkreis/.test(name) && (y < 0.1 || Math.abs(y - OG) < 0.1 && this.id === 'halle')) this.steht.push([b, m, /Table|Tisch|Theke|Bench|Stool|Chair|Sessel|Workbench|tisch|Podest|Sofa/.test(name), /Pflanze|Candel|CandleStickStand|Rund|Globus|Podest|sockel|Fuss|Orrery|Puppe|Korb|Barrel|Stool/.test(name)]);
     if (name.startsWith('MO_')) { const L = lichter(name.slice(3)); if (L.length) { const mid = V(); for (const l of L) { const q = V(...l).applyMatrix4(m); mid.add(q); this.schein(q, 0.34); } mid.multiplyScalar(1 / L.length); if (name !== 'MO_Kamin') this.lampe(mid.add(V(0, 0.05, 0)), 0.42 * L.length ** 0.7, { r: 0.35, weit: 4.5, feuer: 0.5 }); } }
     const G = LEUCHT[name]; if (G) this.lampe(V(...G[0]).applyMatrix4(m), G[1], { c: G[2], r: 0.3, weit: 4.5, feuer: 0.1 }); if (name === 'SD_Lichterkette') for (let i = 1; i < 36; i += 2) { const s = Math.abs(Math.sin(PI * i / 12)); this.schein(V(-1.15 + 2.3 * i / 36, -0.22 * s ** 0.8 - 0.045, 0.035 + 0.02 * s).applyMatrix4(m), 0.15); }
     return m;
@@ -105,12 +106,13 @@ export class Raumbau {
   }
   // Ein Wandstück der Länge L aus Feldern (Code siehe schlossplan.js), W: Lage seiner Mitte am Boden
   feldwand(W, L, code, ecke = true) {
-    if (!code) return; const r = this.r, hoch = r.h - 4, BREIT = { T: 2, h: 1, F: 2, f: 3, D: 3, d: 2, '-': 2 }, f = L / [...code].reduce((a, c) => a + BREIT[c], 0); let x = -L / 2;
+    if (!code) return; const r = this.r, hoch = r.h - 4, BREIT = { T: 2, W: 4, h: 1, F: 2, f: 3, D: 3, d: 2, '-': 2 }, f = L / [...code].reduce((a, c) => a + BREIT[c], 0); let x = -L / 2;
     const an = (n, X, s = 1, ton = null, y = 0, sy = 1) => { const m = W.clone().multiply(lage(X, y, 0, 0, [s, sy, 1])); this.setz('SB_' + n, m, ton); return m; };
     if (ecke) this.setz('SB_Ecke', W.clone().multiply(lage(-L / 2, 0, 0)));
     [...code].forEach((c, i) => {
       const b = BREIT[c] * f, X = x + b / 2; x += b; if (c === '-') return; const T = r.tapete;
       if (c === 'T' || c === 'h') { const s = b / 2; an('Sockel', X, s); an('Tapete_T', X, s, T); an('Gesims', X, s); }
+      else if (c === 'W') for (const q of [-1, 1]) { const s = b / 4, x2 = X + q * s; an('Sockel', x2, s); an('Tapete_T', x2, s, T); an('Gesims', x2, s); }
       else if (c === 'F') { an('Sockel', X, f); const m = an('Fenster2', X, f); an('Fenster2_T', X, f, T); an('Gesims', X, f); this.scheibe(m, 1.42, 2.16, 2.32, 0.255); }
       else if (c === 'f') { const m = an('Fenster3', X, f); an('Fenster3_T', X, f, T); an('Gesims3', X, f); this.scheibe(m, 2.5, 3.05, 1.98, 0.545); }
       else if (c === 'D') { an('Tuerwand3', X, f); an('Tuerwand3_T', X, f, T); an('Gesims3', X, f); }
