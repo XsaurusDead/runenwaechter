@@ -34,7 +34,8 @@ export const PROJ = {
 const zaeh = (e) => !!(e.def.boss || e.def.mini);
 export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
-const castStats = (msg) => spellStats(msg.s, msg.r || 0, [0, Math.max(0, Math.min(UPGRADES[1].max, msg.u | 0)), 0]);
+const punkt = (a, n) => { if (!Array.isArray(a) || a.length < n) return false; for (let i = 0; i < n; i++) if (typeof a[i] !== 'number' || !(Math.abs(a[i]) < 1e4)) return false; return true; };
+const castStats = (msg) => spellStats(msg.s, Math.max(0, Math.min(3, msg.r | 0)), [0, Math.max(0, Math.min(UPGRADES[1].max, msg.u | 0)), 0]);
 export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana'];
 // Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
 // deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
@@ -436,8 +437,8 @@ export class Sim {
         if (p.kind === 'seele' && d < 1.5) { p.dead = true; this.io.sendTo(pl.id, { t: 'heal', a: p.v }); this.io.emit({ t: 'pk', k: 'seele', by: pl.id }); }
         else if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }
         else if (p.kind === 'schluessel' && d < 1.5) { p.dead = true; this.hasKey = true; this.io.emit({ t: 'pk', k: 'schluessel', by: pl.id }); this.io.emit({ t: 'ann', l: ['Schlüssel erhalten!', { t: this.L.keyHint || '', c: '#ffe2a0' }], d: 5 }); }
-        else if (p.kind === 'trank' && d < 1.2 && (pl.potions || 0) < MAX_POTIONS) { p.dead = true; pl.potions = (pl.potions || 0) + 1; this.io.emit({ t: 'pk', k: 'trank', by: pl.id }); }
-        else if (p.kind === 'mana' && d < 1.2 && (pl.manaPotions || 0) < MAX_POTIONS) { p.dead = true; pl.manaPotions = (pl.manaPotions || 0) + 1; this.io.emit({ t: 'pk', k: 'mana', by: pl.id }); }
+        else if (p.kind === 'trank' && d < 1.2 && (pl.potions || 0) < MAX_POTIONS) { p.dead = true; pl.potions = (pl.potions || 0) + 1; pl.trankT = performance.now() + 1200; this.io.emit({ t: 'pk', k: 'trank', by: pl.id }); }
+        else if (p.kind === 'mana' && d < 1.2 && (pl.manaPotions || 0) < MAX_POTIONS) { p.dead = true; pl.manaPotions = (pl.manaPotions || 0) + 1; pl.trankT = performance.now() + 1200; this.io.emit({ t: 'pk', k: 'mana', by: pl.id }); }
         else if (p.kind === 'rolle' && d < 1.25 && !this.offer[pl.id] && (this.offer[pl.id + p.id] || 0) < this.time) { this.offer[pl.id] = p.id; this.io.sendTo(pl.id, { t: 'offer', id: p.id, s: p.s, q: p.q }); }
         if (p.dead) break;
       }
@@ -524,7 +525,9 @@ export class Sim {
     const l = Math.hypot(mx, mz); if (l < 1e-4) return; mx /= l; mz /= l;
     if (e.st !== 2 && e.st !== 3) {
       const k = e.weg ??= { x: e.x, z: e.z, t: this.time + 0.5, soll: 0, bis: 0, s: e.id & 1 ? 1 : -1 }; k.soll += speed * dt;
-      if (this.time >= k.t) { if (this.time > k.bis && k.soll > 0.3 && Math.hypot(e.x - k.x, e.z - k.z) < k.soll * 0.2) { k.bis = this.time + 0.45 + this.rng() * 0.4; k.s = -k.s; } k.x = e.x; k.z = e.z; k.soll = 0; k.t = this.time + 0.5; }
+      if (this.time >= k.t) { if (this.time > k.bis && k.soll > 0.3 && Math.hypot(e.x - k.x, e.z - k.z) < k.soll * 0.2) { k.bis = this.time + 0.45 + this.rng() * 0.4; k.s = -k.s; }
+        // Kommt er trotz Ausweichen über Sekunden nicht vom Fleck (Nische zwischen Gerümpel, schmaler als er breit ist), zwängt er sich kurz durch
+        if (k.ax === undefined || this.time - k.t > 0.6 || Math.hypot(e.x - k.ax, e.z - k.az) > 1) { k.ax = e.x; k.az = e.z; k.at = this.time; } else if (this.time - k.at > 5) { e.eng = this.time + 2.5; k.at = this.time; } k.x = e.x; k.z = e.z; k.soll = 0; k.t = this.time + 0.5; }
       if (this.time < k.bis) { const x = mx * 0.25 - mz * k.s; mz = mz * 0.25 + mx * k.s; mx = x; }
     }
     e.x += mx * speed * dt; e.z += mz * speed * dt; e.mv = 1; e.run = run;
@@ -537,7 +540,7 @@ export class Sim {
     if (!e.fly) {
       for (const o of this.enemies) { const ox = e.x - o.x, oz = e.z - o.z, min = e.def.radius + o.def.radius + 0.1; if (ox > min || ox < -min || oz > min || oz < -min || o === e || o.st === 5 || o.fly) continue; const od = Math.sqrt(ox * ox + oz * oz); if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
       for (const p of this.io.players()) { if (!p.inGame || !p.alive) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
-      if (e.x !== e.qx || e.z !== e.qz || rest) { POS.x = e.x; POS.z = e.z; e.bumped = this.col.resolve(POS, e.def.radius);
+      if (e.x !== e.qx || e.z !== e.qz || rest) { POS.x = e.x; POS.z = e.z; e.bumped = this.col.resolve(POS, e.eng > this.time ? Math.min(0.28, e.def.radius) : e.def.radius);
         // Stoß, Sturmangriff oder Gedränge schieben niemanden durch die dünne Felswand der Mine oder in die Gletscherspalte, sonst steht er dort für immer. Dann gilt der letzte freie Platz
         if (this.geh) { if (this.geh(POS.x, POS.z)) { e.gx = POS.x; e.gz = POS.z; } else if (e.gx !== undefined) { POS.x = e.gx; POS.z = e.gz; e.kx = e.kz = 0; e.bumped = true; } }
         e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
@@ -701,6 +704,8 @@ export class Sim {
   }
 
   onCast(pid, slot, msg) {
+    // Kommt über das Netz: Ein einziger kaputter Wert (Handtracking weg, Paket beschädigt) steckte sonst als „keine Zahl“ in Geschossen und Zonen aller Mitspieler
+    if (!Object.hasOwn(SPELLS, msg.s) || !punkt(msg.o, 3) || !punkt(msg.d, 3) || msg.to && !punkt(msg.to, 2)) return;
     this.castChests(pid, msg);
     const S = castStats(msg);
     const [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;

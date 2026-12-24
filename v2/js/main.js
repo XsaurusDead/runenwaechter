@@ -644,7 +644,10 @@ net.on('message', (peer, msg) => {
   if (MP.role === 'host') {
     const r = MP.remotes.get(peer); if (!r) return; r.lastRx = performance.now();
     if (msg.t === 'pose' && Array.isArray(msg.p)) {
-      const p = msg.p; p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8]; r.potions = p[12] || 0; r.manaPotions = p[15] || 0; r.jy = +p[14] || 0;
+      const p = msg.p; for (let i = 1; i < 8; i++) if (!Number.isFinite(p[i])) return;   // Kopf oder Hand ohne Ort: die letzte gute Haltung gilt weiter
+      p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8];
+      const frisch = performance.now() < (r.trankT || 0);   // eben erst einen Trank aufgehoben: die Meldung davor kennt ihn noch nicht, sonst hebt er mit vollem Gürtel noch einen auf
+      r.potions = Math.max(p[12] || 0, frisch ? r.potions || 0 : 0); r.manaPotions = Math.max(p[15] || 0, frisch ? r.manaPotions || 0 : 0); r.jy = +p[14] || 0;
       const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
       if (inGame && !r.inGame) { const l = [...MP.log.values()]; for (let i = 0; i < l.length; i += 60) net.sendTo(peer, { t: 'evs', l: l.slice(i, i + 60) }); } // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
       r.inGame = inGame;

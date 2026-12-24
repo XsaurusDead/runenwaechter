@@ -148,7 +148,7 @@ Alle Teile: `cast` 0,3–0,6 s am Stab · `impact` 0,4–1,0 s · `flight`/`area
 
 | id | Name | Element | Start | Wirkung | Werte | Legendär | Aussehen heute |
 |---|---|---|---|---|---|---|---|
-| `flammenwand` | Flammenwand | Feuer | findbar | Brennende Linie, 6 s | Schaden 18 · Reichweite 14 m · Länge 8 m · Dauer 6 s | die Wand wandert vorwärts | Flammenwand mit Glut |
+| `flammenwand` | Flammenwand | Feuer | findbar | Brennende Linie, 6 s | Schaden 18 · Reichweite 14 m · Länge 8 m · Dauer 6 s | die Wand wandert langsam vorwärts und brennt 8 s | Flammenwand mit Glut |
 
 ### Dauerzauber (`channel`) – Teile: cast, area oder beam (Schleife), impact (am Ziel)
 

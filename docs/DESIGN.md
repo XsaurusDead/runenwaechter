@@ -116,7 +116,7 @@ eigenen Verbesserungen. Bessere Seltenheiten gibt es nur als Fund.
 |---|---|---|---|---|---|
 | 1 | Feuerball | Feuer | Geschoss mit Explosion | Kreis | zerspringt in 3 Splitterbälle |
 | 2 | Meteor | Feuer | großer Einschlag am Zielort | Quadrat | 3 Nachmeteore |
-| 3 | Flammenwand | Feuer | brennende Linie, 6 s | Welle | Wand wandert vorwärts |
+| 3 | Flammenwand | Feuer | brennende Linie, 6 s | Welle | Wand wandert langsam vorwärts, brennt 8 s |
 | 4 | Glutregen | Feuer | 5 Brandgeschosse im Bogen | Krone | hinterlässt Brandflächen |
 | 5 | Phönixfunke | Feuer | zielsuchender Funke | Haken | springt bei Kill auf neues Ziel |
 | 6 | Drachenatem | Feuer | gehaltener Feuerkegel, 2 s | Spirale | Brand greift auf Nachbarn über |
