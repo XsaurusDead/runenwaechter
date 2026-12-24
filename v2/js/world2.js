@@ -313,7 +313,7 @@ export function buildWorld2(L, scene, Q = 1) {
     const light = new THREE.PointLight(0xff9a50, 0, 12, 1.4); light.position.set(0, 1.8, -0.6); g.add(light);
     return { g, planks, crust, glowS, light, tor, open: 0, t: 0 }; })();
   // Hofboden: Nordlicht-Hof (34 m, Schneeflocken-Ring) – ohne ihn helle Platten im Kreis (in der Mitte liegen die Mosaikplatten)
-  const arena = baueArena(L, group, { hoehe: () => C.h, verdeckt, grenzen: HD && !RK.leicht ? [22, 48] : [11, 26], hof: MD.glow < 0.9 ? 0.16 : MD.glow < 1.2 ? 0.28 : 0.45 });
+  const arena = baueArena(L, group, { hoehe: () => C.h, verdeckt, grenzen: HD && !RK.leicht ? [22, 48] : [11, 26, 48], hof: MD.glow < 0.9 ? 0.16 : MD.glow < 1.2 ? 0.28 : 0.45 });
   if (arena); else if (lib.NZ_Hof) fixed.add('NZ_Hof', mtx(C.x, C.h + 0.02, C.z, 0, (C.r + 0.2) / 17), 'schloss');
   else { const cvs = document.createElement('canvas'); cvs.width = cvs.height = 1024; const q = cvs.getContext('2d'), c0 = 512, sc = 512 / (C.r + 1.3);
     q.fillStyle = '#cfd8e4'; q.fillRect(0, 0, 1024, 1024);

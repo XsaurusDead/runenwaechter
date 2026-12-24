@@ -644,7 +644,7 @@ export function buildWorld3(L, scene, Q = 1) {
   werk.fertig(); batch.build(group);
   // Halle der Zwergenkönige: Baukasten, Boden und Feuer lesen dasselbe Lichtfeld wie der Fels
   if (HD) for (const m of arenaStoffe(3)) grubenlicht(m, 0.3);
-  const halle = baueArena(L, group, { hoehe: () => 0, verdeckt, grenzen: EH.leicht ? [11, 24] : [20, 40], hof: 0.34, sicht: 75 });
+  const halle = baueArena(L, group, { hoehe: () => 0, verdeckt, grenzen: EH.leicht ? [11, 24, 46] : [20, 40], hof: 0.34, sicht: 75 });
 
   // Spinnweben: durchscheinende Dreiecke in den oberen Ecken der alten Türstöcke
   if (L.webs.length && !hatEH('Spinnweben_1')) {

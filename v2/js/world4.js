@@ -211,7 +211,7 @@ export function buildWorld4(L, scene, Q = 1) {
   // Sonnentempel: Bausteine, Boden, Feuer; Decke, Barke, Lichtkegel und Sandfälle. Von außen sichtbar erst, wenn das Tor offen steht
   const zuHalle = () => !L.gateCol.off, inTempel = (cx, cy, cz) => Math.max(Math.abs(cx - G.x), Math.abs(cz - G.z)) < G.hi && cy > G.y - 1, HB = [G.x - 27, G.y, G.z - 27, G.x + 27, G.y + 12, G.z + 27];
   const nichtDa = (cx, cy, cz, B, b) => !inTempel(cx, cy, cz) && zuHalle() || sicht.drinnen(cx, cy, cz, B, b);
-  const arena = TEMPEL ? baueArena(L, group, { hoehe: () => G.y, verdeckt: nichtDa, grenzen: DG.leicht ? [10, 22] : [24, 60], hof: 0 }) : null;
+  const arena = TEMPEL ? baueArena(L, group, { hoehe: () => G.y, verdeckt: nichtDa, grenzen: DG.leicht ? [10, 22, 44] : [24, 60], hof: 0 }) : null;
   const halle = TEMPEL ? baueSonnenhalle(L.arenaBau, group, G.y + 0.03, { leicht: DG.leicht, sichtbar: (x, y, z) => !nichtDa(x, y, z, HB, 0), ton: MD.halle || [1, 1, 1] }) : null;
   const tiles = []; for (const m of [...floorG.children]) { const mv = m.userData.mov; if (!mv) continue; const pv = new THREE.Group(); pv.position.copy(mv.piv); m.position.sub(mv.piv); pv.add(m); floorG.add(pv); tiles.push({ g: pv, v: 0, w: (r() - 0.5) * 3, d: m.name.endsWith('Teil12') ? 0.05 : 0.15 + r() * 0.55, p0: mv.piv.clone() }); }
   const portal = instantiate('SG_Hoellenportal'); portal.position.set(hole.x, G.y - 15.62, hole.z); portal.visible = false; group.add(portal);

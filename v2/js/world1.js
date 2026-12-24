@@ -325,7 +325,7 @@ export function buildWorld1(source, scene, Q = 1) {
   { const [x, y, z] = gp(0, -0.6); portal.position.set(x, y + 2.3, z); portal.rotation.y = G.rot; } group.add(portal);
   // Kleine Einzelteile (jedes ein eigener Zeichenaufruf) nur in der Nähe zeigen
   const nah = [], nurNah = (o, weit) => { nah.push([o, weit * weit]); return o; };
-  const arena = baueArena(L, group, { hoehe: H, grenzen: MH.leicht ? [15, 38] : [32, 75], verdeckt, hof: L.variant === 'nacht' ? 0.5 : 0.22 });
+  const arena = baueArena(L, group, { hoehe: H, grenzen: MH.leicht ? [12, 28, 50] : [32, 75], verdeckt, hof: L.variant === 'nacht' ? 0.5 : 0.22 });
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 22, 1.4); fireLight.position.set(L.fire.x, H(L.fire.x, L.fire.z) + 1.6 + (L.fire.hoch || 0), L.fire.z); group.add(fireLight);
   if (arena); else if (hatMH('Lagerfeuer')) { const feuer = instantiate('MH_Lagerfeuer'); feuer.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(feuer); feuer.traverse(o => { if (o.isMesh && o.userData.mov) nurNah(o, 60); }); }
   else { const logs = new THREE.Group(); const lg0 = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), lm = lam(0x2a1c12); for (let i = 0; i < 5; i++) { const lg = new THREE.Mesh(lg0, lm); lg.rotation.set(1.1, i * 1.26, 0, 'YXZ'); lg.position.y = 0.45; logs.add(lg); } logs.position.set(L.fire.x, H(L.fire.x, L.fire.z), L.fire.z); group.add(logs); }
