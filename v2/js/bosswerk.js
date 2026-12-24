@@ -203,7 +203,7 @@ function modellstoff(m) {
   if (/Leaves|Grass|Laub|Gras/.test(m.name)) { q.alphaTest = 0; q.side = THREE.DoubleSide; }
   STOFFE.set(m, q); return q;
 }
-const grobesNetz = (g) => { if (g.userData.bwGrob) return g.userData.bwGrob; const I = (LEICHT && g.userData.weit) || g.userData.fern?.[1]; if (!I || !I.length) return g; const n = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) n.setAttribute(k, a); n.setIndex(new THREE.BufferAttribute(Uint16Array.from(I), 1)); n.userData.shared = true; return g.userData.bwGrob = n; };
+const grobesNetz = (g) => { if (g.userData.bwGrob) return g.userData.bwGrob; const I = g.userData.weit || g.userData.fern?.[1]; if (!I || !I.length) return g; const n = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) n.setAttribute(k, a); n.setIndex(new THREE.BufferAttribute(Uint16Array.from(I), 1)); n.userData.shared = true; return g.userData.bwGrob = n; };
 class Vorrat {
   constructor(name, max, grob = false) {
     this.max = max; this.n = 0; const e = lib['BW_' + name];

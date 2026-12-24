@@ -491,6 +491,12 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 - Pflanzen mit einzeln bewegten Zweigen bleiben im Hauptkit: Jeder Zweig wäre ein eigener Zeichenaufruf.
 - Werkzeuge: `tools/assets/voll_kit.mjs` (volle Modelle sammeln), `kit_schonend.mjs` (verkleinern, mit Gewichten für Lichtrichtung und Eckfarben), `kit_dazu.mjs` (Kits vereinen), `stufen.mjs`, `zwischenstufe.mjs` und `weitstufe.mjs` (Fernstufen).
 
+## Bosswerk und Mine (Paket 28, vom Projektinhaber bereitgestellt)
+
+- `v2/assets/bosswerk.glb` und `bosswerk_mobil.glb` haben 51 Bausteine `BW_…`. Netze, Eier, Kokon, Trümmer (`*_Brocken`), `S_Block` und `G_Kugel` sind neu gebaut, der Rest ist neu aus den vollen Modellen verkleinert.
+- Wegfliegende Splitter (`STUECKE` in `bosswerk.js`) nehmen die Weitstufe aus `bosswerk*_fern.bin`. Diese Stufe klein halten: Quest bis 34, PC bis 110 Stück gleichzeitig.
+- `lagerDeko` in `minibosse.js` nimmt für die Ferne die zweite Fernstufe, nicht die Weitstufe, sonst verlieren Eier und Netze ihre Form.
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).

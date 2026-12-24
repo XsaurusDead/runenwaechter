@@ -155,7 +155,7 @@ export function lagerDeko(L, world, leicht, licht = 0) {
     for (const [o, g] of liste) {
       const A = g.attributes, b = P.length / 3, y0 = o.y ?? H(o.x, o.z), s = o.s || 1; m.compose(v.set(o.x - mx, y0 - my, o.z - mz), q.setFromAxisAngle(UP, o.rot || 0), new THREE.Vector3(s, s, s)); nm.getNormalMatrix(m);
       for (let i = 0; i < A.position.count; i++) { v.fromBufferAttribute(A.position, i).applyMatrix4(m); if (o.flach) v.y += H(v.x + mx, v.z + mz) - y0; P.push(v.x, v.y, v.z); v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); U.push(A.uv ? A.uv.getX(i) : 0, A.uv ? A.uv.getY(i) : 0); if (farbe) C.push(A.color ? A.color.getX(i) : 1, A.color ? A.color.getY(i) : 1, A.color ? A.color.getZ(i) : 1); }
-      const J = (fern && (g.userData.weit || g.userData.fern?.[1] || g.userData.fern?.[0])) || g.index?.array; if (J?.length) for (const j of J) I.push(j + b); else for (let j = 0; j < A.position.count; j++) I.push(j + b);
+      const J = (fern && (g.userData.fern?.[1] || g.userData.fern?.[0] || g.userData.weit)) || g.index?.array; if (J?.length) for (const j of J) I.push(j + b); else for (let j = 0; j < A.position.count; j++) I.push(j + b);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); if (farbe) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
     const stoff = /Leucht/.test(mat.name) ? eigenhell(mat, 1.15, true) : licht ? eigenhell(mat, licht) : mat;   // Eier, Klingen und Runen glimmen im Takt
