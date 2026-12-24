@@ -4,14 +4,8 @@
 // Passt eine Liste nicht zum Netz (neu gebautes Kit), bleibt das Netz, wie es ist.
 import * as THREE from 'three';
 import { lib } from './assets.js';
+import { laenger } from './figurrueck.js';
 
-// Merkmal um die Ecken aus L verlängern; dreh: Vorzeichen umkehren. Ecken liegen auf vollen vier Byte, wie die Grafikkarte sie mag
-function laenger(a, L, dreh) {
-  const g = a.isInterleavedBufferAttribute, A = g ? a.data.array : a.array, st = g ? a.data.stride : a.itemSize, of = g ? a.offset : 0, s = a.itemSize, n = a.count, b = A.BYTES_PER_ELEMENT, w = Math.ceil(s * b / 4) * 4 / b, F = new A.constructor((n + L.length) * w);
-  for (let i = 0; i < n; i++) for (let e = 0; e < s; e++) F[i * w + e] = A[i * st + of + e];
-  for (let i = 0; i < L.length; i++) for (let e = 0; e < s; e++) { const v = A[L[i] * st + of + e]; F[(n + i) * w + e] = dreh ? (v === -128 || v === -32768 ? -(v + 1) : -v) : v; }
-  return w === s ? new THREE.BufferAttribute(F, s, a.normalized) : new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(F, w), s, 0, a.normalized);
-}
 function anlegen(geo, S) {
   const n = geo.attributes.position.count, neu = new Int32Array(n).fill(-1), L = []; for (const l of S) if (l) for (const v of l) if (neu[v] < 0) { neu[v] = n + L.length; L.push(v); }
   if (n + L.length > 65535) return; for (const [k, a] of Object.entries(geo.attributes)) geo.setAttribute(k, laenger(a, L, k === 'normal'));

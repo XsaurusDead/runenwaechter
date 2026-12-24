@@ -534,6 +534,12 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 - `EH_Uhr` liegt jetzt in beiden Zusatzbausätzen (`erzherz_plus`, `erzherz_mobil_plus`): drei Zahnräder, Minutenstriche, Gewichte an Ketten. `EH_Wegweiser` ist auf der Quest die PC-Fassung (die Laterne hatte dort keine Streben).
 - Die Rückseiten dieser Teile sind einzeln neu gerechnet und eingesetzt.
 
+## Figuren ohne Löcher (Paket 36, vom Projektinhaber bereitgestellt)
+
+- `rueck.bin` und `rueck_mobil.bin` in `creatures`, `morgenhain`, `reifkrone`, `erzherz`, `duenenglanz`, `glutthron`, `lebenswelt`, `magier` und `magier/prunk`: Dreiecke, die man in der Bewegung von hinten sieht (Klinge des Grabwächters, Beinschienen der Frostritter, Umhänge, Hutunterseiten, Federn). `v2/js/figurrueck.js` legt dort beim Laden ein Gegenstück an.
+- Aussehen von vorn, Bewegungen und Hitboxen bleiben gleich, zusätzliche Zeichenaufrufe gibt es nicht.
+- Erzeugt mit `tools/assets/figurrueck.cjs`. Nach jeder Änderung an einer Figur oder ihrer Fernliste für diese Datei neu ausführen. Passt eine Liste nicht, bleibt die Figur einseitig.
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).

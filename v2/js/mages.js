@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { lader } from './lader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { flacheFigur } from './assets.js';
+import { figurRueck } from './figurrueck.js';
 import { SKINS } from './progress.js';
 import { Blick } from './blick.js';
 import { Arme } from './arme.js';
@@ -17,11 +18,12 @@ const loader = lader, cache = new Map(), formen = new Map(), bilder = new THREE.
 export const magierLeicht = (l) => { leicht = l; ladePrunk(l); };
 // Leuchtfarbe je Skin
 const GLUT = { Saphir: 0x4ae0ff, Granat: 0xffd23a, Jade: 0x5effb8, Amethyst: 0xf08cff, Bernstein: 0x5cf0e4, Perlmutt: 0xfc60ea, Smaragd: 0x4cfcfc, Glut: 0xffc41c, Onyx: 0xbc78ff, Obsidian: 0xff5a1c, Eisblau: 0x6af4ff, Elfenbein: 0x3cfce8, Pflaume: 0xf880ff, Sakura: 0xff70c4, Grund: 0xffd070 };
-const form = (name) => { if (!formen.has(name)) formen.set(name, loader.loadAsync(`assets/magier/${name}${leicht ? '_mobil' : ''}.glb`).then(fernlisten).catch(e => { formen.delete(name); throw e; })); return formen.get(name); };
+const form = (name) => { if (!formen.has(name)) formen.set(name, lade(`assets/magier/${name}${leicht ? '_mobil' : ''}.glb`).catch(e => { formen.delete(name); throw e; })); return formen.get(name); };
 // Fernlisten (tools/assets/figurfern.mjs): kürzere Dreieckslisten auf denselben Ecken stecken in der Datei. Sie hängen hinter der vollen Liste im selben Netz,
 // vor jedem Zeichnen wählt die Entfernung den Abschnitt; danach steht er wieder auf der vollen Liste, weil sich alle Exemplare das Netz teilen.
 const FERNAB = () => leicht ? [5.5] : [8, 18];
-const fernlisten = async (g) => { const N = []; g.scene.traverse(o => { if (o.isMesh && o.geometry.userData.fern && !o.geometry.userData.listen) N.push(o.geometry); }); await Promise.all(N.map(async q => { try { q.userData.listen = (await Promise.all(q.userData.fern.map(i => g.parser.getDependency('accessor', i)))).map(a => a.array); } catch { /* ohne Listen bleibt die Figur fein */ } })); return g; };
+const fernlisten = async (g, url) => { const N = []; g.scene.traverse(o => { if (o.isMesh && o.geometry.userData.fern && !o.geometry.userData.listen) N.push(o.geometry); }); await Promise.all(N.map(async q => { try { q.userData.listen = (await Promise.all(q.userData.fern.map(i => g.parser.getDependency('accessor', i)))).map(a => a.array); } catch { /* ohne Listen bleibt die Figur fein */ } })); await figurRueck(g.scene, url); return g; };
+const lade = async (url) => fernlisten(await loader.loadAsync(url), url);
 const listenDran = (scene) => scene.traverse(o => {
   const g = o.geometry, L = o.isMesh && g.userData.listen; if (!L) return; delete g.userData.listen; const I = g.index.array, J = new I.constructor(I.length + L.reduce((s, l) => s + l.length, 0)), T = [[0, I.length]]; J.set(I); let ab = I.length; for (const l of L) { J.set(l, ab); T.push([ab, l.length]); ab += l.length; }
   g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, I.length); g.userData.figurfern = [T, FERNAB()];
@@ -48,7 +50,7 @@ export async function ladeMagier(name, skin, slot = 1) {
 }
 // Prunk-Skin: ein eigenes Modell je Skin, Bilder und Bewegungen stecken darin
 export async function ladePrunkskin(name, skin) {
-  const key = prunkVon(name, skin); if (!key) throw new Error('kein Prunk-Skin'); const g = await fernlisten(await loader.loadAsync(prunkDatei(key, leicht))); let haut = null;
+  const key = prunkVon(name, skin); if (!key) throw new Error('kein Prunk-Skin'); const g = await lade(prunkDatei(key, leicht)); let haut = null;
   g.scene.traverse(o => { if (!o.isMesh) return; haut = o; o.frustumCulled = false; for (const t of ['map', 'normalMap', 'emissiveMap']) if (o.material[t]) o.material[t].anisotropy = leicht ? 2 : 4; });
   const weg = () => { for (const t of ['map', 'normalMap', 'emissiveMap']) { haut.material[t]?.dispose(); haut.material[t]?.source?.data?.close?.(); } haut.geometry.dispose(); haut.material.dispose(); };
   // Stabspitze: höchster Punkt, der am Knochen Staff hängt, gemessen von diesem Knochen aus (in Ruhelage sind alle Knochen ungedreht)
