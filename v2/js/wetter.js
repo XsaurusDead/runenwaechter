@@ -43,7 +43,7 @@ const saat = (g, n, s = 5) => { const r = makeRng(s), a = new Float32Array(n * 4
 // ================================================================ Wetter einer Welt
 export class Wetter {
   constructor(parent, { leicht = false, karte = true, oben = 46, wind = [1.2, 0.5], sonne = [0, 1, 0] } = {}) {
-    this.parent = parent; this.leicht = leicht; this.dachkarte = karte ? new Dachkarte(leicht, 64, oben) : null; this.teile = []; this.k = 1; this.boe = 0; this.windG = new THREE.Vector2(...wind); this.weg_ = new THREE.Vector2(); this.r = null;
+    this.parent = parent; this.leicht = leicht; this.dachkarte = karte ? new Dachkarte(leicht, 64, oben) : null; this.teile = []; this.k = 1; this.boe = 0; this.windG = new THREE.Vector2(...wind); this.weg_ = new THREE.Vector2(); this.r = null; if (this.dachkarte) parent.userData.wetter = this;
     const leer = { dach: { value: null }, dachM: { value: new THREE.Vector4(0, 0, 1, 0) }, dachY: { value: new THREE.Vector2(0, 100) } };
     this.U = { t: { value: 0 }, cam: { value: V() }, wind: { value: this.weg_ }, windV: { value: new THREE.Vector2(...wind) }, blitz: { value: 0 }, sonne: { value: V(...sonne).normalize() }, dunst: { value: bild('dunst') || null }, lampen: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0)) }, lampF: { value: V(1.0, 0.62, 0.30) }, px: { value: 1080 }, ...(this.dachkarte?.u || leer) };
   }
@@ -249,6 +249,8 @@ export class Wetter {
     this.U.t.value = t; this.U.cam.value.set(cam.x, cam.y, cam.z); this.U.blitz.value = blitz; this.U.dunst.value ||= bild('dunst'); const f = 1 + boe; this.U.windV.value.copy(this.windG).multiplyScalar(f); this.weg_.x += this.windG.x * f * dt; this.weg_.y += this.windG.y * f * dt;
     if (this.dachkarte) { let s = this.parent; while (s.parent) s = s.parent; this.dachkarte.update(dt, cam, this.r, s); }
   }
+  // Hinter der Schwarzblende aufrufen (main.js): Die Dachkarte ist dann beim ersten Bild fertig, ihr Stoff schon übersetzt
+  vorab(r, cam) { let s = this.parent; while (s.parent) s = s.parent; this.dachkarte.neu(); this.dachkarte.warte = 0; this.dachkarte.update(0, cam, r, s); }
   dispose() { this.dachkarte?.dispose(); }
 }
 
