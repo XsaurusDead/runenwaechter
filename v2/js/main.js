@@ -940,7 +940,8 @@ function enterHub(mode) {
   setTimeout(() => { if (G.state === 'hub') reise.hole(profile.level); }, 5000);   // Bild der zuletzt gewählten Ebene für die Reise
   applyEquip(); stations.refresh(); checkAchievements();
   // Die ersten Besuche im Schloss: womit man etwas benutzt und wie man sich zurechtfindet
-  if (mode && (profile.schlossHinweis || 0) < 3) { profile.schlossHinweis = (profile.schlossHinweis || 0) + 1; saveProfile(); const vr = mode === 'vr'; setTimeout(() => { if (G.state === 'hub' && annT <= 0) announce([{ t: 'Willkommen zu Hause', c: '#ffe2a0' }, { t: vr ? 'Zeigen und rechter Abzug: benutzen' : 'Zeigen und Klick: benutzen', c: '#ffffff' }, { t: vr ? 'Rechten Stick drücken: Schlosskarte' : 'Taste K: Schlosskarte', c: '#d8cce8' }], 7); }, 1600); }
+  if (mode && (profile.schlossHinweis || 0) < 3) { profile.schlossHinweis = (profile.schlossHinweis || 0) + 1; saveProfile(); const vr = mode === 'vr'; setTimeout(() => { if (G.state === 'hub' && annT <= 0) announce([{ t: 'Willkommen zu Hause', c: '#ffe2a0' }, { t: vr ? 'Zeigen und rechter Abzug: benutzen' : 'Zeigen und Klick: benutzen', c: '#ffffff' }, { t: vr ? 'Rechten Stick drücken: Schlosskarte' : 'Taste K: Schlosskarte', c: '#d8cce8' }], 7); }, 1600);
+    if (!profile.stats.runs) setTimeout(() => { if (G.state === 'hub' && !hub.karte.fuehrt && fadeDir <= 0) hub.karte.fuehre('halle', 0, 'Folge dem Irrlicht zum Globus in der Bibliothek. Dort beginnt dein Abenteuer.', 600); }, 9500); }   // wer noch nie aufgebrochen ist, wird geführt
   $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Klick benutzen · K Schlosskarte · F Zauberbuch · Tab Zauberliste · C Dash · Esc Menü';
 }
 
