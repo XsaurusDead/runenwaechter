@@ -516,6 +516,12 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 - `RK_Eisklippe` hat dadurch auf der Quest denselben Grundriss wie am PC: Eine eigene PC-Form in `umriss.js` braucht sie nicht mehr.
 - `RK_Tunnel` (Eishöhle) ist in `reifkrone` und `reifkrone_mobil` neu: Die Eisblöcke haben gefaste, helle Kanten. Beide Fassungen stammen aus demselben Netz.
 
+## Höllenschlund auf der Quest (Paket 32, vom Projektinhaber bereitgestellt)
+
+- 17 Bausteine der Ebene 5 haben in `glutthron_mobil` und `glutthron_mobil_plus` eine feinere nahe Fassung, schonend verkleinert aus den PC-Kits (`kit_schonend.mjs`, `PFX=GT`). Ihr Grundriss liegt höchstens 4 cm neben dem PC-Modell. Die `…_fern`-Fassungen sind unverändert.
+- `GT_Aschefarn` ist mit `SCHUTZ=0.012` verkleinert (`Aschefarn:1900:0.012:0.03:0.1`): Ohne den Schutz verliert der Vereinfacher die drei schwebenden Funken und halbiert die Glutkugeln.
+- `GT_Rippen` (Gerippe in der Lava) bleibt auf allen Entfernungen fein: Es ist 2,6-fach vergrößert, gröbere Stufen zeigen Knicke.
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).
