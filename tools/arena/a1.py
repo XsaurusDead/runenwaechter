@@ -129,7 +129,7 @@ efeu(a, 2.2, 0.8, 6.5, 2, dicht=12); efeu(a, -2.0, 2.2, 6.0, 2, dicht=12)
 a.mehr['extras'] = {'punkte': {'laub': [[round(p.x, 2), round(p.z, 2), round(-p.y, 2), k] for p, k in B if k], 'licht': [[0, 1.6, 1.4]]}}
 
 # Girlande mit Laternen: 7,4 m weit, hängt 1,1 m durch
-a = Bau('AR1_Girlande', 29, dichte=1.2); W = [(x, 0, -1.15 * (1 - (x / 3.7) ** 2)) for x in (3.7 * (i / 9 - 1) for i in range(19))]; a.rohr(W, 0.022, 'strick', 4, spitz=False)
+a = Bau('AR1_Girlande', 29, dichte=1.2, haengt=5.35); W = [(x, 0, -1.15 * (1 - (x / 3.7) ** 2)) for x in (3.7 * (i / 9 - 1) for i in range(19))]; a.rohr(W, 0.022, 'strick', 4, spitz=False)
 for k, i in enumerate((2, 5, 9, 13, 16)):
     x, _, z = W[i]; z -= 0.12 + 0.08 * (k % 2); a.dreh([(0, z + 0.03), (0.10, z - 0.03), (0.15, z - 0.12), (0.13, z - 0.14)], 'bronze', 7, T(x, 0, 0)); a.dreh([(0.09, z - 0.42), (0.13, z - 0.33), (0.13, z - 0.2), (0.10, z - 0.13)], 'licht', 7, T(x, 0, 0)); a.dreh([(0, z - 0.5), (0.11, z - 0.44), (0.12, z - 0.41)], 'bronze', 7, T(x, 0, 0))
 a.laub([((p[0], 0, p[2]), (a.r.gauss(0, 1), a.r.gauss(0, 1), -0.6)) for p in W for _ in range(3)], 0.15, 'efeu', 1, 0.05)

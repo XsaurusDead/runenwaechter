@@ -271,16 +271,41 @@ class Bau:
                 else: b.faces.new((A[0], A[1], B[1], B[0])); b.faces.new((A[1], A[2], B[2], B[1]))
             s.nimm(b, mat, M.Translation(V(p)))
         s.blatt = -1; return s
+    def augen(s):
+        """Augenpunkte im Raum des Bausteins: Wandstücke (rueck/vorn) sieht man nur von -y, haengt = Höhe der Aufhängung über dem Boden"""
+        r = random.Random(3); h = s.mehr.get('haengt', 0.0); vorn = 'rueck' in s.mehr or s.mehr.get('vorn'); weit_ = 0 if vorn else 0.6 * max(max(abs(p.x), abs(p.y)) for p in s.P); A = []
+        for d in (1.2, 2.5, 5.0, 9.0, 17.0, 32.0):
+            for i in range(9 if vorn else 12): w = -pi / 2 + (i - 4) / 4 * 1.25 + r.uniform(-0.12, 0.12) if vorn else tau * (i + r.random()) / 12; A.append(V((math.cos(w) * (d + weit_), math.sin(w) * (d + weit_) - (0.4 if vorn else 0), r.uniform(0.9, 2.3) - h)))
+        return A
+    def gesehen(s, T_, A, p, n, m, seite, genug, dicht=False):
+        """wie viele Augen sehen die Fläche von vorn (seite=1) oder von hinten (-1)?"""
+        z = 0; Q = [m] + [m.lerp(x, 0.62) for x in p]; n = n * seite
+        if dicht: Q += [m.lerp(x, k) for x in p + [a.lerp(b, u) for a, b in zip(p, p[1:] + p[:1]) for u in (0.25, 0.5, 0.75)] for k in (0.3, 0.8, 0.93, 0.985)]
+        for a in A:
+            if (a - m).dot(n) <= 0.02 * (a - m).length: continue
+            for q in Q:
+                o = q + n * 0.004; d = a - o; h = T_.ray_cast(o, d.normalized(), d.length)
+                if h[0] is None: z += 1; break
+            if z >= genug: break
+        return z
     def verdeckt_weg(s, weit=0.22, strahlen=16):
         """Flächen entfernen, die niemand sehen kann: nach unten auf dem Boden oder in jede Richtung sofort verdeckt"""
         from mathutils.bvhtree import BVHTree
-        LAUB = ('efeu', 'farn', 'blatt'); T_ = BVHTree.FromPolygons(s.P, [f for f, m in zip(s.F, s.m) if s.stoffe[m] not in LAUB]); B = []; r = random.Random(1); RI = [V((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(strahlen)]
+        LAUB = ('efeu', 'farn', 'blatt'); T_ = BVHTree.FromPolygons(s.P, [f for f, m in zip(s.F, s.m) if s.stoffe[m] not in LAUB]); B = []; A = s.augen(); s.dop, s.dreh_, s.rett = [], 0, 0; r = random.Random(1); RI = [V((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(strahlen)]
         for i, f in enumerate(s.F):
             p = [s.P[j] for j in f]; m = sum(p, V()) / len(p); n = (p[1] - p[0]).cross(p[2] - p[0]); n = n if len(p) == 3 else n + (p[2] - p[0]).cross(p[3] - p[0])
-            if n.length < 1e-12: B.append(True); continue
-            n.normalize()
+            if n.length < 1e-12: B.append(True); s.dop.append(0); continue
+            n.normalize(); st = s.stoffe[s.m[i]]
+            if st in LAUB:   # Blätter: die Seite nach außen drehen, die man öfter sieht; was man von beiden sieht, wird doppelt
+                v, w = s.gesehen(T_, A, p, n, m, 1, 99), s.gesehen(T_, A, p, n, m, -1, 99); B.append(True); s.dop.append(int(min(v, w) > (3 if st == 'farn' else 0.3 * max(v, w))))
+                if w > v: s.F[i] = list(f)[::-1]; s.G[i] = list(s.G[i])[::-1]; s.dreh_ += 1
+                continue
+            gr = max((x - m).length for x in p) > 0.2; v = s.gesehen(T_, A, p, n, m, 1, 1) or (gr and s.gesehen(T_, A, p, n, m, 1, 1, True))   # große Flächen, in der Mitte zugestellt: vielleicht schaut nur ein Rand heraus
+            w = s.gesehen(T_, A, p, n, m, -1, 2) >= 2 or (gr and s.gesehen(T_, A, p, n, m, -1, 2, True) >= 2)
+            if w and not v: s.F[i] = list(f)[::-1]; s.G[i] = list(s.G[i])[::-1]; s.dreh_ += 1; B.append(True); s.dop.append(0); continue   # zeigt nach innen
+            s.dop.append(int(w))   # beide Seiten zu sehen (Tuch, offene Schale): Rückseite kommt nach dem Backen dazu
+            if v or w: B.append(True); s.rett += n.z < -0.85 and max(q.z for q in p) < 0.06; continue
             if n.z < -0.85 and max(q.z for q in p) < 0.06: B.append(False); continue
-            if s.stoffe[s.m[i]] in LAUB: B.append(True); continue
             frei = False
             k = max(2, min(7, math.ceil(max((x - m).length for x in p) / 0.16))); ST = [m] + [m.lerp(x, t / k * 0.985) for x in p for t in range(1, k + 1)] + [m.lerp((x + y) / 2, t / k * 0.985) for x, y in zip(p, p[1:] + p[:1]) for t in range(1, k + 1)]
             for q in ST:
@@ -290,13 +315,13 @@ class Bau:
                 if frei: break
             B.append(frei)
         n0 = len(s.F)
-        for a in ('F', 'm', 'z', 'G', 'glatt', 'D', 'B'): setattr(s, a, [x for x, b in zip(getattr(s, a), B) if b])
+        for a in ('F', 'm', 'z', 'G', 'glatt', 'D', 'B', 'dop'): setattr(s, a, [x for x, b in zip(getattr(s, a), B) if b])
         s.weg = n0 - len(s.F)
     def netz(s):
         s.verdeckt_weg(); benutzt = sorted({j for f in s.F for j in f}); neu = {j: i for i, j in enumerate(benutzt)}; s.P = [s.P[j] for j in benutzt]; s.F = [[neu[j] for j in f] for f in s.F]; s._bn = 0
         me = bpy.data.meshes.new(s.name); me.from_pydata([tuple(p) for p in s.P], [], s.F); me.validate(clean_customdata=False)
         for n in s.stoffe: me.materials.append(STOFFE[n])
-        me.polygons.foreach_set('material_index', s.m); a = me.attributes.new('zu', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.z); a = me.attributes.new('dichte', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.D); a = me.attributes.new('blatt', 'INT', 'FACE'); a.data.foreach_set('value', s.B); g = me.uv_layers.new(name='G'); g.data.foreach_set('uv', [c for f in s.G for uv in f for c in uv]); me.uv_layers.new(name='UVMap')
+        me.polygons.foreach_set('material_index', s.m); a = me.attributes.new('zu', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.z); a = me.attributes.new('dichte', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.D); a = me.attributes.new('blatt', 'INT', 'FACE'); a.data.foreach_set('value', s.B); a = me.attributes.new('doppelt', 'INT', 'FACE'); a.data.foreach_set('value', s.dop); g = me.uv_layers.new(name='G'); g.data.foreach_set('uv', [c for f in s.G for uv in f for c in uv]); me.uv_layers.new(name='UVMap')
         me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(s.mehr.get('winkel', 42)))
         fl = [i for i, q in enumerate(s.glatt) if not q]
         for i in fl: me.polygons[i].use_smooth = False
@@ -330,7 +355,7 @@ def bogenfoto(datei, namen=None, abstand=1.6, spalten=4, **k):   # alle Baustein
     H = max(max(v.co.z for v in b.o.data.vertices) for b in L); d = max(B * 0.95, H * 1.6, y * 0.9); foto(datei, (B / 2 - d * 0.12, -d * 0.9, H * 0.5 + y * 0.45 + 0.6), (B / 2, y * 0.4, H * 0.45), **k)
     for b in L: b.o.location = (0, 0, 0)
 def zaehle(): 
-    for b in BAUTEN: me = b.o.data; me.calc_loop_triangles(); xs = [v.co for v in me.vertices]; print(f"{b.name:22s} {len(me.loop_triangles):6d} Dreiecke  {max(p.x for p in xs) - min(p.x for p in xs):5.1f} x {max(p.y for p in xs) - min(p.y for p in xs):5.1f} x {max(p.z for p in xs):5.1f}  -{b.weg}", flush=True)
+    for b in BAUTEN: me = b.o.data; me.calc_loop_triangles(); xs = [v.co for v in me.vertices]; print(f"{b.name:22s} {len(me.loop_triangles):6d} Dreiecke  {max(p.x for p in xs) - min(p.x for p in xs):5.1f} x {max(p.y for p in xs) - min(p.y for p in xs):5.1f} x {max(p.z for p in xs):5.1f}  -{b.weg} gedreht {b.dreh_} doppelt {sum(b.dop)} unten {b.rett}", flush=True)
 
 def backe(gruppe, kante=2048, glutkante=None, rand=4, proben=(6, 2, 2), dichte=None):
     """alle Bausteine auf eine gemeinsame Bildlage packen und Farbe, Relief, Glut hineinbacken. dichte: Name -> Faktor für die Bildschärfe"""
@@ -374,6 +399,18 @@ def backe(gruppe, kante=2048, glutkante=None, rand=4, proben=(6, 2, 2), dichte=N
     for o in O: o.location = (0, 0, 0)
     return B
 
+def beidseitig(me):
+    """Flächen mit dem Merkmal „doppelt“ bekommen eine gedrehte Rückseite mit demselben Bildstück"""
+    import numpy as np; dop = [q.value for q in me.attributes['doppelt'].data]; N = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', N); N = N.reshape(-1, 3); U = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['UVMap'].data.foreach_get('uv', U); U = U.reshape(-1, 2)
+    me.calc_loop_triangles(); LT = me.loop_triangles; P = [tuple(v.co) for v in me.vertices]; F = [list(q.vertices) for q in LT]; L = [list(q.loops) for q in LT]; D = [i for i, q in enumerate(LT) if dop[q.polygon_index]]; neu = {}; reihe = [k for l in L for k in l]; vz = [1.0] * len(reihe)   # gleiche Dreiecke auf beiden Seiten, daran erkennt stufen.mjs die Paare
+    for i in D:
+        q = []
+        for j in F[i][::-1]:
+            if j not in neu: neu[j] = len(P); P.append(P[j])
+            q.append(neu[j])
+        F.append(q); reihe += L[i][::-1]; vz += [-1.0] * len(L[i])
+    m2 = bpy.data.meshes.new(me.name); m2.from_pydata(P, [], F); m2.uv_layers.new(name='UVMap').data.foreach_set('uv', U[reihe].ravel()); m2.polygons.foreach_set('use_smooth', [True] * len(F)); m2.normals_split_custom_set([tuple(v) for v in (N[reihe] * np.array(vz, np.float32)[:, None])]); return m2
+
 def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None):   # Fernstufen macht stufen.mjs
     """GLB: je Baustein ein Knoten mit dem gemeinsamen Stoff; dazu gröbere Fassungen <Name>_mittel und <Name>_fern"""
     m = bpy.data.materials.new(gruppe); m.use_nodes = True; N = Netz(m); uv = N.n('ShaderNodeUVMap', uv_map='UVMap').outputs[0]; f = N.n('ShaderNodeTexImage', {'Vector': uv}, image=B['farbe']); r = N.n('ShaderNodeTexImage', {'Vector': uv}, image=B['relief']); b = N.n('ShaderNodeBsdfPrincipled', {'Base Color': f.outputs[0], 'Normal': N.n('ShaderNodeNormalMap', {'Color': r.outputs[0]}).outputs[0], 'Roughness': 0.9, 'Metallic': 0.0}); N.t.links.new(b.outputs[0], N.n('ShaderNodeOutputMaterial').inputs[0])
@@ -385,8 +422,9 @@ def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None):   # Fernstufen ma
             if k < 1: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, k * q.mehr.get('grob', 1)); d.use_collapse_triangulate = True; o.modifiers.move(len(o.modifiers) - 1, 0)
             dg.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
             if d: o.modifiers.remove(d)
+            me = beidseitig(me)
             me.materials.clear(); me.materials.append(m); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); [me.uv_layers.remove(me.uv_layers[u]) for u in ['G'] if u in me.uv_layers]
-            [me.attributes.remove(me.attributes[z]) for z in ('zu', 'dichte', 'blatt') if z in me.attributes]; n = bpy.data.objects.new(q.name + anh, me); SC.collection.objects.link(n); n.select_set(True); L.append(n)
+            [me.attributes.remove(me.attributes[z]) for z in ('zu', 'dichte', 'blatt', 'doppelt') if z in me.attributes]; n = bpy.data.objects.new(q.name + anh, me); SC.collection.objects.link(n); n.select_set(True); L.append(n)
             for a, w in (q.mehr.get('extras') or {}).items(): n[a] = w if isinstance(w, str) else json.dumps(w)
     for q in BAUTEN: q.o.name = 'alt_' + q.name
     for q in L: q.name = q.name.split('.')[0]

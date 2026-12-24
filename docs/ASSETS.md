@@ -170,6 +170,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `stufen.mjs` | berechnet die Fernstufen der Ebenen-Pakete (Morgenhain): zwei kürzere Dreieckslisten je Baustein ohne eigene Fernfassung |
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
 | `figurfern.mjs` | hängt an die GLB-Dateien der Magier und des Händlers kürzere Dreieckslisten für die Ferne (`primitive.extras.fern`), nach jeder Änderung an einer Figur neu ausführen: `node figurfern.mjs .011 …_mobil.glb` (Quest), `node figurfern.mjs .005,.011 ….glb` (PC) |
+| `rueckseiten.mjs` | sucht für ein Kit alle Dreiecke, deren Rückseite ein Spieler im Spiel sehen kann (`<kit>_rueck.bin`). `v2/js/rueckseiten.js` legt dafür beim Laden Gegenstücke an, sonst sähe man durch Kessel, Dächer und Säulenringe hindurch. Nach jeder Änderung an einem Kit und seiner `_fern.bin` neu ausführen, sonst gelten die alten Listen nicht mehr und das Kit bleibt einseitig |
 | `figurstufe.mjs` | kürzere Dreieckslisten für Figuren mit Skelett, mehrere Figuren in einer Datei |
 | `tools/music/compose.py` | komponiert und rendert die Musik |
 

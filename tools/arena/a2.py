@@ -175,7 +175,7 @@ a.fein = 0.7
 for sx in (-1, 1): kristalle(a, [(sx * 3.7, -0.9, 0.0, 0.42, 2.8, 0.1, sx * 0.28), (sx * 4.4, -0.8, 0.0, 0.32, 1.9, 0.15, sx * 0.55), (sx * 3.2, -1.3, 0.2, 0.26, 1.6, 0.25, sx * 0.1), (sx * 4.0, -1.6, 0.0, 0.2, 1.0, 0.35, sx * 0.35)]); kissen(a, 1.8, 1.0, 0.3, T(sx * 4.1, -1.2, 0.0))
 
 # Laternenkette zwischen Säule und Mauer (Länge 1, wird gestreckt)
-a = Bau('AR2_Kette', 25, dichte=1.2); L_ = 9.0; ka = lambda x: 0.10 * ((x / (L_ / 2)) ** 2 - 1) * 9; W = [(L_ * (i / 18 - 0.5), 0, ka(L_ * (i / 18 - 0.5))) for i in range(19)]; a.rohr(W, 0.035, 'gold', 5)
+a = Bau('AR2_Kette', 25, dichte=1.2, haengt=6.42); L_ = 9.0; ka = lambda x: 0.10 * ((x / (L_ / 2)) ** 2 - 1) * 9; W = [(L_ * (i / 18 - 0.5), 0, ka(L_ * (i / 18 - 0.5))) for i in range(19)]; a.rohr(W, 0.035, 'gold', 5)
 for i, x in enumerate((-3.4, -2.3, -1.15, 0, 1.15, 2.3, 3.4)):
     z = ka(x); g = 0.85 + 0.25 * (i % 2)
     if i % 2: a.quader((0.03, 0.03, 0.3), 'gold', T(x, 0, z - 0.3), fase=0); a.quader((0.26, 0.26, 0.05), 'gold', T(x, 0, z - 0.34), fase=0.01); a.quader((0.19, 0.19, 0.32), 'laterne', T(x, 0, z - 0.66), fase=0.03); a.quader((0.26, 0.26, 0.05), 'gold', T(x, 0, z - 0.70), fase=0.01)

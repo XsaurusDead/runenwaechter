@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lib, StaticBatch, instantiate, weltbilder } from './assets.js';
 import { bild } from './hd.js';
 import { fernstufen } from './mondschloss.js';
+import { rueckseiten } from './rueckseiten.js';
 import { RFT } from './rfmove.js';
 import { feuer, feuerMesh, feuerDa } from './feuer.js';
 import { lichthoefe } from './lichthof.js';
@@ -85,6 +86,7 @@ export async function ladeArena(nr, loadKit, leicht) {
   const [f, r, g] = await Promise.all(['farbe', 'relief', 'glut'].map(k => bild(`assets/arena/boden${nr}_${k}${leicht && k !== 'farbe' ? '_mobil' : ''}.webp`))); for (const t of [f, g]) if (t) t.colorSpace = THREE.SRGBColorSpace; for (const t of [f, r, g]) if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = leicht ? 4 : 8; }
   const stoffe = new Set(), P = `AR${nr}_`; for (const [n, e] of Object.entries(lib)) if (n.startsWith(P)) for (const p of e.parts) stoffe.add(p.mat); for (const m of stoffe) runenstoff(m, d, false);
   await fernstufen(`assets/arena/a${nr}_fern.bin`).catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
+  await rueckseiten(`assets/arena/a${nr}_rueck.bin`).catch(e => console.warn('Rückseiten der Arena fehlen:', nr, e));
   const m = new THREE.MeshLambertMaterial({ map: f, normalMap: r, emissiveMap: g }); m.normalScale.set(1.25, 1.25); m.name = `AR${nr}_Boden`; AR[nr] = { boden: runenstoff(m, d, true), stoffe, leicht }; return true;
 }
 

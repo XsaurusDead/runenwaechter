@@ -227,6 +227,12 @@ function archProfile(name, sx, sy, n) {
 
 // Die Weltkarte ist in SH_Globus eingebettet.
 
+// Schilder sind von beiden Seiten lesbar (aus Laden und Zimmer kommend sah man sonst durch einen leeren Rahmen): hinten läuft das Bild andersherum
+const schildstoff = (text, o) => {
+  const m = new THREE.MeshBasicMaterial({ map: signTexture(text, o), fog: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, gl_FrontFacing ? vMapUv : vec2(1.0 - vMapUv.x, vMapUv.y));'); };
+  m.customProgramCacheKey = () => 'schild'; return m;
+};
 // ================================================================ Aufbau
 export function buildHub(L, scene) {
   const r = makeRng(4242);
@@ -412,7 +418,7 @@ export function buildHub(L, scene) {
     railing(RS0 + 0.06, s.aB, s.aE, hOf, 'h'); railing(RS1 - 0.24, s.aB, s.aT, hOf, 'h');
     { const n = 4; let prev = null; for (let i = 0; i <= n; i++) { const rr = RS0 + 0.06 + (RS1 - RS0 - 0.12) * i / n, [x, z] = pol(rr, s.aE - dir * 0.008); if (hat('Gelaenderstab')) putM('Gelaenderstab', mtx(x, GY, z, -s.aE), 'g'); else fixed.addGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.96, 5), gold, mtx(x, GY + 0.48, z), 'g'); const top = V(x, GY + 0.96, z); if (prev && hat('Handlauf')) putM('Handlauf', zwischen(prev, top, 1), 'g'); else if (prev) beam(prev, top, 0.09, 0.06, darkWood, 'g'); prev = top; } }
     // Wegweiser am Fuß der Treppe
-    { const [x, z] = pol(RS0 - 0.5, s.aB - dir * 0.07); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: signTexture('Zur Empore'), fog: false })); m.position.set(x, 2.35, z); m.lookAt(0, 2.35, 0); group.add(m); extra.push(m);
+    { const [x, z] = pol(RS0 - 0.5, s.aB - dir * 0.07); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), schildstoff('Zur Empore')); m.position.set(x, 2.35, z); m.lookAt(0, 2.35, 0); group.add(m); extra.push(m);
       if (hat('Wegweiser')) { const ry = Math.atan2(-x, -z), l = Math.hypot(x, z); m.position.set(x - x / l * 0.075, 1.86, z - z / l * 0.075); m.rotation.set(0, ry, 0); put('Wegweiser', x, 0, z, ry); putM('Schild', mtx(m.position.x, 1.86, m.position.z, ry, 1.5), 'h'); }
       else fixed.addGeo(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), darkWood, mtx(x, 1.1, z), 'h'); }
   }
@@ -515,7 +521,7 @@ export function buildHub(L, scene) {
     const m = mtx(x, y, z, ry), fr = (lx, ly, sx, sy) => fixed.addGeo(new THREE.BoxGeometry(sx, sy, 0.07), gold, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(lx, ly, -0.012)), chunk);
     fr(0, h / 2 + 0.04, w + 0.16, 0.08); fr(0, -h / 2 - 0.04, w + 0.16, 0.08); fr(-w / 2 - 0.04, 0, 0.08, h); fr(w / 2 + 0.04, 0, 0.08, h);
   };
-  const signAt = (text, w, x, y, z, ry, sub) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: signTexture(text, { sub }), fog: false })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); if (hat('Schild')) putM('Schild', mtx(x, y, z, ry, w), y > GY ? 'g' : x > RL ? 's' : x < -RL ? 'r' : 'h'); return m; };
+  const signAt = (text, w, x, y, z, ry, sub) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), schildstoff(text, { sub })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); if (hat('Schild')) putM('Schild', mtx(x, y, z, ry, w), y > GY ? 'g' : x > RL ? 's' : x < -RL ? 'r' : 'h'); return m; };
   const rug = (colors, w, l, x, z, ry = 0, seed = 1, y = 0.014) => { if (hat('Teppich_Gross')) return teppich(fixed, w, l, mtx(x, y - 0.012, z, ry), y > GY ? 'g' : x > RL ? 's' : x < -RL ? 'r' : 'h', colors[3]); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rugTexture(colors, { seed }) })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); extra.push(m); };
   // Fenster mit Nachtblick: Glasfläche mit Sternen, Holzrahmen, auf Wunsch Vorhänge
   const nightWindow = (x, y, z, ry, w, h, seed, { moon = false, curtain = 0, tint = 0x7a2430, frame = true, chunk = 'h' } = {}) => {

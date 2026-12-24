@@ -69,12 +69,12 @@ a.quader((1.78, 1.76, 0.16), 'messing', T(0, -0.88, 6.18), fase=0.05); a.quader(
 a.rohr(kurve([(0, -1.18, 4.98), (0, -1.72, 5.02), (0, -1.86, 4.80)], 4), 0.05, 'messing', 6); laterne(a, 0, -1.86, 3.94, 1.15)
 # Rippe der Kuppel: vom Pfeiler bis zum Scheitelring
 PH = [0.0, 0.20, 0.40, 0.58, 0.76, 0.92, 1.07, 1.22, 1.377]; kup = lambda p: (19.25 * math.cos(p), 7.12 + 5.3 * math.sin(p))
-a = Bau('AR3_Rippe', 5, dichte=0.8); Q = [(EC - kup(p)[0] / math.cos(HW), kup(p)[1]) for p in PH]; LR = T(0, 0, 0, -pi / 2)
+a = Bau('AR3_Rippe', 5, dichte=0.8, vorn=1); Q = [(EC - kup(p)[0] / math.cos(HW), kup(p)[1]) for p in PH]; LR = T(0, 0, 0, -pi / 2)
 a.leiste(Q, [(0.12, -0.34), (-0.40, -0.34), (-0.52, -0.22), (-0.52, 0.22), (-0.40, 0.34), (0.12, 0.34)], 'granit', lage=LR, glatt=False); a.leiste(Q, [(-0.50, -0.13), (-0.64, -0.10), (-0.64, 0.10), (-0.50, 0.13)], 'messing', lage=LR, glatt=False)
 for i in (1, 3, 5): p = (PH[i] + PH[i + 1]) / 2; r, z = kup(p); n = V((0, -math.cos(p) / 19.25, 0)) ; w = math.atan2(math.cos(p) / 19.25, math.sin(p) / 5.3); L = T(0, -(EC - r / math.cos(HW)), z) @ M.Rotation(pi - w, 4, 'X'); a.dreh([(0.34, 0.50), (0.34, 0.68), (0.24, 0.74)], 'messing', 8, L); a.kristall(0.19, 0.72, 'kristall', L @ T(0, 0, 0.60), 6, spitze=0.6)
 
 # Kuppelstück zwischen zwei Rippen: Kassetten mit Goldstern
-a = Bau('AR3_Kuppel', 7, dichte=0.62); KA = [0.0, 0.40, 0.70, 0.94, 1.14, 1.285, 1.377]
+a = Bau('AR3_Kuppel', 7, dichte=0.62, vorn=1); KA = [0.0, 0.40, 0.70, 0.94, 1.14, 1.285, 1.377]
 def kugelpunkt(u, p, auf=0.0): r, z = kup(p); h = r * math.tan(HW); nx = V((0, math.cos(p) / 19.25, math.sin(p) / 5.3)).normalized(); return V((u * h, -(RB - r), z)) + nx * auf   # u −1..1 quer; auf: nach außen versetzt
 def flaeche(a, P, mat, uv=None, zu=None):
     b = bmesh.new(); l = b.loops.layers.uv.new('G'); f = b.faces.new([b.verts.new(p) for p in P])
@@ -187,7 +187,7 @@ for w, r_, h, n in ((0.6, 0.30, 2.0, 0.22), (1.1, 0.20, 1.3, 0.48), (0.2, 0.22, 
 for w in (0.65, 3.75): a.fels((1.1, 0.8, 0.5), 'fels', T(math.cos(w) * 1.55, math.sin(w) * 1.55, -0.08, w), rau=0.2, fein=1)
 
 # ---- Kette vom Kapitell zum Kronleuchter (Länge 8,0, wird gestreckt)
-a = Bau('AR3_Kette', 35, dichte=0.9); L_ = 8.0; ka = lambda x: 0.55 * ((x / (L_ / 2)) ** 2 - 1); n = 17
+a = Bau('AR3_Kette', 35, dichte=0.9, haengt=9.5); L_ = 8.0; ka = lambda x: 0.55 * ((x / (L_ / 2)) ** 2 - 1); n = 17
 for i in range(n):
     x = L_ * ((i + 0.5) / n - 0.5); st_ = math.atan(0.55 * 2 * x / (L_ / 2) ** 2); a.lage = T(x, 0, ka(x), 0, (pi / 2 if i % 2 else 0), 0) if False else M.Translation((x, 0, ka(x))) @ M.Rotation(-st_, 4, 'Y') @ M.Rotation(pi / 2 if i % 2 else 0, 4, 'X')
     a.leiste([(math.cos(q) * 0.31 * (1.0 if abs(math.cos(q)) > 0.5 else 1.1), math.sin(q) * 0.17) for q in (tau * k / 8 + tau / 16 for k in range(8))][::-1], [(-0.045, -0.045), (0.045, -0.045), (0.045, 0.045), (-0.045, 0.045)], 'messing' if i % 4 == 0 else 'stahl', zu_=True); a.lage = M.Identity(4)

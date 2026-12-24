@@ -148,7 +148,7 @@ for j, (t, l) in enumerate(((0.36, 1.5), (0.47, 1.35), (0.58, 1.15), (0.67, 0.95
 def kette(name, saat, spann, hoch, durch):
     a = Bau(name, saat, dichte=0.95); kettenzug(a, (-spann / 2, 0, hoch), (spann / 2, 0, hoch), durch, 1.45, 'eisen', 0.125, 5); return a
 def korb(name, saat):   # Feuerkorb, Ursprung = Aufhängung
-    a = Bau(name, saat, dichte=1.0); m = V((0, 0, 0)); L = M.Identity(4); kettenzug(a, m, m - V((0, 0, 1.3)), 0.0, 0.8, 'eisen', 0.12)
+    a = Bau(name, saat, dichte=1.0, haengt=9.05); m = V((0, 0, 0)); L = M.Identity(4); kettenzug(a, m, m - V((0, 0, 1.3)), 0.0, 0.8, 'eisen', 0.12)
     z = -1.5; a.dreh([(0.0, z - 0.1), (0.30, z - 0.05), (0.85, z - 0.55), (0.78, z - 0.68), (0.2, z - 0.35)], 'gold', 12, L); a.dreh([(0.86, z - 2.10), (0.94, z - 2.0), (0.86, z - 1.88), (0.66, z - 1.95), (0.0, z - 2.02)], 'obsidian', 12, L); a.dreh([(0.0, z - 2.75), (0.34, z - 2.55), (0.72, z - 2.18), (0.82, z - 2.06)], 'gold', 12, L); [a.rohr(kurve([(0.80, 0, z - 0.60), (1.02, 0, z - 1.25), (0.84, 0, z - 1.95)], 3), 0.055, 'eisen', 5, L @ M.Rotation(tau * i / 8, 4, 'Z'), spitz=False) for i in range(8)]
     a.dreh([(0.05, z - 1.98), (0.52, z - 1.78), (0.58, z - 1.42), (0.34, z - 1.0), (0.05, z - 0.72)], 'lava', 10, L, rau=0.10); horn(a, [(m.x, m.y, m.z + z - 2.6), (m.x, m.y, m.z + z - 3.1), (m.x, m.y, m.z + z - 3.7)], 0.18, 0.02, 'gold', 7, 2); return a
 kette('AR5_Kette', 13, 16.4, 11.2, 2.1); korb('AR5_Korb', 14)
