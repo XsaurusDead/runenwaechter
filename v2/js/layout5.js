@@ -63,7 +63,7 @@ export function makeLayout5(seed = 9031) {
 
   // Duellplatz auf dem Vorsprung: Stelen und Glutschwerter im Rund, der Weg in der Mitte (x = 0) bleibt frei
   const stelen = [[-6.7, 64.6], [6.7, 64.6], [-6.9, 58.0], [6.9, 58.0]].map(p => neu(...p)).map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-5.0, 67.2, 0.4], [5.1, 67.0, 2.1], [-7.2, 63.1, 1.2], [7.2, 63.3, 4.0], [4.0, 55.3, 5.2]].map(([x, z, rot]) => [...neu(x, z), rot]).map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
-  for (const o of stelen) col.addCircle(o.x, o.z, 0.5, 'deko'); for (const o of schwerter) col.addCircle(o.x, o.z, 0.42, 'deko');
+  for (const o of stelen) col.addCircle(o.x, o.z, 0.42, 'deko'); for (const o of schwerter) col.addCircle(o.x, o.z, 0.2, 'deko');
   // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
   const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]].map(([x, z, ...o]) => [x, z + GANGZ, ...o]);
   for (const [x, z, , , , rad] of gangDeco) if (rad) col.addCircle(x, z, rad, 'deko');
@@ -87,16 +87,16 @@ export function makeLayout5(seed = 9031) {
     gang.slice(1, -1).forEach(([ex, ez], i) => {
       const [px, pz] = gang[i], [nx, nz] = gang[i + 2], a = Math.hypot(ex - px, ez - pz), b = Math.hypot(nx - ex, nz - ez), ox = (ex - px) / a - (nx - ex) / b, oz = (ez - pz) / a - (nz - ez) / b, l = Math.hypot(ox, oz), ux = ox / l, uz = oz / l, rot = Math.atan2(-ux, -uz), was = ecken[i];
       const an = (d, seite = 0) => [ex + ux * d - uz * seite, ez + uz * d + ux * seite];
-      if (was === 'Banner') { const [x, z] = an(1.42); stelle('Banner', x, z, rot, 0.86, 0.4); for (const k of [-1, 1]) { const [fx, fz] = an(1.0, k * 1.15); stelle(k < 0 ? 'Glutpilz' : 'Aschefarn', fx, fz, g_() * 6, 0.55); } const [hx, hz] = an(0.95, 0.35); stelle('Schaedel', hx, hz, rot + 0.4, 0.8); }
+      if (was === 'Banner') { const [x, z] = an(1.42); stelle('Banner', x, z, rot, 0.86, 0.24); for (const k of [-1, 1]) { const [fx, fz] = an(1.0, k * 1.15); stelle(k < 0 ? 'Glutpilz' : 'Aschefarn', fx, fz, g_() * 6, 0.55); } const [hx, hz] = an(0.95, 0.35); stelle('Schaedel', hx, hz, rot + 0.4, 0.8); }
       else if (was === 'Druse') { const [x, z] = an(1.05); stelle('Druse', x, z, rot, 0.95, 0.62); const [fx, fz] = an(0.72, 1.12); stelle('Splitter', fx, fz, g_() * 6, 0.8); const [gx, gz] = an(0.85, -1.15); stelle('Druse', gx, gz, g_() * 6, 0.42); gangGlut.push([x, z, 0.75]); gangLicht.push([x, y + 1.1, z, 6.5, ORANGE]); }
       else if (was === 'Ei') { const [x, z] = an(1.12); stelle('Ei', x, z, rot, 0.82, 0.5); const [fx, fz] = an(0.95, 0.98); stelle('Ei', fx, fz, rot + 0.6, 0.52, 0.32); const [gx, gz] = an(0.72, -0.92); stelle('Ei', gx, gz, rot - 0.8, 0.40); const [hx, hz] = an(1.02, -1.18); stelle('Aschefarn', hx, hz, g_() * 6, 0.7); gangGlut.push([x, z, 0.85]); gangLicht.push([x, y + 0.9, z, 6, ORANGE]); }
-      else if (was === 'Schlot') { const [x, z] = an(1.08); stelle('Schlot', x, z, rot, 0.62, 0.62); const [fx, fz] = an(0.8, 1.2); stelle('Truemmer', fx, fz, g_() * 6, 0.45); const [gx, gz] = an(0.75, -1.18); stelle('Lilie', gx, gz, g_() * 6, 0.55); gangGlut.push([x, z, 0.95]); gangLicht.push([x, y + 1.9, z, 7, ORANGE]); }
+      else if (was === 'Schlot') { const [x, z] = an(1.08); stelle('Schlot', x, z, rot, 0.62, 0.5); const [fx, fz] = an(0.8, 1.2); stelle('Truemmer', fx, fz, g_() * 6, 0.45); const [gx, gz] = an(0.75, -1.18); stelle('Lilie', gx, gz, g_() * 6, 0.55); gangGlut.push([x, z, 0.95]); gangLicht.push([x, y + 1.9, z, 7, ORANGE]); }
       else { const [x, z] = an(0.98); stelle('Siegel', x, z, rot, 0.56, 0.66); for (const k of [-1, 1]) { const [fx, fz] = an(0.95, k * 1.2); stelle('Stalagmit', fx, fz, g_() * 6, 0.32 + g_() * 0.1); } gangLicht.push([x, y + 1.4, z, 6.5, VIOLETT]); }
       nimm(ex, ez, 1.5); gangEcken.push([ex, ez, ux, uz]);
     });
     // Startraum: Fahnen und Kristalle rahmen den Ausgang, in der Mitte hängt ein Rad mit Seelenkäfig, unter den Feuerbecken glüht der Boden
     for (const k of [-1, 1]) {
-      stelle('Banner', room.x + k * 4.05, room.z - 6.55, Math.atan2(-k * 4.05, 6.55), 0.95, 0.42); stelle('Druse', room.x + k * 6.15, room.z - 5.0, k * 2, 0.86, 0.58); stelle('Splitter', room.x + k * 5.3, room.z - 5.35, k + 1, 0.7);
+      stelle('Banner', room.x + k * 4.05, room.z - 6.55, Math.atan2(-k * 4.05, 6.55), 0.95, 0.26); stelle('Druse', room.x + k * 6.15, room.z - 5.0, k * 2, 0.86, 0.58); stelle('Splitter', room.x + k * 5.3, room.z - 5.35, k + 1, 0.7);
       gangGlut.push([room.x + k * 4.2, room.z - 2.5, 0.75], [room.x + k * 6.15, room.z - 5.0, 0.5]); gangLicht.push([room.x + k * 6.15, y + 1.0, room.z - 5.0, 5.5, ORANGE]);
       stelle('Schild', room.x + k * 7.95, room.z + 0.5, -k * Math.PI / 2, 0.95, 0.3, { kipp: -0.24, y: 0.05 }); stelle('Stalagmit', room.x + k * 6.0, room.z + 5.35, k, 0.52, 0.4); stelle('Stalagmit', room.x + k * 5.4, room.z + 6.1, k + 2, 0.3);
       stelle('Kaefig', room.x + k * 3.6, room.z + 3.2, k, 0.86, 0, { hoch: 6.6 }); stelle('Kaefig', room.x + k * 4.6, room.z - 1.6, k + 1, 0.86, 0, { hoch: 6.4 }); gangLicht.push([room.x + k * 3.6, y + 4.6, room.z + 3.2, 5, VIOLETT], [room.x + k * 4.6, y + 4.4, room.z - 1.6, 4.5, VIOLETT]);
@@ -116,7 +116,7 @@ export function makeLayout5(seed = 9031) {
         else if (art === 'waffen') { const [x, z] = neben(0, 1.60); stelle('Schild', x, z, rot, 0.82, 0.3, { kipp: -0.24, y: 0.05 }); const [x2, z2] = neben(0.72, 1.40); stelle('Helm', x2, z2, rot + 0.5, 0.62); const [x3, z3] = neben(-0.68, 1.42); stelle('Klinge', x3, z3, g_() * 6, 0.62, 0.22); }
         else if (art === 'urnen') { const [x, z] = neben(0, 1.38); stelle('Urne', x, z, g_() * 6, 0.92, 0.36); const [x2, z2] = neben(0.7, 1.46); stelle('Urne', x2, z2, g_() * 6, 0.62); const [x3, z3] = neben(-0.6, 1.40); stelle('Schaedel', x3, z3, rot + 0.7, 0.72); }
         else if (art === 'lilien') { const [x, z] = neben(0, 1.40); stelle('Lilie', x, z, g_() * 6, 0.66); const [x2, z2] = neben(0.62, 1.48); stelle('Aschefarn', x2, z2, g_() * 6, 0.62); const [x3, z3] = neben(-0.55, 1.50); stelle('Lilie', x3, z3, g_() * 6, 0.44); }
-        else { const [x, z] = neben(0, 1.52); stelle('Banner', x, z, rot, 0.74, 0.3); }
+        else { const [x, z] = neben(0, 1.52); stelle('Banner', x, z, rot, 0.74, 0.2); }
       }
       // Decke: Käfige mit Seelenlicht, dazwischen Zapfen und Ketten. Alles hängt mindestens 2,5 m über dem Boden
       for (let t = 3.4, k = 0; t < len - 2.2; t += 3.1 + g_() * 0.8, k++) {
