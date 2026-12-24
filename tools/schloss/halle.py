@@ -87,7 +87,8 @@ a = Bau('HB_Saeule', 8, vorn=1, dichte=0.95)
 a.quader((0.56, 0.50, 0.16), 'stein', T(0, -0.15, 0), fase=0.04); a.quader((0.48, 0.44, 0.56), 'stein_f', T(0, -0.14, 0.14), fase=0.03, grav=dict(b=0.42, h=0.42, z=0.06)); a.quader((0.56, 0.50, 0.08), 'stein', T(0, -0.15, 0.68), fase=0.03)
 a.dreh([(0.21, 0.76), (0.215, 0.80), (0.18, 0.86), (0.165, 0.92), (0.15, 3.55), (0.16, 3.60)], 'eiche', 12, T(0, -0.16, 0), kante=lambda i: 1.0 if i % 2 else 0.93); [a.dreh([(0.17, z), (0.195, z + 0.03), (0.17, z + 0.06)], 'gold', 12, T(0, -0.16, 0)) for z in (0.92, 2.2, 3.56)]
 a.dreh([(0.155, 3.62), (0.17, 3.76), (0.25, 3.92), (0.27, 3.96)], 'gold', 12, T(0, -0.16, 0), kante=lambda i: 1.0 if i % 2 else 0.88); [a.rohr(kurve([(0.15 * math.cos(w), 0.15 * math.sin(w), 3.64), (0.20 * math.cos(w), 0.20 * math.sin(w), 3.80), (0.29 * math.cos(w), 0.29 * math.sin(w), 3.90), (0.28 * math.cos(w), 0.28 * math.sin(w), 3.82)], 2), [0.03, 0.045, 0.03, 0.01], 'gold', 4, T(0, -0.16, 0), flach=0.5) for w in (-pi / 2 + i * pi / 4 for i in range(-3, 4))]
-a.quader((0.60, 0.54, 0.09), 'stein', T(0, -0.17, 3.96), fase=0.03); a.quader((0.50, 0.46, HS - 4.05), 'eiche', T(0, -0.15, 4.05), fase=0.03); a.quader((0.56, 0.54, 0.06), 'gold', T(0, -0.17, HS - 0.16), fase=0.02)
+a.quader((0.60, 0.54, 0.09), 'stein', T(0, -0.17, 3.96), fase=0.03); a.quader((0.50, 0.46, HS - 4.05), 'eiche_q', T(0, -0.15, 4.05), fase=0.03); a.quader((0.56, 0.54, 0.06), 'gold', T(0, -0.17, HS - 0.16), fase=0.02)
+RUND = [(0.135 * math.cos(tau * i / 16), 4.255 + 0.135 * math.sin(tau * i / 16)) for i in range(16)]; a.scheibe(RUND, -0.39, 'deckenstern'); a.leiste(RUND, [(0.014, -0.37), (0.014, -0.41), (-0.014, -0.41), (-0.014, -0.37)], 'gold', zu_=True)   # Sternscheibe auf dem Kopfstück
 SV = (EC - A) ; OBEN_UNTEN = [(x, y, z) for x in (-2, 0, 2) for y in (-1.0, -2.2, -4, -8, -14) for z in (1.6, -3.4, -2.0, 3.0)]
 a = Bau('HB_Konsole', 9, augen=[(x, y, z - 5) for x in (-3, -1, 1, 3) for y in (-0.8, -2, -3.4, -6, -10) for z in (1.6, 2.4)]); L_ = 3.05   # Kragbalken unter der Empore, Oberkante z = 0
 a.leiste([(0.18, -0.62), (0.60, -0.36), (1.4, -0.22), (L_ - 0.25, -0.17), (L_, -0.10), (L_, 0.0), (0.18, 0.0)][::-1], [(0, -0.09), (0, 0.09), (-0.02, 0.09), (-0.02, -0.09)], 'eiche', zu_=True, lage=T(0, 0, 0, -pi / 2), glatt=False)
@@ -139,7 +140,9 @@ for i in range(n):
     y0, y1 = RI + 0.1, RA; hw = lambda y: y * math.tan(BW / n); a.scheibe([(-hw(y0), y0), (hw(y0), y0), (hw(y1), y1), (-hw(y1), y1)], 0, 'eiche', L @ T(0, 0, -0.22, 0, pi / 2)); a.quader((0.09, RA - RI, 0.14), 'eiche', T(0, 0, 0, -(w - BW / n)) @ T(0, (RA + RI) / 2, -0.33), fase=0.02)
 for sx in (-1, 1): L = T(0, 0, 0, -sx * BW); pfosten(a, L @ T(0, RI + 0.10, 0)); pfosten(a, L @ T(0, 8.10, 0)); a.quader((0.10, RA - RI, 0.40), 'eiche', L @ T(-sx * 0.05, (RA + RI) / 2, -0.40), fase=0.015); a.quader((0.10, 0.42, 0.09), 'eiche_q', L @ T(0, RI + 0.30, 0.86), fase=0.02); pfosten(a, L @ T(0, GI + 0.10, 0))
 # ---- Kranz über der Empore, Kuppelrippen, Ringe, Auge
-KH = 1.10; a = Bau('HB_Kranz', 16, vorn=1, haengt=-9.0, dichte=0.8)
+KH = 1.10; # gesehen von unten (Halle 8 m darunter, Museum und Sternwarte 2 bis 6 m) und von der Empore schräg herauf
+KRANZ = [(d * math.sin(w), -0.5 - d * math.cos(w), z) for d in (0.8, 2.0, 4.5, 9.0, 16.0) for w in (-1.2, -0.6, -0.15, 0.3, 0.8, 1.2) for z in (-7.6, -5.0, -3.2, -2.0, -0.6)]
+a = Bau('HB_Kranz', 16, vorn=1, augen=KRANZ, dichte=0.8)
 a.quader((W, 0.30, 0.16), 'eiche_q', T(0, -0.10, 0), fase=0.03); a.quader((W, 0.10, 0.62), 'deckenstern', T(0, -0.02, 0.16), fase=0, grav=dict(b=0.62, h=0.62, z=0)); k = len(a.G)
 for i in range(k - 6, k): a.G[i] = [((u - 0.5) + 0.5, v_) for u, v_ in a.G[i]]
 [c for c in [(a.scheibe([(x + 0.25 * math.cos(tau * i / 16), 0.47 + 0.25 * math.sin(tau * i / 16)) for i in range(16)], -0.09, 'deckenstern'), a.leiste([(x + 0.25 * math.cos(tau * i / 16), 0.47 + 0.25 * math.sin(tau * i / 16)) for i in range(16)], [(0.02, -0.05), (0.02, -0.12), (-0.02, -0.12), (-0.02, -0.05)], 'gold', zu_=True)) for x in (-1.08, 0, 1.08)]]

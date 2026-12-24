@@ -58,7 +58,7 @@ raum('salon', { ...anHalle(135), name: 'Kaminstube', sinn: 'Schach, Musik und Zi
 raum('ruhm', { ...anHalle(180), name: 'Ruhmeshalle', sinn: 'Erfolge und Trophäen', icon: 'pokal', farbe: '#ffc83a', tapete: 0x8a6a2c, boden: 'Fliesen',
   wand: { tuer: 'TTDTT', hinten: 'TTTTT', links: 'TTTT', rechts: 'TFFT' },
   moebel: [
-    ['SM_Trophaeenwand', -3.35, -7.76, 0], ['SM_Trophaeenwand', 0, -7.76, 0], ['SM_Trophaeenwand', 3.35, -7.76, 0], ['SM_Museumssockel', 0, -4.0, 0, { s: 0.75 }],
+    ['SM_Trophaeenwand', -3.35, -7.62, 0], ['SM_Trophaeenwand', 0, -7.62, 0], ['SM_Trophaeenwand', 3.35, -7.62, 0], ['SM_Museumssockel', 0, -4.0, 0, { s: 0.75 }],
     ['SM_Absperrung', -1.3, -2.7, 0], ['SM_Absperrung', 1.3, -2.7, 0], ['SM_Absperrung', -1.3, -5.3, 0], ['SM_Absperrung', 1.3, -5.3, 0], ['SM_Kordel', -1.3, -4.6, PI / 2, { y: 0.9 }], ['SM_Kordel', -1.3, -3.4, PI / 2, { y: 0.9 }], ['SM_Kordel', 1.3, -4.6, PI / 2, { y: 0.9 }], ['SM_Kordel', 1.3, -3.4, PI / 2, { y: 0.9 }],
     ['MO_Bench', 4.6, -4.0, PI / 2], ['MO_Pflanze_8', -4.9, -0.8, 0], ['MO_Pflanze_8', 4.9, -0.8, 1], ['MO_MD_CandelabrumTall', -4.8, -6.9, 0, { s: 0.9 }], ['MO_MD_CandelabrumTall', 4.8, -6.9, 0, { s: 0.9 }], ['TP_Teppich_Kurz', 0, -1.45, 0, { s: 0.7 }],
   ], haenge: [[0, -4.0]], wandlicht: [['links', -1.0], ['links', -7.0], ['rechts', -4], ['tuer', -3.55], ['tuer', 3.55]] });
