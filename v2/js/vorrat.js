@@ -4,17 +4,15 @@ export const VORRAT = {
   1: [
    'assets/morgenhain_mobil.glb',
    'assets/bosswerk_mobil.glb',
-   'assets/lebenswelt/w1_mobil.glb',
    'assets/arena/a1_mobil.glb',
+   'assets/lebenswelt/w1_mobil.glb',
    'assets/zauberwerk_mobil.glb',
    'assets/morgenhain_mobil_plus.glb',
    'assets/morgenhain_mobil_fern.bin',
    'assets/wasser/wellen.jpg',
    'assets/bosswerk_mobil_fern.bin',
    'assets/morgenhain_mobil_plus_fern.bin',
-   'assets/morgenhain/ForestGiant_mobil.glb',
    'assets/wasser_mobil.glb',
-   'assets/morgenhain/ThornBoar_mobil.glb',
    'assets/morgenhain/MH_Boden.jpg',
    'assets/zauberwerk_siegel.webp',
    'assets/arena/boden1_farbe.webp',
@@ -26,31 +24,22 @@ export const VORRAT = {
    'assets/wasser/eis.jpg',
    'assets/schatzkammer/Rolle_3_mobil.glb',
    'assets/zauberwerk_mobil_fern.bin',
-   'assets/morgenhain/ThornScout_mobil.glb',
-   'assets/morgenhain/BrambleSpider_mobil.glb',
    'assets/schatzkammer/Rolle_2_mobil.glb',
    'assets/arena/boden1_relief_mobil.webp',
    'assets/himmel/decke_1_l_m.jpg',
    'assets/schatzkammer/Rolle_1_mobil.glb',
    'assets/wasser/grund.jpg',
-   'assets/morgenhain/BriarWolf_mobil.glb',
    'assets/schatzkammer/Schluessel_mobil.glb',
-   'assets/morgenhain/SporeDuelist_mobil.glb',
    'assets/lebenswelt/igel_mobil.glb',
-   'assets/morgenhain/stag_mobil.glb',
-   'assets/morgenhain/GroveSpirit_mobil.glb',
    'assets/morgenhain/deer_mobil.glb',
    'assets/himmel/decke_0_d_m.jpg',
    'assets/lebenswelt/schaf_mobil.glb',
-   'assets/morgenhain/fox_mobil.glb',
    'assets/schatzkammer/Huelle_Stein_mobil.glb',
    'assets/lebenswelt/hase_mobil.glb',
    'assets/lebenswelt/waldkauz_mobil.glb',
    'assets/arena/a1_karte_mobil.bin',
-   'assets/morgenhain/figuren_mobil_fern.bin',
    'assets/lebenswelt/huhn_mobil.glb',
    'assets/himmel/zirrus_m.jpg',
-   'assets/morgenhain/frog_mobil.glb',
    'assets/schatzkammer/Muenzen_mobil.glb',
    'assets/himmel/decke_1_d_m.jpg',
    'assets/morgenhain_mobil_rueck.bin',
@@ -69,9 +58,7 @@ export const VORRAT = {
    'assets/schatzkammer/Strahl_mobil.glb',
    'assets/schatzkammer/Huelle_Schleier_mobil.glb',
    'assets/arena/boden1_glut_mobil.webp',
-   'assets/lebenswelt/w1_mobil_rueck.bin',
-   'assets/lebenswelt/rueck_mobil.bin',
-   'assets/morgenhain/rueck_mobil.bin'
+   'assets/lebenswelt/w1_mobil_rueck.bin'
   ],
   2: [
    'assets/reifkrone_mobil.glb',
@@ -111,7 +98,6 @@ export const VORRAT = {
    'assets/wasser/grund.jpg',
    'assets/schatzkammer/Schluessel_mobil.glb',
    'assets/arena/a2_fern.bin',
-   'assets/morgenhain/stag_mobil.glb',
    'assets/reifkrone/figuren_mobil_fern.bin',
    'assets/spells/eisbrocken/eisbrocken_mobil.glb',
    'assets/schatzkammer/Huelle_Stein_mobil.glb',
@@ -155,7 +141,6 @@ export const VORRAT = {
    'assets/lebenswelt/w2_mobil_fern.bin',
    'assets/arena/a2_rueck.bin',
    'assets/reifkrone/rueck_mobil.bin',
-   'assets/lebenswelt/rueck_mobil.bin',
    'assets/lebenswelt/w2_mobil_rueck.bin'
   ],
   3: [
@@ -233,7 +218,6 @@ export const VORRAT = {
    'assets/arena/boden3_glut_mobil.webp',
    'assets/lebenswelt/w3_mobil_fern.bin',
    'assets/lebenswelt/w3_mobil_rueck.bin',
-   'assets/lebenswelt/rueck_mobil.bin',
    'assets/erzherz/rueck_mobil.bin'
   ],
   4: [
@@ -312,8 +296,7 @@ export const VORRAT = {
    'assets/spells/kaeferbiss/kaeferbiss.glb',
    'assets/lebenswelt/w4_mobil_fern.bin',
    'assets/lebenswelt/w4_mobil_rueck.bin',
-   'assets/duenenglanz/rueck_mobil.bin',
-   'assets/lebenswelt/rueck_mobil.bin'
+   'assets/duenenglanz/rueck_mobil.bin'
   ],
   5: [
    'assets/glutthron_mobil.glb',
@@ -403,7 +386,6 @@ export const VORRAT = {
    'assets/creatures/rueck.bin',
    'assets/lebenswelt/w5_mobil_fern.bin',
    'assets/lebenswelt/w5_mobil_rueck.bin',
-   'assets/lebenswelt/rueck_mobil.bin',
    'assets/glutthron/rueck_mobil.bin'
   ]
  },
@@ -417,32 +399,23 @@ export const VORRAT = {
    'assets/zauberwerk.glb',
    'assets/morgenhain_fern.bin',
    'assets/wasser.glb',
-   'assets/morgenhain/ForestGiant.glb',
    'assets/morgenhain_plus_fern.bin',
    'assets/wasser/wellen.jpg',
    'assets/karte_1.glb',
    'assets/bosswerk_fern.bin',
    'assets/himmel/wolken_a.jpg',
    'assets/himmel/wolken_b.jpg',
-   'assets/morgenhain/ThornBoar.glb',
    'assets/himmel/decke_0_l.jpg',
    'assets/schatzkammer/Rolle_3.glb',
    'assets/arena/boden1_relief.webp',
    'assets/schatzkammer/Rolle_2.glb',
    'assets/schatzkammer/Rolle_1.glb',
-   'assets/morgenhain/ThornScout.glb',
-   'assets/morgenhain/BriarWolf.glb',
    'assets/himmel/decke_1_l.jpg',
    'assets/zauberwerk_fern.bin',
    'assets/schatzkammer/Schluessel.glb',
-   'assets/morgenhain/BrambleSpider.glb',
    'assets/arena/a1_karte.bin',
    'assets/morgenhain/MH_Boden.jpg',
-   'assets/morgenhain/SporeDuelist.glb',
-   'assets/morgenhain/GroveSpirit.glb',
-   'assets/morgenhain/stag.glb',
    'assets/zauberwerk_siegel.webp',
-   'assets/morgenhain/fox.glb',
    'assets/himmel/decke_0_d.jpg',
    'assets/lebenswelt/schaf.glb',
    'assets/arena/boden1_farbe.webp',
@@ -451,11 +424,9 @@ export const VORRAT = {
    'assets/lebenswelt/hase.glb',
    'assets/arena/a1_fern.bin',
    'assets/himmel/zirrus.jpg',
-   'assets/morgenhain/frog.glb',
    'assets/lebenswelt/waldkauz.glb',
    'assets/wasser/eis.jpg',
    'assets/lebenswelt/huhn.glb',
-   'assets/morgenhain/figuren_fern.bin',
    'assets/schatzkammer/Muenzen.glb',
    'assets/wasser_fern.bin',
    'assets/himmel/decke_1_d.jpg',
@@ -477,9 +448,7 @@ export const VORRAT = {
    'assets/arena/boden1_glut.webp',
    'assets/arena/a1_rueck.bin',
    'assets/lebenswelt/w1_rueck.bin',
-   'assets/lebenswelt/w1_fern.bin',
-   'assets/morgenhain/rueck.bin',
-   'assets/lebenswelt/rueck.bin'
+   'assets/lebenswelt/w1_fern.bin'
   ],
   2: [
    'assets/reifkrone.glb',
@@ -519,7 +488,6 @@ export const VORRAT = {
    'assets/spells/geisterhauch/geisterhauch.glb',
    'assets/schatzkammer/Schluessel.glb',
    'assets/reifkrone/figuren_fern.bin',
-   'assets/morgenhain/stag.glb',
    'assets/zauberwerk_siegel.webp',
    'assets/arena/boden2_relief.webp',
    'assets/spells/eisklinge/eisklinge.glb',
@@ -564,7 +532,6 @@ export const VORRAT = {
    'assets/arena/a2_rueck.bin',
    'assets/reifkrone/rueck.bin',
    'assets/lebenswelt/w2_rueck.bin',
-   'assets/lebenswelt/rueck.bin',
    'assets/lebenswelt/w2_fern.bin'
   ],
   3: [
@@ -642,7 +609,6 @@ export const VORRAT = {
    'assets/arena/a3_rueck.bin',
    'assets/lebenswelt/w3_rueck.bin',
    'assets/erzherz/rueck.bin',
-   'assets/lebenswelt/rueck.bin',
    'assets/lebenswelt/w3_fern.bin'
   ],
   4: [
@@ -723,7 +689,6 @@ export const VORRAT = {
    'assets/spells/kaeferbiss/kaeferbiss.glb',
    'assets/lebenswelt/w4_rueck.bin',
    'assets/duenenglanz/rueck.bin',
-   'assets/lebenswelt/rueck.bin',
    'assets/lebenswelt/w4_fern.bin'
   ],
   5: [
@@ -812,7 +777,6 @@ export const VORRAT = {
    'assets/arena/a5_rueck.bin',
    'assets/spells/atembann/atembann.glb',
    'assets/creatures/rueck.bin',
-   'assets/lebenswelt/rueck.bin',
    'assets/glutthron/rueck.bin',
    'assets/lebenswelt/w5_fern.bin'
   ]

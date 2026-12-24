@@ -1,14 +1,14 @@
 import * as art from '../../sternensiegel/atelier.js';
 import * as ss from '../../sternensiegel/control.js';
-// Stationen im Schloss: Globus (Ebene, Schwierigkeit), Zauberladen, Spiegel (Magier, Kostüm),
-// Stabständer (Stab, Anhänger, Leuchtspur), Lesepult (Startzauber), Trophäenwand (Erfolge).
+// Tafeln im Schloss: Globus (Ebene, Schwierigkeit), Spiegel im eigenen Zimmer (Magier, Kostüm), Trophäenwand (Erfolge) stehen immer offen;
+// Zauberladen und Startzauber (Mirko), Stabmacherei (Olwin) und Skin-Laden (Fadelia) klappen auf, wenn man mit den Händlern spricht (hub.tafeln, schlossleute.js).
 import { Board, hex } from './board.js';
 import { SPELLS, RARITY, UPGRADES, ELEMENT, CHARACTERS, FINDABLE, spellStats, rarityChances, wirkung } from './spells.js';
 import { RUNES } from './runes.js';
 import {
   profile, saveProfile, DIFFS, LEVELS, ACHIEVEMENTS, WANDS, CHARMS, TRAILS, CHAR_NEED,
   stat, tierOf, hasTier, needText, tierLabel, tierReward, charUnlocked, levelUnlocked, spellOwned, spellPrice, buySpell, upOf, upSum, upPrice, buyUpgrade,
-  costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount, skinOwned, buySkin, SKINS, SKIN_STUFE,
+  costumesFor, currentCostume, currentWand, currentCharm, currentTrail, discount, skinOwned, buySkin, SKINS, SKIN_STUFE, gearOwned, buyGear,
 } from './progress.js';
 
 const EL = Object.keys(ELEMENT);
@@ -32,7 +32,7 @@ export function makeStations(hub, ctx) {
 
   // ---------------------------------------------------------------- Globus
   boards.globus.set((ui) => {
-    const { W } = ui; ui.frame('Weltenglobus', `${profile.coins} Münzen`);
+    const { W } = ui; ui.frame('Weltenglobus', `${dez(profile.coins)} Münzen`);
     ui.text('Ebene', 40, 126, { size: 24, color: '#9a8eaa', bold: true }); ui.text('Schwierigkeit', 560, 126, { size: 24, color: '#9a8eaa', bold: true });
     LEVELS.forEach((l, i) => {
       const open = levelUnlocked(l), best = profile.best[l.id + ':' + S.diff];
@@ -43,7 +43,7 @@ export function makeStations(hub, ctx) {
     const d = DIFFS[S.diff], l = LEVELS[S.level], can = l.built && levelUnlocked(l);
     ui.text(`Gegner: Leben ${pct(d.hp)} · Schaden ${pct(d.dmg)} · Anzahl ${pct(d.spawn)}`, W / 2, 492, { size: 25, align: 'center', color: '#d8cce8' });
     const c = CHARACTERS.find(x => x.id === profile.char) || CHARACTERS[0];
-    ui.text(`Du spielst ${c.name}, ${c.title} – Magier und Zauber wechselst du in deinem Zimmer`, W / 2, 530, { size: 22, align: 'center', color: '#9a8eaa' });
+    ui.text(`Du spielst ${c.name}, ${c.title} – den Magier wechselst du am Spiegel in deinem Zimmer`, W / 2, 530, { size: 22, align: 'center', color: '#9a8eaa' });
     note(ui, 'globus', 574);
     ui.button(W / 2 - 250, 626, 500, 96, 'Abenteuer beginnen', () => { profile.level = l.id; saveProfile(); ctx.startRun(S.level, S.diff); }, { off: !can, color: '#9aff9a', size: 36, fill: can ? 'rgba(90,200,110,0.22)' : null });
   });
@@ -56,7 +56,7 @@ export function makeStations(hub, ctx) {
   };
   boards.laden.set((ui) => {
     const { W } = ui, disc = discount(), ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]), id = ids.includes(S.shopSel) ? S.shopSel : ids[0];
-    ui.frame('Zauberladen', `${dez(profile.coins)} Münzen`);
+    ui.frame('Mirkos Zauberladen', `${dez(profile.coins)} Münzen`);
     ui.tabs(EL.map(e => ELEMENT[e].name), S.shopEl, 108, (i) => { S.shopEl = i; S.shopSel = null; S.msg.laden = null; tick(); }, { colors: elColors });
     const rowH = Math.min(100, 512 / ids.length);
     ids.forEach((k, i) => {
@@ -118,16 +118,16 @@ export function makeStations(hub, ctx) {
     const cur = currentCostume(c.id);
     costumesFor(c.id).forEach((k, i) => {
       const own = skinOwned(k), x = 36 + (i % 3) * 320, y = 344 + Math.floor(i / 3) * 142;
-      karte(ui, k, x, y, 312, 136, () => { if (!own) { no(); say('spiegel', `„${k.titel}“ kaufst du im Skin-Laden (im Zauberladen, ${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, own, dunkel: !own, rechts: cur.id === k.id ? 'angelegt' : own ? 'anlegen' : `${k.price} Münzen` });
+      karte(ui, k, x, y, 312, 136, () => { if (!own) { no(); say('spiegel', `„${k.titel}“ kaufst du bei Fadelia in der Kostümschneiderei (${k.price} Münzen).`); return; } profile.costume[c.id] = k.name; S.msg.spiegel = null; ok(); equip(); }, { sel: cur.id === k.id, own, dunkel: !own, rechts: cur.id === k.id ? 'angelegt' : own ? 'anlegen' : `${k.price} Münzen` });
     });
     note(ui, 'spiegel', 650);
-    ui.wrap('Jeder Magier hat zwei eigene Basiszauber. Weitere Magier schalten Erfolge frei, weitere Skins gibt es im Skin-Laden.', ui.W / 2, 700, ui.W - 100, { size: 20, color: '#8a809a', align: 'center' });
+    ui.wrap('Jeder Magier hat zwei eigene Basiszauber. Weitere Magier schalten Erfolge frei, weitere Skins gibt es in der Kostümschneiderei.', ui.W / 2, 700, ui.W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Skin-Laden: Skins ansehen (an der Puppe) und kaufen
   const showDoll = () => { const c = CHARACTERS[S.skinChar], list = costumesFor(c.id); hub.setDoll((list.find(k => k.id === S.skinSel) || currentCostume(c.id)).file); };
   boards.skins.set((ui) => {
-    const { W } = ui; ui.frame('Skin-Laden', `${profile.coins} Münzen`);
+    const { W } = ui; ui.frame('Fadelias Schneiderei', `${dez(profile.coins)} Münzen`);
     charButtons(ui, 106, CHARACTERS[S.skinChar].id, (c, i) => { S.skinChar = i; S.skinSel = null; S.msg.skins = null; tick(); showDoll(); }, 52);
     const c = CHARACTERS[S.skinChar], open = charUnlocked(c.id), list = costumesFor(c.id), an = currentCostume(c.id);
     list.forEach((k, i) => {
@@ -135,7 +135,7 @@ export function makeStations(hub, ctx) {
       karte(ui, k, x, y, 312, 158, () => { S.skinSel = k.id; S.msg.skins = null; tick(); showDoll(); }, { sel: S.skinSel === k.id, own, rechts: an.id === k.id ? 'angelegt' : own ? 'gekauft' : `${k.price} Münzen` });
     });
     const k = list.find(x => x.id === S.skinSel);
-    if (!k) { ui.text('Wähle eine Karte – die Puppe neben der Tafel führt den Skin vor.', W / 2, 588, { size: 24, align: 'center', color: '#e8dcf4' }); ui.wrap('Jeder Skin ist eine eigene Figur mit eigenen Bewegungen, Bodenkreis, Laufspur und Auftritt. Mitspieler sehen alles davon.', W / 2, 628, W - 120, { size: 20, color: '#a89cc0', align: 'center' }); }
+    if (!k) { ui.text('Wähle eine Karte – die Puppe auf dem Podest führt den Skin vor.', W / 2, 588, { size: 24, align: 'center', color: '#e8dcf4' }); ui.wrap('Jeder Skin ist eine eigene Figur mit eigenen Bewegungen, Bodenkreis, Laufspur und Auftritt. Mitspieler sehen alles davon.', W / 2, 628, W - 120, { size: 20, color: '#a89cc0', align: 'center' }); }
     else {
       const st = SKIN_STUFE[k.slot]; if (S.msg.skins) note(ui, 'skins', 578); else ui.text(k.slot > 1 ? `„${k.text}“` : `Der Grundlook von ${c.name}.`, W / 2, 578, { size: 22, align: 'center', color: '#e8dcf4', maxW: W - 90 });
       if (skinOwned(k)) ui.button(W / 2 - 280, 606, 560, 74, open ? (an.id === k.id && profile.char === c.id ? `„${k.titel}“ ist angelegt` : `„${k.titel}“ anlegen`) : 'Magier noch gesperrt', () => { profile.char = c.id; profile.costume[c.id] = k.name; ok(); say('skins', `${c.name} trägt jetzt „${k.titel}“.`, '#9aff9a'); equip(); }, { off: !open || (an.id === k.id && profile.char === c.id), color: '#9aff9a', size: 28 });
@@ -149,28 +149,32 @@ export function makeStations(hub, ctx) {
   const STABBILDER = { wo: {}, da: false, bild: new Image() }; [...WANDS.map(w => 's:' + w.id), ...CHARMS.map(w => 'a:' + w.id), ...TRAILS.map(w => 't:' + w.id)].forEach((k, i) => { STABBILDER.wo[k] = i; });
   STABBILDER.bild.onload = () => { STABBILDER.da = true; if (boards.stab) boards.stab.dirty = true; }; STABBILDER.bild.src = 'assets/zauberstaebe/Bilder.webp';
   boards.stab.set((ui) => {
-    ui.frame('Stabständer', 'Stab · Anhänger · Leuchtspur');
+    ui.frame('Olwins Stabmacherei', `${dez(profile.coins)} Münzen`);
     ui.tabs(['Zauberstab', 'Anhänger', 'Leuchtspur'], S.gearTab, 108, (i) => { S.gearTab = i; S.gearPage = 0; tick(); });
-    const kind = ['wand', 'charm', 'trail'][S.gearTab];
+    const kind = ['wand', 'charm', 'trail'][S.gearTab], art1 = 'sat'[S.gearTab], frei = (it) => !it.id || gearOwned(art1, it);
     const items = [...(kind === 'charm' ? [{ id: null, name: 'Kein Anhänger', need: null }] : []), ...[WANDS, CHARMS, TRAILS][S.gearTab]];
     const curId = kind === 'wand' ? currentWand().id : kind === 'charm' ? (currentCharm()?.id ?? null) : currentTrail().id;
     const per = 8, pages = Math.ceil(items.length / per); S.gearPage = Math.min(S.gearPage, pages - 1);
     items.slice(S.gearPage * per, S.gearPage * per + per).forEach((it, i) => {
-      const open = hasTier(it.need), x = 36 + (i % 2) * 480, y = 178 + Math.floor(i / 2) * 96;
-      ui.button(x, y, 472, 84, it.name, () => { if (!open) { no(); say('stab', 'Gesperrt. ' + needText(it.need)); return; } profile[kind] = it.id; S.msg.stab = null; ok(); equip(); }, { sel: curId === it.id, lock: !open, align: 'left', reserve: 88, sub: open ? (it.need ? 'freigeschaltet' : 'von Anfang an') : 'gesperrt', color: open ? '#ffffff' : '#9a90a8', size: 26 });
+      const open = frei(it), x = 36 + (i % 2) * 480, y = 174 + Math.floor(i / 2) * 88;
+      ui.button(x, y, 472, 80, it.name, () => { S.gearSel = it.id; S.msg.stab = null; if (!open) { tick(); hub.zeigeStab?.(art1, it); return; } profile[kind] = it.id; ok(); equip(); }, { sel: curId === it.id || S.gearSel === it.id && !open, lock: !open, align: 'left', reserve: 88, sub: curId === it.id ? 'angelegt' : open ? 'anlegen' : `${dez(it.preis)} Münzen`, color: open ? '#ffffff' : '#c8bcd4', size: 26 });
       const col = it.glow ?? it.color; if (it.id) {
-        const k = STABBILDER.wo['sat'[S.gearTab] + ':' + it.id], da = STABBILDER.da && k != null, g = ui.g, cx = x + 425, cy = y + 42;
-        art.seal(g, da ? cx : x + 433, cy, da ? 37 : 26, da ? null : ['Stabständer', 'Anhänger', 'Leuchtspur'][S.gearTab], hex(col ?? 0xffffff));
-        if (da) { g.save(); g.beginPath(); g.arc(cx, cy, 35.5, 0, Math.PI * 2); g.clip(); if (!open) g.globalAlpha = 0.45; g.drawImage(STABBILDER.bild, (k % 8) * 160 + 3, Math.floor(k / 8) * 160 + 3, 154, 154, cx - 36.5, cy - 36.5, 73, 73); g.restore(); }
+        const k = STABBILDER.wo[art1 + ':' + it.id], da = STABBILDER.da && k != null, g = ui.g, cx = x + 425, cy = y + 40;
+        art.seal(g, da ? cx : x + 433, cy, da ? 36 : 26, da ? null : ['Stabständer', 'Anhänger', 'Leuchtspur'][S.gearTab], hex(col ?? 0xffffff));
+        if (da) { g.save(); g.beginPath(); g.arc(cx, cy, 34.5, 0, Math.PI * 2); g.clip(); if (!open) g.globalAlpha = 0.7; g.drawImage(STABBILDER.bild, (k % 8) * 160 + 3, Math.floor(k / 8) * 160 + 3, 154, 154, cx - 35.5, cy - 35.5, 71, 71); g.restore(); }
       }
     });
-    note(ui, 'stab', 592);
+    const it = items.find(x => x.id && x.id === S.gearSel && !frei(x));
+    if (it) {
+      const can = profile.coins >= it.preis; ui.text(S.msg.stab?.m || `„${it.name}“ gibt es auch umsonst: ${needText(it.need)}`, ui.W / 2, 546, { size: 21, align: 'center', color: S.msg.stab?.c || '#cfc4dc', maxW: ui.W - 90 });
+      ui.button(ui.W / 2 - 280, 572, 560, 72, `„${it.name}“ kaufen · ${dez(it.preis)} Münzen`, () => { if (buyGear(art1, it)) { profile[kind] = it.id; ok(); hub.gekauft?.(); equip(); say('stab', `„${it.name}“ gehört jetzt dir und ist angelegt.`, '#9aff9a'); all(); } else { no(); say('stab', `Dafür fehlen dir ${dez(it.preis - profile.coins)} Münzen.`); } }, { color: can ? '#9aff9a' : '#8a809a', size: 28, fill: can ? 'rgba(90,200,110,0.22)' : null });
+    } else { note(ui, 'stab', 560); if (!S.msg.stab) ui.wrap('Was über der Vitrine schwebt, trägst du gerade. Mit Erfolgen bekommst du alles umsonst, mit Münzen sofort.', ui.W / 2, 566, ui.W - 120, { size: 21, align: 'center', color: '#a89cc0' }); }
     ui.pager(S.gearPage, pages, (p) => { S.gearPage = p; tick(); });
   });
 
   // ---------------------------------------------------------------- Lesepult: Startzauber
   boards.pult.set((ui) => {
-    const { W } = ui; ui.frame('Lesepult', 'Startzauber');
+    const { W } = ui; ui.frame('Startzauber', 'Damit brichst du auf');
     profile.start.forEach((id, i) => {
       const x = 36 + i * 480, sp = id && SPELLS[id] && spellOwned(id) ? SPELLS[id] : null;
       ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? sp.desc : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? '#ffffff' : '#9a90a8', size: 28 });
@@ -181,10 +185,10 @@ export function makeStations(hub, ctx) {
     ids.forEach((id, i) => {
       const sp = SPELLS[id], own = spellOwned(id), x = 36 + (i % 2) * 480, y = 290 + Math.floor(i / 2) * 84, inSlot = profile.start.indexOf(id);
       ui.button(x, y, 472, 74, sp.name, () => {
-        if (!own) { no(); say('pult', `${sp.name} musst du erst im Zauberladen freischalten.`); return; }
+        if (!own) { no(); say('pult', `${sp.name} musst du erst links bei Mirko freischalten.`); return; }
         if (inSlot === S.slot) profile.start[S.slot] = null; else { if (inSlot >= 0) profile.start[inSlot] = profile.start[S.slot]; profile.start[S.slot] = id; }
         S.msg.pult = null; ok(); equip();
-      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${wirkung(id, upOf(id)).slice(1).join(' ')} · ${sp.mana} Mana · ${dez(spellStats(id, 0, upOf(id)).cd)} s` : 'im Laden freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
+      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${wirkung(id, upOf(id)).slice(1).join(' ')} · ${sp.mana} Mana · ${dez(spellStats(id, 0, upOf(id)).cd)} s` : 'links freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
       if (own) ui.rune(sp.rune, x + 404, y + 8, 58, hex(sp.color));
     });
     note(ui, 'pult', 560);
@@ -195,7 +199,7 @@ export function makeStations(hub, ctx) {
   // ---------------------------------------------------------------- Trophäenwand
   boards.trophaeen.set((ui) => {
     const { W } = ui, total = ACHIEVEMENTS.reduce((n, a) => n + a.tiers.length, 0), got = ACHIEVEMENTS.reduce((n, a) => n + tierOf(a), 0);
-    ui.frame('Trophäenwand', `${got} / ${total} Stufen`);
+    ui.frame('Ruhmeshalle', `${got} / ${total} Stufen`);
     const per = 6, pages = Math.ceil(ACHIEVEMENTS.length / per), rowH = 96;
     ACHIEVEMENTS.slice(S.achPage * per, S.achPage * per + per).forEach((a, i) => {
       const y = 106 + i * rowH, t = tierOf(a), n = a.tiers.length, done = t >= n, v = stat(a.stat);
@@ -220,11 +224,22 @@ export function makeStations(hub, ctx) {
     // Zeiger auf die Tafeln: gibt { point, board } zurück, wenn eine getroffen wird
     point(origin, dir) {
       let best = null, bd = 1e9, bb = null;
-      for (const b of list) { if (b.mesh.position.distanceTo(origin) > 7) { b.unpoint(); continue; } const p = b.point(origin, dir, 6); if (p) { const d = p.distanceTo(origin); if (d < bd) { bd = d; best = p; bb = b; } } }
+      for (const b of list) { if (!b.mesh.visible || b.auf < 0.9 || b.mesh.position.distanceTo(origin) > 7) { b.unpoint(); continue; } const p = b.point(origin, dir, 6); if (p) { const d = p.distanceTo(origin); if (d < bd) { bd = d; best = p; bb = b; } } }
       for (const b of list) if (b !== bb) b.unpoint();
       active = bb; return best;
     },
+    get getroffen() { return active; },
     click() { return active ? active.click() : false; },
-    update() { for (const b of list) b.update(); },
+    // Tafeln der Händler klappen auf und zu; was in einem unsichtbaren Raum hängt, wird weder gezeichnet noch neu gemalt
+    update() {
+      for (const [k, b] of Object.entries(boards)) {
+        const T = hub.tafeln?.[k], raum = st[k].raum, da = !raum || !hub.sicht || hub.sicht.has(raum); b.auf = T ? T.k : 1; b.mesh.visible = da && b.auf > 0.01;
+        if (T) { const e = 1 - (1 - b.auf) ** 3; b.mesh.scale.set(0.35 + 0.65 * Math.min(1, e * 1.6), Math.max(0.01, e), 1); }
+        if (b.mesh.visible) b.update();
+      }
+    },
+    versetze(k, q) { Object.assign(st[k], q); boards[k].mesh.position.set(q.x, q.y, q.z); boards[k].mesh.rotation.y = q.ry; },
+    // Aufwärmen: alle Tafeln einmal malen, auch die zugeklappten
+    alleMalen() { for (const b of list) b.update(); },
   };
 }

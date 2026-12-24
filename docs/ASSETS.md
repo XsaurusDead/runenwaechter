@@ -66,7 +66,7 @@ Laternenpfahl, Schatztruhe (Korpus und Deckel getrennt, damit der Deckel aufklap
 
 Im Spiel per Code erzeugt (kein Blender): die Magier-Figuren mit Roben, Hüten, Kapuzen, Kronen und Geweih
 (`v2/js/wizard.js`), die Stabanhänger, die Architektur des Schlosses mit Kuppel, Empore, Teppichen und Buntglas
-sowie der Globus mit seiner Weltkarte (`v2/js/hub.js`). Die Wände und Böden nutzen die Stein-, Putz- und
+sowie der Globus mit seiner Weltkarte (`v2/js/globus.js`). Die Wände und Böden nutzen die Stein-, Putz- und
 Holztexturen der Quaternius-Pakete.
 
 **Frostschloss (Ebene 2) – Frost-Paket „Nordlicht“, vom Projektinhaber bereitgestellt** (ersetzt „Raureif“ mit denselben
@@ -213,6 +213,13 @@ aus `sternhof.glb`; das Skript gibt auch Breite und Länge der Wappen für die M
 `sternensiegel/` (Oberflächen-Paket mit Titelmotiv `Nacht.webp`, Zeichen und Zeichencode samt Einbau-Patch für V1 und V2):
 vom Projektinhaber bereitgestellt.
 
+## Schloss-Bausätze (`v2/assets/schloss/`)
+
+Eigene Modelle für das Magierschloss, mit Blender-Skripten in `tools/schloss/` erzeugt (`stoffe.py` Stoffe, `bau.py` Räume, `halle.py` Bibliothek,
+`moebel.py` Einrichtung, `packe.sh` packt und legt sie ab): `hb` (Halle), `sb` (Räume und Türen), `sm` (Möbel), je als PC- und `_mobil`-Fassung mit
+Fernstufen (`_fern.bin`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen. Möbel und Tiere
+aus „Mondschloss“ und „Lebenswelt“ (vom Projektinhaber bereitgestellt) stehen weiter in den Räumen, die Zauberbilder hängen in anderer Verteilung.
+
 ## Mondschloss
 
 Einrichtung des Magierschlosses, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 98 Modelle in einem gemalten
@@ -224,7 +231,7 @@ Weltkarte auf dem Globus, Bosse, Magier, Zauberstäbe, Trophäen, Gemälde und W
 |---|---|
 | `mondschloss.glb` | PC-Fassung (97 Bausteine), unverändert übernommen |
 | `mondschloss_mobil.glb` | leichte Fassung für Quest und niedrigere Grafikstufen, unverändert übernommen |
-| `mondschloss/Kassetten.webp`, `Kassetten_mobil.webp` | vier Bilder der bemalten Decke unter der Empore (`kassetten.js`) |
+| `mondschloss/Kassetten.webp`, `Kassetten_mobil.webp` | vier Bilder der bemalten Decke unter der Empore des früheren Schlosses (derzeit nicht verwendet) |
 | `mondschloss_fern.bin`, `mondschloss_mobil_fern.bin` | Fernstufen: zwei kürzere Dreieckslisten je Teil |
 
 Die letzten vier entstehen mit `kit_schonend.mjs` und `fernstufen.mjs` (Aufrufe stehen in den Dateien). Der fertige Gemälderahmen des
@@ -399,7 +406,7 @@ Neues Wasser samt 20 Modellen rund ums Ufer (Vorsatz `WA_`), vom Projektinhaber 
 Zehn bewegte Gemälde mit echter Tiefe, vom Projektinhaber bereitgestellt.
 
 - `v2/assets/zauberbilder.glb` und `zauberbilder_mobil.glb` (Quest). Jedes Bild ist ein Netz und ein Zeichenaufruf samt Rahmen und enthält eine Dreiecksliste für nah und eine für fern (ab 13 m, Quest ab 6,5 m).
-- `v2/js/zauberbilder.js` lädt und bewegt sie. Bilder, die vom Standort aus hinter einer Mauer liegen, werden nicht gezeichnet (`verdeckt()` in `hub.js`).
+- `v2/js/zauberbilder.js` lädt und bewegt sie. Gezeichnet werden nur Bilder in Räumen, die man gerade sieht (`schloss.js`).
 - Fehlt die Datei, hängen die früheren Gemälde an der Wand.
 
 ## Sternenwerk (alle Tafeln und Anzeigen)

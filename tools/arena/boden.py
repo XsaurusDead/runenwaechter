@@ -5,7 +5,7 @@ import sys, os, math, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 import zeichen as Z
-ZIEL = os.environ.get('ZIEL', '/tmp/claude-0/s/960853017375/scratchpad/bl/aus'); pi, tau = math.pi, math.tau
+ZIEL = os.environ.get('ZIEL', 'bl/aus'); pi, tau = math.pi, math.tau
 F = np.float32
 def lin(h): h = h.lstrip('#'); return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)], F)
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)

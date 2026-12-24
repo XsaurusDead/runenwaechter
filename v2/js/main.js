@@ -17,7 +17,8 @@ import { Sim } from './sim.js';
 import { View } from './view.js';
 import { SPELLS, RARITY, ELEMENT, UPGRADES, CHARACTERS, spellStats, wirkung } from './spells.js';
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
-import { makeHubLayout, buildHub } from './hub.js';
+import { makeHubLayout, buildHub, ladeSchloss } from './schloss.js';
+import { verbindeSchloss } from './schlossspiel.js';
 import { ladeMondschloss } from './mondschloss.js';
 import { ladeSchlossleben } from './lebenswelt.js';
 import { ladeZauberbilder } from './zauberbilder.js';
@@ -38,7 +39,7 @@ import { haendeLeicht, buchSitz, FLASCHE } from './haende.js';
 import { Leib } from './leib.js';
 import { spurLeicht } from './spur.js';
 import { Mitstab } from './mitstab.js';
-import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, merkeSieg, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
@@ -92,8 +93,8 @@ let Q = QUALITY[quality];
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
 magierLeicht(lightKits()); stabLeicht(lightKits()); beuteLeicht(lightKits()); haendeLeicht(lightKits()); spurLeicht(lightKits());
-let loaded = 0; const total = 6; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
-await Promise.all([loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(() => ladeSchlossleben(loadKit, lightKits())).then(tick), ladeZauberbilder(lightKits()), ladeHimmel(lightKits(), bilderFuer(0)), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
+let loaded = 0; const total = 7; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
+await Promise.all([ladeSchloss(loadKit, lightKits()).then(tick), loadKit('assets/stage1_schloss.glb').then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), loadKit('assets/hub.glb').then(tick), loadKit('assets/sternhof.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(() => ladeSchlossleben(loadKit, lightKits())).then(tick), ladeZauberbilder(lightKits()), ladeHimmel(lightKits(), bilderFuer(0)), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
 setLoad('Baue die Welt …');
 await new Promise(r => setTimeout(r, 30));
 
@@ -126,7 +127,7 @@ for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
 const hubLayout = makeHubLayout();
-const hub = buildHub(hubLayout, scene); werteWeg(); hub.group.visible = false; hub.ton = (n) => sfx(n);
+const hub = buildHub(hubLayout, scene); werteWeg(); hub.group.visible = false;
 const fx = new Particles(scene, 2200), texts = new FloatingTexts(scene), beams = new Beams(scene);
 // zwei weitere Partikelgrößen für die Zauber: weiche Schwaden (Feuer, Nebel, Staub) und feine Funken (Schnee, Tropfen)
 fx.big = new Particles(scene, 600, 0.5); fx.big.points.material.opacity = 0.55; fx.fine = new Particles(scene, 1600, 0.065);
@@ -204,7 +205,7 @@ function handleEvent(ev) {
     case 'revive': if (!LP.alive) { LP.alive = true; LP.hp = Math.round(LP.maxHp * (ev.hp || 0.4)); LP.invuln = 1.5; sfx('heal'); announce([{ t: 'Du lebst wieder!', c: '#9aff9a' }], 2); } break;
     case 'heal': { const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
     case 'kh': {
-      addStat('kills'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
+      addStat('kills'); merkeSieg(ev.k); if (ev.k === 'phoenix') merkeSieg('azgor'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
       if (ev.cid) { const n = RUN.cid[ev.cid] = (RUN.cid[ev.cid] || 0) + 1; maxStat('chain', n); }
       statsDirty = true; break;
     }
@@ -416,7 +417,7 @@ rig.on.trigger = (down) => {
   if (down) zeiger?.tupf();
   if (settings.open) { if (down && settings.click()) rig.pulse('right', 0.4, 30); return; }
   if (menu.open) { if (down) menu.choose(); return; }
-  if (G.state === 'hub') { if (down && fadeDir <= 0 && stations.click()) rig.pulse('right', 0.4, 30); return; }
+  if (G.state === 'hub') { if (down && fadeDir <= 0 && burg.drueck()) rig.pulse('right', 0.4, 30); return; }
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
 };
@@ -463,7 +464,7 @@ const settings = makeSettings({
     const play = G.state === 'play', q = play ? buchInfo() : null, frei = { id: 'frei', label: 'Ich stecke fest', fn: befreie }, liste = { id: 'liste', label: 'Zauberliste', fn: () => { if (!G.listOpen) toggleList(); } };
     const lobby = { id: 'lobby', label: 'Lobby verlassen', frage: 'Wirklich verlassen?', farbe: '#ffb0a0', fn: () => leaveLobby('Du hast die Lobby verlassen.') };
     if (!play) return { titel: 'Das Magierschloss', unter: `${G.char.name} · ${G.char.title}`, ziel: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus in der Bibliothek startest du ein Abenteuer.', werte: [['Münzen', profile.coins.toLocaleString('de-DE')], ['Ebenen geschafft', profile.stats.wins || 0], ['Lobby', online() ? `${1 + Object.keys(MP.roster).filter(n => +n !== me.slot).length} Spieler` : 'allein']],
-      knoepfe: [{ id: 'weiter', label: 'Weiter', farbe: '#9aff9a', fn: () => {} }, frei, liste, ...(online() ? [lobby] : []), { id: 'haupt', label: 'Zum Hauptmenü', frage: 'Wirklich zum Hauptmenü?', farbe: '#ffb0a0', fn: backToMenu }] };
+      knoepfe: [{ id: 'weiter', label: 'Weiter', farbe: '#9aff9a', fn: () => {} }, frei, liste, { id: 'karte', label: 'Schlosskarte', fn: () => { if (!hub.karte.offen) toggleMap(); } }, ...(online() ? [lobby] : []), { id: 'haupt', label: 'Zum Hauptmenü', frage: 'Wirklich zum Hauptmenü?', farbe: '#ffb0a0', fn: backToMenu }] };
     return { titel: q.titel, unter: `${q.unter} · ${online() ? 'im Mehrspieler läuft das Spiel weiter' : 'das Spiel ist angehalten'}`, ziel: q.ziel, werte: q.links.slice(0, 5),
       knoepfe: [{ id: 'weiter', label: 'Weiterspielen', farbe: '#9aff9a', fn: () => {} }, frei, liste, { id: 'karte', label: 'Weltenkarte', fn: () => { if (!holoMap.open) toggleMap(); } }, ...(MP.role === 'client' ? [lobby] : [{ id: 'schloss', label: online() ? 'Alle zurück ins Schloss' : 'Zurück ins Schloss', frage: 'Ausflug wirklich abbrechen?', farbe: '#ffb0a0', fn: () => abortRun() }, ...(online() ? [lobby] : [])])] };
   },
@@ -480,13 +481,14 @@ function toggleSettings(tab = 5) {
 let freiT = -99, freiP = null;
 function befreie() {
   const h = rig.headPos(), L = G.layout, S0 = L.start || L.spawn, nochmal = time - freiT < 40 && freiP && Math.hypot(h.x - freiP.x, h.z - freiP.z) < 6; if (!nochmal && rig.unstuck(L)) announce([{ t: 'Befreit', c: '#9aff9a' }, { t: 'Hängst du immer noch fest? Drück es gleich noch einmal, dann kommst du an den Anfang', c: '#d8cce8' }], 3);
-  else if (S0) { rig.teleport(S0.x, S0.z, null, L); sfx('portal'); announce([{ t: 'Zurück am Anfang', c: '#9aff9a' }], 2); } else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5);
+  else if (S0) { if (G.state === 'hub') burg.betreten(); else rig.teleport(S0.x, S0.z, null, L); sfx('portal'); announce([{ t: 'Zurück am Anfang', c: '#9aff9a' }], 2); } else announce([{ t: 'Kein freier Platz in der Nähe gefunden', c: '#ffb060' }], 2.5);
   const n = rig.headPos(); freiT = nochmal ? -99 : time; freiP = { x: n.x, z: n.z };
 }
 // Holo-Karte der Ebene: rechter Stick drücken (Browser: K). Zeigt Gelände, Wege, Bauten, dich, Mitspieler und goldene Punkte für ungeöffnete Truhen
 const holoMap = makeHoloMap(lightKits); scene.add(holoMap.group); let holoFor = null, holoVorn = false;
 function toggleMap() {
   if (holoMap.open) { holoMap.hide(); sfx('draw'); return; }
+  if (G.state === 'hub' && !menu.open && !settings.open && fadeDir <= 0) { burg.karte(); return; }   // im Schloss: Pergament mit beiden Stockwerken
   if (G.state !== 'play' || !G.layout || menu.open || settings.open) return;
   if (holoFor !== G.layout) { holoMap.forget(); holoFor = G.layout; }
   const d = camera.getWorldDirection(V()); d.y = 0; d.normalize();
@@ -521,7 +523,7 @@ const warmer = new Warmer(renderer, scene, camera); let loadTok = 0;
 const fremdeFx = (id) => { const s = new Set(); for (const l of LEVELS) if (l.id !== id) for (const f of LEVEL_MODS[l.id].fx || []) s.add(f); for (const f of LEVEL_MODS[id]?.fx || []) s.delete(f); return s; };
 function setWorld(name) {
   const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name); leftHeld = false; herzblatt.zu?.();
-  hub.group.visible = name === 'hub';
+  if (G.worldName === 'hub' && name !== 'hub') burg.verlassen(); hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
   if (name === 'hub') { dropWorlds(); loadTok++; }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
@@ -536,7 +538,7 @@ function applyEquip() {
   const figur = () => ch ? new Anhaenger(ch, { alt: makeCharm(ch) }) : null;
   rig.setWand(w.model, w.glow, figur, w.kit, ch?.id);
   hub.setWand(w.model, figur, w.glow, w.kit, currentTrail().id, ch?.id);
-  const kleid = currentCostume(G.char.id); hub.setFigure(kleid.file); rig.kleid(kleid.color, kleid.accent);
+  const kleid = currentCostume(G.char.id); rig.kleid(kleid.color, kleid.accent);
   sendLook();
   if (G.state !== 'play' && G.state !== 'end') G.slots = [...startSlots(), null, null];
   listT = 0;
@@ -638,7 +640,7 @@ net.on('connect', (peer, meta) => {
   const belegt = (s) => [...MP.remotes.values()].some(r => r.slot === s); let slot = alt && !belegt(alt.slot) ? alt.slot : 1; while (belegt(slot)) slot++;
   const wieder = cid && MP.known.has(cid); if (cid) MP.known.add(cid);
   MP.remotes.set(peer, { peer, slot, cid, lastRx: performance.now(), id: 'p' + slot, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1, pose: null });
-  net.sendTo(peer, { t: 'welcome', slot, f: window.FASSUNG }); net.sendTo(peer, { t: 'roster', r: MP.roster }); lobbyStatus();
+  net.sendTo(peer, { t: 'welcome', slot, f: window.FASSUNG }); net.sendTo(peer, { t: 'roster', r: MP.roster }); net.sendTo(peer, burg.stand()); lobbyStatus();
   if (G.state !== 'menu') announce([{ t: wieder ? 'Ein Mitspieler ist wieder da' : 'Ein Mitspieler ist beigetreten', c: '#9aff9a' }], 2.5);
 });
 // Sprachchat: der Host verteilt, wer unter welcher Kennung erreichbar ist; danach rufen sich alle gegenseitig an
@@ -663,6 +665,7 @@ net.on('message', (peer, msg) => {
       r.inGame = inGame;
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
+    else if (msg.t === 'hub' && (msg.k === 'ding' || msg.k === 'schach')) { net.broadcast({ t: 'hub', k: msg.k, d: msg.d }, peer); burg.empfange(msg); }
     else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
     else if (msg.t === 'hello' && msg.look) { r.sp = Object.fromEntries(Object.entries(msg.sp || {}).filter(([id]) => Object.hasOwn(SPELLS, id)).map(([id, n]) => [id, Math.max(0, Math.min(UPGRADES[0].max, n | 0))])); MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20), stab: String(msg.look.stab || '').slice(0, 20), anh: String(msg.look.anh || '').slice(0, 20), spur: String(msg.look.spur || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); if (msg.f !== window.FASSUNG && r.f !== msg.f) andereFassung(MP.roster[r.slot].name); r.f = msg.f; }
   } else if (MP.role === 'client') {
@@ -670,6 +673,7 @@ net.on('message', (peer, msg) => {
     if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); if (msg.f !== window.FASSUNG) andereFassung(); }
     else if (msg.t === 'vp' && msg.p && typeof msg.p === 'object') voiceSync(msg.p, me.slot);
     else if (msg.t === 'full') leaveLobby('Die Lobby ist voll (4 Spieler).');
+    else if (msg.t === 'hub') burg.empfange(msg);
     else if (msg.t === 'bye') leaveLobby('Der Host hat die Lobby geschlossen.');
     else if (msg.t === 'roster') MP.roster = msg.r || {};
     else if (msg.t === 'ps' && Array.isArray(msg.pl)) MP.poses = msg.pl;
@@ -773,7 +777,7 @@ function mateMap(a, dt, open, slot, y, yaw, list) {
 const mapSelf = (a, y, yaw) => ({ x: a.x, y, z: a.z, yaw, fx: Math.sin(yaw), fz: Math.cos(yaw) });
 
 function mpUpdate(dt) {
-  updateAvatars(dt); updatePracht(dt);
+  updateAvatars(dt); burg.nach(); updatePracht(dt);
   if (!online()) return;
   MP.sendT -= dt; MP.weltT = (MP.weltT || 0) - dt;
   if (MP.sendT <= 0) {
@@ -806,6 +810,9 @@ function mpUpdate(dt) {
     else if (ph === 0 && G.state !== 'hub') transition(() => enterHub());
   }
 }
+
+// ================================================================ Schloss: Zeiger, Abzug, Karte, Spiegel, geteilte Dinge
+const burg = verbindeSchloss(hub, { layout: hubLayout, G, rig, camera, renderer, scene, sfx, me, MP, net, online, playerName, avatars, stations, startRun: (li, di) => startRun(li, di), applyEquip, announce, transition, erfolge: () => { statsDirty = true; }, myPose: () => myPose(), myLook: () => myLook() });
 
 // ================================================================ Hauptschleife
 const clock = new THREE.Clock();
@@ -854,7 +861,7 @@ function update(dt) {
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);
     else if (!settings.open) {
-      const hit = stations.point(o, d);
+      const hit = burg.zeige(o, d);
       if (hit) { ptrDot.visible = true; ptrDot.position.copy(hit); if (rig.mode === 'vr') { const v = hit.clone().sub(o), len = v.length(); ptrBeam.visible = true; ptrBeam.position.copy(o); ptrBeam.scale.set(1, len, 1); ptrBeam.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize()); } }
     }
     stations.update();
@@ -897,7 +904,7 @@ function update(dt) {
     settings.update(dt);
     if ((G.state !== 'play' && G.state !== 'hub') || settings.mesh.position.distanceTo(rig.headPos()) > 3.2) settings.close();   // weggelaufen oder Ebene vorbei
   }
-  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); G.world.update(dt, time, rig.headPos(), fx);
+  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); burg.vor(); G.world.update(dt, time, rig.headPos(), fx);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   werkTakt(dt, time, rig.headPos()); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
@@ -926,9 +933,9 @@ function enterHub(mode) {
   clearRun(); resetPlayer(); setWorld('hub'); G.state = 'hub'; announcer.mesh.visible = false; annT = 0;
   if (mode === 'vr') rig.setVR(); else if (mode === 'desk') { rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); }
   MP.myRun = null;
-  rig.teleport(hubLayout.start.x + (me.slot ? (me.slot - 1.5) * 1.4 : 0), hubLayout.start.z + (me.slot ? 0.8 : 0), hubLayout.start.yaw, hubLayout);
+  burg.betreten();   // jeder Spieler wacht in seinem eigenen Zimmer auf
   applyEquip(); stations.refresh(); checkAchievements();
-  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Fadenkreuz auf eine Tafel und klicken · F Zauberbuch · Tab Zauberliste · C Dash · Esc Menü';
+  $('menu').hidden = true; $('deskhud').hidden = rig.mode !== 'desk'; $('deskhint').textContent = 'Im Schloss: WASD laufen · Maus umsehen · Klick benutzen · K Schlosskarte · F Zauberbuch · Tab Zauberliste · C Dash · Esc Menü';
 }
 
 // Vom Globus aus: neuer Run auf der gewählten Ebene
@@ -1097,8 +1104,12 @@ $('erase').addEventListener('click', () => {
   $('vrmsg').textContent = ok ? 'VR-Brille erkannt.' : 'Keine VR-Brille erkannt. Öffne die Seite im Browser deiner Meta Quest – oder teste hier mit Maus und Tastatur.';
 })();
 try { await document.fonts?.ready; } catch (e) { /* egal */ }
-applyEquip(); refreshMenu(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
-setLoad('Entzünde die Kerzen …'); await warmer.run({ runes: false, ready: Promise.all([rig.stab?.bereit, rig.charm?.bereit, hub.auslage?.(), ladePrunk(lightKits())]), more: [prunkMuster(), ...(herzblatt.buch ? [herzblatt.buch.root] : [])] });
+applyEquip(); refreshMenu(); leib.lade(); setWorld('hub');   // das Schloss ist der Hintergrund des Hauptmenüs
+setLoad('Entzünde die Kerzen …');
+{ // Alle Räume, die Händler und ein Spiegelbild einmal zeichnen, damit beim Herumlaufen nichts nachgeladen werden muss
+  hub.alles = true; hub.spiegel.ich.setze(myLook()); stations.alleMalen(); const volk = await hub.personen.lade();
+  await hub.spiegel.probe(() => warmer.run({ runes: false, ready: Promise.all([rig.stab?.bereit, rig.charm?.bereit, hub.auslage?.(), ladePrunk(lightKits())]), more: [prunkMuster(), ...(herzblatt.buch ? [herzblatt.buch.root] : [])] }), volk); hub.alles = false;
+}
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 // Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)
 { const waehle = hub.setLevel; let uhr = 0; hub.setLevel = (i) => { waehle.call(hub, i); clearTimeout(uhr); if (LEVELS[i]?.built) uhr = setTimeout(() => vorholen(LEVELS[i].id, lightKits()), 900); }; }
@@ -1106,4 +1117,4 @@ $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'p
 setTimeout(() => loadLevel(1).then(warmRuneFX).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { burg, camera, applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

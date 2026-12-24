@@ -2,11 +2,11 @@
 # und schreibt daraus ein GLB. Aufruf über a1.py … a5.py (siehe dort). BPY=<Ordner mit bpy>, ZIEL=<Ausgabeordner>, BILD=<Kantenlänge>, NUR=<Namen>.
 # Maße in Metern. Blender: z nach oben, die Schauseite eines Bausteins zeigt nach -y (im Spiel +z, also zur Mitte der Arena).
 import sys, os, math, random, time, json
-sys.path.insert(0, os.environ.get('BPY', '/tmp/claude-0/s/960853017375/scratchpad/bl/lib'))
+sys.path.insert(0, os.environ.get('BPY', 'bl/lib'))
 import bpy, bmesh
 from mathutils import Vector as V, Matrix as M, noise, Euler
 pi, tau = math.pi, math.tau
-ZIEL = os.environ.get('ZIEL', '/tmp/claude-0/s/960853017375/scratchpad/bl/aus'); os.makedirs(ZIEL, exist_ok=True)
+ZIEL = os.environ.get('ZIEL', 'bl/aus'); os.makedirs(ZIEL, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene; SC.render.engine = 'CYCLES'; SC.cycles.device = 'CPU'; SC.render.threads_mode = 'FIXED'; SC.render.threads = int(os.environ.get('KERNE', '4'))
 SC.view_settings.view_transform = 'Standard'; SC.cycles.use_denoising = False

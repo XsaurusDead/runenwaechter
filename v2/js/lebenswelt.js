@@ -30,7 +30,7 @@ export async function ladeLebenswelt(ebene, { loadKit, light }) {
   const pfx = PFX[ebene]; if (!pfx) return;
   await Promise.all([kitHD(pfx).geladen && !kitHD(pfx).leben ? zusatzHD(loadKit, `lebenswelt/w${ebene}${light ? '_mobil' : ''}`, pfx).then(() => { kitHD(pfx).leben = true; }).catch(e => console.warn('Lebendige Welten fehlen auf Ebene', ebene, e)) : null, ladeTiere(ebene, light)]);
 }
-// Das Schloss: zehn Möbel (w0.glb, Stoffe des Mondschlosses), Katze und Eule. Aufgestellt werden sie in hub.js
+// Das Schloss: zehn Möbel (w0.glb, Stoffe des Mondschlosses), Katze und Eule. Aufgestellt werden sie in schlossplan.js und schloss.js
 export async function ladeSchlossleben(loadKit, leicht) {
   if (!hat('Sessel')) return; const vor = new Set(Object.keys(lib)), u = 'assets/lebenswelt/w0' + (leicht ? '_mobil' : '');
   await Promise.all([ladeTiere(0, leicht), zusatz(loadKit, u + '.glb').then(() => fernstufen(u + '_fern.bin').catch(() => {})).then(() => rueckseiten(u + '_rueck.bin').catch(() => {})).then(() => { for (const n of Object.keys(lib)) if (n.startsWith('MO_') && !vor.has(n) && lib[n + '_fern']) stufen(lib[n], null, lib[n + '_fern']); }).then(() => feuerFuer('MO', leicht)).catch(e => console.warn('Neue Möbel fürs Schloss fehlen', e))]);
@@ -75,7 +75,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
   const skel = knochenVon(root), feld = t.r || 0; let lag = 0, bild = Math.floor(rnd() * 6), neig = 0, neigZ = 0;
   const ich = { rad: 0, da: false, get x() { return s.x; }, get z() { return s.z; } }; if (!k.haengt && !k.sitzt && feld) { const b = new THREE.Box3().setFromObject(root); ich.rad = Math.min(1.1, (b.max.z - b.min.z) * 0.42); }
   if (!ok(s.x, s.z) && feld) for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, d = 0.4 + rnd() * feld, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (ok(x, z)) { s.x = s.tx = x; s.z = s.tz = z; break; } }
-  const ziel = () => { for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * feld, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (ok(x, z) && ok((x + s.x) / 2, (z + s.z) / 2)) { s.tx = x; s.tz = z; return true; } } return false; };
+  const ziel = () => { if (s.folgt > 0 && s.wem) { const w = Math.atan2(s.x - s.wem.x, s.z - s.wem.z) + (rnd() - 0.5) * 1.6, x = s.wem.x + Math.sin(w) * 0.95, z = s.wem.z + Math.cos(w) * 0.95; if (Math.hypot(x - s.x, z - s.z) > 0.5 && ok(x, z) && ok((x + s.x) / 2, (z + s.z) / 2)) { s.tx = x; s.tz = z; return true; } } for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * feld, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (ok(x, z) && ok((x + s.x) / 2, (z + s.z) / 2)) { s.tx = x; s.tz = z; return true; } } return false; };
   // Was in der Pause geschieht: fressen, sich strecken, wachen … oder einfach schauen
   const pause = () => { const w = rnd(), oft = k.oft ?? 0.3; s.wait = k.rast[0] + rnd() * (k.rast[1] - k.rast[0]);
     if (extra.length && w < oft) { const n = extra[Math.floor(rnd() * extra.length)], d = A[n].getClip().duration, soll = k.lange?.[n]; s.tun = n; s.wait = soll ? soll * (0.7 + rnd() * 0.6) : d * (d < 2.5 ? 2 : 1); } else if (A.Eating && w < oft + (k.frisst || 0) * (1 - oft)) s.tun = 'Eating'; else s.tun = 'Idle'; };
@@ -84,10 +84,12 @@ export function makeTier(t, H, darf, rnd, herde = null) {
   return {
     root, id: t.id, get x() { return s.x; }, get z() { return s.z; }, get rad() { return ich.rad; }, dist: 0, d2: 1e9,
     schreck(x, z) { s.schreck = 2.5 + rnd(); const l = Math.hypot(s.x - x, s.z - z) || 1; s.ux = (s.x - x) / l; s.uz = (s.z - z) / l; if (k.haengt) s.flug = 7; },
+    // Gestreichelt: bleibt stehen, schaut hin, räkelt sich und läuft dem Gast eine Weile nach
+    streichel(wem) { s.tx = s.x; s.tz = s.z; s.schreck = s.rennt = 0; s.wem = wem; s.folgt = 40; s.mag = 3.2; s.tun = A.Strecken && rnd() < 0.55 ? 'Strecken' : A.Putzen && rnd() < 0.5 ? 'Putzen' : 'Idle'; s.wait = s.tun === 'Idle' ? 3 : Math.max(2.5, A[s.tun].getClip().duration); return { x: s.x, y: s.y, z: s.z }; },
     reset() { s.x = s.tx = start.x; s.z = s.tz = start.z; s.wait = 1; s.tun = 'Idle'; s.schreck = s.flug = 0; },
     sichtbar(cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); this.dist = d; return d < k.nah * (LEICHT ? 0.6 : 1) && !hinten(s.x, s.z, 7); },
     update(dt, cam, vis) {
-      const d = this.dist; s.schreck = Math.max(0, s.schreck - dt);
+      const d = this.dist; s.schreck = Math.max(0, s.schreck - dt); if (s.folgt > 0) { s.folgt -= dt; if (s.wait > 1.6 && s.tun === 'Idle' && !(s.mag > 0)) s.wait = 0.8; s.mag = Math.max(0, (s.mag || 0) - dt); }
       if (k.haengt) {   // hängt kopfüber; kommt jemand zu nah, flattert es ein paar Runden und hängt sich wieder hin
         if (d < 2.6 && s.flug <= 0 && A.Fly) s.flug = 5 + rnd() * 4;
         if (s.flug > 0) { s.flug -= dt; s.a += dt * 2.1; const heim = s.flug < 1.2, rr = Math.min(1.5, t.r * 0.45), gx = heim ? t.x : t.x + Math.cos(s.a) * rr, gz = heim ? t.z : t.z + Math.sin(s.a * 1.3) * rr, gy = heim ? t.y : t.y - 0.75 + Math.sin(s.a * 2.7) * 0.2, q = Math.min(1, dt * (heim ? 5 : 3)), ax = s.x, az = s.z, nx = s.x + (gx - s.x) * q, nz = s.z + (gz - s.z) * q; if (ok(nx, nz)) { s.x = nx; s.z = nz; } s.y += (gy - s.y) * q;

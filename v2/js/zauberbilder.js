@@ -184,7 +184,7 @@ export function zauberbilder(group) {
       const idx = {}; sz.teile.forEach((e, i) => { idx[e.n] = i; }); const M = sz.teile.map(() => new THREE.Matrix4()), art = idx.Kopf != null && idx.LidL != null ? bildnis(sz, idx) : idx.Lid != null ? schlaefer(sz, idx) : null;
       L.push({ name, m, U, sz, M, n, art, takt: (nr++ * 7.3) % 40, fern: false, zuletzt: 0, gesehen: 4, stern: idx.Stern0 != null, kasten: new THREE.Box3().setFromObject(m) }); const b = L[L.length - 1]; b.kasten = Float32Array.of(...b.kasten.min.toArray(), ...b.kasten.max.toArray()); m.onBeforeRender = () => { b.gesehen = 4; }; return true;
     },
-    // verdeckt(x, y, z, Kasten): Sichtprüfung des Schlosses (hub.js); sie sagt, ob ein Bild im Nebenraum hinter einer Wand hängt
+    // verdeckt(x, y, z, Kasten): Sichtprüfung des Schlosses; sie sagt, ob ein Bild im Nebenraum hinter einer Wand hängt
     update(dt, t, auge, verdeckt = null) {
       for (let i = 0; i < L.length; i++) { const b = L[i], m = b.m; hilf.copy(auge).applyMatrix4(b.U.uZurueck.value); const weit = hilf.length();
         const fern = weit > ZB.weit + (b.fern ? -0.5 : 0.5); if (fern !== b.fern) { b.fern = fern; const g = m.geometry; fern ? g.setDrawRange(b.sz.nah, Infinity) : g.setDrawRange(0, b.sz.nah); }

@@ -150,16 +150,22 @@ damit der Standardangriff schnell geht. Genaue Formen werden beim Bau gegen die 
 
 ## 6. Hub: das Magierschloss
 
-- **Bibliothek (Zentrum):** runde Halle (23 m Durchmesser) unter einer **Glaskuppel**. Durch das Glas sieht man den
-  Nachthimmel: rund 2300 Sterne, die ruhig und jeder in eigenem Takt funkeln, Milchstraße, Mond und ab und zu eine
-  Sternschnuppe. In der Mitte steht der **Globus**; dort wählt der Host Ebene und Schwierigkeit und startet den Run.
-- **Gemütlich eingerichtet:** Kamin mit Sesseln, Lesetische mit Kerzen, Teppiche, Bilder, Banner, Zimmerpflanzen,
-  schwebende Bücher, Kronleuchter, Bodenmosaik mit Runenkreis. Wegweiser zeigen zu Laden, Zimmer und Empore.
-- **Empore (zweites Stockwerk):** zwei geschwungene Treppen führen auf eine umlaufende Galerie in 4,5 m Höhe. Oben:
-  die **Ruhmeshalle** mit der Trophäenwand, ein Bestiarium, eine Sternwarte und ein Lesebalkon.
-- **Zauberladen** (Ostflügel) mit Händler und **Skin-Laden**; **eigenes Zimmer** (Westflügel) mit Spiegel
-  (Magier und Skin), Stabständer (Stab, Anhänger, Leuchtspur) und Lesepult (Start-Zauber).
-- Im Koop ist das Schloss die Lobby: Alle laufen frei herum (auch auf der Empore), bis der Host am Globus startet.
+Zwei Stockwerke mit vierzehn Räumen rund um eine große Bibliothek. Alles, was sich benutzen lässt, geht mit dem **rechten Abzug** (Browser:
+Klick); in den Ebenen zaubert derselbe Abzug. Ein Druck auf den rechten Stick (Browser: K) öffnet die **Schlosskarte**: beide Stockwerke
+mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum zeigt und abdrückt, den führt ein Irrlicht dorthin.
+
+- **Große Bibliothek (Mitte):** runde Halle, 26 m Durchmesser, Regale auf zwei Etagen, darüber die **Glaskuppel** mit Sternenhimmel. Am
+  **Weltenglobus** wählt man Ebene und Schwierigkeit; im Norden steht das Abenteuertor. Kamin, Lesetische, Rollleitern, fliegende Bücher.
+- **Turm (oben, Süden):** Flur mit vier aneinandergrenzenden **Schlafzimmern**. Jeder Spieler wacht in seinem eigenen auf; das Türschild
+  trägt seinen Namen. Spiegel mit echtem Spiegelbild, daneben die Tafel für Magier und Skin, dazu Bett, Schrank, Tagebuch und Tagestruhe.
+- **Zauberladen** (Mirko): Zauber freischalten, verbessern, Startzauber wählen. **Stabmacherei** (Olwin): Stäbe, Anhänger, Leuchtspuren.
+  **Kostümschneiderei** (Fadelia): Skins kaufen und anlegen, eine Figur führt sie vor. Die Tafeln klappen auf, sobald man die Händler anspricht.
+- **Ruhmeshalle:** je Erfolg eine Trophäe (Schatten, Bronze, Silber, Gold, Kristall), in der Mitte der Ehrenpokal.
+- **Museum der Kreaturen:** fünf Bühnen mit Vorhang, eine je Ebene, mit allen Gegnern und Bossen. Zeigen: Name, Leben, wie oft besiegt; Abzug: vorführen lassen.
+- **Kaminsalon:** Zauberschach gegen die Burg oder einen Mitspieler, Funkenpfeile, Grammophon, Harfe, Tee.
+- **Sternwarte (oben):** Fernrohr mit Himmelswundern zum Finden, Planetenwerk, Eule. **Wintergarten (oben):** Alraunen, Aquarium, Pflanzen gießen.
+- Türen öffnen sich vor jedem Spieler und fallen hinter ihm zu. Katze streicheln, Bilder ansprechen, Bücher fangen, Feuer färben und mehr;
+  was andere im Raum tun, sieht und hört man im Koop mit. Das Schloss ist die Lobby, bis der Host aufbricht.
 
 ## 7. Die Ebenen
 
@@ -1116,12 +1122,23 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 - **Punktlichter:** `threefix.js` ergänzt den Shader um eine Abfrage: Lichter, die aus oder weiter weg als ihre Reichweite sind, werden je
   Bildpunkt übersprungen. Neue Punktlichter brauchen darum eine Reichweite (`distance` > 0).
 
-- **Schloss (`mondschloss.js`, `hub.js`):** Zwei Dinge halten das Schloss auf der Quest im Rahmen. `verdeckt()` lässt Laden und Zimmer weg,
-  solange man sie nicht durch den Türbogen sieht (und umgekehrt); wer etwas Neues in die Flügel stellt, legt es in die Bereiche `s` oder
-  `r`, Bewegtes prüft `zeigen()`. Die Fernstufen (`userData.fern`) zeichnen Zellen ab 6,5 m und ab 11 m mit weniger Dreiecken auf
-  denselben Ecken. Gemessen je Auge (Quest-Fassung, 96° Blickfeld): 81.000 bis 245.000 Dreiecke, quer über die Empore 263.000.
-- **Bewegtes im Schloss:** Das Portal im Süden öffnet sich, wenn jemand davor steht, und leuchtet in der Farbe der gewählten Ebene. Die
-  Rollleitern gleiten ab und zu am Regal entlang, ihre Kollision fährt mit. Der Händler winkt, wenn jemand den Laden betritt.
+### Schloss (`schloss*.js`)
+
+| Datei | Aufgabe |
+|---|---|
+| `schlossplan.js` | Grundriss: Räume, Türen, Möbel, Kollision je Stockwerk, Boden unter den Füßen, Startplätze, Orte der Tafeln |
+| `schloss.js`, `schlossraum.js` | baut Halle und Räume; Licht wird je Ecke eingerechnet (`belichte`), sichtbar ist nur, was man durch offene Türen sieht (`sichtbareRaeume`) |
+| `schlossspiel.js` | verbindet Schloss und Spiel: Zeiger, Abzug, Karte, Mitspieler, geteilte Dinge, Klänge nach Entfernung |
+| `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
+| `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |
+| `schlosstueren.js`, `globus.js`, `schlossschilder.js`, `schlosskarte.js` | Türen, Weltenglobus, Schilder, Pergamentkarte mit Irrlicht |
+| `spiegel.js` | Spiegelbild: zeichnet den Raum und die Figuren gespiegelt hinter die Glasfläche, ohne zweite Kamera |
+| `museum.js`, `trophaeen.js`, `schach.js`, `schachki.js`, `teleskop.js` | Bühnen (laden erst, wenn man davor steht), Trophäen, Schach (Gegner rechnet in einem eigenen Faden), Fernrohr |
+
+- **Raumkoordinaten:** Ursprung in der Mitte der Türwand, x nach rechts beim Eintreten, z negativ in den Raum. `b.P(x, y, z)` gibt den Punkt in der Welt.
+- **Lichter:** immer gleich viele (4 wandernde Punktlichter, der Globus, Mond, Himmel), damit kein Shader neu übersetzt wird. Neue Lampen kommen über `b.lampe()` in das eingerechnete Licht.
+- **Netz:** `{ t: 'hub', k: 'ding' | 'schach', d }`; der Host reicht es weiter. Geteilte Dinge laufen bei allen, die den Raum gerade sehen.
+- **Test:** Jedes Ding muss von einem freien Platz im Raum aus erreichbar sein (`weite`), und die Wege der Karte müssen begehbar bleiben.
 
 ## Technik: High-Poly-Pakete je Ebene (`hd.js`, Ebene 1: `morgenhain.js`)
 
@@ -1296,10 +1313,6 @@ Lavafällen auf. Alles, was `fest(…)` auf den Boden stellt und in `WIRFT` steh
 wandert der Schein mit; fällt sie weg, erlischt er. Danach sucht der Aufbau Strecken, in die über mehr als 3,6 m kein Licht fällt, und stellt dort eine kleine Lichtinsel an den Stoß
 (Grablichter, Rastplatz, Pilzwinkel oder Kristalle; nie zweimal dieselbe hintereinander, nur Kleinteile ohne Kollision). Die losen Tropfsteine der Falle enden über 2 m.
 
-**Einrichtung im Schloss** (`hub.js`, Abschnitt „Einrichtung“): Laden mit Alchemietisch, zwei Auslagetischen am Eingang (`AUSLAGE`), Vorräten hinter der Theke und hängenden Laternen;
-Zimmer mit eigenem Regal, Bank, rundem Teppich und Modell-Luftschiff. Die freistehende Tafel am Globus (`TAFEL`) steht auf einem Holzgestell, ihre Rückseite zeigt eine gezeichnete Sternkarte (`sternenwerk.js`).
-Im Durchgang zum Abenteuertor hängen Wandteppiche und Leuchter; `torStein` leuchtet dort schwach mit, weil die Wände quer zum Hallenlicht stehen.
-
 **Stuben im Offenen Grasland** (`stuben.js` = Daten, `stubenwerk.js` = Zeichnen): Jedes Haus hat andere Bewohner. h1 und h3: Gelehrte, Familie, Handwerk oder Schneiderei (nie zweimal dasselbe);
 h2: Kräuterkunde oder Sternkunde; h4: Hof; h5: Jägerhütte. Die Auswahl hängt am Seed, nutzt aber einen eigenen Zufall: Wege, Gegner und Truhen bleiben gleich.
 Kamin und Rauchfang führen zum Schornstein des Hausmodells. Die Fenster zeigen innen eine gemalte Aussicht passend zur Stimmung, bei Sonne oder Mond liegen Lichtflecken auf den Dielen.
@@ -1369,7 +1382,7 @@ sehen bleiben. In der letzten Sekunde pulsiert sie.
 `lebensplan.js` rechnet nur: Welche Stücke stehen wo (aus der fertigen Karte, mit eigenem Zufall, damit die Karten selbst gleich bleiben). `lebenswelt.js` lädt
 Baukästen und Tiere und bewegt sie. Alles ist Kulisse; der Gastgeber muss nichts davon verschicken, weil alle dieselbe Karte und denselben Plan rechnen.
 
-- Schloss: Standuhr mit Eule, Harfe, Zauberschach, Grammophon, Schaukelstuhl, Aquarium, Alraunen, Blumenampeln, Kater am Kamin. Möbel mit fester Lage stehen in `NEU` (`hub.js`).
+- Schloss: Standuhr mit Eule, Harfe, Zauberschach, Grammophon, Schaukelstuhl, Aquarium, Alraunen, Blumenampeln, Katze und Eule. Wo was steht, sagt `schlossplan.js` (Liste `moebel` je Raum).
 - Grasland: Windmühle, Pilzhaus, Ballon, Obstwiese, Picknick, Bienenkörbe, Kaninchenbau. Frosttal: Iglu-Lager mit Pinguinen, Blockhütte, Schneeburg, Schmucktanne.
 - Mine: sieben Seitengrotten (`L.grotten` in `layout3.js`) mit je einem Schaustück. Wüste: Schiff, Riesenhand, Teeplatz, Töpferei, Kakteen. Höllenschlund: Drachenbrunnen, Drachennest, Basaltinseln in der Lava.
 - Was auf dem Boden steht, gehört in die Liste `WIRFT` der jeweiligen Welt, sonst fehlt der Kontaktschatten und es wirkt aufgesetzt.

@@ -371,9 +371,16 @@ export function baueZelt(art, { group, H = null, r = 90, R = 470 }) {
 
 // ================================================================ Schlossfenster: Nachtlandschaft mit Bergen, See, Dörfern und Mond, unendlich fern (Blickrichtung zählt, darum stimmt sie auch in der Brille)
 export const FENSTERBILDER = ['tal', 'milch', 'mond', 'dunst'];
-export function fensterStoff({ arch = true } = {}) {
-  return new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 }, tal: { value: T.tal }, milch: { value: T.milch }, mond: { value: T.mond }, dunst: { value: T.dunst } }, defines: arch ? { BOGEN: 1 } : {},
-    vertexShader: 'varying vec2 vU; varying vec3 vW; varying float vO; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec3 n = mat3(modelMatrix) * vec3(0.0, 0.0, -1.0); vO = atan(n.z, n.x); gl_Position = projectionMatrix * viewMatrix * w; }',
+// netz: viele Scheiben in einem Netz (Ecken in Weltlage, Normale zeigt in den Raum); alle Fenster einer Wand zeigen dann dieselbe Landschaft. sprossen: gemaltes Fensterkreuz
+export function fensterStoff({ arch = true, netz = false, sprossen = true } = {}) {
+  return new THREE.ShaderMaterial({ fog: false, uniforms: { t: { value: 0 }, tal: { value: T.tal }, milch: { value: T.milch }, mond: { value: T.mond }, dunst: { value: T.dunst } }, defines: { ...(arch ? { BOGEN: 1 } : {}), ...(netz ? { NETZ: 1 } : {}), ...(sprossen ? { SPROSSEN: 1 } : {}) },
+    vertexShader: `varying vec2 vU; varying vec3 vW; varying float vO; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+      #ifdef NETZ
+      vO = floor(atan(-normal.z, -normal.x) / 1.5707963 + 0.5) * 1.5707963;
+      #else
+      vec3 n = mat3(modelMatrix) * vec3(0.0, 0.0, -1.0); vO = atan(n.z, n.x);
+      #endif
+      gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float t; uniform sampler2D tal, milch, mond, dunst; varying vec2 vU; varying vec3 vW; varying float vO; ${HASH}${RUND}
       void main(){ vec2 u = vU;
         #ifdef BOGEN
@@ -397,7 +404,9 @@ export function fensterStoff({ arch = true } = {}) {
         // Scheibe: Eisblumen in den Ecken, warmer Widerschein des Zimmers, Sprossen mit Kante
         vec2 e = abs(u - vec2(0.5, 0.42)) * vec2(2.0, 1.9); float eis = smoothstep(0.92, 1.30, length(e) + texture2D(dunst, u * vec2(1.0, 1.5)).g * 0.42); col = mix(col, vec3(0.62, 0.74, 0.95) * (0.45 + 0.55 * texture2D(dunst, u * vec2(3.1, 4.6)).b), eis * 0.40);
         col += vec3(1.0, 0.58, 0.24) * 0.045 * smoothstep(0.75, 0.0, u.y) * (0.9 + 0.1 * sin(t * 3.1) * sin(t * 1.7));
+        #ifdef SPROSSEN
         vec2 s = abs(fract(u * vec2(3.0, 5.0)) - 0.5), s2 = fract(u * vec2(3.0, 5.0)); float bar = max(smoothstep(0.462, 0.470, s.x), smoothstep(0.468, 0.476, s.y)), li = max(smoothstep(0.030, 0.012, s2.x) * step(s2.x, 0.04), smoothstep(0.026, 0.010, s2.y) * step(s2.y, 0.04)); col = mix(col, mix(vec3(0.085, 0.055, 0.036), vec3(0.24, 0.165, 0.110), li), bar);
+        #endif
         gl_FragColor = vec4(col + (hz(gl_FragCoord.xy) - 0.5) / 170.0, 1.0); }` });
 }
 // Ziehende Wolken für die Weltkugel im Schloss (Kugelbild aus Ballen und Schlieren, von drei Seiten aufgelegt)

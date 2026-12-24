@@ -96,7 +96,8 @@ export const SKIN_STUFE = [null, { name: 'Grundlook', farbe: '#b8c4d4' }, { name
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export const SKINS = SKIN_ROWS.map(([char, name, slot, color, accent]) => ({ id: char + ':' + name, char, name, slot, color, accent, price: SKIN_PRICE[slot], file: `assets/mages/${cap(char)}/${cap(char)}_${name}.glb`, prunk: PRUNK[`${cap(char)}_${name}`] ? `${cap(char)}_${name}` : null, titel: PRUNK[`${cap(char)}_${name}`]?.titel || name, text: PRUNK[`${cap(char)}_${name}`]?.text || '' }));
 
-const I = (id, name, need, x = {}) => ({ id, name, need, ...x });
+// preis: wer den Erfolg nicht abwarten will, kauft das Stück bei Olwin mit Münzen
+const I = (id, name, need, x = {}) => ({ id, name, need, preis: 0, ...x });
 export const WANDS = [
   I('lehrling', 'Lehrlingsstab', null, { model: 'Stab_Lehrling', glow: 0xb48cff }),
   I('wurzelholz', 'Wurzelholz', ['bosstoeter', 1], { model: 'Stab_Wurzelholz', glow: 0x6aff9a }),
@@ -146,6 +147,8 @@ export const TRAILS = [
   I('silber', 'Silberspur', ['makellos', 1], { color: 0xdde4f0, size: 0.026 }),
   I('rune', 'Runenspur', ['makellos', 2], { color: 0xc8a0ff, size: 0.04, spark: 0xb48cff }),
 ];
+// Preise beim Stabmacher: je höher die Erfolgsstufe, desto teurer
+for (const [liste, p] of [[WANDS, [600, 1000, 1600, 2400, 2400]], [CHARMS, [150, 250, 400, 600, 800]], [TRAILS, [300, 550, 850, 1200, 1200]]]) for (const x of liste) if (x.need) x.preis = p[x.need[1] - 1];
 // Wer welchen Magier freischaltet
 export const CHAR_NEED = { tiko: ['wiese', 2], brann: ['grube', 1], corvin: ['grube', 2], naia: ['schatzsucher', 1], orin: ['hoelle', 1], vesper: ['hoelle', 2] };
 
@@ -182,6 +185,15 @@ export const ACHIEVEMENTS = [
   A('zeichner', 'Zeichenkünstler', 'Zauber gewirkt', 'casts', [500, 5000, 25000]),
   A('makellos', 'Makellose Rune', 'Sehr sauber gezeichnete Zauber', 'clean', [50, 500]),
   A('kartograf', 'Kartograf', 'Alle Sackgassen der Mine erkundet', 'kartograf', [1]),
+  // Im Schloss
+  A('katze', 'Katzenfreund', 'Die Schlosskatze gestreichelt', 'katze', [1, 15, 60]),
+  A('schachmeister', 'Zauberschach', 'Partien gegen den Schachgeist gewonnen', 'schach', [1, 5, 20]),
+  A('sterngucker', 'Sterngucker', 'Himmelswunder im Teleskop entdeckt', 'sterne', [3, 7, 12]),
+  A('funkenwerfer', 'Funkenwerfer', 'Punkte mit fünf Funkenpfeilen', 'wurfBest', [60, 110, 170]),
+  A('leseratte', 'Leseratte', 'Verschiedene Bücher der Bibliothek gelesen', 'gelesen', [3, 7, 12]),
+  A('buchfaenger', 'Bücherfänger', 'Fliegende Bücher gefangen', 'buchfang', [3, 20, 60]),
+  A('gaertner', 'Grüner Daumen', 'Pflanzen im Wintergarten gegossen', 'gegossen', [5, 30]),
+  A('forscher', 'Kreaturenforscher', 'Verschiedene Kreaturen besiegt (siehe Museum)', 'studien', [5, 15, 30]),
 ];
 const ACH = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));
 
@@ -209,7 +221,8 @@ let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.
 // Beschädigte oder fremde Angaben (abgebrochenes Speichern, umbenannter Zauber) auf gültige Werte bringen, damit kein Spielstand das Spiel blockiert
 const istObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), ganz = (v, von, bis, sonst) => Number.isInteger(v) && v >= von && v <= bis ? v : sonst;
 function saubern(p) {
-  for (const k of ['costume', 'skins', 'shop', 'up', 'stats', 'ach', 'best']) if (!istObj(p[k])) p[k] = {};
+  for (const k of ['costume', 'skins', 'shop', 'up', 'stats', 'ach', 'best', 'gear']) if (!istObj(p[k])) p[k] = {};
+  p.sterne = Array.isArray(p.sterne) ? [...new Set(p.sterne.filter(x => typeof x === 'string'))].slice(0, 40) : [];
   for (const id of Object.keys(p.shop)) if (!Object.hasOwn(SPELLS, id) || SPELLS[id].base) delete p.shop[id]; else p.shop[id] = 1;
   for (const [id, u] of Object.entries(p.up)) { const v = UPGRADES.map((g, i) => Math.min(g.max, ganz(u?.[i], 0, 99, 0))); if (p.shop[id] && v.some(n => n)) p.up[id] = v; else delete p.up[id]; }
   if (!(p.erstattet > 0)) delete p.erstattet;
@@ -288,6 +301,8 @@ export function setPlayerName(v) { write('runenwaechter2.name', String(v || '').
 
 export const stat = (k) => profile.stats[k] || 0;
 export const addStat = (k, n = 1) => { profile.stats[k] = (profile.stats[k] || 0) + n; };
+// Besiegte Kreatur für das Museum merken; zählt nebenbei, wie viele verschiedene es sind
+export const merkeSieg = (k) => { if (typeof k !== 'string' || !/^[\w-]{1,40}$/.test(k)) return; addStat('tot_' + k); if (profile.stats['tot_' + k] === 1) profile.stats.studien = Object.keys(profile.stats).filter(x => x.startsWith('tot_')).length; };
 export const maxStat = (k, v) => { if (v > (profile.stats[k] || 0)) profile.stats[k] = v; };
 
 export function tierOf(a) { const v = stat(a.stat); let t = 0; while (t < a.tiers.length && v >= a.tiers[t]) t++; return t; }
@@ -338,9 +353,12 @@ export const costumesFor = (charId) => SKINS.filter(k => k.char === charId);
 export const skinOwned = (k) => k.slot === 1 || !!profile.skins[k.id];
 export function currentCostume(charId = profile.char) { const list = costumesFor(charId); const k = list.find(x => x.name === profile.costume[charId]); return k && skinOwned(k) ? k : list[0]; }
 export function buySkin(k) { if (skinOwned(k) || profile.coins < k.price) return false; profile.coins -= k.price; profile.skins[k.id] = 1; profile.stats.skinsOwned = Object.keys(profile.skins).length; saveProfile(); return true; }
-export const currentWand = () => { const w = WANDS.find(x => x.id === profile.wand); return w && hasTier(w.need) ? w : WANDS[0]; };
-export const currentCharm = () => { const c = CHARMS.find(x => x.id === profile.charm); return c && hasTier(c.need) ? c : null; };
-export const currentTrail = () => { const t = TRAILS.find(x => x.id === profile.trail); return t && hasTier(t.need) ? t : TRAILS[0]; };
+// Stäbe, Anhänger und Leuchtspuren: durch Erfolge frei oder bei Olwin gekauft (art: 's', 'a' oder 't')
+export const gearOwned = (art, x) => !x.need || hasTier(x.need) || !!profile.gear[art + ':' + x.id];
+export function buyGear(art, x) { if (gearOwned(art, x) || !x.preis || profile.coins < x.preis) return false; profile.coins -= x.preis; profile.gear[art + ':' + x.id] = 1; saveProfile(); return true; }
+export const currentWand = () => { const w = WANDS.find(x => x.id === profile.wand); return w && gearOwned('s', w) ? w : WANDS[0]; };
+export const currentCharm = () => { const c = CHARMS.find(x => x.id === profile.charm); return c && gearOwned('a', c) ? c : null; };
+export const currentTrail = () => { const t = TRAILS.find(x => x.id === profile.trail); return t && gearOwned('t', t) ? t : TRAILS[0]; };
 
 // ---- Abschluss einer Ebene: Statistik fortschreiben. r = { level, diff, time, win, coins, noDamage, potions, onlyBase, hpFrac, epicSlots, players, fogBoss }
 export function recordRun(r) {

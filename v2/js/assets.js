@@ -29,7 +29,7 @@ export function toLambert(m, geo) {
   if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = m.normalScale.clone().multiplyScalar(0.9);   // Vorzeichen des Laders behalten (glTF: Grün zeigt im Bild nach oben), sonst liegt das Relief kopfüber im Licht
     m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
   if (m.flatShading || (geo && !geo.attributes.normal)) p.flatShading = true;
-  if (m.emissiveMap && /^AR\d/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js)
+  if (m.emissiveMap && /^(AR\d|SM$|SB$)/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js)
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }
   if (m.map && (m.transparent || m.alphaTest > 0 || ALPHA.test(m.name))) { out.alphaTest = 0.45; out.side = THREE.DoubleSide; }
@@ -121,7 +121,7 @@ export async function loadKit(url) {
   gltf.scene.updateMatrixWorld(true);
   for (const top of gltf.scene.children) {
     const parts = [], luecken = [];   // luecken: Nummern weggelassener Teile, damit die Fernstufen weiter zum richtigen Teil finden
-    const inv = new THREE.Matrix4().copy(top.matrixWorld).invert();
+    const inv = new THREE.Matrix4().copy(top.matrixWorld).invert(); let stamm = top; while (stamm.children.length === 1 && !stamm.children[0].isMesh && stamm.children[0].children.length) stamm = stamm.children[0];   // manche Bausteine stecken in einer zweiten Hülle
     // Bewegte Teile (Raureif, Sonnengrab): Knoten mit extras.bewegung; ihr Umriss gilt für alle Netze darunter
     const movers = new Map(), moverOf = (o) => { for (let q = o; q && q !== top; q = q.parent) if (q.userData?.bewegung) return q; return null; };
     top.traverse(o => { if (!o.isMesh) return; const mv = moverOf(o); if (!mv) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); g.computeBoundingBox(); const b = movers.get(mv) || new THREE.Box3(); b.union(g.boundingBox); movers.set(mv, b); g.dispose(); });
@@ -130,7 +130,7 @@ export async function loadKit(url) {
       const geo = o.geometry.clone();
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true; dreiFarben(geo);
       const still = toLambert(o.material, geo), mv = moverOf(o);
-      let ast = o; while (ast !== top && ast.parent !== top) ast = ast.parent;   // Name des Zweigs unter dem Baustein (Türflügel, Räder, …)
+      let ast = o; while (ast !== stamm && ast !== top && ast.parent !== stamm) ast = ast.parent;   // Name des Zweigs unter dem Baustein (Türflügel, Räder, …)
       if (mv && (mv.userData.bewegung === 'dampf' && KUGELDAMPF.test(top.name) || mv.name === 'DG_Sandfall_Teil10')) { luecken.push(parts.length + luecken.length); return; }
       if (mv) { const info = moveInfo(mv.name, mv.userData.bewegung, mv.userData.drehpunkt, movers.get(mv), mv.userData.mov); moveGeo(geo, info); parts.push({ geo, mat: moveMaterial(still), still, mov: info, node: mv.name }); }
       else parts.push({ geo, mat: still, ast: ast.name });
@@ -490,7 +490,7 @@ export class StaticBatch {
   }
   // stufen: [Netz ab der ersten, Netz ab der zweiten Grenze] mit demselben Stoff (null = dort nichts): eigene Fernfassungen eines Bausteins, je Zelle umgeschaltet
   addGeo(geo, mat, matrix, chunk = '', stufen = null) {
-    const roh = geo; [geo, mat] = schlicht(geo, mat); const fern = geo === roh ? geo.userData.fern : null;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
+    const roh = geo; if (!this.opts.roh) [geo, mat] = schlicht(geo, mat); const fern = geo === roh ? geo.userData.fern : null;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
     const frei = this.opts.frei?.test(chunk), g = this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}`; }
     const key = (frei ? chunk : '') + '|' + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });

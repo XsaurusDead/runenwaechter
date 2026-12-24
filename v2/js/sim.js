@@ -179,7 +179,7 @@ export class Sim {
     const el = o.el || '', von = by && !o.still ? this.io.players().find(p => p.id === by)?.head : null, w = von ? { w: r2(Math.atan2(e.x - von.x, e.z - von.z)), k: r2(Math.min(1.4, 0.55 + (o.wucht || 0) / e.maxHp)) } : {};   // Stoßrichtung und Wucht für die Sterbebewegung (view.js); Brand und Gift stoßen nicht
     if (e.def.ai !== 'critter') {
       this.kills++; this.io.emit({ t: 'kill', id: e.id, by, el, ...w });
-      if (by) { const pl = this.io.players().find(p => p.id === by); this.io.sendTo(by, { t: 'kh', el, boss: !!e.def.boss, cid: o.cid || '', far: !!pl && Math.hypot(pl.head.x - e.x, pl.head.z - e.z) > 30 }); }
+      if (by) { const pl = this.io.players().find(p => p.id === by); this.io.sendTo(by, { t: 'kh', el, k: e.key, boss: !!e.def.boss, cid: o.cid || '', far: !!pl && Math.hypot(pl.head.x - e.x, pl.head.z - e.z) > 30 }); }
     } else this.io.emit({ t: 'kill', id: e.id, ...w });
     const y = e.y + e.def.hc;
     // Seelenernte: Mana für den Kill, legendär zusätzlich eine Heilseele

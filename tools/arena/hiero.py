@@ -1,5 +1,5 @@
 # Hieroglyphen, Friese und Wandmalereien für die Arena der Ebene 4 (gezeichnet mit zeichen.Blatt bzw. direkt in Farbe)
-import math, random, numpy as np
+import math, os, random, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import zeichen as Z
 pi, tau = math.pi, math.tau
@@ -88,5 +88,5 @@ def kehlband(b=1536, h=256):   # Hohlkehle: stehende Palmblätter
     return c.feld(0.2, 7)
 def fluegelbild(b=1536, h=320): c = Bunt(b, h, '#c99c5c'); fluegelsonne(c, b / 2, h * 0.52, b * 0.50, h * 0.86); return c.feld(0.12, 9)
 if __name__ == '__main__':
-    A = '/tmp/claude-0/s/960853017375/scratchpad/bl/'; sp = lambda n, f: Image.fromarray((np.clip(f, 0, 1) * 255).astype(np.uint8)).save(A + n)
+    A = os.environ.get('ZIEL', 'bl') + '/'; sp = lambda n, f: Image.fromarray((np.clip(f, 0, 1) * 255).astype(np.uint8)).save(A + n)
     sp('h_proz.png', prozession()); sp('h_sockel.png', sockelband()); sp('h_kehl.png', kehlband()); sp('h_flug.png', fluegelbild()); q = Z.Blatt(1400, 200); [glyphe(q, i, (i + 0.5) / 14, 0.5, 0.030) for i in range(14)]; sp('h_zeichen.png', q.feld(0.6))

@@ -1,6 +1,6 @@
 // Mondschloss: hochaufgelöste Einrichtung für das Magierschloss (Kits mondschloss.glb und mondschloss_mobil.glb).
 // Jeder Baustein heißt wie der bisherige, nur mit MO_ davor, und hat denselben Ursprung, dieselbe Größe und Blickrichtung.
-// Fehlt das Kit, bleibt alles beim Alten: hub.js fragt überall mit hat(name) nach und baut sonst wie bisher.
+// Fehlt ein Baustein, lässt schloss.js ihn weg und meldet es in der Konsole.
 import * as THREE from 'three';
 import { feuerFuer } from './feuer.js';
 import { rueckseiten } from './rueckseiten.js';

@@ -3,7 +3,7 @@
 // Aufbau: Länge des Kopfs (u32), Kopf {name: [erste Ecke, Ecken, erster Index, Indizes, Maß, 0]}, Lagen i16×4, Normalen i8×4, Farben u8×4, Dreiecke u16
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { lies, netzteil, S } from '../assets/glb_lesen.mjs';
 const OHNE = /Kuppel|Krone|Rippe|Kette|Korb|Girlande/;   // hängt über der Arena und nähme auf der Karte nur die Sicht
-const N = process.argv[2], ZIEL = process.env.ZIEL || '/tmp/claude-0/s/960853017375/scratchpad/bl/aus', O = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../v2/assets/arena'), K = 1024;
+const N = process.argv[2], ZIEL = process.env.ZIEL || 'bl/aus', O = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../v2/assets/arena'), K = 1024;
 const bild = (art) => execFileSync('python3', ['-c', `import sys; from PIL import Image; Image.MAX_IMAGE_PIXELS = None; sys.stdout.buffer.write(Image.open(sys.argv[1]).convert('RGB').resize((${K}, ${K}), Image.BOX).tobytes())`, `${ZIEL}/AR${N}_${art}.png`], { maxBuffer: 1 << 26 });
 const MASSE = { 1: [4.7, 18.7, 12], 2: [6.0, 22.6, 12], 3: [5.6, 19.5, 16], 5: [6.5, 30.3, 16] }, KRONEN = JSON.parse(fs.readFileSync(path.join(O, '../../js/arenaplan.js'), 'utf8').match(/KRONEN = (\[\[.*?\]\]);/)[1]);
 const roh = (datei) => execFileSync('python3', ['-c', `import sys; from PIL import Image; sys.stdout.buffer.write(Image.open(sys.argv[1]).convert('RGB').resize((${K}, ${K}), Image.BOX).tobytes())`, datei], { maxBuffer: 1 << 26 }), BF = roh(`${O}/boden${N}_farbe.webp`), BG = roh(`${O}/boden${N}_glut.webp`);
