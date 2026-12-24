@@ -862,7 +862,7 @@ export function buildWorld3(L, scene, Q = 1) {
       wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
       halle?.update(dt, t, camPos);
-      { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; }
+      { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; fog.near = VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.42 : 0.7) - VC.near) * w; }
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
