@@ -510,6 +510,12 @@ Runde Formen, Gesichter, Bemalung und Ornamente der Bausteine aller fünf Ebenen
 - 43 Bausteine der Ebene 4 haben in `duenenglanz_mobil` und `duenenglanz_mobil_plus` eine feinere nahe Fassung. Ab der ersten Fernstufe zeichnen sie ungefähr so viele Dreiecke wie vorher (`einzelstufen.mjs`), die `…_fern`-Fassungen sind unverändert. Der Grundriss liegt jetzt näher am PC-Modell, die Hindernisse in `umriss.js` gelten weiter.
 - `DG_Uferstein1` bis `3` haben im Quest-Kit eine mittlere Fassung (`…_mittel`). Ufersteine und Schilf liegen in Zellen von 8 m statt alle in einer, sonst wird das ganze Ufer fein gezeichnet, sobald man an einer Stelle davorsteht (`steht` in `world4.js`).
 
+## Frosttal auf der Quest (Paket 31, vom Projektinhaber bereitgestellt)
+
+- 23 Bausteine der Ebene 2 haben in `reifkrone_mobil` und `reifkrone_mobil_plus` eine feinere nahe Fassung. 17 davon sind schonend verkleinerte PC-Modelle (`kit_schonend.mjs` aus `reifkrone_plus.glb` oder `reifkrone.glb`), sechs kommen aus dem Baukasten. Die `…_fern`-Fassungen sind unverändert.
+- `RK_Eisklippe` hat dadurch auf der Quest denselben Grundriss wie am PC: Eine eigene PC-Form in `umriss.js` braucht sie nicht mehr.
+- `RK_Tunnel` (Eishöhle) ist in `reifkrone` und `reifkrone_mobil` neu: Die Eisblöcke haben gefaste, helle Kanten. Beide Fassungen stammen aus demselben Netz.
+
 ## Kampfarenen (`v2/assets/arena/`)
 
 Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen).
