@@ -2,6 +2,8 @@
 // Bausteine FS_<Name>, Quelle tools/schlossfund/). ladeFund() läuft nach dem Zusatzkit assets/lebenswelt/w0: dort heißen die Objekte MO_<Name>. Ihre festen und
 // bewegten Teile werden durch die neuen ersetzt, die Luftblasen im Aquarium bleiben. Aufstellung (schlossplan.js), Kollision, Lichter und Anfassen (schlossdinge.js)
 // gelten weiter. Fehlt das Kit, bleibt alles beim Alten.
+// Dazu die Zimmerpflanzen (assets/schloss/zp.glb und zp_mobil.glb, Bausteine ZP_<Name>, Quelle tools/schlossfund/zimmer.py): Rosenbäumchen, Leuchtfarn und Monstera
+// für MO_Pflanze_8, _6 und _7, gleich hoch und mit gleich großem Topf wie die alten.
 import { lib } from './assets.js';
 import { fernstufen } from './mondschloss.js';
 import { ersetze, starr } from './wiesenwerk.js';
@@ -32,12 +34,29 @@ const BAU = {
   Blumenampel: { bleibt: NICHTS, teile: [['Blumenampel', 0, 0, 0, 0, 1, starr(0, [0.92848, 0, 0.37139], 0.04363, 0.16667)], ['Ampelgruen', 0, 0, 0, 0, 1, starr(0, [0.92848, 0, 0.37139], 0.04363, 0.16667)], ['Irrlicht', 0.06, -0.38, 0, 0, 1, starr(T * 3 / 12, [0.19612, 0.98058, 0], 0, 0, 0.04, 0.33333), [0, -0.38, 0]],
     ...RANKEN.map(([n, s], i) => { const w = i * T / 7; return [`Ampelranke_${n}`, 0.150 * Math.cos(w), -0.598, 0.150 * Math.sin(w), -w, s, starr(0, [Math.sin(w), 0, -Math.cos(w)], 0.075, i % 2 ? 0.25 : 0.16667, 0, 0, i * 0.17 % 1)]; })] },
 };
-let NEU = false;
-export async function ladeFund(loadKit, leicht) {
-  if (NEU || !lib.MO_Harfe) return; const u = 'assets/schloss/fs' + (leicht ? '_mobil' : '');
-  try { await loadKit(u + '.glb'); } catch (e) { console.warn('Bausatz fehlt, die alten Fundstücke bleiben:', e.message); return; }
-  NEU = true; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', e));
-  const M = new Set(); for (const n in lib) if (n.startsWith('FS_')) for (const p of lib[n].parts) M.add(p.mat);
-  for (const m of M) { if (m.emissiveMap) { m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 1; } else m.emissive.set(0); if (m.normalMap) m.normalScale.set(1.6, 1.6 * Math.sign(m.normalScale.y || 1)); }
-  ersetze(BAU, 'MO', 'FS', (m) => m);
+// Zweige, Wedel und Blätter nicken um ihren Ansatz; w = Richtung, in die sie zeigen
+const nickt = (w, osc, hz, takt) => starr(0, [Math.sin(w), 0, Math.cos(w)], osc, hz, 0, 0, takt % 1), GOLD = 2.39996;
+const KRONEN = [[0, 1.15, 0, 'gross', 0.3], [0.115, 1.00, 0.045, 'klein', 1.0], [-0.115, 0.90, 0.055, 'klein', 2.6], [0.015, 1.045, -0.110, 'klein', 4.1], [0.03, 1.09, 0.105, 'klein', 5.2]];
+const PFLANZEN = {
+  Pflanze_8: { bleibt: NICHTS, teile: [['Rosenbaum'], ...KRONEN.map(([x, y, z, g, w], i) => [`Krone_${g}`, x, y, z, w, 1, nickt(w, 0.030, i % 2 ? 0.25 : 0.16667, i * 0.21), [x, y - 0.03, z]])] },
+  Pflanze_6: { bleibt: NICHTS, teile: [['Farntopf'], ...Array.from({ length: 14 }, (_, i) => [`Wedel_${i % 5 < 3 ? 1 : 2}`, 0, 0.30, 0, i * GOLD, 1 - 0.012 * i, nickt(i * GOLD, 0.045, [0.16667, 0.25, 0.33333][i % 3], i * 0.37)]),
+    ...Array.from({ length: 6 }, (_, i) => { const w = T * i / 6 + 0.3; return ['Leuchtbluete', 0, 0.31, 0, w, [1, 0.88, 1.10][i % 3], nickt(w, 0.055, i % 2 ? 0.25 : 0.33333, i * 0.17)]; })] },
+  Pflanze_7: { bleibt: NICHTS, teile: [['Monstertopf'], ...[1, 0.92, 1.06, 0.96, 0.88, 1, 1, 0.94, 1.04, 0.9].map((s, i) => [`Blatt_${i < 6 ? 1 : 2}`, 0, 0.30, 0, i * GOLD, s, nickt(i * GOLD, 0.035, i % 2 ? 0.25 : 0.16667, i * 0.29)])] },
+};
+async function ladePflanzen(loadKit, leicht) {
+  const u = 'assets/schloss/zp' + (leicht ? '_mobil' : ''); try { await loadKit(u + '.glb'); } catch (e) { console.warn('Bausatz fehlt, die alten Zimmerpflanzen bleiben:', e.message); return; }
+  await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', e)); leuchten('ZP_', 1.2); ersetze(PFLANZEN, 'MO', 'ZP', (m) => m);
+}
+function leuchten(vorsatz, relief) {
+  const M = new Set(); for (const n in lib) if (n.startsWith(vorsatz)) for (const p of lib[n].parts) M.add(p.mat);
+  for (const m of M) { if (m.emissiveMap) { m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 1; } else m.emissive.set(0); if (m.normalMap) m.normalScale.set(relief, relief * Math.sign(m.normalScale.y || 1)); }
+}
+let NEU = false, GRUEN = false;
+export async function ladeFund(loadKit, leicht) {   // beide Bausätze zugleich, das spart beim Betreten des Schlosses eine Wartezeit
+  const L = []; if (!GRUEN && lib.MO_Pflanze_8) { GRUEN = true; L.push(ladePflanzen(loadKit, leicht)); } if (!NEU && lib.MO_Harfe) { NEU = true; L.push(ladeStuecke(loadKit, leicht)); } await Promise.all(L);
+}
+async function ladeStuecke(loadKit, leicht) {
+  const u = 'assets/schloss/fs' + (leicht ? '_mobil' : '');
+  try { await loadKit(u + '.glb'); } catch (e) { NEU = false; console.warn('Bausatz fehlt, die alten Fundstücke bleiben:', e.message); return; }
+  await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', e)); leuchten('FS_', 1.6); ersetze(BAU, 'MO', 'FS', (m) => m);
 }

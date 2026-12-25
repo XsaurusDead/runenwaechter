@@ -228,7 +228,8 @@ Eigene Modelle für das Magierschloss, mit Blender-Skripten in `tools/schloss/` 
 Fernstufen (`_fern.bin`; auch die Türflügel nutzen sie, siehe `mitStufen` in `schlosstueren.js`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen.
 
 `assets/schloss/fs*.glb` (Bausteine `FS_…`, `tools/schlossfund/`, `v2/js/schlossfund.js`): acht bewegte Fundstücke des Schlosses (Harfe, Standuhr, Grammophon, Teeservice, Aquarium, Alraunen, Schaukelstuhl, Blumenampel),
-eigene Modelle, vom Projektinhaber bereitgestellt. Sie treten an die Stelle der gleichnamigen `MO_…` aus `assets/lebenswelt/w0`; fehlt der Bausatz, bleiben die alten stehen.
+eigene Modelle, vom Projektinhaber bereitgestellt. Sie treten an die Stelle der gleichnamigen `MO_…` aus `assets/lebenswelt/w0`; fehlt der Bausatz, bleiben die alten stehen. Dazu `zp*.glb` (Bausteine `ZP_…`,
+`zimmer.py`, ebenfalls vom Projektinhaber bereitgestellt): Rosenbäumchen, Leuchtfarn und Monstera für `MO_Pflanze_8`, `_6` und `_7`.
 
 Feine Formen (gedrechselte Profile, geheftete Polster, Stoff mit Falten, Flechtwerk, Nieten) stehen in `fein.py`. Dieselben Baupläne ergeben zwei Netze: ohne Angabe die Fassung für
 den PC, mit `MOBIL=1` die für die Brille (weniger Ecken, eigene Bildlage und eigene Bilder, eigene Fernliste `<kit>_mobil_fern.bin`). `packe.sh` nimmt beide Ordner entgegen (`ZIEL`, `ZIEL_MOBIL`).
