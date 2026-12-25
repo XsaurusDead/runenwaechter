@@ -23,6 +23,7 @@ import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, fels
 import { dampfstrahl, bruchwolke } from './erzkampf.js';
 import { instantiate } from './assets.js';
 import { portalauftritt } from './tore.js';
+import { steinschlag, tropfsteine } from './fallen.js';
 import { RFT } from './rfmove.js';
 import { Spuren } from './spuren.js';
 import { baueArena, arenaDa, arenaStoffe } from './arenen.js';
@@ -782,9 +783,9 @@ export function buildWorld3(L, scene, Q = 1) {
   let now = 0;
   const vol = (x, z, reach = 26) => Math.max(0, 1 - Math.hypot(cam.x - x, cam.z - z) / reach);
   // Steinschlag (Wächter und Druckplatten): Brocken fallen von der Firste
-  const rocks = [];
   const rockGeo = lib.Fels_2?.parts[0].geo, rockMat = lib.Fels_2?.hd === 'EH' ? lib.Fels_2.parts[0].mat : S.rockDyn;
-  function rockfall(x, z, delay) { if (!rockGeo) return; const m = new THREE.Mesh(rockGeo, rockMat); const y0 = Math.min(8, L.ceilAt(x, z) - 0.6); m.position.set(x, y0, z); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.scale.setScalar(0.8 + Math.random() * 0.5); m.visible = false; group.add(m); rocks.push({ m, t: 0, delay, y0 }); }
+  const schlag = rockGeo ? steinschlag(group, { geo: rockGeo, mat: rockMat, boden: (x, z) => L.groundAt(x, z), decke: (x, z) => Math.min(8, L.ceilAt(x, z) - 0.6), leicht: EH.leicht, klang: (x, z) => mineSfx('krach', vol(x, z, 26) * 0.7) }) : null;   // Brocken zerspringen am Boden (fallen.js)
+  const rockfall = (x, z, delay) => schlag?.los(x, z, delay);
   // Druckplatten: glimmende Rune über der Platte, nach dem Auslösen bleibt Schutt liegen
   const plateFx = new Map();
   L.plates.forEach((q, i) => {
@@ -837,7 +838,7 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   function reset() {
     resetDrops();
-    portalOpen = portalTarget = 0; portal.zu(); for (const q of spaene) q.m.visible = false; for (const q of rocks) group.remove(q.m); rocks.length = 0;
+    portalOpen = portalTarget = 0; portal.zu(); for (const q of spaene) q.m.visible = false; schlag?.zu();
     L.resetHazards();
     for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
     for (const f of plateFx.values()) { f.st = 0; f.rune.visible = true; f.rune.scale.setScalar(1); f.rubble.visible = false; }
@@ -864,8 +865,9 @@ export function buildWorld3(L, scene, Q = 1) {
   const drops = (L.drops || []).map((d) => { const m = hatEH('Tropfsteinfalle') ? instantiate('EH_Tropfsteinfalle') : new THREE.Mesh(dropGeo, S.rockDyn); m.scale.set(d.s, Math.min(d.s, (d.y - 2.0) / 1.7), d.s); m.position.set(d.x, d.y, d.z); group.add(m);   // breit und gedrungen: die Spitze lauert über den Köpfen, nicht mitten im Gang
     const crack = new THREE.Mesh(rissGeo, new THREE.MeshBasicMaterial({ color: 0x120d0a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); crack.position.set(d.x, d.y - 0.02, d.z); crack.scale.setScalar(d.s); group.add(crack);
     return { d, m, st: 0, t: 0, v: 0 }; });
-  const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } };
-  const dropObj = (ev) => { const r = drops[ev.i]; if (!r) return; if (ev.st === 1 && r.st === 0) { r.st = 1; r.t = 0; mineSfx('knarren', vol(r.d.x, r.d.z, 18)); } else if (ev.st === 2) { if (r.st < 2) { r.st = 2; r.v = 0; } } };
+  const resetDrops = () => { for (const r of drops) { r.st = 0; r.t = 0; r.v = 0; r.m.position.y = r.d.y; r.m.rotation.set(0, 0, 0); r.m.visible = true; } zapfen?.zu(); };
+  const zapfen = hatEH('Tropfsteinfalle') ? tropfsteine(group, drops.map(r => ({ m: r.m, x: r.d.x, z: r.d.z, y0: r.d.y, s: r.d.s })), { hoehe: (x, z) => L.groundAt(x, z), leicht: EH.leicht, hell: 0.8, klang: (n, d) => mineSfx(n === 'zapfenbruch' ? 'krach' : 'knarren', vol(d.x, d.z, n === 'zapfenbruch' ? 26 : 18)) }) : null;
+  const dropObj = (ev) => { const r = drops[ev.i]; if (!r) return; if (zapfen) { if (ev.st === 1) zapfen.warnen(ev.i); else if (ev.st === 2) zapfen.los(ev.i); return; } if (ev.st === 1 && r.st === 0) { r.st = 1; r.t = 0; mineSfx('knarren', vol(r.d.x, r.d.z, 18)); } else if (ev.st === 2) { if (r.st < 2) { r.st = 2; r.v = 0; } } };
 
   let dustAcc = 0, dripT = 0, mistAcc = 0, falling = false;
   return {
@@ -888,14 +890,14 @@ export function buildWorld3(L, scene, Q = 1) {
       if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && !W && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
       { const nowS = (Date.now() + (L.uhr || 0)) / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * q.amp; p.swing.rotation.z = th;
           if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
-      for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
+      if (zapfen) zapfen.update(dt, t, camPos, fx); else for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
         else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.m.scale.y <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
       if (W) { W.lichter([myLamp, cartLight]); W.update(dt, t, camPos); } nimmLuft(null); if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
       if (shaftMat) { shaftMat.uniforms.t.value = t; if (fx) for (const s of shaftDust) if (Math.hypot(s.x - camPos.x, s.z - camPos.z) < 16 && Math.random() < dt * 6) fx.emit(tmp.set(s.x + (Math.random() - 0.5) * s.r * 1.6, 0.3 + Math.random() * (s.y - 0.6), s.z + (Math.random() - 0.5) * s.r * 1.6), 1, 0xfff0c8, { speed: 0.04, life: 3.2, gravity: 0.03, drag: 0.6 }); }
       if (L.variant === 'zerfall' && fx && !W && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
       glows.material.size = VC.glow + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
       portal.update(dt, t, fx); portalOpen = portal.offen; portalLight.intensity = 2 + portalOpen * 5 + portal.U.uB.value * 9 + Math.sin(t * 2.1) * 0.3;
-      for (let i = rocks.length - 1; i >= 0; i--) { const q = rocks[i]; q.t += dt; const fall = 0.45, k = (q.t - (q.delay - fall)) / fall; if (k > 0) { q.m.visible = true; q.m.position.y = Math.max(0.3, q.y0 * (1 - Math.min(1, k) ** 2)); q.m.rotation.x += dt * 5; } if (q.t > q.delay + 1.6) { group.remove(q.m); rocks.splice(i, 1); } else if (q.t > q.delay + 0.9) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); }
+      schlag?.update(dt, t, camPos, fx);
       // Sturz in eine Schlucht: Windgeräusch für den, der fällt
       { const down = L.groundAt(camPos.x, camPos.z) < -1; if (down && !falling) mineSfx('sturz', 1); falling = down; }
       // Druckplatten

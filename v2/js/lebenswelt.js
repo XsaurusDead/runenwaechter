@@ -165,7 +165,7 @@ export function belebe(ebene, L, world) {
   }
   if (!list.length) return; world.group.add(gruppe);
   const hoechst = LEICHT ? 7 : 26, u0 = world.update, r0 = world.reset, d0 = world.dispose, da = [];
-  world.update = (dt, t, cam, fx) => { u0.call(world, dt, t, cam, fx); da.length = 0; for (const c of list) if (c.sichtbar(cam)) da.push(c); if (da.length > hoechst) da.sort((a, b) => a.dist - b.dist).length = hoechst; for (const c of list) c.update(dt, cam, da.includes(c)); };
+  world.update = (dt, t, cam, fx, andere) => { u0.call(world, dt, t, cam, fx, andere); da.length = 0; for (const c of list) if (c.sichtbar(cam)) da.push(c); if (da.length > hoechst) da.sort((a, b) => a.dist - b.dist).length = hoechst; for (const c of list) c.update(dt, cam, da.includes(c)); };
   world.reset = () => { r0?.call(world); for (const c of list) c.reset(); };
   world.dispose = () => { for (const c of list) c.dispose(); gruppe.removeFromParent(); d0?.call(world); };
   const F = world.fauna; world.fauna = { list: [...(F?.list || []), ...list], hit(x, z, rad = 2) { F?.hit(x, z, rad); for (const c of list) if (Math.hypot(c.x - x, c.z - z) < rad + 3) c.schreck(x, z); } };

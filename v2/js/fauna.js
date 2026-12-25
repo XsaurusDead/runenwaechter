@@ -135,7 +135,7 @@ export function addFauna(level, L, world) {
   if (!list.length) return;
   world.group.add(group);
   const u0 = world.update, r0 = world.reset, d0 = world.dispose;
-  world.update = (dt, t, camPos, fx) => { u0.call(world, dt, t, camPos, fx); for (const c of list) c.update(dt, camPos); };
+  world.update = (dt, t, camPos, fx, andere) => { u0.call(world, dt, t, camPos, fx, andere); for (const c of list) c.update(dt, camPos); };
   world.reset = () => { r0?.call(world); for (const c of list) c.reset(); };
   world.dispose = () => { for (const c of list) c.dispose(); group.removeFromParent(); d0?.call(world); };
   world.fauna = { list, hit(x, z, rad = 2) { for (const c of list) { const p = c.pos(); if (Math.hypot(p.x - x, p.z - z) < rad) c.hit(); } } };

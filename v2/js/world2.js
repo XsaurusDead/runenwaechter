@@ -19,6 +19,8 @@ import { RK, GRENZEN2, hatRK, schneeboden, bergkette } from './reifkrone.js';
 import { iceMaterial, Merger, stairParts, gateBarrier, mtx, mtxS } from './ice2.js';
 import { sfx } from './audio.js';
 import { eissperre, minentor, schlossherz } from './tore.js';
+import { frostsiegel } from './ziele.js';
+import { geysire, duennesEis, eiszapfen } from './fallen.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
@@ -189,6 +191,7 @@ export function buildWorld2(L, scene, Q = 1) {
     licht: lichtAus(group), sonnenGlanz: 0.7, schaum: 0.5, hub: 0.8, himmel: [MD.fog[0], new THREE.Color(MD.fog[0]).multiplyScalar(0.6).getHex()], farben: { tief: [0.02, 0.18, 0.25], flach: [0.18, 0.54, 0.66], grund: [0.22, 0.30, 0.42], klar: 0.55 } }) : null;
   const eis = loch ? L.thin.map((q, i) => { const g = new THREE.Group(); g.visible = false; group.add(g); const art = schollen(), n = 7; treibend(g, loch, Array.from({ length: n }, (_, k) => { const a = k * 2.4 + i, d = q.r * Math.sqrt((k + 0.4) / n) * 0.78; return { n: art[(k + i) % 4], x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, rot: k * 2.1 + i, s: 0.55 + 0.35 * ((k * 5 + i) % 4) / 3 }; }), lake.y + 0.1); return g; }) : [];
   const lochAuf = (i, an) => { if (!loch) return; loch.oeffnen(i, an ? 1 : 0); if (eis[i]) eis[i].visible = an; const q = L.thin[i]; if (an) for (let k = 0; k < 4; k++) loch.ring(q.x + (k - 1.5) * 0.25, q.z + (k % 2 - 0.5) * 0.5, 0.5); }; L.thin.forEach((q, i) => lochAuf(i, false)); for (let i = L.thin.length; i < 8; i++) loch?.oeffnen(i, 0);
+  const bruch = duennesEis(group, L.thin.map(q => ({ x: q.x, y: lake.y + 0.1, z: q.z, rot: q.rot, s: q.r * 2 / 3.8, r: q.r })), { ring: (x, z, k) => loch?.ring(x, z, k), treib: (i, k) => { if (eis[i]) { eis[i].visible = k > 0.01; eis[i].position.y = -0.7 * (1 - k); } }, leicht: Q < 1, hell: MD.night || MD.eclipse ? 0.62 : 0.95 });
   const eisfisch = loch && hatWA('Eisfisch') ? new Springfisch(group, loch, 'Eisfisch', lake.y + 0.1, () => L.thin.filter((q, i) => eis[i].visible), 2.4) : null;
 
   // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
@@ -266,7 +269,7 @@ export function buildWorld2(L, scene, Q = 1) {
   }
   const fires = L.fires.map(f => ({ ...f, y: H(f.x, f.z) }));
   // Eisgeysire: Krater fest, die Fontäne hebt sich im Takt des Spiels (Ereignisse vom Host)
-  const geysers = L.geysers.map(gy => { const y = H(gy.x, gy.z), m = instantiate('RF_Geysir', { still: true }); m.position.set(gy.x, y - 0.05, gy.z); m.rotation.y = gy.rot || 0; group.add(m); const f = moverGroup(m, 'fontaene'); if (f) f.scale.set(0.02, 0.02, 0.02); return { ...gy, y, m, f, st: 0, t: 0 }; });
+  const geysers = L.geysers.map(gy => { const y = H(gy.x, gy.z), m = instantiate('RF_Geysir', { still: true }); m.position.set(gy.x, y - 0.05, gy.z); m.rotation.y = gy.rot || 0; group.add(m); const f = moverGroup(m, 'fontaene'); if (f) f.visible = false; return { ...gy, y, m }; }), quell = geysire(group, geysers, { leicht: Q < 1, hell: MD.night || MD.eclipse ? 0.62 : 0.95 });   // Fontäne, Tropfen, Dunst (fallen.js)
 
   // ================================================================ Gletscherspalte: Eiswände, leuchtende Tiefe, Raureif-Brücken
   { const cr = L.crevasse, ux = cr.ux, uz = cr.uz, nx = cr.nx, nz = cr.nz, cuts = cr.bridges.map(b => [b * cr.len - 1.9, b * cr.len + 1.9]);
@@ -300,10 +303,9 @@ export function buildWorld2(L, scene, Q = 1) {
         void main(){ float d = length(vU) * 2.0, a = atan(vU.y, vU.x) / 6.2832 + 0.5; float ring = smoothstep(0.03, 0.0, abs(d - 0.96)), fill = step(a, p) * ring * 1.8;
           float pulse = 0.45 + 0.35 * sin(t * 3.0); gl_FragColor = vec4(c * (ring * 0.3 * (0.4 + on * pulse) + fill), 1.0); }` });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 11.4).rotateX(-Math.PI / 2), ringMat); ring.position.y = 0.1; g2.add(ring);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 60, 12, 1, true).translate(0, 30, 0), new THREE.MeshBasicMaterial({ color: MD.rune, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g2.add(beam);
     addGlow(s.x, y + 3.6, s.z, MD.rune, 0.9); srcL.push({ x: s.x, y: y + 3.2, z: s.z, c: MD.rune, k: 5 });
-    return { s, g: g2, model, broken, ringMat, beam, st: 0 };
-  });
+    return { s, g: g2, model, broken, rot: s.rot, ringMat, st: 0 };
+  }), bann = frostsiegel(seals, { farbe: MD.rune, hoehe: H, leicht: Q < 1 });   // Aufladen, Bersten, Säule, Komet zum Schlosstor (ziele.js)
 
   // ================================================================ Schloss: Eissperre im Torbau, schwebender Torschlüssel, Herz des Schlosses, Portal
   const barrier = gateBarrier(C); group.add(barrier.group);
@@ -361,16 +363,15 @@ export function buildWorld2(L, scene, Q = 1) {
   const fireLight = new THREE.PointLight(0xff8a3a, 0, 14, 1.4); group.add(fireLight);
   const heartLight = new THREE.PointLight(LC.heart, 0, 28, 1.3); heartLight.position.set(C.heart.x, C.h + 2.8, C.heart.z); group.add(heartLight);
   // Fallende Eiszapfen in der Höhle (Raureif-Eiszapfen, Ursprung an der Decke)
-  const drops = (L.drops || []).map((d) => { const m = instantiate('RF_Eiszapfen'); m.scale.setScalar(d.s); const y0 = H(d.x, d.z) + d.y; m.position.set(d.x, y0, d.z); group.add(m); return { d, m, y0, st: 0, v: 0 }; });
+  const drops = (L.drops || []).map((d) => { const m = instantiate('RF_Eiszapfen'); m.scale.setScalar(d.s); const y0 = H(d.x, d.z) + d.y; m.position.set(d.x, y0, d.z); group.add(m); return { x: d.x, z: d.z, s: d.s, y0, m }; }), zapfen = eiszapfen(group, drops, { hoehe: H, leicht: Q < 1, hell: MD.night || MD.eclipse ? 0.62 : 0.95 });
   let barrierK = 1, portalOpen = 0, shimmer = 0, assignT = 0, emitAcc = 0, heartGone = 0, keyGone = 0;
   const tmp = V();
   const resetAll = () => {
-    for (const s of seals) { s.st = 0; s.model.visible = true; s.broken.visible = false; s.ringMat.uniforms.p.value = 0; s.ringMat.uniforms.on.value = 0; s.beam.material.opacity = 0; }
+    for (const s of seals) { s.st = 0; s.model.visible = true; s.broken.visible = false; s.ringMat.uniforms.p.value = 0; s.ringMat.uniforms.on.value = 0; } bann.zu();
     barrierK = 1; openSperre(false); barrier.gate.visible = !sperre; barrier.gate.scale.set(1, 1, 1); barrier.barrierMat.opacity = 0.72; for (const rn of barrier.runes) rn.material.color.set(0x8aa0b8);
     key.visible = true; key.scale.setScalar(1.5); key.position.y = C.h + 1.0; keyGone = 0; heart.visible = true; heart.scale.setScalar(1); heartGone = 0; herz?.zu(); if (L.heartCol) L.heartCol.off = false;
     if (mine) { mine.open = 0; mine.t = 0; mine.bruch?.zu(); mine.crust.visible = !mine.tor; mine.crust.material.opacity = 0.55; mine.glowS.material.opacity = 0; mine.light.intensity = 0; for (const q of mine.planks) { q.m.visible = true; q.m.position.copy(q.p0); q.m.rotation.set(0, 0, q.r0); q.v.set(0, 0, 0); } }
-    for (const d of drops) { d.st = 0; d.v = 0; d.m.position.y = d.y0; d.m.rotation.set(0, 0, 0); d.m.visible = true; }
-    for (const u of iceMat.uniforms.thin.value) if (u.w > 0.5) u.w = 0; L.thin.forEach((q, i) => lochAuf(i, false)); eisfisch?.aus(); for (const p of thinPlates) p.visible = true; for (const gy of geysers) { gy.st = 0; gy.t = 0; if (gy.f) gy.f.scale.setScalar(0.02); }
+    for (const u of iceMat.uniforms.thin.value) if (u.w > 0.5) u.w = 0; L.thin.forEach((q, i) => lochAuf(i, false)); eisfisch?.aus(); for (const p of thinPlates) p.visible = true; bruch.zu(); quell.zu(); zapfen.zu();
   };
 
   return {
@@ -378,12 +379,12 @@ export function buildWorld2(L, scene, Q = 1) {
     dispose() { disposeGroup(group); },
     reset: resetAll,
     onObj(ev) {
-      if (ev.k === 'siegel') { const s = seals[ev.i]; if (!s) return; if (ev.st === 1) { s.st = 1; s.ringMat.uniforms.on.value = 1; s.ringMat.uniforms.p.value = ev.p ?? 0; }
-        else if (ev.st === 2 && s.st !== 2) { s.st = 2; s.model.visible = false; s.broken.visible = true; s.ringMat.uniforms.p.value = 1; s.burst = 1; const rn = barrier.runes[ev.n - 1]; if (rn) rn.material.color.set(MD.rune); sfx('explode'); } return; }
+      if (ev.k === 'siegel') { const s = seals[ev.i]; if (!s) return; if (ev.st === 1) { s.st = 1; s.ringMat.uniforms.on.value = 1; s.ringMat.uniforms.p.value = ev.p ?? 0; bann.laden(ev.i, ev.p ?? 0); }
+        else if (ev.st === 2 && s.st !== 2) { s.st = 2; s.ringMat.uniforms.p.value = 1; const rn = barrier.runes[ev.n - 1]; bann.brechen(ev.i, rn ? rn.getWorldPosition(new THREE.Vector3()) : null, () => rn?.material.color.set(MD.rune)); } return; }
       if (ev.k === 'frosttor') { openSperre(true); barrierK = 0.999; keyGone = 0.001; for (const rn of barrier.runes) rn.material.color.set(MD.rune); sfx('explode'); return; }
-      if (ev.k === 'eisbruch') { const u = iceMat.uniforms.thin.value[ev.i]; if (u) u.w = 1; lochAuf(ev.i, true); if (thinPlates[ev.i]) thinPlates[ev.i].visible = false; sfx('fizzle'); return; }
-      if (ev.k === 'geysir') { const gy = geysers[ev.i]; if (gy) { gy.st = ev.st; gy.t = 0; } return; }
-      if (ev.k === 'zapfen') { const d = drops[ev.i]; if (!d) return; if (ev.st === 1 && d.st === 0) d.st = 1; else if (ev.st === 2 && d.st < 2) { d.st = 2; d.v = 0; } return; }
+      if (ev.k === 'eisbruch') { const u = iceMat.uniforms.thin.value[ev.i]; if (u) u.w = 1; lochAuf(ev.i, true); if (thinPlates[ev.i]) thinPlates[ev.i].visible = false; bruch.brich(ev.i); return; }
+      if (ev.k === 'geysir') { if (ev.st === 1) quell.warnen(ev.i); else quell.los(ev.i); return; }
+      if (ev.k === 'zapfen') { if (ev.st === 1) zapfen.warnen(ev.i); else zapfen.los(ev.i); return; }
       if (ev.k === 'f3portal') { if (herz) herz.auf(); else heartGone = 0.001; if (L.heartCol) L.heartCol.off = true; return; }
       if (ev.k === 'f3mine' && mine && !mine.open) { mine.open = 1; mine.t = 0; mine.bruch?.auf(); for (const q of mine.planks) q.v.set((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, 3 + Math.random() * 3); sfx('explode'); return; }
     },
@@ -395,8 +396,7 @@ export function buildWorld2(L, scene, Q = 1) {
       for (const m of fluegel) m.rotation.z -= dt * (MD.storm ? 1.5 : 0.55);
       glows.material.size = 1.4 + Math.sin(t * 5) * 0.05;
       // Siegel: Ring füllt sich, gebrochen = Lichtsäule über dem gespaltenen Obelisken
-      for (const s of seals) { s.ringMat.uniforms.t.value = t; if (s.st === 2) { s.beam.material.opacity = Math.min(0.55, s.beam.material.opacity + dt * 0.8) * (0.85 + Math.sin(t * 2.4) * 0.15); if (s.burst && fx) { s.burst = 0; fx.emit(tmp.set(s.s.x, H(s.s.x, s.s.z) + 2.5, s.s.z), 80, MD.rune, { speed: 6, life: 1.2, gravity: 1 }); } }
-        else if (s.st === 1 && fx && Math.random() < dt * 20) { const a = Math.random() * 6.283; fx.emit(tmp.set(s.s.x + Math.cos(a) * 5.2, H(s.s.x, s.s.z) + 0.2, s.s.z + Math.sin(a) * 5.2), 1, MD.rune, { speed: 1, life: 1, gravity: -2 }); } }
+      for (const s of seals) s.ringMat.uniforms.t.value = t; bann.update(dt, t, fx);
       // Eissperre bricht, der Torschlüssel steigt auf und zerspringt in Funken
       eisbruch?.update(dt, t, fx); if (eisbruch) barrierK = Math.max(0, barrierK - (barrierK < 1 ? dt : 0)); else if (barrierK < 1 && barrierK > 0) { barrierK = Math.max(0, barrierK - dt * 0.8); barrier.gate.scale.set(1, barrierK, 1); barrier.barrierMat.opacity = 0.72 * barrierK; if (fx && Math.random() < dt * 40) fx.emit(tmp.set(C.x + (Math.random() - 0.5) * 3.4, C.h + Math.random() * 5 * barrierK, C.gate.z + 0.4), 2, 0xc8f4ff, { speed: 3, life: 0.9, gravity: 6 }); if (barrierK <= 0) barrier.gate.visible = false; }
       else if (barrierK === 1) { shimmer += dt; barrier.barrierMat.userData.rimK.value = 1.2 + Math.sin(shimmer * 2.2) * 0.3; }
@@ -408,14 +408,7 @@ export function buildWorld2(L, scene, Q = 1) {
       if (mine && mine.open) { mine.t += dt; for (const q of mine.planks) { if (!q.m.visible) continue; q.v.y -= 9.8 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += dt * 4; if (q.m.position.y < -0.5) q.m.visible = false; }
         mine.crust.material.opacity = Math.max(0, 0.55 - mine.t * 1.2); mine.crust.visible = mine.crust.material.opacity > 0; mine.bruch?.update(dt, t, fx); const warm = mine.bruch ? mine.bruch.warm : Math.min(1, mine.t * 0.6); mine.glowS.material.opacity = (mine.bruch ? 0 : 0.85) * Math.min(1.1, warm) * (0.85 + Math.sin(t * 7) * 0.08); mine.light.intensity = Math.min(1.5, warm) * (7 + Math.sin(t * 9) * 1.2);
         if (fx && !mine.bruch && mine.t < 0.5 && Math.random() < 0.8) fx.emit(tmp.set(L.mine.x, H(L.mine.x, L.mine.z) + 1 + Math.random() * 1.6, L.mine.z), 9, Math.random() < 0.6 ? 0xd8f4ff : 0x7ad0ff, { speed: 5, life: 1.0, gravity: 6 }); }
-      // Geysire: Warnung (Blubbern, Fontäne zuckt), dann Ausbruch
-      for (const gy of geysers) { gy.t += dt; if (!gy.f) continue;
-        if (gy.st === 1) { gy.f.scale.setScalar(0.08 + 0.05 * Math.abs(Math.sin(gy.t * 14))); if (fx && Math.random() < dt * 22) fx.emit(tmp.set(gy.x + (Math.random() - 0.5) * 0.6, gy.y + 0.4, gy.z + (Math.random() - 0.5) * 0.6), 1, 0xe8f8ff, { speed: 1.5, life: 0.5, gravity: 3 }); }
-        else if (gy.st === 2) { const k = Math.min(1, gy.t / 0.25) * Math.max(0, 1 - Math.max(0, gy.t - 1.4) / 0.8); gy.f.scale.set(Math.max(0.02, 1.05 * k), Math.max(0.02, k), Math.max(0.02, 1.05 * k)); if (fx && k > 0.2 && Math.random() < dt * 40) fx.emit(tmp.set(gy.x, gy.y + Math.random() * 5.5 * k, gy.z), 2, 0xf0faff, { speed: 2.5, life: 1.0, gravity: -1, spread: 1 }); if (gy.t > 2.3) { gy.st = 0; gy.f.scale.setScalar(0.02); } }
-        else gy.f.scale.setScalar(0.02); }
-      // Fallende Eiszapfen
-      for (const d of drops) { if (d.st === 1) { d.m.rotation.z = Math.sin(t * 40) * 0.05; if (fx && Math.random() < dt * 10) fx.emit(tmp.set(d.d.x, d.y0 - 2.6 * d.d.s, d.d.z), 1, 0xe0f4ff, { speed: 0.2, life: 0.6, gravity: 5 }); }
-        else if (d.st === 2 && d.m.visible) { d.v -= 16 * dt; d.m.position.y += d.v * dt; const gy = H(d.d.x, d.d.z) + 3.0 * d.d.s; if (d.m.position.y <= gy) { d.m.visible = false; d.st = 3; if (fx) fx.emit(tmp.set(d.d.x, gy - 2.8 * d.d.s, d.d.z), 40, 0xd8f4ff, { speed: 3.5, life: 0.7, gravity: 6 }); sfx('explode'); } } }
+      quell.update(dt, t, camPos); bruch.update(dt, t, camPos, fx); zapfen.update(dt, t, camPos, fx);
       // Lagerfeuer: Licht und Glut
       let bf = null, bd = 1e9; for (const f of fires) { const dd = Math.hypot(f.x - camPos.x, f.z - camPos.z); if (dd < bd) { bd = dd; bf = f; } }
       if (bf && bd < 45) { fireLight.position.set(bf.x, bf.y + 1.3, bf.z); fireLight.intensity = (14 + Math.sin(t * 11) * 3 + Math.sin(t * 23) * 2) * Math.max(0.7, MD.lights); if (fx) { emitAcc += dt * 16; while (emitAcc > 1) { emitAcc--; fx.emit(tmp.set(bf.x + (Math.random() - 0.5) * 0.4, bf.y + 0.7, bf.z + (Math.random() - 0.5) * 0.4), 1, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, { speed: 0.6, life: 0.8, gravity: -2.4, spread: 0.6 }); } } } else fireLight.intensity = 0;

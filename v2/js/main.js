@@ -620,6 +620,7 @@ async function refreshLobbies() {
     const j = document.createElement('button'); j.className = 'quiet'; j.textContent = l.n >= l.max ? 'voll' : 'Beitreten'; j.disabled = l.n >= l.max || online(); j.addEventListener('click', () => joinLobby(l.code)); row.append(b, sp, j); box.append(row); }
 }
 function lobbyStatus() { if (MP.role === 'host') lobbyMsg(`${MP.pub ? 'Öffentliche Lobby' : 'Private Lobby'} · Code: ${net.code} · Spieler: ${1 + MP.remotes.size} von ${MAX_PLAYERS}. ${MP.pub ? 'Andere finden sie in der Liste.' : 'Gib den Code weiter.'} Starte dann mit VR oder Browser.`); }
+const NIEMAND = []; let mitspieler = NIEMAND;   // Köpfe der anderen Magier in diesem Bild (Anzeige der Gegner, Speerfallen der Welt)
 function otherPlayers() { const list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot); return list.map(p => ({ id: 'p' + p[0], head: { x: p[1], y: p[2], z: p[3] } })); }
 
 async function hostLobby(pub) {
@@ -912,7 +913,7 @@ function update(dt) {
       if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }
     }
     LP.hurt = Math.max(0, LP.hurt - dt * 1.6);
-    if (G.view) G.view.update(dt, [me, ...otherPlayers()], camQuat);
+    mitspieler = online() ? otherPlayers() : NIEMAND; if (G.view) G.view.update(dt, [me, ...mitspieler], camQuat);
     updateHud(dt);
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
@@ -933,7 +934,7 @@ function update(dt) {
     settings.update(dt);
     if ((G.state !== 'play' && G.state !== 'hub') || settings.mesh.position.distanceTo(rig.headPos()) > 3.2) settings.close();   // weggelaufen oder Ebene vorbei
   }
-  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); burg.vor(); G.world.update(dt, time, rig.headPos(), fx);
+  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); burg.vor(); G.world.update(dt, time, rig.headPos(), fx, G.state === 'play' ? mitspieler : NIEMAND);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   werkTakt(dt, time, rig.headPos()); reise.update(dt); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);

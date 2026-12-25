@@ -44,8 +44,8 @@ export function raucher(ebene, L, world) {
   const JE = 9, MAX = Math.min(5, q.length), p = softPoints(JE * MAX, TOENUNG[L.variant] ?? FARBE[ebene], 1), P = p.geometry.attributes.position, A = p.geometry.attributes.al, S = p.geometry.attributes.ps, nah = [];
   p.renderOrder = 2; p.visible = false; p.name = 'dunst'; world.group.add(p);
   const u0 = world.update, d0 = world.dispose;
-  world.update = (dt, t, cam, fx) => {
-    u0.call(world, dt, t, cam, fx); nah.length = 0;
+  world.update = (dt, t, cam, fx, andere) => {
+    u0.call(world, dt, t, cam, fx, andere); nah.length = 0;
     for (const e of q) { e.d = Math.hypot(e.x - cam.x, e.z - cam.z); if (e.d < e.Q[6]) nah.push(e); }
     p.visible = nah.length > 0; if (!nah.length) return; if (nah.length > MAX) nah.sort((a, b) => a.d - b.d).length = MAX;
     for (let i = 0; i < MAX; i++) { const e = nah[i]; for (let j = 0; j < JE; j++) { const n = i * JE + j; if (!e) { A.setX(n, 0); continue; }

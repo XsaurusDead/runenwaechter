@@ -1542,6 +1542,11 @@ jeder mit `auf()`, `zu()` und `update(dt, t, fx)`; die Welten rufen sie aus `onO
 wie bisher sofort frei. `bruch.js` zerlegt ein Modell in Stücke und lässt sie fallen, je Stoff ein einziger Zeichenaufruf. `truhen.js` verwaltet alle Truhen
 einer Karte (`neu`, `update`): Rütteln in der Nähe, Deckel an der Feder, Goldregen; höchstens zwei Auftritte zugleich.
 
+**Ziele und Fallen:** `ziele.js` zeichnet Frostsiegel, Sonnensteine und den Waldschrein (`laden(i, p)`, dann Bersten oder Erwachen), `fallen.js` Fangeisen,
+Wespennester, dünnes Eis, Geysire, Eiszapfen, Tropfsteine, Steinschlag und Speere. Beide hängen an den vorhandenen Ereignissen der `Sim`, `zu()` stellt alles
+auf Anfang. Die Speere brauchen kein Ereignis: Sie stoßen zu, sobald ein Kopf über der Platte ist, auch der eines Mitspielers. Dafür reicht `main.js` die
+Mitspieler als fünften Wert an `world.update(dt, t, kam, fx, andere)`. Wer `world.update` umhüllt (`dunst.js`, `fauna.js`, `lebenswelt.js`), muss ihn weitergeben.
+
 **Leib:** Robe und Gürtel werden nur beim Blick nach unten gezeichnet. Die Tränke hängen an festen Haltern (`leib.halter`), Heiltränke links, Manatränke rechts,
 Greifradius 0,2 m. `b.da` sagt, ob ein Trank vorhanden ist, `b.g.visible` nur, ob er gerade gezeichnet wird.
 

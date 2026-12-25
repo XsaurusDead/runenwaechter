@@ -171,6 +171,13 @@ void main() { float y = vU.y, st = smoothstep(0.42, 0.95, n1(vU.x * 21.0 + 3.0) 
       const sk = sm(0.35, 1.2, t) * (1 - sm(ende, ende + 2.6, t)); sand.visible = sk > 0.01; D.uK.value = sk; D.uT.value = zeit; const w = t > ende - 0.1 ? (t - ende + 0.1) / 1.2 : (t - 0.12) / 1.0; W.visible = w > 0 && w < 1; W.U.uK.value = klemm(w); } };
 }
 
+// GLSL: Rauschen (h2, n2), Drehung (rot) und Runen: rune(c, n) zeichnet Zeichen Nummer n in die Zelle c (-1..1)
+export const RUNENSCHRIFT = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float str(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return smoothstep(0.13, 0.05, length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0))); }
+float rune(vec2 c, float n) { float a = h2(vec2(n, 3.7)), b = h2(vec2(n, 9.1)), s = a < 0.5 ? 1.0 : -1.0; float k = str(c, vec2(0.0, -0.8), vec2(0.0, 0.8)); k = max(k, str(c, vec2(0.0, 0.7 - b * 0.5), vec2(s * 0.52, 0.2 - b * 0.5))); k = max(k, b < 0.6 ? str(c, vec2(0.0, -0.1), vec2(-s * 0.5, 0.45)) : str(c, vec2(0.0, -0.75), vec2(-s * 0.48, -0.25))); return k; }
+`;
 // ================================================================ Portale (Ebenen 3, 4, 5): zwei Funken laufen am Rahmen hoch und zünden Rune für Rune, oben schlagen sie zusammen, dann reißt die Fläche als Iris auf. Dahinter ein Schlund mit Tiefe (drei Schichten, die beim Hinsehen gegeneinander wandern und nach innen ziehen)
 // ruhe: Glimmen, solange das Portal zu ist (0 = unsichtbar). farben: [Tiefe, Wirbel, Glanz]
 export function portalauftritt(eltern, { ort, bodenY = ort.y, dreh = 0, r = 1.7, hoch = 1, farben, ruhe = 0, runen = 14, vor = 0.12, klang = 'portalauf', leicht = false }) {
@@ -179,12 +186,7 @@ export function portalauftritt(eltern, { ort, bodenY = ort.y, dreh = 0, r = 1.7,
   const fl = still(new THREE.Mesh(new THREE.PlaneGeometry(2 * R * r, 2 * R * r * hoch), new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false, name: 'Portalschlund', defines: { SCHICHT: leicht ? 2 : 3, RUNEN: runen.toFixed(1) }, uniforms: U,
     vertexShader: `varying vec2 vU; varying vec3 vD; void main() { vU = (uv * 2.0 - 1.0) * ${R.toFixed(2)}; vec3 a = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vD = position - a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uT, uO, uZ, uB, uH; uniform vec3 uA, uC, uE; varying vec2 vU; varying vec3 vD;
-float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-float str(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return smoothstep(0.13, 0.05, length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0))); }
-float rune(vec2 c, float n) { float a = h2(vec2(n, 3.7)), b = h2(vec2(n, 9.1)), s = a < 0.5 ? 1.0 : -1.0; float k = str(c, vec2(0.0, -0.8), vec2(0.0, 0.8)); k = max(k, str(c, vec2(0.0, 0.7 - b * 0.5), vec2(s * 0.52, 0.2 - b * 0.5))); k = max(k, b < 0.6 ? str(c, vec2(0.0, -0.1), vec2(-s * 0.5, 0.45)) : str(c, vec2(0.0, -0.75), vec2(-s * 0.48, -0.25))); return k; }
-void main() { float d = length(vU), a = atan(vU.x, vU.y), hoehe = 1.0 - abs(a) / 3.14159; vec2 blick = vD.xy / max(0.25, abs(vD.z));
+${RUNENSCHRIFT}void main() { float d = length(vU), a = atan(vU.x, vU.y), hoehe = 1.0 - abs(a) / 3.14159; vec2 blick = vD.xy / max(0.25, abs(vD.z));
   float rauh = n2(vec2(a * 4.0, uT * 1.3)) * 0.6 + n2(vec2(a * 13.0, uT * 2.4 + 7.0)) * 0.4, kante = uO * (1.0 + 0.02 * sin(uT * 2.0 + a * 5.0)) - (rauh - 0.35) * 0.55 * uO * (1.0 - smoothstep(0.55, 1.0, uO)), offen = smoothstep(kante, kante - 0.05, d) * step(0.001, uO);
   vec3 col = vec3(0.0); float hell = 0.0;
   for (int i = 0; i < SCHICHT; i++) { float f = fract(uT * 0.11 + float(i) / float(SCHICHT)), g = sin(f * 3.14159); vec2 q = vU + blick * (0.16 + 0.5 * (1.0 - f)); float rr = length(q); q = rot(rr * 3.4 - uT * 0.55 + float(i) * 2.1) * q * mix(6.5, 1.6, f); float n = n2(q + float(i) * 17.0) * 0.62 + n2(q * 2.7 + 5.0) * 0.38, faden = pow(1.0 - abs(2.0 * n - 1.0), 5.0); hell += g * (n * 0.55 + faden * 0.75); }
@@ -215,3 +217,4 @@ export function aufstieg(o, { tiefe, dauer = 3.2, rucke = 4, breite = 2.6, tief 
       if (fx && k < 1 && Math.random() < dt * (leicht ? 20 : 45)) { const oben = o.position.y - y0 + hoehe; if (oben > 0.4) { _p.set(pm() * breite, Math.random() * oben, pm() * tief * 0.6).applyQuaternion(o.quaternion).add(_v.set(x0, y0, z0)); fx.emit(_p, 1, staub, { speed: 0.3, life: 1.0, gravity: 6, drag: 0.4 }); } }
       const w = t > dauer ? (t - dauer) / 1.2 : (t / dauer * rucke) % 1; W.visible = w < 1; W.U.uK.value = klemm(w); } };
 }
+export { V, klemm, sm, zz, pm, LICHT, still, welle, rissEis, zufallsv };
