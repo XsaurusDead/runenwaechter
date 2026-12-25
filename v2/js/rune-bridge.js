@@ -2,11 +2,14 @@ import * as T from 'three';
 import { SPELLS } from './spells.js';
 import { RunePlayer,preloadRunes } from './rune-player.js';
 import { sfx } from './audio.js';
-import { zauberDa } from './zauberwerk.js';
-import { stoss } from './zauberkunst.js';
+import { zauberDa,klangVon,TH } from './zauberwerk.js';
+import { stoss,knall,saeule } from './zauberkunst.js';
+import './zauberkunst2.js';
+import { NEU_KEYS } from './zauberwesen.js';
 
 const V=(...a)=>new T.Vector3(...a);
 const bolts=new Map(Object.entries(SPELLS).filter(([,s])=>s.proj).map(([id,s])=>[s.proj,id]));
+bolts.set('kristall','kristallkranz');   // Salve am Ende des legendären Kristallkranzes
 // Geschosse der Gegner mit eigenem RuneFX (Ebenen melden sie an): Art -> [ID, Größe des Einschlags, Größe im Flug, Farbe, Größe der Lache am Boden (0 = keine)]
 const enemyBolts=new Map();
 // Höchstzahl gleichzeitiger Einschläge je Geschossart; darüber nur Funken (die Brille setzt sie niedriger, siehe azgoroth.js)
@@ -14,15 +17,38 @@ export const boltCap={n:10};
 export function registerRuneProj(kind,id,impact=1,size=1,color=0x9fe0ff,lache=0){enemyBolts.set(kind,{id,impact,size,color,lache})}
 const zones={heil:'heilquell',ranken:'dornenranken',wolke:'giftwolke',zeit:'zeitblase',
   blizzard:'blizzard',fwall:'flammenwand',eiswall:'eiswall',falle:'runenfalle'};
+// Bodenspuren der eigenständigen Zauber: Phase spur
+// Hier zeigt das Ereignis area das ganze Bild, das Wesen im Spielkern hat kein eigenes
+const perEreignis=new Set(['zeitumkehr','drachenzorn']);
+const spuren={glutspur:'feuerrad',eisspur:'lawine',urglut:'drachenzorn'};
 const vomStab=new Set(['bolt','chain','channel','cone','nova','pulse','teleport']);
 const buffs={schild:'frostschild',stein:'steinhaut',schleier:'nachtschleier'};
 export const warmRuneFX=()=>preloadRunes(['eiswall','flammenwand',...Object.keys(SPELLS).filter(id=>SPELLS[id].kind)]);
 export class RuneBridge extends RunePlayer {
   constructor(view){
-    super(view.scene);this.view=view;void this.zw;this.lastCast=new Map();this.channels=new Map();
+    super(view.scene);this.view=view;void this.zw;this.lastCast=new Map();this.channels=new Map();this.da=new Map();
     this.ready=warmRuneFX();
   }
-  clear(){super.clear();if(zauberDa())this.zw.ab();this.lastCast.clear();this.channels.clear()}
+  clear(){super.clear();if(zauberDa())this.zw.ab();this.lastCast.clear();this.channels.clear();this.da.clear()}
+  klang(id,part){const t=klangVon(id,part);if(t)sfx(t)}
+  // Laufende Wesen (zauberwesen.js) aus dem Schnappschuss: zeigen, weich nachführen, wegnehmen
+  wesen(liste){
+    const jetzt=this.view.time,da=new Set();
+    for(const [id,ki,x,y,z,rot,st,v,rest,by,ids] of liste){
+      const s=NEU_KEYS[ki];if(!s||perEreignis.has(s)||!this.has(s,'area'))continue;da.add(id);
+      let f=this.da.get(id);
+      if(!f||!this.live.has(f)){
+        f=this.play(s,'area',{at:[x,y,z],yaw:rot,local:by===this.view.ctx.myId(),follow:(f,dt)=>fuehre(this.view,f,dt)});
+        Object.assign(f,{yaw:rot,ziel:{x,y,z,rot,t:jetzt,vx:0,vy:0,vz:0,vr:0},wz:{st,v,rest,ids,by,alt:Math.max(0,(SPELLS[s].dur||0)-rest)}});
+        this.da.set(id,f);this.klang(s,'area');continue;
+      }
+      const Z=f.ziel,W=f.wz,d=Math.max(0.02,jetzt-Z.t);
+      if(jetzt>Z.t){Z.vx=(x-Z.x)/d;Z.vy=(y-Z.y)/d;Z.vz=(z-Z.z)/d;Z.vr=winkel(rot-Z.rot)/d;if(Math.hypot(Z.vx,Z.vz)>40)Z.vx=Z.vz=0}
+      Z.x=x;Z.y=y;Z.z=z;Z.rot=rot;Z.t=jetzt;W.st=st;W.v=v;W.rest=rest;W.ids=ids;
+    }
+    for(const [id,f] of this.da)if(!da.has(id)){this.da.delete(id);f.stop()}
+  }
+
   ground(x,z,offset=.046){return V(x,this.view.L.heightAt(x,z)+offset,z)}
   cast(id,at,dir){
     if(!at)return;
@@ -72,6 +98,7 @@ export class RuneBridge extends RunePlayer {
     this.play(id,'area',{at:g,scale,loop:false});
   }
   zone(ev,z){
+    if(spuren[ev.k]){const id=spuren[ev.k];if(!this.has(id,'spur'))return false;const r=ev.r||1;z.rune=this.play(id,'spur',{parent:z.g,scale:[r,1,r],loop:true,dauer:9});this.klang(id,'spur');return true}
     const id=ev.k==='turm'?(ev.e==='feuer'?'runenturm':'arkanesgeschuetz'):ev.k==='brand'&&zauberDa()?'glutregen':zones[ev.k];
     if(!this.has(id,'area'))return false;
     const wall=!!SPELLS[id].hl,r=ev.r||SPELLS[id].radius||1;
@@ -104,6 +131,14 @@ export class RuneBridge extends RunePlayer {
   }
   event(e){
     const view=this.view,remote=e.pid!==view.ctx.myId(),head=view.players?.find(p=>p.id===e.pid)?.head;
+    if(e.k==='mythos'){if(zauberDa()){const w=this.zw,p=V(e.x,e.y,e.z),b=this.ground(e.x,e.z,0);knall(w,p,2.4,TH.mythos,{rauch:1.4,funken:2});saeule(w,b,1.1,16,TH.mythos,2.4,1.4);w.boden({x:e.x,z:e.z,r:3.4,art:0,th:TH.mythos,feld:TH.auge,d:4,kraft:1.6});w.boden({x:e.x,z:e.z,r:3,art:3,th:TH.mythos,d:4});w.beben(p,12,.6)}sfx('mythos');return true}
+    // Einmalige Bilder der eigenständigen Zauber: Phase e.p am Ort, Größe e.r, Blickwinkel e.a, ohne eigene Dauer läuft sie e.d Sekunden
+    if(e.k==='neu'){
+      if(e.p==='cast'){if(remote)this.cast(e.s,[e.x,e.y,e.z],V(...e.d));return true}
+      if(!this.has(e.s,e.p))return true;
+      const f=this.play(e.s,e.p,{at:[e.x,e.y,e.z],scale:e.p==='impact'&&e.r||1,yaw:e.a,loop:false});
+      f.e=e;if(e.d&&!f.fest){f.dauer=f.left=e.d}this.klang(e.s,e.p);return true;
+    }
     const id=e.s||({ray:'arkanerstrahl',zap:'kugelblitz',bloom:'heilendebluete',step:'schattenschritt',buff:buffs[e.b]})[e.k];
     const s=SPELLS[id];
     if(e.k==='unbuff'){
@@ -137,7 +172,7 @@ export class RuneBridge extends RunePlayer {
       if(!e.n||e.n===1){this.cast(id,e.a,V(...e.b).sub(V(...e.a)));if(remote)sfx('missile')}
       const segs=[[e.a,e.b]];if(e.b2)segs.push([e.b,e.b2]);
       segs.forEach(([a,b],n)=>{
-        this.channel(id+':'+e.pid+':'+n,id,'beam',{at:a,to:b});
+        this.channel(id+':'+e.pid+':'+n+(e.m||''),id,'beam',{at:a,to:b});
         this.play(id,'impact',{at:b,scale:.554});
       });
       return true;
@@ -145,7 +180,7 @@ export class RuneBridge extends RunePlayer {
     if(e.k==='cone'&&e.o&&Array.isArray(e.d)){
       const opt={at:e.o,dir:e.d,scale:e.range||s.range};
       if(s.kind==='channel'){
-        const key=id+':'+e.pid;
+        const key=id+':'+e.pid+(e.m||'');
         if(!this.live.has(this.channels.get(key)))this.cast(id,e.o,e.d);
         this.channel(key,id,'area',opt);
         if(e.b)this.play(id,'impact',{at:e.b});
@@ -198,4 +233,15 @@ export class RuneBridge extends RunePlayer {
   }
 }
 const FORWARD=V(0,0,-1),orientation=new T.Quaternion();
-
+const winkel=(d)=>((d+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+// Dinge, die an einem Spieler hängen, folgen seinem Kopf ohne Verzögerung (Versatz nach oben), alles andere fährt weich zwischen den Schnappschüssen
+const AM_SPIELER={kristallkranz:-.45,gewitterwolke:1.9,blutpakt:0,sensenwirbel:-.5,klingenthron:0};
+function fuehre(view,f,dt){
+  const Z=f.ziel,W=f.wz;if(!Z)return;W.rest-=dt;W.alt+=dt;
+  const r=f.root,kopf=f.id in AM_SPIELER&&view.players?.find(p=>p.id===W.by)?.head;
+  const vor=Math.min(.25,Math.max(0,view.time-Z.t)),x=Z.x+Z.vx*vor,y=Z.y+Z.vy*vor,z=Z.z+Z.vz*vor,rot=Z.rot+Z.vr*vor;   // letzter Stand plus Tempo
+  const q=1-Math.exp(-dt*16);
+  if(kopf)r.position.set(kopf.x,kopf.y+AM_SPIELER[f.id],kopf.z);
+  else r.position.set(r.position.x+(x-r.position.x)*q,r.position.y+(y-r.position.y)*q,r.position.z+(z-r.position.z)*q);
+  f.yaw+=winkel(rot-f.yaw)*(1-Math.exp(-dt*20));r.rotation.y=f.yaw;
+}

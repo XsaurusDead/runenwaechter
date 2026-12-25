@@ -20,8 +20,9 @@ const WELT = {
   schatten: [0xa45cff, 0x340a78, 0xf0d4ff, 0x20122e], arkan: [0xd27aff, 0x5a24d8, 0xffeeff, 0x6a4a8a], wasser: [0x4ad2ea, 0x0a4ea8, 0xeaffff, 0xb0dce4], sonne: [0xffc83a, 0xe06c08, 0xfffbdc, 0xcaa668],
   mond: [0x9a8cff, 0x3a24c0, 0xf4f0ff, 0x4e467c], gift: [0xa6f02c, 0x2c6a0c, 0xf0ffa8, 0x466620], stein: [0xeab860, 0x7c4a18, 0xfff0c4, 0x8a7860], zeit: [0xffcc6a, 0x8436d8, 0xfff6dc, 0x8a6ab0],
   auge: [0xe85ac4, 0x560c74, 0xffe0f6, 0x2a1030], stern: [0xffb85a, 0x8a3ef0, 0xfff8d0, 0x7a68a8], drache: [0xff6e14, 0xa80e00, 0xffe890, 0x2e1a18], schmiede: [0xff9c30, 0xb03c08, 0xfff2b8, 0x4a3a34],
-  bluete: [0xff8cc0, 0xd42e74, 0xfff0f8, 0xe0a0c0], gold: [0xffd05a, 0xa86a10, 0xfffbdc, 0xb89858], rabe: [0x4c3288, 0x0e0718, 0xc49cff, 0x181022], schnee: [0xc4e4fa, 0x5a9ade, 0xffffff, 0xbcd8ec],
+  bluete: [0xff8cc0, 0xd42e74, 0xfff0f8, 0xe0a0c0], gold: [0xffd05a, 0xa86a10, 0xfffbdc, 0xb89858], rabe: [0x4c3288, 0x0e0718, 0xc49cff, 0x181022], schnee: [0xa6d0f0, 0x4684cc, 0xeef7ff, 0x86a6c2],
   erde: [0xc6a270, 0x644c34, 0xf0dcb0, 0x7a6448], rauch: [0x5e504a, 0x1e1614, 0xff9a40, 0x2a2220], laub: [0x86cc3a, 0x2a6a1c, 0xe8ffa0, 0x5a7038], wind: [0xc6e0ff, 0x6c94d4, 0xffffff, 0xa4b8d4],
+  mythos: [0xb00509, 0x2c0002, 0xff5a2c, 0x120203], blut: [0x9c0418, 0x240004, 0xff4a40, 0x1a0305], leere: [0x3a0408, 0x000000, 0xff5230, 0x080003], firn: [0x7fb0d8, 0x2c5c98, 0xd8ecfa, 0x5b7d9e], wetter: [0x5c7898, 0x243448, 0xb8d4f0, 0x4a5a6c],   // mythische Zauber: dunkles Rot, Blut und das Nichts (Siegel brauchen dazu ein eigenes Tafelfeld)
 };
 export const TH = Object.fromEntries(Object.keys(WELT).map((n, i) => [n, i])), FARBE = Object.fromEntries(Object.entries(WELT).map(([n, f]) => [n, f[0]]));
 export const BILD = { weich: 0, funke: 1, stern: 2, flocke: 3, blatt: 4, bluete: 5, flamme: 6, glut: 7, tropfen: 8, blase: 9, feder: 10, rune: 11, wirbel: 12, blitz: 13, splitter: 14, rune2: 15 };
@@ -31,7 +32,7 @@ export const leicht = () => LEICHT, zauberDa = () => DA;
 const tafel = (n) => new Promise((ok) => new THREE.TextureLoader().load('assets/zauberwerk_' + n + '.webp', (t) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.userData.shared = true; ok(t); }, undefined, () => ok(null)));
 let laden = null;
 export function ladeZauberwerk(loadKit, l) {
-  LEICHT = l; return laden ||= (async () => { const [a, b, k] = await Promise.all([tafel('siegel'), tafel('funken'), ladeHD(loadKit, 'zauberwerk', 'ZW', l)]); if (!a || !b || !k) { console.warn('Zauberwerk fehlt, es bleibt bei den alten Zaubereffekten'); return false; } BILDER.siegel.value = a; BILDER.funken.value = b; BILDER.muster.value = musterbild(l); return DA = true; })();
+  LEICHT = l; return laden ||= (async () => { const [a, b, k] = await Promise.all([tafel('siegel'), tafel('funken'), ladeHD(loadKit, 'zauberwerk', 'ZW', l), loadKit('assets/zauberwerk2' + (l ? '_mobil' : '') + '.glb').catch(e => console.warn('Zusatzkit der Zauber fehlt', e))]); if (!a || !b || !k) { console.warn('Zauberwerk fehlt, es bleibt bei den alten Zaubereffekten'); return false; } BILDER.siegel.value = a; BILDER.funken.value = b; BILDER.muster.value = musterbild(l); return DA = true; })();
 }
 
 // ================================================================ Gemeinsames aller Shader
@@ -57,7 +58,7 @@ const FORM = {
     HV('float y = P.y, wt = t * 6.0 + i0.z * 40.0; P.x += (sin(y * 6.0 - wt) * 0.13 + sin(y * 11.0 - wt * 1.7) * 0.05) * y; P.z += (cos(y * 5.0 - wt * 0.9) * 0.13 + sin(y * 9.0 - wt * 1.4) * 0.05) * y; vL = P;'), HF(`float kern = step(1.5, vU.x), y = vU.y; vec4 a = texture2D(muster, vec2(vU.x * 1.0 + z, y * 0.55 - t * 1.05 + z * 3.0)), b = texture2D(muster, vec2(vU.x * 2.0 - z, y * 1.1 - t * 1.9)); float n = a.g * 0.62 + b.g * 0.48, al = smoothstep(y * 0.95 - 0.10, y * 0.95 + 0.10, n * 1.15 + 0.10) * smoothstep(0.0, 0.10, y) * kr, x = clamp(n * 1.25 - y * 0.72 + kern * 0.34, 0.0, 1.0);
       L = glut(x) * al * (0.62 + 0.55 * x) * mix(0.75, 1.0, vF); D = al * mix(0.42, 0.62, kern);`)],
   // Strahl entlang +z, Radius 1, Länge 1; innere Schale = Kern; i1.x = Länge in Metern, i1.y = Windungen
-  strahl: () => [schalen((s) => new THREE.CylinderGeometry(s, s, 1, q2(18, 10), q2(18, 8), true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), [1, 0.44]), q2(10, 8),
+  strahl: () => [schalen((s) => new THREE.CylinderGeometry(s, s, 1, q2(18, 10), q2(18, 8), true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), [1, 0.44]), q2(20, 14),
     HV('float bw = sin(P.z * i1.x * 2.2 - t * 14.0) * 0.12 + 1.0; P.xy *= bw;'), HF(`float kern = step(1.5, vU.x), l = vL.z, m = l * vJ.x, u = fract(vU.x); vec4 a = texture2D(muster, vec2(u + m * 0.14 * vJ.y, m * 0.22 - t * 2.0 + z)), b = texture2D(muster, vec2(u * 2.0 - m * 0.10 * vJ.y, m * 0.40 - t * 3.4)); float r = smoothstep(0.0, 0.02, l) * smoothstep(1.0, 0.94, l), kan = pow(clamp(vF, 0.0, 1.0), 1.3);
       if (kern > 0.5) { float fas = smoothstep(0.30, 0.80, b.g * 0.7 + a.g * 0.4); L = mix(H, K, 0.35 + 0.65 * fas) * (0.6 + 0.8 * fas) * r * kr * kan; D = (0.35 + 0.35 * fas) * r * kr * kan; } else { float w = smoothstep(0.34, 0.80, a.g * 0.6 + b.g * 0.5) * kan; L = (H * (0.18 + 1.0 * w + b.b * 0.7) + S * 0.35) * r * kr * kan; D = (0.14 + 0.36 * w) * r * kr * kan; }`)],
   // Atem: Kegel entlang +z, Länge 1, Öffnung 1 bei z = 1 (Breite über die Matrix)
@@ -88,6 +89,8 @@ const FORM = {
       if (vJ.x > 1.5) { float q = smoothstep(0.0, 0.10, r - k * 0.86) * smoothstep(0.16, 0.06, r - k * 0.86); L = mix(H, K, 0.4) * q * (1.0 - k) * kr; D = q * 0.3 * (1.0 - k) * kr; }
       else if (vJ.x > 0.5) { vec4 f = texture2D(funken, vec2(vU.x * 0.5 + 0.5, 0.5 - vU.y * 0.5) * 0.25 * 0.98 + vec2(0.5, 0.0)); f.r = max(0.0, 1.0 - abs(vU.x) * 16.0 * (0.4 + abs(vU.y))) * max(0.0, 1.0 - abs(vU.y)) + max(0.0, 1.0 - abs(vU.y) * 16.0 * (0.4 + abs(vU.x))) * max(0.0, 1.0 - abs(vU.x)); L = (K * (f.r + pow(max(0.0, 1.0 - r * 2.2), 2.0)) + H * s * 0.5) * kr; D = (f.r * 0.4 + s * 0.12) * kr; }
       else { vec4 a = texture2D(muster, vec2(w / 6.28318 * 2.0 + z + t * 0.02, 0.3 + z)), b = texture2D(muster, vec2(w / 6.28318 * 3.0 - z - t * 0.03, 0.7)); float str = smoothstep(0.42, 0.80, a.g * 0.6 + b.g * 0.5); s = pow(max(0.0, 1.0 - r), 2.8); L = (mix(H, K, s) * s * 0.62 + H * str * pow(max(0.0, 1.0 - r), 1.8) * 0.34) * kr; D = s * 0.16 * kr; }`)],
+  // Das Nichts: tiefschwarze Kugel, die alles dahinter verdeckt (Schwarzes Loch)
+  nichts: () => [new THREE.SphereGeometry(1, q2(40, 24), q2(24, 14)), 3, HV(''), HF('L = H * pow(1.0 - vF, 5.0) * 0.6; D = 1.0;')],
   // Schildkugel: i1.x = 0 Eiswaben, 1 Zeitlinse, 2 Nachtschleier, 3 Runenhaut; i1.y = Einschlag 0..1
   schild: () => [new THREE.SphereGeometry(1, q2(48, 26), q2(32, 18)), 6,
     HV('P *= 1.0 + 0.012 * sin(P.y * 9.0 + t * 2.0) * step(1.5, i1.x);'), HF(`vec3 n = normalize(vL); float w = atan(n.x, n.z), y = asin(clamp(n.y, -1.0, 1.0)), rim = 1.0 - vF, auf = smoothstep(-1.62, -1.40, y - 3.2 * (1.0 - min(1.0, k * 1.0)) ); vec4 a = texture2D(muster, vec2(w / 6.28318 * 3.0, y * 0.5) + vec2(z, t * 0.03)), b = texture2D(muster, vec2(w / 6.28318 * 5.0, y * 0.9 - t * 0.05));
@@ -99,7 +102,7 @@ const FORM = {
 class Huelle {
   constructor(name) {
     const [g, max, v, f] = FORM[name](); this.max = max; this.n = 0; for (const k of ['i0', 'i1']) g.setAttribute(k, dyn(max, 4)); g.userData.shared = true;
-    const m = this.netz = new THREE.InstancedMesh(g, stoff(v, f), max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.renderOrder = name === 'schild' ? 5 : name === 'glanz' ? 9 : 6; m.visible = false; m.count = 0; m.name = 'zw_' + name;
+    const m = this.netz = new THREE.InstancedMesh(g, stoff(v, f), max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.renderOrder = name === 'schild' ? 5 : name === 'glanz' ? 9 : name === 'nichts' ? 1 : 6; m.material.depthWrite = name === 'nichts'; m.visible = false; m.count = 0; m.name = 'zw_' + name;
   }
   setze(mat, k, th, seed, kraft, a, b) { if (this.n >= this.max || kraft <= 0.002) return; const i = this.n++, g = this.netz.geometry.attributes; this.netz.setMatrixAt(i, mat); g.i0.setXYZW(i, k, th, seed, kraft); g.i1.setXYZW(i, a, b, 0, 0); }
   fertig() { const m = this.netz, g = m.geometry.attributes; m.count = this.n; m.visible = this.n > 0; if (this.n) m.instanceMatrix.needsUpdate = g.i0.needsUpdate = g.i1.needsUpdate = true; this.n = 0; }
@@ -107,7 +110,7 @@ class Huelle {
 
 // ================================================================ Siegel frei im Raum: Viereck in der xy-Ebene; i0 = (Aufbau 0..1, Farbwelt, Tafelfeld, Stärke), i1 = (Drehung, Lagen, -, -)
 const SIEGEL = `vec2 dre(vec2 p, float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c) * p; }
-  float lage(vec2 p, float feld, float a, int k){ p = dre(p, a) * 0.965; if (max(abs(p.x), abs(p.y)) > 0.995) return 0.0; vec2 q = (vec2(p.x, p.y) * 0.5 + 0.5 + vec2(mod(feld, 4.0), 3.0 - floor(feld / 4.0 + 0.01))) * 0.25; vec3 c = texture2D(siegel, q).rgb; return k == 0 ? c.r : k == 1 ? c.g : c.b; }
+  float lage(vec2 p, float feld, float a, int k){ feld = floor(feld + 0.5); p = dre(p, a) * 0.965; if (max(abs(p.x), abs(p.y)) > 0.995) return 0.0; vec2 q = (vec2(p.x, p.y) * 0.5 + 0.5 + vec2(mod(feld, 4.0), 3.0 - floor(feld / 4.0 + 0.01))) * 0.25; vec3 c = texture2D(siegel, q).rgb; return k == 0 ? c.r : k == 1 ? c.g : c.b; }
   void kreisbild(vec2 p, float feld, float auf, float dreh, float th, out vec3 L, out float D){
     float r = length(p), w = atan(p.x, p.y) / 6.28318 + 0.5, e1 = smoothstep(0.0, 0.06, auf * 1.5 - w), e2 = smoothstep(0.0, 0.10, auf * 1.7 - 0.35 - abs(w * 2.0 - 1.0)), e3 = smoothstep(0.45, 0.85, auf + (0.35 - r) * 0.5);
     float A = lage(p, feld, dreh * 0.35, 0) * e1, B = lage(p, feld, -dreh * 0.62, 1) * e2, C = lage(p, feld, 0.0, 2) * e3, kopf = exp(-abs(auf * 1.5 - w) * 40.0) * smoothstep(0.62, 0.72, r) * smoothstep(0.95, 0.88, r) * step(auf, 0.72);
@@ -274,6 +277,7 @@ class Satz {
 // ================================================================ Das Werk: bleibt über alle Runs bestehen, jede Ansicht hängt es in ihre Szene
 let WERK = null; const KUNST = {}, VORRAT = {};
 export const kunst = (id, teile) => { KUNST[id] = teile; };
+export const klangVon = (id, part) => KUNST[id]?.[part]?.ton;
 export const vorrat = (name, pc, quest) => { VORRAT[name] = [pc, quest]; };
 export const kannZauber = (id, part) => part ? !!KUNST[id]?.[part] : !!KUNST[id];
 export const zauberwerk = (view) => { if (!DA) return null; WERK ||= new Werk(); if (view && WERK.view !== view) WERK.an(view); return WERK; };
@@ -290,7 +294,7 @@ class Werk {
   get t() { return ZEIT.value; }
   // Eine Phase eines Zaubers starten. f verhält sich nach außen wie ein Effekt aus rune-player.js (root, left, age, stop, follow, end)
   spiele(player, id, part, o = {}) {
-    const K = KUNST[id][part], root = new THREE.Object3D(), loop = o.loop ?? ['area', 'beam', 'flight'].includes(part), f = { id, part, root, age: 0, loop, dauer: o.dauer ?? (K.d || 1), left: o.life ?? (loop && o.dauer == null && !K.einmal ? Infinity : o.dauer != null && loop ? Infinity : K.d || 1), follow: o.follow, end: o.end, grow: [], zw: true, eigen: !!o.local, w: this, p: V(), q: new THREE.Quaternion(), g: V(1, 1, 1), sd: Math.random(), z: {}, neu: true };
+    const K = KUNST[id][part], root = new THREE.Object3D(), loop = o.loop ?? ['area', 'beam', 'flight'].includes(part), f = { id, part, root, age: 0, loop, dauer: o.dauer ?? (K.d || 1), left: o.life ?? (loop && o.dauer == null && !K.einmal ? Infinity : o.dauer != null && loop ? Infinity : K.d || 1), follow: o.follow, end: o.end, grow: [], zw: true, eigen: !!o.local, w: this, p: V(), q: new THREE.Quaternion(), g: V(1, 1, 1), sd: Math.random(), z: {}, neu: true, fest: !!K.d };
     if (o.life != null) f.dauer = o.life; (o.parent || player.scene).add(root); root.name = 'zw_' + id + '_' + part; const at = o.at && (o.at.isVector3 ? o.at : Array.isArray(o.at) ? V(...o.at) : V(o.at.x, o.at.y, o.at.z)); if (at) root.position.copy(at);
     if (o.scale != null) Array.isArray(o.scale) ? root.scale.fromArray(o.scale) : root.scale.setScalar(o.scale); f.stop = () => player.stop(f); f.aim = (v) => player.aim(f, v); if (o.dir) player.aim(f, o.dir); if (o.to) player.segment(f, at, o.to); if (o.yaw != null) root.rotation.y = o.yaw;
     if (part === 'impact') this.treffer.push([root.position.x, root.position.z, this.t]);

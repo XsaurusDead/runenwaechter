@@ -11,7 +11,8 @@ import { PROJ_STYLE, spellFx, boomFx } from './spellfx.js';
 import { spawnCreature, instantiate, lib, creatures } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
-import { RARITY, ELEMENT, SPELLS } from './spells.js';
+import { NEU_KEYS } from './zauberwesen.js';
+import { seltenheit, ELEMENT, SPELLS } from './spells.js';
 import { sfx } from './audio.js';
 import { bosswerk } from './bosswerk.js';
 import { werkDa } from './sternenwerk.js';
@@ -174,7 +175,7 @@ export class View {
       let v = this.enemies.get(id);
       if (!v) v = this.createEnemy(id, ENEMY_KEYS[ki], x, y, z, rot);
       v.tx = x; v.ty = y; v.tz = z; v.trot = rot; v.hp = hp; v.st = st; v.wind = wind / 100; v.mv = flags & 1; v.slow = !!(flags & 2); v.run = !!(flags & 4); v.stun = !!(flags & 8); v.atk = atk; v.missing = 0;
-      v.curse = !!(flags & 16); v.mark = !!(flags & 32); v.rooted = !!(flags & 64); v.burn = !!(flags & 128); v.poison = !!(flags & 256);
+      v.curse = !!(flags & 16); v.mark = !!(flags & 32); v.rooted = !!(flags & 64); v.burn = !!(flags & 128); v.poison = !!(flags & 256); v.halt = !!(flags & 512); v.furcht = !!(flags & 1024);
     }
     for (const [id, v] of this.enemies) if (!seen.has(id) && v.gone == null) { v.missing = (v.missing || 0) + 1; if (v.missing > 3) v.gone = v.dead ? 1.2 : 0.01; }
     const pseen = new Set(), mySlot = this.ctx.mySlot();
@@ -194,6 +195,7 @@ export class View {
       v.tx = x; v.ty = y; v.tz = z;
     }
     for (const [id, v] of this.picks) if (!kseen.has(id)) { this.fliegend.push(v); this.picks.delete(id); }
+    this.runeFX.wesen(s.w || []); this.zeitsteht = (s.w || []).some(w => NEU_KEYS[w[1]] === 'weltenstille') ? 0.12 : 1;
   }
 
   createEnemy(id, key, x, y, z, rot) {
@@ -384,8 +386,8 @@ export class View {
   samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : []), ...[...VORAB.values()].filter(q => q.ebene === this.ctx.ebene).map(q => q.netz ??= q.fn())]; }
 
   createPick(kind, q, spell) {
-    const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(3, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? stufe : ''), neu = fundDa(n);
-    const col = { mana: 0x4a8cff, trank: 0xff4a5a, rolle: RARITY[stufe].color, schluessel: 0xffd040, seele: 0xb8ffd8, muenzen: 0xffc83a }[art], alt = neu ? null : new THREE.Group();   // alt: Modell aus dem Kit, falls das Fundstück noch nicht geladen ist oder fehlt
+    const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(4, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? Math.min(3, stufe) : ''), neu = fundDa(n);
+    const col = { mana: 0x4a8cff, trank: 0xff4a5a, rolle: seltenheit(stufe).color, schluessel: 0xffd040, seele: 0xb8ffd8, muenzen: 0xffc83a }[art], alt = neu ? null : new THREE.Group();   // alt: Modell aus dem Kit, falls das Fundstück noch nicht geladen ist oder fehlt
     if (alt) {
       const p = instantiate(art === 'mana' || art === 'trank' ? 'Trank' : art === 'rolle' ? 'Zauberrolle' : art === 'schluessel' && lib.KeyGold ? 'KeyGold' : 'Muenze'); alt.add(p); p.scale.setScalar(art === 'mana' || art === 'trank' ? 1.5 : art === 'rolle' ? 1.3 : art === 'schluessel' && lib.KeyGold ? 7 : 0.3);
       if (art === 'mana' || art === 'trank') p.add(instantiate('Trank_Korken')); if (art === 'schluessel') p.rotation.x = Math.PI / 2;
@@ -527,7 +529,7 @@ export class View {
   // ------------------------------------------------------------ Pro Frame
   update(dt, players, camQuat) {
     this.players = players;
-    this.runeFX.update(dt); this.bw.update(dt);
+    this.runeFX.update(dt); this.bw.update(dt * (this.zeitsteht ?? 1));
     this.updateFog(dt);
     this.time += dt; this.frame = (this.frame || 0) + 1;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
@@ -569,13 +571,13 @@ export class View {
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.tarn && v.st === 8 && v.actions[L.tarn] ? L.tarn : L.idle, 0.25); }   // look.tarn: reglos, solange der Gegner niemanden bemerkt hat
       }
       // Bewegung: ferne Gegner nur in jedem zweiten oder dritten Bild, was gerade niemand sieht gar nicht
-      v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun ? 0 : 1); if (!v.root.visible) continue;
+      v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun || v.halt && !v.def.boss && !v.def.mini ? 0 : 1) * (v.halt ? 0.12 : 1); if (!v.root.visible) continue;
       const dran = !!v.bossBar || (this.frame + id) % takt(off) === 0; v.skel ??= knochenVon(v.root); for (const s of v.skel) s.rast = !dran;
       if (dran) { v.mixer.update(v.lag); v.lag = 0; }
       this.neige(v, dt);
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
-      const want = v.flashT > 0 ? 2 : v.slow || v.stun ? 1 : 0;
+      const want = v.flashT > 0 ? 2 : v.slow || v.stun || v.halt ? 1 : 0;
       if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) c?.setScalar(v.bossBar ? 0.16 : 0.34); else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
       if (!want && v.glimm) for (const m of v.mats) m.userData.dis?.uTon.value.copy(v.glimm);   // zweite Phase: der Körper glimmt in der Farbe des Bosses (bosswerk.js)
       if (v.bar?.visible || v.bossBar?.visible) v.balken?.update(dt, v.hp / 100);

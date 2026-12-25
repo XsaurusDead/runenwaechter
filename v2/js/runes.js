@@ -11,6 +11,11 @@ function wave() { const p = []; for (let i = 0; i <= 32; i++) { const t = i / 32
 function scurve() { const p = []; for (let i = 0; i <= 32; i++) { const t = i / 32; p.push([0.5 + Math.sin(t * Math.PI * 2) * 0.35, 1 - t]); } return p; }
 function eight() { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI * 2; p.push([0.5 + Math.sin(t) * 0.5, 0.5 + Math.sin(t * 2) * 0.3]); } return p; }
 function moon() { const p = []; for (let i = 0; i <= 24; i++) { const a = Math.PI * 0.25 + i / 24 * Math.PI * 1.5; p.push([0.6 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]); } return p; }
+function loops() { const p = []; for (let i = 0; i <= 54; i++) { const t = -0.35 + i / 54 * (Math.PI * 6 + 0.7) - Math.PI * 0; p.push([0.5 + (t / (Math.PI * 6) - 0.5) * 0.72 - Math.sin(t) * 0.14, 0.5 - Math.cos(t) * 0.38]); } return p; }
+function clover() { const p = []; for (let i = 0; i < 42; i++) { const a = i / 42 * Math.PI, r = 0.56 * Math.sin(3 * a); p.push([0.5 + Math.cos(a) * r, 0.42 + Math.sin(a) * r]); } return p; }
+function eightV() { return eight().map(([x, y]) => [0.5 + (y - 0.5) * 1.15, x]); }
+function sickle() { const p = []; for (let i = 0; i <= 18; i++) { const a = Math.PI * (0.32 + i / 18 * 1.36); p.push([0.62 + Math.cos(a) * 0.55, 0.5 + Math.sin(a) * 0.52]); } for (let i = 1; i < 12; i++) { const a = Math.PI * (1.62 - i / 12 * 1.24); p.push([0.9 + Math.cos(a) * 0.45, 0.5 + Math.sin(a) * 0.45]); } return p; }
+const loopTop = (() => { const p = [[0.5, 0], [0.5, 0.46]]; for (let i = 1; i <= 18; i++) { const a = -Math.PI / 2 + i / 18 * Math.PI * 2; p.push([0.5 + Math.cos(a) * 0.3, 0.73 + Math.sin(a) * 0.27]); } return p; })();
 
 // line: gerader Strich (nur die Richtung zählt). closed: geschlossene Form (Startpunkt und Richtung egal).
 export const RUNES = {
@@ -49,7 +54,7 @@ export const RUNES = {
   acht: { name: 'Acht', closed: true, pts: eight() },
   halbmond: { name: 'Halbmond', pts: moon() },
   tropfen: { name: 'Tropfen', closed: true, pts: [[0.5, 1], [0.85, 0.4], [0.75, 0.12], [0.5, 0], [0.25, 0.12], [0.15, 0.4]] },
-  auge: { name: 'Auge', closed: true, pts: [[0, 0.5], [0.25, 0.8], [0.5, 0.9], [0.75, 0.8], [1, 0.5], [0.75, 0.2], [0.5, 0.1], [0.25, 0.2]] },
+  auge: { name: 'Auge mit Träne', pts: [[0, 0.62], [0.22, 0.88], [0.5, 1], [0.78, 0.88], [1, 0.62], [0.78, 0.4], [0.5, 0.32], [0.22, 0.4], [0, 0.62], [0.12, 0.2], [0.4, 0]] },
   angelhaken: { name: 'Angelhaken', pts: [[0.7, 1], [0.7, 0.3], [0.55, 0.05], [0.3, 0], [0.1, 0.15], [0.05, 0.4]] },
   schleife: { name: 'Schleife', pts: [[1, 0], [0.4, 0.75], [0.2, 1], [0, 0.75], [0.2, 0.5], [0.4, 0.75], [1, 1]] },
   omega: { name: 'Omega', pts: [[0, 0], [0.3, 0], [0.12, 0.35], [0.15, 0.75], [0.5, 1], [0.85, 0.75], [0.88, 0.35], [0.7, 0], [1, 0]] },
@@ -65,6 +70,31 @@ export const RUNES = {
   tee: { name: 'T', pts: [[0, 1], [1, 1], [0.5, 1], [0.5, 0]] },
   ypsilon: { name: 'Ypsilon', pts: [[0, 1], [0.5, 0.5], [1, 1], [0.5, 0.5], [0.5, 0]] },
   pfeil_r: { name: 'Pfeil nach rechts', pts: [[0, 0.5], [1, 0.5], [0.6, 0.85], [1, 0.5], [0.6, 0.15]] },
+  // Runen der 25 neuen und der fünf mythischen Zauber
+  treppe: { name: 'Treppe', pts: [[0, 1], [0, 0.66], [0.33, 0.66], [0.33, 0.33], [0.66, 0.33], [0.66, 0], [1, 0]] },
+  fahne: { name: 'Fahne', pts: [[0, 0], [0, 1], [1, 0.74], [0, 0.48]] },
+  schluessel: { name: 'Schlüssel', pts: loopTop },
+  vier: { name: 'Vier', pts: [[0.7, 0], [0.7, 1], [0, 0.35], [1, 0.35]] },
+  raido: { name: 'R-Rune', pts: [[0, 0], [0, 1], [0.8, 0.77], [0, 0.5], [0.9, 0]] },
+  kreuz: { name: 'Kreuzband', pts: [[0, 1], [1, 0], [1, 1], [0, 0]] },
+  othala: { name: 'Odal', pts: [[0, 0], [0.85, 0.65], [0.5, 1], [0.15, 0.65], [1, 0]] },
+  falter: { name: 'Falter', closed: true, pts: [[0, 0], [0, 1], [1, 0], [1, 1]] },
+  pilz: { name: 'Pilz', closed: true, pts: [[0.36, 0], [0.36, 0.45], [0, 0.45], [0.12, 0.85], [0.5, 1], [0.88, 0.85], [1, 0.45], [0.64, 0.45], [0.64, 0]] },
+  locken: { name: 'Locken', pts: loops() },
+  zinne: { name: 'Zinnen', pts: [[0, 0], [0, 1], [0.33, 1], [0.33, 0.35], [0.67, 0.35], [0.67, 1], [1, 1], [1, 0]] },
+  natter: { name: 'Natter', pts: [[0, 1], [1, 0.8], [0, 0.6], [1, 0.4], [0, 0.2], [1, 0]] },
+  hammer: { name: 'Hammer', pts: [[0.5, 0], [0.5, 0.52], [0, 0.52], [0, 1], [1, 1], [1, 0.52], [0.5, 0.52]] },
+  hut: { name: 'Zauberhut', pts: [[0, 0], [0.3, 0], [0.5, 1], [0.7, 0], [1, 0]] },
+  trichter: { name: 'Trichter', pts: [[0, 1], [0.3, 1], [0.5, 0], [0.7, 1], [1, 1]] },
+  puls: { name: 'Herzschlag', pts: [[0, 0.4], [0.3, 0.4], [0.42, 1], [0.58, 0], [0.7, 0.4], [1, 0.4]] },
+  kleeblatt: { name: 'Kleeblatt', closed: true, pts: clover() },
+  achter: { name: 'Stehende Acht', closed: true, pts: eightV() },
+  berkana: { name: 'B-Rune', closed: true, pts: [[0, 0], [0, 1], [0.85, 0.76], [0, 0.5], [1, 0.25]] },
+  schwert: { name: 'Schwert', pts: [[0, 0.68], [1, 0.68], [0.5, 1], [0.5, 0]] },
+  labyrinth: { name: 'Labyrinth', pts: [[0, 0], [0, 1], [1, 1], [1, 0], [0.32, 0], [0.32, 0.66], [0.68, 0.66], [0.68, 0.33]] },
+  sichelmond: { name: 'Blutsichel', closed: true, pts: sickle() },
+  klauen: { name: 'Klauen', pts: [[0, 1], [0.1, 0.35], [0.33, 1], [0.5, 0], [0.67, 1], [0.9, 0.35], [1, 1]] },
+  ewig: { name: 'Zeitknoten', pts: [[0, 1], [1, 0.62], [0.5, 0.38], [0, 0.62], [1, 1], [1, 0.5], [0.5, 0], [0, 0.5]] },
 };
 
 // ---------------------------------------------------------------- Erkennung
@@ -153,7 +183,9 @@ function ohneHaken(q) {
 function ring(q, size) {
   const m = q.length; let bi = 0, bj = m - 1, bd = Infinity;
   for (let i = 0; i < m * 0.16; i++) for (let j = Math.floor(m * 0.8); j < m; j++) { const d = dist(q[i], q[j]) + (i + m - 1 - j) * size * 0.002; if (d < bd) { bd = d; bi = i; bj = j; } }
-  const o = q.slice(bi, bj + 1); o.push(o[0]); return { q: o, spalt: bd / size };
+  // Stiel: Wie weit ragt das Abgeschnittene aus der Form heraus? Beim Überzeichnen liegt es auf der Linie, bei Schlüssel, Hammer oder Fahne steht es ab
+  let stiel = 0; const ab = (k) => { let d = Infinity; for (let i = bi; i <= bj; i += 2) d = Math.min(d, dist(q[i], q[k])); stiel = Math.max(stiel, d); }; for (let k = 0; k < bi; k += 2) ab(k); for (let k = m - 1; k > bj; k -= 2) ab(k);
+  const o = q.slice(bi, bj + 1); o.push(o[0]); return { q: o, spalt: bd / size, stiel: stiel / size };
 }
 
 // Vorlagen: offene Formen in beide Richtungen, geschlossene mit jedem Eckpunkt als Start
@@ -224,7 +256,7 @@ export function matchRunes(points, ids) {
     const zu = R.spalt < 0.42 && len > size * 1.9 ? lagen(glatt(resample(R.q, N))) : null, f = features(points), fr = zu ? features(R.q) : f;
     for (const id of ids) {
       const r = RUNES[id]; if (r.line != null) continue;
-      let d = Infinity; for (const F of offen) d = Math.min(d, bestOf(F, r.tpl)); if (r.closed && zu) d = Math.min(d, bestOf(zu, r.tpl) + Math.max(0, R.spalt - 0.12) * 0.12);
+      let d = Infinity; for (const F of offen) d = Math.min(d, bestOf(F, r.tpl)); if (r.closed && zu) d = Math.min(d, bestOf(zu, r.tpl) + Math.max(0, R.spalt - 0.12) * 0.12 + Math.max(0, R.stiel - 0.1) * 0.5);
       let score = PUNKTE(d); const F = r.closed && zu ? fr : f;
       if (r.closed && !zu) score -= 0.12;                    // geschlossene Form muss (fast) geschlossen sein
       if (!r.closed && res.closed && R.spalt < 0.12) score -= 0.03;

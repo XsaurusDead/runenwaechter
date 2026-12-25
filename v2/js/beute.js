@@ -47,8 +47,9 @@ export const PICK_ART = { trank: ['Heiltrank', 1.75], mana: ['Manatrank', 1.75],
 export class Beutestueck extends THREE.Group {
   constructor(kind, q, farbe, alt) {
     super(); const [n, s] = PICK_ART[kind]; this.kind = kind; this.gr = s; this.t = 0; this.ph = Math.random() * 6.28; this.dreh = new THREE.Group(); this.add(this.dreh);
-    this.stueck = new Fundstueck(kind === 'rolle' ? n + q : n, { alt }); this.dreh.add(this.stueck); this.stueck.beiFertig = () => { this.stueck.scale.setScalar(s); this.stueck.position.y = kind === 'trank' || kind === 'mana' ? -0.07 * s : 0; this.children.forEach(o => { if (o.isSprite) o.visible = false; }); };
-    if (kind === 'rolle' && q > 0 || kind === 'schluessel') { this.strahl = new Fundstueck('Strahl', { farbe }); this.strahl.position.y = kind === 'rolle' ? -0.55 : -0.8; const h = kind === 'schluessel' ? 9 : 1.6 + q * 0.7; this.breit = kind === 'schluessel' ? 4.5 : 2.6 + q * 0.5; this.strahl.scale.set(this.breit, h, this.breit); this.add(this.strahl); }
+    this.stueck = new Fundstueck(kind === 'rolle' ? n + Math.min(3, q) : n, { alt, ...(q > 3 ? { farbe, eigen: true } : {}) });   // mythisch: die legendäre Rolle, aber blutrot glühend
+     this.dreh.add(this.stueck); this.stueck.beiFertig = () => { this.stueck.scale.setScalar(s); this.stueck.position.y = kind === 'trank' || kind === 'mana' ? -0.07 * s : 0; this.children.forEach(o => { if (o.isSprite) o.visible = false; }); };
+    if (kind === 'rolle' && q > 0 || kind === 'schluessel') { this.strahl = new Fundstueck('Strahl', { farbe }); this.strahl.position.y = kind === 'rolle' ? -0.55 : -0.8; const h = kind === 'schluessel' ? 9 : q > 3 ? 14 : 1.6 + q * 0.7; this.breit = kind === 'schluessel' ? 4.5 : 2.6 + q * 0.5; this.strahl.scale.set(this.breit, h, this.breit); this.add(this.strahl); }
   }
   // auge: Kopf des Spielers. Weit entfernte Stücke bewegen nur noch ihre Lage, nicht mehr jeden Knochen.
   update(dt, auge) {

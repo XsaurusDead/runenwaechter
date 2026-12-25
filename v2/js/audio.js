@@ -80,6 +80,13 @@ const SFX = {
   hurt: () => { tone('sawtooth', 140, 70, 0.3, 0.3); noise(0.25, 0.3, 'lowpass', 800, 150); },
   coin: () => { tone('square', 1320, 1320, 0.06, 0.06); tone('square', 1760, 1760, 0.12, 0.06, 0.06); },
   potion: () => { tone('sine', 400, 900, 0.3, 0.15); },
+  // Mythischer Zauber: tiefer Paukenschlag, aufsteigender Moll-Chor, langes Grollen
+  mythos: () => { tone('sine', 72, 30, 1.6, 0.5); noise(1.4, 0.4, 'lowpass', 900, 60); [110, 131, 165, 220, 262].forEach((f, i) => { tone('sawtooth', f, f * 1.004, 1.5, 0.05, 0.08 + i * 0.09); tone('sine', f * 2, f * 2.01, 1.2, 0.05, 0.12 + i * 0.09); }); noise(1.1, 0.12, 'highpass', 2600, 7000, 0.35); },
+  grollen: () => { tone('sine', 52, 34, 1.8, 0.42); noise(1.7, 0.3, 'lowpass', 260, 60); },
+  glas: () => { noise(0.4, 0.32, 'highpass', 8200, 3200); for (let i = 0; i < 7; i++) tone('sine', 2100 + i * 410, 1700 + i * 380, 0.3, 0.05, i * 0.025); },
+  fels: () => { noise(0.5, 0.5, 'lowpass', 900, 90); tone('sine', 120, 42, 0.42, 0.42); noise(0.35, 0.18, 'bandpass', 1500, 500, 0.06); },
+  raben: () => { for (let i = 0; i < 3; i++) { tone('sawtooth', 620 - i * 60, 380, 0.16, 0.05, i * 0.13); noise(0.13, 0.1, 'bandpass', 1500, 900, i * 0.13, 3); } },
+  geist: () => { tone('sine', 340, 880, 0.5, 0.12); tone('sawtooth', 900, 240, 0.9, 0.06, 0.25); noise(1.0, 0.24, 'bandpass', 900, 2600, 0.2, 2); },
   rune: () => { [660, 880, 1320].forEach((f, i) => tone('triangle', f, f * 1.01, 0.6, 0.1, i * 0.1)); },
   levelUp: () => { [392, 523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.35, 0.16, i * 0.09)); },
   enemyShoot: () => { tone('sine', 300, 120, 0.4, 0.15); },

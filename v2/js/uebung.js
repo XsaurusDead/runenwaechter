@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { Sim, registerEnemies } from './sim.js';
 import { View } from './view.js';
 import { Caster } from './cast.js';
-import { SPELLS, RARITY, ELEMENT, FINDABLE, spellStats, wirkung } from './spells.js';
+import { SPELLS, RARITY, MYTHISCH, ELEMENT, FINDABLE, MYTHEN, seltenheit, spellStats, wirkung } from './spells.js';
 import { RUNES } from './runes.js';
 import { OG, PUPPEN, KREIS, RAUM, inRaum, inWelt } from './schlossplan.js';
 import { stueck } from './sammlung.js';
 import { hex } from './board.js';
 import { sfx } from './audio.js';
-import { profile, spellOwned, upOf, addStat } from './progress.js';
+import { profile, spellOwned, mythosBekannt, upOf, addStat } from './progress.js';
 import * as ss from '../../sternensiegel/control.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), EL = Object.keys(ELEMENT), dez = (v, n = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: n }), lose = (l) => l[Math.floor(Math.random() * l.length)];
@@ -53,7 +53,7 @@ class Strich {
 export function macheUebung(D) {
   const { hub, G, rig, me, casting, fx, texts } = D, r = RAUM.uebung, b = hub.raeume.uebung, col = D.layout.colFor(OG), dinge = hub.dinge, st = D.stations.boards.uebung;
   const W = (x, y, z) => { const [a, c] = inWelt(r, x, z); return V(a, OG + y, c); }, MITTE = W(KREIS.x, 0, KREIS.z);
-  const S = { el: 0, wahl: 'feuerball', q: 0, geuebt: '', genau: 0, bild: null, daneben: false, schaden: 0, letzt: -9, gefaellt: 0, name: '' };
+  const S = { el: 0, blatt: 0, hinweis: 0, wahl: 'feuerball', q: 0, geuebt: '', genau: 0, bild: null, daneben: false, schaden: 0, letzt: -9, gefaellt: 0, name: '' };
   const zauber = () => SPELLS[S.wahl], L = { name: 'Übungssaal', R: 60, col, heightAt: () => OG, ceil: 3.9, level: 0 };
 
   // ---------------------------------------------------------------- Die drei Strohpuppen: Pendel auf einer Feder
@@ -123,13 +123,14 @@ export function macheUebung(D) {
   // ---------------------------------------------------------------- Auswahl neben dem Kreis: Element, Zauber, Seltenheit
   const waehle = (id, q = S.q) => { S.wahl = id; S.q = q; S.genau = 0; S.schaden = 0; dein.netz.visible = false; dein.Q = null; if (UG.cds) UG.cds.s0 = 0; vorlage(); sfx('draw'); st.invalidate(); };
   st.set((ui) => {
-    const { W: B } = ui, ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.el]), sp = zauber(), hat = spellOwned(S.wahl), up = upOf(S.wahl), werte = spellStats(S.wahl, S.q, up), w = wirkung(S.wahl, up, S.q);
-    ui.frame('Übungssaal', 'Probier jeden Zauber aus'); ui.tabs(EL.map(e => ELEMENT[e].name), S.el, 108, (i) => { S.el = i; sfx('draw'); }, { colors: EL.map(e => hex(ELEMENT[e].color)) });
-    const rh = Math.min(100, 512 / ids.length); ids.forEach((id, i) => { const q = SPELLS[id], y = 174 + i * rh, h = rh - 9, eigen = spellOwned(id); ui.button(36, y, 380, h, q.name, () => waehle(id), { sel: id === S.wahl, align: 'left', reserve: 66, sub: eigen ? 'gehört dir' : 'zum Ausprobieren', color: '#ffffff', size: 26 }); ui.rune(q.rune, 350, y + h / 2 - 27, 54, hex(q.color)); });
+    const { W: B } = ui, mythos = S.el === EL.length, alle = mythos ? MYTHEN : FINDABLE.filter(id => SPELLS[id].el === EL[S.el]), JE = 5, seiten = Math.ceil(alle.length / JE), blatt = Math.min(S.blatt || 0, seiten - 1), ids = alle.slice(blatt * JE, blatt * JE + JE), sp = zauber(), hat = spellOwned(S.wahl), up = upOf(S.wahl), werte = spellStats(S.wahl, S.q, up), w = wirkung(S.wahl, up, S.q);
+    ui.frame('Übungssaal', 'Probier jeden Zauber aus'); ui.tabs([...EL.map(e => ELEMENT[e].name), MYTHISCH.name], S.el, 108, (i) => { S.el = i; S.blatt = 0; sfx('draw'); }, { colors: [...EL.map(e => hex(ELEMENT[e].color)), '#ff5a68'] });
+    const rh = seiten > 1 ? 88 : Math.min(100, 512 / ids.length); if (seiten > 1) { ui.button(36, 622, 120, 58, '‹', () => { S.blatt = (blatt + seiten - 1) % seiten; sfx('draw'); }, { size: 34 }); ui.text(`${blatt + 1} / ${seiten}`, 226, 651, { size: 25, align: 'center', color: '#b8acc8' }); ui.button(296, 622, 120, 58, '›', () => { S.blatt = (blatt + 1) % seiten; sfx('draw'); }, { size: 34 }); }
+    ids.forEach((id, i) => { const q = SPELLS[id], y = 174 + i * rh, h = rh - 9, eigen = spellOwned(id), kenn = !mythos || mythosBekannt(id); ui.button(36, y, 380, h, kenn ? q.name : '? ? ?', () => { if (kenn) waehle(id, mythos ? 4 : Math.min(3, S.q)); else { S.hinweis = performance.now() + 6000; sfx('locked'); st.invalidate(); } }, { sel: id === S.wahl, lock: !kenn, align: 'left', reserve: 66, sub: mythos ? kenn ? 'gefunden' : 'noch nicht gefunden' : eigen ? 'gehört dir' : 'zum Ausprobieren', color: kenn ? '#ffffff' : '#a8808a', size: 26 }); if (kenn) ui.rune(q.rune, 350, y + h / 2 - 27, 54, hex(q.color)); });
     const x = 436, br = B - 36 - x; ss.row(ui.g, x, 174, br, 132, hex(sp.color)); ui.rune(sp.rune, x + 14, 184, 112, hex(sp.color)); ui.text(sp.name, x + 142, 206, { size: 33, bold: true, title: true, color: '#fff3d4', maxW: br - 160 }); ui.text(sp.desc, x + 142, 244, { size: 22, color: '#cfe0ee', maxW: br - 160 }); ui.text(`Rune: ${RUNES[sp.rune].name}`, x + 142, 278, { size: 22, color: '#a8bccd', maxW: br - 160 });
-    RARITY.forEach((R, i) => ui.button(x + (i % 2) * (br / 2 + 4), 322 + Math.floor(i / 2) * 68, br / 2 - 4, 60, R.name, () => waehle(S.wahl, i), { sel: S.q === i, color: hex(R.color), size: 25 }));
+    if (sp.mythisch) { ss.row(ui.g, x, 322, br, 128, '#ff2a3c'); ui.text('Mythisch', x + br / 2, 362, { size: 38, bold: true, title: true, align: 'center', color: '#ff6a74' }); ui.text('Nur in Truhen, höchst selten. Schon voll ausgebaut.', x + br / 2, 414, { size: 22, align: 'center', color: '#ffc4c4', maxW: br - 40 }); } else RARITY.forEach((R, i) => ui.button(x + (i % 2) * (br / 2 + 4), 322 + Math.floor(i / 2) * 68, br / 2 - 4, 60, R.name, () => waehle(S.wahl, i), { sel: S.q === i, color: hex(R.color), size: 25 }));
     ui.text(`${w[0]}: ${w[1]}${w[2] === 'Schaden' ? '' : ' ' + w[2]} · ${sp.mana} Mana · lädt ${dez(werte.cd, 1)} s`, x + br / 2, 484, { size: 23, align: 'center', bold: true, color: '#ffe2a0', maxW: br - 10 });
-    ui.wrap(S.q === 3 && sp.legend ? `Legendär: ${sp.legend}.` : hat ? 'Mit deinen Verbesserungen aus dem Zauberladen.' : 'Freischalten kannst du ihn unten bei Mirko im Zauberladen.', x + br / 2, 524, br - 40, { size: 22, align: 'center', color: S.q === 3 ? hex(RARITY[3].color) : '#cfe0ee', maxLines: 2 });
+    ui.wrap(S.hinweis > performance.now() ? 'Mythische Zauber liegen in etwa jeder zweihundertsten Truhe. Wer einen findet, darf ihn hier für immer üben.' : sp.mythisch ? 'Kein Laden der Welt verkauft ihn, und nichts macht ihn stärker.' : S.q === 3 && sp.legend ? `Legendär: ${sp.legend}.` : hat ? 'Mit deinen Verbesserungen aus dem Zauberladen.' : 'Freischalten kannst du ihn unten bei Mirko im Zauberladen.', x + br / 2, 524, br - 40, { size: 22, align: 'center', color: S.q >= 3 ? hex(seltenheit(S.q).color) : '#cfe0ee', maxLines: 2 });
     ui.wrap('Beim Üben kostet Zaubern nichts, und alles lädt in einer Sekunde nach.', x + br / 2, 602, br - 40, { size: 21, align: 'center', color: '#a8bccd', maxLines: 2 });
     ui.text(`${G.char.name}: ${G.char.base.map(id => `${SPELLS[id].name} (${RUNES[SPELLS[id].rune].name})`).join(' · ')}`, B / 2, 706, { size: 21, align: 'center', color: '#b8acc8', maxW: B - 90 });
   });
@@ -165,7 +166,7 @@ export function macheUebung(D) {
       kreisK += ((U.an ? 1 : 0) - kreisK) * Math.min(1, dt * 5); ring.visible = da && kreisK > 0.01; ring.material.uniforms.k.value = kreisK; ring.material.uniforms.t.value = t;
       if (U.an) { LP.mana = 100; casting.update(dt); caster.update(dt); }
       if (sim) {
-        const wirkt = sim.projectiles.length || sim.zones.length || sim.timers.length || view.projs.size || view.predicted.size || view.zones.length || view.buffs.length || sim.enemies.some(e => e.dots.length || e.curseT > 0 || e.markT > 0 || e.slowT > 0 || e.hp < e.maxHp); ruht = wirkt ? 0 : ruht + dt;
+        const wirkt = sim.projectiles.length || sim.zones.length || sim.timers.length || sim.wesen.length || view.projs.size || view.predicted.size || view.zones.length || view.buffs.length || sim.enemies.some(e => e.dots.length || e.curseT > 0 || e.markT > 0 || e.slowT > 0 || e.hp < e.maxHp); ruht = wirkt ? 0 : ruht + dt;
         if (ruht < 4 || U.an) {
           sim.update(dt); for (const p of P) { const e = p.e, w = Math.hypot(e.kx, e.kz); if (w > 0.4) { stoss(p, e.kx, e.kz, Math.min(3.8, w * 0.28)); e.kx = e.kz = 0; } e.x = p.x; e.z = p.z; e.y = OG; if (e.st !== 5 && e.hp < e.maxHp && !e.dots.length && performance.now() - S.letzt > 4500) e.hp = Math.min(e.maxHp, e.hp + dt * 140); }
           sim.pickups.length = 0; const s = sim.snapshot(); for (const a of s.e) { a[5] = 0; if (a[7] === 5) a[7] = 1; } view.applySnapshot(s); view.update(dt, io.players(), camQuat); for (const v of view.enemies.values()) { v.puppe.g.visible = true; if (v.bar.visible && v.hp >= 100 && !v.puppe.liegt) v.bar.visible = false; if (v.puppe.liegt) v.bar.visible = false; }

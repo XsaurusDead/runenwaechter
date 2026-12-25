@@ -4,7 +4,7 @@ import * as ss from '../../sternensiegel/control.js';
 import * as THREE from 'three';
 import { Tafelwerk, werkDa } from './sternenwerk.js';
 import { drawRune } from './runes.js';
-import { SPELLS, RARITY, spellStats } from './spells.js';
+import { SPELLS, seltenheit, spellStats } from './spells.js';
 
 const FONT = '"Cinzel", Georgia, serif';
 const BODY = '"Alegreya Sans", "Segoe UI", sans-serif';
@@ -48,7 +48,7 @@ export function drawSpellList(g, W, H, s) {
     ss.row(g,32,y+4,W-64,rowH-8,e?hex(SPELLS[e.id].color):'#445e75');
     g.font = `600 20px ${BODY}`; g.fillStyle = '#adc8db'; g.fillText(i < 2 ? 'Basis' : `Slot ${i - 1}`, 45, y + rowH / 2);
     if (!e) { g.font = `500 24px ${BODY}`; g.fillStyle = '#9db3c7'; g.fillText('leer – Schriftrollen freigeschalteter Zauber liegen in Truhen', 130 + rowH, y + rowH / 2,715); return; }
-    const sp = SPELLS[e.id], R = RARITY[e.rarity], st = spellStats(e.id, e.rarity);
+    const sp = SPELLS[e.id], R = seltenheit(e.rarity), st = spellStats(e.id, e.rarity);
     drawRune(g, sp.rune, 112, y + 8, rowH - 16, hex(sp.color));
     g.font = `700 30px ${FONT}`; g.fillStyle = e.rarity ? art.ink(hex(R.color)) : '#ffffff'; g.fillText(sp.name, 130 + rowH, y + rowH * 0.36);
     g.font = `500 21px ${BODY}`; g.fillStyle = '#c6d9e7';

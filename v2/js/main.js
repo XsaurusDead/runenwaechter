@@ -15,7 +15,7 @@ import { Casting } from './casting.js';
 import { Caster } from './cast.js';
 import { Sim } from './sim.js';
 import { View } from './view.js';
-import { SPELLS, RARITY, ELEMENT, UPGRADES, CHARACTERS, spellStats, wirkung } from './spells.js';
+import { SPELLS, RARITY, ELEMENT, UPGRADES, CHARACTERS, spellStats, wirkung, seltenheit } from './spells.js';
 import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub, ladeSchloss } from './schloss.js';
 import { verbindeSchloss } from './schlossspiel.js';
@@ -40,7 +40,7 @@ import { haendeLeicht, buchSitz, FLASCHE } from './haende.js';
 import { Leib } from './leib.js';
 import { spurLeicht } from './spur.js';
 import { Mitstab } from './mitstab.js';
-import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, merkeSieg, collectAchievements, recordRun, startSlots, upOf, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, merkeSieg, collectAchievements, recordRun, startSlots, upOf, merkeMythos, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
@@ -139,7 +139,7 @@ const flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.2); scene.add(flashLi
 let flashT = 0, shakeT = 0;
 const rig = new Rig(renderer, scene, camera), leib = rig.leib = new Leib(scene);
 const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES, { leicht: lightKits(), klang: (n) => sfx(n), info: () => buchInfo(), cd: (e) => G.cds[e.key] || 0, stats: () => ({ coins: G.state === 'hub' ? profile.coins : G.coins }),
-  werte: (e) => { const up = upOf(e.id), w = wirkung(e.id, up, e.rarity || 0); return { element: ELEMENT[SPELLS[e.id].el]?.name, selten: RARITY[e.rarity || 0].name, cd: spellStats(e.id, e.rarity || 0, up).cd.toFixed(1).replace('.', ','), wirkung: w[1] && w[1] !== '0' ? `${w[0]}: ${w[1]}` : '' }; } });
+  werte: (e) => { const up = upOf(e.id), w = wirkung(e.id, up, e.rarity || 0); return { element: ELEMENT[SPELLS[e.id].el]?.name, selten: seltenheit(e.rarity || 0).name, cd: spellStats(e.id, e.rarity || 0, up).cd.toFixed(1).replace('.', ','), wirkung: w[1] && w[1] !== '0' ? `${w[0]}: ${w[1]}` : '' }; } });
 
 // ================================================================ Profil und Spielzustand
 const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
@@ -204,6 +204,7 @@ function handleEvent(ev) {
       LP.hpPause = G.diff.heilPause;   // nach einem Treffer setzt die Regeneration kurz aus
       LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
       sfx('hurt'); rig.pulse('right', 1, 150); rig.pulse('left', 1, 150);
+      if (LP.hp <= 0 && caster.rette()) { sfx('portal'); rig.pulse('right', 1, 300); G.view?.fxEvent({ k: 'neu', s: 'zeitumkehr', p: 'rettung', ...me.head, pid: me.id }); announce([{ t: 'Die Zeit dreht sich zurück!', c: '#ffd98a' }], 2.2); break; }
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; healLeft = manaLeft = 0; held = null; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
       break;
     case 'revive': if (!LP.alive) { LP.alive = true; LP.hp = Math.round(LP.maxHp * (ev.hp || 0.4)); LP.invuln = 1.5; sfx('heal'); announce([{ t: 'Du lebst wieder!', c: '#9aff9a' }], 2); } break;
@@ -225,7 +226,7 @@ function handleEvent(ev) {
       else if (ev.k === 'mana') { if (ev.by && ev.by !== me.id) break; LP.manaPotions = Math.min(3, LP.manaPotions + 1); sfx('potion'); texts.add('Manatrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#7ab0ff', 0.13, 0.9); }
       else if (ev.k === 'schluessel') { G.key = true; sfx('rune'); }
       else if (ev.k === 'rolle') { if (menu.open && menu.spec.offerId === ev.id && ev.by !== me.id) { menu.hide(); G.sim?.onOffer(me.id, { id: ev.id, take: false }); announce([{ t: 'Ein Mitspieler hat den Zauber genommen', c: '#d8cce8' }], 2.2); }
-        if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q === 3) { addStat('legendFound'); statsDirty = true; } sfx('rune'); announce([sp.name, { t: `${RARITY[ev.q].name} · Rune: ${runeName(sp.rune)}`, c: hex(RARITY[ev.q].color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
+        if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q >= 3) { addStat('legendFound'); statsDirty = true; } if (sp.mythisch) { addStat('mythFound'); merkeMythos(ev.s); } sfx(sp.mythisch ? 'mythos' : 'rune'); announce([sp.name, { t: `${seltenheit(ev.q).name} · Rune: ${runeName(sp.rune)}`, c: hex(seltenheit(ev.q).color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
     case 'tp': rig.teleport(ev.x, ev.z, ev.yaw ?? null, G.layout, ev.y); break; // die Ebene setzt den Spieler um (z. B. nach einem Sturz)
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
@@ -239,7 +240,7 @@ const runeName = (id) => RUNES[id]?.name || id;
 
 function offerSpell(ev) {
   if (G.paused || settings.open) { G.sim.onOffer(me.id, { id: ev.id, take: false }); return; }   // im Koop bei offenem Menü: später noch einmal anbieten
-  const sp = SPELLS[ev.s], R = RARITY[ev.q], up = upOf(ev.s), st = spellStats(ev.s, ev.q, up);
+  const sp = SPELLS[ev.s], R = seltenheit(ev.q), up = upOf(ev.s), st = spellStats(ev.s, ev.q, up);
   const hat = G.slots.findIndex(s => s?.id === ev.s), alt = G.slots[hat];
   // Schon im Buch und mindestens so gut: nicht fragen (die Rolle wird zu Münzen oder bleibt für die Mitspieler liegen)
   if (alt && alt.rarity >= ev.q) { G.floatText(`${sp.name} hast du schon`, '#d8cce8'); G.sim.onOffer(me.id, { id: ev.id, take: false, alt: true }); return; }
@@ -247,9 +248,9 @@ function offerSpell(ev) {
   const answer = (take, slot) => G.sim.onOffer(me.id, { id: ev.id, take, slot });
   const free = G.slots.findIndex(s => !s);
   const options = [];
-  if (alt) options.push({ key: '1', label: `Verbessern: ${RARITY[alt.rarity].name} → ${R.name}`, c: '#9aff9a', fn: () => answer(true, hat) });
+  if (alt) options.push({ key: '1', label: `Verbessern: ${seltenheit(alt.rarity).name} → ${R.name}`, c: '#9aff9a', fn: () => answer(true, hat) });
   else if (free >= 0) options.push({ key: '1', label: 'Aufnehmen', c: '#9aff9a', fn: () => answer(true, free) });
-  else G.slots.forEach((s, i) => options.push({ key: String(i + 1), label: `Ersetzt: ${SPELLS[s.id].name}`, c: hex(RARITY[s.rarity].color), fn: () => answer(true, i) }));
+  else G.slots.forEach((s, i) => options.push({ key: String(i + 1), label: `Ersetzt: ${SPELLS[s.id].name}`, c: hex(seltenheit(s.rarity).color), fn: () => answer(true, i) }));
   options.push({ key: '0', label: 'Liegen lassen', fn: () => answer(false) });
   openMenu({ title: sp.name, color: R.color, rune: sp.rune, runeColor: sp.color, lines, options, offerId: ev.id });
   sfx('chest');
@@ -662,7 +663,7 @@ net.on('message', (peer, msg) => {
     const r = MP.remotes.get(peer); if (!r) return; r.lastRx = performance.now();
     if (msg.t === 'pose' && Array.isArray(msg.p)) {
       const p = msg.p; for (let i = 1; i < 8; i++) if (!Number.isFinite(p[i])) return;   // Kopf oder Hand ohne Ort: die letzte gute Haltung gilt weiter
-      p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.alive = !!p[8];
+      p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.yaw = p[4]; r.alive = !!p[8];
       const frisch = performance.now() < (r.trankT || 0);   // eben erst einen Trank aufgehoben: die Meldung davor kennt ihn noch nicht, sonst hebt er mit vollem Gürtel noch einen auf
       r.potions = Math.max(p[12] || 0, frisch ? r.potions || 0 : 0); r.manaPotions = Math.max(p[15] || 0, frisch ? r.manaPotions || 0 : 0); r.jy = +p[14] || 0;
       const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
@@ -887,7 +888,7 @@ function update(dt) {
       LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + G.diff.mana * dt);
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
-      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = rig.jumpY; me.inGame = G.state === 'play';
+      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.yaw = rig.headYaw(); me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = rig.jumpY; me.inGame = G.state === 'play';
       if (G.state === 'play') { casting.update(dt); updatePotions(dt); }
       G.sim.update(dt);
       if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }

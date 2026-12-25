@@ -2,7 +2,8 @@
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
 import { schritt as kampfSchritt, kampfAI } from './bosskampf.js';
 import { EICHBART } from './bosse.js';
-import { spellStats, rollRarity, boltVels, SPELLS, UPGRADES } from './spells.js';
+import { spellStats, rollRarity, boltVels, SPELLS, UPGRADES, MYTHEN, MYTHISCH } from './spells.js';
+import { wirke, schritt as wesenSchritt, kraft, bohrt, stillstand, nachTreffer, nachKill, spiegel, schnapp } from './zauberwesen.js';
 import { Nav } from './nav.js';
 
 const POS = { x: 0, z: 0 };
@@ -24,14 +25,14 @@ export const PROJ = {
   glut: { r: 0.12 }, eis: { r: 0.1 }, feuerball: { r: 0.22 }, funke: { r: 0.14, g: 9.8 }, lanze: { r: 0.14 }, schatten: { r: 0.13 }, arkan: { r: 0.1 }, gift: { r: 0.2, g: 9.8, enemy: true }, fels: { r: 0.45, g: 9.8, enemy: true },
   dorn: { r: 0.1 }, phoenix: { r: 0.16 }, speer: { r: 0.2 }, kugel: { r: 0.3 }, klinge: { r: 0.9 }, kaefer: { r: 0.1 },
   // eigene Geschosse für Zauber, die sich vorher eines teilten (gleiche Flugbahn, anderes Aussehen)
-  stern: { r: 0.1 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
+  stern: { r: 0.1 }, kristall: { r: 0.18 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
   pfeil: { r: 0.07, enemy: true },   // Pfeilfallen (Ebene 1)
   bwhacke: { r: 0.42, enemy: true }, bwfass: { r: 0.4, g: 9.8, enemy: true },   // Morl: Wurfhacke, Sprengfass (gezeichnet in bosswerk.js)
   // Minibosse: Erdbrocken, Dorn, Netzballen, Kristallsplitter, Steinfaust, Glutkugel (gezeichnet in bosswerk.js)
   mberde: { r: 0.3, g: 9.8, enemy: true }, mbdorn: { r: 0.16, enemy: true }, mbnetz: { r: 0.35, g: 6, enemy: true }, mbsplitter: { r: 0.16, enemy: true }, mbfaust: { r: 0.45, enemy: true }, mbkugel: { r: 0.3, enemy: true },
 };
 // Bosse und Minibosse lassen sich nicht betäuben, fesseln oder wegstoßen, nur verlangsamen
-const zaeh = (e) => !!(e.def.boss || e.def.mini);
+const zaeh = (e) => !!(e.def.boss || e.def.mini), steht = (sim, e) => sim.wesen.length ? stillstand(sim, e.x, e.z, e) : 1;
 export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
 const punkt = (a, n) => { if (!Array.isArray(a) || a.length < n) return false; for (let i = 0; i < n; i++) if (typeof a[i] !== 'number' || !(Math.abs(a[i]) < 1e4)) return false; return true; };
@@ -58,7 +59,7 @@ export class Sim {
     this.diff = { hp: 1, dmg: 1, spawn: 1, coins: 1, loot: 1, ruhe: 1, tempo: 1, zugleich: 99, ...(opts.diff || {}) };
     // Im Laden freigeschaltete Zauber: { id: Stufe der Fundchance }. poolOf(pid) gibt den Vorrat eines Mitspielers. Ohne Vorrat fallen keine Zauberrollen.
     this.pool = opts.pool || {}; this.poolOf = opts.poolOf || (() => null);
-    this.chan = {}; this.ice = [];
+    this.chan = {}; this.ice = []; this.wesen = []; this.kraefte = {}; this.spiegelK = 0; this.zaubernd = false;   // zauberwesen.js: laufende Zauberwesen, Verstärkungen je Spieler
     // Ablauf der Ebene (Ziele, Boss, Ausgang) steckt im Skript des Layouts: start, update, onBossDead, chestLocked
     this.S = layout.script || {};
     this.geh = layout.walkAt || layout.walk || null;   // begehbarer Boden (Mine, Gletschertal, Höllenschlund)
@@ -79,7 +80,8 @@ export class Sim {
     this.io.emit({ t: 'done', win, time: Math.round(this.time), kills: this.kills, coins: this.coins, reward: win ? Math.round((this.L.reward ?? 120) * this.diff.coins) : 0, level: this.L.level ?? 1 });
   }
 
-  later(t, fn) { this.timers.push({ t, fn }); }
+  later(t, fn) { this.timers.push({ t, fn, z: this.zaubernd }); }   // z: gehört zu einem Zauber der Spieler (läuft in der Weltenstille weiter)
+  zauber(fn) { const v = this.zaubernd; this.zaubernd = true; try { fn(); } finally { this.zaubernd = v; } }
   players() { return this.io.players().filter(p => p.inGame); }
   alive() { return this.players().filter(p => p.alive); }
   hidden(p) { return ((this.buffs[p.id] || {}).schleier || 0) > this.time; }
@@ -148,6 +150,7 @@ export class Sim {
     if (e.curseT > 0) amount *= e.curseK;
     if (e.markT > 0) amount *= 1.25;
     if (o.vsSlow && e.slowT > 0) amount *= o.vsSlow;
+    if (e.wehrlosT > this.time) amount *= e.wehrlosK;
     // Bruchteile zählen mit (sonst bliebe +5 % bei kleinen Treffern ohne Wirkung), angezeigt wird gerundet
     amount = Math.max(1, amount); e.hp -= amount; if (e.hp < 0.5 && e.hp > 0) e.hp = 0;
     if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
@@ -161,6 +164,7 @@ export class Sim {
     else if (e.st === 8 || e.st === 9) this.aggro(e, by ? this.io.players().find(p => p.id === by) : null);
     // def.lethal(sim, e): eine Ebene kann den tödlichen Treffer abfangen (gibt true zurück, z. B. Wiedergeburt als Phönix)
     if (e.hp <= 0 && !(e.def.lethal && e.def.lethal(this, e, by))) this.kill(e, by, { ...o, wucht: amount });
+    if (this.wesen.length) nachTreffer(this, e, amount, by, color, o);
   }
   // Schaden über Zeit (Brand, Gift): je Element höchstens einer
   addDot(e, d) { e.dots = e.dots.filter(x => x.el !== d.el); e.dots.push({ ...d }); }
@@ -181,7 +185,7 @@ export class Sim {
       this.kills++; this.io.emit({ t: 'kill', id: e.id, by, el, ...w });
       if (by) { const pl = this.io.players().find(p => p.id === by); this.io.sendTo(by, { t: 'kh', el, k: e.key, boss: !!e.def.boss, cid: o.cid || '', far: !!pl && Math.hypot(pl.head.x - e.x, pl.head.z - e.z) > 30 }); }
     } else this.io.emit({ t: 'kill', id: e.id, ...w });
-    const y = e.y + e.def.hc;
+    const y = e.y + e.def.hc; nachKill(this, e, by);
     // Seelenernte: Mana für den Kill, legendär zusätzlich eine Heilseele
     if (o.reap && by && e.def.ai !== 'critter') { this.io.sendTo(by, { t: 'mana', a: o.reap }); if (o.soul) this.spawnPickup('seele', e.x, y, e.z, { v: 10 }); }
     // Fluch springt weiter, Giftwolke hinterlässt eine neue Wolke
@@ -253,7 +257,7 @@ export class Sim {
     for (const p of this.projectiles) {
       if (p.dead) continue;
       // Zeitblase bremst gegnerische Geschosse
-      const pdt = !p.owner && this.timeK(p.x, p.z) < 1 ? dt * this.timeK(p.x, p.z) : dt;
+      const zk = p.owner ? 1 : this.timeK(p.x, p.z) * stillstand(this, p.x, p.z), pdt = dt * zk; if (zk === 0) continue;
       p.life -= pdt;
       if (p.back) {
         // Windklinge kehrt zum Zaubernden zurück
@@ -375,7 +379,7 @@ export class Sim {
         }
       } else if (zn.edps != null) {
         zn.tick -= dt; if (zn.tick > 0) continue; zn.tick = 0.5;
-        for (const e of this.enemies) { if (e.st === 5 || (e.fly && (zn.kind === 'ranken' || zn.kind === 'brand')) || !this.inZone(zn, e.x, e.z, e.def.radius)) continue; this.damage(e, zn.edps * 0.5, zn.by, EL_C[zn.el] ?? 0, { el: zn.el, cid: zn.cid, slow: zn.slow, root: zn.root ? 0.7 : 0, dot: zn.dot }); }
+        for (const e of this.enemies) { if (e.st === 5 || (e.fly && (zn.kind === 'ranken' || zn.kind === 'brand')) || !this.inZone(zn, e.x, e.z, e.def.radius)) continue; this.damage(e, zn.edps * 0.5 * (zn.myth && zaeh(e) ? zn.myth : 1), zn.by, EL_C[zn.el] ?? 0, { el: zn.el, cid: zn.cid, slow: zn.slow, root: zn.root ? 0.7 : 0, dot: zn.dot }); }
       } else if (zn.kind === 'heil' || zn.kind === 'gift') {
         zn.tick -= dt; if (zn.tick > 0) continue; zn.tick = 0.5;
         for (const p of this.players()) {
@@ -404,7 +408,9 @@ export class Sim {
     const boss = c.id === this.L.bossChest?.id, y = 0.9;
     const near = pl || this.nearest(c.x, c.z, 12), dir = near ? Math.atan2(near.head.z - c.z, near.head.x - c.x) : null;
     const opener = pl?.id || by || near?.id; if (opener) this.io.sendTo(opener, { t: 'st', k: 'chest' });
-    const scroll = boss || this.rng() < 0.75 ? this.rollScroll(opener, boss ? 3 : 1) : null;
+    // Mythische Zauber: 0,5 % je Truhe, unabhängig von Schwierigkeit und Verbesserungen, auch ohne einen einzigen freigeschalteten Zauber
+    const mythos = this.rng() < MYTHISCH.chance ? { s: MYTHEN[Math.floor(this.rng() * MYTHEN.length)], q: 4 } : null, scroll = mythos || (boss || this.rng() < 0.75 ? this.rollScroll(opener, boss ? 3 : 1) : null);
+    if (mythos) { this.io.emit({ t: 'fx', k: 'mythos', x: r2(c.x), y: r2(c.y ?? this.H(c.x, c.z)), z: r2(c.z) }); this.io.emit({ t: 'ann', l: [{ t: 'Etwas Uraltes ist erwacht …', c: '#ff2a3c' }, { t: 'In der Truhe lag ein mythischer Zauber!', c: '#ffb0b0' }], d: 5 }); }
     // Ohne freigeschaltete Zauber gibt es statt der Rolle mehr Münzen
     const base = boss ? 60 : 8 + Math.floor(this.rng() * 14), bonus = this.vorrat(opener).length ? 0 : boss ? 40 : 10;
     this.spawnPickup('muenzen', c.x, y, c.z, { v: Math.round((base + bonus) * this.diff.coins), dir });
@@ -463,7 +469,7 @@ export class Sim {
     else if (msg.alt) {
       // Diesen Zauber hat der Spieler schon mindestens so gut. Gilt das für alle, wird die Rolle zu Münzen, sonst bleibt sie für die anderen liegen
       this.offer[pid + p.id] = this.time + 20; (p.alt ||= new Set()).add(pid); if (!this.alive().every(q => p.alt.has(q.id))) return;
-      p.dead = true; this.pickups = this.pickups.filter(q => !q.dead); this.spawnPickup('muenzen', p.x, p.y, p.z, { v: Math.round([10, 25, 60, 150][p.q] * this.diff.coins) });
+      p.dead = true; this.pickups = this.pickups.filter(q => !q.dead); this.spawnPickup('muenzen', p.x, p.y, p.z, { v: Math.round([10, 25, 60, 150, 500][p.q] * this.diff.coins) });
     } else { p.alt?.delete(pid); this.offer[pid + p.id] = this.time + 5; }
   }
 
@@ -471,7 +477,8 @@ export class Sim {
   update(dt) {
     if (this.done || this.over) return;
     this.time += dt; this.frame++;
-    for (const t of this.timers) { t.t -= dt; if (t.t <= 0 && !t.done) { t.done = true; t.fn(); } }
+    const steht = this.wesen.some(w => w.halt && w.t > 0) ? 0.12 : 1;   // Weltenstille: Angriffe der Bosse und Fallen der Ebene kriechen nur noch
+    for (const t of this.timers) { t.t -= t.z ? dt : dt * steht; if (t.t <= 0 && !t.done) { t.done = true; if (t.z) this.zauber(t.fn); else t.fn(); } }
     this.timers = this.timers.filter(t => !t.done);
     const L = this.L, players = this.alive(); this.merkeKaempfe();
     // Gruppen erwachen
@@ -487,10 +494,10 @@ export class Sim {
     this.S.update?.(this, dt, players);
     this.updateFog(dt, players);
     if (this.nav && this.enemies.some(e => e.st !== 8 && e.st !== 5)) this.nav.update(dt, players);
-    if (this.bw) kampfSchritt(this, dt, players);   // laufende Flächen der Bossangriffe
+    if (this.bw) kampfSchritt(this, dt * steht, players);   // laufende Flächen der Bossangriffe
     for (const e of this.enemies) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
-    this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
+    this.zauber(() => wesenSchritt(this, dt)); this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
     // Truhen öffnen sich nur durch einen Zauber. Wer davorsteht, bekommt einen Hinweis.
     for (const pl of players) for (const c of this.allChests()) if (!this.chests[c.id] && Math.hypot(pl.head.x - c.x, pl.head.z - c.z) < 1.9 && (this.offer[pl.id + 'ch' + c.id] || 0) < this.time) {
       this.offer[pl.id + 'ch' + c.id] = this.time + 12;
@@ -546,7 +553,9 @@ export class Sim {
         e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
     } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     if (e.x !== e.hx || e.z !== e.hz || rest) { e.hx = e.x; e.hz = e.z; e.hy = this.H(e.x, e.z); }
-    const gy = e.hy + e.fly + (e.jump || 0);
+    // Hochgeschleudert (Faust, Dornen, Wirbel): hub ist die Höhe, die ein Zauber will, hubY die erreichte. Oben kann niemand angreifen
+    if (e.hub > 0 || e.hubY > 0) { e.hubY = (e.hubY || 0) + ((e.hub || 0) - (e.hubY || 0)) * Math.min(1, dt * 11); e.hub = Math.max(0, (e.hub || 0) - dt * 4.5); if (e.hubY > 0.35 && !zaeh(e)) e.stunT = Math.max(e.stunT, 0.12); if (e.hub === 0 && e.hubY < 0.02) e.hubY = 0; }
+    const gy = e.hy + e.fly + (e.jump || 0) + (e.hubY || 0);
     e.y += (gy - e.y) * Math.min(1, dt * 12);
   }
 
@@ -570,7 +579,7 @@ export class Sim {
     }
     const rooted = e.rootT > 0, rx = e.x, rz = e.z;
     if (rooted) e.rootT -= dt;
-    this.ai(e, dt * this.timeK(e.x, e.z));
+    const halt = steht(this, e); e.halt = halt < 1; if (halt > 0) this.ai(e, dt * this.timeK(e.x, e.z) * halt);
     if (rooted && e.st !== 5) { e.x = rx; e.z = rz; e.kx = e.kz = 0; e.mv = 0; e.jump = 0; }
   }
 
@@ -579,6 +588,8 @@ export class Sim {
     e.mv = 0; e.run = 0; e.umweg = null;
     if (e.slowT > 0) e.slowT -= dt;
     if (e.stunT > 0) { e.stunT -= dt; this.physics(e, dt); return; }
+    // Panik (Schreckgespenst): rennt weg und greift nicht an
+    if (e.furchtT > 0) { e.furchtT -= dt; e.jump = 0; this.face(e, e.x * 2 - e.furchtX, e.z * 2 - e.furchtZ, dt, 9); this.move(e, Math.sin(e.rot), Math.cos(e.rot), def.speed * 0.95, dt, 1); this.physics(e, dt); return; }
     const slowK = e.slowT > 0 ? 0.5 : 1;
     // Friedliches Wild und wartende Gegner
     if (e.st === 8 || e.st === 9) {
@@ -706,8 +717,11 @@ export class Sim {
   onCast(pid, slot, msg) {
     // Kommt über das Netz: Ein einziger kaputter Wert (Handtracking weg, Paket beschädigt) steckte sonst als „keine Zahl“ in Geschossen und Zonen aller Mitspieler
     if (!Object.hasOwn(SPELLS, msg.s) || !punkt(msg.o, 3) || !punkt(msg.d, 3) || msg.to && !punkt(msg.to, 2)) return;
+    if (!this.zaubernd) return this.zauber(() => this.onCast(pid, slot, msg));
     this.castChests(pid, msg);
-    const S = castStats(msg);
+    const S = castStats(msg), K = kraft(this, pid) * (msg.spiegel ? this.spiegelK : 1), spitze = bohrt(this, pid);
+    if (K !== 1) for (const k of ['dmg', 'finale']) if (S[k]) S[k] *= K;   // Blutpakt, Machtkreis, Spiegelbild
+    if (spitze && S.kind === 'bolt' && !S.radius) S.pierce = (S.pierce || 0) + spitze;
     const [ox, oy, oz] = msg.o, [dx, dy, dz] = msg.d;
     const el = S.el, c = EL_C[el] ?? 0, cid = msg.cid;
     const o = { slow: S.slow, stun: S.stun, el, cid };
@@ -724,6 +738,7 @@ export class Sim {
         break;
       }
       case 'cone': this.cone(pid, S, msg, c, o); break;
+      case 'eigen': this.io.emit({ t: 'fx', k: 'neu', s: S.id, p: 'cast', x: ox, y: oy, z: oz, d: [dx, dy, dz], pid }); wirke(this, pid, S, msg, c, o); break;
       case 'channel': {
         // Gehaltener Zauber: der Zaubernde schickt alle S.iv Sekunden einen Tick; die Anzahl ist begrenzt
         const key = pid + '|' + cid, ch = this.chan[key] ||= { n: 0, t0: this.time };
@@ -740,7 +755,7 @@ export class Sim {
             if (second) { end2 = [r2(second.x), r2(second.y + second.def.hc), r2(second.z)]; this.damage(second, S.dmg, pid, c, o); }
             this.damage(first, S.dmg, pid, c, o);
           }
-          this.io.emit({ t: 'fx', k: 'ray', a: msg.o, b: end, b2: end2, pid, n: ch.n, s: S.id });
+          this.io.emit({ t: 'fx', k: 'ray', a: msg.o, b: end, b2: end2, pid, n: ch.n, s: S.id, m: msg.spiegel });
         }
         break;
       }
@@ -831,6 +846,7 @@ export class Sim {
         break;
       }
     }
+    if (this.wesen.length) spiegel(this, pid, slot, msg);
   }
 
   // Kegel vor dem Zaubernden (Flammenwoge, Windstoß, Sturmfront, Schattenklinge, Drachenatem-Tick)
@@ -854,16 +870,16 @@ export class Sim {
       for (const e of live) { e.kx = (mx - e.x) * 3.4; e.kz = (mz - e.z) * 3.4; e.stunT = Math.max(e.stunT, 0.6); }
       this.io.emit({ t: 'fx', k: 'pull', x: r2(mx), y: r2(this.H(mx, mz) + 1), z: r2(mz) });
     });
-    this.io.emit({ t: 'fx', k: 'cone', o: msg.o, d: msg.d, el: S.el, range: S.range, pid, tick: tick ? 1 : 0, s: S.id });
+    this.io.emit({ t: 'fx', k: 'cone', o: msg.o, d: msg.d, el: S.el, range: S.range, pid, tick: tick ? 1 : 0, s: S.id, m: msg.spiegel });
   }
 
   snapshot() {
     return {
-      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0), e.atk || 0]),
+      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0) | (e.halt ? 512 : 0) | (e.furchtT > 0 ? 1024 : 0), e.atk || 0]),
       p: this.projectiles.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), p.slot, p.cid || 0]),
       k: this.pickups.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), p.q, p.s]),
       // Laufende Zonen (für später Beitretende und zur Kontrolle): [id, Restzeit, x, z]
-      z: this.zones.map(zn => [zn.id, r2(zn.t), r2(zn.x), r2(zn.z)]),
+      z: this.zones.map(zn => [zn.id, r2(zn.t), r2(zn.x), r2(zn.z)]), ...(this.wesen.length ? { w: this.wesen.map(schnapp) } : {}),
       key: this.hasKey ? 1 : 0, coins: this.coins, kills: this.kills, time: Math.round(this.time), fog: r2(this.fogR), bs: this.bossState === 'dead' ? 2 : this.bossState === 'fight' ? 1 : 0,
     };
   }

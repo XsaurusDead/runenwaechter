@@ -135,8 +135,8 @@ export class RunePlayer {
       if(!f.root.parent){this.stop(f);continue}
       f.age+=dt;f.left-=dt;f.mixer?.update(dt);
       if(f.grow.length)this.grow(f);
-      if(f.follow)f.follow(f,dt);
-      if(f.zw&&this.live.has(f))f.bild(dt);
+      // Ein Fehler in einem Zauberbild beendet nur dieses Bild, nie die Spielschleife
+      try{if(f.follow)f.follow(f,dt);if(f.zw&&this.live.has(f))f.bild(dt)}catch(e){console.warn('Zauberbild '+f.id+'/'+f.part,e);f.neu=true;this.stop(f);continue}
       if(f.left<=0){this.stop(f);f.end?.(f)}
     }
     W?.schluss();

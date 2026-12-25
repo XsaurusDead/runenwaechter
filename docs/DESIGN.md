@@ -1,7 +1,7 @@
 # Runenwächter 2 – Spielkonzept
 
 Stand: spielbar unter `v2/` mit Online-Koop für bis zu 4 Spieler: Hub-Schloss mit Globus, Zauberladen, Skin-Laden
-und eigenem Zimmer, 10 Magier mit je 6 Skins, alle 30 findbaren Zauber, Münzen, Erfolge und Freischaltungen,
+und eigenem Zimmer, 10 Magier mit je 6 Skins, alle 55 findbaren und 5 mythischen Zauber, Münzen, Erfolge und Freischaltungen,
 4 Schwierigkeitsgrade, alle 3 Ebenen, Nebel-Timer. Abschnitt 4 und Teile von 9, 11 und 12 beschreiben den
 früheren Stand mit 5 Magiern; maßgeblich ist Abschnitt 10a.
 Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
@@ -14,7 +14,7 @@ Bleibt: VR für die Meta Quest im Browser (WebXR), Zaubern durch Zeichnen, Koop 
 magische Kreaturen, Spielbarkeit im Browser mit Maus und Tastatur zum Testen.
 
 Neu: Hub-Schloss mit Bibliothek, Laden und eigenem Zimmer; feste Welten statt Zufallsstages; Charaktere mit eigenen
-Basiszaubern; 30 findbare Zauber in 4 Seltenheiten; Erfolge und Freischaltungen; nur ein Zauberstab (rechts);
+Basiszaubern; 55 findbare Zauber in 4 Seltenheiten, dazu 5 mythische; Erfolge und Freischaltungen; nur ein Zauberstab (rechts);
 Ausdauer und Sprint; Tränke zum Aufschrauben; Anzeige auf dem linken Handrücken; Nebel nach 15 Minuten.
 
 ## 2. Stil und Technik
@@ -77,7 +77,7 @@ Thorn war ursprünglich an „Lebensretter I“ gebunden. Das hätte ihn für So
 hängt er jetzt an Ebene 1 auf Mittel. Runen der Basiszauber: senkrechter, waagerechter, steigender und fallender
 Strich, Dach, Winkel, Schild, Gamma (Γ), Keil (<) und Sieben (7).
 
-## 5. Die 30 findbaren Zauber
+## 5. Die 55 findbaren und 5 mythischen Zauber
 
 Ein Zauber kann in Runs nur auftauchen, wenn er im Zauberladen freigeschaltet wurde (150 Münzen). In welcher der
 4 Seltenheiten er aus der Truhe kommt, ist Fundglück:
@@ -144,6 +144,42 @@ eigenen Verbesserungen. Bessere Seltenheiten gibt es nur als Fund.
 | 28 | Zeitblase | Arkan | Gegner und Geschosse 70 % langsamer | Kelch | eigene Abklingzeiten laufen doppelt so schnell |
 | 29 | Runenfalle | Arkan | Falle, explodiert bei Kontakt | Schleife | 3 Fallen |
 | 30 | Arkanes Geschütz | Arkan | Kristallturm, schießt 10 s | Omega | zwei Türme |
+| 31 | Feuerrad | Feuer | Brennendes Rad rollt los und prallt von Wänden ab | Kleeblatt | wächst, kehrt um und rollt zu dir zurück |
+| 32 | Vulkanschlot | Feuer | Ein Vulkan bricht am Zielort aus und schleudert 5 s Lavabomben | Zauberhut | endet in einem gewaltigen Ausbruch |
+| 33 | Flammenfuchs | Feuer | Ein Geisterfuchs jagt 8 s lang Gegner | M | zwei Füchse, jeder Kill verlängert die Jagd |
+| 34 | Zündrune | Feuer | Sprengrune haftet am Ziel und zündet nach 1,8 s | Schlüssel | springt auf bis zu drei Nachbarn über |
+| 35 | Frostsphäre | Eis | Schwebende Kugel, sprüht Eissplitter in alle Richtungen | Drei | zerplatzt am Ende in einem Eissturm |
+| 36 | Lawine | Eis | Schneewalze reißt Gegner mit | Treppe | hinterlässt ein Eisfeld, das bremst und schadet |
+| 37 | Eissarg | Eis | Schließt ein Ziel 3 s in Eis ein und zerspringt | T | die Splitter frieren alle im Umkreis ein |
+| 38 | Kristallkranz | Eis | Sechs Kristalle kreisen um dich und fangen Geschosse ab | Fahne | am Ende schießen alle auf die nächsten Gegner |
+| 39 | Wirbelsturm | Sturm | Tornado zieht Gegner hinein und wirbelt sie herum | Locken | lädt sich auf und schleudert Blitze |
+| 40 | Donnerspeer | Sturm | Der Speer bleibt stecken und ruft drei Blitze | Blitz | sieben Blitze, jeder stärker als der vorige |
+| 41 | Sturmschritt | Sturm | Du rast als Blitz durch deine Gegner hindurch | Pfeil nach rechts | jeder Kill lädt den Zauber sofort neu |
+| 42 | Gewitterwolke | Sturm | Eine Wolke folgt dir und trifft die nächsten Gegner | Natter | ihre Blitze springen auf drei Ziele über |
+| 43 | Baumhüter | Natur | Ein Baumriese kämpft 14 s für dich und lenkt Gegner ab | Ypsilon | stampft Wurzeln aus dem Boden, die fesseln |
+| 44 | Pilzring | Natur | Riesenpilze schleudern Gegner weg und vergiften sie | Pilz | ihre Sporen heilen dich und deine Mitspieler |
+| 45 | Felsdornen | Natur | Steinspitzen brechen in einer Linie aus dem Boden | Zinnen | drei Linien als Fächer |
+| 46 | Steinfaust | Natur | Eine Riesenfaust schlägt aus dem Boden und betäubt | Hammer | eine zweite Faust schlägt von oben zu |
+| 47 | Seelenkette | Schatten | Kettet vier Gegner aneinander: Schaden trifft alle | Kreuzband | kettet jeden Gegner im Umkreis |
+| 48 | Rabenschwarm | Schatten | Raben umkreisen das Ziel und hacken 6 s auf es ein | R-Rune | jeder Kill lässt den Schwarm wachsen |
+| 49 | Schreckgespenst | Schatten | Ein Riesengeist schreit, Gegner fliehen 3 s | Trichter | Fliehende nehmen 50 % mehr Schaden |
+| 50 | Blutpakt | Schatten | Opfert 15 Leben: 8 s lang mehr Schaden | Herzschlag | jeder Kill heilt dich |
+| 51 | Sensenwirbel | Schatten | Eine Riesensense kreist zweimal um dich und richtet Schwache hin | Vier | jede Hinrichtung schenkt eine weitere Runde |
+| 52 | Spiegelbild | Arkan | Dein Abbild wiederholt 9 s lang deine Zauber | Falter | zwei Abbilder |
+| 53 | Machtkreis | Arkan | Im Kreis zaubert ihr stärker und Mana lädt schneller | Odal | Geschosse aus dem Kreis durchbohren Gegner |
+| 54 | Prisma | Arkan | Ein Kristall dreht sich und zerlegt Licht in sechs Strahlen | Sigma | zwölf Strahlen in zwei gegenläufigen Kränzen |
+| 55 | Zeitumkehr | Arkan | Gibt dir das Leben der letzten Sekunden zurück | Fünf | rettet dich 10 s lang einmal vor dem Tod |
+
+**Mythische Zauber** (dunkelrot, 0,5 % je Truhe, unabhängig von Schwierigkeit und Freischaltung). Sie lassen sich weder kaufen noch
+verbessern und sind sofort so stark wie ein voll ausgebauter legendärer Zauber. Beim Fund steigt eine rote Lichtsäule auf.
+
+| # | Zauber | Wirkung | Rune |
+|---|---|---|---|
+| M1 | Blutmond | Ein Blutmond geht auf: 10 s lang stürzen Mondstrahlen auf alle Gegner, jeder Kill heilt dich | Blutsichel |
+| M2 | Singularität | Ein Schwarzes Loch verschlingt alles im Umkreis und bricht als Supernova zusammen | Labyrinth |
+| M3 | Zorn des Urdrachen | Der Urdrache fliegt über das Schlachtfeld und brennt eine Schneise hinein | Klauen |
+| M4 | Thron der tausend Klingen | Schwerter erheben sich hinter dir und regnen auf alle Gegner, zuletzt fällt das Königsschwert | Schwert |
+| M5 | Weltenstille | Die Zeit steht 5 s still. Danach trifft aller Schaden noch einmal | Zeitknoten |
 
 Die Runen der Basiszauber sind einfache Striche und Winkel (senkrecht, waagerecht, diagonal, Dach, Winkel),
 damit der Standardangriff schnell geht. Genaue Formen werden beim Bau gegen die Erkennung getestet.
@@ -168,7 +204,7 @@ mit Sinnbild, Name und Zweck jedes Raums und allen Spielern. Wer auf einen Raum 
 - **Kaminsalon:** Zauberschach gegen die Burg oder einen Mitspieler, Funkenpfeile, Grammophon, Harfe, Tee.
 - **Sternwarte (oben):** Fernrohr mit Himmelswundern zum Finden, Planetenwerk, Eule. **Wintergarten (oben):** Alraunen, Aquarium, Pflanzen gießen.
 - **Übungssaal (oben, Westen):** Wer in den **Bannkreis** tritt, zaubert mit dem rechten Abzug wie in den Ebenen, Ziel sind drei **Strohpuppen** auf Federn.
-  An der Tafel neben dem Kreis wählt man einen der 30 Zauber und eine Seltenheit, auch solche, die einem noch nicht gehören; die beiden Basiszauber des Magiers
+  An der Tafel neben dem Kreis wählt man einen der 60 Zauber und eine Seltenheit, auch solche, die einem noch nicht gehören; die beiden Basiszauber des Magiers
   sind immer dabei. Kein Manaverbrauch, höchstens eine Sekunde Abklingzeit. Die **Schiefertafel** zeichnet die Rune vor, daneben die eigene mit Genauigkeit und
   Schaden. Umgehauene Puppen schnellen nach zwei Sekunden wieder hoch (Erfolg „Übungsmeister“). Mitspieler im Saal sehen die Zauber.
 - **Verzauberter Haushalt:** sechs Ritterrüstungen, die den Kopf nach Besuchern drehen und auf Zuruf salutieren (die im Flur rühren sich nur,

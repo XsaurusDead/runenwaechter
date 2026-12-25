@@ -1,6 +1,6 @@
 // Zauber, Seltenheiten und Charaktere als Daten.
 // kind bestimmt die Wirkung (siehe sim.js): bolt, cone, chain, nova, strike, zone, buff, pulse, wall, field,
-// barrier, channel, teleport, curse, trap, turret.
+// barrier, channel, teleport, curse, trap, turret, eigen (zauberwesen.js).
 // chance: Grundchance, dass ein Zauber in dieser Seltenheit aus einer Truhe fällt (der Rest ist gewöhnlich)
 export const RARITY = [
   { id: 0, name: 'Gewöhnlich', color: 0xb8b8c4, dmg: 1.0, cd: 1.0 },
@@ -8,6 +8,9 @@ export const RARITY = [
   { id: 2, name: 'Episch', color: 0xb060ff, dmg: 1.55, cd: 0.8, chance: 0.03 },
   { id: 3, name: 'Legendär', color: 0xffc030, dmg: 1.9, cd: 0.7, chance: 0.01 },
 ];
+// Mythisch (Stufe 4): eigene Zauber, die nur aus Truhen fallen. Nicht zu kaufen, nicht zu verbessern; ihre Grundwerte sind schon die eines voll ausgebauten Zaubers.
+export const MYTHISCH = { id: 4, name: 'Mythisch', color: 0xd4001c, dmg: 1, cd: 1, chance: 0.005 };
+export const seltenheit = (q) => q >= 4 ? MYTHISCH : RARITY[Math.max(0, q | 0)];
 // Verbesserungen im Zauberladen, je Zauber einzeln. Reihenfolge = Platz im Spielstand (profile.up[id] = [Fundchance, Schaden, Zauberzeit]).
 // step je Stufe: +20 % der Grundchance, +5 % Schaden, -6 % Zauberzeit. Preis der nächsten Stufe: p0 + Stufe * p1
 export const UPGRADES = [
@@ -59,7 +62,7 @@ export const SPELLS = {
   phoenixfunke: { name: 'Phönixfunke', el: 'feuer', rune: 'haken', kind: 'bolt', mana: 14, cd: 3.2, dmg: 32, speed: 17, homing: 9, proj: 'phoenix', desc: 'Zielsuchender Funke', legend: 'springt bei Kill auf ein neues Ziel', L: { rebound: 3 } },
   drachenatem: { name: 'Drachenatem', el: 'feuer', rune: 'spirale', kind: 'channel', mode: 'cone', mana: 30, cd: 12, dmg: 7, iv: 0.2, dur: 2, range: 8, angle: 0.5, dot: { dps: 4, t: 3 }, desc: 'Gehaltener Feuerkegel, 2 s', legend: 'der Brand greift auf Nachbarn über', L: { dotSpread: 1 } },
   // Eis
-  blizzard: { name: 'Blizzard', el: 'eis', rune: 'sechseck', kind: 'field', zone: 'blizzard', mana: 30, cd: 14, dmg: 12, radius: 4.5, dur: 5, slow: 1.2, range: 30, desc: 'Sturmzone am Zielort, 5 s', legend: 'doppelte Fläche', L: { radius: 6.4 } },
+  blizzard: { name: 'Blizzard', el: 'eis', rune: 'achter', kind: 'field', zone: 'blizzard', mana: 30, cd: 14, dmg: 12, radius: 4.5, dur: 5, slow: 1.2, range: 30, desc: 'Sturmzone am Zielort, 5 s', legend: 'doppelte Fläche', L: { radius: 6.4 } },
   eiswall: { name: 'Eiswall', el: 'eis', rune: 'torbogen', kind: 'barrier', mana: 20, cd: 14, dmg: 12, hl: 3.2, dur: 6, range: 12, slow: 2, desc: 'Barriere, 6 s', legend: 'explodiert am Ende', L: { burst: 1 } },
   gletscherspeer: { name: 'Gletscherspeer', el: 'eis', rune: 'dreieck', kind: 'bolt', mana: 26, cd: 7, dmg: 70, speed: 30, slow: 2.5, proj: 'speer', desc: 'Schwerer Einzeltreffer', legend: 'doppelter Schaden an Verlangsamten', L: { vsSlow: 2 } },
   // Sturm
@@ -79,9 +82,41 @@ export const SPELLS = {
   zeitblase: { name: 'Zeitblase', el: 'arkan', rune: 'kelch', kind: 'field', zone: 'zeit', mana: 28, cd: 22, radius: 6.5, dur: 6, tslow: 0.3, self: true, desc: 'Gegner und Geschosse 70 % langsamer', legend: 'eigene Abklingzeiten laufen doppelt so schnell', L: { fast: 1 } },
   runenfalle: { name: 'Runenfalle', el: 'arkan', rune: 'schleife', kind: 'trap', mana: 18, cd: 9, dmg: 55, radius: 3.2, range: 16, desc: 'Falle, explodiert bei Kontakt', legend: '3 Fallen', L: { count: 3 } },
   arkanesgeschuetz: { name: 'Arkanes Geschütz', el: 'arkan', rune: 'omega', kind: 'turret', mana: 30, cd: 20, dmg: 11, dur: 10, iv: 0.55, range: 20, desc: 'Kristallturm, schießt 10 s', legend: 'zwei Türme', L: { count: 2 } },
+  // ---- 25 weitere Fundzauber. kind 'eigen': Ablauf in zauberwesen.js, Aussehen in zauberkunst2.js
+  feuerrad: { name: 'Feuerrad', el: 'feuer', rune: 'kleeblatt', kind: 'eigen', mana: 22, cd: 9, dmg: 26, speed: 12.5, radius: 1.0, dur: 3.2, boden: true, desc: 'Brennendes Rad rollt los und prallt von Wänden ab', legend: 'wächst, kehrt um und rollt zu dir zurück', L: { kehrt: 1 } },
+  vulkan: { name: 'Vulkanschlot', el: 'feuer', rune: 'hut', kind: 'eigen', mana: 34, cd: 16, dmg: 22, radius: 2.0, dur: 5, iv: 0.4, range: 28, desc: 'Ein Vulkan bricht am Zielort aus und schleudert 5 s Lavabomben', legend: 'endet in einem gewaltigen Ausbruch', L: { ausbruch: 1 } },
+  flammenfuchs: { name: 'Flammenfuchs', el: 'feuer', rune: 'emm', kind: 'eigen', mana: 22, cd: 14, dmg: 13, dur: 8, iv: 0.65, speed: 9, dot: { dps: 4, t: 3 }, desc: 'Ein Geisterfuchs jagt 8 s lang Gegner', legend: 'zwei Füchse, jeder Kill verlängert die Jagd', L: { count: 2, laenger: 2 } },
+  zuendrune: { name: 'Zündrune', el: 'feuer', rune: 'schluessel', kind: 'eigen', mana: 18, cd: 7, dmg: 46, radius: 3, delay: 1.8, range: 30, desc: 'Sprengrune haftet am Ziel und zündet nach 1,8 s', legend: 'springt auf bis zu drei Nachbarn über', L: { kette: 3 } },
+  frostsphaere: { name: 'Frostsphäre', el: 'eis', rune: 'drei', kind: 'eigen', mana: 26, cd: 11, dmg: 8, speed: 4.6, dur: 4.5, iv: 0.13, slow: 1.5, desc: 'Schwebende Kugel, sprüht Eissplitter in alle Richtungen', legend: 'zerplatzt am Ende in einem Eissturm', L: { platzt: 1 } },
+  lawine: { name: 'Lawine', el: 'eis', rune: 'treppe', kind: 'eigen', mana: 26, cd: 12, dmg: 38, speed: 11, hl: 4, range: 19, slow: 2.5, desc: 'Schneewalze reißt Gegner mit', legend: 'hinterlässt ein Eisfeld, das bremst und schadet', L: { eisfeld: 1 } },
+  eissarg: { name: 'Eissarg', el: 'eis', rune: 'tee', kind: 'eigen', mana: 22, cd: 12, dmg: 62, dur: 3, range: 28, desc: 'Schließt ein Ziel 3 s in Eis ein und zerspringt', legend: 'die Splitter frieren alle im Umkreis ein', L: { splitter: 1 } },
+  kristallkranz: { name: 'Kristallkranz', el: 'eis', rune: 'fahne', kind: 'eigen', mana: 24, cd: 15, dmg: 13, count: 6, dur: 9, radius: 2.3, self: true, slow: 1, desc: 'Sechs Kristalle kreisen um dich und fangen Geschosse ab', legend: 'am Ende schießen alle auf die nächsten Gegner', L: { salve: 1 } },
+  wirbelsturm: { name: 'Wirbelsturm', el: 'sturm', rune: 'locken', kind: 'eigen', mana: 30, cd: 16, dmg: 5, iv: 0.3, radius: 4.5, dur: 6, speed: 3.4, boden: true, desc: 'Tornado zieht Gegner hinein und wirbelt sie herum', legend: 'lädt sich auf und schleudert Blitze', L: { blitze: 1 } },
+  donnerspeer: { name: 'Donnerspeer', el: 'sturm', rune: 'blitz', kind: 'eigen', mana: 22, cd: 8, dmg: 32, speed: 36, radius: 3, zahl: 3, range: 40, desc: 'Der Speer bleibt stecken und ruft drei Blitze', legend: 'sieben Blitze, jeder stärker als der vorige', L: { zahl: 7 } },
+  sturmschritt: { name: 'Sturmschritt', el: 'sturm', rune: 'pfeil_r', kind: 'eigen', schritt: true, mana: 16, cd: 7, dmg: 40, range: 11, radius: 1.5, desc: 'Du rast als Blitz durch deine Gegner hindurch', legend: 'jeder Kill lädt den Zauber sofort neu', L: { neuladen: 1 } },
+  gewitterwolke: { name: 'Gewitterwolke', el: 'sturm', rune: 'natter', kind: 'eigen', mana: 24, cd: 17, dmg: 15, iv: 0.8, dur: 9, range: 12, self: true, desc: 'Eine Wolke folgt dir und trifft die nächsten Gegner', legend: 'ihre Blitze springen auf drei Ziele über', L: { springt: 3 } },
+  baumhueter: { name: 'Baumhüter', el: 'natur', rune: 'ypsilon', kind: 'eigen', mana: 34, cd: 24, dmg: 26, dur: 14, radius: 2.6, speed: 3.6, desc: 'Ein Baumriese kämpft 14 s für dich und lenkt Gegner ab', legend: 'stampft Wurzeln aus dem Boden, die fesseln', L: { wurzeln: 1 } },
+  pilzring: { name: 'Pilzring', el: 'natur', rune: 'pilz', kind: 'eigen', mana: 22, cd: 13, dmg: 12, count: 7, radius: 3.4, dur: 8, range: 24, dot: { dps: 5, t: 4 }, desc: 'Riesenpilze schleudern Gegner weg und vergiften sie', legend: 'ihre Sporen heilen dich und deine Mitspieler', L: { sporen: 4 } },
+  felsdornen: { name: 'Felsdornen', el: 'natur', rune: 'zinne', kind: 'eigen', mana: 20, cd: 7, dmg: 40, range: 17, radius: 1.5, stun: 0.7, reihen: 1, desc: 'Steinspitzen brechen in einer Linie aus dem Boden', legend: 'drei Linien als Fächer', L: { reihen: 3 } },
+  steinfaust: { name: 'Steinfaust', el: 'natur', rune: 'hammer', kind: 'eigen', mana: 28, cd: 11, dmg: 60, radius: 3, stun: 1.6, delay: 0.45, range: 28, desc: 'Eine Riesenfaust schlägt aus dem Boden und betäubt', legend: 'eine zweite Faust schlägt von oben zu', L: { doppelt: 1 } },
+  seelenkette: { name: 'Seelenkette', el: 'schatten', rune: 'kreuz', kind: 'eigen', mana: 22, cd: 13, dmg: 18, count: 4, dur: 7, teilen: 0.5, radius: 9, range: 28, desc: 'Kettet vier Gegner aneinander: Schaden trifft alle', legend: 'kettet jeden Gegner im Umkreis', L: { count: 12, radius: 13 } },
+  rabenschwarm: { name: 'Rabenschwarm', el: 'schatten', rune: 'raido', kind: 'eigen', mana: 22, cd: 12, dmg: 8, iv: 0.35, dur: 6, radius: 2.6, range: 30, desc: 'Raben umkreisen das Ziel und hacken 6 s auf es ein', legend: 'jeder Kill lässt den Schwarm wachsen', L: { waechst: 1 } },
+  schreckgespenst: { name: 'Schreckgespenst', el: 'schatten', rune: 'trichter', kind: 'eigen', mana: 20, cd: 14, dmg: 28, range: 11, angle: 0.85, dur: 3.2, desc: 'Ein Riesengeist schreit, Gegner fliehen 3 s', legend: 'Fliehende nehmen 50 % mehr Schaden', L: { wehrlos: 1.5 } },
+  blutpakt: { name: 'Blutpakt', el: 'schatten', rune: 'puls', kind: 'eigen', mana: 6, cd: 18, dur: 8, opfer: 15, staerke: 0.4, self: true, desc: 'Opfert 15 Leben: 8 s lang mehr Schaden', legend: 'jeder Kill heilt dich', L: { labsal: 7 } },
+  sensenwirbel: { name: 'Sensenwirbel', el: 'schatten', rune: 'vier', kind: 'eigen', mana: 26, cd: 12, dmg: 42, radius: 5, runden: 2, self: true, desc: 'Eine Riesensense kreist zweimal um dich und richtet Schwache hin', legend: 'jede Hinrichtung schenkt eine weitere Runde', L: { mehr: 1 } },
+  spiegelbild: { name: 'Spiegelbild', el: 'arkan', rune: 'falter', kind: 'eigen', mana: 28, cd: 22, dur: 9, count: 1, staerke: 0.4, self: true, desc: 'Dein Abbild wiederholt 9 s lang deine Zauber', legend: 'zwei Abbilder', L: { count: 2 } },
+  machtkreis: { name: 'Machtkreis', el: 'arkan', rune: 'othala', kind: 'eigen', mana: 20, cd: 20, radius: 3.6, dur: 10, staerke: 0.3, self: true, desc: 'Im Kreis zaubert ihr stärker und Mana lädt schneller', legend: 'Geschosse aus dem Kreis durchbohren Gegner', L: { bohrt: 2 } },
+  prisma: { name: 'Prisma', el: 'arkan', rune: 'sigma', kind: 'eigen', mana: 28, cd: 15, dmg: 9, iv: 0.25, count: 6, dur: 5.5, radius: 9, range: 22, desc: 'Ein Kristall dreht sich und zerlegt Licht in sechs Strahlen', legend: 'zwölf Strahlen in zwei gegenläufigen Kränzen', L: { count: 12 } },
+  zeitumkehr: { name: 'Zeitumkehr', el: 'arkan', rune: 'fuenf', kind: 'eigen', mana: 26, cd: 28, sekunden: 5, laden: 3, self: true, desc: 'Gibt dir das Leben der letzten Sekunden zurück', legend: 'rettet dich 10 s lang einmal vor dem Tod', L: { rettung: 10 } },
+  // ---- Fünf mythische Zauber (nur aus Truhen, 0,5 %)
+  blutmond: { name: 'Blutmond', el: 'schatten', rune: 'sichelmond', kind: 'eigen', mythisch: true, mana: 40, cd: 32, dmg: 58, iv: 0.3, dur: 10, radius: 2.4, range: 38, heilt: 6, self: true, desc: 'Ein Blutmond geht auf: 10 s lang stürzen Mondstrahlen auf alle Gegner, jeder Kill heilt dich' },
+  singularitaet: { name: 'Singularität', el: 'arkan', rune: 'labyrinth', kind: 'eigen', mythisch: true, mana: 45, cd: 30, dmg: 36, iv: 0.25, dur: 4.6, radius: 14, finale: 460, range: 32, desc: 'Ein Schwarzes Loch verschlingt alles im Umkreis und bricht als Supernova zusammen' },
+  drachenzorn: { name: 'Zorn des Urdrachen', el: 'feuer', rune: 'klauen', kind: 'eigen', mythisch: true, mana: 45, cd: 32, dmg: 110, iv: 0.25, dur: 6, laenge: 46, breite: 4.5, desc: 'Der Urdrache fliegt über das Schlachtfeld und brennt eine Schneise hinein' },
+  klingenthron: { name: 'Thron der tausend Klingen', el: 'sturm', rune: 'schwert', kind: 'eigen', mythisch: true, mana: 42, cd: 30, dmg: 74, count: 28, dur: 5, range: 34, finale: 380, radius: 7, self: true, desc: 'Schwerter erheben sich hinter dir und regnen auf alle Gegner, zuletzt fällt das Königsschwert' },
+  weltenstille: { name: 'Weltenstille', el: 'eis', rune: 'ewig', kind: 'eigen', mythisch: true, mana: 45, cd: 36, dmg: 260, dur: 5, radius: 60, nachhall: 1, self: true, desc: 'Die Zeit steht 5 s still. Danach trifft aller Schaden noch einmal' },
 };
-for (const [id, s] of Object.entries(SPELLS)) { s.id = id; s.color = ELEMENT[s.el].color; }
-export const FINDABLE = Object.values(SPELLS).filter(s => !s.base).map(s => s.id);
+for (const [id, s] of Object.entries(SPELLS)) { s.id = id; s.color = s.mythisch ? MYTHISCH.color : ELEMENT[s.el].color; }
+export const FINDABLE = Object.values(SPELLS).filter(s => !s.base && !s.mythisch).map(s => s.id), MYTHEN = Object.values(SPELLS).filter(s => s.mythisch).map(s => s.id);
 
 // Die zehn Magier: je zwei eigene Basiszauber. model = Ordner und Dateipräfix der Figur (assets/mages/<model>/<model>_<Skin>.glb)
 export const CHARACTERS = [
@@ -101,9 +136,11 @@ for (const c of CHARACTERS) c.model = c.name;
 // Werte eines Zaubers in einer Seltenheit (Legendär überschreibt einzelne Parameter) mit den Verbesserungen up = [Fundchance, Schaden, Zauberzeit]
 // aus dem Laden. Zauber ohne Schaden bekommen für „Schaden“ ihre eigene Wirkung stärker: Heilung, Schutz (Steinhaut), Bremsen (Zeitblase).
 export function spellStats(id, rarity = 0, up = null) {
-  const s = SPELLS[id], R = RARITY[rarity], n = up?.[1] || 0, k = 1 + UPGRADES[1].step * n;
+  const s = SPELLS[id]; if (s.mythisch) return { ...s, rarity: 4, heal: 0, mythisch: true };
+  const R = RARITY[Math.min(3, rarity)], n = up?.[1] || 0, k = 1 + UPGRADES[1].step * n;
   const out = { ...s, rarity, dmg: (s.dmg || 0) * R.dmg * k, heal: (s.heal || 0) * R.dmg * k, cd: s.cd * R.cd * zeitK(up) };
   if (rarity === 3 && s.L) Object.assign(out, s.L, { legendary: true });
+  if (s.staerke) out.staerke = s.staerke * (0.55 + 0.45 * R.dmg) * (1 + UPGRADES[1].step * 0.6 * n); if (s.sekunden) out.sekunden = s.sekunden + rarity + 0.3 * n;
   if (n) { if (s.dot) out.dot = { ...s.dot, dps: s.dot.dps * k }; if (s.schutz) out.schutz = s.schutz + 0.015 * n; if (s.tslow) out.tslow = s.tslow - 0.01 * n; if (out.thorns) out.thorns *= k; }
   return out;
 }
@@ -115,6 +152,8 @@ export function wirkung(id, up = null, rarity = 0) {
   const S = spellStats(id, rarity, up);
   if (S.heal) return ['Heilung', zahl(S.heal), 'Leben je Sekunde'];
   if (S.schutz) return ['Schutz', (S.schutz * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' %', 'weniger Schaden'];
+  if (S.staerke) return [id === 'spiegelbild' ? 'Kraft des Abbilds' : 'Stärke', (id === 'spiegelbild' ? '' : '+') + zahl(S.staerke * 100) + ' %', id === 'spiegelbild' ? 'deines Schadens' : 'mehr Schaden'];
+  if (S.sekunden) return ['Rückblick', zahl(S.sekunden) + ' s', 'zurück'];
   if (S.tslow) return ['Bremsen', zahl(100 - S.tslow * 100) + ' %', 'langsamer'];
   return ['Schaden', (S.count ? S.count + ' × ' : '') + zahl(S.dmg), 'Schaden'];
 }

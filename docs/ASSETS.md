@@ -472,6 +472,7 @@ Neue Modelle, Effekte und Bewegungen für alle Zauber, vom Projektinhaber bereit
 - `v2/assets/zauberwerk*`: Modelle für PC und Quest (`_mobil`), Fernstufen (`_fern.bin`) und zwei Bildtafeln.
 - **`zauberwerk_siegel.webp` nicht neu komprimieren**: Jeder Farbkanal trägt ein eigenes Muster.
 - **Neuer Zauber:** in `zauberkunst.js` `kunst('id', { cast, flight, impact, area, beam })` ergänzen. Fehlt ein Eintrag oder das Kit, zeigt das Spiel den alten Effekt aus `v2/assets/spells/`.
+- **Zweites Kit (Eigenbau, CC0):** `tools/zauber/modelle.py` baut in Blender `v2/assets/zauberwerk2.glb` und `_mobil.glb` (Vulkan, Fuchs, Baumhüter, Steinfaust, Gespenst, Urdrache, Schwerter und mehr). `v2/js/zauberkunst2.js` zeichnet die 30 neuen Zauber, `v2/js/zauberwesen.js` enthält ihre Regeln (läuft nur beim Gastgeber).
 - Eigene Ergänzung: Beim Wirken entfallen die alten Funken an der Stabspitze, Flächenzauber zeigen dort ihren Zauberkreis (`RuneBridge.stab`), und am eigenen Stab leuchtet der Kern schwächer, damit das Ziel zu sehen bleibt.
 
 ## Zauberstäbe, Anhänger und Leuchtspuren

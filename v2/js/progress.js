@@ -174,6 +174,7 @@ export const ACHIEVEMENTS = [
   A('sammler', 'Sammler', 'Zauber im Laden freigeschaltet', 'shopSpells', [5, 15, 30], { perks: ['5 % Rabatt im Laden', '10 % Rabatt im Laden', '15 % Rabatt im Laden'] }),
   A('goldrausch', 'Goldrausch', 'Münzen insgesamt verdient', 'coinsEarned', [1000, 5000, 20000, 50000]),
   A('legendaer', 'Legendär', 'Legendäre Zauber gefunden', 'legendFound', [1, 5, 12]),
+  A('mythos', 'Uraltes Blut', 'Verschiedene mythische Zauber gefunden', 'mythen', [1, 3, 5]),
   A('vollesbuch', 'Volles Buch', 'Eine Ebene mit 4 Zaubern in Episch oder besser abgeschlossen', 'fullBook', [1]),
   ...ELS.map(([el, n]) => A('el_' + el, `Meister: ${n}`, `Gegner mit ${n}zaubern besiegt`, 'el_' + el, [250, 1000, 3000])),
   ...CHARACTERS.map(c => c.id).map(c => A('treue_' + c, `Treue: ${c[0].toUpperCase() + c.slice(1)}`, `Ebenen als ${c[0].toUpperCase() + c.slice(1)} abgeschlossen`, 'char_' + c, [5, 20, 50])),
@@ -331,6 +332,9 @@ export function collectAchievements() {
 export const discount = () => [0, 0.05, 0.1, 0.15][tierOf(ACH.sammler)];
 const rabatt = (p) => Math.round(p * (1 - discount()) / 5) * 5, NULL3 = [0, 0, 0];
 export const spellOwned = (id) => !!profile.shop[id];
+// Mythische Zauber kennt man, sobald man einen gefunden hat (dann auch im Übungssaal)
+export const mythosBekannt = (id) => !!profile.stats['myth_' + id];
+export const merkeMythos = (id) => { if (!SPELLS[id]?.mythisch) return; addStat('myth_' + id); profile.stats.mythen = Object.keys(profile.stats).filter(x => x.startsWith('myth_')).length; };
 export const spellPrice = () => rabatt(150);
 const bezahlt = (price) => { profile.coins -= price; delete profile.erstattet; };
 export function buySpell(id) {

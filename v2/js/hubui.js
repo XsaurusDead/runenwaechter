@@ -55,10 +55,11 @@ export function makeStations(hub, ctx) {
     ui.button(x, y, w, h, dez(price), () => { if (fn()) { ok(); hub.gekauft?.(); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${dez(price - profile.coins)} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', price: true, sub, size: 27 });
   };
   boards.laden.set((ui) => {
-    const { W } = ui, disc = discount(), ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]), id = ids.includes(S.shopSel) ? S.shopSel : ids[0];
+    const { W } = ui, disc = discount(), alle = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]), JE = 5, seiten = Math.ceil(alle.length / JE), blatt = Math.min(S.shopBlatt || 0, seiten - 1), ids = alle.slice(blatt * JE, blatt * JE + JE), id = alle.includes(S.shopSel) ? S.shopSel : ids[0];
     ui.frame('Mirkos Zauberladen', `${dez(profile.coins)} Münzen`);
-    ui.tabs(EL.map(e => ELEMENT[e].name), S.shopEl, 108, (i) => { S.shopEl = i; S.shopSel = null; S.msg.laden = null; tick(); }, { colors: elColors });
-    const rowH = Math.min(100, 512 / ids.length);
+    ui.tabs(EL.map(e => ELEMENT[e].name), S.shopEl, 108, (i) => { S.shopEl = i; S.shopBlatt = 0; S.shopSel = null; S.msg.laden = null; tick(); }, { colors: elColors });
+    const rowH = seiten > 1 ? 88 : Math.min(100, 512 / ids.length), um = (d) => () => { S.shopBlatt = (blatt + d + seiten) % seiten; S.shopSel = null; S.msg.laden = null; tick(); };
+    if (seiten > 1) { ui.button(36, 620, 96, 60, '‹', um(-1), { size: 34 }); ui.text(`${blatt + 1} / ${seiten}`, 186, 650, { size: 25, align: 'center', color: '#b8acc8' }); ui.button(240, 620, 96, 60, '›', um(1), { size: 34 }); }
     ids.forEach((k, i) => {
       const sp = SPELLS[k], own = spellOwned(k), y = 174 + i * rowH, h = rowH - 9;
       ui.button(36, y, 300, h, sp.name, () => { S.shopSel = k; S.msg.laden = null; tick(); }, { sel: k === id, lock: !own, align: 'left', reserve: 62, sub: own ? `Verbessert ${upSum(k)} / ${UP_MAX}` : `${spellPrice()} Münzen`, color: own ? '#ffffff' : '#9a90a8', size: 25 });
@@ -89,7 +90,7 @@ export function makeStations(hub, ctx) {
       else kaufen(ui, x + w - 178, y + 14, 162, h - 28, upPrice(id, k), 'verbessern', () => { if (!buyUpgrade(id, k)) return false; say('laden', `${sp.name}: ${name} jetzt Stufe ${upOf(id)[k]}.`, '#9aff9a'); return true; });
     });
     if (profile.erstattet && !S.msg.laden) ui.text(`Deine früher gekauften Seltenheiten wurden erstattet: ${dez(profile.erstattet)} Münzen.`, W / 2, 703, { size: 22, align: 'center', color: '#9aff9a' }); else note(ui, 'laden', 703);
-    ui.wrap(`Die Chancen gelten für Leicht. Höhere Schwierigkeiten und Boss-Truhen sind besser.${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 730, W - 100, { maxLines: 1, size: 19, color: '#8a809a', align: 'center' });
+    ui.wrap(`Die Chancen gelten für Leicht, höhere Schwierigkeiten und Boss-Truhen sind besser. Mythische Zauber gibt es nur in Truhen (0,5 %).${disc ? ` Dein Sammler-Rabatt: ${pct(disc)}.` : ''}`, W / 2, 730, W - 100, { maxLines: 1, size: 19, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Spiegel: Magier und Skin
@@ -180,8 +181,8 @@ export function makeStations(hub, ctx) {
       ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? sp.desc : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? '#ffffff' : '#9a90a8', size: 28 });
       if (sp) ui.rune(sp.rune, x + 386, 122, 78, hex(sp.color));
     });
-    ui.tabs(EL.map(e => ELEMENT[e].name), S.pultEl, 228, (i) => { S.pultEl = i; tick(); }, { colors: elColors, h: 48 });
-    const ids = FINDABLE.filter(id => SPELLS[id].el === EL[S.pultEl]);
+    ui.tabs(EL.map(e => ELEMENT[e].name), S.pultEl, 228, (i) => { S.pultEl = i; S.pultBlatt = 0; tick(); }, { colors: elColors, h: 48 });
+    const alle = FINDABLE.filter(id => SPELLS[id].el === EL[S.pultEl]), JE = 6, seiten = Math.ceil(alle.length / JE), blatt = Math.min(S.pultBlatt || 0, seiten - 1), ids = alle.slice(blatt * JE, blatt * JE + JE);
     ids.forEach((id, i) => {
       const sp = SPELLS[id], own = spellOwned(id), x = 36 + (i % 2) * 480, y = 290 + Math.floor(i / 2) * 84, inSlot = profile.start.indexOf(id);
       ui.button(x, y, 472, 74, sp.name, () => {
@@ -191,9 +192,10 @@ export function makeStations(hub, ctx) {
       }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${wirkung(id, upOf(id)).slice(1).join(' ')} · ${sp.mana} Mana · ${dez(spellStats(id, 0, upOf(id)).cd)} s` : 'links freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
       if (own) ui.rune(sp.rune, x + 404, y + 8, 58, hex(sp.color));
     });
-    note(ui, 'pult', 560);
-    ui.button(W / 2 - 150, 606, 300, 54, 'Startplatz leeren', () => { profile.start[S.slot] = null; tick(); equip(); }, { size: 23, off: !profile.start[S.slot] });
-    ui.wrap('Zwei deiner vier Zauberplätze kannst du schon hier füllen. Startzauber sind gewöhnlich, mit deinen Verbesserungen aus dem Laden. Bessere Seltenheiten findest du in Truhen.', W / 2, 692, W - 100, { size: 20, color: '#8a809a', align: 'center' });
+    ui.pager(blatt, seiten, (p) => { S.pultBlatt = p; tick(); }, 548);
+    note(ui, 'pult', 618);
+    ui.button(W / 2 - 150, 642, 300, 50, 'Startplatz leeren', () => { profile.start[S.slot] = null; tick(); equip(); }, { size: 23, off: !profile.start[S.slot] });
+    ui.wrap('Zwei deiner vier Zauberplätze kannst du schon hier füllen. Startzauber sind gewöhnlich, mit deinen Verbesserungen aus dem Laden. Bessere Seltenheiten findest du in Truhen.', W / 2, 712, W - 100, { size: 20, color: '#8a809a', align: 'center' });
   });
 
   // ---------------------------------------------------------------- Trophäenwand
