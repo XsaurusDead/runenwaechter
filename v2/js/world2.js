@@ -113,7 +113,7 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const f of L.fires) { const gr = g.createRadialGradient(px(f.x), px(f.z), 0, px(f.x), px(f.z), 3.2 * pm); gr.addColorStop(0, 'rgba(70,64,60,0.85)'); gr.addColorStop(1, 'rgba(120,120,130,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(f.x), px(f.z), 3.2 * pm, 0, 6.3); g.fill(); }
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 230 : 180, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  const { HM, low, footR, onSlope } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
+  const { HM, low, footR, onSlope, fest } = makeGround(H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals(); }
   const LIEGT = new Set(['RF_Runenkreis', 'RF_Trittsteine', 'RF_Baumstamm', 'RF_Schlafplatz', 'RF_Schlitten', 'NZ_Gleis', 'NZ_Lore', 'RF_Schneewehe', 'RF_Schneehaufen']);
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
@@ -213,11 +213,11 @@ export function buildWorld2(L, scene, Q = 1) {
     if (win && dark) for (const q of winSpots(s.n)) { const w = q.clone().applyMatrix4(m); addGlowLater.push([w.x, w.y, w.z]); } }
   // Felsen und Eis setzen am Hang tief genug ein (niedrigster Punkt unter dem Umriss)
   const sink = (n, x, z, s) => { const b = lib[n]?.box, w = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.4 * s : 1; return low(x, z, w); };
-  for (const k of L.rocks) if (lib[k.n]) fixed.add(k.n, mtx(k.x, sink(k.n, k.x, k.z, k.s) - (k.flat ? 0.02 : 0.12 * k.s), k.z, k.rot, k.s), ck(k.x, k.z));
+  for (const k of L.rocks) if (lib[k.n]) fixed.add(k.n, mtx(k.x, fest(k.n, k.x, k.z, k.rot, k.s, sink(k.n, k.x, k.z, k.s) - (k.flat ? 0.02 : 0.12 * k.s)), k.z, k.rot, k.s), ck(k.x, k.z));
   // Gletscherwand: die Vorderkante (+Z, zur Talmitte) steht auf dem Boden, der Rücken steckt im Hang
   const vorn = (q) => { const b = lib[q.n].box, c = Math.cos(q.rot), sn = Math.sin(q.rot), w = b.max.z * 0.8 * q.s; return Math.min(...[b.min.x * 0.8, 0, b.max.x * 0.8].map(lx => H(q.x + lx * q.s * c + w * sn, q.z - lx * q.s * sn + w * c))); };
-  for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, (q.n === 'RF_Eisklippe' ? vorn(q) : sink(q.n, q.x, q.z, q.s)) - 0.25 * q.s, q.z, q.rot, q.s), ck(q.x, q.z));
-  for (const c of L.crystals) fixed.add(c.n, mtx(c.x, low(c.x, c.z, c.rad * 0.8) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
+  for (const q of L.spires) if (!q.skip && lib[q.n]) fixed.add(q.n, mtx(q.x, q.n === 'RF_Eisklippe' ? vorn(q) - 0.25 * q.s : fest(q.n, q.x, q.z, q.rot, q.s, sink(q.n, q.x, q.z, q.s) - 0.25 * q.s, 2), q.z, q.rot, q.s), ck(q.x, q.z));
+  for (const c of L.crystals) fixed.add(c.n, mtx(c.x, fest(c.n, c.x, c.z, c.rot, c.s, low(c.x, c.z, c.rad * 0.8) - 0.05), c.z, c.rot, c.s), ck(c.x, c.z));
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
   // Basaltklippen um den Burgberg

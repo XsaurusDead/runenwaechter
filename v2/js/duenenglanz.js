@@ -32,7 +32,7 @@ fuerEbene(4, () => {
   for (const p of lib.DG_Lichtschacht?.parts || []) { const I = p.geo.index, y = p.geo.attributes.position; if (p.mat.name !== 'DG_Atlas' || !I) continue; const B = []; for (let i = 0; i < I.count; i += 3) if (Math.max(y.getY(I.getX(i)), y.getY(I.getX(i + 1)), y.getY(I.getX(i + 2))) > 0.5) B.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); if (B.length < I.count) p.geo.setIndex(B); }
   // Decken der Eingangsgänge: im Modell zeigt ihre Sichtseite nach oben, von innen sah man durch sie in die Höhle
   wende('DG_PyramideKlein', (x, y, z) => Math.abs(x) < 1.6 && y > 2.3 && y < 2.65 && z > 9.2 && z < 13.8); wende('DG_Pyramide', (x, y, z) => Math.abs(x) < 2.6 && y > 3.2 && y < 3.45 && z > 25.8 && z < 34.4);
-  sandstreifen(); for (const m of M) if (/^DG_(Atlas|Farbstoff|Inhalt)$/.test(m.name)) sandstoff(m);
+  sandstreifen(); felsunterseiten(); for (const m of M) if (/^DG_(Atlas|Farbstoff|Inhalt)$/.test(m.name)) sandstoff(m);
   if (!lib.WH_Halme1) { const g = [...M].find(m => m.name === 'DG_Grass'); if (g) { lib.WH_Halme1 = halme(g, 15, 0.98, 0.36, 71); lib.WH_Halme2 = halme(g, 15, 0.52, 0.46, 72); } }
   for (const m of M) if (/^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); else if (m.name === 'DG_Wasser') beckenstoff(m, RFT); else if (m.name === 'DG_Himmel') eckenlicht(m, 0.30, 0.27, 0.30); else if (m.name === 'DG_Stern') eckenlicht(m, 1.25, 1.0, 0.62, true);
 });
@@ -72,6 +72,17 @@ function sandstreifen() {
     for (let i = 0; i < N; i++) { const o = find(i) * 3, r = S[o], g = S[o + 1] / r, b = S[o + 2] / r; if (g < 0.58 || g > 0.82 || b < 0.26 || b > 0.5) continue;
       U.setY(i, U.getY(i) - 0.21875); C.setXYZ(i, Math.min(1, C.getX(i) * GRAU[0] / HELL[0]), Math.min(1, C.getY(i) * GRAU[1] / HELL[1]), Math.min(1, C.getZ(i) * GRAU[2] / HELL[2])); }
     U.needsUpdate = C.needsUpdate = true;
+  }
+}
+// Unter Überhängen liegt kein Sand: Die Unterseiten der Felsschichten standen im Sandton da (in der Sternenhöhle als violette Streifen unter jeder Stufe).
+// Ecken, die nur zu nach unten zeigenden Dreiecken gehören, ziehen in das Felsbild um (dunkle Schichten bei v 0,155 … 0,215).
+function felsunterseiten() {
+  const fertig = new Set();
+  for (const n in lib) if (/^DG_(Fels\w+|Tunnel|Hoehlenwand|Uferstein\d|Tropfstein|Deckenzapfen|Stalagmit|Geroell|Bernstein|Wurzelhang)(_mittel|_fern)?$/.test(n)) for (const p of lib[n].parts) {
+    const { uv: U, position: P } = p.geo.attributes, I = p.geo.index; if (!U || !I || fertig.has(U) || p.mat.name !== 'DG_Atlas') continue; fertig.add(U); const M = new Uint8Array(P.count), T = [0, 0, 0];
+    for (let i = 0; i < I.count; i += 3) { for (let k = 0; k < 3; k++) T[k] = I.getX(i + k); const [a, b, c] = T, v = (U.getY(a) + U.getY(b) + U.getY(c)) / 3; if (v < 0.3425 || v > 0.3925) continue;
+      const ax = P.getX(b) - P.getX(a), ay = P.getY(b) - P.getY(a), az = P.getZ(b) - P.getZ(a), bx = P.getX(c) - P.getX(a), by = P.getY(c) - P.getY(a), bz = P.getZ(c) - P.getZ(a), nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, unten = ny < -0.3 * Math.hypot(nx, ny, nz); for (const q of T) M[q] |= unten ? 1 : 2; }
+    for (let i = 0; i < M.length; i++) if (M[i] === 1) { const x = P.getX(i), z = P.getZ(i); U.setXY(i, 0.5 + 0.09 * x + 0.05 * z, 0.185 + 0.03 * Math.sin(0.8 * x - 1.1 * z)); } U.needsUpdate = true;
   }
 }
 function sandstoff(m) {

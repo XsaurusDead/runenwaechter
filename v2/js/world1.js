@@ -18,6 +18,7 @@ import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgen
 import { RFT, moveMaterial } from './rfmove.js';
 import { baueStuben, draussen } from './stubenwerk.js';
 import { gridHeights } from './placing.js';
+import { festAuf } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { GLOW } from './fx.js';
 import { acker, verwischen, fransen, wegenden } from './bodenbild.js';
@@ -220,6 +221,7 @@ export function buildWorld1(source, scene, Q = 1) {
   }
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
   const baseY = new Map(), low = (x, z, e) => Math.min(H(x, z), H(x + e, z), H(x - e, z), H(x, z + e), H(x, z - e));   // tiefster Punkt der Grundfläche
+  const fest = festAuf(H);   // Felsen
   for (const s of L.statics) {
     if (s.on) { wohin(s.n, s.s).add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
     if (s.n === '_pole' && hatMH('Stange')) { fixed.add('MH_Stange', mtx(s.x, H(s.x, s.z) + s.dy, s.z, s.x * 3), ck(s.x, s.z)); continue; }
@@ -307,7 +309,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Supply centers to the existing wind shader without fading bushes inside the map.
   const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2], GZ.fest[3]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
-  for (const o of L.rocks) mid.add(o.n, mtx(o.x, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s, o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
+  for (const o of L.rocks) mid.add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
   for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel

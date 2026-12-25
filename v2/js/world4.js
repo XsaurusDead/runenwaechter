@@ -93,7 +93,7 @@ export function buildWorld4(L, scene, Q = 1) {
   verwischen(g, 1.2);
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 196 : 160, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
-  const { HM, low, footR, onSlope } = makeGround(L.sandAt || H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
+  const { HM, low, footR, onSlope, fest } = makeGround(L.sandAt || H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals();
     // Über dem Schacht der großen Pyramide bleibt der Sand offen (der Hallenboden des Modells deckt den Rand ab)
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
@@ -235,6 +235,7 @@ export function buildWorld4(L, scene, Q = 1) {
   for (const s2 of L.statics) {
     if (!lib[s2.n]) continue;
     const e = Math.min(footR(s2.n, s2.s) * 0.7, 4); let y = s2.y ?? low(s2.x, s2.z, e) + (s2.dy || 0);
+    if (s2.y == null && /_(Fels\w+|Stalagmit|Bernstein|SaeuleBruch|Steinbloecke)$/.test(s2.n)) y = fest(s2.n, s2.x, s2.z, s2.rot || 0, s2.s, y);
     // Felswände am Hang so tief setzen, dass auch die talseitige Kante im Sand steht
     if (HD && s2.y == null && s2.n.endsWith('_Hoehlenwand')) { const c = Math.cos(s2.rot || 0), w = Math.sin(s2.rot || 0); y = Math.min(y, Math.max(y - 5, Math.min(...[-1, -0.5, 0, 0.5, 1].map(u => H(s2.x + (u * 5.4 * c + 1.7 * w) * s2.s, s2.z + (1.7 * c - u * 5.4 * w) * s2.s))) - 0.15)); }
     const m = s2.y == null && LIEGT.test(s2.n) ? onSlope(s2.x, s2.z, s2.rot || 0, s2.s, Math.min(e, 3), s2.dy || 0) : M4(s2.x, y, s2.z, s2.rot || 0, s2.s, s2.sy || 1, s2.rx || 0);
