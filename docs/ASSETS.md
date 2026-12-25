@@ -346,6 +346,11 @@ bekämen schmale Kanten im verkleinerten Bild das Licht ihrer Nachbarn im Bildbl
 Fundstücke der Ebene 2 (Iglu, Schneemann, Schneeburg, Eisschwan, Totempfahl, Schneeglöckchen, Nordlichtbaum, Schmucktanne), für PC und Brille getrennt
 gebacken. Bauplan je Objekt in `v2/js/firnwerk.js`, Quellen in `tools/firnwerk/`. Fehlt das Kit, bleiben die Objekte aus `lebenswelt/w2` stehen.
 
+**Glutwerk (Paket 55, vom Projektinhaber bereitgestellt):** `glutwerk.glb`, `glutwerk_mobil.glb` (Bausteine `HG_<Name>`) mit `_fern.bin`: die elf
+Fundstücke der Ebene 5 (Drachenbrunnen, Glut-Stundenglas, Obsidianrosen, Glutglöckchen, Lavakaktus, Drachennest, Dornenranke, Knochenbaum, Höllenglocke,
+Seelenorgel, Basaltinsel), für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/glutwerk.js`, Quellen in `tools/glutwerk/`. Fehlt das Kit,
+bleiben die Objekte aus `lebenswelt/w5` stehen.
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:

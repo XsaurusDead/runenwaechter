@@ -7,7 +7,7 @@ import { ladeHD, tauscheHD, fuerEbene } from './hd.js';
 import { ersetze, starr } from './wiesenwerk.js';
 import { ladeFeuer, feuer, feuerNetz, feuerstoff } from './feuer.js';
 
-const bew = (...arten) => (p) => arten.includes(p.mov?.bew), FUNKEN = bew('funken');
+const bew = (...arten) => (p) => arten.includes(p.mov?.bew), FUNKEN = (p) => p.feuer || p.mov?.bew === 'funken';   // p.feuer = aufsteigende Funken aus feuer.js
 const wachs = (von, bis, hoch, hz, takt = 0) => [0, 0, 1, 0, 0, 0, 0, 0, von, bis, hoch, hz, 0, takt];   // wird größer und kleiner: waagerecht von … bis, senkrecht um das Vielfache davon
 //             Riesenkristalle: Fuß, Kleinstes, Größtes, Schwingungen je Sekunde, Takt
 const RIESEN = [[0, 0.15, 0, 0.990, 1.010, 0.16667, 0], [0.34, 0.15, 0.12, 0.984, 1.016, 0.25, 0.382], [-0.36, 0.15, 0.06, 0.978, 1.022, 0.33333, 0.764], [0.05, 0.15, -0.36, 0.990, 1.010, 0.16667, 0.146], [-0.10, 0.15, 0.40, 0.984, 1.016, 0.25, 0.528]];

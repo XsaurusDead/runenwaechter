@@ -67,7 +67,7 @@ def stoff(name, rampe, skala=1.0, stueck=0.16, ton=0.0, fein=0.5, koerner=0.35, 
     gl = None
     if gemaelde:   # dict(farbe=Bild, glut=Bild, deck): farbiges Bild auf der Bildlage G (Glasfenster, Mosaik, Wappen)
         guv = N.n('ShaderNodeUVMap', uv_map='G').outputs[0]; gi = N.n('ShaderNodeTexImage', {'Vector': guv}, image=gemaelde['farbe'], extension=gemaelde.get('rand', 'CLIP'), interpolation='Cubic'); farbe = N.misch(N.r('MULTIPLY', gi.outputs['Alpha'], gemaelde.get('deck', 1.0)), farbe, gi.outputs['Color'])
-        if gemaelde.get('glut'): gl = N.n('ShaderNodeTexImage', {'Vector': guv}, image=gemaelde['glut'], extension='CLIP', interpolation='Cubic').outputs['Color']
+        if gemaelde.get('glut'): gl = N.n('ShaderNodeTexImage', {'Vector': guv}, image=gemaelde['glut'], extension=gemaelde.get('glutrand', 'CLIP'), interpolation='Cubic').outputs['Color']
         if gemaelde.get('hoehe'): hoehe = N.r('ADD', hoehe, N.r('MULTIPLY', N.n('ShaderNodeSeparateColor', {'Color': N.n('ShaderNodeTexImage', {'Vector': guv}, image=gemaelde['hoehe'], extension=gemaelde.get('rand', 'CLIP')).outputs['Color']}).outputs[0], gemaelde.get('tiefe', 1.0)))
     if ader:   # (Farbe, Breite, Menge, Skala, Glut?)
         q = N.rausch(v, ader[3], 5, 0.55, 0.9); a = N.r('ABSOLUTE', N.r('SUBTRACT', q, 0.5)); am = N.r('MULTIPLY', N.r('SUBTRACT', 1.0, N.glatt(a, 0.0, ader[1])), ader[2]); farbe = N.misch(am, farbe, hexf(ader[0])); hoehe = N.r('SUBTRACT', hoehe, N.r('MULTIPLY', am, 0.12))

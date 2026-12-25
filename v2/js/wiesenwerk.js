@@ -49,11 +49,11 @@ function verbinde(L) {
 // Bausteine <alt>_<Name> bekommen die Teile aus der Tabelle (Kit mit dem Vorsatz <kurz>); auch für die Fundstücke der Wüste (wuestenwerk.js).
 // glanzstoff(m) gibt den Stoff der Teile mit dem Vermerk 'glanz' (leuchten immer)
 export function ersetze(tabelle, alt, kurz, glanzstoff) {
-  const EINS = new THREE.Vector3(0, 1, 0);
+  const EINS = new THREE.Vector3(0, 1, 0), QUER = new THREE.Vector3(1, 0, 0), um = (a, w) => new THREE.Quaternion().setFromAxisAngle(a, w), dreh = (r) => Array.isArray(r) ? um(EINS, r[0]).multiply(um(QUER, r[1])) : um(EINS, r);   // rot = Drehung um die Hochachse oder [Drehung, Kippen nach vorn]
   for (const [name, { bleibt, teile }] of Object.entries(tabelle)) {
     const e = lib[`${alt}_${name}`]; if (!e || teile.some(([n]) => !lib[`${kurz}_${n}`])) continue; const gruppen = new Map();
     teile.forEach(([n, x = 0, y = 0, z = 0, rot = 0, s = 1, mov, piv, art = 'starr', stoff], i) => { for (const p of lib[`${kurz}_${n}`].parts) {
-      const M = x || y || z || rot || s !== 1 ? new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(EINS, rot), new THREE.Vector3(s, s, s)) : null, still = stoff ? glanzstoff(p.mat) : p.mat, g = setze(p.geo, M);
+      const M = x || y || z || rot || s !== 1 ? new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), dreh(rot), new THREE.Vector3(s, s, s)) : null, still = stoff ? glanzstoff(p.mat) : p.mat, g = setze(p.geo, M);
       let info = null; if (mov) { info = moveInfo(`${kurz}_${name}_Teil${i}`, art, piv || [x, y, z], g.boundingBox, mov); moveGeo(g, info); } const key = still.uuid + '|' + !!mov, n = g.attributes.position.count; let q = gruppen.get(key); if (!q || q.n + n > 65535) { gruppen.set(q ? key + '|' + gruppen.size : key, q || { still, info, L: [], n: 0 }); gruppen.set(key, q = { still, info, L: [], n: 0 }); } q.L.push(g); q.n += n; } });   // höchstens 65535 Ecken je Netz
     const neu = [...gruppen.values()].filter(q => q.L.length).map(({ still, info, L }) => info ? { geo: verbinde(L), mat: moveMaterial(still), still, mov: info, node: info.name } : { geo: verbinde(L), mat: still });
     e.parts = [...neu, ...e.parts.filter(p => bleibt(p))]; delete e.luecken; e.box = new THREE.Box3(); for (const p of e.parts) { p.geo.computeBoundingBox(); e.box.union(p.geo.boundingBox); }
