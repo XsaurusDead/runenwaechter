@@ -14,7 +14,7 @@ import { beckenstoff } from './wasser.js';
 export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
 export const hatDG = (name) => hatHD('DG', name);
 // Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke
-export const GRENZEN = () => DG.leicht ? { fest: [24, 60], klein: [14, 30], raum: [16, 38], decke: [30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
+export const GRENZEN = () => DG.leicht ? { fest: [28, 68], klein: [17, 36], raum: [19, 42], decke: [30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
 
 export async function ladeDuenenglanz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'duenenglanz', 'DG', leicht) || DG.sand) return;

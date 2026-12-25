@@ -53,6 +53,8 @@ export function stufen(e, mittel, fern) {
   // Stoffe, die ein Baustein nur in der Ferne (oder nah nur als bewegtes Teil) hat: ein Dreieck ohne Fläche hält ihnen nah den Platz frei
   for (const x of [mittel, fern]) for (const p of x?.parts || []) if (!da.has(p.mat)) { da.add(p.mat); const q = { ...p, geo: leer(p.geo) }; q.stufen = [mittel ? einNetz(mittel, p.mat) || q.geo : q.geo, einNetz(fern || mittel, p.mat)]; e.parts.push(q); }
 }
+// Bildgeprüfte Listen bis zur dritten Stufe (tools/assets/bildstufen.mjs mit EIGEN=1) sehen besser aus als das alte, sehr grobe _fern-Netz und gehen ihm vor
+const gerechnet = (e) => e.parts.every(p => p.geo.userData.weit || p.geo.index?.count < 100) && e.parts.some(p => p.geo.userData.weit);
 const leer = (geo) => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, new THREE.BufferAttribute(new a.array.constructor(a.itemSize * 3), a.itemSize, a.normalized)); g.setIndex([0, 1, 2]); g.userData.shared = true; return g; };
 // ---- Einsetzen: je Ebene. main.js ruft vor jedem Weltbau setzeHD(id): erst kommt überall wieder der alte Bausatz in lib, dann treten die Kits
 // dieser Ebene an dessen Stelle (sonst stünden z. B. in der Frostebene die Sommerbäume der Wiese). Eine Ebene meldet sich mit fuerEbene(id, fn) an.
@@ -69,7 +71,7 @@ export function tauscheHD(pfx, ziel = (kurz) => kurz) {
   if (!k.fertig) {   // einmal je Kit: Laub-Shader und Fernstufen
     k.fertig = true; const stoffe = new Set(); for (const n of alle) { lib[n].hd = pfx; for (const p of lib[n].parts) { stoffe.add(p.mat); if (p.still) stoffe.add(p.still); } }
     for (const m of stoffe) if (/Leaves|Grass/.test(m.name)) blattstoff(m);
-    for (const n of alle) if (!/_(mittel|fern)$/.test(n)) { const m = lib[n + '_mittel'], f = lib[n + '_fern']; if (m || f) stufen(lib[n], m, f); }
+    for (const n of alle) if (!/_(mittel|fern)$/.test(n)) { const m = lib[n + '_mittel'], f = lib[n + '_fern']; if ((m || f) && !gerechnet(lib[n])) stufen(lib[n], m, f); }
   }
   for (const n of alle) {
     const kurz = n.slice(p0.length); if (/_(mittel|fern)$/.test(kurz)) continue; const m = lib[n + '_mittel'], f = lib[n + '_fern'];

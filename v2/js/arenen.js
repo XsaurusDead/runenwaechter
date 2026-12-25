@@ -91,7 +91,7 @@ export async function ladeArena(nr, loadKit, leicht) {
   if (d.figuren) await loadKit(u.replace(/a\d/, '$&_figuren') + '.glb').catch(e => console.warn('Statuen der Arena fehlen:', nr, e));   // tools/arena/figuren<N>.py: eigenes Bild; „<Baustein>Figur“ steht am Platz des Bausteins
   const [f, r, g] = await Promise.all(['farbe', 'relief', 'glut'].map(k => bild(`assets/arena/boden${nr}_${k}${leicht && k !== 'farbe' ? '_mobil' : ''}.webp`))); for (const t of [f, g]) if (t) t.colorSpace = THREE.SRGBColorSpace; for (const t of [f, r, g]) if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = leicht ? 4 : 8; }
   const stoffe = new Set(), P = `AR${nr}_`; for (const [n, e] of Object.entries(lib)) if (n.startsWith(P)) for (const p of e.parts) stoffe.add(p.mat); for (const m of stoffe) runenstoff(m, d, false);
-  await fernstufen(`assets/arena/a${nr}_fern.bin`).catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
+  await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen der Arena fehlen, alles bleibt fein:', nr, e));
   for (const k of d.extra || []) await fernstufen(`assets/arena/a${nr}_${k}_fern.bin`).catch(e => console.warn('Fernstufen des Zusatzstücks fehlen:', nr, k, e));
   if (d.figuren) await fernstufen(u.replace(/a\d/, '$&_figuren') + '_fern.bin').catch(e => console.warn('Fernstufen der Statuen fehlen:', nr, e));
   await rueckseiten(`assets/arena/a${nr}_rueck.bin`).catch(e => console.warn('Rückseiten der Arena fehlen:', nr, e));

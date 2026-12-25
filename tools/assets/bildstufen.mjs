@@ -8,6 +8,7 @@
 //   ALT=<bisherige _fern.bin>   beim Rechnen treten die bisherigen Listen mit an, beim Wählen bleiben ihre Einträge und Stufen erhalten, die hier nicht gerechnet wurden
 //   MEHR=a.bin,b.bin           (beim Rechnen) weitere Listen in derselben Bauart treten mit an, z. B. aus tools/arena/stufen.mjs mit anderen STUFEN
 //   NICHT=<Regex> (beim Wählen, mit ALT) diese Bausteine behalten ihre bisherigen Listen: alles, vor oder in dem das Spiel eigene Flächen zeigt (Schilder, Spiegel, Fenster)
+//   EIGEN=1 auch Bausteine, die schon ein eigenes grobes Netz <Name>_fern haben (hd.js nimmt dann die gerechneten Listen, sobald alle drei Stufen da sind)
 //   NUR=<Regex> nur diese Bausteine · PXR=1260 Bildpunkte je Radiant
 // Braucht python3 mit Pillow (liest die Farbbilder des Kits). Danach weitdeckel.mjs (falls keine dritte Entfernung) und rueckseiten.mjs neu ausführen.
 import fs from 'fs'; import { execFileSync } from 'child_process'; import { lies, netzteil, vereinfache, schuetze, klumpen, S as MS } from './glb_lesen.mjs';
@@ -57,7 +58,7 @@ function kandidaten(T, d, k) { const z = T.I.length / 3, M = new Map([[z, T.I]])
 const mal = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; }, lage = (q) => { if (q.matrix) return q.matrix; const [x, y, z, w] = q.rotation || [0, 0, 0, 1], s = q.scale || [1, 1, 1], t = q.translation || [0, 0, 0]; return [(1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * w) * s[0], 2 * (x * z - y * w) * s[0], 0, 2 * (x * y - z * w) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * w) * s[1], 0, 2 * (x * z + y * w) * s[2], 2 * (y * z - x * w) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0, t[0], t[1], t[2], 1]; };
 const kopf = [], daten = []; let ab = 0, zaehler = 0, t9 = Date.now();
 for (const top of J.scenes[0].nodes) {
-  const name = J.nodes[top].name; if (!NUR.test(name) || /_(mittel|fern|rand)$/.test(name) || namen.has(name + '_fern') || namen.has(name + '_mittel')) continue; if (zaehler++ % TN !== TK) continue;
+  const name = J.nodes[top].name; if (!NUR.test(name) || /_(mittel|fern|rand)$/.test(name) || (!process.env.EIGEN && (namen.has(name + '_fern') || namen.has(name + '_mittel')))) continue; if (zaehler++ % TN !== TK) continue;
   const L = []; (function geh(i, m) { const q = J.nodes[i], M = i === top ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] : mal(m, lage(q)); if (q.mesh !== undefined) for (const p of J.meshes[q.mesh].primitives) { const T = netzteil(G, p); T.M = J.materials[p.material] || {}; T.X = new Float32Array(T.n * 3); for (let v = 0; v < T.n; v++) for (let e = 0; e < 3; e++) T.X[v * 3 + e] = M[e] * T.P[v * 3] + M[4 + e] * T.P[v * 3 + 1] + M[8 + e] * T.P[v * 3 + 2] + M[12 + e]; L.push(T); } (q.children || []).forEach(c => geh(c, M)); })(top);
   const front = L.map(() => D.map(() => [])); D.forEach((d, k) => {
     // Bildausschnitte und Zeichnung des vollen Bausteins je Richtung; je Teil dazu das Bild aller anderen Teile

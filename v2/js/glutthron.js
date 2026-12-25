@@ -21,7 +21,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
 const U = { t: RFT, heat: { value: 1 }, licht: { value: null }, richt: { value: null }, feld: { value: null }, fels: { value: null } };
 // Umschaltgrenzen in Metern: Kleinteile und Ränder, große Bauten, Hallenwand
-const GRENZEN = () => GT.leicht ? { fest: [5, 15, 30], gross: [11, 27, 46], wand: [9, 34, 60] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
+const GRENZEN = () => GT.leicht ? { fest: [5, 13, 25], gross: [11, 25, 42], wand: [9, 34, 60] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
 
 export async function ladeGlutthron(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'glutthron', 'GT', leicht) || GT.feld) return;

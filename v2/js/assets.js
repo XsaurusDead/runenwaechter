@@ -29,7 +29,7 @@ export function toLambert(m, geo) {
   if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = m.normalScale.clone().multiplyScalar(0.9);   // Vorzeichen des Laders behalten (glTF: Grün zeigt im Bild nach oben), sonst liegt das Relief kopfüber im Licht
     m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
   if (m.flatShading || (geo && !geo.attributes.normal)) p.flatShading = true;
-  if (m.emissiveMap && /^(AR\d|SM$|SB$|b\d)/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js) und der Bauten (bauten.js)
+  if (m.emissiveMap && /^(AR\d|SM$|SB$|b\d|NH$)/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js) und der Bauten (bauten.js)
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }
   if (m.map && (m.transparent || m.alphaTest > 0 || ALPHA.test(m.name))) { out.alphaTest = 0.45; out.side = THREE.DoubleSide; }
@@ -465,9 +465,12 @@ function concat(list, mat, withCenter) {
 
 // Viele feste Bausteine -> ein Netz je Material, darin nach Zellen sortiert (siehe cells.js).
 // chunk ist der Name der Zelle: kleine Zellen lassen mehr weg, was außerhalb des Blickfelds liegt. opts.range: Sichtweite in Metern,
-// opts.cell: Zellen zusätzlich automatisch nach Lage in Felder dieser Größe teilen,
+// opts.cell: Zellen zusätzlich automatisch nach Lage in Felder dieser Größe teilen (mit opts.stufen höchstens FEINZELLE),
 // opts.frei: Zellen (Regex), die eigene Netze behalten sollen (build gibt sie als { key, group } zurück).
 const MITTE = new THREE.Vector3();
+// Fernstufen schalten nach dem Rand der Zelle: In großen Zellen (ein Haus samt Hof, 22-m-Felder) blieb alles fein, solange nur eine Ecke nah war. Netze mit Fernstufen
+// teilen deshalb immer in Felder von höchstens 4 m; Zeichenaufrufe kostet das keine, weil jedes Netz seine Zellen in einem Aufruf zeichnet (cells.js).
+const FEINZELLE = 4;
 // Schlichte Stoffe, die sich nur in der Farbe unterscheiden (Banner, Beschläge, einfarbige Möbel), teilen sich beim Zusammenfassen einen Stoff mit
 // weißer Grundfarbe; die Farbe wandert in die Ecken. Wer eigene Shader, Leuchten oder userData hat, bleibt für sich (die Welt ändert ihn vielleicht);
 // userData.sippe erlaubt es Stoffen mit demselben Shader-Zusatz.
@@ -491,7 +494,7 @@ export class StaticBatch {
   // stufen: [Netz ab der ersten, Netz ab der zweiten Grenze] mit demselben Stoff (null = dort nichts): eigene Fernfassungen eines Bausteins, je Zelle umgeschaltet
   addGeo(geo, mat, matrix, chunk = '', stufen = null) {
     const roh = geo; if (!this.opts.roh) [geo, mat] = schlicht(geo, mat); const fern = geo === roh ? geo.userData.fern : null;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
-    const frei = this.opts.frei?.test(chunk), g = this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}`; }
+    const frei = this.opts.frei?.test(chunk), g = this.opts.stufen ? Math.min(FEINZELLE, this.opts.cell ?? FEINZELLE) : this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}`; }
     const key = (frei ? chunk : '') + '|' + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
     const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
