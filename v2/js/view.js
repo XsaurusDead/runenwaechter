@@ -408,7 +408,7 @@ export class View {
     const { fx, texts, beams } = this.ctx;
     switch (ev.t) {
       case 'dmg':
-        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; if (!v.bossBar || this.time - (v.blitzAt ?? -9) > 0.34) { v.flashT = 0.12; v.blitzAt = this.time; }   // Bosse blitzen bei Dauerbeschuss im Takt statt durchgehend weiß zu bleiben
+        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; if (!v.bossBar || this.time - (v.blitzAt ?? -9) > 0.34) { v.flashT = 0.12; v.blitzAt = this.time; } v.model.userData.schwung?.stoss((v.def.boss ? 0.45 : v.def.mini ? 0.6 : 0.8) + Math.min(0.6, a / 90) + (c ? 0.5 : 0));   // Bosse blitzen bei Dauerbeschuss im Takt statt durchgehend weiß zu bleiben
           if (v.look.hit && v.st !== 2 && v.st !== 3 && (!v.look.hitPause || this.time - (v.hitAt ?? -99) > v.look.hitPause)) { v.hitT = 0.3; v.hitAt = this.time; }   // hitPause: große Gegner zucken nicht bei jedem Treffer
           const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; this.runeFX.getroffen(v, c); }
         sfx('hit'); break;

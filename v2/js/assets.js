@@ -1,6 +1,7 @@
 // Lädt die GLB-Kits und stellt Bausteine bereit: Einzelteile, zusammengefasste Geometrie, Instanzen, Kreaturen.
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
+import { schwung } from './schwung.js';
 import { ohneTextur, Zellwerk, Streuwerk } from './cells.js';
 import { lader } from './lader.js';
 import { hole } from './packung.js';
@@ -211,6 +212,7 @@ export function spawnCreature(key) {
   const mixer = new THREE.AnimationMixer(root);
   const actions = {};
   for (const [n, c] of Object.entries(src.clips)) actions[n] = mixer.clipAction(c);
+  root.userData.schwung = schwung(key, root, mixer, actions);   // Nachschwingen, Blick, Kurvenlage, Treffer (schwung.js)
   return { root, mixer, actions, mats, box: src.box };
 }
 

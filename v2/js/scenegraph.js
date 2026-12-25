@@ -16,7 +16,7 @@ THREE.Object3D.prototype.updateMatrixWorld = function (force) {
 // Blick des Spielers (setzt main.js je Bild). hinten(): liegt der Punkt weiter als min Meter weg und deutlich hinter dem Rücken?
 // Solche Figuren werden weder gezeichnet noch bewegt, bis man sich umdreht (gut 90° zu jeder Seite bleiben immer wach).
 export const VIEW = { x: 0, z: 0, fx: 0, fz: -1 };
-export function setView(pos, quat) { const f = FWD.set(0, 0, -1).applyQuaternion(quat), l = Math.hypot(f.x, f.z); VIEW.x = pos.x; VIEW.z = pos.z; if (l > 0.35) { VIEW.fx = f.x / l; VIEW.fz = f.z / l; } else VIEW.fx = VIEW.fz = 0; }
+export function setView(pos, quat) { const f = FWD.set(0, 0, -1).applyQuaternion(quat), l = Math.hypot(f.x, f.z); VIEW.x = pos.x; VIEW.y = pos.y; VIEW.z = pos.z; if (l > 0.35) { VIEW.fx = f.x / l; VIEW.fz = f.z / l; } else VIEW.fx = VIEW.fz = 0; }
 const FWD = new THREE.Vector3();
 export function hinten(x, z, min) { const dx = x - VIEW.x, dz = z - VIEW.z; return dx * VIEW.fx + dz * VIEW.fz < -0.5 && dx * dx + dz * dz > min * min; }
 

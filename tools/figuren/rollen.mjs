@@ -1,0 +1,46 @@
+// Wer was tut, wenn er steht: [Geste, Dauer in Sekunden, Seite, Stärke] der Reihe nach. kraft: Schwung der übrigen Clips (1 = üblich), schwer: großes Nachbeben, immer: läuft die ganze Zeit [Geste, Runden je Clip, Stärke]
+export const FIGUREN = {
+  // ---- Ebene 1: Morgenhain
+  BriarWolf: { ruhe: [['ohren', 0.9, 1], ['schnuppern', 2.6, 1, 1.35], ['schuettel', 1.3], ['schau', 1.8, -1], ['knurren', 2.0, 1]] },
+  BrambleSpider: { ruhe: [['wippen', 1.8], ['drohen', 2.2, 1], ['putzen', 2.2, 1], ['drehen', 1.7, -1], ['klackern', 1.5, 1]] },
+  SporeDuelist: { ruhe: [['gewicht', 2.0, 1], ['wirbel', 1.7], ['klinge', 2.4], ['huepfer', 1.6, 1], ['schau', 1.6, -1]] },
+  ThornScout: { ruhe: [['umsehen', 2.6, 1], ['gewicht', 1.9, -1], ['ohren', 0.9, 1], ['nacken', 1.8, 1], ['kichern', 1.8, 1]] },
+  GroveSpirit: { immer: [['schweben', 1, 1]], ruhe: [['neigen', 2.0, 1], ['beschwoeren', 3.2], ['schau', 1.6, -1], ['kreisel', 2.2, 1]] },
+  ThornBoar: { schwer: 1, dauer: 12.5, ruhe: [['schnuppern', 2.4, 1, 1.1], ['scharren', 2.6, 1], ['schuettel', 1.3], ['schau', 1.7, 1], ['bruellen', 2.0, 1, 0.8]] },
+  ForestGiant: { schwer: 1, dauer: 13, ruhe: [['atem', 2.2], ['kratzen', 2.6, 1], ['gewicht', 2.4, -1], ['umsehen', 2.8, 1], ['trommeln', 2.4]] },
+  // ---- Ebene 2: Reifkrone
+  FrostWolf: { ruhe: [['wittern', 2.2, 1], ['schuettel', 1.3], ['schnuppern', 2.4, -1, 1.2], ['knurren', 2.0, 1], ['ohren', 0.9, -1]] },
+  FrostKnight: { ruhe: [['atem', 1.8], ['klinge', 2.6], ['gewicht', 2.2, 1], ['nacken', 1.8, -1], ['schau', 1.8, 1]] },
+  SnowWraith: { dauer: 12, immer: [['schweben', 1, 1]], ruhe: [['neigen', 2.0, -1], ['vorstoss', 2.0, 1], ['beschwoeren', 3.0], ['kreisel', 2.2, -1]] },
+  FrostLantern: { immer: [['schweben', 1, 1.1], ['ranken', 1, 0.8]], ruhe: [['kreisel', 2.4, 1], ['beschwoeren', 3.0], ['sackt', 1.8, 1], ['gewicht', 1.8, -1]] },
+  IceScorpion: { ruhe: [['klackern', 1.8, 1], ['drohen', 2.2, 1], ['stich', 1.8, 1], ['drehen', 1.7, 1], ['wippen', 1.8]] },
+  FrostGiant: { schwer: 1, clip: { Attack_Spalten: 0.65 }, dauer: 13, ruhe: [['atem', 2.2], ['stampfen', 2.3, -1], ['kratzen', 2.5, -1], ['gewicht', 2.4, 1], ['bruellen', 2.2, 1]] },
+  FrostColossus: { schwer: 1, clip: { Roar: 0.7 }, dauer: 13, ruhe: [['atem', 2.4], ['faust', 2.3, 1], ['schau', 2.2, -1], ['gewicht', 2.6, 1], ['bruellen', 2.4, 1]] },
+  PolarFox: { ruhe: [['ohren', 0.9, 1], ['wittern', 1.9, 1], ['strecken', 2.6, 1], ['schuettel', 1.2], ['umsehen', 2.4, -1]] },
+  // ---- Ebene 3: Erzherz
+  CryptKnight: { ruhe: [['klappern', 1.5, 1], ['klinge', 2.4], ['nacken', 1.9, 1], ['gewicht', 2.0, -1], ['zucken', 2.6, 1, 0.7]] },
+  LanternWraith: { immer: [['schweben', 1, 0.9]], ruhe: [['umsehen', 2.6, 1], ['neigen', 2.0, 1], ['beschwoeren', 2.8, 1, 0.7], ['sackt', 1.8, -1]] },
+  AmethystScorpion: { ruhe: [['wippen', 1.8], ['stich', 1.8, -1], ['klackern', 1.8, 1], ['drohen', 2.2, 1], ['drehen', 1.7, -1]] },
+  CaveBat: { immer: [['schweben', 1, 1]], ruhe: [['sackt', 1.6, 1], ['schau', 1.5, 1], ['ohren', 0.9, 1], ['neigen', 1.8, -1], ['sackt', 1.6, -1]] },
+  VaultMimic: { ruhe: [['kippeln', 1.6], ['lecken', 2.4], ['schnappen', 2.0], ['kippeln', 1.3]] },
+  SkeletonCoalMiner: { schwer: 1, dauer: 13, ruhe: [['klappern', 1.7, 1], ['nacken', 2.0, 1], ['klinge', 2.6], ['umsehen', 2.6, -1], ['gewicht', 2.2, 1]] },
+  CrystalWidow: { schwer: 1, dauer: 12, ruhe: [['wippen', 2.0], ['drohen', 2.6, 1], ['putzen', 2.4, -1], ['drehen', 2.0, 1], ['klackern', 1.6, 1]] },
+  // ---- Ebene 4: Dünenglanz
+  MummyGuard: { ruhe: [['schwanken', 2.6, 1, 1.8], ['zucken', 2.6, 1, 1.5], ['neigen', 2.0, -1, 1.2], ['schwanken', 2.4, -1, 1.5]] },
+  SandScorpion: { dauer: 12, ruhe: [['klackern', 1.8, -1], ['stich', 1.8, 1], ['drehen', 1.7, 1], ['drohen', 2.2, 1], ['putzen', 2.0, 1]] },
+  SandCobra: { ruhe: [['wiegen', 2.5, 1], ['zuengeln', 1.6, 1], ['aufbaeumen', 2.4, 1], ['ducken', 2.0, -1], ['rasseln', 1.4]] },
+  DesertJackal: { ruhe: [['ohren', 0.9, -1], ['wittern', 2.0, -1], ['scharren', 2.2, 1], ['knurren', 1.8, 1], ['schuettel', 1.2]] },
+  TombWraith: { dauer: 12, immer: [['schweben', 1, 1]], ruhe: [['beschwoeren', 3.0], ['neigen', 2.0, 1], ['vorstoss', 2.0, 1], ['kreisel', 2.2, 1]] },
+  TombGuardian: { ruhe: [['atem', 2.0], ['gewicht', 2.2, 1], ['schau', 1.9, -1], ['stampfen', 2.0, 1], ['nacken', 1.8, 1]] },
+  SandGolem: { schwer: 1, clip: { Stomp: 0.55 }, dauer: 12, ruhe: [['atem', 2.0], ['trommeln', 2.8], ['schau', 2.0, 1], ['stampfen', 2.2, 1]] },
+  SwarmScarab: { ruhe: [['fuehler', 1.8, 1], ['surren', 1.6], ['putzen', 1.9, 1], ['drehen', 1.4, -1], ['wippen', 1.5]] },
+  ScarabKing: { schwer: 1, dauer: 13, ruhe: [['fuehler', 2.2, 1], ['drohen', 2.6, 1], ['surren', 2.2], ['klackern', 1.9, 1], ['drehen', 2.0, 1]] },
+  Fennec: { ruhe: [['ohren', 0.8, 1], ['umsehen', 2.2, 1], ['scharren', 2.0, -1], ['ohren', 0.8, -1], ['strecken', 2.4, 1]] },
+  // ---- Ebene 5: Glutthron
+  CinderImp: { ruhe: [['kichern', 1.9, 1], ['huepfer', 1.6, 1], ['klinge', 2.2], ['ohren', 0.8, 1], ['bruellen', 1.8, 1]] },
+  EmberCobra: { immer: [['ringe', 2, 1]], ruhe: [['wiegen', 2.5, -1, 1.7], ['aufbaeumen', 2.4, -1, 1.5], ['zuengeln', 1.6, 1], ['ducken', 2.0, 1, 1.5], ['rasseln', 1.4]] },
+  HellHound: { ruhe: [['schnuppern', 2.2, 1, 1.2], ['knurren', 2.2, 1], ['scharren', 2.2, -1], ['schuettel', 1.3], ['bruellen', 1.7, 1, 0.9]] },
+  MagmaBrute: { schwer: 1, dauer: 12, ruhe: [['atem', 2.0], ['trommeln', 2.6], ['stampfen', 2.2, 1], ['bruellen', 2.2, 1]] },
+  SolarWatcher: { immer: [['schweben', 1, 1], ['ranken', 1, 0.7]], ruhe: [['blicke', 2.6], ['neigen', 1.9, 1], ['blicke', 2.4, -1], ['sackt', 1.6, 1]] },
+  EmberKnight: { schwer: 1, dauer: 13, ruhe: [['atem', 2.2], ['klinge', 2.8], ['gewicht', 2.4, -1], ['schau', 2.0, 1], ['bruellen', 2.2, 1, 0.8]] },
+};

@@ -231,6 +231,9 @@ Fernstufen (`_fern.bin`; auch die Türflügel nutzen sie, siehe `mitStufen` in `
 eigene Modelle, vom Projektinhaber bereitgestellt. Sie treten an die Stelle der gleichnamigen `MO_…` aus `assets/lebenswelt/w0`; fehlt der Bausatz, bleiben die alten stehen. Dazu `zp*.glb` (Bausteine `ZP_…`,
 `zimmer.py`, ebenfalls vom Projektinhaber bereitgestellt): Rosenbäumchen, Leuchtfarn und Monstera für `MO_Pflanze_8`, `_6` und `_7`.
 
+Bewegungen der 38 Gegner, Minibosse und Bosse (Ebenen 1 bis 5, ohne Drache): Clips neu gerechnet mit `tools/figuren/` (immer von der alten Datei aus, nicht von einer schon erneuerten), vom Projektinhaber
+bereitgestellt. Clipnamen, Schlagzeiten und Knochen sind geblieben. Darüber liegt zur Laufzeit `v2/js/schwung.js` (Nachschwingen, Blick zum Spieler, Kurvenlage, Treffer).
+
 Feine Formen (gedrechselte Profile, geheftete Polster, Stoff mit Falten, Flechtwerk, Nieten) stehen in `fein.py`. Dieselben Baupläne ergeben zwei Netze: ohne Angabe die Fassung für
 den PC, mit `MOBIL=1` die für die Brille (weniger Ecken, eigene Bildlage und eigene Bilder, eigene Fernliste `<kit>_mobil_fern.bin`). `packe.sh` nimmt beide Ordner entgegen (`ZIEL`, `ZIEL_MOBIL`).
 Nach `hb` und `sb` gehört `tools/schloss/tuerkern.py` (Kern der Türblätter, damit kein Himmel zwischen den Brettern steht) und auf `hb_fern.bin` `tools/assets/buecherfern.mjs` (jedes Buch
