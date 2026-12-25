@@ -474,6 +474,7 @@ Neue Modelle, Effekte und Bewegungen für alle Zauber, vom Projektinhaber bereit
 - **`zauberwerk_siegel.webp` nicht neu komprimieren**: Jeder Farbkanal trägt ein eigenes Muster.
 - **Neuer Zauber:** in `zauberkunst.js` `kunst('id', { cast, flight, impact, area, beam })` ergänzen. Fehlt ein Eintrag oder das Kit, zeigt das Spiel den alten Effekt aus `v2/assets/spells/`.
 - **Zweites Kit (Eigenbau, CC0):** `tools/zauber/modelle.py` baut in Blender `v2/assets/zauberwerk2.glb` und `_mobil.glb` (Vulkan, Fuchs, Baumhüter, Steinfaust, Gespenst, Urdrache, Schwerter und mehr). `v2/js/zauberkunst2.js` zeichnet die 30 neuen Zauber, `v2/js/zauberwesen.js` enthält ihre Regeln (läuft nur beim Gastgeber).
+- **Signaturen:** `v2/js/zauberkunst3.js` legt über jeden der 50 ersten Zauber eine eigene Figur am Stab (`zier`) und einen großen Moment beim Einschlag (`dazu`): Rauchpilz, Drachenköpfe, Sensenmann, Delfine … Alles aus den beiden Kits, ohne neue Dateien. Was dichter als 1,5 m vor der Kamera leuchtet, wird durchsichtig (`NAH` in `zauberwerk.js`), damit kein Zauber die eigene Sicht nimmt.
 - Eigene Ergänzung: Beim Wirken entfallen die alten Funken an der Stabspitze, Flächenzauber zeigen dort ihren Zauberkreis (`RuneBridge.stab`), und am eigenen Stab leuchtet der Kern schwächer, damit das Ziel zu sehen bleibt.
 
 ## Zauberstäbe, Anhänger und Leuchtspuren

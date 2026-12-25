@@ -44,12 +44,14 @@ const ENDE = '\n  { vec3 q = gl_FragColor.rgb; gl_FragColor.rgb = q / (1.0 + 0.4
 // Farbe ist schon mit der Deckung malgenommen: im selben Bild abdunkeln (Deckung) und leuchten (Farbe)
 const stoff = (vertexShader, fragmentShader, extra = {}) => { const m = new THREE.ShaderMaterial({ uniforms: uni(), vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, ...extra }); m.userData.shared = true; return m; };
 const NICHTS = ' if (gl_FragColor.a < 0.004 && dot(gl_FragColor.rgb, vec3(1.0)) < 0.012) discard;';
+// Nichts blendet den Zaubernden: was dichter als 1,5 m vor der Kamera leuchtet, wird durchsichtiger; Bänder werden dort höchstens so breit wie ein Fünftel ihres Abstands
+const NAH = ' gl_FragColor *= mix(0.22, 1.0, smoothstep(0.25, 1.5, 1.0 / gl_FragCoord.w));';
 const dyn = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
 
 // ================================================================ Hüllen: i0 = (Alter 0..1, Farbwelt, Zufall, Stärke), i1 frei je Form
 const HV = (extra = '', ende = '') => VK + `attribute vec4 i0, i1; varying vec2 vU; varying vec4 vI, vJ; varying float vF; varying vec3 vL; uniform sampler2D muster;
   void main(){ vU = uv; vI = i0; vJ = i1; FARBEN(i0.y) vec3 P = position, Nn = normal; vL = P; ${extra} vec4 w = instanceMatrix * vec4(P, 1.0); vec3 n = normalize(mat3(instanceMatrix) * Nn); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; ${ende} }`;
-const HF = (inhalt) => FKOPF + `varying vec2 vU; varying vec4 vI, vJ; varying float vF; varying vec3 vL;\nvoid main(){ float k = vI.x, z = vI.z, kr = vI.w; vec3 L = vec3(0.0); float D = 0.0;\n${inhalt}\n  gl_FragColor = vec4(L, clamp(D, 0.0, 1.0));${NICHTS}` + ENDE;
+const HF = (inhalt) => FKOPF + `varying vec2 vU; varying vec4 vI, vJ; varying float vF; varying vec3 vL;\nvoid main(){ float k = vI.x, z = vI.z, kr = vI.w; vec3 L = vec3(0.0); float D = 0.0;\n${inhalt}\n  gl_FragColor = vec4(L, clamp(D, 0.0, 1.0));${NAH}${NICHTS}` + ENDE;
 function schalen(bau, L) { const P = [], N = [], U = [], I = []; L.forEach((s, k) => { const g = bau(s), o = P.length / 3; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); const u = g.attributes.uv.array; for (let i = 0; i < u.length; i += 2) U.push(u[i] + k * 2, u[i + 1]); for (const i of g.index.array) I.push(i + o); g.dispose(); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; }
 const q2 = (a, b) => LEICHT ? b : a;
 const FORM = {
@@ -169,7 +171,7 @@ class Baender {
   constructor() {
     this.max = q2(5200, 2000); this.n = 0; this.i = 0; const B = this.puffer = new THREE.InterleavedBuffer(new Float32Array(this.max * 13), 13); B.setUsage(THREE.DynamicDrawUsage); const g = new THREE.BufferGeometry(); [['position', 3, 0], ['tan', 3, 3], ['a', 4, 6], ['b', 3, 10]].forEach(([n, k, o]) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(B, k, o)));
     this.idx = new THREE.BufferAttribute(new Uint16Array(this.max * 3), 1); this.idx.setUsage(THREE.DynamicDrawUsage); g.setIndex(this.idx); g.userData.shared = true;
-    this.netz = new THREE.Mesh(g, stoff(VK + `attribute vec3 tan; attribute vec4 a; attribute vec3 b; varying vec4 vA; varying vec3 vB; void main(){ vA = a; vB = b; FARBEN(b.x) vec3 s = cross(tan, cameraPosition - position); float l = length(s); vec3 P = position + (l > 1e-5 ? s / l : vec3(0.0)) * a.x * a.y; gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0); }`, FKOPF + `
+    this.netz = new THREE.Mesh(g, stoff(VK + `attribute vec3 tan; attribute vec4 a; attribute vec3 b; varying vec4 vA; varying vec3 vB; void main(){ vA = a; vB = b; FARBEN(b.x) vec3 s = cross(tan, cameraPosition - position); float l = length(s); vec3 P = position + (l > 1e-5 ? s / l : vec3(0.0)) * a.x * min(a.y, 0.20 * length(cameraPosition - position)); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0); }`, FKOPF + `
       varying vec4 vA; varying vec3 vB;   // a = (Seite, Breite, Lage 0 Kopf … 1 Ende, Meter), b = (Farbwelt, Art, Stärke)
       void main(){ float s = vA.x, q = 1.0 - abs(s), u = vA.z, m = vA.w, kr = vB.z; int art = int(vB.y + 0.5); vec3 L = vec3(0.0); float D = 0.0; vec4 a = texture2D(muster, vec2(m * 0.5 - t * 1.3, s * 0.22 + 0.5)), b = texture2D(muster, vec2(m * 1.1 - t * 2.1, s * 0.4)); float n = a.g * 0.6 + b.g * 0.5;
         if (art == 0) { float al = smoothstep(u * 0.95 - 0.10, u * 0.95 + 0.25, n * 0.75 + q * 0.65) * smoothstep(0.0, 0.35, q) * (1.0 - u); float x = clamp(q * 1.1 - u * 0.8 + (n - 0.5) * 0.6, 0.0, 1.0); L = glut(x) * al * (0.7 + 0.6 * x); D = al * 0.42; }
@@ -178,7 +180,7 @@ class Baender {
         else if (art == 3) { float al = smoothstep(0.25 + u * 0.35, 0.75, n * 0.75 + q * 0.35) * smoothstep(0.0, 0.45, q) * (1.0 - u); L = (R * 0.8 + S * 0.45 * n + H * smoothstep(0.75, 0.95, n) * 0.6) * al; D = al * 0.78; }
         else if (art == 4) { float ke = smoothstep(0.55, 0.80, q), ho = pow(q, 1.6); L = mix(H, K, 0.55) * ke * 1.25 + H * ho * 0.6; D = ke * 0.65 + ho * 0.2; }
         else { float fa = 0.5 + 0.5 * sin(s * 9.0 + m * 3.0 - t * 3.0), al = smoothstep(0.0, 0.12, q) * smoothstep(1.0, 0.55, u) * (0.55 + 0.45 * n); L = (mix(S, H, fa) * 0.75 + K * smoothstep(0.14, 0.03, q) * 0.5) * al; D = al * 0.55; }
-        gl_FragColor = vec4(L * kr, clamp(D * kr, 0.0, 1.0));` + NICHTS + ENDE)); this.netz.frustumCulled = false; this.netz.renderOrder = 6; this.netz.visible = false; this.netz.name = 'zw_band';
+        gl_FragColor = vec4(L * kr, clamp(D * kr, 0.0, 1.0));` + NAH + NICHTS + ENDE)); this.netz.frustumCulled = false; this.netz.renderOrder = 6; this.netz.visible = false; this.netz.name = 'zw_band';
   }
   // P: Vektoren vom Kopf zum Ende; breite: Zahl oder fn(u); kraft: Zahl oder fn(u)
   setze(P, breite, th, art = 0, kraft = 1, m0 = 0) {
@@ -277,6 +279,9 @@ class Satz {
 // ================================================================ Das Werk: bleibt über alle Runs bestehen, jede Ansicht hängt es in ihre Szene
 let WERK = null; const KUNST = {}, VORRAT = {};
 export const kunst = (id, teile) => { KUNST[id] = teile; };
+// Weitere Bilder über vorhandene Phasen legen (zauberkunst3.js): an, bild und aus laufen nach den alten, fehlende Phasen entstehen neu
+const beide = (a, b) => a && b ? (...L) => { a(...L); b(...L); } : a || b;
+export const dazu = (id, teile) => { const K = KUNST[id] ||= {}; for (const [part, n] of Object.entries(teile)) { const v = K[part]; K[part] = v ? { ...v, ...(n.d && !v.d ? { d: n.d } : 0), an: beide(v.an, n.an), bild: beide(v.bild, n.bild), aus: beide(v.aus, n.aus) } : n; } };
 export const klangVon = (id, part) => KUNST[id]?.[part]?.ton;
 export const vorrat = (name, pc, quest) => { VORRAT[name] = [pc, quest]; };
 export const kannZauber = (id, part) => part ? !!KUNST[id]?.[part] : !!KUNST[id];

@@ -38,10 +38,12 @@ Ausdauer und Sprint; Tränke zum Aufschrauben; Anzeige auf dem linken Handrücke
 1. Abzug (rechts) halten und die Rune des Zaubers in die Luft zeichnen.
 2. Das Spiel vergleicht laufend mit den Runen der **ausgerüsteten** Zauber (2 Basiszauber + bis zu 4 Slots).
 3. Wird eine Rune erkannt, **rastet sie ein**: Ton, Vibration, der Stab leuchtet in der Zauberfarbe, eine Ziellinie erscheint.
+   Größe, Neigung und kleine Wackler sind egal; verglichen werden Form, Richtungswechsel und Schnittpunkte (`runes.js`,
+   Prüfung mit `node tools/runen/pruef.mjs`). Passen zwei Runen fast gleich gut, wartet das Spiel, bis die Zeichnung eindeutig ist.
 4. Jetzt zielen. **Loslassen wirkt den Zauber.** Loslassen ohne Einrasten verpufft ohne Manakosten.
 5. Jeder Zauber hat Manakosten und eine eigene Abklingzeit.
 
-Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 40 verschiedenen Zeichen zuverlässig.
+Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 80 verschiedenen Zeichen zuverlässig.
 
 ### Werte
 - **Leben** 100. **Mana** 100, Regeneration 4 pro Sekunde (bisher 10), nach einem Zauber 1 Sekunde Pause.

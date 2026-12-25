@@ -5,6 +5,7 @@ import { sfx } from './audio.js';
 import { zauberDa,klangVon,TH } from './zauberwerk.js';
 import { stoss,knall,saeule } from './zauberkunst.js';
 import './zauberkunst2.js';
+import './zauberkunst3.js';
 import { NEU_KEYS } from './zauberwesen.js';
 
 const V=(...a)=>new T.Vector3(...a);
