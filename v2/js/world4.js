@@ -30,7 +30,9 @@ import { baueSonnenhalle, hohlePyramide } from './sonnenhalle.js';
 import { sfx } from './audio.js';
 import { sonnentor, portalauftritt, aufstieg } from './tore.js';
 import { sonnensteine } from './ziele.js';
-import { speere } from './fallen.js';
+import { speere, druckplatten } from './fallen.js';
+import { sternensturz } from './einsturz.js';
+import { mineSfx } from './mine_sfx.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -184,8 +186,8 @@ export function buildWorld4(L, scene, Q = 1) {
   const M4 = (x, y, z, rot = 0, s = 1, sy = 1, rx = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, rot, 0, 'YXZ')), V(s, s * sy, s));
   for (const p of L.pyramids) {
     fixed.add(p === G ? (TEMPEL ? 'AR4_Pyramide' : 'SG_Pyramide') : 'SG_PyramideKlein', M4(p.x, p.y, p.z, p.rot, p.sc), p === G ? 'gross' : ck(p.x, p.z));
-    // Bemalte Decke im Eingangsgang (große Pyramide: vor und hinter dem Sonnentor je ein Feld)
-    if (lib.WH_Gangdecke) for (const [z0, z1] of p === G ? [[26.02, 29.7], [30.6, 33.9]] : [[9.42, 13.58]]) { const [x, z] = p.toW(0, (z0 + z1) / 2 * p.sc); fixed.add('WH_Gangdecke', new THREE.Matrix4().compose(V(x, p.y + (p === G ? 3.32 : 2.47) * p.sc, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), p.rot), V((p === G ? 4.24 : 2.98) / 3 * p.sc, 1, (z1 - z0) / 4.2 * p.sc)), p === G ? 'gross' : ck(p.x, p.z)); }
+    // Bemalte Decke im Eingangsgang (große Pyramide: zwei Felder, die sich über dem Sonnentor treffen, sonst klafft dort bei offenem Tor ein schwarzer Spalt)
+    if (lib.WH_Gangdecke) for (const [z0, z1] of p === G ? [[26.02, 30.12], [30.12, 33.9]] : [[9.42, 13.58]]) { const [x, z] = p.toW(0, (z0 + z1) / 2 * p.sc); fixed.add('WH_Gangdecke', new THREE.Matrix4().compose(V(x, p.y + (p === G ? 3.32 : 2.47) * p.sc, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), p.rot), V((p === G ? 4.24 : 2.98) / 3 * p.sc, 1, (z1 - z0) / 4.2 * p.sc)), p === G ? 'gross' : ck(p.x, p.z)); }
     for (const l of L.lights) if (l.pyr === p.id) srcL.push({ x: l.x, y: p.y + l.y, z: l.z, c: LC.torch, k: 6 * l.k });
     // Zwischenwand der Grabkammer (Sandstein)
     for (const w of p.inner || []) { const [a0, b0] = w, len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), [cx, cz] = p.toW((a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2);
@@ -216,7 +218,7 @@ export function buildWorld4(L, scene, Q = 1) {
   // Sonnentempel: Bausteine, Boden, Feuer; Decke, Barke, Lichtkegel und Sandfälle. Von außen sichtbar erst, wenn das Tor offen steht
   const zuHalle = () => !L.gateCol.off, inTempel = (cx, cy, cz) => Math.max(Math.abs(cx - G.x), Math.abs(cz - G.z)) < G.hi && cy > G.y - 1, HB = [G.x - 27, G.y, G.z - 27, G.x + 27, G.y + 12, G.z + 27];
   const nichtDa = (cx, cy, cz, B, b) => !inTempel(cx, cy, cz) && zuHalle() || sicht.drinnen(cx, cy, cz, B, b);
-  const arena = TEMPEL ? baueArena(L, group, { hoehe: () => G.y, verdeckt: nichtDa, grenzen: DG.leicht ? [10, 22, 44] : [24, 60], hof: 0 }) : null;
+  const arena = TEMPEL ? baueArena(L, group, { hoehe: () => G.y, verdeckt: nichtDa, grenzen: DG.leicht ? [10, 22, 44] : [24, 60], hof: 0, sturzbild: (p, L, m, r0) => sternensturz(p, L, m, { r0, leicht: DG.leicht, klang: (k) => mineSfx('krach', k) }) }) : null;
   const halle = TEMPEL ? baueSonnenhalle(L.arenaBau, group, G.y + 0.03, { leicht: DG.leicht, sichtbar: (x, y, z) => !nichtDa(x, y, z, HB, 0), ton: MD.halle || [1, 1, 1] }) : null;
   const tiles = []; for (const m of [...floorG.children]) { const mv = m.userData.mov; if (!mv) continue; const pv = new THREE.Group(); pv.position.copy(mv.piv); m.position.sub(mv.piv); pv.add(m); floorG.add(pv); tiles.push({ g: pv, v: 0, w: (r() - 0.5) * 3, d: m.name.endsWith('Teil12') ? 0.05 : 0.15 + r() * 0.55, p0: mv.piv.clone() }); }
   const portal = instantiate('SG_Hoellenportal'); portal.position.set(hole.x, G.y - 15.62, hole.z); portal.visible = false; group.add(portal);
@@ -238,7 +240,7 @@ export function buildWorld4(L, scene, Q = 1) {
 
   // ================================================================ Bausteine aus der Karte (Sonnengrab und Kiesel)
   const LIEGT = /_(Duene|Sandhaufen|Geroell|Knochen|Treibsand|Teppich|Sonnenkreis|Wuestenrose|Riesengerippe|Oase)$/;   // Flaches und Liegendes folgt dem Hang
-  const spitzen = [];
+  const spitzen = [], drucktafeln = [];
   for (const s2 of L.statics) {
     if (!lib[s2.n]) continue;
     const e = Math.min(footR(s2.n, s2.s) * 0.7, 4); let y = s2.y ?? low(s2.x, s2.z, e) + (s2.dy || 0);
@@ -246,10 +248,11 @@ export function buildWorld4(L, scene, Q = 1) {
     // Felswände am Hang so tief setzen, dass auch die talseitige Kante im Sand steht
     if (HD && s2.y == null && s2.n.endsWith('_Hoehlenwand')) { const c = Math.cos(s2.rot || 0), w = Math.sin(s2.rot || 0); y = Math.min(y, Math.max(y - 5, Math.min(...[-1, -0.5, 0, 0.5, 1].map(u => H(s2.x + (u * 5.4 * c + 1.7 * w) * s2.s, s2.z + (1.7 * c - u * 5.4 * w) * s2.s))) - 0.15)); }
     const m = s2.y == null && LIEGT.test(s2.n) ? onSlope(s2.x, s2.z, s2.rot || 0, s2.s, Math.min(e, 3), s2.dy || 0) : M4(s2.x, y, s2.z, s2.rot || 0, s2.s, s2.sy || 1, s2.rx || 0);
+    if (s2.n === 'SG_Druckplatte' && HD) { const q = L.plates.find(p => Math.hypot(p.x - s2.x, p.z - s2.z) < 0.05); if (q) { drucktafeln.push({ x: q.x, z: q.z, rot: G.rot, seite: q.side, M: m.clone() }); continue; } }   // sinken beim Betreten ein (fallen.js)
     if (s2.n === 'SG_Speerfalle' && HD) { spitzen.push({ x: s2.x, z: s2.z, r: 1.1, M: m.clone() }); continue; }   // stoßen einzeln zu (fallen.js)
     if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 14)},${cell(s2.z, 14)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
   }
-  const stoesser = speere(group, spitzen, { leicht: DG.leicht });
+  const stoesser = speere(group, spitzen, { leicht: DG.leicht }), tafeln = druckplatten(group, drucktafeln, { leicht: DG.leicht });
   // Hallenböden: Schatten unter Möbeln und am Fuß der Wände, dazu Spuren nackter Füße im Staub (eigener Zufall)
   { const da = (x, z) => L.pyramids.find(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.hi && Math.abs(b) < p.hi; }), S = new Spuren({ hoehe: (x, z) => { const p = da(x, z) || L.pyramids.reduce((a, b) => Math.hypot(a.x - x, a.z - z) - a.S / 2 < Math.hypot(b.x - x, b.z - z) - b.S / 2 ? a : b); return p.y + 0.04 * p.sc + 0.022; }, seed: L.seed ^ 0x2c91, ton: 0x6e4a34, kraft: 0.8, rand: 0, weit: 34, frei: (x, z) => !!da(x, z) && !L.col.resolve({ x, z }, 0.3) }), q = S.r;
     const OHNE = /Laeufer|Sonnenkreis|Sandfall|Sandhaufen|Wurzelhang|Sonnenscheibe|Knochen|Speerfalle|Lotus$|Druckplatte|Pfeilfalle|Papyrus/, dinge = L.statics.filter(o => o.y != null && !OHNE.test(o.n) && lib[o.n]).concat(L.chests.map(c => ({ n: 'DG_Truhe', x: c.x, z: c.z, rot: c.rot, s: 1 })));
@@ -296,7 +299,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const tmp = V(), sealY = seal.position.y;
   const resetAll = () => {
     gateK = 0; openGate(false); erwacht?.zu(); gateSlab.position.y = gateY; gateSlab.visible = true; seal.position.y = sealY; seal.visible = true; for (const s of suns) sunOn(s, false); signGlow(0);
-    for (const o of relics) { o.st = 0; o.p = 0; o.halo.material.opacity = 0.35; } ringe.zu(); stoesser.zu();
+    for (const o of relics) { o.st = 0; o.p = 0; o.halo.material.opacity = 0.35; } ringe.zu(); stoesser.zu(); tafeln.zu();
     holeT = -1; arena?.heil(); floorG.visible = true; for (const l of tiles) { l.g.visible = true; l.g.position.copy(l.p0); l.g.rotation.set(0, 0, 0); l.v = 0; }
     portal.visible = false; portalLight.intensity = 0; sonnenAuf.zu(); sonnenGlut.zu(); sunPortal.visible = false; for (const c of G.portal.pfosten) c.off = true;
   };
@@ -305,9 +308,10 @@ export function buildWorld4(L, scene, Q = 1) {
     group, fog: scene.fog, background: scene.background, sunDir: null, sunOccluders: [], foliage: 0,
     dispose() { disposeGroup(group); },
     reset: resetAll,
+    trapFx(ev) { tafeln.los(ev.x, ev.z); },
     onObj(ev) {
       if (ev.k === 'w4relikt') { const o = relics[ev.i]; if (!o) return; if (ev.st === 1) { o.st = 1; o.p = ev.p ?? 0; ringe.laden(ev.i, o.p); } else if (ev.st === 2 && o.st !== 2) { o.st = 2; o.p = 1; o.burst = 1; ringe.wecken(ev.i); sunOn(suns[(ev.n || 1) - 1], true); } return; }
-      if (ev.k === 'w4tor') { gateK = 0.001; openGate(true); erwacht?.auf(); for (const s of suns) sunOn(s, true); signGlow(1); if (!erwacht) sfx('explode'); return; }
+      if (ev.k === 'w4tor') { arena?.bruchreif(); gateK = 0.001; openGate(true); erwacht?.auf(); for (const s of suns) sunOn(s, true); signGlow(1); if (!erwacht) sfx('explode'); return; }
       if (ev.k === 'w4beben') { arena?.beben(1.7); bebenT = 1.7; return; }
       if (ev.k === 'w4einsturz') { holeT = 0; arena?.einsturz(); portal.visible = true; sunPortal.visible = true; return; }
     },
@@ -315,13 +319,13 @@ export function buildWorld4(L, scene, Q = 1) {
       FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
       mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
       // Im Tempel gilt das eigene Licht der Halle: Sonne, Himmelsschein und Nebel der Höhle treten am Tor weich zurück
-      if (halle) { const m = Math.max(Math.abs(camPos.x - G.x), camPos.z - G.z, G.z - camPos.z), k = Math.max(0, Math.min(1, (28.5 - m) / 4)), w = k * k * (3 - 2 * k); arena.update(dt, t, camPos); halle.update(dt, t, camPos); arena.gruppe.visible = halle.gruppe.visible;
+      if (halle) { const m = Math.max(Math.abs(camPos.x - G.x), camPos.z - G.z, G.z - camPos.z), k = Math.max(0, Math.min(1, (28.5 - m) / 4)), w = k * k * (3 - 2 * k); arena.update(dt, t, camPos); arena.sturzlauf(dt, t, fx); halle.update(dt, t, camPos); arena.gruppe.visible = halle.gruppe.visible;
         WELTLICHT.value = 0.25 + 0.75 * w; mood.hemi.intensity = MD.hemi[2] * (1 - 0.42 * w); mood.sun.intensity = MD.sun[1] * (1 - 0.72 * w); const f = 1 + 3 * w; scene.fog.near = nebel0[0] * f; scene.fog.far = nebel0[1] * f; }
       stadt?.update(dt, t, camPos, fx); waterMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
       for (const d of deco) if (d.isPoints) d.material.opacity = 0.75 + Math.sin(t * 0.7) * 0.2;
       // Sonnensteine: der Lichtkranz wächst beim Aufladen; erweckt sprüht er Funken
       for (const o of relics) { const k = o.st === 2 ? 1 : o.p; o.halo.material.opacity = 0.35 + k * 0.15; o.halo.scale.setScalar(2.2 + k * 1.6);
-        } ringe.update(dt, t, camPos, fx); stoesser.update(dt, t, camPos, fx, andere);
+        } ringe.update(dt, t, camPos, fx); stoesser.update(dt, t, camPos, fx, andere); tafeln.update(dt, camPos, fx);
       // Tor der großen Pyramide und Siegelstein sinken in den Boden
       erwacht?.update(dt, t, fx); if (!erwacht && gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); if (torHD) { const q = Math.min(1, gateK * 3) * (1 - gateK); gateSlab.position.y = gateY - torweg(gateK); const [x, z] = G.toW(Math.sin(t * 61) * 0.014 * q, G.S / 2 + 0.1); gateSlab.position.x = x; gateSlab.position.z = z; } else if (!gate) gateSlab.position.y = gateY - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
       if (bebenT > 0) { bebenT -= dt; if (fx && Math.random() < 0.7) { const a = Math.random() * 6.283, d = hole.r * (0.3 + 0.75 * Math.random()); fx.emit(tmp.set(hole.x + Math.cos(a) * d, G.y + 0.1, hole.z + Math.sin(a) * d), 2, 0xe0b878, { speed: 1.6, life: 0.8, gravity: 3 }); } }

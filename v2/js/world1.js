@@ -15,7 +15,7 @@ import { softPoints } from './dunst.js';
 import { sfx } from './audio.js';
 import { haintor } from './tore.js';
 import { waldschrein } from './ziele.js';
-import { fangeisen, wespennester } from './fallen.js';
+import { fangeisen, wespennester, pfeilfallen } from './fallen.js';
 import { FLOOR2, imHaus } from './layout1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm, grobHalm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
@@ -366,9 +366,9 @@ export function buildWorld1(source, scene, Q = 1) {
   const slabMat = lam(0x7a7468), runeMat = new THREE.MeshBasicMaterial({ color: 0xff7040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const plates = (L.arrows || []).map((a) => { const g = new THREE.Group(), y = H(a.x, a.z); g.position.set(a.x, y, a.z); g.rotation.y = a.rot;
     const slab = hatMH('Trittplatte') ? instantiate('MH_Trittplatte') : new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), slabMat); slab.position.y = 0.04; g.add(slab); if (hatMH('Trittplatte')) g.add(instantiate('MH_Trittplatte_Rahmen'));
-    const rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), runeMat); if (HD) { rune.position.y = 0.108; slab.add(rune); } else { rune.position.y = 0.105; g.add(rune); } group.add(nurNah(g, 60));
+    const rm = runeMat.clone(), rune = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 4).rotateX(-Math.PI / 2), rm); if (HD) { rune.position.y = 0.108; slab.add(rune); } else { rune.position.y = 0.105; g.add(rune); } group.add(nurNah(g, 60));
     const slit = hatMH('Pfeilschlitz') ? instantiate('MH_Pfeilschlitz') : new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); const sy = H(a.sx, a.sz) + 1.15, dx = a.x - a.sx, dz = a.z - a.sz, l = Math.hypot(dx, dz) || 1; slit.position.set(a.sx + dx / l * 0.17, sy, a.sz + dz / l * 0.17); slit.rotation.y = Math.atan2(dx, dz); group.add(nurNah(slit, 40));
-    return { g, slab, t: -1 }; });
+    return { g, slab, slit, rm, a }; }), pfalle = pfeilfallen(group, plates.map(p => ({ x: p.a.x, z: p.a.z, sx: p.a.sx, sz: p.a.sz, platte: p.slab, rune: p.rm, schlitz: p.slit })), { hoehe: H, leicht: Q < 1, pfeil: hatMH('Fallenpfeil') ? () => { const q = instantiate('MH_Fallenpfeil'); q.scale.set(1.4, 1.4, 0.55); return q; } : null });   // Runenspur, Rückstoß, Nachladen (fallen.js)
   // Aufhängung eines Wespennests: ein Ast seines Baums seitlich vom Stamm, unter dem das Nest frei hängt (das Seil endet 1 m über der Mitte)
   const ast = (n) => {
     const q = n.tree, teile = (lib[q.n]?.parts || []).filter(p => !/leaf|leaves|crown|laub/i.test(p.mat.name)), c = Math.cos(q.rot) * q.s, s = Math.sin(q.rot) * q.s, y0 = H(q.x, q.z) - 0.32, holz = [];
@@ -403,14 +403,14 @@ export function buildWorld1(source, scene, Q = 1) {
     sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
     setGateOpen(v) { gateTarget = v ? 1 : 0; if (v) hain.auf(); else hain.zu(); },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
-    trapFx(ev) { const p = plates[ev.i]; if (p) { p.t = 0; sfx('locked'); } },
+    trapFx(ev) { if (plates[ev.i]) { pfalle.los(ev.i); sfx('locked'); } },
     onObj(ev) { if (ev.k === 'fangeisen') { if (trapM[ev.i] && trapSt[ev.i].zu === 0) eisen.schnapp(ev.i); return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; if (nester) nester.los(n); else sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; geister.stand(ev.st); shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
-    reset() { resetTraps(); gateTarget = 0; gateOpen = 0; hain.zu(); shrineState = 0; geister.zu(); shrineGlow.material.color.set(0x7affc8); },
+    reset() { pfalle.zu(); resetTraps(); gateTarget = 0; gateOpen = 0; hain.zu(); shrineState = 0; geister.zu(); shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
       RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       arena?.update(dt, t, camPos); mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); sumpf?.update(t);
-      for (const p of plates) { if (p.t < 0) continue; p.t += dt; p.slab.position.y = 0.04 - 0.05 * Math.max(0, Math.min(1, p.t / 0.08)) * Math.max(0, Math.min(1, (1.4 - p.t) / 0.4)); if (p.t > 1.5) p.t = -1; }
+      pfalle.update(dt, camPos, fx);
       eisen.update(dt, t, camPos, fx); if (nester) nester.update(dt, t, camPos, fx); else for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
       if (HD) for (let i = 0; i < trapM.length; i++) { const e = trapM[i].elements; schnapp(i, trapSt[i].zu, (e[12] - camPos.x) ** 2 + (e[14] - camPos.z) ** 2 < 2500); }
       for (const [o, w] of nah) { const p = o.parent === group ? o.position : L.fire; o.visible = (p.x - camPos.x) ** 2 + (p.z - camPos.z) ** 2 < w; }

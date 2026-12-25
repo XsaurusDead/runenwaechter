@@ -1550,6 +1550,10 @@ Wespennester, dünnes Eis, Geysire, Eiszapfen, Tropfsteine, Steinschlag und Spee
 auf Anfang. Die Speere brauchen kein Ereignis: Sie stoßen zu, sobald ein Kopf über der Platte ist, auch der eines Mitspielers. Dafür reicht `main.js` die
 Mitspieler als fünften Wert an `world.update(dt, t, kam, fx, andere)`. Wer `world.update` umhüllt (`dunst.js`, `fauna.js`, `lebenswelt.js`), muss ihn weitergeben.
 
+**Was einbricht, zerbricht (`einsturz.js`):** `schachtbohlen` (morsche Bohlen, Ebene 3), `lorenbruch` (Lore springt aus dem Gleis, verliert Erz und zwei Räder), `beilwind` (Luftzug des
+Pendelbeils) und `sternensturz` (Sternenplatte im Sonnentempel, Ebene 4). Die Stücke schneidet `bruch.js` aus den vorhandenen Modellen, und zwar vorher: Bohlen ab 12 m Abstand, die
+Sternenplatte beim Öffnen des Tors. Ausgelöst wird weiter in der Simulation, `zu()` setzt alles zurück. `fallen.js` hat dazu `pfeilfallen` (Ebene 1) und `druckplatten` (Pfeilgang, Ebene 4).
+
 **Leib:** Robe und Gürtel werden nur beim Blick nach unten gezeichnet. Die Tränke hängen an festen Haltern (`leib.halter`), Heiltränke links, Manatränke rechts,
 Greifradius 0,2 m. `b.da` sagt, ob ein Trank vorhanden ist, `b.g.visible` nur, ob er gerade gezeichnet wird.
 

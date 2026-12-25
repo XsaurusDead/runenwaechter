@@ -20,7 +20,8 @@ import { PIT_FALL } from './layout3.js';
 import { mineSfx } from './mine_sfx.js';
 import { lader } from './lader.js';
 import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, felsschale, spielart, kammern, tuerstock, verzug, balken, grubenbatch, anDenFels, haengt } from './erzherz.js';
-import { dampfstrahl, bruchwolke } from './erzkampf.js';
+import { dampfstrahl } from './erzkampf.js';
+import { schachtbohlen, lorenbruch, beilwind } from './einsturz.js';
 import { instantiate } from './assets.js';
 import { portalauftritt } from './tore.js';
 import { steinschlag, tropfsteine } from './fallen.js';
@@ -810,18 +811,19 @@ export function buildWorld3(L, scene, Q = 1) {
   const cartFx = L.carts.map((c) => {
     const b = { pos: [], nor: [], col: [], bake: [] }, amb = [0.3, 0.27, 0.25];
     for (const name of ['Lore', 'Lore_Ladung']) for (const p of (lib[name]?.hd ? [] : lib[name]?.parts || [])) flatInto(b, p.geo, p.mat, M4(), amb, 1);
-    const g = new THREE.Group(), hd = hatEH('Lore') && hatEH('Lore_Ladung'), raeder = []; if (hd) { const lo = instantiate('EH_Lore', { still: true }), la = instantiate('EH_Lore_Ladung', { still: true }); g.add(lo, la); lo.traverse(o => { if (o.isMesh && o.userData.mov && Math.abs(o.userData.mov.ax.x) > 0.9 && o.userData.mov.piv.y < 0.35) raeder.push(o); }); for (const o of raeder) { const pv = new THREE.Group(); pv.position.copy(o.userData.mov.piv); o.position.sub(pv.position); lo.add(pv); pv.add(o); o.userData.achse = pv; } }
+    let ladung = null; const g = new THREE.Group(), hd = hatEH('Lore') && hatEH('Lore_Ladung'), raeder = []; if (hd) { const lo = instantiate('EH_Lore', { still: true }), la = ladung = instantiate('EH_Lore_Ladung', { still: true }); g.add(lo, la); lo.traverse(o => { if (o.isMesh && o.userData.mov && Math.abs(o.userData.mov.ax.x) > 0.9 && o.userData.mov.piv.y < 0.35) raeder.push(o); }); for (const o of raeder) { const pv = new THREE.Group(); pv.position.copy(o.userData.mov.piv); o.position.sub(pv.position); lo.add(pv); pv.add(o); o.userData.achse = pv; } }
     else g.add(new THREE.Mesh(flatGeo(b), S.flat));
     const lampS = new THREE.Sprite(S.spark); lampS.position.set(0, .716, -.87); lampS.scale.setScalar(0.01); g.add(lampS);
     const yaw = c.horiz ? (c.ux > 0 ? -Math.PI / 2 : Math.PI / 2) : (c.uz > 0 ? Math.PI : 0); // Nase (−z des Bausteins) in Fahrtrichtung
     group.add(g);
     const stop = V(c.x1 + (c.horiz ? 0 : 1.1), 0.42, c.z1 + (c.horiz ? 1.1 : 0));
-    const fxc = { c, g, lampS, yaw, raeder, stop, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
+    const fxc = { c, g, lampS, yaw, raeder, stop, ladung: hd ? ladung : null, st: 0, t: 0, w: 1, v: 5, s: 0, acc: 0 };
     return fxc;
   });
   const cartPark = (f) => { f.st = 0; f.t = 0; f.s = 0; f.g.position.set(f.c.x0, .15, f.c.z0); f.g.rotation.set(0, f.yaw, 0); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = true; };
   const cartWreck = (f) => { f.st = 4; f.g.position.copy(f.stop); f.g.rotation.set(0, f.yaw + 0.5, f.c.horiz ? -1.35 : 1.35, 'YXZ'); f.lampS.scale.setScalar(0.01); for (const k of f.c.stop) k.off = false; };
   cartFx.forEach(cartPark);
+  const bohlen = schachtbohlen(group, covers, { tiefe: DEPTH, leicht: EH.leicht, klang: (n, x, z, k) => mineSfx('krach', vol(x, z, 18) * 0.45 * k) }), unfall = lorenbruch(group, cartFx, { leicht: EH.leicht, frei: (q, r) => (L.colFor ? L.colFor(0) : L.col).resolve(q, r), klang: (n, x, z, k) => mineSfx(n === 'krach' ? 'krach' : 'klick', vol(x, z, n === 'krach' ? 30 : 14) * k) });   // Bohlen brechen, Loren verunglücken (einsturz.js)
 
   // Ereignisse der Fallen vom Spielleiter (level2.js reicht sie durch)
   function hazard(ev) {
@@ -832,9 +834,9 @@ export function buildWorld3(L, scene, Q = 1) {
   function onObj(ev) {
     if (ev.k === 'tropf') { dropObj(ev); return; }
     if (ev.k === 'portal') { portalTarget = 1; portal.auf(); }
-    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; c.eh = bruchwolke(c.p.cx, c.p.cz, Math.min(c.p.x1 - c.p.x0, c.p.z1 - c.p.z0) / 2 + 0.3); splittern(c.p.cx, c.p.cz, c.p.x1 - c.p.x0, c.p.z1 - c.p.z0); mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
+    else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; bohlen.los(ev.id); splittern(c.p.cx, c.p.cz, c.p.x1 - c.p.x0, c.p.z1 - c.p.z0); mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
     else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
-    else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
+    else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; if (!f.st) { cartWreck(f); return; } for (const k of f.c.stop) k.off = false; if (f.st < 3) { f.st = 3; f.t = 0; unfall.springt(f); } }
   }
   function reset() {
     resetDrops();
@@ -843,7 +845,7 @@ export function buildWorld3(L, scene, Q = 1) {
     for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
     for (const f of plateFx.values()) { f.st = 0; f.rune.visible = true; f.rune.scale.setScalar(1); f.rubble.visible = false; }
     for (const f of ventFx) { f.t = -1; f.mesh.visible = false; }
-    cartFx.forEach(cartPark); cartLight.intensity = 0;
+    bohlen.zu(); unfall.zu(); cartFx.forEach(cartPark); cartLight.intensity = 0;
   }
 
   // ---- Pendelbeile und lose Tropfsteine (bewegliche Teile; die Uhrzeit bestimmt den Takt, damit alle Geräte dasselbe sehen)
@@ -857,6 +859,7 @@ export function buildWorld3(L, scene, Q = 1) {
     const edge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 3, 24, Math.PI * 0.8).rotateZ(Math.PI * 1.1), edgeMat); edge.position.y = -q.len + 0.62; swing.add(edge);
     const beam = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.6, 0.22, 0.24), beamMat); beam.rotation.y = Math.PI / 2; pivot.add(beam);
     return { q, swing, last: 0 }; });
+  const wind = pend.length && hatEH('Pendelbeil') ? beilwind(pend, { leicht: EH.leicht }) : null;
   // Risse im Deckenfels rund um einen lockeren Tropfstein: gezackte, spitz auslaufende Sprünge mit Abzweigen
   const rissGeo = (() => { const p = []; const sprung = (x, z, a, l, w, tiefe) => { const n = 5; for (let i = 0; i < n; i++) { const k0 = i / n, k1 = (i + 1) / n, b = a + Math.sin(i * 12.9 + a * 7.7) * 0.55, x1 = x + Math.cos(b) * l / n, z1 = z + Math.sin(b) * l / n, w0 = w * (1 - k0), w1 = w * (1 - k1), nx = -Math.sin(b), nz = Math.cos(b);
       p.push(x - nx * w0, 0, z - nz * w0, x + nx * w0, 0, z + nz * w0, x1 + nx * w1, 0, z1 + nz * w1, x - nx * w0, 0, z - nz * w0, x1 + nx * w1, 0, z1 + nz * w1, x1 - nx * w1, 0, z1 - nz * w1); if (tiefe && i === 2) sprung(x1, z1, b + (Math.sin(a * 5) > 0 ? 0.8 : -0.8), l * 0.45, w * 0.55, 0); x = x1; z = z1; } };
@@ -889,7 +892,7 @@ export function buildWorld3(L, scene, Q = 1) {
         q.v.y -= 9.8 * dt; o.addScaledVector(q.v, dt); q.m.rotation.x += q.w.x * dt; q.m.rotation.y += q.w.y * dt; q.m.rotation.z += q.w.z * dt; const b = L.groundAt(o.x, o.z) + 0.05; if (o.y < b && q.v.y < 0) { o.y = b; if (q.v.y < -2) { q.v.multiplyScalar(0.35); q.v.y *= -1; q.w.multiplyScalar(0.4); } else { q.liegt = true; q.m.rotation.set(0, q.m.rotation.y, 0); } } }
       if (lavaMat) { lavaMat.uniforms.t.value = t; if (fx && !W && Math.random() < dt * 6) { const a = Math.random() * 6.283, d = 1 + Math.random() * 7; tmp.set(camPos.x + Math.cos(a) * d, 0.2 + Math.random() * 2.5, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, Math.random() < 0.6 ? 0xff7a20 : 0xffc040, { speed: 0.3, life: 2.2, gravity: -0.35, spread: 1 }); } }
       { const nowS = (Date.now() + (L.uhr || 0)) / 1000; for (const p of pend) { const q = p.q, th = Math.sin(nowS * 6.2832 / q.per + q.ph) * q.amp; p.swing.rotation.z = th;
-          if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } }
+          if (Math.sign(th) !== Math.sign(p.last) && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 14) mineSfx('zisch', vol(q.x, q.z, 14) * 0.6); p.last = th; } wind?.update(dt, t, camPos, fx); }
       if (zapfen) zapfen.update(dt, t, camPos, fx); else for (const r of drops) { if (r.st === 1) { r.t += dt; r.m.rotation.z = Math.sin(t * 40) * 0.03 * Math.min(1, r.t * 2); if (fx && Math.random() < dt * 14) fx.emit(tmp.set(r.d.x, r.d.y - 0.1, r.d.z), 1, 0x9a8f80, { speed: 0.2, life: 0.7, gravity: 4 }); }
         else if (r.st === 2 && r.m.visible) { r.v -= 14 * dt; r.m.position.y += r.v * dt; if (r.m.position.y - 1.6 * r.m.scale.y <= 0) { r.m.position.y = 0.2; r.m.rotation.set(1.45, 0, 0.3); r.st = 3; if (fx) fx.emit(tmp.set(r.d.x, 0.3, r.d.z), 30, 0x8a8478, { speed: 3, life: 0.7, gravity: 5 }); mineSfx('krach', vol(r.d.x, r.d.z, 26)); } } }
       if (W) { W.lichter([myLamp, cartLight]); W.update(dt, t, camPos); } nimmLuft(null); if (mist) { mist.material.uniforms.t.value = t; mist.material.uniforms.cam.value.copy(camPos); }
@@ -904,15 +907,7 @@ export function buildWorld3(L, scene, Q = 1) {
       S.rune.opacity = 0.5 + Math.sin(t * 3.2) * 0.25;
       for (const f of plateFx.values()) { if (!f.st) continue; f.t += dt; if (f.st === 1) { f.rune.scale.setScalar(1 + f.t * 5); if (f.t > 0.35) f.rune.visible = false; if (f.t > f.d + 0.1) { f.st = 2; f.rubble.visible = true; } } }
       // Bohlen über dem Schacht: erst knarren und wackeln sie, dann brechen sie weg
-      for (const c of covers.values()) {
-        if (c.st === 1) { c.t += dt; for (const k of c.planks) { k.m.rotation.z = k.rot.z + Math.sin(t * 38 + k.delay * 30) * 0.035; k.m.position.y = k.home.y + Math.sin(t * 31 + k.delay * 50) * 0.012; } if (fx && Math.random() < dt * 30) fx.emit(tmp.set(c.p.x0 + Math.random() * (c.p.x1 - c.p.x0), 0.1, c.p.z0 + Math.random() * (c.p.z1 - c.p.z0)), 2, 0xa89878, { speed: 0.6, life: 0.7, gravity: 1.5 }); }
-        else if (c.st === 2) {
-          if (c.t === 0 && fx) for (let k = 0; k < 14; k++) fx.emit(tmp.set(c.p.x0 + Math.random() * (c.p.x1 - c.p.x0), 0.2, c.p.z0 + Math.random() * (c.p.z1 - c.p.z0)), 5, k % 2 ? 0xa89878 : 0x6a5a48, { speed: 1.8, life: 0.9, gravity: 4 });
-          c.t += dt; let any = false;
-          for (const k of c.planks) { if (!k.m.visible) continue; any = true; if (c.t < k.delay) continue; k.vy -= 11 * dt; k.m.position.y += k.vy * dt; k.m.rotation.x += k.w.x * dt; k.m.rotation.y += k.w.y * dt; k.m.rotation.z += k.w.z * dt; if (k.m.position.y < -DEPTH - 0.5) k.m.visible = false; }
-          if (!any) c.st = 3;
-        }
-      }
+      bohlen.update(dt, t, camPos, fx); unfall.update(dt, camPos);
       // Dampf
       for (const f of ventFx) {
         if (f.t < 0) continue; f.t += dt;
@@ -930,15 +925,14 @@ export function buildWorld3(L, scene, Q = 1) {
         const c = f.c; f.g.visible = Math.hypot(camPos.x - f.g.position.x, camPos.z - f.g.position.z) < range + 4;
         if (f.st === 1 || f.st === 2) {
           f.t += dt;
-          if (f.st === 1) { f.g.rotation.z = Math.sin(t * 46) * 0.03 * Math.min(1, f.t / f.w); if (f.t >= f.w) { f.st = 2; f.g.rotation.z = 0; } }
-          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); f.g.position.set(c.x0 + c.ux * f.s, .15 + Math.abs(Math.sin(t * 31)) * 0.015, c.z0 + c.uz * f.s); f.g.rotation.z = Math.sin(t * 27) * 0.02; for (const o of f.raeder) o.userData.achse.rotation.x = -f.s / 0.15; if (f.s >= c.len) { f.st = 3; f.t = 0; } }
+          if (f.st === 1) { const e = Math.min(1, f.t / f.w); f.g.rotation.z = Math.sin(t * 46) * 0.03 * e; f.g.position.y = .15 + Math.max(0, Math.sin(t * 21)) ** 6 * 0.03 * e; if (f.t >= f.w) { f.st = 2; f.g.rotation.z = 0; } }
+          else { f.s = Math.min(c.len, (f.t - f.w) * f.v); const stoss = (d) => { const u = ((f.s + d) % 1.6) / 1.6; return Math.sin(Math.min(1, u * 3.2) * Math.PI) * Math.exp(-u * 2); }, vo = stoss(0.42), hi = stoss(-0.42 + 1.6); f.g.position.set(c.x0 + c.ux * f.s, .15 + (vo + hi) * 0.014, c.z0 + c.uz * f.s); f.g.rotation.set((vo - hi) * 0.035, f.yaw, Math.sin(f.s * 1.9) * 0.035 + Math.sin(t * 27) * 0.012, 'YXZ'); if (f.ladung) f.ladung.position.y = (vo + hi) * 0.012; for (const o of f.raeder) o.userData.achse.rotation.x = -f.s / 0.15; if (f.s >= c.len) { f.st = 3; f.t = 0; unfall.springt(f); } }
           const glow = Math.min(1, f.t / 0.5) * (0.85 + Math.sin(t * 40) * 0.15); f.lampS.scale.setScalar(0.9 * glow + 0.01); cl = 7 * glow; cartLight.position.set(f.g.position.x + c.ux * .94, .94, f.g.position.z + c.uz * .94);
           if (fx && f.g.visible) { f.acc += dt * (f.st === 2 ? 60 : 14); while (f.acc > 1) { f.acc--; fx.emit(tmp.set(f.g.position.x + (Math.random() - 0.5) * 0.7, 0.12, f.g.position.z + (Math.random() - 0.5) * 0.7), 1, Math.random() < 0.6 ? 0xffb040 : 0xff6a20, { speed: 2.2, dir: tmp2.set(-c.ux, 0.5, -c.uz), spread: 0.7, life: 0.35, gravity: 5 }); } }
         } else if (f.st === 3) { // springt aus dem Gleis und kippt gegen den Stoß (bis das Ende vom Spielleiter bestätigt ist)
-          f.t += dt; const k = Math.min(1, f.t / 0.3); f.g.position.lerpVectors(tmp.set(c.x1, .15, c.z1), f.stop, k); f.g.position.y += Math.sin(k * Math.PI) * 0.35; f.g.rotation.set(0, f.yaw + 0.5 * k, (c.horiz ? -1.35 : 1.35) * k, 'YXZ'); cl = 7 * (1 - k);
-          if (f.t > 1.2) { cartWreck(f); f.burst = true; mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); }
+          f.t += dt; cl = 7 * Math.max(0, 1 - f.t / 0.4); f.lampS.scale.setScalar(0.9 * Math.max(0, 1 - f.t / 0.5) + 0.01); if (unfall.lauf(f, dt, fx)) cartWreck(f);
         }
-        if (f.burst && fx) { f.burst = false; bruchwolke(f.stop.x, f.stop.z, 1.5, true); splittern(f.stop.x, f.stop.z, 0.8, 0.8, 0.7); fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
+        if (f.burst && fx) { f.burst = false; splittern(f.stop.x, f.stop.z, 0.8, 0.8, 0.7); fx.emit(tmp.copy(f.stop).setY(0.6), 50, 0x8a8478, { speed: 4, life: 0.8, gravity: 4 }); fx.emit(tmp, 30, 0xffa040, { speed: 5, life: 0.4, gravity: 6 }); fx.emit(tmp, 24, 0x15161c, { speed: 3, life: 1.0, gravity: 7 }); }
       }
       cartLight.intensity += (cl - cartLight.intensity) * Math.min(1, dt * 12);
       if (!fx) return;

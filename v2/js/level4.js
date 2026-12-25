@@ -282,7 +282,7 @@ export function register() {
     sfx('buzz');
   });
   // Pfeile schießen aus der Pfeilwand quer durch den Gang
-  registerFx('f4pfeil', (view, ev) => {
+  registerFx('f4pfeil', (view, ev) => { view.world.trapFx?.(ev);   // die Druckplatte sinkt ein (world4.js)
     const y = view.L.heightAt(ev.x, ev.z), c = Math.cos(ev.a), s = Math.sin(ev.a), side = ev.s;   // lokale x-Achse der Pyramide: (c, -s)
     for (let i = 0; i < 3; i++) { const h = 0.9 + i * 0.5, u0 = side * 1.8, u1 = -side * 1.8, A = V(ev.x + c * u0, y + h, ev.z - s * u0), B = V(ev.x + c * u1, y + h, ev.z - s * u1);
       const f = rf(view, 'pfeilfalle', 'flight', { at: A.clone(), dir: B.clone().sub(A), life: 0.32 + i * 0.04, end: () => rf(view, 'pfeilfalle', 'impact', { at: B }) });
