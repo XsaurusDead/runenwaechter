@@ -19,9 +19,22 @@ const NAMEN = ['Fels_1', 'Fels_2', 'Fels_3', 'Geroell', 'Kohlehaufen', 'Erzader'
   'Lore', 'Lore_Ladung', 'Schubkarre', 'Dampfwinde', 'Bohrer', 'Dampfrohr', 'Foerderkorb', 'Grubenlampe', 'Grubenlampe_Gruen', 'Feuerkorb', 'Kette', 'Seilrolle', 'Leiter', 'Holzstapel', 'Balkenschutt', 'Barrel', 'BucketWooden_1', 'CrateWooden', 'Kerzen', 'Helm', 'Vesper', 'Vermessung', 'Proben', 'Marken', 'Werkzeug', 'Warnschild', 'Wegweiser'];
 const punkt = (g) => { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const b = new a.array.constructor(3 * a.itemSize); for (let i = 0; i < b.length; i++) b[i] = a.isInterleavedBufferAttribute ? 0 : a.array[i % a.itemSize]; o.setAttribute(k, new THREE.BufferAttribute(b, a.itemSize, a.normalized)); } o.setIndex([0, 1, 2]); o.userData.shared = true; return o; };
 const GLEICHTAKT = /^EH_(Dampfrohr|Uhr|Grubentelefon|Foerderkorb|Lore|Schubkarre|Portalbogen|Geode)/;
+// Das zerrissene Netz mit der Spinne ist im Quest-Kit auf 100 Dreiecke geschrumpft: Die Hälfte der Fäden fehlt, der Rest ist dick wie Schnur. Dort hängt sie stattdessen
+// im vollständigen Netz von Spinnweben_1, an der Diagonale der Ecke gespiegelt, damit es anders aussieht als das leere. Pendelfäden und Spinne bleiben.
+function ganzesNetz() {
+  for (const [ziel, quelle] of [['EH_Spinnweben_3', 'EH_Spinnweben_1'], ['EH_Spinnweben_3_fern', 'EH_Spinnweben_1_fern']]) {
+    const e = lib[ziel], alt = e?.parts[0], von = lib[quelle]?.parts[0]; if (!alt || !von || e.ganz || alt.geo.index.count > 330) continue; e.ganz = true;
+    const g = von.geo.clone(), wende = (l) => { if (!l?.length) return l; const n = l.slice(); for (let i = 0; i < n.length; i += 3) { n[i + 1] = l[i + 2]; n[i + 2] = l[i + 1]; } return n; };
+    for (const k of ['position', 'normal']) { const q = g.attributes[k]; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i); q.setXY(i, -y, -x); } }
+    for (const k of ['rfPiv', 'rfA', 'rfB', 'rfC', 'rfD']) { const q = g.attributes[k], v = alt.geo.attributes[k]; if (q && v) for (let i = 0; i < q.array.length; i++) q.array[i] = v.array[i % q.itemSize]; }
+    g.setIndex(new THREE.BufferAttribute(wende(g.index.array), 1)); g.userData = { ...von.geo.userData }; for (const k of ['fern', 'weit']) { const l = g.userData[k]; if (l) g.userData[k] = ArrayBuffer.isView(l) ? wende(l) : l.map(wende); }
+    g.boundingBox = g.boundingSphere = null; e.parts[0] = { ...alt, geo: g };
+  }
+}
 export async function ladeErzherz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'erzherz', 'EH', leicht)) return false;
   await zusatzHD(loadKit, 'erzherz' + (leicht ? '_mobil_plus' : '_plus'), 'EH').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
+  if (leicht) ganzesNetz();
   if (!EH.fels) {
     const fein = leicht ? '_mobil' : '', farbe = (u) => bild('assets/erzherz/' + u).then(t => { if (t) { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; } return t; });
     [EH.fels, EH.boden, EH.felsR, EH.bodenR] = await Promise.all([farbe(`EH_Fels${fein}.jpg`), farbe(`EH_Boden${fein}.jpg`), bild(`assets/erzherz/EH_Fels_Relief${fein}.jpg`), bild(`assets/erzherz/EH_Boden_Relief${fein}.jpg`)]);
