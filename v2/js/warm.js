@@ -32,7 +32,9 @@ export class Warmer {
     try {
       // 1. Shader im Hintergrund übersetzen lassen (die Brille zeigt so lange weiter flüssig das schwarze Bild)
       const list = abseits ? [extra, ...mit] : this.scene.children.filter(o => !skip.includes(o));
-      const mats = [...this.r.compile({ traverse: (f) => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, this.camera, this.scene)];
+      // VR-Turbo: gleich die Fassung für beide Augen übersetzen; three liest sie am aktuellen Ziel ab, und das ist zwischen zwei Bildern keines
+      const r = this.r, turbo = globalThis.RW_TURBO && r.xr.isPresenting && this.ziel, frage = r.getRenderTarget; let mats; if (turbo) r.getRenderTarget = () => this.ziel;
+      try { mats = [...r.compile({ traverse: (f) => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, this.camera, this.scene)]; } finally { if (turbo) r.getRenderTarget = frage; }
       const done = (m) => { const q = this.r.properties.get(m).currentProgram; return !q || q.isReady(); };
       for (let i = 0; i < 160; i++) { let n = 0; for (const m of mats) if (done(m)) n++; stand?.(n / Math.max(1, mats.length)); if (n === mats.length) break; await wait(25); }
       // 2. Ein Bild lang alles zeichnen: lädt Texturen und Geometrien hoch (siehe frame)

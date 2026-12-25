@@ -73,7 +73,7 @@ const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
 // ================================================================ Grundgerüst
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', multiviewStereo: !!globalThis.RW_TURBO });
 wacheGrafik(renderer.domElement, () => bergeStand());
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -474,7 +474,7 @@ function applySettings() { applyGraphics(); rig.opt.turn = SET.drehen; rig.opt.v
 const STATS = { fps: 0, calls: 0, tris: 0, n: 0, t: 0 };
 const settings = makeSettings({
   quality: () => quality,
-  setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
+  setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality [data-q]')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
   apply: applySettings, hz: () => tempo.hz, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
   voices: () => { const v = voiceInfo(); return { mics: v.mics, mikro: v.mikro, pegel: v.pegel, mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
   onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } if (menueMusik) { menueMusik = false; resumeMusic(); } },
@@ -852,6 +852,7 @@ renderer.setAnimationLoop(() => {
   if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
     voiceUpdate(h ? { x: h.x, z: h.z, yaw: rig.headYaw() } : null, list.filter(p => p[9] !== -1).map(p => ({ slot: p[0], x: p[1], z: p[3], near: p[9] === ph && (ph !== 1 || p[10] === (G.level?.id || 0)) }))); }
   { const cl = rig.mode === 'desk' && !rig.noLock && rig.canLock(); if (cl !== lockHint) { lockHint = cl; document.body.classList.toggle('canlock', cl); } }
+  if (globalThis.RW_TURBO && renderer.xr.isPresenting) warmer.ziel = renderer.getRenderTarget();
   if (warmer.job) { renderer.info.reset(); if (!renderer.xr.isPresenting) renderer.setRenderTarget(null); warmer.frame(() => renderer.render(scene, camera)); }
   else if (!TEST.skip || TEST.n++ % TEST.skip === 0) { renderer.info.reset(); if (post.active) { const w = G.state === 'play' || G.state === 'end' ? G.world : null; post.render(dt, time, SET.sonne ? w?.sunDir || null : null, w?.sunOccluders); } else renderer.render(scene, camera); }
 });
@@ -1130,10 +1131,13 @@ $('whochange').addEventListener('click', () => { if (online()) { $('vrmsg').text
 $('renok').addEventListener('click', saveRename);
 $('renform').addEventListener('submit', (e) => { e.preventDefault(); saveRename(); });
 $('rencancel').addEventListener('click', () => $('renwin').close());
-for (const b of document.querySelectorAll('#quality button')) {
+for (const b of document.querySelectorAll('#quality [data-q]')) {
   b.classList.toggle('sel', b.dataset.q === quality);
   b.addEventListener('click', () => { try { localStorage.setItem('runenwaechter2.grafik', b.dataset.q); } catch (e) { /* egal */ } location.reload(); });
 }
+// VR-Turbo: eigene Seite (turbo.html, siehe tools/fassung.mjs), die in der Brille beide Augen in einem Durchgang zeichnet
+$('turbo').classList.toggle('sel', !!globalThis.RW_TURBO); $('turbo').textContent = 'VR-Turbo (Versuch): ' + (globalThis.RW_TURBO ? 'an' : 'aus');
+$('turbo').addEventListener('click', () => { const an = !globalThis.RW_TURBO; try { if (an) localStorage.setItem('runenwaechter2.turbo', '1'); else localStorage.removeItem('runenwaechter2.turbo'); } catch (e) { /* egal */ } location.href = (an ? 'turbo.html' : 'index.html') + location.search; });
 setMusic('menu');
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { initAudio(); unlockMusic(); }, { once: true });
 $('mphost').addEventListener('click', hostLobby);

@@ -1236,6 +1236,10 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   nimmt darum eine eigene Kopie.
 - **Weltbau:** `concat()` in `assets.js` schreibt Lage, Normalen und Farben gleich in die schlanke Form. Wer Bausteine selbst durchgeht, liest
   sie über `werte(attribut)` (einfaches Fließkommafeld, je Baustein einmal entpackt), nicht mit `getX`.
+- **VR-Turbo (Versuch):** three zeichnet in VR jedes Objekt je Auge einmal, ein Bild mit 150 Zeichenkommandos kostet in der Brille also 300. `v2/turbo.html` ist
+  dieselbe Seite mit [super-three](https://www.npmjs.com/package/super-three) 0.181.0 (three-Abspaltung von A-Frame, MIT) und `multiviewStereo`: Beide Augen entstehen in einem
+  Durchgang (`OCULUS_multiview`). `tools/fassung.mjs` erzeugt die Datei aus `index.html`, nie von Hand ändern. Der Schalter steht im Hauptmenü unter „Grafik“ und merkt sich die Wahl.
+  Geprüft im Testbrowser: Schloss und alle fünf Ebenen für beide Augen bildgleich mit der normalen Seite. Auf einer echten Quest noch nicht erprobt.
 - **Punktlichter:** `threefix.js` ergänzt den Shader um eine Abfrage: Lichter, die aus oder weiter weg als ihre Reichweite sind, werden je
   Bildpunkt übersprungen. Neue Punktlichter brauchen darum eine Reichweite (`distance` > 0).
 
