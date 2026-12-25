@@ -33,6 +33,8 @@ export class Particles {
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.geo = geo;
     const mat = new THREE.PointsMaterial({ size, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false });
+    // Funken direkt vor den Augen werden nicht größer als ein Viertel des Blickfelds: blendet nicht und spart auf der Brille Füllrate
+    mat.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, scale * 0.5);\n#include <logdepthbuf_vertex>'); };
     this.points = new THREE.Points(geo, mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 10;

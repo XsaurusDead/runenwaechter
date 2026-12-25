@@ -180,8 +180,21 @@ const treffer = (view, v, d, y, s = 1.2) => once(view, 'drachenhieb', 'impact', 
 const feger = (view, v, t, r) => spaeter(v, t, () => once(view, 'schwanzfeger', 'area', { at: amBoden(view, v), yaw: yaw(v), scale: r }));
 const sturm = (view, v) => (sfx('missile'), 0) || once(view, 'fluegelsturm', 'area', { at: amBoden(view, v, 1), yaw: yaw(v) + Math.PI, scale: 12 });
 const bugwelle = (view, v) => loop(view, 'glutspur', 'cast', { at: at(v, 3, 0.4), dir: ahead(v), follow: (f) => { f.root.position.fromArray(at(v, 3, 0.4)); f.aim?.(ahead(v)); }, scale: 2.2, life: 4 });
-const geradeaus = (w) => ahead(w, -0.14), blick = (w) => azgorBlick(w, -0.12);
+// Der Feuerstrahl trifft gut sechs Meter vor dem Maul den Boden: So zieht er durch die angesagte Fläche und nicht über die Köpfe der Spieler hinweg
+const neige = (w, weit) => Math.max(0.14, (azgorMaul(w)[1] - w.root.position.y - 0.8) / weit), geradeaus = (w) => ahead(w, -neige(w, 6.4));
+const blick = (w) => { const [x, , z] = azgorBlick(w), l = Math.hypot(x, z) || 1; return [x / l, -neige(w, 7), z / l]; };
 const speien = (view, v, dir, scale) => (sfx('fireball'), 0) || loop(view, 'hoellenatem', 'area', { at: azgorMaul(v), dir: dir(v), follow: folgen(v, 0.75, dir), scale, life: 3 });
+// Glutstrom im Feueratem: dichte Flammen vom Maul bis auf den Boden, die dort nach oben weglecken. auf der Brille etwas dünner
+const GLUTFARBEN = [0xffd070, 0xff9a30, 0xff6a18, 0xe03a0c], glutV = new THREE.Vector3(), glutD = new THREE.Vector3();
+function glutstrom(view, v, dt, dir) {
+  if (v.st !== 3) { v.azGlut = 0; return; } v.azGlut = (v.azGlut || 0) + dt; const fx = view.ctx?.fx; if (!fx?.big) return; const takt = LEICHT ? 0.045 : 0.03;
+  while (v.azGlut > takt) { v.azGlut -= takt; const m = azgorMaul(v, 0.9), d = dir(v), l = Math.hypot(...d) || 1, w = (Math.random() - 0.5) * 0.36, c = Math.cos(w), s = Math.sin(w);
+    glutV.fromArray(m); glutD.set((d[0] * c + d[2] * s) / l, d[1] / l, (d[2] * c - d[0] * s) / l);
+    fx.big.emit(glutV, 2, GLUTFARBEN[Math.random() * 4 | 0], { speed: 11, dir: glutD, spread: 0.09, life: 0.95, gravity: -2.6, drag: 0.55, jitter: 0.3 });
+    fx.emit(glutV, 3, GLUTFARBEN[Math.random() * 3 | 0], { speed: 12, dir: glutD, spread: 0.13, life: 1.0, gravity: -1.5, drag: 0.5, jitter: 0.3 });
+    for (let i = 0; i < 5; i++) { const g = Math.atan2(d[0], d[2]) + (Math.random() - 0.5) * 0.72, r = 2.5 + Math.sqrt(Math.random()) * 10, x = v.root.position.x + Math.sin(g) * r, z = v.root.position.z + Math.cos(g) * r;
+      glutV.set(x, boden(view, x, z) + 0.12, z); glutD.set(0, 1, 0); fx.big.emit(glutV, 2, GLUTFARBEN[Math.random() * 4 | 0], { speed: 1.6, dir: glutD, spread: 0.3, life: 0.9, gravity: -1.2, drag: 0.8, jitter: 0.4 }); } }
+}
 const stampfen = (view, v, r = 3) => { once(view, 'drachensturz', 'cast', { at: amBoden(view, v, 1.6), scale: r }); once(view, 'drachensturz', 'area', { at: amBoden(view, v, 0.6), scale: r * 1.1 }); };
 
 export const AZGOR_LOOK = {
@@ -190,6 +203,7 @@ export const AZGOR_LOOK = {
     'TailSpear', 'LavaVomit', 'Inhale', 'RingBreath', 'DiveLava', 'EmergeLava', 'Cataclysm'],
   tick(view, v, dt) {
     todAnpassen(view); fluss(view, v); takt(v); schritt(v); warteschlange(v, dt); lebe(view, v, dt, v.hp < 33 ? 1 : v.hp < 66 ? 0.55 : 0.12, (v.st === 3 && (v.atk === 1 || v.atk === 10 || v.atk === 17)) || (v.atk === 18 && v.st > 1 && v.st < 4) || (v.atk === 9 && v.st < 4 && v.st > 1) ? 1 : 0); const m = v.model?.rotation; if (!m) return;
+    if (v.atk === 4 || v.atk === 11) glutstrom(view, v, dt, v.atk === 4 ? geradeaus : blick);
     const p = v.root.position, y = yaw(v); if (v.azP && v.atk === 17 && v.st === 3) { let dy = y - v.azP; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.azN = (v.azN || 0) + (Math.max(-0.7, Math.min(0.7, -dy / Math.max(dt, 1e-3) * 0.45)) - (v.azN || 0)) * Math.min(1, dt * 3); } else v.azN = (v.azN || 0) * Math.max(0, 1 - dt * 8);
     m.z = Math.abs(v.azN) > 0.002 ? v.azN : 0; v.azP = y;
   },
@@ -206,7 +220,7 @@ export const AZGOR_LOOK = {
       const a = v.atk; wechsel(v, a); v.azAtk = a;
       if (a === 1) once(view, 'drachensturz', 'cast', { at: amBoden(view, v), scale: 3 });
       else if (a === 17) spiele(v, 'Glide', 1.1, false);
-      else if (a === 4 || a === 11) { stoppen(v); v.azFx = [speien(view, v, a === 4 ? geradeaus : blick, a === 4 ? [11, 9, 8.4] : [7, 7, 9])]; }
+      else if (a === 4 || a === 11) { stoppen(v); v.azFx = [speien(view, v, a === 4 ? geradeaus : blick, a === 4 ? [11, 9, 9.6] : [7.5, 7, 10])]; }
       else if (a === 8) hieb(view, v, v.azHiebe++ % 2 ? -1 : 1);
       else if (a === 10) { spiele(v, 'Charge', 2.2, false); stoppen(v); v.azFx = [bugwelle(view, v)]; }
       else if (a === 12) { stoppen(v); const w = (r) => () => v.atk === 12 && v.st === 3 && stampfen(view, v, r); w(3)(); spaeter(v, 1.0, w(3)); spaeter(v, 2.0, w(4)); }
@@ -254,6 +268,7 @@ export const PHOENIX_LOOK = {
   tick(view, v, dt) {
     todAnpassen(view); inDerLuft = !!v.air; fluss(view, v); takt(v); schritt(v); warteschlange(v, dt); const tempo = flugstil(v, dt);
     if (!v.azAura || !view.runeFX.live.has(v.azAura)) v.azAura = loop(view, 'phoenixaura', 'area', { at: ort(v, 'Spine'), follow: amRumpf(v), scale: 2.7 * groesse(v) });
+    if (v.atk === 11) glutstrom(view, v, dt, geradeaus);
     lebe(view, v, dt, stufe(v) / 2 * 0.9 + 0.1, v.air ? Math.min(0.9, Math.max(0, tempo - 1.5) * 0.12) : v.st === 3 && v.atk === 8 ? 1 : 0, v.azVersatz);
   },
   fx: {
