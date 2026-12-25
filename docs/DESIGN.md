@@ -1330,8 +1330,9 @@ Lange Hinweise auf der Tafel vor dem Spieler brechen in mehrere Zeilen um (`bann
 
 ## Minibosse (alle Ebenen)
 
-Jede Ebene hat einen Miniboss mit eigenem Lager und acht Angriffen (`minibosse.js`, gleiche Bausteine wie bei den Bossen in
-`bosskampf.js` und `bosswerk.js`):
+Jede Ebene hat einen Miniboss mit eigenem Lager und neun Angriffen. Kein Angriff kommt bei einem zweiten Gegner vor, auch die einfachen Hiebe
+haben je eine eigene Folge. Die Pläne stehen in `minibosse.js`, die besonderen Angriffe in `minimuster.js`; die Bausteine sind dieselben wie bei
+den Bossen (`bosskampf.js`, `bossmuster.js`, Bilder in `bosswerk.js`, `bossbild.js` und `minibild.js`).
 
 | Ebene | Miniboss | Lager |
 |---|---|---|
@@ -1341,6 +1342,19 @@ Jede Ebene hat einen Miniboss mit eigenem Lager und acht Angriffen (`minibosse.j
 | 4 | Khaz-Ur, der Sandgolem | in der Pyramide des dritten Sonnensteins |
 | 5 | Vharok, der Glutritter | Duellplatz auf dem Vorsprung vor dem Tor |
 
+**Mehr Angriffe je Schwierigkeit** (Feld `s` im Plan): auf Leicht fünf (Vharok sechs), auf Mittel sieben, auf Schwer acht, auf Experte alle neun.
+
+| Miniboss | immer | ab Mittel | ab Schwer | nur Experte |
+|---|---|---|---|---|
+| Grimmhauer | Hauer mit Nachsetzen, Hakenlauf, Sturmlauf, Wühlen, unsichtbare Hufe | Tritt nach hinten, Wurzelfährte | Dornenkranz | Schlammschlacht |
+| Hrodgrim | Keulenhieb mit Glatteis, Eisblumen, Brockenwurf, Pendelkeule, Querspalten | Schneeballwirbel, Frosthauch | Lawine | Bauchlandung |
+| Veshra | Biss und Rücksprung, Beinstiche, Netzfall, Netzwurf, Kristallnetz | Splittersalve, Eier | Steinreihen | Deckenlauf |
+| Khaz-Ur | Faust mit Nachbeben, Sanduhr, Donnerklatscher, Steinfäuste (kehren zurück), Stampflauf | Wirbel, Strahl | Graben | Sandrutsch |
+| Vharok | brennender Schnitt, Dreierschlag, Flammenkreuz, Absprung mit Mine, Blitzhieb, Glutkette | Klingenrad | Klingenwacht | Umgehung |
+
+- **Klingenwacht:** Vharok pariert 2,6 Sekunden lang. Jeder Treffer in dieser Zeit kommt als Fächer aus Glutkugeln zurück; wer wartet, ist sicher.
+- **Wurzelfährte:** Kreise entstehen dort, wo ein Spieler gerade gelaufen ist. Wer steht, bekommt höchstens etwa jede Sekunde einen neuen.
+- **Lawine:** neun Bahnen, sieben Kugeln; zwei Bahnen bleiben immer frei.
 - **Eine Phase:** kleinerer Lebensbalken in Silber ohne Strich, Schrei und Ansage beim ersten Anblick, dann alle zwei bis drei Sekunden ein
   Angriff. Jede Gefahrenfläche kündigt sich am Boden an.
 - **Zäh wie ein Boss:** Betäuben, Fesseln und Wegstoßen wirken nicht, Verlangsamen schon. Grimmhauer ist gut zwei Sekunden benommen, wenn er im

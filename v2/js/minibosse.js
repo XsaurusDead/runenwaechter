@@ -1,4 +1,5 @@
-// Minibosse: fünf Einzelkämpfe mit je acht Angriffen und ohne zweite Phase (Bausteine in bosskampf.js, gezeichnet in bosswerk.js).
+// Minibosse: fünf Einzelkämpfe ohne zweite Phase mit je neun Angriffen, von denen jeder nur einem gehört (auf Leicht fünf bis sechs, mit der Schwierigkeit
+// werden es mehr: s = ab Mittel 1, Schwer 2, Experte 3). Bausteine in bosskampf.js, die besonderen Angriffe in minimuster.js, gezeichnet in bosswerk.js, bossbild.js und minibild.js.
 // Aufbau eines Angriffs wie in bosse.js: atk = Bewegung (Stelle in look.attacks) · d = Abstand in Metern · cd = Abklingzeit · w = Gewicht ·
 // blind = geht auch ohne freie Sicht. Zeiten: Trefferzeit im Clip = Ausholzeit × 1,2.
 // auftakt = Schrei beim ersten Anblick; danach schlägt der Kampf ohne lange Pausen los (plan.pause).
@@ -6,6 +7,8 @@ import * as THREE from 'three';
 import { kampfAI, TAU } from './bosskampf.js';
 import { creatures, lib } from './assets.js';
 import { eigenhell } from './bosswerk.js';
+import { keiler, riese, witwe, golem, ritter } from './minimuster.js';
+import './minibild.js';
 
 const alle = (K, fn) => K.spieler().forEach(fn), vorn = (e, d, g = 0) => [e.x + Math.sin(e.rot + g) * d, e.z + Math.cos(e.rot + g) * d];
 const offen = (sim, e, T) => !sim.col.blocked(e.x, e.z, T.head.x, T.head.z, 0.25);
@@ -22,42 +25,43 @@ function dreher(K, { w, dauer, r, v, k, je = null, takt = 0.5, slow = 0 }) {
   const e = K.e, S = K.sim; K.fx('kreis', { x: e.x, z: e.z, r, i: 0, d: w, w: 'nichts' });
   K.hol(w, () => { const einmal = new Map(); let s = takt * 0.6; K.fx('dreh', { l: dauer, r }); S.setActive(e, dauer, (dt) => { const T = e.target; if (T) { const dx = T.head.x - e.x, dz = T.head.z - e.z, l = Math.hypot(dx, dz) || 1; if (l > 0.7) S.move(e, dx / l, dz / l, v, dt, 1); } K.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < r - 0.1, k, { melee: true, einmal, ab: 0.65, slow }); if (je && (s -= dt) <= 0) { s += takt; je(); } }); });
 }
-const bahnen = (K, n, streu, l, b, d, k, o = {}) => { const e = K.e; e.lockFace = true; for (let i = 0; i < n; i++) { const g = e.rot + (n > 1 ? (i / (n - 1) - 0.5) * streu : 0); K.linie(e.x + Math.sin(g) * (o.vor ?? 1.6), e.z + Math.cos(g) * (o.vor ?? 1.6), g, l, b, d, k, o); } };
 
 // ================================================================ Grimmhauer, der Dornenkeiler (Ebene 1)
 // 0 Hauer, 1 Dreierhauer, 2 Sturm, 3 Wühlen, 4 Stampfen, 5 Dornenkranz, 6 Tritt, 7 Wurzeln, 8 Schrei
 export const GRIMMHAUER = {
   thema: 'natur', farbe: '#d8f08a', nah: 2.3, pause: 0.75, ...platz(17), sicht: offen, auftakt: auftakt(8, 0.9),
   angriffe: [
-    { id: 'hauer', p: 1, atk: 0, d: [0, 3.3], cd: 1.4, w: 3, fn: (K) => K.hol(0.55, () => K.hieb(3.6, 1, { hoch: 0.9 })) },
-    { id: 'dreier', p: 1, atk: 1, d: [0, 4.8], cd: 6, w: 2, fn: (K) => folge(K, 0.5, () => K.hieb(3.5, 0.7, { hoch: 0.9, seite: 1 }), [[0.5, () => K.hieb(3.5, 0.7, { hoch: 0.9, seite: -1 })], [1.0, () => { const [x, z] = vorn(K.e, 1.7); K.kreis(x, z, 2.7, 0.01, 1.1, { art: 'schlag', melee: true }); }]], { v: 4 }) },
+    { id: 'hauer', p: 1, atk: 0, d: [0, 3.3], cd: 1.4, w: 3, fn: keiler.hauer },
+    { id: 'haken', p: 1, atk: 1, d: [3, 16], cd: 7, w: 2, fn: keiler.haken },
     // Sturmlauf, zweimal hintereinander. Rennt er dabei gegen einen Baum oder Stein, ist er benommen.
     { id: 'sturm', p: 1, atk: 2, d: [5, 24], cd: 7.5, w: 2.2, fn: (K) => { const S = K.sim, e = K.e; K.hinweis('keiler', 'Lock Grimmhauer gegen einen Baum oder Felsen: Dann ist er kurz benommen und verwundbarer.');
       const lauf = (n) => { const x0 = e.x, z0 = e.z; K.sturm({ w: n === 2 ? 0.9 : 0.75, v: 13, l: 19, b: 1.15, k: 1.15, atk: 2, spur: (x, z) => K.fx('furche', { x, z, g: e.rot }), halt: () => S.col.blocked(e.x, e.z, e.x + Math.sin(e.rot) * 1.7, e.z + Math.cos(e.rot) * 1.7, 0.2), dann: (prall) => {
         if (prall) { K.starr = S.time + 2.4; e.markT = Math.max(e.markT, 2.4); K.fx('kreis', { x: e.x + Math.sin(e.rot), z: e.z + Math.cos(e.rot), r: 2.2, i: 0, d: 0, w: 'schlag' }); K.fx('benommen', { l: 2.4 }); K.pause = 0.6; return; }
         if (n > 1 && Math.hypot(e.x - x0, e.z - z0) > 2) lauf(n - 1); else K.pause = 1.1; } }); }; lauf(2); } },
     { id: 'wuehlen', p: 1, atk: 3, d: [3, 20], cd: 7, w: 1.6, fn: (K, T) => { const e = K.e; K.hol(0.8, () => { K.kegel(3.2, 0.7, 0.01, 0.7); K.fx('furche', { x: e.x + Math.sin(e.rot) * 1.6, z: e.z + Math.cos(e.rot) * 1.6, g: e.rot }); const [tx, tz] = K.voraus(T, 0.45), dx = tx - e.x, dz = tz - e.z; for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.33, c = Math.cos(a), s = Math.sin(a), q = i % 2 ? 0.8 : 1.04, x = e.x + (dx * c + dz * s) * q, z = e.z + (dz * c - dx * s) * q, t = 0.95 + 0.07 * i; K.wurf('mberde', x, z, t, 0.35, { hoch: 0.7, vor: 1.5 }); K.kreis(x, z, 1.7, t, 0.6, { art: 'schlag' }); } }); } },
-    { id: 'stampf', p: 1, atk: 4, d: [0, 11], cd: 9, w: 1.5, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; K.kreis(e.x, e.z, 3.6, 1.0, 1, { art: 'schlag', dann: (x, z) => { K.welle(x, z, 13, 0.55, { v: 7.5 }); K.spaeter(0.6, () => K.welle(x, z, 13, 0.55, { v: 7.5 })); } }); K.hol(1.0, () => { e.lockFace = false; }); } },
-    { id: 'dornen', p: 1, atk: 5, d: [1.5, 18], cd: 8, w: 1.6, fn: (K) => { const e = K.e; e.lockFace = true; K.hol(0.8, () => { K.kranz('mbdorn', 14, 9.5, 0.45, { a0: e.rot, hoch: 1.05 }); let t = 0, n = 0; K.sim.setActive(e, 0.62, (dt) => { if ((t += dt) > 0.5 && !n++) K.kranz('mbdorn', 14, 9.5, 0.45, { a0: e.rot + TAU / 28, hoch: 1.05 }); }, () => { e.lockFace = false; }); }); } },
+    { id: 'hufe', p: 1, blind: true, atk: 4, d: [0, 15], cd: 9, w: 1.6, fn: keiler.hufe },
+    { id: 'dornen', p: 1, s: 2, atk: 5, d: [1.5, 18], cd: 8, w: 1.6, fn: (K) => { const e = K.e; e.lockFace = true; K.hol(0.8, () => { K.kranz('mbdorn', 14, 9.5, 0.45, { a0: e.rot, hoch: 1.05 }); let t = 0, n = 0; K.sim.setActive(e, 0.62, (dt) => { if ((t += dt) > 0.5 && !n++) K.kranz('mbdorn', 14, 9.5, 0.45, { a0: e.rot + TAU / 28, hoch: 1.05 }); }, () => { e.lockFace = false; }); }); } },
     // wirft sich herum und tritt nach hinten aus
-    { id: 'tritt', p: 1, atk: 6, d: [0, 3.8], cd: 7, w: 1.5, fn: (K, T) => { const e = K.e; e.rot = Math.atan2(e.x - T.head.x, e.z - T.head.z); e.lockFace = true; K.kegel(4.6, 0.75, 0.45, 1.05, { dreh: Math.PI, melee: true }); K.hol(0.45, () => { e.lockFace = false; for (const a of [-0.4, 0, 0.4]) { const [x, z] = vorn(e, 7, Math.PI + a); K.wurf('mberde', x, z, 0.75, 0.35, { hoch: 0.8, vor: -1.4 }); } }); } },
-    { id: 'wurzeln', p: 1, atk: 7, d: [3, 18], cd: 8, w: 1.5, blind: true, fn: (K) => { bahnen(K, 3, 0.8, 14, 1.8, 0.9, 0.85, { slow: 1 }); K.hol(0.9, () => { K.e.lockFace = false; }); } },
+    { id: 'tritt', p: 1, s: 1, atk: 6, d: [0, 3.8], cd: 7, w: 1.5, fn: (K, T) => { const e = K.e; e.rot = Math.atan2(e.x - T.head.x, e.z - T.head.z); e.lockFace = true; K.kegel(4.6, 0.75, 0.45, 1.05, { dreh: Math.PI, melee: true }); K.hol(0.45, () => { e.lockFace = false; for (const a of [-0.4, 0, 0.4]) { const [x, z] = vorn(e, 7, Math.PI + a); K.wurf('mberde', x, z, 0.75, 0.35, { hoch: 0.8, vor: -1.4 }); } }); } },
+    { id: 'faehrte', p: 1, s: 1, blind: true, atk: 7, d: [2, 20], cd: 12, w: 1.6, fn: keiler.faehrte },
+    { id: 'schlamm', p: 1, s: 3, atk: 3, d: [4, 16], cd: 15, w: 1.5, fn: keiler.schlamm },
   ],
 };
 
 // ================================================================ Frostriese am dritten Siegel (Ebene 2)
 // 0 Keule, 1 Stampfen, 2 Wurf, 3 Brüllen, 4 Dreierhieb, 5 Keulenwirbel, 6 Spalten, 7 Lawine, 8 Sprung
 export const FROSTRIESE = {
-  thema: 'eis', farbe: '#bfe8ff', nah: 2.9, pause: 0.8, ...platz(17), sicht: offen, auftakt: auftakt(3, 0.9, 9),
+  thema: 'eis', farbe: '#bfe8ff', nah: 2.9, pause: 0.8, ...platz(17), sicht: offen, auftakt: auftakt(3, 0.9),
   angriffe: [
-    { id: 'hieb', p: 1, atk: 0, d: [0, 3.9], cd: 1.7, w: 3, fn: (K) => K.hol(0.75, () => { K.hieb(4.3, 1, { hoch: 1.8, slow: 0.6 }); const [x, z] = vorn(K.e, 2.6); K.fx('kreis', { x, z, r: 1.7, i: 0, d: 0, w: 'schlag' }); }) },
-    { id: 'stampf', p: 1, atk: 1, d: [0, 11], cd: 9, w: 1.5, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; K.kreis(e.x, e.z, 4.6, 1.0, 1, { art: 'schlag', slow: 1.4, dann: (x, z) => K.welle(x, z, 14, 0.55, { v: 7.5, slow: 0.8 }) }); K.hol(1.0, () => { e.lockFace = false; }); } },
+    { id: 'hieb', p: 1, atk: 0, d: [0, 3.9], cd: 1.7, w: 3, fn: riese.hieb },
+    { id: 'eisblumen', p: 1, blind: true, atk: 1, d: [0, 16], cd: 10, w: 1.6, fn: riese.eisblumen },
     { id: 'wurf', p: 1, atk: 2, d: [6, 28], cd: 7, w: 1.6, fn: (K, T) => K.hol(0.95, () => { const e = K.e, [tx, tz] = K.voraus(T, 0.5), dx = tx - e.x, dz = tz - e.z; for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.3, c = Math.cos(a), s = Math.sin(a), x = e.x + dx * c + dz * s, z = e.z + dz * c - dx * s, t = 1.1 + 0.14 * Math.abs(i - 1); K.wurf('f3brocken', x, z, t, 0.5, { hoch: 4.3, vor: 0.8, slow: 1 }); K.kreis(x, z, 2.3, t, 0.75, { art: 'schlag', slow: 1 }); } }) },
-    { id: 'dreier', p: 1, atk: 4, d: [0, 6], cd: 8, w: 2, fn: (K) => folge(K, 0.6, () => K.hieb(4.4, 0.75, { hoch: 1.8, seite: 1, slow: 0.4 }), [[0.5, () => K.hieb(4.4, 0.75, { hoch: 1.8, seite: -1, slow: 0.4 })], [1.1, () => { const [x, z] = vorn(K.e, 2.6); K.kreis(x, z, 3.4, 0.01, 1.15, { art: 'schlag', slow: 1 }); }]], { v: 3.2, dreh: 2.6 }) },
-    { id: 'wirbel', p: 1, atk: 5, d: [0, 8], cd: 13, w: 1.4, fn: (K) => dreher(K, { w: 0.8, dauer: 1.5, r: 4.3, v: 4.2, k: 0.65, slow: 0.6 }) },
-    { id: 'spalten', p: 1, atk: 6, d: [3, 20], cd: 8.5, w: 1.5, blind: true, fn: (K) => { bahnen(K, 3, 0.95, 16, 2.1, 0.9, 0.95, { slow: 1.4, vor: 2.2 }); K.hol(0.9, () => { K.e.lockFace = false; }); } },
-    { id: 'lawine', p: 1, atk: 7, d: [0, 26], cd: 14, w: 1.3, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; K.beben(3, 3.1, 0.8, { d: 0.7, takt: 0.35 }); K.hol(0.7, () => { K.regen(7, { r: 2.1, d: 1.2, takt: 0.2, streu: 7, k: 0.8, slow: 1, src: 'Eiszapfen' }); K.sim.setActive(e, 0.72, () => {}, () => { e.lockFace = false; }); }); } },
-    { id: 'sprung', p: 1, atk: 8, d: [6, 18], cd: 9, w: 1.6, fn: (K) => K.sprung({ w: 0.7, t: 0.7, h: 2.8, r: 4.1, k: 1.2, welle: 10 }) },
+    { id: 'pendel', p: 1, atk: 4, d: [0, 5.4], cd: 7.5, w: 2.2, fn: riese.pendel },
+    { id: 'ballhagel', p: 1, s: 1, atk: 5, d: [0, 14], cd: 13, w: 1.5, fn: riese.ballhagel },
+    { id: 'querspalten', p: 1, blind: true, atk: 6, d: [3, 20], cd: 8.5, w: 1.6, fn: riese.querspalten },
+    { id: 'hauch', p: 1, s: 1, atk: 3, d: [2, 11], cd: 10, w: 1.5, fn: riese.hauch },
+    { id: 'lawine', p: 1, s: 2, blind: true, atk: 7, d: [0, 26], cd: 17, w: 1.4, fn: riese.lawine },
+    { id: 'bauch', p: 1, s: 3, atk: 8, d: [4, 18], cd: 11, w: 1.6, fn: riese.bauch },
   ],
 };
 
@@ -67,17 +71,18 @@ export const veshraPlan = ({ sees, steer }) => ({
   thema: 'erz', farbe: '#9af0e0', nah: 2.2, pause: 0.7, ...platz(11, (sim, x, z) => sim.L.walkAt(x, z) && sim.L.walkAt(x + 0.7, z) && sim.L.walkAt(x - 0.7, z) && sim.L.walkAt(x, z + 0.7) && sim.L.walkAt(x, z - 0.7)),
   sicht: (sim, e, T) => sees(sim, e.x, e.z, T.head.x, T.head.z), weg: steer, auftakt: auftakt(8, 0.9),
   angriffe: [
-    { id: 'biss', p: 1, atk: 0, d: [0, 3.0], cd: 1.3, w: 3, fn: (K) => K.hol(0.5, () => K.hieb(3.2, 1, { hoch: 0.8, slow: 0.4 })) },
+    { id: 'biss', p: 1, atk: 0, d: [0, 3.0], cd: 1.3, w: 3, fn: witwe.biss },
     // die Vorderbeine stechen dorthin, wo der Spieler steht oder hinläuft
     { id: 'stich', p: 1, atk: 1, d: [0, 5], cd: 5.5, w: 2.2, fn: (K, T) => { const e = K.e, ziel = (v) => { let [x, z] = K.voraus(T, v); const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) || 1, q = Math.min(l, 4.4) / l; return [e.x + dx * q, e.z + dz * q]; }, st = (d, v) => { const [x, z] = ziel(v); K.kreis(x, z, 1.35, d, 0.8, { slow: 0.6 }); };
       st(0.5, 0.1); K.spaeter(0.35, () => st(0.5, 0.3)); K.spaeter(0.75, () => st(0.55, 0.3)); K.hol(0.5, () => K.sim.setActive(e, 0.85, (dt) => { if (e.target) K.sim.face(e, e.target.head.x, e.target.head.z, dt, 4); })); } },
-    { id: 'sprung', p: 1, atk: 2, d: [3.5, 13], cd: 7, w: 1.8, fn: (K) => K.sprung({ w: 0.7, t: 0.7, h: 1.5, r: 3.0, k: 1.1, dann: () => K.kranz('mbsplitter', 10, 9, 0.35, { a0: K.rnd(1), hoch: 0.8, life: 1.6 }) }) },
+    { id: 'netzfall', p: 1, atk: 2, d: [3.5, 13], cd: 7, w: 1.8, fn: witwe.netzfall },
     { id: 'netz', p: 1, atk: 3, d: [2.5, 15], cd: 8, w: 1.7, fn: (K, T) => K.hol(0.8, () => { const w = (x, z, t) => { K.wurf('mbnetz', x, z, t, 0.3, { hoch: 1.5, vor: 1.0, slow: 1.8, g: 6 }); K.spaeter(t, () => K.zone(x, z, 2.1, 6.5, 0.08, { w: 'netz', slow: 1.1, src: 'Klebriges Netz' })); }; w(...K.voraus(T, 0.45), 0.75); K.spaeter(0.2, () => w(...K.nahe(T.head.x, T.head.z, 3.6, 2.2), 0.85)); K.hinweis('netz', 'Netze am Boden halten dich fest und schwächen dich: Lauf außen herum.'); }) },
-    { id: 'salve', p: 1, atk: 4, d: [3, 18], cd: 6.5, w: 1.8, fn: (K) => { const f = (off, lead) => K.faecher('mbsplitter', 5, 0.75, 12.5, 0.36, { hoch: 1.1, vor: 1.3, off, lead }); folge(K, 0.7, () => f(0, 0), [[0.25, () => f(0.09, 0.25)], [0.5, () => f(-0.09, 0.45)]], { v: 0, dreh: 2.5 }); } },
-    { id: 'adern', p: 1, atk: 5, d: [0, 15], cd: 9, w: 1.4, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; for (let i = 0; i < 6; i++) { const g = e.rot + i * TAU / 6, sx = Math.sin(g), sz = Math.cos(g); let l = 1.6; while (l < 11 && K.sim.L.walkAt(e.x + sx * (l + 1), e.z + sz * (l + 1))) l += 0.8; if (l > 2.6) K.linie(e.x + sx * 1.3, e.z + sz * 1.3, g, l, 1.5, 0.9, 0.85, { slow: 0.8, v: 15 }); } K.hol(0.9, () => { e.lockFace = false; }); } },
+    { id: 'salve', p: 1, s: 1, atk: 4, d: [3, 18], cd: 6.5, w: 1.8, fn: (K) => { const f = (off, lead) => K.faecher('mbsplitter', 5, 0.75, 12.5, 0.36, { hoch: 1.1, vor: 1.3, off, lead }); folge(K, 0.7, () => f(0, 0), [[0.25, () => f(0.09, 0.25)], [0.5, () => f(-0.09, 0.45)]], { v: 0, dreh: 2.5 }); } },
+    { id: 'radnetz', p: 1, blind: true, atk: 5, d: [0, 13], cd: 11, w: 1.5, fn: witwe.radnetz },
     // Kristalleier: sie wachsen rings um den Spieler aus dem Boden und zerspringen
-    { id: 'eier', p: 1, atk: 6, d: [0, 18], cd: 15, w: 1.5, blind: true, dauer: 1, fn: (K, T) => K.hol(0.9, () => { const a0 = K.rnd(TAU), n = 5; for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n, [x, z] = K.nahe(T.head.x + Math.cos(a) * 3.1, T.head.z + Math.sin(a) * 3.1, 0.6); K.kreis(x, z, 1.7, 1.0 + i * 0.14, 0.75, { src: 'Kristallei', slow: 0.4 }); } const [vx, vz] = K.voraus(T, 0.4); K.kreis(vx, vz, 1.7, 1.9, 0.75, { src: 'Kristallei', slow: 0.4 }); }) },
-    { id: 'trommel', p: 1, atk: 7, d: [0, 18], cd: 12, w: 1.3, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; const b = () => { K.fx('kreis', { x: e.x, z: e.z, r: 2.4, i: 0, d: 0, w: 'schlag' }); K.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < 2.4, 0.5, { melee: true }); K.regen(3, { r: 1.7, d: 1.0, takt: 0.09, streu: 5, k: 0.75, src: 'Steinschlag' }); }; folge(K, 0.6, b, [[0.3, b], [0.6, b], [1.0, b]], { v: 0, dreh: 0, ende: () => { e.lockFace = false; } }); } },
+    { id: 'eier', p: 1, s: 1, atk: 6, d: [0, 18], cd: 15, w: 1.5, blind: true, dauer: 1, fn: (K, T) => K.hol(0.9, () => { const a0 = K.rnd(TAU), n = 5; for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n, [x, z] = K.nahe(T.head.x + Math.cos(a) * 3.1, T.head.z + Math.sin(a) * 3.1, 0.6); K.kreis(x, z, 1.7, 1.0 + i * 0.14, 0.75, { src: 'Kristallei', slow: 0.4 }); } const [vx, vz] = K.voraus(T, 0.4); K.kreis(vx, vz, 1.7, 1.9, 0.75, { src: 'Kristallei', slow: 0.4 }); }) },
+    { id: 'reihen', p: 1, s: 2, blind: true, atk: 7, d: [2, 18], cd: 12, w: 1.5, fn: witwe.reihen },
+    { id: 'decke', p: 1, s: 3, atk: 2, d: [0, 14], cd: 18, w: 1.4, fn: witwe.decke },
   ],
 });
 
@@ -87,15 +92,16 @@ const inPyr = (sim, x, z, e) => { const p = e.pyr ??= sim.L.pyramids?.find(q => 
 export const SANDGOLEM = {
   thema: 'sand', farbe: '#ffe0a0', nah: 2.7, pause: 0.8, ...platz(16, inPyr), sicht: offen, auftakt: { atk: 2, w: 0.85, fn: (K) => { K.fx('ruhm', {}); K.welle(K.e.x, K.e.z, 9, 0.35, { v: 8 }); } },
   angriffe: [
-    { id: 'hieb', p: 1, atk: 0, d: [0, 3.6], cd: 1.6, w: 3, fn: (K) => K.hol(0.75, () => { K.hieb(4.0, 1, { hoch: 1.6 }); const [x, z] = vorn(K.e, 2.2); K.fx('kreis', { x, z, r: 1.6, i: 0, d: 0, w: 'schlag' }); }) },
-    { id: 'stampf', p: 1, atk: 1, d: [0, 10], cd: 8.5, w: 1.5, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; K.kreis(e.x, e.z, 4.2, 0.88, 1, { art: 'schlag', slow: 1, dann: (x, z) => { const a = K.rnd(TAU); K.welle(x, z, 12, 0.6, { v: 7, luecken: [a, a + Math.PI], lw: 0.42 }); } }); K.hol(0.88, () => { e.lockFace = false; }); } },
-    { id: 'dreier', p: 1, atk: 3, d: [0, 5.4], cd: 7.5, w: 2, fn: (K) => folge(K, 0.6, () => K.hieb(4.0, 0.75, { hoch: 1.6, seite: 1 }), [[0.45, () => K.hieb(4.0, 0.75, { hoch: 1.6, seite: -1 })], [1.05, () => { const [x, z] = vorn(K.e, 2.2); K.kreis(x, z, 3.1, 0.01, 1.15, { art: 'schlag' }); }]], { v: 3.2, dreh: 2.6 }) },
+    { id: 'hieb', p: 1, atk: 0, d: [0, 3.6], cd: 1.6, w: 3, fn: golem.hieb },
+    { id: 'sanduhr', p: 1, blind: true, atk: 1, d: [0, 11], cd: 9, w: 1.6, fn: golem.sanduhr },
+    { id: 'klatsch', p: 1, atk: 3, d: [0, 9], cd: 7.5, w: 2, fn: golem.klatsch },
     // schleudert beide Fäuste, der Sand formt ihm neue
-    { id: 'faustwurf', p: 1, atk: 4, d: [4, 24], cd: 6.5, w: 1.8, fn: (K) => folge(K, 0.7, () => K.faecher('mbfaust', 1, 0, 14, 0.95, { hoch: 2.3, vor: 1.6, lead: 0.12, life: 2.5 }), [[0.45, () => K.faecher('mbfaust', 1, 0, 14, 0.95, { hoch: 2.3, vor: 1.6, lead: 0.5, life: 2.5 })]], { v: 0, dreh: 5 }) },
-    { id: 'wirbel', p: 1, atk: 5, d: [0, 7], cd: 12, w: 1.4, fn: (K) => dreher(K, { w: 0.8, dauer: 1.5, r: 3.8, v: 3.9, k: 0.65, takt: 0.7, je: () => { const a = K.rnd(TAU); K.wirbel({ x: K.e.x, z: K.e.z, vx: Math.sin(a) * 3.4, vz: Math.cos(a) * 3.4, r: 1.0, dauer: 2, d: 0.3, k: 0.35 }); } }) },
-    { id: 'strahl', p: 1, atk: 6, d: [2, 22], cd: 12, w: 1.5, fn: (K, T) => { const e = K.e, s = K.rnd() < 0.5 ? 1 : -1, g = Math.atan2(T.head.x - e.x, T.head.z - e.z) - 0.62 * s; e.rot = g; e.lockFace = true; K.strahl({ n: 1, v: 0.78 * s, dauer: 1.75, l: 15, w: 0.75, k: 0.6, d: 0.9, g, src: 'Sonnenkern', deckung: true }); K.hinweis('sonnenkern', 'Der Sonnenkern strahlt! Stell dich hinter eine Säule oder lauf vor dem Strahl davon.'); K.hol(0.9, () => K.sim.setActive(e, 1.75, () => {}, () => { e.lockFace = false; })); } },
-    { id: 'sturm', p: 1, atk: 7, d: [4.5, 18], cd: 9, w: 1.6, fn: (K) => K.sturm({ w: 0.8, v: 9.5, l: 13, b: 1.5, k: 1.15, atk: 7, dann: () => { const e = K.e; K.kreis(e.x, e.z, 3.0, 0.35, 0.9, { art: 'schlag' }); K.pause = 0.9; } }) },
-    { id: 'graben', p: 1, atk: 8, d: [2, 18], cd: 9, w: 1.4, blind: true, fn: (K, T) => { const e = K.e; e.lockFace = true; const g = e.rot, sx = Math.sin(g), sz = Math.cos(g); for (const o of [-3.1, 0, 3.1]) K.linie(e.x + sx * 1.8 + sz * o, e.z + sz * 1.8 - sx * o, g, 14, 1.9, 0.9 + Math.abs(o) * 0.08, 0.9, { v: 15 }); alle(K, p => { const [x, z] = K.voraus(p, 0.8); K.spaeter(0.7, () => K.kreis(x, z, 2.0, 1.0, 0.85)); }); K.hol(0.9, () => { e.lockFace = false; }); } },
+    { id: 'faust', p: 1, atk: 4, d: [4, 24], cd: 7.5, w: 1.8, fn: golem.faust },
+    { id: 'wirbel', p: 1, s: 1, atk: 5, d: [0, 7], cd: 12, w: 1.4, fn: (K) => dreher(K, { w: 0.8, dauer: 1.5, r: 3.8, v: 3.9, k: 0.65, takt: 0.7, je: () => { const a = K.rnd(TAU); K.wirbel({ x: K.e.x, z: K.e.z, vx: Math.sin(a) * 3.4, vz: Math.cos(a) * 3.4, r: 1.0, dauer: 2, d: 0.3, k: 0.35 }); } }) },
+    { id: 'strahl', p: 1, s: 1, atk: 6, d: [2, 22], cd: 12, w: 1.5, fn: (K, T) => { const e = K.e, s = K.rnd() < 0.5 ? 1 : -1, g = Math.atan2(T.head.x - e.x, T.head.z - e.z) - 0.62 * s; e.rot = g; e.lockFace = true; K.strahl({ n: 1, v: 0.78 * s, dauer: 1.75, l: 15, w: 0.75, k: 0.6, d: 0.9, g, src: 'Sonnenkern', deckung: true }); K.hinweis('sonnenkern', 'Der Sonnenkern strahlt! Stell dich hinter eine Säule oder lauf vor dem Strahl davon.'); K.hol(0.9, () => K.sim.setActive(e, 1.75, () => {}, () => { e.lockFace = false; })); } },
+    { id: 'stampflauf', p: 1, atk: 7, d: [3.5, 18], cd: 10, w: 1.7, fn: golem.stampflauf },
+    { id: 'rutsch', p: 1, s: 3, blind: true, atk: 2, d: [0, 20], cd: 19, w: 1.4, fn: golem.rutsch },
+    { id: 'graben', p: 1, s: 2, atk: 8, d: [2, 18], cd: 9, w: 1.4, blind: true, fn: (K, T) => { const e = K.e; e.lockFace = true; const g = e.rot, sx = Math.sin(g), sz = Math.cos(g); for (const o of [-3.1, 0, 3.1]) K.linie(e.x + sx * 1.8 + sz * o, e.z + sz * 1.8 - sx * o, g, 14, 1.9, 0.9 + Math.abs(o) * 0.08, 0.9, { v: 15 }); alle(K, p => { const [x, z] = K.voraus(p, 0.8); K.spaeter(0.7, () => K.kreis(x, z, 2.0, 1.0, 0.85)); }); K.hol(0.9, () => { e.lockFace = false; }); } },
   ],
 };
 
@@ -105,15 +111,16 @@ const aufFels = (sim, x, z) => sim.L.walk(x, z, -0.7);
 export const VHAROK = {
   thema: 'glut', farbe: '#ffb070', nah: 2.4, pause: 0.65, ...platz(15, aufFels), sicht: offen, auftakt: auftakt(8, 0.9),
   angriffe: [
-    { id: 'hieb', p: 1, atk: 0, d: [0, 3.4], cd: 1.4, w: 3, fn: (K) => K.hol(0.55, () => K.hieb(3.8, 1, { hoch: 1.5 })) },
+    { id: 'hieb', p: 1, atk: 0, d: [0, 3.4], cd: 1.4, w: 3, fn: ritter.hieb },
     { id: 'dreier', p: 1, atk: 1, d: [0, 5], cd: 6, w: 2.2, fn: (K) => folge(K, 0.5, () => K.hieb(3.8, 0.75, { hoch: 1.5, seite: 1 }), [[0.4, () => K.hieb(3.8, 0.75, { hoch: 1.4, seite: -1 })], [0.9, () => { const [x, z] = vorn(K.e, 2.2); K.kreis(x, z, 2.8, 0.01, 1.1, { art: 'explosion' }); }]], { v: 4.2, dreh: 3.5 }) },
     // zwei Flammensicheln über den Boden: drüberspringen oder ausweichen
-    { id: 'flamme', p: 1, atk: 2, d: [3, 22], cd: 6.5, w: 1.9, fn: (K, T) => { const e = K.e; K.hinweis('sichel', 'Feuersichel! Spring darüber (A am rechten Controller, im Browser Leertaste) oder weich zur Seite.'); const los = (off, vor) => { const [x, z] = K.voraus(T, vor), g = Math.atan2(x - e.x, z - e.z) + off; K.sichel(e.x + Math.sin(g) * 1.4, e.z + Math.cos(g) * 1.4, g, 17, { v: 12, b: 1.5, k: 0.85 }); }; folge(K, 0.7, () => los(0, 0.1), [[0.4, () => { los(0.26, 0.35); los(-0.26, 0.35); }]], { v: 0, dreh: 5 }); } },
-    { id: 'sprung', p: 1, atk: 3, d: [4.5, 15], cd: 7.5, w: 1.8, fn: (K) => K.sprung({ w: 0.7, t: 0.7, h: 3.0, r: 3.2, k: 1.2, dann: () => { const e = K.e, a = K.rnd(1); for (let i = 0; i < 5; i++) { const g = a + i * TAU / 5; K.linie(e.x + Math.sin(g) * 1.6, e.z + Math.cos(g) * 1.6, g, 7, 1.3, 0.35, 0.7, { v: 16 }); } K.zone(e.x, e.z, 2.0, 3.5, 0.2, { src: 'Glutboden', d: 0.5 }); } }) },
-    { id: 'wirbel', p: 1, atk: 4, d: [0, 7], cd: 11, w: 1.5, fn: (K) => dreher(K, { w: 0.7, dauer: 1.5, r: 3.6, v: 4.4, k: 0.65, takt: 0.5, je: () => K.kranz('mbkugel', 5, 8, 0.35, { a0: K.rnd(TAU), hoch: 1.0, life: 1.8 }) }) },
-    { id: 'pflug', p: 1, atk: 5, d: [4, 18], cd: 9, w: 1.7, fn: (K) => { const e = K.e; K.sturm({ w: 0.9, v: 9.5, l: 12, b: 1.05, k: 1.0, atk: 5, spur: (x, z) => K.zone(x, z, 1.15, 4.5, 0.2, { src: 'Feuerspur' }), dann: () => { e.atk = 5; K.sim.setActive(e, 0.16, () => {}, () => { K.hieb(3.8, 1, { hoch: 1.4 }); const [x, z] = vorn(e, 1.8); K.fx('kreis', { x, z, r: 2.2, i: 0, d: 0, w: 'schlag' }); K.pause = 0.9; }); } }); } },
-    { id: 'feuerregen', p: 1, atk: 6, d: [0, 24], cd: 13, w: 1.4, blind: true, fn: (K) => { const e = K.e; e.lockFace = true; K.fx('ruf', { x: e.x, z: e.z, r: 2.2 }); K.hol(0.9, () => { K.regen(8, { r: 2.0, d: 1.15, takt: 0.2, streu: 6, k: 0.8, src: 'Feuerregen', dann: (x, z) => { if (K.rnd() < 0.4) K.zone(x, z, 1.2, 3, 0.18, { src: 'Glutboden' }); } }); K.sim.setActive(e, 1.15, () => {}, () => { e.lockFace = false; }); }); } },
-    { id: 'faust', p: 1, atk: 7, d: [3, 22], cd: 6, w: 1.7, fn: (K) => { const f = (n, lead) => K.faecher('mbkugel', n, 0.42, 12.5, 0.6, { hoch: 1.8, vor: 1.1, lead }); folge(K, 0.65, () => f(1, 0.1), [[0.35, () => f(1, 0.4)], [0.7, () => f(3, 0.25)]], { v: 0, dreh: 5 }); } },
+    { id: 'kreuz', p: 1, atk: 2, d: [2, 22], cd: 7, w: 1.9, fn: ritter.kreuz },
+    { id: 'absprung', p: 1, atk: 3, d: [0, 5], cd: 8, w: 2, fn: ritter.absprung },
+    { id: 'klingenrad', p: 1, s: 1, atk: 4, d: [0, 8.5], cd: 12, w: 1.5, fn: ritter.klingenrad },
+    { id: 'blitzhieb', p: 1, atk: 5, d: [4, 18], cd: 8.5, w: 1.9, fn: ritter.blitzhieb },
+    { id: 'wacht', p: 1, s: 2, atk: 6, d: [0, 24], cd: 17, w: 1.4, fn: ritter.wacht },
+    { id: 'glutkette', p: 1, atk: 7, d: [3, 22], cd: 6.5, w: 1.7, fn: ritter.glutkette },
+    { id: 'umgehung', p: 1, s: 3, atk: 5, d: [3, 14], cd: 14, w: 1.6, fn: ritter.umgehung },
   ],
 };
 
