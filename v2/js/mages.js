@@ -95,10 +95,12 @@ export class MageFigure {
       this.stoff = null; if (src.prunk) { this.model.traverse(o => { if (o.isMesh) o.material = this.stoff = prunkStoff(o.material, src.prunk); }); this.prunk = new Prunk(src.prunk, { mass: this.sockel }); this.prunk.root.scale.setScalar(this.scale / 0.9); this.root.add(this.prunk.root); }
       this.mixer = new THREE.AnimationMixer(this.model); this.actions = {}; for (const [n, c] of Object.entries(src.clips)) this.actions[n] = this.mixer.clipAction(c);
       this.blick = src.neu ? new Blick(this.model, { kopf: this.kopf ?? 0 }) : null; this.arme = new Arme(this.model, src.spitze); this.liegt = false; this.geste = null; this.attackT = 0;
-      this.cur = null; this.play('Idle'); if (this.cur) this.cur.time = t % this.cur.getClip().duration;
+      this.cur = null; this.play(this.steh); if (this.cur) this.cur.time = t % this.cur.getClip().duration;
       if (this.prunk) { this.prunk.auftritt(); this.zeige('Auftritt'); }
     }).catch(() => { /* Datei fehlt: Figur bleibt, wie sie ist */ });
   }
+  // echt: hinter der Figur steckt ein Mensch (Mitspieler, Spiegelbild). Sie steht dann ruhig (Clip Ruhe), die Gesten von Idle würden seinen eigenen Bewegungen widersprechen
+  get steh() { return this.echt && this.actions.Ruhe ? 'Ruhe' : 'Idle'; }
   play(name, once = false) {
     const a = this.actions[name]; if (!a || (this.cur === a && !once)) return;
     a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = true;   // bleibt am Ende stehen, bis die nächste Bewegung übernommen hat (sonst zuckt die Figur in die Grundhaltung)
@@ -116,7 +118,7 @@ export class MageFigure {
   // Umfallen und liegen bleiben. false: das bisherige Modell kann es nicht, dann kippt der Aufrufer die Figur
   tot(ja) {
     const a = this.actions.Fallen; if (!a) return false;
-    if (ja && !this.liegt) { this.liegt = true; this.geste = null; this.attackT = 0; this.play('Fallen', true); a.clampWhenFinished = true; } else if (!ja && this.liegt) { this.liegt = false; this.play('Idle'); }
+    if (ja && !this.liegt) { this.liegt = true; this.geste = null; this.attackT = 0; this.play('Fallen', true); a.clampWhenFinished = true; } else if (!ja && this.liegt) { this.liegt = false; this.play(this.steh); }
     return true;
   }
   // Blick auf einen Weltpunkt (nach update() und limbs() aufrufen); null: der Blick wandert
@@ -148,9 +150,9 @@ export class MageFigure {
     if (!this.mixer) return;
     this.blick?.vor(); this.arme?.vor();
     if (this.liegt) { /* bleibt liegen */ }
-    else if (this.geste && !moving) { this.gesteT -= dt; if (this.gesteT <= 0) { this.geste = null; this.play('Idle'); } }
-    else if (this.attackT > 0) { this.geste = null; this.attackT -= dt; if (this.attackT <= 0) this.play(moving ? 'Move' : 'Idle'); }
-    else { this.geste = null; this.play(moving ? 'Move' : 'Idle'); }
+    else if (this.geste && !moving) { this.gesteT -= dt; if (this.gesteT <= 0) { this.geste = null; this.play(this.steh); } }
+    else if (this.attackT > 0) { this.geste = null; this.attackT -= dt; if (this.attackT <= 0) this.play(moving ? 'Move' : this.steh); }
+    else { this.geste = null; this.play(moving ? 'Move' : this.steh); }
     this.mixer.update(dt); this.blick?.merke(); this.arme?.merke();
     this.prunk?.update(dt, { boden: this.boden, stoff: this.stoff, amBoden: !(this.airH > 0.05), lebt: !this.liegt });
   }

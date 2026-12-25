@@ -737,7 +737,7 @@ function updateAvatars(dt) {
     let a = avatars.get(slot);
     if (!a) {
       a = { fig: new MageFigure(0.9), orb: new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb48cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })), verlauf: new Verlauf(21, [3]), stab: new Mitstab(scene, lightKits()), roh: null, x: p[1], z: p[3], yaw: p[4], dreh: 0, v: 0, casts, label: null, name: '' };
-      a.fig.root.rotation.order = 'YXZ'; a.augen = p[2]; a.fig.stab = a.stab; a.fig.boden = (bx, bz) => bodenBei(bx, bz, a.augen); a.orb.scale.setScalar(0.001); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
+      a.fig.echt = true; a.fig.root.rotation.order = 'YXZ'; a.augen = p[2]; a.fig.stab = a.stab; a.fig.boden = (bx, bz) => bodenBei(bx, bz, a.augen); a.orb.scale.setScalar(0.001); scene.add(a.fig.root, a.orb); avatars.set(slot, a);
     }
     const look = MP.roster[slot];
     if (look?.file) a.fig.set(look.file); if (look && look !== a.look) { a.look = look; a.stab.setze(look, makeCharm); }

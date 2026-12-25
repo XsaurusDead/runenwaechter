@@ -1,11 +1,13 @@
 // Gesten für lange Ruhebewegungen. Jede Geste bekommt (f Figur, b Bühne dieses Bildes, u 0…1 Fortschritt, e weiche Hüllkurve, t Sekunden seit Beginn, s Seite ±1, k Stärke)
 // und legt Drehungen und Versätze auf die Haltung des Clips. Außerhalb der Geste ist alles null, darum bleiben Anfang und Ende des Clips, wie sie waren.
-import { weich, klemm, plus, qv, minus, mal, log, lang, qm, qi } from './figur.mjs';
+import { weich, klemm, plus, qv, minus, mal, log, lang, qm, qi, aus, slerp } from './figur.mjs';
 const T2 = Math.PI * 2, sin = (hz, t, p = 0) => Math.sin(T2 * hz * t + p), stoss = (u, a, b) => { const x = (u - a) / (b - a); return x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x) ** 2; }, halt = (u, a, b, c, d) => weich((u - a) / (b - a)) * (1 - weich((u - c) / (d - c)));
 const schnapp = (t, t0, auf = 0.05, ab = 5) => t < t0 ? 0 : t < t0 + auf ? weich((t - t0) / auf) : Math.exp(-(t - t0 - auf) * ab);   // schnell hin, langsam zurück
 
+// Arm nie ganz durchstrecken: kurz vor der Grenze sanft bremsen, sonst schnappt der Ellbogen
+const weit = (W, A, Z, w) => { const o = W.p[A.a], l = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), L = l(o, W.p[A.b]) + l(W.p[A.b], plus(W.p[A.b], qv(W.q[A.b], A.ende))), d = l(Z, o) / L; if (d < 0.84) return Z; const g = 0.84 + 0.13 * Math.tanh((d - 0.84) / 0.13), z = (d + (g - d) * w) / d; return plus(o, mal(minus(Z, o), z)); };
 export class Buehne {
-  constructor(f, P) { this.f = f; this.P = P; this.r = new Map(); this.y = [0, 0, 0]; this.fuss = {}; this.hand = {}; this.lid = 0; this.w = null; this.sk = new Map(); this.lg = new Map(); }
+  constructor(f, P) { this.f = f; this.P = P; this.r = new Map(); this.y = [0, 0, 0]; this.fuss = {}; this.hand = {}; this.lid = 0; this.w = null; this.sk = new Map(); this.lg = new Map(); this.vs = new Map(); this.zu = []; }
   dehn(i, k) { if (i !== undefined) this.lg.set(i, (this.lg.get(i) || 1) * k); }
   gr(i, x, y = x, z = x) { if (i === undefined || i < 0) return; const o = this.sk.get(i) || [1, 1, 1]; this.sk.set(i, [o[0] * x, o[1] * y, o[2] * z]); }
   d(i, x = 0, y = 0, z = 0) { if (i === undefined || i < 0) return; const r = this.r.get(i) || [0, 0, 0]; r[0] += x; r[1] += y; r[2] += z; this.r.set(i, r); }
@@ -18,17 +20,22 @@ export class Buehne {
   ohr(x, y = 0, z = 0) { for (const i of this.f.ohren) this.d(i, x, y * this.f.sx(i), z * this.f.sx(i)); }
   schwanz(x, y, z = 0, welle = 0, t = 0) { const L = this.f.schwanz; if (this.f.tier && L.length > 3) { x *= 2.6 / L.length; y *= 3.4 / L.length; } L.forEach((i, k) => this.d(i, x / Math.sqrt(k + 1), y * (welle ? Math.sin(T2 * welle * t - k * 0.75) : 1), z)); }
   arm(x, a, b, c = 0, ell = 0, hx = 0) { const A = this.f.arme[x]; if (!A) return; this.d(A.a, a, 0, b * x); this.d(A.b, ell, c * x, 0); if (A.c !== undefined) this.d(A.c, hx); }   // a: vor (−) zurück (+), b: abspreizen, ell: Ellbogen beugen (−)
-  greif(x, p, w) { const o = this.hand[x]; this.hand[x] = o && o.w > w ? o : { p, w }; }   // Hand zu einem Punkt (Welt)
+  greif(x, p, w, dreh) { const o = this.hand[x]; if (w <= 1e-4) return; if (!o) { this.hand[x] = { p, w, dreh }; return; } const k = w * w / (w * w + o.w * o.w), D = o.dreh || dreh ? [0, 1, 2].map(i => (o.dreh?.[i] ?? 0) * (1 - k) + (dreh?.[i] ?? 0) * k) : undefined; this.hand[x] = { p: { von: o.p, nach: p, k }, w: 1 - (1 - o.w) * (1 - w), dreh: D }; }   // zwei Ziele zugleich: weich dazwischen
+  v(i, x, y, z) { if (i === undefined || i < 0) return; const o = this.vs.get(i) || [0, 0, 0]; this.vs.set(i, [o[0] + x, o[1] + y, o[2] + z]); }   // Versatz im eigenen Gelenk
+  hin(i, p, w) { if (i !== undefined && w > 0.001) this.zu.push([i, p, w]); }   // Knochen (Lichtkugel, Münze) zu einem Punkt der Welt   // Hand zu einem Punkt (Welt)
   weit(i, k) { const v = this.f.weit?.[i]; if (v) this.d(i, v[0] * k, v[1] * k, v[2] * k); }   // Anteil der größten Auslenkung, die dieser Knochen in irgendeinem Clip hat
   faust(x, k) { for (const i of this.f.finger) if (this.f.sx(i) === x) this.weit(i, k); }
   ort(i, v = [0, 0, 0]) { this.w ||= this.f.fk(this.P); return plus(this.w.p[i], qv(this.w.q[i], v)); }
   kopfort() { const { f } = this; return f.kopf !== undefined ? this.ort(f.kopf) : plus(this.ort(f.becken), [0, 0, Math.max(...f.beine.map(L => L.z)) * 0.8]); }
   fertig(spur) {
     const { f, P } = this, F = f.fuesse(P); if (lang(this.y)) { const o = f.par[f.becken], q = o < 0 ? null : f.fk(P).q[o]; P.t[f.becken] = plus(P.t[f.becken], q ? qv(qi(q), this.y) : this.y); spur.t.add(f.becken); }
+    if (f.mensch && this.r.has(f.becken)) { const [x, , z] = this.r.get(f.becken); for (const i of f.kinder[f.becken]) { const k = /^Rock/.test(f.B[i]) ? 0.92 : /^Schurz/.test(f.B[i]) ? 0.85 : /^Train/.test(f.B[i]) ? 0.6 : 0; if (k) this.d(i, -k * x, 0, -k * z); } }   // Gewand hängt senkrecht, auch wenn der Leib sich beugt
     for (const [i, r] of this.r) { f.dreh(P, i, ...r); spur.r.add(i); } if (this.lid > 0) for (const i of f.lider) if (f.zu[i]) { const l = log(P.q[i]), n = lang(l) / lang(f.zu[i]); if (n < this.lid) f.dreh(P, i, ...mal(f.zu[i], this.lid - n)); spur.r.add(i); }
     if (this.lid > 0) for (const i in f.augzu) { const z = f.augzu[i], s = P.s[i]; P.s[i] = s.map((x, e) => Math.min(x, 1 + (z[e] - 1) * this.lid)); spur.s.add(+i); } for (const [i, g] of this.lg) { P.t[i] = P.t[i].map(x => x * g); spur.t.add(i); } for (const [i, g] of this.sk) { P.s[i] = P.s[i].map((x, e) => x * g[e]); spur.s.add(i); }
     if (f.tier) f.beine.forEach((b, k) => { if (!this.fuss[k] && F[k].p[1] - f.lo[1] > f.h * 0.42) { const W = f.fk(P); F[k] = { ...F[k], p: b.c !== undefined ? W.p[b.c] : F[k].p, q: null }; } }); f.stelle(P, F, this.fuss, spur);
-    for (const [x, { p, w }] of Object.entries(this.hand)) { const A = f.arme[x]; if (!A || w <= 0.001) continue; const W = f.fk(P), ist = plus(W.p[A.b], qv(W.q[A.b], A.ende)), Z = plus(mal(ist, 1 - w), mal(p, w)), pol = plus(W.p[A.a], [+x * f.h * 0.55, -f.h * 0.6, -f.h * 0.15]); f.ik(P, A, Z, null, w > 0.02 ? plus(mal(W.p[A.b], 1 - w), mal(pol, w)) : null); spur.r.add(A.a); spur.r.add(A.b); }
+    for (const [i, v] of this.vs) { P.t[i] = plus(P.t[i], v); spur.t.add(i); }
+    for (const [x, { p: ziel, w, dreh }] of Object.entries(this.hand)) { const A = f.arme[x]; if (!A || w <= 0.001) continue; const W = f.fk(P), ist = plus(W.p[A.b], qv(W.q[A.b], A.ende)), wo = (z) => Array.isArray(z) ? z : z.weg ? plus(ist, z.weg) : z.von ? plus(mal(wo(z.von), 1 - z.k), mal(wo(z.nach), z.k)) : plus(W.p[z.an], qv(W.q[z.an], z.v)), p = wo(ziel), bogen = f.mensch && !ziel.weg ? 4 * w * (1 - w) * f.h : 0, Z = f.mensch ? weit(W, A, plus(plus(mal(ist, 1 - w), mal(p, w)), [+x * 0.10 * bogen, 0, 0.13 * bogen]), w) : plus(mal(ist, 1 - w), mal(p, w)), pol = plus(W.p[A.a], [+x * f.h * 0.55, -f.h * 0.6, -f.h * 0.15]); f.ik(P, A, Z, null, w > 0.02 ? plus(mal(W.p[A.b], 1 - w), mal(pol, w)) : null); spur.r.add(A.a); spur.r.add(A.b); if (f.mensch && A.c !== undefined) { const V = f.fk(P), soll = dreh ? qm(aus(...mal(dreh, w)), W.q[A.c]) : W.q[A.c]; P.q[A.c] = qm(qi(V.q[A.b]), slerp(V.q[A.c], soll, w)); spur.r.add(A.c); } }
+    for (const [i, p, w] of this.zu) { const W = f.fk(P), o = f.par[i], Z = plus(mal(W.p[i], 1 - w), mal(p, w)); P.t[i] = qv(qi(W.q[o]), minus(Z, W.p[o])).map((x, e) => x / (W.s[o][e] || 1)); spur.t.add(i); }
   }
 }
 
@@ -36,7 +43,7 @@ export const G = {
   // ---- überall
   schau: (f, b, u, e, t, s, k) => { const v = halt(u, 0, 0.22, 0.72, 1), w = halt(u, 0.08, 0.36, 0.8, 1); b.kopf(-0.06 * v * k, s * 0.72 * v * k, -s * 0.10 * w * k); b.brust(0, s * 0.17 * w * k, 0); b.rumpf(0, s * 0.05 * w * k, 0); b.ohr(0.22 * v, 0.2 * v); for (const i of f.brauen) b.d(i, 0, 0, 0); if (stoss(u, 0.02, 0.16) > 0.2) b.lid = Math.max(b.lid, stoss(u, 0.02, 0.16)); },
   umsehen: (f, b, u, e, t, s, k) => { const y = halt(u, 0, 0.16, 0.34, 0.5) - halt(u, 0.42, 0.62, 0.84, 1); b.kopf(-0.05 * e, s * 0.7 * y * k, -s * 0.08 * y); b.brust(0, s * 0.16 * y * k, s * 0.03 * y); b.ohr(0.25 * e, 0.2 * y); b.lid = Math.max(b.lid, stoss(u, 0.36, 0.46)); },
-  gewicht: (f, b, u, e, t, s, k) => { const zwei = f.beine.length === 2, v = halt(u, 0, 0.25, 0.75, 1); b.weg(s * (zwei ? 0.10 : 0.075) * v * k, -0.03 * v, 0); b.rumpf(0, s * 0.05 * v * k, s * 0.055 * v * k); b.brust(0, -s * 0.07 * v * k, -s * 0.10 * v * k); b.kopf(0.02 * v, -s * 0.16 * v * k, s * 0.05 * v * k); f.beine.forEach((L, i) => { if (zwei ? L.x === -s : L.x === -s && L.z < 0) b.tritt(i, 0, 0.05 * v * k, zwei ? 0.05 * v : 0, 0.32 * v * k); }); for (const x of [1, -1]) b.arm(x, 0.05 * v * x * s, 0.07 * v * k); },
+  gewicht: (f, b, u, e, t, s, k) => { const zwei = f.beine.length === 2, v = halt(u, 0, 0.25, 0.75, 1); b.weg(s * (zwei ? 0.10 : 0.075) * v * k, -0.03 * v, 0); b.rumpf(0, s * 0.05 * v * k, s * 0.055 * v * k); b.brust(0, -s * 0.07 * v * k, -s * 0.10 * v * k); b.kopf(0.02 * v, -s * 0.16 * v * k, s * 0.05 * v * k); f.beine.forEach((L, i) => { if (zwei ? L.x === -s : L.x === -s && L.z < 0) b.tritt(i, 0, (f.mensch ? 0.025 : 0.05) * v * k, zwei && !f.mensch ? 0.05 * v : 0, 0.32 * v * k); }); for (const x of [1, -1]) b.arm(x, 0.05 * v * x * s, 0.07 * v * k); },
   atem: (f, b, u, e, t, s, k) => { const v = halt(u, 0, 0.42, 0.55, 1); b.weg(0, 0.03 * v * k, 0); b.brust(-0.11 * v * k, 0, 0); b.kopf(0.09 * v - 0.16 * stoss(u, 0.5, 0.9), 0, 0); b.arm(1, 0.05 * v, 0.10 * v * k); b.arm(-1, 0.05 * v, 0.10 * v * k); b.maul(0.10 * stoss(u, 0.5, 0.95) * k); b.lid = Math.max(b.lid, 0.75 * halt(u, 0.45, 0.55, 0.75, 0.9)); },
   ohren: (f, b, u, e, t, s, k) => { f.ohren.forEach((i) => { const x = f.sx(i), p = x === s ? [0.05, 0.3, 0.5] : [0.62, 0.8, 0.9]; const z = stoss(u, p[0], p[0] + 0.14) + 0.7 * stoss(u, p[1], p[1] + 0.12) * (x === s ? 1 : 0.5); b.d(i, -0.5 * z * k, x * 0.55 * z * k, x * 0.25 * z); }); b.kopf(0, 0, s * 0.05 * e); },
   // ---- Vierbeiner

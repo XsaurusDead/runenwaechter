@@ -49,7 +49,7 @@ class Zwilling {
 
 // Das eigene Ebenbild: dieselbe Figur, die Mitspieler sehen, in der echten Haltung des Spielers. Sie steht unsichtbar im Raum, nur der Spiegel zeichnet sie
 class Ebenbild {
-  constructor(group, leicht) { this.g = new THREE.Group(); this.g.name = 'ebenbild'; this.g.visible = false; group.add(this.g); this.fig = new MageFigure(0.9); this.fig.root.rotation.order = 'YXZ'; this.g.add(this.fig.root); this.stab = new Mitstab(this.g, leicht); this.fig.stab = this.stab; this.yaw = null; this.dreh = 0; this.x = this.z = 0; this.v = 0; this.look = ''; this.w = 0; }
+  constructor(group, leicht) { this.g = new THREE.Group(); this.g.name = 'ebenbild'; this.g.visible = false; group.add(this.g); this.fig = new MageFigure(0.9); this.fig.echt = true; this.fig.root.rotation.order = 'YXZ'; this.g.add(this.fig.root); this.stab = new Mitstab(this.g, leicht); this.fig.stab = this.stab; this.yaw = null; this.dreh = 0; this.x = this.z = 0; this.v = 0; this.look = ''; this.w = 0; }
   setze(look) { const k = look.file + look.stab + look.anh; if (k === this.look) return; this.look = k; this.fig.set(look.file); this.stab.setze(look, makeCharm); }
   // p: Haltung wie im Netz (siehe myPose in main.js), boden: Fußhöhe
   update(dt, t, p, boden, cam) {
