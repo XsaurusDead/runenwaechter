@@ -1105,7 +1105,7 @@ Glutbild, am PC 4096², auf der Quest 2048²), also einen Zeichenaufruf je Kache
   (`setzeKampf`, `DATEN[N].kampf`). Feinzeichnung aus der Nähe kommt aus einem kachelbaren Rauschbild.
 - Der Stoffname muss mit `AR<N>` beginnen, nur dann behält `assets.js` das Glutbild.
 
-## Bauten der Ebenen (`bauten.js`, `bauplan2.js`, `tools/bauten/`)
+## Bauten der Ebenen (`bauten.js`, `bauplan2.js`, `bauplan3.js`, `stadt3.js`, `tools/bauten/`)
 
 Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfarenen aus eigenen Blender-Skripten, stehen aber draußen in der Karte.
 
@@ -1115,6 +1115,10 @@ Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfare
 - **Ebene 2, Tal** (`b2_dorf.py`, Kit `b2d`): das **Bergdorf** (Gasthof, Berghütte, Fachwerkhaus mit Treppenturm, Giebelhaus, Stabkirche, Brunnen und Laternen um einen
   Platz mit Lagerfeuer), die **Windmühle** mit drehenden Flügeln und die **Feuerwarte** mit Signalfeuer. Alle drei liegen auf jeder Karte in Sichtweite des Hauptwegs, haben eigene
   Gegner und stehen auf der Weltenkarte. Aus den Schornsteinen steigt Rauch (`dunst.js`).
+- **Ebene 3, Bergmannsstadt** (`b3.py`, `b3_stadt.py`, `b3_rand.py`, Kits `b3`, `b3d`, `b3e`): Der Startpunkt der Mine ist keine kahle Kaverne mehr, sondern eine Stadt der Bergleute in einer großen
+  Höhle: Gasthaus mit Laubengang, Rundhaus, Treppengiebelhaus, offene Schmiede mit Esse, Kristallmarkt, Förderturm mit drehenden Seilrädern, Pochwerk mit Wasserrad, Speicher, Kran, Felsenhäuser in der
+  Wand, zwei Runensäulen und das große Runentor zum Irrgarten. Gleise laufen über den Drehscheibenplatz, ein Lichtschacht fällt durch die Decke. `bauplan3.js` setzt alles und dreht sich mit der Karte, `stadt3.js`
+  baut die Höhle (Wände mit Vorsprüngen, Decke, Schacht, Sterne) und das Bewegliche (Räder, Wasser, Korb, Rauch, Licht). Gegner kommen erst hinter dem Tor, dazu zwei Fledermäuse an der Truhe hinter dem Speicher.
 - **Licht**: Ein gemeinsames Leuchtbild je Kit. `lichtstimmung()` stellt je Karte ein, wie stark Fenster (warm) und Eis (kalt) scheinen: am Tag ein Schimmer, nachts und im Sturm warm und
   flackernd, in der Finsternis violett. Weiche Schatten unter Dächern und in Winkeln stecken als Eckenfarbe im Modell (`eckenlicht()` in `werk.py`).
 - **Bauplan** (`bauplan2.js`): setzt die Bausteine und ihre Mauern, Lichter, Truhen und Lager. Vorderseite ist immer +Z, Maße in Metern.

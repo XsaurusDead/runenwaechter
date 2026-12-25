@@ -39,7 +39,7 @@ export function tauscheErzherz() {
 fuerEbene(3, tauscheErzherz);
 
 // ================================================================ Lichtfeld
-const LF = { uEhL: { value: null }, uEhR: { value: null }, uEhO: { value: new THREE.Vector4() }, uEhT: { value: 0 } }, HOCH = 13;
+const LF = { uEhL: { value: null }, uEhR: { value: null }, uEhO: { value: new THREE.Vector4() }, uEhT: { value: 0 } }, HOCH = 16;   // Schichten: 4 unter der Sohle, bis 5,6 m alle 0,7 m, darüber (große Höhle) alle 3 m
 export const grubenzeit = (t) => { LF.uEhT.value = t; };
 // Stoff liest das Lichtfeld (verkettet sich mit vorhandenen Shader-Zusätzen, etwa den Bewegungen). glanz: Stärke der Spitzlichter
 // Kristalle und Pilze leuchten dazu aus sich heraus, am Rand stärker
@@ -53,7 +53,7 @@ export function grubenlicht(m, glanz = null) {
     #ifdef USE_INSTANCING
       eW = instanceMatrix * eW; eN = mat3(instanceMatrix) * eN;
     #endif
-    eW = modelMatrix * eW; vec3 q = eW.xyz + normalize(mat3(modelMatrix) * eN + 1e-5) * 0.32; float y = q.y >= 0.0 ? 4.0 + q.y / 0.7 : 4.0 + q.y * 0.5714;
+    eW = modelMatrix * eW; vec3 q = eW.xyz + normalize(mat3(modelMatrix) * eN + 1e-5) * 0.32; float y = q.y >= 0.0 ? 4.0 + min(q.y, 5.6) / 0.7 + max(q.y - 5.6, 0.0) / 3.0 : 4.0 + q.y * 0.5714;
     vec3 c = vec3((q.x - uEhO.x) * uEhO.z, (clamp(y, 0.0, ${HOCH - 1}.0) + 0.5) / ${HOCH}.0, (q.z - uEhO.y) * uEhO.w);
     vec3 l = textureLod(uEhL, c, 0.0).rgb; l *= l * 4.0; l /= 1.0 + 0.42 * max(l.r, max(l.g, l.b)); vEhL = l * (1.0 + 0.055 * sin(uEhT * 9.1 + q.x * 0.6) * sin(uEhT * 5.3 + q.z * 0.8) + 0.03 * sin(uEhT * 1.7 + q.x * 0.23 + q.z * 0.31));
     vEhD = mat3(viewMatrix) * (textureLod(uEhR, c, 0.0).rgb * 2.0 - 1.0); }`);
@@ -68,7 +68,7 @@ export function grubenlicht(m, glanz = null) {
 export const figurenlicht = (m) => { if (!EH.an) return; m.userData.ehLicht = false; grubenlicht(m, 0.22); };
 // Lampen der Grube in die 3D-Textur rechnen. AMB: Grundlicht, staerke(l), weich(l): wie in world3.js
 export function lichtfeld(L, AMB, VC, LR) {
-  const { GS, X0, Z0, CW, CH, walk } = L, n = CW * CH * HOCH, A = new Uint8Array(n * 4), B = new Uint8Array(n * 4), F = new Float32Array(CW * CH * HOCH * 6), da = new Uint8Array(CW * CH), LB = 8, E = new Map(), Y = Array.from({ length: HOCH }, (_, k) => k < 4 ? (k - 4) * 1.75 : (k - 4) * 0.7);
+  const { GS, X0, Z0, CW, CH, walk } = L, n = CW * CH * HOCH, A = new Uint8Array(n * 4), B = new Uint8Array(n * 4), F = new Float32Array(CW * CH * HOCH * 6), da = new Uint8Array(CW * CH), LB = 8, E = new Map(), Y = Array.from({ length: HOCH }, (_, k) => k < 4 ? (k - 4) * 1.75 : k < 13 ? (k - 4) * 0.7 : 5.6 + (k - 12) * 3), JN = L.hoehle ? Math.round((L.hoehle.zN - Z0) / GS) : 1e9;
   const ag = (AMB[0] * 0.3 + AMB[1] * 0.59 + AMB[2] * 0.11) * 0.45, GL = AMB.map(q => (q * 0.55 + ag) * 4.2);   // Grundlicht heller und weniger rot als früher, sonst versinken Fels und Holz zwischen den Lampen im Schwarz
   for (const l of L.lamps) { const R = l.R || LR; for (let bx = Math.floor((l.x - R) / LB); bx <= Math.floor((l.x + R) / LB); bx++) for (let bz = Math.floor((l.z - R) / LB); bz <= Math.floor((l.z + R) / LB); bz++) { const k = bx * 1000 + bz; if (!E.has(k)) E.set(k, []); E.get(k).push(l); } }
   for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
@@ -80,8 +80,9 @@ export function lichtfeld(L, AMB, VC, LR) {
       for (let k = 0; k < HOCH; k++) { const dy = Y[k] - l.y, d = Math.hypot(dh, dy); if (d > R) continue; const e = s / (1 + d * d / w) * (1 - d / R) ** 2, h = e * (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) / Math.max(0.5, d), p = o + k * 6; F[p] += C[0] * e; F[p + 1] += C[1] * e; F[p + 2] += C[2] * e; F[p + 3] -= dx * h; F[p + 4] -= dy * h; F[p + 5] -= dz * h; }
     }
   }
-  // Fels ringsum bekommt das Licht der Nachbarzellen (zwei Ringe), sonst zöge die Filterung Dunkelheit in den Gang
-  for (let r = 0; r < 2; r++) { const neu = []; for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const c = j * CW + i; if (da[c]) continue; const N = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && j + b >= 0 && i + a < CW && j + b < CH && da[(j + b) * CW + i + a]) N.push((j + b) * CW + i + a); if (N.length) neu.push([c, N]); }
+  for (let j = 0; j < Math.min(JN, CH); j++) for (let i = 0; i < CW; i++) { const o = (j * CW + i) * HOCH * 6; if (da[j * CW + i]) for (let k = 13; k < HOCH; k++) F.copyWithin(o + k * 6, o + 72, o + 78); }   // Stollen und Halle: über 5,6 m bleibt es bei der obersten Schicht
+  // Fels ringsum bekommt das Licht der Nachbarzellen (zwei Ringe, in der großen Höhle vier), sonst zöge die Filterung Dunkelheit in den Gang
+  for (let r = 0; r < 4; r++) { const neu = []; for (let j = r < 2 ? 0 : JN; j < CH; j++) for (let i = 0; i < CW; i++) { const c = j * CW + i; if (da[c]) continue; const N = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && j + b >= 0 && i + a < CW && j + b < CH && da[(j + b) * CW + i + a]) N.push((j + b) * CW + i + a); if (N.length) neu.push([c, N]); }
     for (const [c, N] of neu) for (let q = 0; q < HOCH * 6; q++) { let s = 0; for (const m of N) s += F[m * HOCH * 6 + q]; F[c * HOCH * 6 + q] = s / N.length; } for (const [c] of neu) da[c] = 1; }
   for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) for (let k = 0; k < HOCH; k++) { const f = (j * CW + i) * HOCH * 6 + k * 6, p = (i + CW * (k + HOCH * j)) * 4, lum = F[f] * 0.3 + F[f + 1] * 0.59 + F[f + 2] * 0.11 + 1e-5; for (let q = 0; q < 3; q++) { A[p + q] = Math.min(255, Math.sqrt(F[f + q] / 4) * 255 + 0.5); B[p + q] = Math.max(0, Math.min(255, (F[f + 3 + q] / lum * 0.5 + 0.5) * 255)); } A[p + 3] = B[p + 3] = 255; }
   const tex = (D) => { const t = new THREE.Data3DTexture(D, CW, HOCH, CH); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 4; t.needsUpdate = true; return t; };
@@ -90,7 +91,7 @@ export function lichtfeld(L, AMB, VC, LR) {
 
 // ================================================================ Sichtfeld: verdeckt(cx, cy, cz, B, b) für Zellwerk und StaticBatch
 export function sichtfeld(L, reich, mehr = { v: 0 }) {
-  const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080; let m = 0, ax = 1e9, az = 1e9, av = 0, frei = true;
+  const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080; let JN = L.hoehle ? Math.round((L.hoehle.zN - Z0) / GS) : 1e9; let m = 0, ax = 1e9, az = 1e9, av = 0, frei = true;
   // Die Felsschale weicht bis zu RAND Zellen hinter die Kante des Rasters zurück (Ecken sind rund): Ein Blick, der nur diesen Streifen streift, geht weiter
   const RAND = 0.34, fest = (i, j, gx, gz, dx, dz, t0, t1) => {
     const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9);
@@ -100,8 +101,9 @@ export function sichtfeld(L, reich, mehr = { v: 0 }) {
   const neu = (x, z) => {
     ax = x; az = z; av = mehr.v; const R = (reich + av) / GS; const gx = (x - X0) / GS, gz = (z - Z0) / GS, i0 = Math.floor(gx), j0 = Math.floor(gz); if (!walk(i0, j0)) { frei = true; return; } frei = false; if (++m > 250) { S.fill(0); m = 1; }
     for (let k = 0; k < N; k++) {
-      const a = k / N * 6.2831853, dx = Math.cos(a), dz = Math.sin(a), sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(1 / (dx || 1e-9)), tz = Math.abs(1 / (dz || 1e-9)); let i = i0, j = j0, ux = (dx > 0 ? i + 1 - gx : gx - i) * tx, uz = (dz > 0 ? j + 1 - gz : gz - j) * tz, t = 0;
-      while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j) && fest(i, j, gx, gz, dx, dz, t, Math.min(ux, uz))) break; if (ux < uz) { t = ux; ux += tx; i += sx; } else { t = uz; uz += tz; j += sz; } }
+      const a = k / N * 6.2831853, dx = Math.cos(a), dz = Math.sin(a), sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(1 / (dx || 1e-9)), tz = Math.abs(1 / (dz || 1e-9)); let i = i0, j = j0, ux = (dx > 0 ? i + 1 - gx : gx - i) * tx, uz = (dz > 0 ? j + 1 - gz : gz - j) * tz, t = 0, tief = 0;
+      while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j) && fest(i, j, gx, gz, dx, dz, t, Math.min(ux, uz)) && (j < JN || ++tief > 2)) break;   // die Wände der großen Höhle liegen weiter hinter dem Rasterrand
+        if (ux < uz) { t = ux; ux += tx; i += sx; } else { t = uz; uz += tz; j += sz; } }
     }
   };
   return (cx, cy, cz, B, b) => {
@@ -114,7 +116,7 @@ export function sichtfeld(L, reich, mehr = { v: 0 }) {
 // ================================================================ Schale: quad() nimmt dieselben Vierecke wie der alte Aufbau und unterteilt sie
 const TAFEL = (() => { const T = new Float32Array(4096 * 3); let s = 987654321; for (let i = 0; i < T.length; i++) { s = Math.imul(s ^ s >>> 15, 2246822519) + 1013904223 | 0; T[i] = (s >>> 8) / 8388608 - 1; } return T; })();
 // Vektorrauschen, linear zwischen den Gitterpunkten: ergibt ebene, kantige Brüche statt weicher Beulen
-function bruch(x, y, z, w, out, k) {
+export function bruch(x, y, z, w, out, k) {
   x = x / w + 512; y = y / w + 512; z = z / w + 512; const i = Math.floor(x), j = Math.floor(y), l = Math.floor(z), u = x - i, v = y - j, t = z - l;
   for (let q = 0; q < 8; q++) { const a = q & 1, b = q >> 1 & 1, c = q >> 2, g = (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? t : 1 - t) * k, h = (Math.imul(i + a, 73856093) ^ Math.imul(j + b, 19349663) ^ Math.imul(l + c, 83492791)) >>> 5 & 4095; out[0] += TAFEL[h * 3] * g; out[1] += TAFEL[h * 3 + 1] * g; out[2] += TAFEL[h * 3 + 2] * g; }
 }
@@ -122,13 +124,14 @@ export function felsschale(L, ruhig) {
   const n = EH.leicht ? 4 : 9, FELD = 8, { GS } = L, zellen = new Map(), T = [0, 0, 0], K = new Map(), S = [], teil = () => ({ pos: [], uv: [], col: [], idx: [], nr: [] }), TR = 4.2, TF = 2.4, still = new Map();
   const ruhe = (x, z) => { const k = Math.round(x * 2.5) * 4096 + Math.round(z * 2.5); let r = still.get(k); if (r === undefined) still.set(k, r = ruhig(x, z)); return r; };
   const bucket = (i, j) => { const k = 'f' + Math.floor(i / FELD) + ',' + Math.floor(j / FELD); let b = zellen.get(k); if (!b) zellen.set(k, b = { rock: teil(), floor: teil() }); return b; };
+  let wulst = null;   // grobe Form dazu: wulst(x, y, z, T) verschiebt den Punkt um T und gibt zurück, wie hell er bleibt (Rinnen dunkler)
   function quad(b, p0, p1, p2, p3, mode) {
     const o = b.pos.length / 3, P = b.pos; let ux = p1.x - p0.x, uz = p1.z - p0.z; if (Math.abs(ux) + Math.abs(uz) < 1e-4) { ux = p2.x - p1.x; uz = p2.z - p1.z; } { const w = ((Math.round(Math.atan2(uz, ux) * 4 / Math.PI) + 8) % 4) * Math.PI / 4; ux = Math.cos(w); uz = Math.sin(w); }   // Bildrichtung längs der Wand, auf 45° eingerastet: Sonst verschiebt sich das Bild zwischen unterer und oberer Wandhälfte, je weiter draußen, desto mehr
     for (let c = 0; c <= n; c++) for (let a = 0; a <= n; a++) {
       const s = a / n, t = c / n, w0 = (1 - s) * (1 - t), w1 = s * (1 - t), w2 = s * t, w3 = (1 - s) * t, x = p0.x * w0 + p1.x * w1 + p2.x * w2 + p3.x * w3, y = p0.y * w0 + p1.y * w1 + p2.y * w2 + p3.y * w3, z = p0.z * w0 + p1.z * w1 + p2.z * w2 + p3.z * w3;
       T[0] = T[1] = T[2] = 0; bruch(x, y * 1.35, z, 0.62, T, 0.62); bruch(x + 7.3, y * 1.2, z - 3.1, 0.27, T, 0.30); if (n > 4) bruch(x - 2.9, y * 1.3, z + 5.7, 1.45, T, 0.20); const rh = ruhe(x, z), hoch = Math.abs(y) < 0.02 ? 0 : Math.min(1, Math.abs(y) / 0.45) * (y > 2.2 || y < -0.5 ? 0.30 : 0.21) * rh, dy = hoch ? T[1] * hoch * 0.8 : (T[1] - 1) * 0.022;
-      P.push(x + T[0] * hoch, y + dy, z + T[2] * hoch); if (mode === 1) b.uv.push((x * ux + z * uz) / TR, y / TR); else if (mode === 2) b.uv.push(x / TF, z / TF); else b.uv.push(x / TR, z / TR);
-      const ao = p0.ao * w0 + p1.ao * w1 + p2.ao * w2 + p3.ao * w3; let g = T[0] * 0.09 + 0.9; T[0] = T[1] = T[2] = 0; bruch(x, y, z, 2.6, T, 1); g += T[0] * 0.13; const f = Math.max(0.1, Math.min(1, ao * g)); b.col.push(f, f * (1 + T[1] * 0.035 - 0.02), f * (1 + T[2] * 0.06 - 0.05));
+      const wx = T[0] * hoch, wz = T[2] * hoch, B0 = T[0]; let hell = 1; if (wulst && mode !== 2) { T[0] = T[1] = T[2] = 0; hell = wulst(x, y, z, T); P.push(x + wx + T[0], y + dy + T[1], z + wz + T[2]); T[0] = B0; } else P.push(x + wx, y + dy, z + wz); if (mode === 1) b.uv.push((x * ux + z * uz) / TR, y / TR); else if (mode === 2) b.uv.push(x / TF, z / TF); else b.uv.push(x / TR, z / TR);
+      const ao = p0.ao * w0 + p1.ao * w1 + p2.ao * w2 + p3.ao * w3; let g = T[0] * 0.09 + 0.9; T[0] = T[1] = T[2] = 0; bruch(x, y, z, 2.6, T, 1); g += T[0] * 0.13; const f = Math.max(0.1, Math.min(1, ao * g * hell)); b.col.push(f, f * (1 + T[1] * 0.035 - 0.02), f * (1 + T[2] * 0.06 - 0.05));
       const k = (Math.round(x * 250) + 32768) * 4294967296 + (Math.round(y * 250) + 4096) * 65536 + Math.round(z * 250) + 32768; let q = K.get(k); if (q === undefined) { q = S.length; K.set(k, q); S.push(0, 0, 0); } b.nr.push(q);
     }
     for (let c = 0; c < n; c++) for (let a = 0; a < n; a++) { const A = o + c * (n + 1) + a, B = A + 1, D = A + n + 1, C = D + 1; for (const [i, j, k] of (a + c) % 2 ? [[A, B, C], [A, C, D]] : [[A, B, D], [B, C, D]]) {
@@ -150,7 +153,7 @@ export function felsschale(L, ruhig) {
     for (const u of [-0.45, 0, 0.45]) for (const v of [-0.45, 0, 0.45]) for (const [A, B, C] of T3) { const px = u * w, py = v * h, d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(d) < 1e-8) continue; const i = ((B[1] - C[1]) * (px - C[0]) + (C[0] - B[0]) * (py - C[1])) / d, j = ((C[1] - A[1]) * (px - C[0]) + (A[0] - C[0]) * (py - C[1])) / d; if (i < 0 || j < 0 || i + j > 1) continue; const t = i * A[2] + j * B[2] + (1 - i - j) * C[2]; if (Math.abs(t) < 1.2 && (best === undefined || t < best)) best = t; }
     return best;
   }
-  return { bucket, quad, bau, stoffe, wand };
+  return { bucket, quad, bau, stoffe, wand, form(f) { wulst = f; } };
 }
 const SCHALE = {};
 // Dieselbe Textur ein zweites Mal in großem Maßstab darüber: bricht die Wiederholung der Kacheln

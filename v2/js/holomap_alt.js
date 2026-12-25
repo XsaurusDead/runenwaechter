@@ -148,7 +148,7 @@ export function makeHoloMap(renderer) {
     safe(() => { if (L.level === 3) for (const q of L.rails || []) box(C.gleis, q.x, q.z, 0.7, 2.4, 0.18, q.rot || 0, 0.0008); });
     safe(() => { if (L.level === 3) for (const c of L.chambers || []) { const nd = L.nodes[c.n], hw = c.h * L.GS; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl(c.kind === 'station' ? C.dach : C.stein, nd.x + dx * (hw - 0.8), nd.z + dz * (hw - 0.8), 0.5, 0.5, 2.2, 6); } });
     safe(() => { if (L.level === 3 && L.arena) { ringOf(C.boss, L.arena.x, L.arena.z, L.arena.r - 1.2, L.arena.r - 0.4); for (const p of L.pillars || []) cyl(C.stein, p.x, p.z, 1.0, 0.8, 3.4, 6); } });
-    safe(() => { if (L.level === 3 && L.entry) { for (const dx of [-1.6, 1.6]) box(C.mal, L.entry.x + dx, L.entry.z + 3.6, 0.7, 0.7, 3.2); box(C.mal, L.entry.x, L.entry.z + 3.6, 4, 0.7, 0.6, 0, 3.2 * s * LIFT); } });
+    safe(() => { if (L.level === 3 && L.entry) { const tz = L.hoehle?.zS ?? L.entry.z + 3.6; for (const dx of [-1.6, 1.6]) box(C.mal, L.entry.x + dx, tz, 0.7, 0.7, 3.2); box(C.mal, L.entry.x, tz, 4, 0.7, 0.6, 0, 3.2 * s * LIFT); } });
     // Ebene 2 (Frostschloss): See, Gletscherspalte mit Brücken, Siegel, Schloss mit Hofmauer, Türmen und Bergfried, Treppe, Eisnadeln, Zelte
     safe(() => { if (L.level !== 2) return; const k = L.lake; disc(C.wasser, k.x, k.z, k.r, 0.85, 0.0016);
       const cr = L.crevasse; box(C.boss, (cr.ax + cr.bx) / 2, (cr.az + cr.bz) / 2, cr.w, cr.len, 0.1, Math.atan2(cr.bx - cr.ax, cr.bz - cr.az), 0.0005, 0.85);

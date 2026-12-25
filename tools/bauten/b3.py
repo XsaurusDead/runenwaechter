@@ -7,7 +7,7 @@ def will(n): return not NUR or n in NUR
 def grav(name, b, h, fn, w=1.2): q = Z.Blatt(b, h); fn(q); return bild(name, q.feld(w))
 def flecht(q): Z.flechtband(q, 0.5, 0.50, 14, 0.016); [q.linie([(0, y), (1, y)], 0.007) for y in (0.08, 0.92)]
 def runen(q): [Z.rune(q, [4, 0, 6, 9, 2, 7][i], 0.5, 0.10 + i * 0.16, 0.105, 0.11) for i in range(6)]
-def runenreihe(q): [Z.rune(q, [3, 8, 1, 5, 9, 0, 6, 2, 7, 4][i], 0.05 + i * 0.1, 0.5, 0.045, 0.34) for i in range(10)]
+def runenreihe(q): [Z.rune(q, [3, 8, 1, 5, 9, 0, 6, 2, 7, 4][i], 0.05 + i * 0.1, 0.5, 0.74, 0.016) for i in range(10)]
 def hammer(q, x, y, g, w, br=0.022):
     s = q.b / q.h; P = lambda u, v: (x + (u * cos(w) - v * sin(w)) * g, y + s * (u * sin(w) + v * cos(w)) * g)
     q.linie([P(0, -0.35), P(0, 1.0)], br * 1.5); q.flaeche([P(-0.46, -0.78), P(0.46, -0.78), P(0.54, -0.60), P(0.54, -0.38), P(0.46, -0.24), P(-0.46, -0.24), P(-0.54, -0.38), P(-0.54, -0.60)]); q.linie([P(-0.10, 1.0), P(0.10, 1.0)], br * 1.6)
@@ -22,7 +22,7 @@ GRA = [(0, '59616c'), (0.35, '7c8590'), (0.7, 'a0a8b0'), (1, 'c8cdd0')]; BAS = [
 stoff('quader', GRA, 0.8, **{**st, 'ziegel': (1.05, 0.52, 0.022, 0.42, 'G')}); stoff('granit', GRA, 0.8, ader=('5c6674', 0.03, 0.4, 0.9), **st)
 bs = {**st, 'kante': ('9cacbe', 0.6), 'fuge': ('05060a', 0.7)}; stoff('basalt', BAS, 1.0, **bs); stoff('basaltq', BAS, 1.0, **{**bs, 'ziegel': (0.92, 0.46, 0.02, 0.4, 'G')})
 stoff('bruch', [(0, '4c4640'), (0.4, '6e665c'), (0.75, '948a7c'), (1, 'bcb2a2')], 1.3, stueck=0.1, kante=('ece4d4', 0.5), fuge=('1a1612', 0.7), fugenweite=0.3, relief=0.7, tiefe=0.06, belag=STAUB, ziegel=(0.62, 0.34, 0.03, 0.6, 'G'))
-stoff('fels', [(0, '3c3632'), (0.4, '5c544e'), (0.75, '80766c'), (1, 'a89c8e')], 0.6, stueck=0.3, kante=('d8d0c4', 0.5), kantenweite=0.08, fuge=('0e0c0c', 0.75), fugenweite=1.0, relief=0.9, tiefe=0.14)
+stoff('fels', [(0, '3a302a'), (0.4, '5e5046'), (0.75, '84725f'), (1, 'ac9a82')], 0.6, stueck=0.3, kante=('d8d0c4', 0.5), kantenweite=0.08, fuge=('0e0c0c', 0.75), fugenweite=1.0, relief=0.9, tiefe=0.14)
 hz_ = dict(stueck=0.30, kante=('e4bc84', 0.45), fuge=('140a06', 0.7), fugenweite=0.3, relief=0.7, tiefe=0.05, belag=('6c5a44', '94805f', 0.08, 0.4)); stoff('holz', HOLZ, 1.6, streck=(3.2, 3.2, 0.5), **hz_); stoff('holzx', HOLZ, 1.6, streck=(0.5, 3.2, 3.2), **hz_); stoff('holzy', HOLZ, 1.6, streck=(3.2, 0.5, 3.2), **hz_)
 br_ = {**hz_, 'stueck': 0.15}; stoff('brett', HOLZ, 1.6, streck=(3.2, 3.2, 0.5), **{**br_, 'ziegel': (0.26, 6.0, 0.013, 0.5, 'G')}); stoff('dunkel', [(0, '1e140e'), (0.5, '40291a'), (1, '6c4c34')], 1.6, streck=(3.2, 3.2, 0.5), **br_)
 stoff('putz', [(0, 'b89e70'), (0.5, 'd8c090'), (1, 'f0dcb0')], 1.2, stueck=0.10, kante=('fff4dc', 0.25), fuge=('4c3820', 0.6), fugenweite=0.35, relief=0.5, tiefe=0.03, belag=STAUB)
@@ -67,6 +67,7 @@ def ampel(a, L, s=1.0, glut='lampe', kette=0.4):   # hängende Laterne, Aufhäng
 def pilze(a, x, y, z, n=5, s=1.0, mat='laub'):
     for i in range(n): w = a.r.uniform(0, tau); d = a.r.uniform(0.0, 0.32) * s; h = a.r.uniform(0.14, 0.42) * s; q = h * 0.55; L = T(x + cos(w) * d, y + sin(w) * d, z, w, a.r.gauss(0, 0.12), a.r.gauss(0, 0.12)); a.dreh([(q * 0.22, 0), (q * 0.16, h * 0.6), (q * 0.2, h)], 'stoffhell', 5, L); a.dreh([(q, h * 0.86), (q * 0.92, h * 1.05), (q * 0.5, h * 1.35), (0, h * 1.42)], mat, 7, L)
 def haufen(a, x, y, b, l, h, mat, n=26, g=0.42):   # Schüttung
+    if n: a.fels((b * 0.95, l * 0.95, h * 1.15), mat, T(x, y, -0.12 * h, a.r.random()), fein=3, rau=0.3, schnitte=3)
     for i in range(n): u, v = a.r.gauss(0, 0.30), a.r.gauss(0, 0.30); k = max(0, 1 - 1.5 * math.hypot(u, v)); q = g * a.r.uniform(0.7, 1.25); a.fels((q, q * a.r.uniform(0.8, 1.2), q), mat, T(x + u * b, y + v * l, max(0.0, h * k - q * 0.4), a.r.random() * 6), fein=1, rau=0.25, schnitte=5)
 def fass(a, x, y, z=0, s=1.0, liegt=False):
     L = T(x, y, z + (0.36 * s if liegt else 0), 0, 0, pi / 2 if liegt else 0)
@@ -142,3 +143,10 @@ def schmiede():
     a.quader((0.16, 0.16, 0.34), 'eisen', A_ @ T(0.62, -0.3, 0.05, 0.4, 0, pi / 2), fase=0.03); a.rohr([A_ @ V((0.62, -0.3, 0.12)), A_ @ V((0.75, -1.1, 0.1))], 0.03, 'holz', 5); T_ = T(-2.35, -1.2, 0); a.quader((1.5, 0.8, 0.75), 'basalt', T_, fase=0.06); a.quader((1.2, 0.5, 0.03), 'glask', T_ @ T(0, 0, 0.745), fase=0)
     W_ = T(-2.7, 1.6, 0); a.quader((0.9, 2.0, 0.09), 'holzy', W_ @ T(0, 0, 0.85), fase=0.02); [a.quader((0.1, 0.1, 0.85), 'holz', W_ @ T(x, y, 0), fase=0.02) for x in (-0.35, 0.35) for y in (-0.85, 0.85)]; [a.quader((0.10, 0.04, 1.0), 'eisen', T(-b / 2 + 0.58, 0.95 + i * 0.32, 1.75), fase=0.01) for i in range(6)]; [a.quader((0.10, 0.22, 0.14), 'messing' if i % 2 else 'eisen', T(-b / 2 + 0.6, 0.95 + i * 0.32, 2.7), fase=0.02) for i in range(6)]
     [ampel(a, T(x, -l / 2, z1 + 0.2), 1.0, kette=0.3) for x in (-1.7, 1.7)]; haufen(a, 2.6, -1.4, 1.3, 1.2, 0.6, 'kohle', 22, 0.34); return a
+GRUPPE = os.environ.get('GRUPPE', 'b3')   # b3: Häuser, b3d: Werke, Tor und Fels, b3e: Straße und Höhlenwand (eigene Bildlagen)
+if GRUPPE == 'b3': LISTE = [('HausA', haus_a), ('HausB', haus_b), ('HausC', haus_c), ('Schmiede', schmiede)]
+else:
+    for d_ in ('b3_stadt.py', 'b3_rand.py'): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), d_)).read())
+    LISTE = RAND if GRUPPE == 'b3e' else STADT
+[f() for n, f in LISTE if will(n)]
+fertig(GRUPPE, WAS)

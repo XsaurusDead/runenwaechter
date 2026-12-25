@@ -25,6 +25,7 @@ import { instantiate } from './assets.js';
 import { RFT } from './rfmove.js';
 import { Spuren } from './spuren.js';
 import { baueArena, arenaDa, arenaStoffe } from './arenen.js';
+import { stadtDa, hoehlenschale, baueStadt } from './stadt3.js';
 
 // Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
 // Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
@@ -260,11 +261,12 @@ export function buildWorld3(L, scene, Q = 1) {
 
   if (HD) lichtfeld(L, AMB, VC, LR);
   const verdeckt = HD ? sichtfeld(L, range + 4, mehr) : null;
+  const HO = L.hoehle, grosseHoehle = HD && !!HO && stadtDa(), TOR = HO ? { x: HO.gx, z: HO.zS - 0.1 } : { x: L.entry.x, z: L.entry.z + 3.7 };   // große Höhle mit der Bergmannsstadt (stadt3.js), im Süden das Tor nach draußen
 
   // ================================================================ Fels: Sohle, Stöße, Firste und Schluchtwände aus dem Raster
   const FRAC = [0, 0.2, 0.48, 0.8, 1], LEAN = [0, -0.1, -0.2, 0.05, 0.5], AMP = [0, 0.15, 0.22, 0.2, 0.22], TOP = 4;
   // Wo etwas am Stoß hängt (Rohr, Erzader, Leiter), bleibt der Fels glatter, sonst schwebt es vor der Wand
-  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz })), ...(HD ? [{ n: 'Door', x: L.entry.x, z: L.entry.z + 3.7 }] : []), ...(L.moebel || []).filter(q => HD && haengt(q[2])).map(q => ({ n: q[2], x: q[0], z: q[1] }))];
+  const calmSpots = [...L.props.filter(p => p.wall || p.flat || p.lean), ...L.vents.map(v => ({ x: v.px, z: v.pz })), ...(HD ? [{ n: 'Door', x: TOR.x, z: TOR.z }] : []), ...(L.moebel || []).filter(q => HD && haengt(q[2])).map(q => ({ n: q[2], x: q[0], z: q[1] }))];
   const calm = (x, z) => { for (const c of calmSpots) { const w = HD && /Door|Arch/.test(c.n || '') ? 2.6 : 1.5; if (Math.abs(c.x - x) < w && Math.abs(c.z - z) < w) return w > 2 ? 0 : 0.2; } return 1; };
   const vcache = new Map(), tmpL = [0, 0, 0];
   // Eckpunkt (i, j) des Rasters auf Höhe level 0..4: Lage und gebackene Farbe
@@ -314,7 +316,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // Halle der Zwergenkönige: Mauer, Kuppel und Boden kommen aus dem Baukasten. 1 = kein Fels und keine Sohle, 2 = nur Sohle (Rand, Nische und Torlaibung)
   const AH = L.arena, bau3 = L.arenaBau && arenaDa(3), inHalle = (i, j) => { if (!bau3) return 0; const x = X0 + (i + 0.5) * GS - AH.x, z = Z0 + (j + 0.5) * GS - AH.z, d = Math.hypot(x, z); return d < 18.6 ? 1 : d < 21.2 || z > 0 && Math.abs(x) < 3.4 && z < 22.2 ? 2 : 0; };
   for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) {
-    if (!walk(i, j)) continue; const halle = inHalle(i, j); if (halle === 1) continue;
+    if (!walk(i, j)) continue; const halle = inHalle(i, j); if (halle === 1) continue; if (grosseHoehle && Z0 + (j + 0.5) * GS > HO.zN) { bucket(i, j); continue; }
     bucket(i, j); const b = HD ? schale.bucket(i, j) : bucket(i, j), pit = pitCell(i, j);
     if (pit) quad(b.rock, pvert(i, j, 3), pvert(i, j + 1, 3), pvert(i + 1, j + 1, 3), pvert(i + 1, j, 3), 0);
     else quad(b.floor, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), 2);
@@ -327,6 +329,7 @@ export function buildWorld3(L, scene, Q = 1) {
       if (pit && !pitCell(i + di, j + dj)) for (let k = 0; k < 3; k++) quad(b.rock, pvert(ai, aj, k + 1), pvert(bi, bj, k + 1), pvert(bi, bj, k), pvert(ai, aj, k), 1);
     }
   }
+  const sitz = grosseHoehle ? hoehlenschale(L, schale, vert, TOR) : null;
   const chunks = [], chunkOf = new Map();
   const werk = new Zellwerk(still(new THREE.Group()), { range, mehr, verdeckt }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
   const shellGeo = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); return g; };
@@ -573,7 +576,8 @@ export function buildWorld3(L, scene, Q = 1) {
   const glowGeo = new THREE.BufferGeometry(); glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3)); glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
   const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
   // Eingang: das Dungeon-Tor von Ebene 1 im Rücken
-  { const e = L.entry, z = e.z + (HD ? 3.57 : 3.72); model('DoorsGothicArch', e.x, 0, z, Math.PI, 1.0, 1.2); model('ArchGothic', e.x, 0, z + (HD ? 0.06 : 0.1), Math.PI, V(0.86, 0.9, 1), 1.2); }
+  { const e = L.entry, k = HO ? 1.35 : 1, z = HO ? TOR.z - 0.05 : e.z + (HD ? 3.57 : 3.72); model('DoorsGothicArch', TOR.x, 0, z, Math.PI, k, 1.2); model('ArchGothic', TOR.x, 0, z + (HD ? 0.06 : 0.1), Math.PI, V(0.86 * k, 0.9 * k, k), 1.2); }
+  const town = grosseHoehle ? baueStadt(L, group, { verdeckt, leicht: EH.leicht, sitz }) : null;
   // Portal der Wächterhalle
   model('Portalbogen', L.portal.x, 0, L.portal.z, 0, 0.92, 1.6);
 
@@ -738,10 +742,11 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   // Verfallene Stollen: Lichtschächte aus Rissen in der Firste (weicher, nach unten breiter werdender Kegel, Staub darin)
   let shaftMat = null; const shaftDust = [];
-  if (L.shafts?.length) {
+  const schaechte = [...(L.shafts || []), ...(HO && L.lichtschacht ? [L.lichtschacht] : [])];
+  if (schaechte.length) {
     shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, defines: W ? { STAUB: 1 } : {}, uniforms: { t: { value: 0 }, dunst: { value: bild('dunst') || null } },
-      vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float t; varying vec2 vU; varying vec3 vN; varying vec3 vV; ${NOISE}
+      vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vNah; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vNah = distance(cameraPosition, w.xyz); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float t; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vNah; ${NOISE}
         #ifdef STAUB
         uniform sampler2D dunst;
         #endif
@@ -753,9 +758,13 @@ export function buildWorld3(L, scene, Q = 1) {
           #endif
 
           float a = pow(rim, 1.6) * smoothstep(0.0, 0.25, vU.y) * smoothstep(1.0, 0.75, vU.y) * (0.55 + 0.45 * n) * ${W ? 0.34 : 0.2};
+          #ifdef GROSS
+          a *= 0.62 * smoothstep(1.0, 9.0, vNah);
+          #endif
           gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, 1.0); }` });
-    for (const s of L.shafts) {
-      const h = s.y + 0.4, g = new THREE.CylinderGeometry(s.r * 0.45, s.r * 1.6, h, 16, 1, true).translate(0, h / 2, 0), m = new THREE.Mesh(g, shaftMat);
+    const gross = shaftMat.clone(); gross.defines = { ...shaftMat.defines, GROSS: 1 }; gross.uniforms = shaftMat.uniforms;   // der breite Schacht der Stadt: zarter, und wer darin steht, sieht hindurch
+    for (const s of schaechte) {
+      const h = s.y + 0.4, g = new THREE.CylinderGeometry(s.r * 0.45, s.r * 1.6, h, s.gross ? 28 : 16, 1, true).translate(0, h / 2, 0), m = new THREE.Mesh(g, s.gross ? gross : shaftMat);
       m.position.set(s.x, -0.05, s.z); m.rotation.z = s.tilt; m.renderOrder = 7; group.add(m);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(s.r * 0.55, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false })); hole.position.set(s.x + Math.sin(-s.tilt) * h * 0.98, s.y - 0.02, s.z); group.add(hole);
       shaftDust.push(s);
@@ -870,8 +879,9 @@ export function buildWorld3(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
-      halle?.update(dt, t, camPos);
-      { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; fog.near = VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.42 : 0.7) - VC.near) * w; }
+      halle?.update(dt, t, camPos); town?.update(dt, t, camPos, fx);
+      { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; fog.near = VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.42 : 0.7) - VC.near) * w;
+        if (HO) { const k = Math.max(0, Math.min(1, (camPos.z - HO.zN + 9) / 6)), w = k * k * (3 - 2 * k); if (w > 0) { const weit = Math.hypot(Math.abs(camPos.x - HO.x) + HO.A, Math.abs(camPos.z - HO.z) + HO.B) + 3; mehr.v = Math.max(mehr.v, Math.max(0, weit - range) * w); mehr.nebel = Math.max(mehr.nebel, Math.max(0, weit * (L.variant === 'nebel' ? 1.05 : 1.5) + 1 - f) * w); fog.far = f + mehr.nebel; fog.near = Math.max(fog.near, VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.15 : 0.5) - VC.near) * w); } } }
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
       myLamp.position.set(camPos.x, camPos.y + 0.25, camPos.z); myLamp.intensity = LAMP * (1 + Math.sin(t * 13) * 0.02) * (L.variant === 'zerfall' ? 0.9 + 0.1 * Math.sin(t * 2.7) * Math.sin(t * 7.1) : 1);
