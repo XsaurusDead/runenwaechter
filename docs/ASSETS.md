@@ -632,6 +632,8 @@ Feinschliff (Paket 37, vom Projektinhaber bereitgestellt): geglättete Leuchtbil
 
 ## Bauten der Ebenen (`v2/assets/bauten/`)
 
+Nach dem Backen gleicht `tools/bauten/naht.sh <kit.glb>` die Feldgrenzen im Farbbild aus (sonst wirken Putz und Mauern wie gekachelt; schon auf alle Kits in `v2/assets/bauten/` angewendet, nicht zweimal nötig).
+
 Eigene Modelle, mit `tools/bauten/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen). Je Kit ein Bild für Farbe, Relief und Leuchten: `b2` (Schloss der Ebene 2), `b2d` (Bergdorf, Mühle, Warte, Klippen), `b3` (Häuser und Werkbauten der Bergmannsstadt in Ebene 3), `b3d` (Förderturm, Pochwerk, Speicher, Runentor, Säulen, Felsenhäuser), `b3e` (Pflaster, Drehscheibenplatz, Stollen, Felskanzel, Wandsteg, Kristalldrusen), `b4` (Palast, Türme und große Häuser der Oasenstadt in Ebene 4), `b4d` (Stadtmauer, Tore, Aquädukt, Schöpfrad, Boot, Marktstände, Brunnen, Laternen, Pflaster), `b5` (Torhaus, Kettenbrücken, Kolossschmiede mit Fallhammer, Seelenkerker, Wachhaus, Statuen der Schwarzen Festung in Ebene 5), `b5f` (Zitadelle, Türme und Viadukt im Lavasee), jeweils `_mobil` für die Quest, `_fern.bin` und `_horizont.bin` mit den Fernstufen, `b2_karte.bin` bis `b5_karte.bin` mit den Miniaturen der Weltenkarte.
 
 ## Museum und Sammlungsstücke (Paket 44, vom Projektinhaber bereitgestellt)
