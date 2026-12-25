@@ -984,7 +984,7 @@ danach eine Feuerwelle zum Überspringen). Die übrigen Wachen der Plattform ver
 unverwundbar. Wer zu früh kommt, erfährt, was noch fehlt. Ablauf in `himmelssturz()` (`feuerkampf.js`), der Host führt die Flugbahn;
 Gleitflug und Himmelssturz sind Bewegungen des Phönix (gleiches Skelett).
 
-**Endkampf in zwei Formen (Ebene 5).** Azgoroth, der Lavadrache, hat 1600 statt 2200 Leben und 17 Angriffe: Prankenhieb, Biss,
+**Endkampf in zwei Formen (Ebene 5).** Azgoroth, der Lavadrache, hat 1600 statt 2200 Leben und diese Grundangriffe: Prankenhieb, Biss,
 Krallenfolge, Schwanzfeger, Flügelböe (verlangsamt), Lavaspur, Feueratem, Feuerwalze (schwenkender Atem), Sprung (ab der zweiten
 Stufe mit Feuerwelle zum Überspringen), Sturmlauf, Glutbälle, Eruptionen, Feuertornados, Meteore, Erdspalter, Speerbann und
 Obsidianpanzer. Der tödliche Treffer beendet
@@ -1012,6 +1012,30 @@ Sechs Angriffe des Endbosses nutzen die Bausteine der übrigen Bosse (`werk()` i
 | Phönix, Luft | **Feuergeister:** rasen nacheinander über angezeigte Bahnen, ab 62 % kehren sie um | seitlich aus der Bahn |
 | Phönix, Luft | **Sonnenfinsternis:** die Halle wird dunkel, nach 3,45 s stürzt die schwarze Sonne herab | hinter eine Basaltsäule, türkise Pfeile zeigen dorthin |
 | Phönix, Boden | **Flammensicheln:** zwei Fächer, dann zwei Sicheln über Kreuz | springen oder in die Lücke |
+
+**Die großen Angriffe.** Jede Form hat sechs Angriffe, die es nur beim Endboss gibt (Regeln in `drachenmuster.js`, Bilder in
+`drachenbild.js`, eigene Bewegungen im Modell):
+
+| Form | Angriff | So weicht man aus |
+|---|---|---|
+| Lavadrache | **Schwanzspeer:** sticht zu, pumpt Lava in den Boden, dort schwillt eine Glutblase an und platzt | weg vom Einstich, danach weit weg von der Blase |
+| Lavadrache | **Lavaströme:** drei bis fünf Mäander teilen die Arena, zuletzt birst die Kruste breiter auf | auf dem Stein dazwischen bleiben, Abstand zum Rand |
+| Lavadrache | **Schlund:** atmet ein, zieht alle heran, beißt zu und speit alles in zwei Fächern aus | gegen den Sog anlaufen oder hinter ihn |
+| Lavadrache | **Flammenkäfig:** ein Feuerring teilt die Arena, niemand kommt hindurch | vorher für eine Seite entscheiden |
+| Lavadrache | **Obsidianflosse:** taucht in den Lavaboden, mehrere Flossen jagen die Spieler, dann bricht er hervor | Bögen laufen, die echte Flosse erkennen |
+| Lavadrache | **Kataklysmus:** der Boden zerspringt in Schollen, dreimal bricht ein anderes Drittel auf | auf eine dunkle Scholle |
+| Phönix, Luft | **Krallenzug:** reißt im Tiefflug vier Furchen auf, die danach der Reihe nach aufbrechen | seitlich hinaus und nicht zurück |
+| Phönix, Luft | **Schraubensturz:** bohrt sich in den Boden, das Feuer blüht in Blättern auf | loslaufen, sobald das Zeichen stehen bleibt, dann zwischen die Blätter |
+| Phönix, Luft | **Sonnenei:** rollt sich in seine Schwingen, ein Lichtfaden hängt an jedem Spieler, Sonnenbögen fallen | nach außen laufen, bis der Faden reißt |
+| Phönix, Luft | **Spiegelflug:** drei bis fünf Ebenbilder stürzen zugleich quer durch die Arena | zwischen die Bahnen |
+| Phönix, Luft | **Randsturm:** fliegt rasend um den Rand und schießt Glutfedern über angezeigte Bahnen | in die Lücken, die Federn kommen der Reihe nach |
+| Phönix, Luft | **Supernova** (immer in der letzten Stufe): fünf Sekunden Aufladung, dann verbrennt die ganze Arena | eine türkise Phönixträne holen, sie schützt |
+
+Dazu die **Rückwoge** am Boden (Feuerwellen laufen vom Rand zur Mitte) und neue Fassungen von Lavaspur (schlängelt), Sprung (zieht eine
+Feuerspur) und Meteoren (zerspringen beim Einschlag).
+
+**Je schwerer, desto mehr Angriffe.** `STUFE` in `drachenmuster.js` sagt, ab welcher Schwierigkeit ein Angriff dazukommt. Der Lavadrache
+kennt auf Leicht, Mittel, Schwer und Experte 11, 15, 20 und 23 Angriffe, der Phönixdrache 14, 19, 24 und 27.
 
 Angriffe, die im laufenden Kampf noch nicht dran waren, kommen bevorzugt. `sim.boss.nur = 'panzer'` legt den Endboss zum Prüfen auf
 einen Angriff fest.

@@ -11,7 +11,7 @@ const fest = (K, w, fn = null) => { K.e.lockFace = true; K.hol(w, () => { fn?.()
 const halte = (K, t, ende = null) => { K.e.lockFace = true; K.sim.setActive(K.e, t, () => {}, () => { K.e.lockFace = false; ende?.(); }); };
 
 // ================================================================ Bausteine
-function amWeg(P, px, pz) { let best = 1e9, bs = 0, s = 0; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, l = hypot(dx, dz) || 1e-6, u = klemm(((px - ax) * dx + (pz - az) * dz) / (l * l), 0, 1), d = hypot(px - ax - dx * u, pz - az - dz * u); if (d < best) { best = d; bs = s + u * l; } s += l; } return [best, bs, s]; }
+export function amWeg(P, px, pz) { let best = 1e9, bs = 0, s = 0; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, l = hypot(dx, dz) || 1e-6, u = klemm(((px - ax) * dx + (pz - az) * dz) / (l * l), 0, 1), d = hypot(px - ax - dx * u, pz - az - dz * u); if (d < best) { best = d; bs = s + u * l; } s += l; } return [best, bs, s]; }
 export function pfad(K, P, b, d, k, o = {}) {
   if (P.length < 2) return 0; const v = o.v || 24, l = amWeg(P, 0, 0)[2], einmal = o.einmal || new Map(), nach = o.nach ?? 0.12;
   K.fx('pfad', { P: P.flat().map(r2), b: r2(b), d: r2(d), v, w: o.art || 'stachel', ...(o.s && { s: o.s }) });

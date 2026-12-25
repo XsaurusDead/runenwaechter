@@ -676,7 +676,7 @@ export class View {
 
   updateSchatten() {
     const sch = this.schatten, A = sch.instanceMatrix.array; let n = 0;
-    for (const v of this.enemies.values()) { if (!v.root.visible || v.shs < 0.02 || n >= 160) continue; const o = n++ * 16, p = v.root.position, g = this.gefaelle(v), d = v.die, s = d ? v.shr : v.shs, x = d ? d.ox : 0, z = d ? d.oz : 0; A[o] = A[o + 10] = s; A[o + 1] = g.gx * s; A[o + 9] = g.gz * s; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x + x; A[o + 13] = (d ? this.L.heightAt(p.x, p.z) : v.shy ?? p.y) + g.gx * x + g.gz * z + 0.05; A[o + 14] = p.z + z; }
+    for (const v of this.enemies.values()) { const p = v.root.position; if (!v.root.visible || v.shs < 0.02 || n >= 160 || !v.die && p.y < (v.shy ?? p.y) - 2.5) continue; const o = n++ * 16, g = this.gefaelle(v), d = v.die, s = d ? v.shr : v.shs, x = d ? d.ox : 0, z = d ? d.oz : 0; A[o] = A[o + 10] = s; A[o + 1] = g.gx * s; A[o + 9] = g.gz * s; A[o + 5] = A[o + 15] = 1; A[o + 12] = p.x + x; A[o + 13] = (d ? this.L.heightAt(p.x, p.z) : v.shy ?? p.y) + g.gx * x + g.gz * z + 0.05; A[o + 14] = p.z + z; }
     sch.count = n; sch.visible = n > 0; if (n) { sch.instanceMatrix.clearUpdateRanges(); sch.instanceMatrix.addUpdateRange(0, n * 16); sch.instanceMatrix.needsUpdate = true; }
   }
 

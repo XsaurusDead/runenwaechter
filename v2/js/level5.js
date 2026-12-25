@@ -10,7 +10,9 @@ import { makeLayout5, PLAT_R } from './layout5.js';
 import { buildWorld5 } from './world5.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
 import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
-import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, updateFire, rebirth, himmelssturz, stagger, werk, arena, PHOENIX, registerBossFx } from './feuerkampf.js';
+import { steer, fireball, eruption, meteors, tornados, near, wave, circle, combo, charge, breathHit, hitCircle, hitCone, beside, emitRing, thud, roar, pick, trail, AIR, GROUND, updateFire, rebirth, himmelssturz, stagger, werk, arena, PHOENIX, registerBossFx } from './feuerkampf.js';
+import { LAVA, LUFT, LAND, kennt, schlangen } from './drachenmuster.js';
+import './drachenbild.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { preloadRunes } from './rune-player.js';
 import { AZGOR_FILES_LIGHT, AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
@@ -43,7 +45,7 @@ function spitterAI(sim, e, T, d, ux, uz, dt, sp) {
 // Meteore, Feuertornados), 4 Feueratem, 5 Schwanzfeger, 6 Lavaspur, 7 Biss, 8 Krallenfolge, 9 Flügelböe, 10 Sturmlauf, 11 Feuerwalze,
 // 12 Erdspalter, 13 Speerbann, 14 Obsidianpanzer (platzt: 16), 15 benommen.
 // phase 0–2 = Stufe (66 % und 33 % Leben). Fällt er, steht er als Phönixdrache wieder auf (rebirth in feuerkampf.js).
-const DRAGON = {
+export const DRAGON = {
   hieb(sim, e, T, ph) { e.atk = 0; e.tm.hieb = 1.8; e.gcd = 0.5; sim.setWind(e, 0.65, () => hitCone(sim, e, 5.2, 0.35, e.def.dmg)); },
   biss(sim, e, T, ph) { e.atk = 7; e.tm.biss = 3.5; e.gcd = 0.4; sim.setWind(e, 0.45, () => hitCone(sim, e, 5.5, 0.72, e.def.dmg * 0.75)); },
   // Krallenfolge: drei Hiebe, er setzt jedes Mal nach
@@ -57,11 +59,10 @@ const DRAGON = {
     const gust = () => { if (e.st === 5) return; hitCone(sim, e, 10, Math.cos(0.8), e.def.dmg * 0.45, { slow: 1.2 }, a); };
     sim.setWind(e, D, () => { gust(); sim.later(0.55, gust); });
   },
-  // Lavaspur: Eruptionen laufen in einer Linie vom Drachen über den Spieler hinaus
+  // Lavaschlangen: zwei Reihen von Eruptionen winden sich umeinander und kreuzen sich beim Spieler
   spur(sim, e, T, ph) {
     e.atk = 6; e.tm.spur = 9 - ph * 1.5; e.gcd = 1.0;
-    sim.setWind(e, 0.7, () => { const fx = e.x, fz = e.z, dx = T.head.x - fx, dz = T.head.z - fz, l = Math.hypot(dx, dz) || 1, n = 8 + ph;
-      for (let i = 1; i <= n; i++) { const x = fx + dx / l * (i * 2.4 + 1), z = fz + dz / l * (i * 2.4 + 1); if (Math.hypot(x, z) > PLAT_R - 1) break; eruption(sim, x, z, 0.8 + i * 0.14, e.def.dmg * 0.75, 2.0); } });
+    sim.setWind(e, 0.7, () => schlangen(sim, e, T, ph));
   },
   // Lavaeruptionen unter und um die Spieler
   ausbruch(sim, e, T, ph) {
@@ -87,11 +88,11 @@ const DRAGON = {
     sim.io.emit({ t: 'fx', k: 'l3wedge', x: r2(e.x), z: r2(e.z), a: r3(e.rot), range, half: sw + half, d: 0.9, n: dur });
     sim.setWind(e, 0.9, () => { let t = 0, acc = 0.15; sim.setActive(e, dur, (dt2) => { t = Math.min(1, t + dt2 / dur); acc += dt2; if (acc < 0.15) return; acc = 0; breathHit(sim, e, e.rot - sw + 2 * sw * t, range, half, e.def.dmg * 0.5); }, () => { e.lockFace = false; }); });
   },
-  // Sprung auf den Spieler, Einschlag im roten Ring; ab der zweiten Stufe mit Feuerwelle (überspringen)
+  // Sprung auf den Spieler, aus dem Bauch tropft Feuer auf seinen Weg; Einschlag im roten Ring; ab der zweiten Stufe mit Feuerwelle (überspringen)
   sprung(sim, e, T, ph) {
     e.atk = 1; e.tm.sprung = 8.5 - ph; e.gcd = 0.9; const tx = T.head.x, tz = T.head.z, R = 4.6; emitRing(sim, tx, tz, R, 1.5);
-    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0;
-      sim.setActive(e, 0.75, (dt2) => { t = Math.min(1, t + dt2 / 0.75); e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(t * Math.PI) * 4; },
+    sim.setWind(e, 0.75, () => { const fx = e.x, fz = e.z; let t = 0, acc = 0.05;
+      sim.setActive(e, 0.75, (dt2) => { t = Math.min(1, t + dt2 / 0.75); e.x = fx + (tx - fx) * t; e.z = fz + (tz - fz) * t; e.jump = Math.sin(t * Math.PI) * 4; if ((acc -= dt2) <= 0 && t < 0.85) { acc = 0.14; trail(sim, e.x, e.z, 1.2, 2.6); } },
         () => { e.jump = 0; hitCircle(sim, e.x, e.z, R, e.def.dmg * 1.2, BOSS); thud(sim, e, R); beside(sim, e); if (ph >= 1) wave(sim, e.x, e.z, e.def.dmg * 0.6); if (ph >= 2) for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.6; eruption(sim, e.x + Math.cos(a) * 6, e.z + Math.sin(a) * 6, 1.2, e.def.dmg * 0.9); } }); });
   },
   // Sturmlauf mit gesenkten Hörnern entlang der roten Bahn; an einer Basaltsäule bleibt er benommen stehen
@@ -135,9 +136,11 @@ const DRAGON = {
     });
   },
 };
+Object.assign(DRAGON, LAVA); Object.assign(AIR, LUFT); Object.assign(GROUND, LAND);   // die besonderen Angriffe (drachenmuster.js)
+const KAEFIG = new Set(['hieb', 'biss', 'folge', 'schwanz', 'atem', 'walze', 'stich']);
 function bossAI(sim, e, T, d, ux, uz, dt, sp) {
   const def = e.def;
-  e.tm ||= { hieb: 0, biss: 1, folge: 4, schwanz: 5, boee: 6, spur: 7, ausbruch: 3, meteore: 5, tornado: 8, atem: 6, walze: 9, sprung: 4, sturm: 5, salve: 2.5, spalter: 6, speere: 5, panzer: 4 };
+  e.tm ||= { hieb: 0, biss: 1, folge: 4, schwanz: 5, boee: 6, spur: 7, ausbruch: 3, meteore: 5, tornado: 8, atem: 6, walze: 9, sprung: 4, sturm: 5, salve: 2.5, spalter: 6, speere: 5, panzer: 4, stich: 2, stroeme: 7, schlund: 5, kaefig: 10, tauchen: 6, kataklysmus: 9 };
   for (const k in e.tm) e.tm[k] -= dt;
   e.gcd = (e.gcd ?? 0) - dt * (0.75 + 0.1 * (e.phase || 0)) / sim.diff.ruhe; e.lockFace = false;
   sim.face(e, T.head.x, T.head.z, dt, 4.5);
@@ -157,7 +160,8 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
   if (e.nur) { if (e.gcd <= 0) { const n = e.nur; sim.bwLog?.(n); DRAGON[n](sim, e, T, phase); } return; }   // nur für Prüfungen: immer derselbe Angriff
   const [wx, wz] = steer(sim, e, T), mx = wx - e.x, mz = wz - e.z;
   if (e.gcd > 0) { if (d > 4.2) sim.move(e, mx, mz, sp * 0.8, dt, 0); return; }
-  const ok = (k) => e.tm[k] <= 0, onPlat = Math.hypot(T.head.x, T.head.z) < PLAT_R + 0.5 && Math.hypot(e.x, e.z) < PLAT_R + 0.5, crowd = sim.alive().filter(p => Math.hypot(p.head.x - e.x, p.head.z - e.z) < 6.4).length, p = [];
+  // Wer mit ihm im Flammenkäfig steckt, bekommt nur Nahkampf und Feuer; von draußen ist alles erlaubt
+  const kf = e.kaefig?.bis > sim.time && Math.hypot(T.head.x - e.kaefig.x, T.head.z - e.kaefig.z) < e.kaefig.r ? KAEFIG : null, ok = (k) => e.tm[k] <= 0 && kennt(sim, 'azgor', k) && (!kf || kf.has(k)), onPlat = Math.hypot(T.head.x, T.head.z) < PLAT_R + 0.5 && Math.hypot(e.x, e.z) < PLAT_R + 0.5, crowd = sim.alive().filter(p => Math.hypot(p.head.x - e.x, p.head.z - e.z) < 6.4).length, p = [];
   if (d < 5) { if (ok('hieb')) p.push('hieb'); if (ok('biss')) p.push('biss'); }
   if (d < 6 && ok('folge')) p.push('folge');
   if (crowd && ok('schwanz')) p.push(...Array(Math.min(3, crowd)).fill('schwanz'));
@@ -174,6 +178,13 @@ function bossAI(sim, e, T, d, ux, uz, dt, sp) {
   if (d < 13 && onPlat && ok('spalter')) p.push('spalter');
   if (d > 4.5 && onPlat && ok('speere')) p.push('speere', 'speere');
   if (phase >= 1 && onPlat && ok('panzer')) p.push('panzer', 'panzer');
+  // die besonderen Angriffe stehen doppelt in der Liste: sie kommen öfter
+  if (d > 3.5 && d < 12.5 && onPlat && ok('stich')) p.push('stich', 'stich');
+  if (d > 4 && onPlat && ok('tauchen')) p.push('tauchen', 'tauchen');
+  if (d > 4 && d < 16 && onPlat && ok('schlund')) p.push('schlund', 'schlund');
+  if (d > 5 && onPlat && ok('stroeme')) p.push('stroeme', 'stroeme');
+  if (phase >= 1 && onPlat && ok('kaefig')) p.push('kaefig', 'kaefig');
+  if (phase >= 1 && onPlat && ok('kataklysmus')) p.push('kataklysmus', 'kataklysmus');
   if (p.length) { DRAGON[pick(sim, e, p)](sim, e, T, phase); return; }
   if (d > 4.2) sim.move(e, mx, mz, sp * (d > 7 ? 1 : 0.7), dt, d > 7 ? 1 : 0); else circle(sim, e, ux, uz, sp * 0.5, dt);
 }

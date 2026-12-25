@@ -7,12 +7,14 @@ import { registerFx } from './view.js';
 import { sfx } from './audio.js';
 import { PLAT_R } from './layout5.js';
 import { Kampf } from './bosskampf.js';
+import { kennt } from './drachenmuster.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 export const PHX = 'Azgoroth, der Phönixdrache';
 // Baukasten der übrigen Bosse (Keile, Bahnen, Sicheln, Wellen; gezeichnet in bosswerk.js) für beide Formen des Drachen
 export const werk = (sim, e) => (e.werk ||= new Kampf(sim, e, { thema: 'glut', mitte: () => ({ x: 0, z: 0, r: PLAT_R - 2 }), frei: (s, x, z) => Math.hypot(x, z) < PLAT_R - 1.5 }));
-const REBIRTH = 5.4, SKY = 5.5;   // Dauer der Wiedergeburt (s), Flughöhe des Phönix (m)
+export const SKY = 5.5;   // Flughöhe des Phönix (m)
+const REBIRTH = 5.4;   // Dauer der Wiedergeburt (s)
 
 // Steht eine Basaltsäule im Weg, führt der Weg seitlich an ihr vorbei
 function around(L, e, tx, tz) {
@@ -59,7 +61,8 @@ export function meteors(sim, T, n, dmg, t0 = 1.2, step = 0.38) {
   for (let i = 0; i < n; i++) {
     const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : near(sim, tp.head.x, tp.head.z, 8), delay = t0 + i * step;
     sim.io.emit({ t: 'fx', k: 'l5meteor', x: r2(x), z: r2(z), r: 3, d: delay });
-    sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 3) sim.hurtPlayer(p, dmg, 'Meteor'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(x), z: r2(z), r: 2 }); });
+    sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 3) sim.hurtPlayer(p, dmg, 'Meteor'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(x), z: r2(z), r: 2 });
+      const a0 = sim.rng() * 1.57; for (let j = 0; j < 4; j++) { const a = a0 + j * 1.5708; sim.shoot('hglut', x + Math.cos(a) * 1.2, sim.H(x, z) + 1.0, z + Math.sin(a) * 1.2, Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5, { dmg: dmg * 0.35, src: 'Meteorsplitter', life: 1.1 }); } });
   }
 }
 // Zufälliger Punkt auf der Plattform in der Nähe von (x, z)
@@ -158,7 +161,7 @@ export const arena = (x, z, R = PLAT_R - 2) => { const d = Math.hypot(x, z); ret
 const lerpT = (cur, want, k) => cur + (want - cur) * Math.min(1, k);
 function glide(e, x, z, speed, dt) { const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz); if (l < 0.05) return; const s = Math.min(l, speed * dt); e.x += dx / l * s; e.z += dz / l * s; e.mv = 1; }
 // Fliegt in t Sekunden nach (x, z) auf Höhe fly, danach then()
-function flyTo(sim, e, x, z, fly, t, then) { const fx = e.x, fz = e.z, f0 = e.fly; let k = 0; sim.setActive(e, t, (dt2) => { k = Math.min(1, k + dt2 / t); const s = k * k * (3 - 2 * k); e.x = fx + (x - fx) * s; e.z = fz + (z - fz) * s; e.fly = Math.max(0.05, f0 + (fly - f0) * s); e.mv = 1; }, then); }
+export function flyTo(sim, e, x, z, fly, t, then) { const fx = e.x, fz = e.z, f0 = e.fly; let k = 0; sim.setActive(e, t, (dt2) => { k = Math.min(1, k + dt2 / t); const s = k * k * (3 - 2 * k); e.x = fx + (x - fx) * s; e.z = fz + (z - fz) * s; e.fly = Math.max(0.05, f0 + (fly - f0) * s); e.mv = 1; }, then); }
 export const emitRing = (sim, x, z, r, d) => sim.io.emit({ t: 'fx', k: 'ring', x: r2(x), z: r2(z), r, d });
 export const thud = (sim, e, r) => sim.io.emit({ t: 'fx', k: 'thud', x: r2(e.x), z: r2(e.z), r });
 export const roar = (sim, e) => sim.io.emit({ t: 'fx', k: 'roar', x: r2(e.x), y: r2(e.y + 3), z: r2(e.z) });
@@ -169,7 +172,7 @@ export const breathHit = (sim, e, rot, range, half, dmg) => { const fx = Math.si
 const behind = (sim, e, p) => { const dx = p.head.x - e.x, dz = p.head.z - e.z, l = Math.hypot(dx, dz) || 1; return sim.L.cover.some(c => { const t = ((c.x - e.x) * dx + (c.z - e.z) * dz) / l; return t > e.def.radius + 1 && t < l && Math.abs((c.x - e.x) * dz - (c.z - e.z) * dx) / l < c.r * 0.85; }); };
 // Nach einer Landung nicht auf einem Spieler stehen bleiben: rückt neben ihn
 export function beside(sim, e) { for (const p of sim.alive()) { const dx = e.x - p.head.x, dz = e.z - p.head.z, d = Math.hypot(dx, dz), m = (e.def.body || e.def.radius) + 0.4; if (d < m) { const ux = d > 0.05 ? dx / d : -Math.sin(e.rot), uz = d > 0.05 ? dz / d : -Math.cos(e.rot); e.x = p.head.x + ux * m; e.z = p.head.z + uz * m; } } }
-const trail = (sim, x, z, r, d) => { sim.l3.hot.push({ x, z, r, until: sim.time + d }); sim.io.emit({ t: 'fx', k: 'l5trail', x: r2(x), z: r2(z), d }); };
+export const trail = (sim, x, z, r, d) => { sim.l3.hot.push({ x, z, r, until: sim.time + d }); sim.io.emit({ t: 'fx', k: 'l5trail', x: r2(x), z: r2(z), d }); };
 function line(sim, ax, az, bx, bz, w, d, c = 0) { sim.io.emit({ t: 'fx', k: 'l5line', a: [r2(ax), r2(az)], b: [r2(bx), r2(bz)], w, d, c }); }
 
 // Landet hier: Aufprall, Feuerwelle, ab jetzt Bodenkampf
@@ -209,7 +212,7 @@ export function charge(sim, e, T, atk, end) {
   });
 }
 
-const AIR = {
+export const AIR = {
   // Feuerspucke: steht in der Luft und spuckt Fächer auf jeden Spieler
   spit(sim, e, T, st, f) {
     e.atk = 2; e.tm.spit = 2.4 * f; e.gcd = 0.9;
@@ -334,7 +337,7 @@ const AIR = {
   },
 };
 
-const GROUND = {
+export const GROUND = {
   claw(sim, e, T, st, f) { e.tm.claw = 4.6 * f; e.gcd = 0.8; combo(sim, e, 0, 2 + (st > 0 ? 1 : 0)); },
   charge(sim, e, T, st, f) { e.tm.charge = (8 - st) * f; e.gcd = 0.8; charge(sim, e, T, 8, (crash) => { if (crash) stagger(sim, e, 3); }); },
   // Feueratem am Boden: der Keil zeigt den ganzen Schwenk, der Strahl zieht von einer Seite zur anderen
@@ -389,7 +392,8 @@ function airMove(sim, e, T, dt, stage) {
 
 export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const frac = e.hp / e.maxHp, stage = frac < 0.3 ? 2 : frac < 0.62 ? 1 : 0;
-  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, glutring: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5, geister: 5, finster: 13, sicheln: 3.5 };
+  e.tm ||= { spit: 0.4, salve: 2.5, dive: 4, lane: 8, ring: 6, nova: 12, sow: 9, glutring: 14, sturz: 9, met: 4, feder: 5, rad: 7, tornado: 5, claw: 0, charge: 2, breath: 4, wing: 3, tail: 3, stomp: 5, geister: 5, finster: 13, sicheln: 3.5, kralle: 3, helix: 6, sonnenei: 10, spiegel: 4, randsturm: 8, supernova: 30 };
+  const kann = (k) => e.tm[k] <= 0 && kennt(sim, 'phoenix', k);
   if (!e.mode) { e.mode = 'luft'; e.modeT = 17; }
   for (const k in e.tm) e.tm[k] -= dt;
   e.modeT -= Math.min(6, sim.time - (e.seen ?? sim.time)); e.seen = sim.time;   // Luft/Boden wechselt nach echter Zeit, auch während der Angriffe
@@ -397,7 +401,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   if (stage > (e.stage || 0)) {
     e.stage = stage; roar(sim, e); sim.io.emit({ t: 'obj', k: 'l3phase', p: stage }); sim.io.emit({ t: 'fx', k: 'l5phase', x: r2(e.x), z: r2(e.z) });
     sim.io.emit({ t: 'ann', l: [stage === 1 ? 'Der Phönix lodert heller!' : 'Azgoroth verbrennt im eigenen Feuer!', { t: stage === 1 ? 'Seine Angriffe werden schneller' : 'Meteore fallen – haltet durch!', c: '#ffb080' }], d: 3.2 });
-    e.tm.glutring = 0; e.tm.met = 3; if (e.mode === 'boden') { takeOff(sim, e); return; } e.gcd = 1.2; return;
+    e.tm.glutring = 0; e.tm.met = 3; if (stage === 2) e.tm.supernova = 5; if (e.mode === 'boden') { takeOff(sim, e); return; } e.gcd = 1.2; return;
   }
   // ab 30 %: Meteore neben allem anderen
   if (stage >= 2 && e.tm.met <= 0) { e.tm.met = 9; meteors(sim, T, 3 + sim.alive().length, e.def.dmg * 0.9, 1.2, 0.4); }
@@ -414,8 +418,8 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
     if (d > 6 && e.tm.charge <= 0) p.push('charge', 'charge');
     if (d > 3 && d < 13 && e.tm.breath <= 0) p.push('breath');
     if (d > 5 && e.tm.wing <= 0) p.push('wing');
-    if (e.tm.stomp <= 0) p.push('stomp');
-    if (d > 4 && e.tm.sicheln <= 0) p.push('sicheln', 'sicheln');
+    if (kann('stomp')) p.push('stomp');
+    if (d > 4 && kann('sicheln')) p.push('sicheln', 'sicheln');
     if (p.length) { GROUND[pick(sim, e, p)](sim, e, T, stage, f); return; }
     if (d > 4.4) { const [wx, wz] = steer(sim, e, T); sim.move(e, wx - e.x, wz - e.z, sp * (d > 8 ? 1 : 0.75), dt, d > 8 ? 1 : 0); }
     else circle(sim, e, ux, uz, sp * 0.45, dt);
@@ -426,8 +430,9 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
   const p = [];
   if (e.tm.sturz <= 0 && e.modeT < 6) p.push('sturz', ...(e.modeT <= 0 ? ['sturz', 'sturz'] : []));
   if (e.tm.dive <= 0 && d > 3) p.push('dive', 'dive');
-  for (const k of ['salve', 'lane', 'ring', 'nova', 'sow', 'feder', 'geister', 'geister', 'finster', ...(stage >= 1 ? ['tornado'] : []), ...(d < 14 ? ['rad'] : [])]) if (e.tm[k] <= 0) p.push(k);
-  if (e.tm.glutring <= 0 && stage >= 1) p.push('glutring');
+  if (stage >= 2 && kann('supernova')) { AIR.supernova(sim, e, T, stage, f); return; }   // das Finale kommt sicher, sobald er in der Luft ist
+  // die besonderen Angriffe stehen doppelt in der Liste: sie kommen öfter
+  for (const k of ['salve', 'lane', 'ring', 'nova', 'sow', 'feder', 'geister', 'finster', 'kralle', 'kralle', 'spiegel', 'spiegel', 'helix', 'helix', 'randsturm', 'randsturm', ...(stage >= 1 ? ['tornado', 'glutring', 'sonnenei', 'sonnenei'] : []), ...(d < 14 ? ['rad'] : [])]) if (kann(k)) p.push(k);
   if (!p.length && e.tm.spit <= 0) p.push('spit');
   if (p.length) AIR[pick(sim, e, p)](sim, e, T, stage, f);
 }

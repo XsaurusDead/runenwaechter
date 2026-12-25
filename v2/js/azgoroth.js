@@ -55,7 +55,7 @@ const once = (view, id, part, o) => play(view, id, part, { loop: false, ...o });
 const loop = (view, id, part, o) => play(view, id, part, { loop: true, ...o });
 const groesse = (v) => v.look?.s ?? 1;
 
-function knochen(v, name) { const k = (v.azK ||= {}); if (!k[name]) v.root.traverse((o) => { if (o.name === name) k[name] = o; }); return k[name]; }
+export function knochen(v, name) { const k = (v.azK ||= {}); if (!k[name]) v.root.traverse((o) => { if (o.name === name) k[name] = o; }); return k[name]; }
 function ort(v, name, vor = 0, y = 0) {
   const b = knochen(v, name); if (!b) return at(v, 1, 2); b.updateWorldMatrix(true, false); const m = b.matrixWorld.elements, s = groesse(v);
   return [m[12] + Math.sin(yaw(v)) * vor * s, m[13] + y * s, m[14] + Math.cos(yaw(v)) * vor * s];
@@ -71,7 +71,7 @@ const spaeter = (v, t, fn) => (v.azQ ||= []).push({ t, fn });   // läuft in tic
 // ================================================================ Lebendige Haltung
 // Haut (Hitze, Glut im Hals), Kopf und Hals folgen dem Spieler, Rauch und Lichtspuren. Läuft in tick(), nach der Bewegung dieses Bildes.
 const HALS = ['Neck1', 'Neck2', 'Neck3', 'Neck4', 'Neck5', 'Head'], ANTEIL = [0.10, 0.14, 0.17, 0.19, 0.19, 0.21];
-const FEUERATEM = { azgor: { 2: 0.8, 4: 1.05, 11: 0.9, 13: 0.8, 20: 1.0, 22: 0.9 }, phoenix: { 2: 0.55, 4: 1.25, 11: 1.1, 28: 4.6 } };   // Angriffe mit Feuer aus dem Maul: so lange steigt die Glut im Hals
+const FEUERATEM = { azgor: { 2: 0.8, 4: 1.05, 11: 0.9, 13: 0.8, 20: 1.0, 21: 0.8, 22: 0.9 }, phoenix: { 2: 0.55, 4: 1.25, 11: 1.1, 28: 4.6 } };   // Angriffe mit Feuer aus dem Maul: so lange steigt die Glut im Hals
 const tQ = new THREE.Quaternion(), tQ2 = new THREE.Quaternion(), tV = new THREE.Vector3(), tV2 = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
 const naeher = (a, b, k) => a + (b - a) * Math.min(1, k), rund = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Dreht den Hals zusätzlich zur Bewegung: gier und neig in der Welt, verteilt auf sechs Gelenke. Hat die Bewegung einen Knochen in diesem Bild
@@ -143,7 +143,7 @@ function todAnpassen(view) {
 const spiele = (v, clip, speed = 1.2, einmal = true, ab = 0) => { v.azClip = [clip, speed, einmal, ab]; };
 // view.js beginnt die Bewegung bei jedem neuen Ausholen von vorn. Manche Angriffe holen aber mitten in ihrer Bewegung (wieder) aus: nach dem Anflug
 // (ab = Stelle im Clip, an der der Anflug endet) oder zwischen den Hieben einer Folge (true = dort weiter, wo die Bewegung gerade steht)
-const WEITER = { azgor: { 8: true }, phoenix: { 0: true, 4: 0.96, 5: 1.08, 6: 1.08, 12: true, 13: 1.2 } };
+const WEITER = { azgor: { 8: true }, phoenix: { 0: true, 4: 0.96, 5: 1.08, 6: 1.08, 12: true, 13: 1.2, 21: true, 23: true, 28: true } };
 function weiter(v, a) { const w = WEITER[v.key][a], c = v.look.attacks[a], t = v.cur?.getClip().name === c ? v.cur.time : 0; if (!w || v.azAtk !== a || !t) return; const ab = w === true ? t : w; if (ab < v.cur.getClip().duration - 0.5) spiele(v, c, 1.2, true, ab); }
 function fluss(view, v) {
   if ((v.st === 2 || v.st === 3) && v.azAtk != null && v.atk !== v.azAtk) { v.azAtk = v.atk; stoppen(v); const c = v.look.attacks[v.atk]; if (c && !v.azClip) spiele(v, c); }
@@ -233,7 +233,7 @@ export const AZGOR_LOOK = {
 const stufe = (v) => (v.hp < 30 ? 2 : v.hp < 62 ? 1 : 0);
 const nachlaufP = (v) => [0.45, 0.6, 0.45 + 0.45 * stufe(v), 0.7, 0.4, 0.4, 0.9, 0.1, 0.15, 0.4, 0.6, 0.4, 0.5, 0.6, 0.05, 0.5, 1.0, 0.35, 0.9, 0.9, 0.9, 0.4, 0.6, 0.4, 0.2, 1.0, 0.8, 0, 1.0][v.atk] ?? 0.3;
 const nachUnten = (w) => ahead(w, -2.6);
-const ANFLUG = new Set([4, 5, 6, 13, 19]);   // diese Muster fliegen erst an (setActive), holen dann aus
+const ANFLUG = new Set([4, 5, 6, 13, 19, 21, 23, 28]);   // diese Muster fliegen erst an (setActive), holen dann aus
 let inDerLuft = true, FLUG = 'Hover';
 // Flugstil nach der wirklichen Bewegung: steht er in der Luft oder weicht er seitlich aus, rüttelt er aufgerichtet; mit Fahrt nach vorn fliegt er
 // gestreckt; in engen Kurven legt er sich hinein. Der Rumpf dreht sich dabei in die Flugrichtung, der Kopf bleibt beim Spieler (lebe).
