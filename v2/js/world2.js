@@ -329,7 +329,7 @@ export function buildWorld2(L, scene, Q = 1) {
     const light = new THREE.PointLight(0xff9a50, 0, 12, 1.4); light.position.set(0, 1.8, -0.6); g.add(light);
     return { g, planks, crust, glowS, light, tor, eis, open: 0, t: 0 }; })();
   // Hofboden: Nordlicht-Hof (34 m, Schneeflocken-Ring) – ohne ihn helle Platten im Kreis (in der Mitte liegen die Mosaikplatten)
-  const arena = baueArena(L, group, { hoehe: () => C.h, verdeckt, grenzen: HD && !RK.leicht ? [22, 48] : [11, 26, 48], hof: MD.glow < 0.9 ? 0.16 : MD.glow < 1.2 ? 0.28 : 0.45 });
+  const arena = baueArena(L, group, { hoehe: () => C.h, verdeckt, grenzen: HD && !RK.leicht ? [22, 48] : [11, 26, 48, 90], hof: MD.glow < 0.9 ? 0.16 : MD.glow < 1.2 ? 0.28 : 0.45 });
   if (arena); else if (lib.NZ_Hof) fixed.add('NZ_Hof', mtx(C.x, C.h + 0.02, C.z, 0, (C.r + 0.2) / 17), 'schloss');
   else { const cvs = document.createElement('canvas'); cvs.width = cvs.height = 1024; const q = cvs.getContext('2d'), c0 = 512, sc = 512 / (C.r + 1.3);
     q.fillStyle = '#cfd8e4'; q.fillRect(0, 0, 1024, 1024);
@@ -340,7 +340,7 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Frostwald: Bäume je großem Gebiet zusammengefasst (wenige Zeichenaufrufe), wiegen sich im Wind (Raureif-Bewegung)
   // Reifkrone: nah und mittel als Instanzen (je Baum umgeschaltet, wiegen sich), dahinter die Fernfassung in großen Netzen
-  const trees = HD ? new StaticBatch({ lod: ['far', GZ.wald], verdeckt }) : new StaticBatch({ frost: true }), waldNah = HD ? new Scatter(GZ.baum) : null, waldMitte = HD ? new Scatter(GZ.wald, GZ.baum) : null; if (waldNah) waldNah.verdeckt = waldMitte.verdeckt = blick.kugel;
+  const trees = HD ? new StaticBatch({ lod: ['far', GZ.wald], stufen: GZ.weit, verdeckt }) : new StaticBatch({ frost: true }), waldNah = HD ? new Scatter(GZ.baum) : null, waldMitte = HD ? new Scatter(GZ.wald, GZ.baum) : null; if (waldNah) waldNah.verdeckt = waldMitte.verdeckt = blick.kugel;
   for (const t of L.trees) { if (!lib[t.n]) continue;
     if (HD) { const y = low(t.x, t.z, 0.55 * t.s) - 0.12; waldNah.add(t.n, t.x, y, t.z, t.rot, t.s); waldMitte.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); trees.add(lib[t.n + '_fern'] ? t.n + '_fern' : t.n, mtx(t.x, y, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); continue; }
     trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); }

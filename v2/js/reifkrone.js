@@ -17,7 +17,7 @@ const NZ = ['Eissperre', 'Geroell', 'Gipfel', 'Gleis', 'Grubenlampe', 'Hof', 'Ho
 // Kit vollständig? Dann lädt die Ebene die alten Bausätze gar nicht erst
 export const reifkroneDa = () => kitHD('RK').geladen && ['Mauer', 'Turm', 'Hof', 'See', 'Siegel', 'Tunnel'].every(n => lib['RK_' + n]);
 // Umschaltgrenzen in Metern: feste Dinge, Kleinkram und Pflanzen, Bäume
-export const GRENZEN2 = () => RK.leicht ? { fest: [9, 24, 40], klein: [6, 14, 26], baum: 10, wald: 34 } : { fest: [15, 40, 72], klein: [11, 26, 48], baum: 21, wald: 56 };
+export const GRENZEN2 = () => RK.leicht ? { fest: [9, 24, 40, 80], klein: [6, 14, 26], baum: 10, wald: 34, weit: [1e4, 1e4, 68, 110] } : { fest: [15, 40, 72], klein: [11, 26, 48], baum: 21, wald: 56 };
 
 // Eis: helle Lichtkante gegen den Himmel und ein zweiter, mit dem Blick verschobener Blick in die Textur – Risse und Blasen liegen dadurch tiefer
 function eisstoff(m) {
