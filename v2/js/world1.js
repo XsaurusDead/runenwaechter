@@ -14,7 +14,7 @@ import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
 import { softPoints } from './dunst.js';
 import { sfx } from './audio.js';
 import { FLOOR2, imHaus } from './layout1.js';
-import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm } from './morgenhain.js';
+import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm, grobHalm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
 import { baueStuben, draussen } from './stubenwerk.js';
 import { gridHeights } from './placing.js';
@@ -222,6 +222,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6).translate(0, 2.6, 0), poleMat = lam(0x4a3524);
   const baseY = new Map(), low = (x, z, e) => Math.min(H(x, z), H(x + e, z), H(x - e, z), H(x, z + e), H(x, z - e));   // tiefster Punkt der Grundfläche
   const fest = festAuf(H);   // Felsen
+  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2], GZ.fest[3]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const s of L.statics) {
     if (s.on) { wohin(s.n, s.s).add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
     if (s.n === '_pole' && hatMH('Stange')) { fixed.add('MH_Stange', mtx(s.x, H(s.x, s.z) + s.dy, s.z, s.x * 3), ck(s.x, s.z)); continue; }
@@ -232,6 +233,7 @@ export function buildWorld1(source, scene, Q = 1) {
     if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); fixed.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
     if (FLAT.test(s.n)) { wohin(s.n, s.s).add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
     const y = low(s.x, s.z, Math.min(rad * 0.7, 2)) + s.dy; baseY.set(s, y);
+    if (HD && lib[s.n]?.laubneu) { windBushes.add(s.n, mtx(s.x, y, s.z, s.rot, s.s), c12(s)); continue; }   // Obstbäume und Hecken wiegen sich und färben sich im Herbst wie die übrigen Kronen
     wohin(s.n, s.s).add(s.n, mtx(s.x, y, s.z, s.rot, s.s), ck(s.x, s.z));
   }
   { const base = mtx(L.tower.x, H(L.tower.x, L.tower.z) - 0.1, L.tower.z, L.tower.rot); for (const p of L.towerPieces) marks.add(p.n, new THREE.Matrix4().multiplyMatrices(base, mtx(p.x, p.y, p.z, p.r, p.s || 1)), 'ruine'); }
@@ -279,19 +281,21 @@ export function buildWorld1(source, scene, Q = 1) {
   }
   // Gras ebenso: nah jeder Halm, bis GRASS Meter eine leichtere, ausgedünnte Fernstufe; Blumen und Getreide bis GRASS, Kleinpflanzen bis 44 m
   const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD;   // halme: nahes Gras als Instanzen (als ein Netz wären es 60 MB)
-  const gNear = halme ? new Scatter(GN, 0, 'near') : new StaticBatch({ lod: ['near', GN], range: GN, verdeckt }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS, verdeckt });
-  for (const b of [trees, treesMid, gNear]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
+  const GM = halme && !MH.leicht ? [9, 19] : null, gMitte = GM ? [new Scatter(GM[1], GM[0]), new Scatter(GN, GM[1], 'auslauf')] : [];   // PC: Halme ab 9 m und ab 19 m aus den bildgeprüften Fernstufen (halb und ein Viertel so viele Dreiecke)
+  const gNear = halme ? (GM ? new Scatter(GM[0]) : new Scatter(GN, 0, 'near')) : new StaticBatch({ lod: ['near', GN], range: GN, verdeckt }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS, verdeckt });
+  for (const b of [trees, treesMid, gNear, ...gMitte]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
   const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS, verdeckt }), KW = HD && MH.leicht ? 36 : 44, klein = new StaticBatch({ lod: ['near', KW], range: KW, stufen: KS, verdeckt }), mid = fixed;
   const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   const JUNG = MH.leicht ? 4 : 5, HALME = [...new Set(L.grass.map(o => o.n))].filter(n => lib[n] && !/Reed|Wheat/.test(n));
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
   const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 3.5 && H(o.x, o.z) < wasserY - 0.04;   // im Teich wächst nur Schilf
+  const halm = (n, ...lage) => { gNear.add(n, ...lage); gMitte.forEach((b, k) => b.add(grobHalm(n, k), ...lage)); };
   const mitschrift = GESETZT.an; GESETZT.an = false;   // Halme kommen nicht auf die Weltenkarte
-  for (const o of L.grass) { if (!keep() || (nass(o) && !/Reed/.test(o.n))) continue; const y = H(o.x, o.z) - 0.03; if (halme) gNear.add(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
+  for (const o of L.grass) { if (!keep() || (nass(o) && !/Reed/.test(o.n))) continue; const y = H(o.x, o.z) - 0.03; if (halme) halm(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
     if (HD) for (let k = 0; k < JUNG; k++) {   // junge Büschel dicht um jeden Halm, außen kleiner: nur nah, damit aus Einzelhalmen Grasinseln werden
       const w = o.rot * 7.3 + k * 2.4 + o.x, h = Math.abs(Math.sin(o.z * 3.1 + k * 1.7)), d = 0.2 + 0.95 * h * Math.sqrt(h), x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, yy = H(x, z) - 0.03, sk = o.s * (0.86 - 0.4 * h) * (0.85 + 0.3 * Math.abs(Math.sin(w * 5)));
       if (L.pathDist(x, z) < 1.6 || imHaus(L, x, z, 0.15) || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.2)) continue; const n = k % 3 === 1 && !/Reed/.test(o.n) ? HALME[Math.floor(Math.abs(w * 97)) % HALME.length] : o.n;
-      if (halme) gNear.add(n, x, yy, z, w, sk); else gNear.add(n, mtx(x, yy, z, w, sk), c24(o));
+      if (halme) halm(n, x, yy, z, w, sk); else gNear.add(n, mtx(x, yy, z, w, sk), c24(o));
     }
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
   GESETZT.an = mitschrift;
@@ -307,10 +311,9 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
   for (const o of amStamm) klein.add(o.n, o.m, (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
-  const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2], GZ.fest[3]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
   for (const o of L.rocks) mid.add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
-  for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, gFar, deko, klein, windBushes]) b.build(group);
+  for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, ...gMitte, gFar, deko, klein, windBushes]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };

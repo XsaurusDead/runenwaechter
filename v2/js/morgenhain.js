@@ -4,6 +4,7 @@
 //   <Name>          nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten. Bausteine ohne eigene Fernfassung bringen gröbere
 //   Dreieckslisten auf denselben Ecken mit (morgenhain_fern.bin, siehe tools/assets/stufen.mjs). StaticBatch wechselt je Zelle, Scatter je Pflanze.
 import { ladeLaub } from './laubwerk.js';
+import { ladeBlumen } from './blumenwerk.js';
 import * as THREE from 'three';
 import { lib, StaticBatch, werte } from './assets.js';
 import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
@@ -46,7 +47,7 @@ export async function ladeMorgenhain(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'morgenhain', 'MH', leicht) || MH.boden) return;
   // Bausteine, die näher am vollen Modell gebaut sind (runde Formen, Gesichter, Bemalung), ersetzen gleichnamige aus dem Hauptkit
   await zusatzHD(loadKit, 'morgenhain' + (leicht ? '_mobil_plus' : '_plus'), 'MH').catch(e => console.warn('Zusatz fehlt:', e));
-  await ladeLaub(loadKit, leicht).catch(e => console.warn('Laubwerk fehlt:', e));
+  await ladeLaub(loadKit, leicht).catch(e => console.warn('Laubwerk fehlt:', e)); await ladeBlumen(loadKit, leicht).catch(e => console.warn('Blumenwerk fehlt:', e));
   hakenlaternen(); laibung();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }
@@ -106,6 +107,13 @@ export function tauscheMorgenhain() {
   for (const n of ['Bookcase_2', 'CandleStickTriple']) if (lib['MO_' + n + '_hub']) ersetze(n, lib['MO_' + n + '_hub']);
 }
 fuerEbene(1, tauscheMorgenhain);
+
+// ---- Gröbere Fassung eines Halms für die mittleren Entfernungen: dieselben Ecken, Dreiecke aus der bildgeprüften Liste der Stufe k. Name des Bausteins
+export function grobHalm(n, k) {
+  const name = n + '_halm' + k, e = lib[n]; if (!e || lib[name]?.von === e) return e ? name : n;
+  const parts = e.parts.map(p => { const L = p.geo.userData.fern?.[k]; if (!L) return p; const g = new THREE.BufferGeometry(); for (const [a, w] of Object.entries(p.geo.attributes)) g.setAttribute(a, w); g.setIndex(new THREE.BufferAttribute(L, 1)); g.boundingBox = p.geo.boundingBox; g.boundingSphere = p.geo.boundingSphere; g.userData.shared = true; return { ...p, geo: g }; });
+  lib[name] = { ...e, parts, von: e }; return name;
+}
 
 // ---- Bodenstruktur: Halme, Klee und Kiesel statt gemalter Krümel, auf dem PC mit Relief
 export function wiesenboden(sh) {

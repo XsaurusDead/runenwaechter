@@ -258,7 +258,7 @@ export const FOLIAGE = { value: 0 };
 const FOL_FRAG = (tree) => `#include <color_fragment>
   if (uFol > 0.001) { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.55, 0.15)); float gr = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0);
     vec3 au = vFolH < 0.33 ? vec3(0.92, 0.36, 0.08) : vFolH < 0.66 ? vec3(0.98, 0.66, 0.16) : vec3(0.72, 0.16, 0.08);
-    ${tree ? 'diffuseColor.rgb = mix(c, au * (0.55 + l * 1.4), gr * uFol);' : 'diffuseColor.rgb = mix(c, vec3(0.78, 0.66, 0.3) * (0.5 + l * 1.3), gr * uFol * 0.55);'} }`;
+    ${tree ? 'float bl = clamp((c.b - max(c.r, c.g)) * 4.0, 0.0, 1.0); diffuseColor.rgb = mix(mix(c, au * (0.55 + l * 1.4), gr * uFol), vec3(0.62, 0.2, 0.66) * (0.5 + l * 2.2), bl * uFol * 0.85);' : 'diffuseColor.rgb = mix(c, vec3(0.78, 0.66, 0.3) * (0.5 + l * 1.3), gr * uFol * 0.55);'} }`;
 // Frost (Eisebene): 0 = aus, 1 = Schnee auf allen Oberseiten, kalter Farbton, Glut wird zu eisblauem Leuchten.
 // Wirkt in allen Pflanzen-, Detailstufen- und Frost-Materialien; jede Welt setzt den Wert (nur die Eisebene auf 1).
 export const FROST = { value: 0 };
@@ -326,7 +326,7 @@ const lodCache = new Map();
 export function lodMaterial(mat, mode, dist, instanced) {
   const key = mat.uuid + mode + dist + (instanced ? 'i' : 'm');
   if (lodCache.has(key)) return lodCache.get(key);
-  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band' || mode === 'zone', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^R[FK]_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
+  const m = mat.clone(), sway = SWAY.test(mat.name), band = mode === 'band' || mode === 'zone' || mode === 'auslauf', tree = /Leaves_|Leaf/.test(mat.name), prev = mat.onBeforeCompile, rf = /^R[FK]_/.test(mat.name);   // Baumkronen wiegen sich sanfter als Gras
   m.onBeforeCompile = (sh, r) => {
     if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, r);
     sh.uniforms.uLod = { value: band ? dist[1] : dist }; sh.uniforms.uLod0 = { value: band ? dist[0] : 0 }; sh.uniforms.uWind = WIND; sh.uniforms.uFol = FOLIAGE;
@@ -338,7 +338,7 @@ export function lodMaterial(mat, mode, dist, instanced) {
           ? 'vec3 lodC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;'
           : 'vec3 lodC = (modelMatrix * vec4(center, 1.0)).xyz;'}
         float lodD = distance(lodC.xz, cameraPosition.xz);${sway ? ' vFolH = fract(sin(dot(lodC.xz, vec2(12.9898, 78.233))) * 43758.5453);' : ''}
-        float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : mode === 'cut' ? 'step(lodD, uLod)' : mode === 'zone' ? '(1.0 - step(lodD, uLod0)) * step(lodD, uLod)' : band ? 'smoothstep(uLod0 - 6.0, uLod0, lodD) * (1.0 - smoothstep(uLod - 8.0, uLod, lodD))' : 'step(uLod, lodD)'};
+        float lodK = ${mode === 'near' ? '1.0 - smoothstep(uLod - 6.0, uLod, lodD)' : mode === 'cut' ? 'step(lodD, uLod)' : mode === 'zone' ? '(1.0 - step(lodD, uLod0)) * step(lodD, uLod)' : mode === 'auslauf' ? '(1.0 - step(lodD, uLod0)) * (1.0 - smoothstep(uLod - 6.0, uLod, lodD))' : band ? 'smoothstep(uLod0 - 6.0, uLod0, lodD) * (1.0 - smoothstep(uLod - 8.0, uLod, lodD))' : 'step(uLod, lodD)'};
         ${instanced && sway && !tree ? 'float wH = max(0.0, transformed.y), wP = lodC.x * 0.6 + lodC.z * 0.5; transformed.x += sin(uWind * 1.7 + wP) * 0.07 * wH; transformed.z += cos(uWind * 1.4 + wP * 1.2) * 0.05 * wH;' : ''}
         ${instanced && tree ? 'float wH = max(0.0, transformed.y - 0.8), wP = lodC.x * 0.35 + lodC.z * 0.27; transformed.x += sin(uWind * 1.3 + wP + transformed.y * 0.5) * 0.022 * wH; transformed.z += cos(uWind * 1.05 + wP * 1.3 + transformed.y * 0.4) * 0.016 * wH;' : ''}
         ${instanced ? 'transformed *= lodK;' : 'transformed = center + (transformed - center) * lodK;'}
@@ -542,7 +542,7 @@ export function buendeln(gruppe) {
 // Gleiche Bausteine als Instanzen (volle Bäume) bis zu dist Metern: Der Shader blendet jede Instanz dort hart aus (Wechsel auf eine
 // Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Gezeichnet wird nur, was im Blickfeld steht.
 export class Scatter {
-  constructor(dist, ab = 0, art = ab ? 'zone' : 'cut') { this.dist = dist; this.ab = ab; this.art = art; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras)
+  constructor(dist, ab = 0, art = ab ? 'zone' : 'cut') { this.dist = dist; this.ab = ab; this.art = art; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras), 'auslauf': mittlere Stufe, die weich ausläuft
   add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); if (GESETZT.an) merke(name, [x, y, z, rot, scale], lib[name]?.parts, 0); }
   build(parent) {
     const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab, this.verdeckt), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
@@ -550,7 +550,7 @@ export class Scatter {
       const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); continue; }
       const n = l.length / 5, mats = new Float32Array(n * 16), kugel = new Float32Array(n * 2), B = e.box, h = (B.min.y + B.max.y) / 2, r = Math.hypot(Math.max(-B.min.x, B.max.x), (B.max.y - B.min.y) / 2, Math.max(-B.min.z, B.max.z));
       for (let i = 0; i < n; i++) { const o = i * 5, sc = l[o + 4]; m.compose(p.set(l[o], l[o + 1], l[o + 2]), q.setFromAxisAngle(up, l[o + 3]), s.setScalar(sc)).toArray(mats, i * 16); kugel[i * 2] = h * sc; kugel[i * 2 + 1] = r * sc + 0.5; }
-      werk.art(e.parts.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.art === 'zone' ? [this.ab, this.dist] : this.dist, true)]; }), mats, kugel);
+      werk.art(e.parts.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.ab ? [this.ab, this.dist] : this.dist, true)]; }), mats, kugel);
     }
     this.map.clear(); return [];
   }

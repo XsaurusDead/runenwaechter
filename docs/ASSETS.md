@@ -323,6 +323,13 @@ weiches Blätterdach mit gemaltem Laub, davor Zweige als echte Form (kein Alpha-
 `v2/js/laubwerk.js` tauscht nur das Laub in `MH_<Name>`; Stämme, Äste, Blüten und Äpfel bleiben aus dem Morgenhain-Kit. Fehlt das Kit, bleibt alles beim
 Alten. Der Stoff heißt `LW_Leaves_Krone`: Wind, Frost und Beidseitigkeit greifen über den Namen. Quellen in `tools/laubwerk/`.
 
+**Blumenwerk (Paket 51, vom Projektinhaber bereitgestellt):** `blumenwerk.glb`, `blumenwerk_mobil.glb` (Bausteine `BL_<Name>`, `_mittel`, `_fern`) mit
+Margerite, Mohn, Lein, Zierlauch, Königskerze, Bodenblüher, Klee, Farnen, Blattpflanzen, Pusteblumen und Lavendel. Blütenblätter und Blätter sind gebogene
+Formen, die Zeichnung ist hell gemalt, die Farbe steckt in den Ecken. `v2/js/blumenwerk.js` setzt sie an die Stelle von `MH_<Name>`; Hummeln, Falter und
+fliegende Schirmchen der alten Bausteine bleiben. Fehlt das Kit, bleibt alles beim Alten. Der Stoff `BL_Grass_Blumen` bekommt Wind, Frost und
+Beidseitigkeit über den Namen. Quellen in `tools/blumenwerk/`. Nahes Gras auf dem PC hat zwei gröbere Stufen (ab 9 m und 19 m, `grobHalm` in
+`morgenhain.js`, Dreiecke aus `morgenhain_fern.bin`).
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:
