@@ -1,6 +1,7 @@
 // Views only. Keep the original seed, collisions, furniture, chests and scripts.
 import { DoubleSide } from 'three';
 import { lib } from './assets.js';
+import { hausteile, turmteile } from './dorf.js';
 
 const names = {
   CommonTree_1:'Oak', CommonTree_3:'Oak', Birch_1:'Birch', Birch_4:'Birch',
@@ -69,7 +70,8 @@ export function meadowView(L) {
     return replace(o);
   });
   view.nests = L.nests?.map(n => ({ ...n, tree: replace(n.tree) }));   // das Seil hängt am Ast des gezeichneten Baums
-  view.houses = L.houses.map(h => ({ ...h, pieces: [
+  view.towers = L.towers.map((T, i) => ({ ...T, pieces: turmteile(i, T.pieces) })); view.towerPieces = turmteile(-1, L.towerPieces);   // Wachtürme und Turmruine (dorf.js)
+  view.houses = L.houses.map(h => ({ ...h, pieces: hausteile(h) || [   // neues Dorf (dorf.js), sonst das alte Haus aus einem Stück
     { n:'RW_House' + h.type, x:0, y:0, z:0, r:0 }
   ] }));
   return view;

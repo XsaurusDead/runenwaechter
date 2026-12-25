@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { lib } from './assets.js';
 import { GLOW } from './fx.js';
 import { softPoints } from './dunst.js';
+import { hausfenster, hauslaternen, hauskamin, dorflicht } from './dorf.js';
 import { MH, hatMH, waescheleinen, kuerbisfeld, schwarm } from './morgenhain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -72,6 +73,7 @@ export function windowSpots(name) {
   }
   spotCache.set(name, out); return out;
 }
+export const fensterOrte = (h) => hausfenster(h) || windowSpots('RW_House' + h.type);
 const CHIMNEY = { RW_HouseA: [1.61, 6.3, -1.62], RW_HouseB: [-1.6, 6.3, 0.47] };
 
 // Pilzhäuser und Windmühle: ein eigener Scheibenstoff, der je nach Stimmung leuchtet
@@ -87,8 +89,8 @@ export function prepareCozy1(L, H, r) {
   const addCol = !colDone.has(L.col); colDone.add(L.col);
   const busy = (x, z, d) => L.pathDist(x, z) < 1.3 || L.statics.some(s => Math.hypot(s.x - x, s.z - z) < (/^Candles/.test(s.n) ? Math.min(d, 0.28) : d)) || L.chests?.some(c => Math.hypot(c.x - x, c.z - z) < d + 0.5);
   const benchBox = lib.Bench?.box, benchLong = benchBox && !benchBox.isEmpty() ? (benchBox.max.x - benchBox.min.x >= benchBox.max.z - benchBox.min.z ? 'x' : 'z') : 'x';
-  warmeScheiben(C.win);
-  for (const T of L.towers) { const [x, z] = T.toW(-0.55, 2.5); out.lampen.push({ x, y: T.y + 2.3, z }); }   // Fackeln der Wachtürme
+  warmeScheiben(C.win); dorflicht(C.win);
+  for (const T of L.towers) { const [x, z] = T.toW(-0.55, 2.5); out.lampen.push({ x, y: T.y + 2.3, z }); for (const t of T.pieces) if (t.n === 'NH_Laterne') { const [a, b] = T.toW(t.x, t.z); out.lampen.push({ x: a, y: T.y + t.y - 0.32, z: b }); } }   // Fackeln der Wachtürme
   for (const o of L.statics) { const art = /(^|_)(Pilzhaus|Windmuehle|Ballon)$/.exec(o.n)?.[2]; if (!art) continue;
     const k = o.s || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), wo = (x, z) => [o.x + (x * c + z * s) * k, o.z + (z * c - x * s) * k], y = H(o.x, o.z), lampe = (lx, ly, lz) => { const [x, z] = wo(lx, lz); out.lampen.push({ x, y: y + ly * k, z }); };
     if (art === 'Ballon') { lampe(0, 2.2, 0); continue; }   // Flamme des Brenners
@@ -99,12 +101,13 @@ export function prepareCozy1(L, H, r) {
   let washN = 0; const benches = [];
   const segD = (x, z, [ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
   for (const h of L.houses) {
-    const name = h.pieces?.[0]?.n; if (!/^RW_House/.test(name || '')) continue;
+    const name = h.pieces?.[0]?.n; if (!/^(RW_House|NH_)/.test(name || '')) continue;
     const c = Math.cos(h.rot), s = Math.sin(h.rot), rotN = (nx, nz) => [nx * c + nz * s, -nx * s + nz * c];
-    const spots = windowSpots(name);
+    const spots = fensterOrte(h);
     for (const w of spots) { const [x, z] = h.toW(w.x, w.z), [nx, nz] = rotN(w.nx, w.nz); out.windows.push({ x, y: h.y + w.y, z, nx, nz }); }
-    { const la = lib[name].parts.find(p => p.mov && /_Fenster/.test(p.mat.name)); if (la) { la.geo.computeBoundingBox(); const m = la.geo.boundingBox.getCenter(new THREE.Vector3()), [x, z] = h.toW(m.x, m.z + 0.14); out.lampen.push({ x, y: h.y + m.y, z }); } }   // Laterne neben der Tür
-    if (CHIMNEY[name]) { const [lx, y, lz] = CHIMNEY[name], [x, z] = h.toW(lx, lz); out.chimneys.push({ x, y: h.y + y, z }); }
+    for (const q of hauslaternen(h)) { const [x, z] = h.toW(q.x, q.z); out.lampen.push({ x, y: h.y + q.y, z }); }
+    if (/^RW_House/.test(name)) { const la = lib[name].parts.find(p => p.mov && /_Fenster/.test(p.mat.name)); if (la) { la.geo.computeBoundingBox(); const m = la.geo.boundingBox.getCenter(new THREE.Vector3()), [x, z] = h.toW(m.x, m.z + 0.14); out.lampen.push({ x, y: h.y + m.y, z }); } }   // Laterne neben der Tür
+    const kamin = hauskamin(h) || CHIMNEY[name]; if (kamin) { const [lx, y, lz] = kamin, [x, z] = h.toW(lx, lz); out.chimneys.push({ x, y: h.y + y, z }); }
     out.houses.push({ x: h.x, y: h.y, z: h.z, r: Math.max(h.w, h.l) / 2 + 0.6 });
     // Vorderseite: Bank unter dem ersten Fenster neben der Tür, Blumen unter dem anderen
     const doorX = h.type === 'C' ? 1 : 0, front = spots.filter(w => w.nz > 0.97 && Math.abs(w.x - doorX) > 1.1 && w.y < 3).sort((a, b) => a.x - b.x);

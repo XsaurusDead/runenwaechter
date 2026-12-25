@@ -306,6 +306,10 @@ node ../../../tools/assets/figurstufe.mjs figuren_mobil_fern.bin 0.28 0.05 *_mob
 node ../../../tools/assets/figurstufe.mjs figuren_fern.bin 0.18 0.02 $(ls *.glb | grep -v _mobil)
 ```
 
+**Dorf (Paket 47, vom Projektinhaber bereitgestellt):** `dorf.glb`, `dorf_mobil.glb` (Bausteine `NH_…`) mit `_fern.bin`: fünf Häuser, zwei Wachtürme und
+die Turmruine der Ebene 1 als Baukasten, für PC und Brille getrennt gebacken. Bauplan je Haus in `v2/js/dorf.js`, Quellen in `tools/dorf/`. Fehlt das Kit,
+stehen dort weiter die Häuser aus dem Morgenhain.
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:
@@ -581,3 +585,8 @@ Feinschliff (Paket 37, vom Projektinhaber bereitgestellt): geglättete Leuchtbil
 ## Bauten der Ebenen (`v2/assets/bauten/`)
 
 Eigene Modelle, mit `tools/bauten/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen). Je Kit ein Bild für Farbe, Relief und Leuchten: `b2` (Schloss der Ebene 2), `b2d` (Bergdorf, Mühle, Warte, Klippen), `b3` (Häuser und Werkbauten der Bergmannsstadt in Ebene 3), `b3d` (Förderturm, Pochwerk, Speicher, Runentor, Säulen, Felsenhäuser), `b3e` (Pflaster, Drehscheibenplatz, Stollen, Felskanzel, Wandsteg, Kristalldrusen), jeweils `_mobil` für die Quest, `_fern.bin` und `_horizont.bin` mit den Fernstufen, `b2_karte.bin` und `b3_karte.bin` mit den Miniaturen der Weltenkarte.
+
+## Museum und Sammlungsstücke (Paket 44, vom Projektinhaber bereitgestellt)
+
+`v2/assets/schloss/sd.glb`, `sd_mobil.glb` mit `sd_fern.bin`, `sd_mobil_fern.bin` (gehören zusammen): 39 Sammlungsstücke im Schloss, dazu die fünf
+Museumsbühnen als Theater mit Samtvorhang, Schabracke und Rampenlichtern (`v2/js/vorhang.js`, rein gerechnet, ohne Bilddateien).

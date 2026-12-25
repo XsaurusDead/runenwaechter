@@ -9,6 +9,7 @@ import { zeichen } from './schlossschilder.js';
 import { feuer } from './feuer.js';
 import { GLOW } from './fx.js';
 import { drachenhaut } from './drachenhaut.js';
+import { VORHANG, tuch, SCHABRACKE, schabracke, RAMPE, rampe } from './vorhang.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lage = (x, y, z, ry = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), V(...s));
@@ -55,46 +56,30 @@ export function museumBau(b) {
 }
 const im = (n, x, z) => { const c = Math.cos(n.ry), s = Math.sin(n.ry); return [n.x + c * x + s * z, n.z - s * x + c * z]; };
 
-// ================================================================ Vorhang: zwei Hälften, die Falten werden beim Aufziehen tiefer, der Saum schwingt nach
-const VORHANG = (samt, zeit) => new THREE.ShaderMaterial({ name: 'Vorhang', side: THREE.DoubleSide, fog: false, uniforms: { uK: { value: 0 }, uV: { value: 0 }, t: zeit, samt: { value: new THREE.Color(samt) } },
-  vertexShader: `uniform float uK, uV, t; attribute float seite; varying vec3 vN, vP; varying vec2 vU;
-    void main() { float u = uv.x, v = uv.y; float k = clamp(uK - (1.0 - v) * 0.10 * sin(uK * 3.1416), 0.0, 1.0), k2 = k * k * (3.0 - 2.0 * k), B = ${(BUEHNE.b / 2).toFixed(2)};
-      float w = mix(B + 0.36, 0.70, k2), n = 7.0, a = mix(0.055, 0.12, k2) * (0.55 + 0.45 * smoothstep(0.0, 0.25, 1.0 - v)), ph = u * n * 6.2832 + sin(u * 9.0) * 0.5;
-      float z = a * sin(ph) + 0.03 * sin(ph * 2.0 + 1.0) * a * 8.0 * 0.3 + (1.0 - v) * (0.018 * sin(t * 0.9 + u * 5.0) + uV * 0.10 * sin(t * 5.0 + u * 4.0));
-      float x = seite * (B + 0.32 - u * w), raff = k2 * 0.18 * sin(v * 3.1416) * u; x += seite * raff; vec3 p = vec3(x, 0.012 + v * ${(BUEHNE.h - 0.08).toFixed(2)}, z - 0.22);
-      float dz = a * n * 6.2832 * cos(ph) / w; vec3 nn = normalize(vec3(seite * dz, 0.05, 1.0)); vU = uv; vec4 e = modelViewMatrix * vec4(p, 1.0); vP = -e.xyz; vN = normalMatrix * nn; gl_Position = projectionMatrix * e; }`,
-  fragmentShader: `uniform vec3 samt; varying vec3 vN, vP; varying vec2 vU;
-    void main() { vec3 n = normalize(vN), v = normalize(vP); float nv = abs(dot(n, v)), oben = smoothstep(0.0, 1.0, vU.y); vec3 L = normalize(vec3(0.25, 0.75, 0.6)); float d = 0.25 + 0.55 * max(0.0, dot(gl_FrontFacing ? n : -n, L)) + 0.30 * pow(1.0 - nv, 2.0);
-      vec3 c = samt * d * mix(1.25, 0.62, oben) * 1.5; float saum = smoothstep(0.032, 0.030, vU.y) + smoothstep(0.988, 0.990, vU.x), borte = step(0.045, vU.y) * step(vU.y, 0.056) + step(0.082, vU.y) * step(vU.y, 0.088); saum = min(1.0, saum + borte);
-      float franse = 0.7 + 0.3 * sin(vU.x * 900.0) * step(vU.y, 0.03); c = mix(c, vec3(0.95, 0.66, 0.24) * (0.25 + d * 0.9) * franse, saum); gl_FragColor = vec4(c, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }` });
-let TUCH = null; function tuch() {
-  if (TUCH) return TUCH; const NX = 84, NY = 12, P = [], U = [], S = [], I = []; for (const s of [-1, 1]) { const o = P.length / 3; for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { P.push(s * i / NX * 2.6, j / NY * 5.2, 0); U.push(i / NX, j / NY); S.push(s); } for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = o + j * (NX + 1) + i; I.push(a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1); } }
-  TUCH = new THREE.BufferGeometry(); TUCH.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); TUCH.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); TUCH.setAttribute('seite', new THREE.Float32BufferAttribute(S, 1)); TUCH.setIndex(I); TUCH.boundingSphere = new THREE.Sphere(V(0, 2.6, 0), 4); return TUCH;
-}
+// ================================================================ Kulisse (Vorhang, Schabracke und Rampe: vorhang.js)
 // Rundbild (oben im Bild, 180°, tan -0,36 … 1,2) und Bühnenboden (unten im Bild, 5,8 × 4,7 m von oben) als ein Netz
 const RUND = 0.6, RB = 2.95, RT = BUEHNE.t - 0.1; let KULISSE = null;
 function kulisse() {
   if (KULISSE) return KULISSE; const P = [], U = [], I = [], N = 48, M = 10, auge = 1.5, tu = -0.36, to = 1.2;
-  for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const a = (i / N - 0.5) * PI, x = Math.sin(a) * RB, z = -Math.cos(a) * RT, d = Math.hypot(x, z), y = j / M * (BUEHNE.h + 0.3), tan = (y - auge) / d; P.push(x, y, z); U.push(i / N, 1 - RUND + RUND * klemm((tan - tu) / (to - tu), 0.004, 0.996)); }
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const a = (i / N - 0.5) * PI, x = Math.sin(a) * RB, z = -Math.cos(a) * RT, d = Math.hypot(x, z), y = j / M * (BUEHNE.h + 0.02), tan = (y - auge) / d; P.push(x, y, z); U.push(i / N, 1 - RUND + RUND * klemm((tan - tu) / (to - tu), 0.004, 0.996)); }
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j; I.push(a, a + M + 1, a + 1, a + M + 1, a + M + 2, a + 1); }
+  // Decke: der Himmel zieht sich über die Bühne; oberhalb von 50° (Bildrand) läuft er sanft gespiegelt zurück, sonst stünde dort ein schwarzer Bogen
+  const q = P.length / 3, R = 6, e0 = Math.atan(to); for (let i = 0; i <= N; i++) for (let j = 0; j <= R; j++) { const a = (i / N - 0.5) * PI, r = 1 - j / R, x = Math.sin(a) * RB * r, z = -Math.cos(a) * RT * r, d = Math.max(0.01, Math.hypot(x, z)); let e = Math.atan((BUEHNE.h + 0.02 - auge) / d); if (e > e0) e = e0 - (e - e0) * 0.45; P.push(x, BUEHNE.h + 0.02, z); U.push(i / N, 1 - RUND + RUND * klemm((Math.tan(e) - tu) / (to - tu), 0.004, 0.996)); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const a = q + i * (R + 1) + j; I.push(a, a + R + 1, a + 1, a + R + 1, a + R + 2, a + 1); }
   const o = P.length / 3; P.push(0, 0.001, 0); U.push(0.25, 0.004); for (let i = 0; i <= N; i++) { const a = (i / N - 0.5) * PI, x = Math.sin(a) * RB, z = -Math.cos(a) * RT; P.push(x, 0.001, z); U.push((x / 5.9 + 0.5) * 0.5, 0.004 + (-z / 4.7) * (1 - RUND - 0.012)); if (i < N) I.push(o, o + 2 + i, o + 1 + i); }
   KULISSE = new THREE.BufferGeometry(); KULISSE.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); KULISSE.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); KULISSE.setIndex(I); return KULISSE;
 }
 // Dunkler Raum hinter dem geschlossenen Vorhang: sonst blickt man am Saum und seitlich ins Freie
-let ZU = null; const nische = () => ZU ||= new THREE.BoxGeometry(2 * RB, BUEHNE.h + 0.02, 0.8).translate(0, BUEHNE.h / 2 + 0.012, -0.4);
-let DECKEL = null; const deckel = () => DECKEL ||= new THREE.PlaneGeometry(BUEHNE.b + 0.8, BUEHNE.t).rotateX(PI / 2).translate(0, BUEHNE.h + 0.02, -BUEHNE.t / 2);
+let ZU = null; const nische = () => ZU ||= new THREE.BoxGeometry(2 * RB, BUEHNE.h + 0.02, 0.5).translate(0, BUEHNE.h / 2 + 0.008, -0.63);
 
 // ================================================================ Betrieb
 const PFAD = (leicht) => (d) => d.startsWith('creatures/') ? `assets/${d}${leicht ? 'Quest' : ''}.glb` : `assets/${d}${leicht ? '_mobil' : ''}.glb`;
 // siege(key): so oft besiegt (Spielstand); ton: Klang
 export function macheMuseum(b, { leicht = false, siege = () => 0, ton = () => {} } = {}) {
-  const zeit = { value: 0 }, pfad = PFAD(leicht), M4 = new THREE.Matrix4(), S0 = [], tmp = V(), tmp2 = V(); let warte = Promise.resolve(), leer = 0, takt = 0;
+  const zeit = { value: 0 }, brett = RAMPE(zeit, leicht), pfad = PFAD(leicht), M4 = new THREE.Matrix4(), S0 = [], tmp = V(), tmp2 = V(); let warte = Promise.resolve(), leer = 0, takt = 0;
   for (const n of BUEHNEN) {
-    const g = new THREE.Group(); g.applyMatrix4(b.M(n.x, 0, n.z, n.ry)); b.g.add(g); const D = SCHAU[n.lvl - 1], stoff = VORHANG(D.samt, zeit), v = new THREE.Mesh(tuch(), stoff); g.add(v); const innen = new THREE.Group(); innen.visible = false; g.add(innen); g.updateMatrixWorld(true);
-    const dunkel = new THREE.Mesh(deckel(), new THREE.MeshBasicMaterial({ color: 0x0c0a12, side: THREE.DoubleSide })); innen.add(dunkel);
+    const g = new THREE.Group(); g.applyMatrix4(b.M(n.x, 0, n.z, n.ry)); b.g.add(g); const D = SCHAU[n.lvl - 1], stoff = VORHANG(D.samt, zeit, leicht), v = new THREE.Mesh(tuch(leicht), stoff); g.add(v); const innen = new THREE.Group(); innen.visible = false; g.add(innen); g.updateMatrixWorld(true);
+    const schab = new THREE.Mesh(schabracke(leicht), SCHABRACKE(D.samt, zeit, stoff.uniforms.uV, leicht)); schab.name = 'schabracke'; g.add(schab, new THREE.Mesh(rampe(leicht), brett));
     const zu = new THREE.Mesh(nische(), new THREE.MeshBasicMaterial({ color: 0x0c0a12, side: THREE.BackSide, fog: false })); g.add(zu);
     S0.push({ n, D, g, v, innen, zu, k: 0, ziel: 0, stand: 'leer', figuren: [], bild: null, wechsel: 0, mitte: b.P(...(([x, z]) => [x, 0, z])(im(n, 0, 1.2))) });
   }

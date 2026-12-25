@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { lib, StaticBatch } from './assets.js';
 import { hat, lege, lichter } from './mondschloss.js';
 import { GLOW } from './fx.js';
-import { windowSpots } from './cozy1.js';
+import { fensterOrte } from './cozy1.js';
+import { turmfenster } from './dorf.js';
 import { makeRng } from './rng.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -69,13 +70,13 @@ const beschnitten = (poly, w, l) => { for (const [i, g, s] of [[0, w, 1], [0, -w
 // Fenster von innen: Scheiben mit Aussicht hinter den Sprossen (Öffnung 0,75 × 1,0 m) und Sonnenflecken auf den Dielen. sonne: Richtung zur Sonne oder null
 function fenster(L, group, sonne) {
   const P = [], T = [], I = [], F = [], r = makeRng(L.seed ^ 0x3e1);
-  for (const h of L.houses) {
+  for (const h of [...L.houses, ...(L.towers || []).map((t, i) => ({ x: t.x, y: t.y, z: t.z, rot: t.rot, w: 4, l: 4, orte: turmfenster(i) }))]) {
     const base = mtx(h.x, h.y, h.z, h.rot), c = Math.cos(h.rot), s = Math.sin(h.rot), S = sonne && [sonne.x * c - sonne.z * s, sonne.y, sonne.x * s + sonne.z * c];
-    for (const w of windowSpots('RW_House' + h.type)) {
-      const nx = Math.round(w.nx), nz = Math.round(w.nz), x = w.x - nx * 0.346, z = w.z - nz * 0.346, tx = nz, tz = -nx, u0 = r(), n = P.length / 3;   // tx, tz: von draußen gesehen nach rechts, von innen nach links
-      for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const q = V(x + tx * a * 0.375, 1.135 + b * 1.01, z + tz * a * 0.375).applyMatrix4(base); P.push(q.x, q.y, q.z); T.push(u0 - a * 0.094, b); }
+    for (const w of h.orte || fensterOrte(h)) {
+      const oben = w.y > 3 ? w.y - 1.63 : 0, nx = Math.round(w.nx), nz = Math.round(w.nz), x = w.x - nx * 0.346, z = w.z - nz * 0.346, tx = nz, tz = -nx, u0 = r(), n = P.length / 3;   // tx, tz: von draußen gesehen nach rechts, von innen nach links
+      for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const q = V(x + tx * a * 0.375, 1.135 + oben + b * 1.01, z + tz * a * 0.375).applyMatrix4(base); P.push(q.x, q.y, q.z); T.push(u0 - a * 0.094, b); }
       I.push(n, n + 2, n + 1, n, n + 3, n + 2);
-      if (!S || S[1] < 0.12 || nx * S[0] + nz * S[2] < 0.12) continue;
+      if (oben || !S || S[1] < 0.12 || nx * S[0] + nz * S[2] < 0.12) continue;
       for (const [a0, a1] of [[-0.36, -0.035], [0.035, 0.36]]) for (const [b0, b1] of [[1.15, 1.69], [1.75, 2.12]]) {
         const eck = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, y]) => { const t = (y - 0.09) / S[1]; return [x + tx * a - S[0] * t, z + tz * a - S[2] * t]; }), poly = beschnitten(eck, h.w / 2 - 0.2, h.l / 2 - 0.2);
         for (let k = 1; k < poly.length - 1; k++) for (const e of [poly[0], poly[k], poly[k + 1]]) { const q = V(e[0], 0.09, e[1]).applyMatrix4(base); F.push(q.x, q.y, q.z); } }
