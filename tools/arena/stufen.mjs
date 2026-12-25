@@ -5,6 +5,9 @@
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { lies, netzteil } from '../assets/glb_lesen.mjs';
 const { MeshoptSimplifier: M } = await import(pathToFileURL(path.resolve(process.env.MESHNEU || 'node_modules/meshoptimizer', 'meshopt_simplifier.js')).href); await M.ready;
 const STUFEN = process.env.STUFEN ? JSON.parse(process.env.STUFEN) : [[0.42, 0.018, 0.55], [0.14, 0.06, 0.2], [0.05, 0.14, 0.08]];   // Anteil, erlaubter Fehler in Metern, Anteil der Blätter
+// FELDER=0.9,1.1,1.4: Wände und Dächer aus großen Feldern mit eigenem Bild (tools/bauten). Felder ab dieser Größe (Meter, je Stufe) werden für sich und nur entlang ihrer Nähte vereinfacht:
+// sonst wüchsen Dreiecke über mehrere Felder, entschmiert() zöge sie auf eines zurück und in der Mauer klaffte ein Loch. Probe: tools/bauten/deckung.mjs
+const FELDER = (process.env.FELDER || '').split(',').filter(Boolean).map(Number);
 const TREU = /Regal/;   // Bücherregale: die losen Bücher bleiben alle stehen, aus der Ferne nur ihre Rücken (vorn = +z)
 const [kit, ziel] = process.argv.slice(2), G = lies(kit), { J } = G, kopf = [], daten = [], S = [0, 0, 0, 0]; let ab = 0;
 // zusammenhängende Stücke; Ecken an derselben Stelle gelten als eine (Kanten und Bildnähte trennen sonst jede Fase ab)
@@ -24,8 +27,14 @@ function entschmiert(Z, T, { V, L }, je, grenze) {
   }
   return [aus, quer, weg];
 }
+// teilt die Dreiecke in große Felder (Insel mindestens gross Meter) und alles andere
+function felder(I, T, { V, L }, gross) {
+  const { Q } = T, weit = new Map(), gut = [], rest = []; for (const [q, l] of L) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const v of l) for (let c = 0; c < 3; c++) { a[c] = Math.min(a[c], Q[v * 3 + c]); b[c] = Math.max(b[c], Q[v * 3 + c]); } weit.set(q, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) >= gross); }
+  for (let t = 0; t < I.length; t += 3) (weit.get(V[I[t]]) ? gut : rest).push(I[t], I[t + 1], I[t + 2]); return [Uint32Array.from(gut), Uint32Array.from(rest)];
+}
 // nur die benutzten Ecken übergeben: fremde Ecken an derselben Stelle (die Rückschicht) hielte der Vereinfacher sonst für Bildnähte
-function einfach(R, T, k, e) { if (!R.length) return []; const alt = [...new Set(R)], neu = new Map(alt.map((v, i) => [v, i])), Q = new Float32Array(alt.length * 3), W = new Float32Array(alt.length * 5); alt.forEach((v, i) => { for (let c = 0; c < 3; c++) Q[i * 3 + c] = T.Q[v * 3 + c]; for (let c = 0; c < 5; c++) W[i * 5 + c] = T.W[v * 5 + c]; }); return Array.from(M.simplifyWithAttributes(Uint32Array.from(R, v => neu.get(v)), Q, 3, W, 5, [0.03, 0.03, 0.03, 0.5, 0.5], null, Math.max(3, Math.floor(R.length * k / 3) * 3), e, ['ErrorAbsolute', 'Prune', 'Permissive'])[0], v => alt[v]); }
+function einfach(R, T, k, e, quer = true) {   // quer: Ecken dürfen auch über Bildnähte wandern
+   if (!R.length) return []; const alt = [...new Set(R)], neu = new Map(alt.map((v, i) => [v, i])), Q = new Float32Array(alt.length * 3), W = new Float32Array(alt.length * 5); alt.forEach((v, i) => { for (let c = 0; c < 3; c++) Q[i * 3 + c] = T.Q[v * 3 + c]; for (let c = 0; c < 5; c++) W[i * 5 + c] = T.W[v * 5 + c]; }); return Array.from(M.simplifyWithAttributes(Uint32Array.from(R, v => neu.get(v)), Q, 3, W, 5, [0.03, 0.03, 0.03, 0.5, 0.5], null, Math.max(3, Math.floor(R.length * k / 3) * 3), e, quer ? ['ErrorAbsolute', 'Prune', 'Permissive'] : ['ErrorAbsolute'])[0], v => alt[v]); }
 const FERNNETZ = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name).filter(n => /^WI_.*_fern$/.test(n)).flatMap(n => [n, n.slice(0, -5)]));   // Festschmuck: Baum, Girlande und Bäumchen bringen ihr eigenes Fernnetz mit (winter.py)
 for (const top of J.scenes[0].nodes) {
   const q = J.nodes[top], L = []; if (FERNNETZ.has(q.name)) continue; for (const p of J.meshes[q.mesh].primitives) L.push(netzteil(G, p));
@@ -43,8 +52,8 @@ for (const top of J.scenes[0].nodes) {
     const ruecken = (I) => { const o = []; for (let t = 0; t < I.length; t += 3) { const h = hinten.get(schl(id[I[t]], id[I[t + 1]], id[I[t + 2]])); if (h) o.push(...h); } return o; };
     for (const s of stuecke(vorn, T.Q, T.n)) (s.length <= 30 && d(s) < 1.3 ? klein : rest).push(s); klein.forEach((s, j) => { klein[j] = [...s, ...ruecken(s)]; }); const R = Uint32Array.from(rest.flat()), R2 = Uint32Array.from(ruecken(R)), INS = inseln(T), je = new Map(); for (let v = 0; v < T.n; v++) { const k = T.Q[v * 3] + ',' + T.Q[v * 3 + 1] + ',' + T.Q[v * 3 + 2]; if (!je.has(k)) je.set(k, []); je.get(k).push(v); } let quer = '';
     const buch = (s, ab) => { const o = []; for (let t = 0; t < s.length; t += 3) { const p = [0, 1, 2].map(k => [0, 1, 2].map(c => T.Q[s[t + k] * 3 + c])), u = p[1].map((v, c) => v - p[0][c]), v = p[2].map((w, c) => w - p[0][c]), nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; if (nz / (Math.hypot(nx, ny, nz) || 1) > ab) o.push(s[t], s[t + 1], s[t + 2]); } return o; };
-    const grob = (k, e, blatt) => { const Z = [R, R2].flatMap(R => einfach(R, T, k, +e)), [Z1, a, b] = entschmiert(Z, T, INS, je, e * 2.5); quer += ` ${a}/${b}`; return [...Z1, ...(TREU.test(q.name) ? klein.flatMap(s => buch(s, k < 0.4 ? 0.55 : -0.3)) : klein.filter((_, j) => (j * 0.618034) % 1 < blatt).flat())]; };
-    const JJ = STUFEN.map(q => grob(...q)); S[0] += T.I.length / 3; JJ.forEach((Z, k) => { S[k + 1] += Z.length / 3; }); if (T.n > 65535) throw new Error('zu viele Ecken: ' + q.name);
+    const grob = (k, e, blatt, s) => { const Z = [R, R2].flatMap(R => { if (!FELDER[s] || !R.length) return einfach(R, T, k, +e); const [F, G] = felder(R, T, INS, FELDER[s]); return [...einfach(F, T, k, +e, false), ...einfach(G, T, k, +e)]; }), [Z1, a, b] = entschmiert(Z, T, INS, je, e * 2.5); quer += ` ${a}/${b}`; return [...Z1, ...(TREU.test(q.name) ? klein.flatMap(s => buch(s, k < 0.4 ? 0.55 : -0.3)) : klein.filter((_, j) => (j * 0.618034) % 1 < blatt).flat())]; };
+    const JJ = STUFEN.map((q, s) => grob(...q, s)); S[0] += T.I.length / 3; JJ.forEach((Z, k) => { S[k + 1] += Z.length / 3; }); if (T.n > 65535) throw new Error('zu viele Ecken: ' + q.name);
     const e = [q.name, i, T.n, T.I.length]; for (const Z of JJ) { e.push(ab, Z.length); daten.push(Buffer.from(Uint16Array.from(Z).buffer)); ab += Z.length; } kopf.push(e); console.log(q.name.padEnd(22), T.I.length / 3, '→', JJ.map(Z => Z.length / 3).join(' → '), ' lose:', klein.length, ' quer/weit:' + quer);
   });
 }

@@ -24,6 +24,8 @@ import { lichthoefe } from './lichthof.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
 import { baueArena } from './arenen.js';
 import { hofblick } from './hofblick.js';
+import { lichtstimmung } from './bauten.js';
+import { feuer, feuerMesh } from './feuer.js';
 let laternenglas = null;
 const WIRFT = /^(NZ_(Geroell|Holzstapel|Lore)|RF_(Baumstamm|Brunnen|Eisgrab|Eisspiegel|Frostaltar|Grabstein|Kandelaber|Kerzen|KristallMittel|Laterne|Mammutschaedel|Riesenschaedel|Runenstein|Saeule|SaeuleBruch|Sarkophag|Schatzhaufen|Statue|Steinmann|Stumpf|Thron|Wegweiser|Schwebekristall|Iglu|Blockhuette|Schneeburg|Schneemann|Eisschwan|Totempfahl|Schmucktanne|Nordlichtbaum))$/;   // steht auf dem Boden
 
@@ -189,6 +191,8 @@ export function buildWorld2(L, scene, Q = 1) {
   const eisfisch = loch && hatWA('Eisfisch') ? new Springfisch(group, loch, 'Eisfisch', lake.y + 0.1, () => L.thin.filter((q, i) => eis[i].visible), 2.4) : null;
 
   // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
+  // Bauten (Schloss, Dorf, Klippen): je Stück eine eigene Zelle, damit jedes Haus für sich gröber wird oder hinter anderem verschwindet
+  const bau = new StaticBatch({ stufen: RK.leicht ? [7, 20, 42, 85] : [16, 46, 95], verdeckt }); let bauNr = 0;
   const fixed = new StaticBatch(HD ? { stufen: GZ.fest, verdeckt } : { frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: !HD, lod: ['near', 48], range: 48, stufen: HD ? GZ.klein : undefined, verdeckt }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12, stufen: HD ? GZ.klein : undefined, verdeckt });
   const ice = frostMaterial(iceMaterial(0xa6dcf6)), iceDeep = iceMaterial(0x5aa8e0, { emissive: 0x0a3050, rimK: 1.1, side: THREE.DoubleSide }), merge = new Merger();
   const special = new Set(['RF_Siegel']), addGlowLater = [];
@@ -204,6 +208,7 @@ export function buildWorld2(L, scene, Q = 1) {
     const out = [...cells.values()].map(c => V(c[0] / c[3], c[1] / c[3], c[2] / c[3])); spots.set(n, out); return out; };
   for (const s of L.statics) { if (!lib[s.n] || special.has(s.n)) continue; const k = s.s || 1, e = Math.min(footR(s.n, k) * 0.7, 2.2), y = s.y ?? (s.hang ? HM(s.x, s.z) : low(s.x, s.z, e)) + (s.dy || 0);
     const m = s.y == null && LIEGT.has(s.n) ? onSlope(s.x, s.z, s.rot || 0, k, e, s.dy || 0) : mtxS(s.x, y, s.z, s.rot || 0, (s.sx || 1) * k, (s.sy || 1) * k, (s.sz || 1) * k);
+    if (s.n.startsWith('B2_')) { bau.add(s.n, m, 'b' + bauNr++); continue; }
     const win = WIN.has(s.n); fixed.add(s.n, m, HD ? ck(s.x, s.z) : win ? 'fenster' : s.n === 'RF_Laterne' ? 'laterne' : ck(s.x, s.z));
     if (win && dark) for (const q of winSpots(s.n)) { const w = q.clone().applyMatrix4(m); addGlowLater.push([w.x, w.y, w.z]); } }
   // Felsen und Eis setzen am Hang tief genug ein (niedrigster Punkt unter dem Umriss)
@@ -215,6 +220,13 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const c of L.crystals) fixed.add(c.n, mtx(c.x, low(c.x, c.z, c.rad * 0.8) - 0.05, c.z, c.rot, c.s), ck(c.x, c.z));
   for (const o of L.small) if (lib[o.n]) deko.add(o.n, LIEGT.has(o.n) ? onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.03) : mtx(o.x, low(o.x, o.z, Math.min(0.7, footR(o.n, o.s) * 0.5)) - 0.03, o.z, o.rot, o.s), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   for (const f of L.floes || []) fixed.add('RF_Eisscholle', mtx(f.x, lake.y + 0.05, f.z, f.rot, f.s), ck(f.x, f.z));
+  // Basaltklippen um den Burgberg
+  for (const q of L.klippen || []) if (lib[q.n]) bau.add(q.n, mtxS(q.x, q.y, q.z, q.rot, q.sx, q.sy, 1), 'k' + Math.floor(bauNr++ / 2));
+  // Fenster und Laternen der neuen Bauten: am Tag ein Schimmer, bei Dunkelheit warm, in der Finsternis violett
+  lichtstimmung(MD.eclipse ? { warm: 1.7, kalt: 1.5, ton: [0.62, 0.36, 1.0], flackern: 1 } : MD.night ? { warm: 1.6, kalt: 1.3, flackern: 1 } : MD.storm ? { warm: 1.25, kalt: 0.8, flackern: 1 } : { warm: 0.55, kalt: 0.5 });
+  // Windmühlen: Flügel drehen sich im Wind; Feuerwarten: Signalfeuer auf der Plattform
+  const fluegel = lib.B2_Fluegel ? (L.muehlen || []).map(q => { const m = instantiate('B2_Fluegel'), o = new THREE.Group(); o.add(m); o.position.set(q.x, low(q.x, q.z, 2.2) + q.dy + 9.3, q.z); o.rotation.y = q.rot; m.position.z = 3.05; m.rotation.z = q.ph; group.add(o); return m; }) : [];
+  { const F = (L.warten || []).flatMap(q => feuer({ x: q.x, y: low(q.x, q.z, 2.2) - 0.08 + 10.5, z: q.z, bx: 1.1, h: 1.7 })); if (F.length && lib.B2_Warte) group.add(feuerMesh(F)); }
   // Prunktreppe, Geländer und Brüstung
   for (const [n, m] of stairParts(C)) (n === 'RF_Treppe' ? fixed : rail).add(n, m, HD && n === 'RF_Treppe' ? 'treppe' : 'schloss');
   // Leuchtpunkte und Lichtquellen
@@ -228,6 +240,7 @@ export function buildWorld2(L, scene, Q = 1) {
   for (const c of L.crystals) addGlow(c.x, H(c.x, c.z) + 1.2 * c.s, c.z, c.c ? 0xd08aff : 0x7ae8ff, (hell < 1 ? 0.7 : 0.36) * MD.glow);
   for (const c of L.crystals.filter((c, i) => i % 3 === 0)) srcL.push({ x: c.x, y: H(c.x, c.z) + 1.5, z: c.z, c: c.c ? 0xc88aff : 0x6ad8ff, k: 4 * MD.glow });
   for (const o of L.small) if (o.glow) addGlow(o.x, H(o.x, o.z) + 0.4, o.z, 0x7affe0, (hell < 1 ? 0.3 : 0.12) * MD.glow);
+  for (const q of L.warten || []) { const y = HM(q.x, q.z) + 11.2; addGlow(q.x, y, q.z, 0xff9a40, 2.2); srcL.push({ x: q.x, y, z: q.z, c: 0xff8a38, k: 9 }); }
   for (const [x, y, z] of addGlowLater) addGlow(x, y, z, MD.window, 0.55);
   // Lichtkreise auf Schnee und Pflaster (lichthof.js) und Kontaktschatten unter allem, was im Tal und im Burghof steht
   const imHof = (x, z) => Math.hypot(x - C.x, z - C.z) < C.r + 0.2, grund = (x, z) => imHof(x, z) ? Math.max(C.h + 0.075, HM(x, z)) : HM(x, z);
@@ -294,7 +307,7 @@ export function buildWorld2(L, scene, Q = 1) {
   // ================================================================ Schloss: Eissperre im Torbau, schwebender Torschlüssel, Herz des Schlosses, Portal
   const barrier = gateBarrier(C); group.add(barrier.group);
   // Eissperre aus Nordlicht (Clip „Open“ zieht die Eisspieße ein); die drei Runen davor zeigen die gebrochenen Siegel
-  const sperre = anim('NZ_Eissperre'); if (sperre) { sperre.root.position.set(C.x, C.h - 0.05, C.gate.z + 0.25); group.add(sperre.root); barrier.gate.visible = false; for (const rn of barrier.runes) rn.position.z += 0.22; }
+  const sperre = anim('NZ_Eissperre'); if (sperre) { sperre.root.position.set(C.x, C.h - 0.05, C.gate.z + 0.25); sperre.root.scale.set(1.02, 1.2, 1); group.add(sperre.root); barrier.gate.visible = false; for (const rn of barrier.runes) rn.position.z += 0.22; }
   const openSperre = (on) => { if (!sperre) return; const a = sperre.actions.Open; if (!a) return; if (on) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); } else { a.stop(); sperre.mixer.update(0); } };
   const key = instantiate('RF_Schluessel'); key.position.set(C.x, C.h + 1.0, C.gate.z + 2.4); key.scale.setScalar(1.5); group.add(key);
   const heart = instantiate('RF_Herzkristall'); heart.position.set(C.heart.x, C.h, C.heart.z); group.add(heart);
@@ -332,7 +345,7 @@ export function buildWorld2(L, scene, Q = 1) {
     if (HD) { const y = low(t.x, t.z, 0.55 * t.s) - 0.12; waldNah.add(t.n, t.x, y, t.z, t.rot, t.s); waldMitte.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); trees.add(lib[t.n + '_fern'] ? t.n + '_fern' : t.n, mtx(t.x, y, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); continue; }
     trees.add(t.n, mtx(t.x, low(t.x, t.z, 0.55 * t.s) - 0.12, t.z, t.rot, t.s), `${cell(t.x, 24)},${cell(t.z, 24)}`); }
   merge.build(group);
-  const eigene = fixed.build(group);
+  bau.build(group); const eigene = fixed.build(group);
   for (const b of [deko, trees, rail, ...(HD ? [waldNah, waldMitte] : [])]) b.build(group);
   // Fenster in der Farbe der Stimmung, Laternen mit dem Licht der Lampen (am Tag bleiben beide eisblau)
   const tint = (key, col, k) => { const c = eigene.find(q => q.key === key); if (!c || !col) return; c.group.traverse(o => { if (!o.isMesh || !/^RF_Runen/.test(o.material.name)) return; const m = eigenesMat(o.material); m.color.set(col); m.emissive.set(col).multiplyScalar(k); o.material = m; }); };
@@ -378,6 +391,7 @@ export function buildWorld2(L, scene, Q = 1) {
       FROST.value = 1; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
       arena?.update(dt, t, camPos); mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
       iceMat.uniforms.t.value = t; decke?.update(dt, t, camPos, fx); if (loch?.mesh.visible) { loch.update(dt, t, camPos, fx); eisfisch?.update(dt, t, camPos, fx); }
+      for (const m of fluegel) m.rotation.z -= dt * (MD.storm ? 1.5 : 0.55);
       glows.material.size = 1.4 + Math.sin(t * 5) * 0.05;
       // Siegel: Ring füllt sich, gebrochen = Lichtsäule über dem gespaltenen Obelisken
       for (const s of seals) { s.ringMat.uniforms.t.value = t; if (s.st === 2) { s.beam.material.opacity = Math.min(0.55, s.beam.material.opacity + dt * 0.8) * (0.85 + Math.sin(t * 2.4) * 0.15); if (s.burst && fx) { s.burst = 0; fx.emit(tmp.set(s.s.x, H(s.s.x, s.s.z) + 2.5, s.s.z), 80, MD.rune, { speed: 6, life: 1.2, gravity: 1 }); } }

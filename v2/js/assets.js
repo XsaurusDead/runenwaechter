@@ -29,7 +29,7 @@ export function toLambert(m, geo) {
   if (m.normalMap) { p.normalMap = m.normalMap; p.normalScale = m.normalScale.clone().multiplyScalar(0.9);   // Vorzeichen des Laders behalten (glTF: Grün zeigt im Bild nach oben), sonst liegt das Relief kopfüber im Licht
     m.normalMap.anisotropy = 4; } // Relief für Mauerwerk, Holz, Rinde, Fels
   if (m.flatShading || (geo && !geo.attributes.normal)) p.flatShading = true;
-  if (m.emissiveMap && /^(AR\d|SM$|SB$)/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js)
+  if (m.emissiveMap && /^(AR\d|SM$|SB$|b\d)/.test(m.name)) p.emissiveMap = m.emissiveMap;   // Glutbild der Kampfarenen (arenen.js) und der Bauten (bauten.js)
   const out = new THREE.MeshLambertMaterial(p);
   if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) { out.emissive.copy(m.emissive); out.emissiveIntensity = Math.min(1.5, m.emissiveIntensity ?? 1); }
   if (m.map && (m.transparent || m.alphaTest > 0 || ALPHA.test(m.name))) { out.alphaTest = 0.45; out.side = THREE.DoubleSide; }

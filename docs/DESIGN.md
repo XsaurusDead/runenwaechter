@@ -1105,6 +1105,26 @@ Glutbild, am PC 4096², auf der Quest 2048²), also einen Zeichenaufruf je Kache
   (`setzeKampf`, `DATEN[N].kampf`). Feinzeichnung aus der Nähe kommt aus einem kachelbaren Rauschbild.
 - Der Stoffname muss mit `AR<N>` beginnen, nur dann behält `assets.js` das Glutbild.
 
+## Bauten der Ebenen (`bauten.js`, `bauplan2.js`, `tools/bauten/`)
+
+Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfarenen aus eigenen Blender-Skripten, stehen aber draußen in der Karte.
+
+- **Ebene 2, Frostschloss** (`b2.py`, Kit `b2`): Bergfried 49 m hoch mit Mittelturm, vier Ecktürmen, Strebebrücken und Rosette, dazu ein Torhaus mit zwei
+  Rundtürmen, drei Arten von Mauertürmen (24–27 m) und zwei Mauerstücke. Rund um die Ringmauer stehen acht bis neun Türme im Wechsel, am Minentor immer zwei.
+  Der Burgberg fällt nicht mehr als glatter Hang ab, sondern als gestufte Basaltklippe mit Schneekappen und gefrorenen Wasserfällen (27 Stücke, offen bleibt die Prunktreppe).
+- **Ebene 2, Tal** (`b2_dorf.py`, Kit `b2d`): das **Bergdorf** (Gasthof, Berghütte, Fachwerkhaus mit Treppenturm, Giebelhaus, Stabkirche, Brunnen und Laternen um einen
+  Platz mit Lagerfeuer), die **Windmühle** mit drehenden Flügeln und die **Feuerwarte** mit Signalfeuer. Alle drei liegen auf jeder Karte in Sichtweite des Hauptwegs, haben eigene
+  Gegner und stehen auf der Weltenkarte. Aus den Schornsteinen steigt Rauch (`dunst.js`).
+- **Licht**: Ein gemeinsames Leuchtbild je Kit. `lichtstimmung()` stellt je Karte ein, wie stark Fenster (warm) und Eis (kalt) scheinen: am Tag ein Schimmer, nachts und im Sturm warm und
+  flackernd, in der Finsternis violett. Weiche Schatten unter Dächern und in Winkeln stecken als Eckenfarbe im Modell (`eckenlicht()` in `werk.py`).
+- **Bauplan** (`bauplan2.js`): setzt die Bausteine und ihre Mauern, Lichter, Truhen und Lager. Vorderseite ist immer +Z, Maße in Metern.
+- **Werkzeug**: `bauglieder.py` (Wände, Dächer, Fenster, Türme, Schnee, Zapfen) und `hausteile.py` (Blockwand, Fachwerk, Türen, Kamine) bauen auf `tools/arena/werk.py` auf.
+  `python3 b2.py schau` rendert eine Vorschau, `backe` rechnet Bilder und GLB, `packe.sh 2 b2 b2d` packt sie mit allen Fernstufen und Miniaturen, `../arena/vorrat.py 2` trägt sie ein.
+- **Fernstufen ohne Löcher:** Große Flächen sind einzelne Felder im Atlas. `stufen.mjs` bekommt über `FELDER=0.9,1.0,1.2` (Meter je Stufe) gesagt, ab welcher Größe ein Feld getrennt und nur entlang
+  seiner Nähte vereinfacht wird. `zerteile.mjs` teilt Bausteine über 62 000 Ecken in obere und untere Hälfte. `deckung.mjs kit.glb kit_fern.bin [kit_horizont.bin]` misst je Stufe die Löcher in ‰ der Ansicht.
+- **Weltenkarte:** `../arena/karte.mjs` nimmt für Häuser die Horizontstufe mit einer Farbe je Fläche (`NAH`), alles andere wird gerastert. Bauten und Arena fallen auf der Karte nie der Dreiecksgrenze zum Opfer.
+- **Ein Bündel je Bau:** `world2.js` gibt jedem Bau eine eigene Zelle, damit Verdeckung und Fernstufe je Haus entschieden werden.
+
 ## Hindernisse nach Maß (`umriss.js`)
 
 Wo es so aussieht, als käme man vorbei, kommt man auch vorbei. Beim Verteilen rechnen die Karten weiter mit einfachen Kreisen und

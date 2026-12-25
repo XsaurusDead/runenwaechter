@@ -9,6 +9,7 @@ import { Colliders } from './collide.js';
 import { Wiese } from './wiese.js';
 import { passeAn } from './umriss.js';
 import { winterhof } from './arenaplan.js';
+import { dorf, muehle, warte, burg, klippen, DORF_R } from './bauplan2.js';
 
 export const R3 = 131;                 // Rand des Tals (dahinter steigen die Berge an)
 export const WALK3 = R3 - 9;           // begehbarer Radius
@@ -131,15 +132,20 @@ export function makeLayout2(seed = 4711) {
   const chest = (id, x, z, rot) => { L.chests.push({ id, x, z, rot }); col.addCircle(x, z, 0.5, 'chest'); };
   const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
   const frame = (o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); o.toW = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; o.toL = (x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * c - dz * s, dx * s + dz * c]; }; return o; };
-  const POOL = ['hoehle', 'ruine', ...r.shuffle(['kristalle', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis'])];   // Eishöhle und Ruine immer (Nordlicht-Tunnel und -Ruine)
-  const RAD = { hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
+  const BP = { L, col, S, light, chest, camp, r, rnd };
+  const POOL = ['dorf', 'muehle', 'warte', 'hoehle', 'ruine', ...r.shuffle(['kristalle', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis'])];   // Eishöhle und Ruine immer (Nordlicht-Tunnel und -Ruine)
+  const RAD = { dorf: DORF_R, muehle: 8, warte: 6, hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
+  const wegwinkel = (p) => { let b = 1e9, w = 0; for (const [ax, az, bx, bz] of segs) { const [d, t] = seg(p.x, p.z, ax, az, bx, bz); if (d < b) { b = d; w = Math.atan2(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z); } } return w; };   // Blick zum nächsten Wegstück
   for (const k of POOL) {
-    if (L.pois.length >= 6) break;
+    if (L.pois.length >= 9) break;
     const area = () => ({ x: rnd(-WALK3 + 14, WALK3 - 14), z: rnd(-WALK3 + 30, WALK3 - 14) }), abseits = () => { for (let i = 0; i < 30; i++) { const q = area(); if (pathDist(q.x, q.z) > RAD[k] * 0.9) return q; } return area(); };   // neben den Wegen
-    const p = spot(RAD[k], abseits); if (!p) continue;
+    // Dorf, Mühle und Warte liegen in Sichtweite des Hauptwegs: man sieht ihre Lichter vom Weg aus
+    const amWeg = () => { for (let i = 0; i < 60; i++) { const j = Math.floor(r() * 2), a = main[j], b = main[j + 1], t = r(), l = Math.hypot(b[0] - a[0], b[1] - a[1]), sd = r() < 0.5 ? -1 : 1, d = RAD[k] + 3 + r() * (k === 'dorf' ? 14 : 18), x = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * d * sd, z = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * d * sd; if (pathDist(x, z) > RAD[k] + 1) return { x, z }; } return area(); };
+    const p = spot(RAD[k], /^(dorf|muehle|warte)$/.test(k) ? amWeg : abseits) || spot(RAD[k], abseits); if (!p) continue;
     // Das Höhlenmaul schaut zum Weg
-    const zuWeg = nearMain(p), o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: k === 'hoehle' ? Math.atan2(zuWeg[0] - p.x, zuWeg[1] - p.z) + rnd(-0.6, 0.6) : r() * 6.283 }); L.pois.push(o); sites.push(o); pad(o.x, o.z, RAD[k] - 1);
-    if (k === 'hoehle') {
+    const zuWeg = nearMain(p), o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: k === 'hoehle' ? Math.atan2(zuWeg[0] - p.x, zuWeg[1] - p.z) + rnd(-0.6, 0.6) : /^(dorf|muehle|warte)$/.test(k) ? wegwinkel(p) + rnd(-0.25, 0.25) : r() * 6.283 }); L.pois.push(o); sites.push(o); pad(o.x, o.z, RAD[k] - 1);
+    if (k === 'dorf') dorf(BP, o); else if (k === 'muehle') muehle(BP, o); else if (k === 'warte') warte(BP, o, 0);
+    else if (k === 'hoehle') {
       // Eishöhle: Höhlenmaul aus Eis, dahinter ein Tunnel (lokal längs z) mit Tropfeis, Leuchtkristallen, Eiszapfen, die herabfallen,
       // einem eingefrorenen Abenteurer und einer Truhe am Ende
       o.len = 15; o.wIn = 4.2;
@@ -233,26 +239,9 @@ export function makeLayout2(seed = 4711) {
   C.N = N; C.towers = [];
   // Der alte Mineneingang steckt in der Hofmauer, je nach Karte links (Westen, Stück 4) oder rechts (Osten, Stück 13); er bricht auf, wenn Hrimgar fällt
   const mineSeite = L.mineSeite = r() < 0.5 ? -1 : 1, mineStueck = mineSeite < 0 ? 4 : 13;
-  for (let i = 0; i < N; i++) {
-    const [x0, z0] = P(i), [x1, z1] = P(i + 1), am = (ang(i) + ang(i + 1)) / 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, chord = Math.hypot(x1 - x0, z1 - z0), ox = Math.cos(am), oz = Math.sin(am);
-    if (i === 0 || i === N - 1 || i === N / 2 - 1 || i === N / 2 || i === mineStueck) continue;   // am Tor, am Bergfried und am Minentor keine Mauerstücke
-    S('RF_Mauer', mx, mz, yawOut(am), 1, 0, 0, 'ding', { ...Y(0), sx: chord / 7.75 });
-    col.addSeg(x0, z0, x1, z1, 0.8, 'wall');
-  }
-  for (let i = 1; i < N; i++) { if (i === N / 2) continue; const x = cx + Math.cos(ang(i)) * (wallR + 1.9), z = cz + Math.sin(ang(i)) * (wallR + 1.9), big = i % 2 === 1;   // Türme außen an der Mauer: innen steht die Schaufassade (arenaplan.js)
-    S(big ? 'RF_Mauerturm' : 'RF_Turm', x, z, yawOut(ang(i)), 1, 0, 0, 'ding', Y(-0.1)); col.addCircle(x, z, big ? 2.5 : 1.85, 'wall'); C.towers.push({ x, z, big }); }
-  // Torbau (13 m breit) mit Eissperre im Durchgang; Kollision: Torflügel links und rechts, Übergang zur Mauer
-  S('RF_Tor', cx, C.gate.z, 0, 1, 0, 0, 'ding', Y(0));
-  const gx = C.gate.w / 2 + 0.4;
-  for (const sd of [-1, 1]) { col.addSeg(cx + sd * gx, C.gate.z + 0.25, cx + sd * 6.1, C.gate.z + 0.25, 1.45, 'wall'); const [px, pz] = P(sd < 0 ? 1 : N - 1); col.addSeg(cx + sd * 6.3, C.gate.z - 0.4, px, pz, 0.8, 'wall'); }
+  burg(BP, { mineStueck, ang, eck: P, yawOut }); klippen(BP, heightAt);
   L.gateCol = col.addSeg(cx - C.gate.w / 2 - 0.3, C.gate.z, cx + C.gate.w / 2 + 0.3, C.gate.z, 0.45, 'frosttor'); L.gateCol.genau = true;
-  S('RF_Rosette', cx, C.gate.z - 1.0, Math.PI, 0.8, 0, 0, 'ding', Y(4.95)); light(cx, C.h + 6.1, C.gate.z - 1.6, 'rune', 0.9, { abs: 1 });
-  for (const sd of [-1, 1]) S('RF_Banner', cx + sd * 3.5, C.gate.z - 1.06, Math.PI, 1, 0, 0, 'ding', Y(3.4));
-  S('RF_Kronleuchter', cx, C.gate.z + 0.2, 0, 0.8, 0, 0, 'ding', { ...Y(4.85), hang: 1 }); light(cx, C.h + 3.0, C.gate.z + 0.2, 'rune', 0.8, { abs: 1 });
-  for (const sd of [-1, 1]) S('RF_Kette', cx + sd * 2.7, C.gate.z + 0.92, 0, 1, 0, 0, 'ding', { ...Y(5.6), hang: 1 });
-  // Bergfried (sieben Türme) im Norden, Vorderseite zum Hof
-  const K = C.keep; S('RF_Bergfried', K.x, K.z, 0, 1, 0, 0, 'ding', Y(0));
-  { const x0 = K.x - 7.2, x1 = K.x + 7.2, zf = K.z + 4.7, zb = K.z - 5.0; col.addSeg(x0, zf, x1, zf, 0.45, 'wall'); col.addSeg(x0, zf, x0, zb, 0.45, 'wall'); col.addSeg(x1, zf, x1, zb, 0.45, 'wall'); col.addSeg(x0, zb, x1, zb, 0.45, 'wall'); }
+  S('RF_Kronleuchter', cx, C.gate.z - 0.7, 0, 0.8, 0, 0, 'ding', { ...Y(5.42), hang: 1 }); light(cx, C.h + 3.0, C.gate.z - 0.7, 'rune', 0.8, { abs: 1 });
   // Der Hof selbst: Fassade, Säulen (Deckung), Feuerbecken, Thron, Truhe des Bosses
   winterhof(L, light, makeRng((seed ^ 0xa2e2) >>> 0));
   L.heartCol = col.addCircle(C.heart.x, C.heart.z, 1.6, 'herz'); light(C.heart.x, C.h + 2.6, C.heart.z, 'heart', 1.6, { abs: 1, heart: 1 });
@@ -277,7 +266,7 @@ export function makeLayout2(seed = 4711) {
   }
   // Brüstung am Plateaurand und Klippenfuß: ganz herum, nur an der Treppe offen
   const ring = (rad, rr, gapHalf, r2 = 0) => { const M = 40; for (let i = 0; i < M; i++) { const a0 = i / M * 6.283, a1 = (i + 1) / M * 6.283, m = (a0 + a1) / 2, gx3 = Math.abs(Math.cos(m) * rad); if (Math.sin(m) > 0 && gx3 < gapHalf) continue; const k = col.addSeg(cx + Math.cos(a0) * rad, cz + Math.sin(a0) * rad, cx + Math.cos(a1) * rad, cz + Math.sin(a1) * rad, rr, 'wall'); if (r2) k.statt = [cx + Math.cos(a0) * r2, cz + Math.sin(a0) * r2, cx + Math.cos(a1) * r2, cz + Math.sin(a1) * r2, 0.4]; } };   // r2: wo die Klippe wirklich kniehoch ansteigt
-  ring(C.P - 0.4, 0.3, C.stairs.w / 2 + 0.2); ring(C.P + 7.2, 0.6, C.stairs.w / 2 + 2.6, C.P + 6.0);
+  ring(C.P - 0.4, 0.3, C.stairs.w / 2 + 0.2); ring(C.P + 7.6, 0.5, C.stairs.w / 2 + 2.6);
   // Treppengeländer
   for (const sd of [-1, 1]) col.addSeg(cx + sd * (C.stairs.w / 2 + 0.25), C.stairs.z0 - 0.4, cx + sd * (C.stairs.w / 2 + 0.25), C.stairs.z1 + 0.4, 0.3, 'wall');
   // Goldene Kandelaber: neben der Treppe, oben und unten, vor dem Tor

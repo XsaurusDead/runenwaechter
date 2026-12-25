@@ -60,8 +60,9 @@ def stoff(name, rampe, skala=1.0, stueck=0.16, ton=0.0, fein=0.5, koerner=0.35, 
     farbe = N.rampe(N.glatt(f, 0.28, 0.72), rampe); hoehe = N.r('ADD', N.r('MULTIPLY', mittel, 0.55), N.r('ADD', N.r('MULTIPLY', klein, 0.22 * fein), N.r('MULTIPLY', chips, 0.35)))
     if ton: farbe = N.n('ShaderNodeHueSaturation', {'Hue': N.r('ADD', 0.5, N.r('MULTIPLY', N.r('SUBTRACT', N.r('FRACT', N.r('MULTIPLY', z1, 7.31)), 0.5), ton)), 'Color': farbe}).outputs[0]
     if verlauf: farbe = N.misch(N.glatt(hz['Z'], verlauf[0], verlauf[1]), farbe, hexf(verlauf[2]))
-    if ziegel:   # (Breite, Höhe, Fuge, Tonstreuung): Quadermauerwerk auf ebenen Wänden (x/z)
-        zv = N.n('ShaderNodeCombineXYZ', {'X': N.r('ADD', hz['X'], N.r('MULTIPLY', N.r('SUBTRACT', klein, 0.5), 0.02)), 'Y': hz['Z']}).outputs[0]; zb = N.n('ShaderNodeTexBrick', {'Vector': zv, 'Color1': (0, 0, 0, 1), 'Color2': (1, 1, 1, 1), 'Mortar': (0.5, 0.5, 0.5, 1), 'Scale': 1.0, 'Mortar Size': ziegel[2], 'Mortar Smooth': 0.3, 'Bias': 0.0, 'Brick Width': ziegel[0], 'Row Height': ziegel[1]}); zf = zb.outputs['Fac']; zt = N.n('ShaderNodeSeparateColor', {'Color': zb.outputs['Color']}).outputs[0]
+    if ziegel:   # (Breite, Höhe, Fuge, Tonstreuung[, 'G']): Quadermauerwerk auf ebenen Wänden (x/z); mit 'G' nach der Bildlage G in Metern (gekrümmte Wände, Dächer)
+        zq = N.n('ShaderNodeSeparateXYZ', {'Vector': N.n('ShaderNodeUVMap', uv_map='G').outputs[0]}).outputs if len(ziegel) > 4 else None; zx, zy = (zq['X'], zq['Y']) if zq else (hz['X'], hz['Z'])
+        zv = N.n('ShaderNodeCombineXYZ', {'X': N.r('ADD', zx, N.r('MULTIPLY', N.r('SUBTRACT', klein, 0.5), 0.02)), 'Y': zy}).outputs[0]; zb = N.n('ShaderNodeTexBrick', {'Vector': zv, 'Color1': (0, 0, 0, 1), 'Color2': (1, 1, 1, 1), 'Mortar': (0.5, 0.5, 0.5, 1), 'Scale': 1.0, 'Mortar Size': ziegel[2], 'Mortar Smooth': 0.3, 'Bias': 0.0, 'Brick Width': ziegel[0], 'Row Height': ziegel[1]}); zf = zb.outputs['Fac']; zt = N.n('ShaderNodeSeparateColor', {'Color': zb.outputs['Color']}).outputs[0]
         farbe = N.misch(N.r('MULTIPLY', N.r('SUBTRACT', 1.0, zt), ziegel[3]), farbe, hexf(rampe[0][1])); farbe = N.misch(N.r('MULTIPLY', zf, 0.7), farbe, hexf(fuge[0])); hoehe = N.r('SUBTRACT', N.r('ADD', hoehe, N.r('MULTIPLY', zt, 0.15)), N.r('MULTIPLY', zf, 0.9))
     gl = None
     if gemaelde:   # dict(farbe=Bild, glut=Bild, deck): farbiges Bild auf der Bildlage G (Glasfenster, Mosaik, Wappen)
@@ -101,7 +102,16 @@ def weg(m, welcher): a = m['wege']; t = m.node_tree; t.links.new(t.nodes[a[welch
 BAUTEN, SCHARF = [], {}   # SCHARF: Stoffname -> Faktor für die Bildschärfe (Schriftbänder, Bilder)
 class Bau:
     """Ein Baustein: Stücke sammeln, am Ende ein Netz. Jedes Stück bekommt eine Zufallszahl („zu“) für seinen Farbton."""
-    def __init__(s, name, saat=1, **mehr): s.name, s.r, s.P, s.F, s.m, s.z, s.G, s.glatt, s.mehr, s.lage = name, random.Random(saat), [], [], [], [], [], [], mehr, M.Identity(4); s.D, s.fein, s.B, s.bn, s.blatt = [], 1.0, [], 0, -1; s.stoffe = []; BAUTEN.append(s)
+    def __init__(s, name, saat=1, **mehr): s.name, s.r, s.P, s.F, s.m, s.z, s.G, s.glatt, s.mehr, s.lage = name, random.Random(saat), [], [], [], [], [], [], mehr, M.Identity(4); s.D, s.fein, s.B, s.bn, s.blatt = [], 1.0, [], 0, -1; s.stoffe = []; s.FI, s.fz, s.gl = [], 0, {}; BAUTEN.append(s)
+    def gleich(s, art, n=8):
+        """with a.gleich('fenster', 6): alles darin gilt als ein Teil. Von jeder Art bekommen nur n Teile ein eigenes Bildstück, die übrigen benutzen es mit (Teile einer Art müssen gleich gebaut sein)"""
+        from contextlib import contextmanager
+        @contextmanager
+        def zone():
+            alt = s.blatt, s.fz; s.bn += 1; s.blatt = s.bn; s.gl[s.bn] = (str(art), n); s.fz = 0
+            try: yield s
+            finally: s.blatt, s.fz = alt
+        return zone()
     def stoffnr(s, n):
         if n not in s.stoffe: s.stoffe.append(n)
         return s.stoffe.index(n)
@@ -109,7 +119,7 @@ class Bau:
         L = s.lage @ (lage if lage is not None else M.Identity(4)); o = len(s.P); z = s.r.random() if zu is None else zu; k = s.stoffnr(mat); bm.verts.index_update(); uv = bm.loops.layers.uv.get('G'); um = L.determinant() < 0
         s.P += [L @ v.co for v in bm.verts]
         for f in bm.faces:
-            l = list(f.loops); l = l[::-1] if um else l; s.F.append([o + q.vert.index for q in l]); s.G.append([tuple(q[uv].uv) for q in l] if uv else [(-1, -1)] * len(l)); s.m.append(k); s.z.append(z); s.glatt.append(glatt); s.D.append(s.fein * SCHARF.get(mat, 1.0)); s.B.append(s.blatt)
+            l = list(f.loops); l = l[::-1] if um else l; s.F.append([o + q.vert.index for q in l]); s.G.append([tuple(q[uv].uv) for q in l] if uv else [(-1, -1)] * len(l)); s.m.append(k); s.z.append(z); s.glatt.append(glatt); s.D.append(s.fein * SCHARF.get(mat, 1.0)); s.B.append(s.blatt); s.FI.append(s.fz); s.fz += 1
         bm.free(); return s
     # --- Grundformen
     def graviere(s, b, g):
@@ -274,8 +284,8 @@ class Bau:
     def augen(s):
         """Augenpunkte im Raum des Bausteins: Wandstücke (rueck/vorn) sieht man nur von -y, haengt = Höhe der Aufhängung über dem Boden"""
         r = random.Random(3); h = s.mehr.get('haengt', 0.0); vorn = 'rueck' in s.mehr or s.mehr.get('vorn'); weit_ = 0 if vorn else 0.6 * max(max(abs(p.x), abs(p.y)) for p in s.P); A = []
-        for d in (1.2, 2.5, 5.0, 9.0, 17.0, 32.0):
-            for i in range(9 if vorn else 12): w = -pi / 2 + (i - 4) / 4 * 1.25 + r.uniform(-0.12, 0.12) if vorn else tau * (i + r.random()) / 12; A.append(V((math.cos(w) * (d + weit_), math.sin(w) * (d + weit_) - (0.4 if vorn else 0), r.uniform(0.9, 2.3) - h)))
+        for d in (1.2, 2.5, 5.0, 9.0, 17.0, 32.0) + ((60.0, 110.0) if s.mehr.get('fern') else ()):
+            for i in range(9 if vorn else 12): w = -pi / 2 + (i - 4) / 4 * 1.25 + r.uniform(-0.12, 0.12) if vorn else tau * (i + r.random()) / 12; A.append(V((math.cos(w) * (d + weit_), math.sin(w) * (d + weit_) - (0.4 if vorn else 0), r.uniform(0.9, 2.3) - h + (r.uniform(0, 0.16) * d if d > 40 else 0))))
         return A
     def gesehen(s, T_, A, p, n, m, seite, genug, dicht=False):
         """wie viele Augen sehen die Fläche von vorn (seite=1) oder von hinten (-1)?"""
@@ -296,6 +306,8 @@ class Bau:
             p = [s.P[j] for j in f]; m = sum(p, V()) / len(p); n = sum(((p[k] - p[0]).cross(p[k + 1] - p[0]) for k in range(1, len(p) - 1)), V())   # über alle Ecken, sonst kippt die Richtung bei eingebuchteten Umrissen
             if n.length < 1e-12: B.append(True); s.dop.append(0); continue
             n.normalize(); st = s.stoffe[s.m[i]]
+            if s.B[i] in s.gl:   # gleiche Teile: nie umdrehen, nur Verdecktes weglassen
+                v = s.gesehen(T_, A, p, n, m, 1, 1) or (max((x - m).length for x in p) > 0.2 and s.gesehen(T_, A, p, n, m, 1, 1, True)); w = s.gesehen(T_, A, p, n, m, -1, 1) if not v else 0; B.append(bool(v or w)); s.dop.append(int(bool(w))); continue
             if st in LAUB:   # Blätter: die Seite nach außen drehen, die man öfter sieht; was man von beiden sieht, wird doppelt
                 v, w = s.gesehen(T_, A, p, n, m, 1, 99), s.gesehen(T_, A, p, n, m, -1, 99); B.append(True); s.dop.append(int(min(v, w) > (3 if st == 'farn' else 0.3 * max(v, w))))
                 if w > v: s.F[i] = list(f)[::-1]; s.G[i] = list(s.G[i])[::-1]; s.dreh_ += 1
@@ -328,13 +340,14 @@ class Bau:
             q = Z_[oben(i)]
             if s.dop[i] and q[0] > 2 * q[1] and s.stoffe[s.m[i]] not in LAUB: s.F[i] = list(s.F[i])[::-1]; s.G[i] = list(s.G[i])[::-1]; s.dreh_ += 1
         n0 = len(s.F)
-        for a in ('F', 'm', 'z', 'G', 'glatt', 'D', 'B', 'dop'): setattr(s, a, [x for x, b in zip(getattr(s, a), B) if b])
+        for a in ('F', 'm', 'z', 'G', 'glatt', 'D', 'B', 'dop', 'FI'): setattr(s, a, [x for x, b in zip(getattr(s, a), B) if b])
         s.weg = n0 - len(s.F)
     def netz(s):
         s.verdeckt_weg(); benutzt = sorted({j for f in s.F for j in f}); neu = {j: i for i, j in enumerate(benutzt)}; s.P = [s.P[j] for j in benutzt]; s.F = [[neu[j] for j in f] for f in s.F]; s._bn = 0
         me = bpy.data.meshes.new(s.name); me.from_pydata([tuple(p) for p in s.P], [], s.F); me.validate(clean_customdata=False)
         for n in s.stoffe: me.materials.append(STOFFE[n])
-        me.polygons.foreach_set('material_index', s.m); a = me.attributes.new('zu', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.z); a = me.attributes.new('dichte', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.D); a = me.attributes.new('blatt', 'INT', 'FACE'); a.data.foreach_set('value', s.B); a = me.attributes.new('doppelt', 'INT', 'FACE'); a.data.foreach_set('value', s.dop); g = me.uv_layers.new(name='G'); g.data.foreach_set('uv', [c for f in s.G for uv in f for c in uv]); me.uv_layers.new(name='UVMap')
+        me.polygons.foreach_set('material_index', s.m); a = me.attributes.new('zu', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.z); a = me.attributes.new('dichte', 'FLOAT', 'FACE'); a.data.foreach_set('value', s.D); a = me.attributes.new('blatt', 'INT', 'FACE'); a.data.foreach_set('value', s.B); a = me.attributes.new('fi', 'INT', 'FACE'); a.data.foreach_set('value', s.FI); a = me.attributes.new('doppelt', 'INT', 'FACE'); a.data.foreach_set('value', s.dop); g = me.uv_layers.new(name='G'); g.data.foreach_set('uv', [c for f in s.G for uv in f for c in uv]); me.uv_layers.new(name='UVMap')
+        if s.mehr.get('naht'): b_ = bmesh.new(); b_.from_mesh(me); bmesh.ops.remove_doubles(b_, verts=b_.verts, dist=s.mehr['naht']); b_.to_mesh(me); b_.free(); s.glatt = [True] * len(me.polygons)   # aneinandergesetzte Wandstücke zu einer glatten Fläche verschweißen
         me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(s.mehr.get('winkel', 42)))
         fl = [i for i, q in enumerate(s.glatt) if not q]
         for i in fl: me.polygons[i].use_smooth = False
@@ -388,7 +401,17 @@ def backe(gruppe, kante=2048, glutkante=None, rand=4, proben=(6, 2, 2), dichte=N
     vorbild, folgt = {}, []; rz = random.Random(5)   # Blätter gleicher Art teilen sich 40 Bildstücke, sonst fräßen sie ein Viertel der Fläche
     for b in BAUTEN:
         me = b.o.data; g = {}; [g.setdefault(q.value, []).append(i) for i, q in enumerate(me.attributes['blatt'].data) if q.value >= 0]
+        fi = [q.value for q in me.attributes['fi'].data]
         for nr, fl in g.items():
+            if nr in b.gl:   # gleiche Teile: Fläche für Fläche das Bildstück eines Vorbilds
+                art, n_ = b.gl[nr]; V_ = vorbild.setdefault('=' + art, [])
+                if len(V_) < n_: V_.append((b, {fi[i]: i for i in fl})); continue
+                k0 = rz.randrange(n_); je = {}
+                for i in fl:
+                    for k in range(n_):
+                        c, FF = V_[(k0 + k) % n_]; j = FF.get(fi[i])
+                        if j is not None and c.o.data.polygons[j].loop_total == me.polygons[i].loop_total: je.setdefault((k0 + k) % n_, ([], [])); je[(k0 + k) % n_][0].append(i); je[(k0 + k) % n_][1].append(j); break
+                folgt += [(b, a_, (V_[k][0], c_)) for k, (a_, c_) in je.items()]; continue
             art = (b.stoffe[me.polygons[fl[0]].material_index], len(fl), sum(me.polygons[i].loop_total for i in fl)); V_ = vorbild.setdefault(art, [])
             if len(V_) < 40: V_.append((b, fl))
             else: folgt.append((b, fl, V_[rz.randrange(40)]))
@@ -424,7 +447,26 @@ def beidseitig(me):
         F.append(q); reihe += L[i][::-1]; vz += [-1.0] * len(L[i])
     m2 = bpy.data.meshes.new(me.name); m2.from_pydata(P, [], F); m2.uv_layers.new(name='UVMap').data.foreach_set('uv', U[reihe].ravel()); m2.polygons.foreach_set('use_smooth', [True] * len(F)); m2.normals_split_custom_set([tuple(v) for v in (N[reihe] * np.array(vz, np.float32)[:, None])]); return m2
 
-def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None):   # Fernstufen macht stufen.mjs
+def eckenlicht(me, weit=3.0, kraft=0.75, strahlen=28, boden=True):
+    """weiche Schatten unter Dächern und in Winkeln als Eckenfarbe: Anteil des freien Himmels über jeder Ecke"""
+    from mathutils.bvhtree import BVHTree
+    P = [v.co.copy() for v in me.vertices]; T_ = BVHTree.FromPolygons(P, [list(q.vertices) for q in me.polygons]); r = random.Random(7); RI = []
+    while len(RI) < strahlen:
+        d = V((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1)))
+        if 0.1 < d.length < 1: RI.append(d.normalized())
+    ce = [n.vector.copy() for n in me.corner_normals]; je = {}; aus = [1.0] * len(me.loops); lv = [l.vertex_index for l in me.loops]
+    for i, n in enumerate(ce): je.setdefault((lv[i], round(n.x * 3), round(n.y * 3), round(n.z * 3)), []).append(i)
+    for (v, *_), L in je.items():
+        n = ce[L[0]]; p = P[v] + n * 0.03; zu = 0.0
+        for d in RI:
+            e = d if d.dot(n) > 0 else -d; h = T_.ray_cast(p, e, weit)
+            if h[0] is not None: zu += 1 - 0.6 * h[3] / weit
+            elif boden and e.z < -1e-3 and p.z / -e.z < weit: zu += 0.55 * (1 - p.z / -e.z / weit)
+        w = max(0.0, 1 - kraft * min(1.0, 1.35 * zu / strahlen) ** 1.1)
+        for i in L: aus[i] = w
+    a = me.color_attributes.new('Licht', 'BYTE_COLOR', 'CORNER'); a.data.foreach_set('color', [c for w in aus for c in (w, w * 0.985 + 0.015 * w, min(1, w * 0.97 + 0.03), 1.0)]); me.color_attributes.active_color = a
+
+def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None, licht_=None):   # Fernstufen macht stufen.mjs
     """GLB: je Baustein ein Knoten mit dem gemeinsamen Stoff; dazu gröbere Fassungen <Name>_mittel und <Name>_fern"""
     m = bpy.data.materials.new(gruppe); m.use_nodes = True; N = Netz(m); uv = N.n('ShaderNodeUVMap', uv_map='UVMap').outputs[0]; f = N.n('ShaderNodeTexImage', {'Vector': uv}, image=B['farbe']); r = N.n('ShaderNodeTexImage', {'Vector': uv}, image=B['relief']); b = N.n('ShaderNodeBsdfPrincipled', {'Base Color': f.outputs[0], 'Normal': N.n('ShaderNodeNormalMap', {'Color': r.outputs[0]}).outputs[0], 'Roughness': 0.9, 'Metallic': 0.0}); N.t.links.new(b.outputs[0], N.n('ShaderNodeOutputMaterial').inputs[0])
     if B.get('glut'): N.an(b.inputs['Emission Color'], N.n('ShaderNodeTexImage', {'Vector': uv}, image=B['glut']).outputs[0]); b.inputs['Emission Strength'].default_value = glutkraft
@@ -436,13 +478,14 @@ def ausgabe(gruppe, B, name=None, glutkraft=1.0, stufen=None):   # Fernstufen ma
             dg.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
             if d: o.modifiers.remove(d)
             me = beidseitig(me)
+            if licht_: eckenlicht(me, **licht_)
             me.materials.clear(); me.materials.append(m); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); [me.uv_layers.remove(me.uv_layers[u]) for u in ['G'] if u in me.uv_layers]
-            [me.attributes.remove(me.attributes[z]) for z in ('zu', 'dichte', 'blatt', 'doppelt') if z in me.attributes]; n = bpy.data.objects.new(q.name + anh, me); SC.collection.objects.link(n); n.select_set(True); L.append(n)
+            [me.attributes.remove(me.attributes[z]) for z in ('zu', 'dichte', 'blatt', 'doppelt', 'fi') if z in me.attributes]; n = bpy.data.objects.new(q.name + anh, me); SC.collection.objects.link(n); n.select_set(True); L.append(n)
             for a, w in (q.mehr.get('extras') or {}).items(): n[a] = w if isinstance(w, str) else json.dumps(w)
     for q in BAUTEN: q.o.name = 'alt_' + q.name
     for q in L: q.name = q.name.split('.')[0]
     for anh, mass in (('', {}), ('_mobil', {'farbe': 2048, 'relief': 1024, 'glut': 1024})):   # Quest: gleiche Netze und Farbe, Relief und Glut kleiner
         for a, k in mass.items():
             if B.get(a) and B[a].size[0] > k: B[a].scale(k, k)
-        datei = f'{ZIEL}/{name or gruppe}{anh}.glb'; bpy.ops.export_scene.gltf(filepath=datei, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=86, export_extras=True, export_yup=True, export_apply=False, export_normals=True, export_tangents=False, export_materials='EXPORT', export_animations=False)
+        datei = f'{ZIEL}/{name or gruppe}{anh}.glb'; bpy.ops.export_scene.gltf(filepath=datei, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=86, export_extras=True, export_yup=True, export_apply=False, export_normals=True, export_vertex_color='ACTIVE', export_tangents=False, export_materials='EXPORT', export_animations=False)
         print('geschrieben', datei, os.path.getsize(datei) // 1024, 'KB', flush=True)

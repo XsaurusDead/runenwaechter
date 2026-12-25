@@ -575,3 +575,7 @@ Eigene Modelle und Bodenbilder, mit `tools/arena/` erzeugt (Blender als Python-M
 **Statuen (Paket 38, vom Projektinhaber bereitgestellt):** Eisritter (`a2_figuren`), Zwergenkönig und Gesicht des Schmelzofens (`a3_figuren`) und Drachenwächter (`a5_figuren`) liegen in eigenen Dateien mit eigenem Bild, jeweils für PC und Quest. Sie stehen genau dort, wo der Baustein gleichen Namens steht: `AR3_Koenig` ist Nische und Sockel, `AR3_KoenigFigur` der König darauf. Gerechnet werden sie ohne Blender mit `tools/arena/statue.py` und `figuren<Nr>.py`, nur aus eigenen Formen. Wird eine dieser Arenen neu gebacken, danach `bash tools/arena/figuren.sh <Nr>` ausführen, sonst stehen die alten Statuen in den neuen.
 
 Feinschliff (Paket 37, vom Projektinhaber bereitgestellt): geglättete Leuchtbilder in allen zehn Dateien (`tools/arena/glutnach.py`, nach jedem Backen mit `packe.sh` erneut ausführen), Kristalle mit Kanten und Glanzlichtern (Ebene 3), Lavaströme aus den Drachenmäulern und höhere Rauchdecke (Ebene 5), Farbwechsel zum Bosskampf als Ring von der Mitte nach außen.
+
+## Bauten der Ebenen (`v2/assets/bauten/`)
+
+Eigene Modelle, mit `tools/bauten/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen). Je Kit ein Bild für Farbe, Relief und Leuchten: `b2` (Schloss der Ebene 2), `b2d` (Bergdorf, Mühle, Warte, Klippen), jeweils `_mobil` für die Quest, `_fern.bin` und `_horizont.bin` mit den Fernstufen, `b2_karte.bin` mit den Miniaturen der Weltenkarte.
