@@ -26,6 +26,7 @@ import { makeLayout4 } from './layout4.js';
 import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { buildWorld4 } from './world4.js';
 import { ladeArena, arenaDa } from './arenen.js';
+import { ladeBauten } from './bauten.js';
 import { DG, SZ, hatDG, ladeDuenenglanz, kreaturDG } from './duenenglanz.js';   // hochaufgelöste Fassung: Kit, Kreaturen, Boden
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -306,7 +307,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Dünenglanz: alle Bausteine, dazu zehn Kreaturen und 20 Angriffseffekte. Die früheren Bausätze („Sonnengrab“, die Zusatzmodelle aus
   // „Sonnenfeuer“ samt Sonnentor mit Clip „Open“) werden nur geholt, wenn das neue Kit fehlt.
   const neu = ladeDuenenglanz(loadKit, light), alt = (da, fn) => neu.then(() => DG.da || da() ? null : fn());
-  await Promise.all([ladeArena(4, loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, preloadRunes),
+  await Promise.all([ladeArena(4, loadKit, light), ladeBauten(['b4', 'b4d'], 'B4_', loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, preloadRunes),
     ...SZ.map(n => alt(() => lib['SZ_' + n], () => loadKit(`assets/sonnenfeuer/SZ_${n}.glb`))), alt(() => animated.SZ_Sonnentor, () => loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb'))]);
   await figurStufen(`assets/duenenglanz/figuren${light ? '_mobil' : ''}_fern.bin`, DESERT_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   await ladeLebenswelt(4, { loadKit, light });

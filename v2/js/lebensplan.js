@@ -18,7 +18,7 @@ class Felder {
 // Halbmesser, den die Dinge der Karte freihalten: Name der Liste (oder des Einzelplatzes) -> r oder Funktion
 const FREI = {
   trees: (o) => 1.3 * (o.s || 1), rocks: (o) => 1.4 * (o.s || 1), bushes: (o) => 0.9 * (o.s || 1), spires: (o) => 1.8 * (o.s || 1), crystals: (o) => o.rad + 0.3, statics: (o) => o.s ? 0.9 : 0.9, lanterns: 0.8, houses: 5.5, chests: 2.2, tueren: 3,
-  camps: 7.5, ambush: (o) => (o.r || 7) * 0.75, traps: 2.4, spores: (o) => o.r + 1, arrows: 3, nests: 2, bogs: (o) => o.r + 0.8, sets: (o) => o.r || 3, landmarks: 3.5, miniDeko: 2.5, sites: 0, towers: 6, ruins: 7,
+  camps: 7.5, ambush: (o) => (o.r || 7) * 0.75, traps: 2.4, spores: (o) => o.r + 1, arrows: 3, nests: 2, bogs: (o) => o.r + 0.8, sets: (o) => o.r || 3, landmarks: 3.5, miniDeko: 2.5, sites: 0, stadtfrei: (o) => o.r, towers: 6, ruins: 7,
   seals: (o) => o.r + 1.5, pois: (o) => (o.r || 6) + 2, thin: (o) => o.r + 1, springs: (o) => (o.r || 2) + 1, geysers: 3, drops: 2, tents: 3, fires: 2.4, pyramids: (o) => o.S * 0.72 + 3, relics: (o) => o.r + 1, quick: (o) => o.r + 0.8, plates: 1.6, pillars: (o) => o.r + 0.6,
   start: 5, arrival: 5, gate: 11, camp: (o) => o.r + 4, cross: 4, grove: 7, hamlet: 5, hut: 6, pond: (o) => o.r + 0.4, tower: 7, shrine: 7.5, altar: 4, fire: 3, bossChest: 3, miniOrt: 8, steg: 4, lake: (o) => o.r + 0.6, oasis: (o) => o.r * 0.92, castle: (o) => o.P + 4, mine: 7, exit: 5, bossSpot: 8,
 };
@@ -194,7 +194,7 @@ function planeSchlund(L, r, da, anlegen, T) {
   // Gänge: Kleines am Fuß der Wände, in den Ecken Kakteen und Ranken
   const c = L.CHW - 0.42; for (const [n, x, z, rot, s, k] of [['Glutgloeckchen', -c, 114.4, 1.57, 0.62], ['Glutgloeckchen', 5.0, 110 + c, 3.14, 0.6], ['Lavakaktus', 13.35, 111.2, -2.4, 0.62, 0.34], ['Obsidianrose', 12 - c + 0.1, 99.6, 1.57, 0.55, 0.22], ['Glutgloeckchen', 4.4, 96 - c, 0, 0.62], ['Glutgloeckchen', -3.6, 96 + c, 3.14, 0.6], ['Lavakaktus', -10.3, 97.2, 2.4, 0.6, 0.34], ['Glutgloeckchen', -9 + c, 86.4, -1.57, 0.6], ['Obsidianrose', 1.2, 82.8, -0.9, 0.55, 0.22]]) setz(n, x, z + R.z - 128, rot, s, k || 0);
   // Vorsprung und Insel
-  for (const k of [-1, 1]) setz('Dornenranke', ...L.neu(k * 7.0, 60.6), k * -1.5, 0.8, 0.3); setz('Drachennest', I.x + 4.1, I.z + 3.0, -2.2, 0.85, 1.05, I.y); setz('Obsidianrose', I.x - 4.6, I.z - 2.6, 1.1, 0.85, 0.35, I.y); setz('Lavakaktus', I.x - 3.4, I.z + 4.6, 2.5, 0.85, 0.5, I.y);
+  for (const k of [-1, 1]) setz('Dornenranke', ...L.neu(k * 7.0, 60.6), k * -1.5, 0.8, 0.3); setz('Drachennest', I.x + 3.6, I.z + 4.2, -2.5, 0.85, 1.05, I.y); setz('Obsidianrose', I.x - 5.8, I.z - 0.3, 1.1, 0.85, 0.35, I.y); setz('Lavakaktus', I.x - 3.4, I.z + 4.6, 2.5, 0.85, 0.5, I.y);
   T.push({ id: 'phoenixkueken', x: I.x + 2.4, z: I.z + 4.4, r: 1.2 }, { id: 'phoenixkueken', x: I.x + 4.6, z: I.z + 0.9, r: 1.2 }, { id: 'lavaschildkroete', x: R.x - 2.6, z: R.z + 5.6, r: 2.2 }, { id: 'lavaschildkroete', x: I.x - 1.8, z: I.z - 4.2, r: 1.8 }, { id: 'lavaschildkroete', x: 11.8, z: 104.4 + R.z - 128, r: 1.2 });
   // Basaltinseln im Lavasee: gut zu sehen von Vorsprung, Dämmen und Plattform, unerreichbar
   if (da('Basaltinsel')) for (const [a, d, y, n, s, n2] of [[0.62, 33.5, -0.5, 'Seelenorgel', 1.35, 'Glutgloeckchen'], [-0.62, 33.5, -0.5, 'Hoellenglocke', 1.3, 'Glutgloeckchen'], [1.5, 34.5, 0.3, 'Knochenbaum', 1.5, 'Obsidianrose'], [-1.5, 34.5, 0.3, 'Knochenbaum', 1.4, 'Lavakaktus'], [2.45, 34, -0.2, 'Drachenbrunnen', 1.35, 'Dornenranke'], [-2.45, 34, -0.2, 'Dornenranke', 1.7, 'Obsidianrose']]) {

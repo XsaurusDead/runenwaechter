@@ -1105,7 +1105,7 @@ Glutbild, am PC 4096², auf der Quest 2048²), also einen Zeichenaufruf je Kache
   (`setzeKampf`, `DATEN[N].kampf`). Feinzeichnung aus der Nähe kommt aus einem kachelbaren Rauschbild.
 - Der Stoffname muss mit `AR<N>` beginnen, nur dann behält `assets.js` das Glutbild.
 
-## Bauten der Ebenen (`bauten.js`, `bauplan2.js`, `bauplan3.js`, `stadt3.js`, `tools/bauten/`)
+## Bauten der Ebenen (`bauten.js`, `bauplan2.js` … `bauplan4.js`, `stadt3.js`, `stadt4.js`, `tools/bauten/`)
 
 Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfarenen aus eigenen Blender-Skripten, stehen aber draußen in der Karte.
 
@@ -1119,6 +1119,10 @@ Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfare
   Höhle: Gasthaus mit Laubengang, Rundhaus, Treppengiebelhaus, offene Schmiede mit Esse, Kristallmarkt, Förderturm mit drehenden Seilrädern, Pochwerk mit Wasserrad, Speicher, Kran, Felsenhäuser in der
   Wand, zwei Runensäulen und das große Runentor zum Irrgarten. Gleise laufen über den Drehscheibenplatz, ein Lichtschacht fällt durch die Decke. `bauplan3.js` setzt alles und dreht sich mit der Karte, `stadt3.js`
   baut die Höhle (Wände mit Vorsprüngen, Decke, Schacht, Sterne) und das Bewegliche (Räder, Wasser, Korb, Rauch, Licht). Gegner kommen erst hinter dem Tor, dazu zwei Fledermäuse an der Truhe hinter dem Speicher.
+- **Ebene 4, Oasenstadt** (`b4.py`, `b4_stadt.py`, Kits `b4`, `b4d`): Um den großen See in der Wüste steht eine ganze Stadt. Der Hauptweg führt durch das blaue Lapistor im Süden, unter dem
+  Zeltdach des Basars hindurch, über den Platz mit dem Sternmosaik und durch das Nordtor weiter zur großen Pyramide. Am Ostufer stehen Läden, Wohnhäuser und der Sonnenturm, am Westufer der Palast mit
+  Freitreppe (Truhe im Iwan), im Norden hängende Gärten, Wasserturm und Aquädukt, dazu Pavillon, Taubenturm, Springbrunnen und Marktstände. Es bewegen sich Schöpfrad, Segelboot, Taubenschwarm, Wasserfall und Feuerschalen.
+  `bauplan4.js` setzt die Stadt (gedreht und gespiegelt je Karte), `layout4.js` legt die Wege hindurch, `stadt4.js` baut Boden, Wasser und Bewegliches.
 - **Licht**: Ein gemeinsames Leuchtbild je Kit. `lichtstimmung()` stellt je Karte ein, wie stark Fenster (warm) und Eis (kalt) scheinen: am Tag ein Schimmer, nachts und im Sturm warm und
   flackernd, in der Finsternis violett. Weiche Schatten unter Dächern und in Winkeln stecken als Eckenfarbe im Modell (`eckenlicht()` in `werk.py`).
 - **Bauplan** (`bauplan2.js`): setzt die Bausteine und ihre Mauern, Lichter, Truhen und Lager. Vorderseite ist immer +Z, Maße in Metern.

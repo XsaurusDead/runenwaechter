@@ -20,6 +20,7 @@ import { R4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
+import { baueStadt4, stadtgrund } from './stadt4.js';
 import { feuerDa } from './feuer.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
 const WIRFT = /^(SG_(Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
@@ -69,6 +70,7 @@ export function buildWorld4(L, scene, Q = 1) {
   for (let i = 0; i < 26000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, e = 1.2, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl < 0.6) continue;
     const k = Math.min(1, (sl - 0.6) * 1.4), l = (1.2 + r() * 2.5) * pm, v = 70 + r() * 30 | 0; g.strokeStyle = `rgba(${v + 30},${v + 12},${v - 4},${(HD ? 0.07 : 0.4) * k})`; g.lineWidth = (0.3 + r() * 0.6) * pm; g.beginPath(); g.moveTo(px(x), px(z)); g.lineTo(px(x) + gx / sl * l, px(z) + gz / sl * l); g.stroke(); }
   verwischen(g, 3);
+  stadtgrund(g, L, { px, pm, sc, nacht: !!MD.night });   // Grund der Oasenstadt
   // Wege: festgetretener Sand mit Spuren
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
   for (const [x, z] of wegenden(L.paths)) { const gr = g.createRadialGradient(px(x), px(z), 0, px(x), px(z), 4.4 * pm); gr.addColorStop(0, sc(0.76, 0.85)); gr.addColorStop(0.4, sc(0.77, 0.6)); gr.addColorStop(1, sc(0.8, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px(x), px(z), 4.4 * pm, 0, 6.3); g.fill(); }
@@ -255,15 +257,17 @@ export function buildWorld4(L, scene, Q = 1) {
       const n = k < 0.36 ? 'DG_Uferstein1' : k < 0.66 ? 'DG_Uferstein2' : 'DG_Uferstein3', s = 0.7 + ru() * 0.5; steht(n, a, d + 0.05 + ru() * 0.35, s); a += (n === 'DG_Uferstein3' ? 1.3 : 2.0) * s / d; if (ru() < 0.16) strand = 2 + Math.floor(ru() * 2); }
     for (let i = 0; i < 9; i++) { const a = i * 0.698 + ru() * 0.4; for (let j = 0, m = 2 + Math.floor(ru() * 2); j < m; j++) { const b = a + j * 0.11 + ru() * 0.04, d = linie(b); let e = d - 0.25; while (e > d - 2.2 && oasenY - HM(oasis.x + Math.cos(b) * e, oasis.z + Math.sin(b) * e) < 0.16) e -= 0.12; steht('DG_Schilfguertel', b, e - ru() * 0.3, 0.8 + ru() * 0.4, oasenY); } }
   }
+  const stadt = baueStadt4(L, group, { verdeckt, leicht: DG.leicht, nacht: !!MD.night, see: oasenY });   // Oasenstadt (stadt4.js)
   merge.build(group);
   for (const b of [ceilB, fixed, deko, rooms, hall]) b.build(group);
 
   // ================================================================ Lichtkreise auf dem Sand unter Feuerschalen, Laternen und Lagerfeuern (lichthof.js), Kontaktschatten unter allem, was draußen steht
-  lichthoefe(group, L.lights.filter(l => !l.pyr && !l.abs && !l.wall && l.y < 4.6 && !L.pyramids.some(p => { const [a, b] = p.toL(l.x, l.z); return Math.abs(a) < p.S / 2 && Math.abs(b) < p.S / 2; })).map(l => ({ x: l.x, z: l.z, r: l.fire ? 5.5 : 1.6 + 0.9 * l.y, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.fire ? 1.3 : Math.min(1.2, l.k), feuer: l.c === 'fire' || l.c === 'torch' }))
+  lichthoefe(group, L.lights.filter(l => !l.pyr && (!l.abs || l.stadt && l.y < 5.4) && !l.wall && (l.stadt || l.y < 4.6) && !L.pyramids.some(p => { const [a, b] = p.toL(l.x, l.z); return Math.abs(a) < p.S / 2 && Math.abs(b) < p.S / 2; })).map(l => ({ x: l.x, z: l.z, r: l.fire ? 5.5 : 1.6 + 0.9 * (l.stadt ? l.y - L.stadt.y : l.y), c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.fire ? 1.3 : Math.min(1.2, l.k), feuer: l.c === 'fire' || l.c === 'torch' }))
     .concat(L.statics.filter(o => /^SG_(Bernstein|Glutpilze)$/.test(o.n) && o.y == null).map(o => o.n === 'SG_Bernstein' ? { x: o.x, z: o.z, r: 1.1 + 1.4 * (o.s || 1), c: 0xff9a30, k: 0.75 } : { x: o.x, z: o.z, r: 1.5, c: 0xff5a24, k: 0.55 })), { hoehe: HM, kraft: MD.night ? 0.42 : MD.storm ? 0.3 : MD.glow > 1.1 ? 0.34 : 0.2 });
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x99, ton: MD.night ? 0x5a5f92 : 0xa07c52, kraft: 0.85, rand: 0, weit: 45, frei: () => true });
     for (const o of L.statics) if (/Riesengerippe$/.test(o.n)) { const c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fl = (mx, mz, hx, hz, k, rd) => S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, k, rd); fl(1.4, 0, 6.6, 1.5, 0.5, 1.1); fl(-8.8, -0.3, 1.5, 0.75, 0.85, 0.5); }   // Schädel satt, unter den Rippen nur ein Hauch
     for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Saguaro|Drachenbaum/.test(o.n) ? 0.42 : 0, mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Wuestenschiff/.test(o.n) ? 5 : 3.6)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
+    if (stadt) for (const q of L.stadtfuss) S.schatten(q.x, q.z, q.rot, q.hx, q.hz, 0.9, 0.9);   // Häuser und Mauern der Stadt
     S.build(group); }
 
   // ================================================================ Leuchtpunkte und Lichter
@@ -303,7 +307,7 @@ export function buildWorld4(L, scene, Q = 1) {
       // Im Tempel gilt das eigene Licht der Halle: Sonne, Himmelsschein und Nebel der Höhle treten am Tor weich zurück
       if (halle) { const m = Math.max(Math.abs(camPos.x - G.x), camPos.z - G.z, G.z - camPos.z), k = Math.max(0, Math.min(1, (28.5 - m) / 4)), w = k * k * (3 - 2 * k); arena.update(dt, t, camPos); halle.update(dt, t, camPos); arena.gruppe.visible = halle.gruppe.visible;
         WELTLICHT.value = 0.25 + 0.75 * w; mood.hemi.intensity = MD.hemi[2] * (1 - 0.42 * w); mood.sun.intensity = MD.sun[1] * (1 - 0.72 * w); const f = 1 + 3 * w; scene.fog.near = nebel0[0] * f; scene.fog.far = nebel0[1] * f; }
-      waterMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
+      stadt?.update(dt, t, camPos, fx); waterMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); if (gate) gate.mixer.update(dt); glows.material.size = 1.3 + Math.sin(t * 5) * 0.05;
       for (const d of deco) if (d.isPoints) d.material.opacity = 0.75 + Math.sin(t * 0.7) * 0.2;
       // Sonnensteine: der Lichtkranz wächst beim Aufladen; erweckt sprüht er Funken
       for (const o of relics) { const k = o.st === 2 ? 1 : o.p; o.halo.material.opacity = 0.35 + k * 0.6 + (o.st === 1 ? Math.sin(t * 8) * 0.1 : 0); o.halo.scale.setScalar(2.2 + k * 3);

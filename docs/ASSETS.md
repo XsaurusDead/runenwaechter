@@ -584,7 +584,7 @@ Feinschliff (Paket 37, vom Projektinhaber bereitgestellt): geglättete Leuchtbil
 
 ## Bauten der Ebenen (`v2/assets/bauten/`)
 
-Eigene Modelle, mit `tools/bauten/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen). Je Kit ein Bild für Farbe, Relief und Leuchten: `b2` (Schloss der Ebene 2), `b2d` (Bergdorf, Mühle, Warte, Klippen), `b3` (Häuser und Werkbauten der Bergmannsstadt in Ebene 3), `b3d` (Förderturm, Pochwerk, Speicher, Runentor, Säulen, Felsenhäuser), `b3e` (Pflaster, Drehscheibenplatz, Stollen, Felskanzel, Wandsteg, Kristalldrusen), jeweils `_mobil` für die Quest, `_fern.bin` und `_horizont.bin` mit den Fernstufen, `b2_karte.bin` und `b3_karte.bin` mit den Miniaturen der Weltenkarte.
+Eigene Modelle, mit `tools/bauten/` erzeugt (Blender als Python-Modul, nur eigene Formen und Muster, keine fremden Vorlagen). Je Kit ein Bild für Farbe, Relief und Leuchten: `b2` (Schloss der Ebene 2), `b2d` (Bergdorf, Mühle, Warte, Klippen), `b3` (Häuser und Werkbauten der Bergmannsstadt in Ebene 3), `b3d` (Förderturm, Pochwerk, Speicher, Runentor, Säulen, Felsenhäuser), `b3e` (Pflaster, Drehscheibenplatz, Stollen, Felskanzel, Wandsteg, Kristalldrusen), `b4` (Palast, Türme und große Häuser der Oasenstadt in Ebene 4), `b4d` (Stadtmauer, Tore, Aquädukt, Schöpfrad, Boot, Marktstände, Brunnen, Palmen, Laternen, Pflaster), jeweils `_mobil` für die Quest, `_fern.bin` und `_horizont.bin` mit den Fernstufen, `b2_karte.bin` bis `b4_karte.bin` mit den Miniaturen der Weltenkarte.
 
 ## Museum und Sammlungsstücke (Paket 44, vom Projektinhaber bereitgestellt)
 

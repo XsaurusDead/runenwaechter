@@ -58,7 +58,7 @@ export function hoehlenschale(L, schale, vert, tuer) {
 }
 
 // ---------------------------------------------------------------- Wasser am Pochwerk: Strahl aus der Rinne aufs Rad und der Ablauf
-const wasserstoff = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, ton: { value: new THREE.Color(0.45, 0.86, 0.95) }, hell: { value: 1 } },
+export const wasserstoff = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, ton: { value: new THREE.Color(0.45, 0.86, 0.95) }, hell: { value: 1 } },
   vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform float t, hell; uniform vec3 ton; varying vec2 vU; float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + 1.0), f.x), f.y); }
     void main(){ float s = ns(vec2(vU.x * 14.0, vU.y * 2.4 + t * 3.4)) * 0.6 + ns(vec2(vU.x * 31.0, vU.y * 5.0 + t * 5.2)) * 0.4, r = smoothstep(0.0, 0.16, vU.x) * smoothstep(1.0, 0.84, vU.x);

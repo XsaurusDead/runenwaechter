@@ -7,7 +7,7 @@ import { LAVA_Y } from './layout5.js';
 
 export const RK = 0.42;            // Halbmesser der Karte in Metern
 const HOCH = 1.5, BAU = 1.25;      // Überhöhung von Gelände und Bauten
-const BAUTEN = new Set([2, 3]);   // Ebenen mit eigenen Bauten (assets/bauten/b<Ebene>_karte.bin)
+const BAUTEN = new Set([2, 3, 4, 5]);   // Ebenen mit eigenen Bauten (assets/bauten/b<Ebene>_karte.bin)
 const KIT = { id: 0, p: null, netz: null, leicht: false };
 // Miniaturen der Kampfarena (tools/arena/karte.mjs) hinten an das Netz der Ebene hängen
 function mitArena({ geo, T }, puffer) {
@@ -131,8 +131,8 @@ export function orte(L) {
   if (L.level === 1) { o('Weiler', L.hamlet, 14); o('Bauernhof', L.farm, 13); o('Waldhütte', L.hut); o('Teich', L.pond, L.pond?.r); o('Turmruine', L.tower); (L.towers || []).forEach(t => o('Wachturm', t, 7)); (L.ruins || []).forEach(t => o('Alte Ruine', t, 8)); o('Schrein', L.shrine, 7); o('Steinkreis', L.grove); o('Lager des Bosses', L.camp, 14); o('Runentor', L.gate); }
   if (L.level === 2) { o('Frostschloss', L.castle, L.castle?.P - 5); o('Gefrorener See', L.lake, L.lake?.r); (L.seals || []).forEach((q, i) => o(`Frostsiegel ${i + 1}`, q)); (L.pois || []).forEach(q => o(P2[q.k] || 'Fundort', q, q.r)); o('Alter Mineneingang', L.mine, 4); }
   if (L.level === 3) { const K3 = { station: 'Lorenbahnhof', floez: 'Kohleflöz', lager: 'Lagerkammer', nest: 'Spinnennest' }; (L.chambers || []).forEach(c => o(K3[c.kind] || 'Kammer', L.nodes?.[c.n], 6)); o('Halle des Wächters', L.arena, L.arena?.r); o('Bergmannsstadt', L.hoehle, 17); }
-  if (L.level === 4) { o('Oase', L.oasis, L.oasis?.r + 2); (L.pyramids || []).forEach(p => o(p.kind === 'gross' ? 'Große Pyramide' : 'Pyramide', p, p.S * 0.5)); (L.pois || []).forEach(q => o(P4[q.k] || 'Fundort', q, q.r)); }
-  if (L.level === 5) { o('Ankunft', L.room, L.room?.r); o('Felssims', L.ledge, L.ledge?.r); o('Wachinsel', L.island, L.island?.r); o('Thron des Schlunds', L.bossSpot, 18); } return O;
+  if (L.level === 4) { o('Oase', L.oasis, L.oasis?.r + 2); o('Oasenstadt', L.stadt, 34); (L.pyramids || []).forEach(p => o(p.kind === 'gross' ? 'Große Pyramide' : 'Pyramide', p, p.S * 0.5)); (L.pois || []).forEach(q => o(P4[q.k] || 'Fundort', q, q.r)); }
+  if (L.level === 5) { o('Ankunft', L.room, L.room?.r); o('Felssims', L.ledge, L.ledge?.r); o('Wachinsel', L.island, L.island?.r); if (L.festung) { o('Kolossschmiede', L.festung.inseln[0], 9); o('Seelenkerker', L.festung.inseln[1], 9); o('Schwarzes Tor', { x: 0, z: 81.6 }, 5); } o('Thron des Schlunds', L.bossSpot, 18); } return O;
 }
 
 // ---- Alles zusammen. Fehlt das Kit oder die Mitschrift: null (dann zeichnet holomap_alt.js)

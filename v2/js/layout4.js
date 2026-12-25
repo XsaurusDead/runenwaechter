@@ -13,6 +13,7 @@ import { Wiese } from './wiese.js';
 import { richteKammern } from './kammern.js';
 import { passeAn } from './umriss.js';
 import { sonnentempel } from './arenaplan.js';
+import { STADT, stadtrahmen, podest, stadt } from './bauplan4.js';
 
 export const R4 = 132;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const WALK4 = R4 - 10;          // begehbarer Radius
@@ -84,8 +85,10 @@ export function makeLayout4(seed = 9101) {
   // ---------------------------------------------------------------- Gelände: Dünen, Oase, Felswand
   const W = []; for (let i = 0; i < 6; i++) W.push([rnd(0.02, 0.06), rnd(0, 6.28), rnd(0.02, 0.06), rnd(0, 6.28), rnd(0.4, 1.1)]);
   const wind = rnd(0, 6.28), wx = Math.cos(wind), wz = Math.sin(wind);
-  const oasis = L.oasis = (() => { for (let i = 0; i < 80; i++) { const p = { x: rnd(-60, 60), z: rnd(-20, 60), r: rnd(9, 12) }; if (Math.hypot(p.x - L.start.x, p.z - L.start.z) > 38 && Math.abs(p.x - (L.start.x + gx) / 2) > 16) return p; } return { x: 48, z: 20, r: 10 }; })();
-  oasis.y = -0.9;
+  // Oasenstadt (bauplan4.js): Ihre Prachtstraße liegt genau auf der Achse Ankunft – große Pyramide, der See auf einer der beiden Seiten daneben
+  const C = L.stadt = (() => { const dx = L.start.x - gx, dz = L.start.z - (gz + 56), rot = Math.atan2(dx, dz), a = rnd(9, 14), m = a + STADT.tor + 6, s = r() < 0.5 ? -1 : 1, c = Math.cos(rot), n = Math.sin(rot); return stadtrahmen({ x: gx + n * m - s * STADT.weg * c, z: gz + 56 + c * m + s * STADT.weg * n, rot, s, y: 0.4 }); })();
+  const inStadt = (x, z, rand = 0) => { const [u, v] = C.uv(x, z); return Math.abs(u) < 34.5 + rand && Math.abs(v) < 36 + rand; };
+  const oasis = L.oasis = { x: C.x, z: C.z, r: STADT.see, y: -0.6 };
   const flats = [];   // ebene Plätze: { x, z, r, y?, b } (Lager, Ruinen; b = Breite des Übergangs)
   const dunes = (x, z) => { let h = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; h += Math.sin(x * w[0] + w[1]) * Math.cos(z * w[2] + w[3]) * w[4]; } const u = x * wx + z * wz, v = -x * wz + z * wx; return h * 0.8 + (Math.sin(u * 0.11 + Math.sin(v * 0.035) * 2.2) * 0.5 + 0.5) ** 2 * 3.2; };
   const ang0 = (x, z) => Math.atan2(z, x);
@@ -93,7 +96,8 @@ export function makeLayout4(seed = 9101) {
     let h = dunes(x, z);
     const d = Math.hypot(x, z), ang = Math.atan2(z, x);
     h += sm(R4 - 22, R4 + 4, d) * (14 + 6 * Math.sin(ang * 6 + wind) + 4 * Math.sin(ang * 13)) + sm(R4, R4 + 30, d) * 40;   // Felswand bis zur Decke
-    const dl = Math.hypot(x - oasis.x, z - oasis.z); h += (oasis.y - h) * sm(oasis.r + 6, oasis.r - 0.5, dl); if (dl < oasis.r) h -= 0.8 * sm(oasis.r - 0.1, oasis.r - 5.5, dl + 0.35 * Math.sin(ang0(x - oasis.x, z - oasis.z) * 3 + wind) + 0.2 * Math.sin(ang0(x - oasis.x, z - oasis.z) * 7));   // Mulde für das Wasser
+    { const [u, v] = C.uv(x, z), ds = Math.hypot(Math.max(0, Math.abs(u) - 35), Math.max(0, Math.abs(v) - 38)); if (ds < 10) h += (C.y - h) * sm(10, 0, ds); }   // ebener Grund der Stadt
+    const dl = Math.hypot(x - oasis.x, z - oasis.z); h += (oasis.y - h) * sm(oasis.r + 2.4, oasis.r - 0.5, dl); if (dl < oasis.r) h -= 0.8 * sm(oasis.r - 0.1, oasis.r - 5.5, dl + 0.35 * Math.sin(ang0(x - oasis.x, z - oasis.z) * 3 + wind) + 0.2 * Math.sin(ang0(x - oasis.x, z - oasis.z) * 7));   // Mulde für das Wasser
     for (const f of flats) { const df = Math.hypot(x - f.x, z - f.z); if (df < f.r + f.b) h += (f.y - h) * sm(f.r + f.b, f.r, df); }
     return h;
   };
@@ -108,6 +112,7 @@ export function makeLayout4(seed = 9101) {
       if (!sand && Math.abs(lx) < 4.1 && lz > 30.4 && lz < 46.05) h = G.y + 0.35;   // Prozessionsweg des Modells
     }
     for (const q of L.quick || []) if (q.y != null) { const dq = Math.hypot(x - q.x, z - q.z); if (dq < q.r + 4.2) h += (q.y - h) * sm(q.r + 4.2, q.r + 1.2, dq); }
+    if (!sand) { const [u, v] = C.uv(x, z); if (Math.abs(u) < 33 && Math.abs(v) < 15) h += podest(u, v); }   // Stufen und Terrasse des Palasts, Pavillon
     // Eingestürzter Boden in der Halle der großen Pyramide (nach dem Sieg): tiefes Loch, unten das Portal
     if (L.holeOpen) { const dh = Math.hypot(x - G.hole.x, z - G.hole.z); if (dh < G.hole.r) h = G.y - 15.5; }
     return h;
@@ -126,10 +131,13 @@ export function makeLayout4(seed = 9101) {
   const free = (x, z, rad, gap = 6) => Math.hypot(x, z) < WALK4 - rad - 4 && dist({ x, z }, G) > G.S * 0.72 + 10 + rad && !inSquare(G, x, z, rad + 4) && Math.hypot(x - oasis.x, z - oasis.z) > oasis.r + 6 + rad && dist({ x, z }, L.start) > 24 + rad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + rad + gap);
   const spot = (rad, area, gap) => { for (let i = 0; i < 500; i++) { const p = area(); if (free(p.x, p.z, rad, gap)) return p; } return null; };
   G.y = 0.4; pyrs.push(G); sites.push({ x: gx, z: gz, r: G.S * 0.72 }); sites.push({ x: G.toW(0, 40)[0], z: G.toW(0, 40)[1], r: 13 });
+  for (const [u, v, q] of [[0, 0, 37], [21, 23, 15], [-21, 23, 15], [21, -23, 15], [-21, -23, 15]]) { const [x, z] = C.W(u, v); sites.push({ x, z, r: q }); }   // Stadt
+  const KARAWANE = (() => { const [x, z] = C.W(-6, 51); return { x, z }; })(); sites.push({ ...KARAWANE, r: 13 });   // Rastplatz vor dem Südtor
+  for (const [ax, az, bx, bz] of [[L.start.x, L.start.z, ...C.W(STADT.weg, 38)], [...C.W(STADT.weg, -38), gx, gz + 56]]) for (const t of [0.25, 0.75]) sites.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, r: 5 });   // Straße vor den Toren
   // Kleine Pyramiden: drei mit Sonnenstein (öffnen gemeinsam die große), dazu Schatz- und Grabpyramiden. Die Gänge der kleinen
   // Pyramide sind im Modell 2,5 m hoch (bei S = 24): kleiner als 22,5 m wird keine, damit auch große Spieler aufrecht gehen.
   const KINDS = ['relikt', 'relikt', 'relikt', ...r.shuffle(['schatz', 'gruft', 'schatz'])];
-  const areas = [() => ({ x: rnd(-100, -55), z: rnd(-45, 30) }), () => ({ x: rnd(55, 100), z: rnd(-45, 30) }), () => ({ x: rnd(-40, 40), z: rnd(30, 70) }), () => ({ x: rnd(-95, -40), z: rnd(35, 80) }), () => ({ x: rnd(40, 95), z: rnd(35, 80) }), () => ({ x: rnd(-60, 60), z: rnd(-50, 10) })];
+  const areas = [() => ({ x: rnd(-100, -55), z: rnd(-45, 30) }), () => ({ x: rnd(55, 100), z: rnd(-45, 30) }), () => ({ x: (r() < 0.5 ? -1 : 1) * rnd(50, 85), z: rnd(20, 80) }), () => ({ x: rnd(-95, -40), z: rnd(35, 80) }), () => ({ x: rnd(40, 95), z: rnd(35, 80) }), () => ({ x: (r() < 0.5 ? -1 : 1) * rnd(45, 100), z: rnd(-60, 10) })];
   KINDS.forEach((kind, i) => {
     const S = i === 2 ? rnd(35, 37) : kind === 'relikt' ? rnd(25, 28) : rnd(22.5, 24.5), half = S * 0.72;
     const p = spot(half, areas[i]) || spot(half, () => ({ x: rnd(-100, 100), z: rnd(-50, 85) })) || spot(half, () => ({ x: rnd(-100, 100), z: rnd(-50, 85) }), 2); if (!p) return;
@@ -147,18 +155,17 @@ export function makeLayout4(seed = 9101) {
   L.pathDist = pathDist; L.paths = paths;
   const front = (p, d) => p.toW(0, (p === G ? 46 : p.S / 2) + d);
   const [gfx, gfz] = front(G, 10);
-  // Kein Weg führt durch eine Pyramide oder die Oase: es werden Stützpunkte gewürfelt, bis die Strecke frei ist
-  const blocked = (ax, az, bx, bz) => { let n = 0; const len = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= len; t += 1.5) { const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 4 || Math.hypot(x, z) > WALK4 - 5) n++; for (const p of pyrs) { const [lx, lz] = p.toL(x, z); if (Math.max(Math.abs(lx), Math.abs(lz)) < p.S / 2 + (p === G ? 1 : 4)) n++; } } return n; };
-  const M1 = { x: 0, z: 0 }, M2 = { x: 0, z: 0 };
-  { let best = 1e9; for (let i = 0; i < 300 && best; i++) { const w = 1 + i * 0.02, a = { x: L.start.x * 0.6 + rnd(-10, 10) * w, z: rnd(56, 78) }, b = { x: (a.x + gx) / 2 + rnd(-16, 16) * w, z: rnd(-2, 26) };
-      for (const m of [a, b]) { const d = dist(m, oasis); if (d < oasis.r + 9) { const k = (oasis.r + 9) / (d || 1); m.x = oasis.x + (m.x - oasis.x) * k; m.z = oasis.z + (m.z - oasis.z) * k; } }
-      const n = blocked(L.start.x, L.start.z, a.x, a.z) + blocked(a.x, a.z, b.x, b.z) + blocked(b.x, b.z, gfx, gfz); if (n < best) { best = n; Object.assign(M1, a); Object.assign(M2, b); } } }
+  // Kein Weg führt durch eine Pyramide oder die Stadt (dort nur auf der Straße): es werden Stützpunkte gewürfelt, bis die Strecke frei ist
+  const blocked = (ax, az, bx, bz) => { let n = 0; const len = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= len; t += 1.5) { const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (Math.hypot(x, z) > WALK4 - 5 || Math.hypot(x - KARAWANE.x, z - KARAWANE.z) < 13.5) n++; const [u, v] = C.uv(x, z); if (Math.abs(u) < 36.5 && Math.abs(v) < 38 && Math.abs(u - STADT.weg) > 2.4) n += 2; for (const p of pyrs) { const [lx, lz] = p.toL(x, z); if (Math.max(Math.abs(lx), Math.abs(lz)) < p.S / 2 + (p === G ? 1 : 4)) n++; } } return n; };
+  const [M1, M2] = [39, -39].map(v => { const [x, z] = C.W(STADT.weg, v); return { x, z }; });   // vor dem Südtor, hinter dem Nordtor
   const main = [[L.start.x, L.start.z], [M1.x, M1.z], [M2.x, M2.z], [gfx, gfz], G.toW(0, 31)];
   addPath(main);
   const nearMain = (p) => { let best = main[0], bd = 1e9; for (const q of main.slice(0, 4)) { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; best = q; } } return best; };
   for (const p of pyrs) { if (p === G) continue; const a = nearMain(p), e = front(p, 1.5), f = front(p, 9); let m = null, best = 1e9; for (let i = 0; i < 40 && best; i++) { const w = 8 + i * 0.8, q = [(a[0] + e[0]) / 2 + rnd(-w, w), (a[1] + e[1]) / 2 + rnd(-w, w)], n = blocked(...a, ...q) + blocked(...q, ...f); if (n < best) { best = n; m = [q]; } }
     // Eingang auf der abgewandten Seite: mit zwei Stützpunkten außen herum
     for (let i = 0; i < 400 && best; i++) { const u = p.toW((i % 2 ? 1 : -1) * (p.S / 2 + rnd(6, 16)), p.S / 2 + rnd(2, 12)), w = 8 + i * 0.12, q = [(a[0] + u[0]) / 2 + rnd(-w, w), (a[1] + u[1]) / 2 + rnd(-w, w)], n = blocked(...a, ...q) + blocked(...q, ...u) + blocked(...u, ...f); if (n < best) { best = n; m = [q, u]; } }
+    // … oder um eine Ecke der Stadtmauer
+    for (let i = 0; i < 480 && best; i++) { const q = C.W((i & 1 ? 1 : -1) * rnd(39, 50), (i & 2 ? 1 : -1) * rnd(41, 50)), u = p.toW((i & 4 ? 1 : -1) * (p.S / 2 + rnd(6, 16)), p.S / 2 + rnd(2, 12)), n = blocked(...a, ...q) + blocked(...q, ...u) + blocked(...u, ...f); if (n < best) { best = n; m = [q, u]; } }
     addPath([a, ...m, f, e]); }
 
   // ---------------------------------------------------------------- Helfer
@@ -269,24 +276,36 @@ export function makeLayout4(seed = 9101) {
     for (const sd of [-1, 1]) { const [x, z] = W2(sd * 6.3, 39.5); light(x, 2.4, z, 'fire', 1.2); }
   }
 
+  // ---------------------------------------------------------------- Oasenstadt um den See: Häuser, Palast, Mauern, Straße (bauplan4.js)
+  L.bauten = []; L.stadtfeuer = []; L.stadtfrei = []; L.stadtfuss = []; let palmen = 0;
+  L.pflaster = (x, z) => { const [u, v] = C.uv(x, z); return Math.abs(u - STADT.weg) < 3.4 && Math.abs(v) < 39.8 || Math.hypot(u - 15.2, v + 1) < 4.8 || Math.abs(v + 2.7) < 1.8 && u > 14 && u < 31.2 || Math.abs(u + 13.4) < 1.8 && Math.abs(v) < 4.8; };
+  stadt({ C, circle: (x, z, q) => col.addCircle(x, z, q, 'wand'), seg: (ax, az, bx, bz, q) => col.addSeg(ax, az, bx, bz, q, 'wand'),
+    fuss: (x, z, rot, hx, hz) => { F.add(F.rect(x, z, hx, hz, rot), 'stadt'); L.stadtfuss.push({ x, z, rot, hx, hz }); const laengs = hx > hz, n = Math.max(1, Math.round(Math.max(hx, hz) / Math.min(hx, hz))), q = Math.min(hx, hz) * 1.25, l = Math.abs(hx - hz); for (let i = 0; i < n; i++) { const t = n > 1 ? (i / (n - 1) * 2 - 1) * l : 0, a = laengs ? t : 0, b = laengs ? 0 : t; L.stadtfrei.push({ x: x + a * Math.cos(rot) + b * Math.sin(rot), z: z - a * Math.sin(rot) + b * Math.cos(rot), r: q }); } },
+    setz: (n, x, z, rot, o = {}) => { if (/PalmeA$/.test(n)) return void S(palmen++ % 3 ? 'SG_PalmeGross' : 'SG_PalmeKlein', x, z, rot, o.s, -0.05); if (/PalmeB$/.test(n)) return void S('SG_Palmengruppe', x, z, rot, o.s, -0.05, 1.3, 'tree'); L.bauten.push({ n, x, z, rot, s: o.s || 1, y: /Laterne/.test(n) ? hoehe(x, z, true) - 0.04 : C.y + (o.tief || 0), flach: o.flach }); }, licht: (x, z, y, c, k = 1, o = {}) => light(x, C.y + y, z, c, k, { abs: 1, stadt: 1, ...o }),
+    feuer: (x, z, y, b, h) => { L.stadtfeuer.push({ x, z, y: C.y + y, b, h }); light(x, C.y + y + h * 0.4, z, 'fire', 1.1, { abs: 1, stadt: 1, glanz: 0.7 }); }, truhe: chest, lager: camp,
+    rad: (P) => { const [x, z] = P(0, 0); L.schoepfrad = { x, z, rot: P.rot, y: C.y + 2.65 }; }, fall: (P) => { L.wasserturm = { x: P(0, 0)[0], z: P(0, 0)[1], P: [P(0, 1.55), P(0, 2.6)], rot: P.rot }; }, brunnen: (x, z) => { L.brunnen = { x, z }; }, tauben: (x, z) => { L.tauben = { x, z }; }, boot: ([x, z]) => { L.boot = { x, z }; } });
+  for (let v = -39; v <= 39; v += 3) { const [x, z] = C.W(STADT.weg, v); L.stadtfrei.push({ x, z, r: 3.6 }); } { const [x, z] = C.W(15.2, -1); L.stadtfrei.push({ x, z, r: 5 }); }
+  S('SG_Brunnen', ...C.W(-9.6, 27.4), C.blick(0.4), 1, 0, 0.9); S('SG_Handkarren', ...C.W(6.8, 13.9), C.blick(2.2), 1, 0, 0.9);
+
   // ---------------------------------------------------------------- Orte im Sand (alle neun; wer keinen Platz findet, rückt enger)
   const POOL = ['saeulenhalle', 'karawane', 'sphinx', 'baustelle', 'gerippe', 'treibsand', 'obelisken', 'kristalle'];
-  const RAD = { karawane: 11, obelisken: 9, saeulenhalle: 13, gerippe: 11, kristalle: 9, treibsand: 10, sphinx: 11, baustelle: 11 };
-  const EBEN = { karawane: 10, obelisken: 9, saeulenhalle: 16, gerippe: 11.5, kristalle: 9.5, treibsand: 10.5, sphinx: 13, baustelle: 12.5 };   // so weit ist der Sand unter dem Ort eben
+  const RAD = { karawane: 13, obelisken: 9, saeulenhalle: 13, gerippe: 11, kristalle: 9, treibsand: 10, sphinx: 11, baustelle: 11 };
+  const EBEN = { karawane: 13, obelisken: 9, saeulenhalle: 16, gerippe: 11.5, kristalle: 9.5, treibsand: 10.5, sphinx: 13, baustelle: 12.5 };   // so weit ist der Sand unter dem Ort eben
   for (const k of POOL) {
     const abseits = () => { for (let i = 0; i < 30; i++) { const p = area(); if (pathDist(p.x, p.z) > RAD[k] * 0.75) return p; } return area(); };   // möglichst neben den Wegen
     const area = () => ({ x: rnd(-WALK4 + 16, WALK4 - 16), z: rnd(-WALK4 + 30, WALK4 - 16) });
-    const p = spot(RAD[k], abseits) || spot(RAD[k], area) || spot(RAD[k] * 0.85, area, 3) || spot(RAD[k] * 0.7, area, 1); if (!p) continue;
-    const o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: r() * 6.283 }); L.pois.push(o); sites.push(o); flats.push({ x: o.x, z: o.z, r: EBEN[k], b: 6, y: 0.4 });
+    const p = k === 'karawane' ? KARAWANE : spot(RAD[k], abseits) || spot(RAD[k], area) || spot(RAD[k] * 0.85, area, 3) || spot(RAD[k] * 0.7, area, 1); if (!p) continue;
+    const o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: k === 'karawane' ? C.blick(Math.PI / 2) : r() * 6.283 }); L.pois.push(o); sites.push(o); flats.push({ x: o.x, z: o.z, r: EBEN[k], b: 6, y: 0.4 });
     const W2 = (lx, lz) => o.toW(lx, lz), at = (n, lx, lz, lrot = 0, s = 1, cr = 0, op = {}) => { const [x, z] = W2(lx, lz); return S(n, x, z, o.rot + lrot, s, op.dy || 0, cr, op.tag || 'ding', op); };
     if (k === 'karawane') {
       // Rastplatz einer Karawane: Zelte, Lagerfeuer (wärmt und heilt), Kamele, Händler, Ladung
-      at('SG_Zelt', -4.6, -3.0, 0.4, 1, 0, { seg: [1.9, 1.4] }); at('SG_Zelt', 4.4, -3.4, -0.4, 1, 0, { seg: [1.9, 1.4] });
+      at('SG_Zelt', -7.8, -1.6, 1.0, 1, 0, { seg: [1.9, 1.4] }); at('SG_Zelt', 7.6, -2.6, -1.0, 1, 0, { seg: [1.9, 1.4] });
+      { const [x, z] = W2(0, -7.6); L.bauten.push({ n: 'B4_Zelt', x, z, rot: o.rot, s: 1, y: 0.4 }); F.add(F.rect(x, z, 3.3, 3.3, o.rot), 'zelt'); L.stadtfrei.push({ x, z, r: 4.2 }); const E = Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * 6.2832; return W2(Math.sin(a) * 3.45, -7.6 + Math.cos(a) * 3.45); }); for (let i = 0; i < 7; i++) col.addSeg(...E[i], ...E[i + 1], 0.15, 'wand'); light(...(([a, b]) => [a, C.y + 2.6, b])(W2(0, -6.6)), 'lamp', 1.2, { abs: 1, stadt: 1, glanz: 0.3 }); }
       L.fires.push({ x: o.x, z: o.z, r: 3.6 }); at('SG_Lagerfeuer', 0, 0, 0, 1, 0.7, { tag: 'feuer' }); light(o.x, 1.0, o.z, 'fire', 1.6, { fire: 1 });
-      at('SG_Teppich', 0, 2.6, Math.PI, 1); at('SG_Kamel', -6.2, 2.4, 1.2, 1, 0, { seg: [0.2, 0.9] }); at('SG_Kamel', 6.4, 1.8, -1.6, 1, 0, { seg: [0.2, 0.9] });
-      at('SG_Marktstand', 0.6, -6.6, 0, 1, 0, { seg: [0.9, 0.6] }); at('SG_Kisten', -8.7, -2.2, 1.4, 1, 0, { seg: [1.2, 0.6] }); at('SG_Amphoren', 8.3, -0.4, 0, 1, 0.9);
-      at('SG_Handkarren', -5.4, 6.2, 0.7, 1, 0.9); at('SZ_Sonnenuhr', 8.9, -4.2, 0, 1, 0.8); for (const sd of [-1, 1]) { at('SZ_Lotuslaterne', 0.65 + sd * 2.0, -7.2, 0, 1, 0.5); const [x, z] = W2(0.65 + sd * 2.0, -7.2); light(x, 1.0, z, 'lamp', 0.6, { glanz: 0.4 }); } for (const sd of [-1, 1]) { at('SG_Laterne', sd * 3.0, 4.6, sd > 0 ? Math.PI : 0, 1, 0.25); const [x, z] = W2(sd * 2.41, 4.6); light(x, 2.23, z, 'lamp', 0.7); }
-      chest('c_karawane', ...W2(-0.1, -3.9), o.rot);
+      at('SG_Teppich', 0, 2.6, Math.PI, 1); at('SG_Kamel', -6.4, 4.0, 1.2, 1, 0, { seg: [0.2, 0.9] }); at('SG_Kamel', 7.0, 3.4, -1.6, 1, 0, { seg: [0.2, 0.9] });
+      at('SG_Marktstand', 6.6, -7.6, -0.5, 1, 0, { seg: [0.9, 0.6] }); at('SG_Kisten', -10.4, 2.0, 1.4, 1, 0, { seg: [1.2, 0.6] }); at('SG_Amphoren', 9.8, 0.6, 0, 1, 0.9);
+      at('SG_Handkarren', -5.4, 7.4, 0.7, 1, 0.9); at('SZ_Sonnenuhr', -6.4, -6.4, 0, 1, 0.8); for (const sd of [-1, 1]) { at('SZ_Lotuslaterne', sd * 2.4, -3.0, 0, 1, 0.5); const [x, z] = W2(sd * 2.4, -3.0); light(x, 1.0, z, 'lamp', 0.6, { glanz: 0.4 }); } for (const sd of [-1, 1]) { at('SG_Laterne', sd * 3.0, 5.4, sd > 0 ? Math.PI : 0, 1, 0.25); const [x, z] = W2(sd * 2.41, 5.4); light(x, 2.23, z, 'lamp', 0.7); }
+      chest('c_karawane', ...W2(0, -9.3), o.rot);
       camp('l4_karawane', ...W2(0, 9), ['schakal', 'schakal', 'schakal'], { wake: 22 });
     } else if (k === 'obelisken') {
       // Obeliskenkreis um ein leuchtendes Bodenmosaik
@@ -351,14 +370,14 @@ export function makeLayout4(seed = 9101) {
 
   // ---------------------------------------------------------------- Oase: Wasser heilt, Palmen, Papyrus, Lotus, Brunnen
   L.springs.push({ x: oasis.x, z: oasis.z, r: oasis.r - 1.2 });
-  L.palms = []; const ufer = (x, z) => Math.hypot(x - oasis.x, z - oasis.z) > oasis.r + 1.2;
-  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4, d = oasis.r + 0.9, x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; S('SZ_Lotuslaterne', x, z, r() * 6, 0.9, -0.05, 0.45); light(x, 0.9, z, 'lamp', 0.55, { glanz: 0.4 }); }   // Lotuslaternen (Sonnenfeuer)
-  { const kinds = ['SG_PalmeGross', 'SG_PalmeKlein', 'SG_PalmeGross', 'SG_Palmengruppe', 'SG_PalmeKlein', 'SG_PalmeGross', 'SG_PalmeKlein', 'SG_Palmengruppe', 'SG_PalmeGross', 'SG_PalmeKlein', 'SG_PalmeGross'];
-    kinds.forEach((n, i) => { const a = i / kinds.length * 6.283 + r() * 0.3, d = oasis.r + 1.6 + r() * 3, e = { n, x: oasis.x + Math.cos(a) * d, z: oasis.z + Math.sin(a) * d, rot: r() * 6.283, s: 0.9 + r() * 0.3 }; if (!F.fit(e, 4, 0.5, ufer)) return; L.palms.push({ x: e.x, z: e.z }); S(n, e.x, e.z, e.rot, e.s, -0.05, n === 'SG_Palmengruppe' ? 1.4 : 0.4, 'tree'); }); }
-  for (let i = 0, k = 0; i < 80 && k < 9; i++) { const a = r() * 6.283, d = oasis.r + 0.2 + r() * 0.9; if (put(0.05, 'SG_Papyrus', oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d, r() * 6, 0.9 + r() * 0.4, -0.1)) k++; }
-  // Ein zweiter, kleiner Teich mit Steinrand (heilt auch), Ziehbrunnen und Lotusbecken
-  { const a = r() * 6.283; const pool = (k, n, s, cr) => { for (let i = 0; i < 60; i++) { const aa = a + k + (i % 2 ? 1 : -1) * i * 0.05, d = oasis.r + 8.5 + (i > 30 ? 2 : 0), x = oasis.x + Math.cos(aa) * d, z = oasis.z + Math.sin(aa) * d; if (F.hit(F.of(n, x, z, -aa, s), 0.4) || pathDist(x, z) < 5 || pyrs.some(p => inSquare(p, x, z, 5))) continue; pad(x, z, n === 'SG_Oase' ? 4 : 1.4); S(n, x, z, -aa, s, 0, cr); return [x, z]; } return null; };
-    const pp = pool(0, 'SG_Oase', 1, 0); if (pp) L.springs.push({ x: pp[0], z: pp[1], r: 2.6 }); pool(1.1, 'SG_Brunnen', 1, 0.9); pool(-1.0, 'SG_Lotus', 1, 0.8); pool(2.3, 'SG_Lotus', 0.9, 0.7); }
+  L.palms = []; const ufer = (x, z) => Math.hypot(x - oasis.x, z - oasis.z) > oasis.r + 1.6 && !L.pflaster(x, z) && !L.pflaster(x + 0.7, z) && !L.pflaster(x - 0.7, z) && !L.pflaster(x, z + 0.7) && !L.pflaster(x, z - 0.7);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.4, d = oasis.r + 1.3, x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; if (L.pflaster(x, z) || !put(0.2, 'SZ_Lotuslaterne', x, z, r() * 6, 0.9, -0.05, 0.45)) continue; light(x, 0.9, z, 'lamp', 0.55, { glanz: 0.4 }); }   // Lotuslaternen (Sonnenfeuer)
+  { const kinds = ['SG_PalmeKlein', 'SG_PalmeGross', 'SG_PalmeKlein', 'SG_Palmengruppe', 'SG_PalmeKlein', 'SG_PalmeGross', 'SG_PalmeKlein', 'SG_PalmeKlein'];
+    kinds.forEach((n, i) => { const a = i / kinds.length * 6.283 + r() * 0.3, d = oasis.r + 1.9 + r() * 2.4, e = { n, x: oasis.x + Math.cos(a) * d, z: oasis.z + Math.sin(a) * d, rot: r() * 6.283, s: 0.9 + r() * 0.3 }; if (!F.fit(e, 4, 0.5, ufer) || !ufer(e.x, e.z)) return; L.palms.push({ x: e.x, z: e.z }); S(n, e.x, e.z, e.rot, e.s, -0.05, n === 'SG_Palmengruppe' ? 1.4 : 0.4, 'tree'); }); }
+  for (let i = 0, k = 0; i < 80 && k < 9; i++) { const a = r() * 6.283, d = oasis.r + 0.2 + r() * 0.9; if (!L.pflaster(oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d) && put(0.05, 'SG_Papyrus', oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d, r() * 6, 0.9 + r() * 0.4, -0.1)) k++; }
+  // Ein zweiter, kleiner Teich mit Steinrand (heilt auch) und Lotusbecken draußen vor der Mauer
+  { const pool = (n, s, cr, q) => { for (let i = 0; i < 400; i++) { const a = r() * 6.283, d = rnd(44, 70), x = oasis.x + Math.cos(a) * d, z = oasis.z + Math.sin(a) * d; if (inStadt(x, z, 5) || Math.hypot(x, z) > WALK4 - 8 || F.hit(F.of(n, x, z, -a, s), 0.4) || pathDist(x, z) < 5 || pyrs.some(p => inSquare(p, x, z, 5)) || sites.some(k => Math.hypot(k.x - x, k.z - z) < k.r + q)) continue; pad(x, z, q); sites.push({ x, z, r: q + 1 }); S(n, x, z, -a, s, 0, cr); return [x, z]; } return null; };
+    const pp = pool('SG_Oase', 1, 0, 4); if (pp) L.springs.push({ x: pp[0], z: pp[1], r: 2.6 }); pool('SG_Lotus', 1, 0.8, 1.4); pool('SG_Lotus', 0.9, 0.7, 1.4); }
   // Treibsand auch draußen in den Dünen (abseits der Wege)
   for (let i = 0; i < 300 && L.quick.length < 9; i++) { const x = rnd(-100, 100), z = rnd(-40, 95), rr = rnd(2, 3.4); if (!free(x, z, rr + 2) || pathDist(x, z) < rr + 4 || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + rr + 6)) continue; L.quick.push({ id: 'sand' + L.quick.length, x, z, r: rr }); }
   for (const q of L.quick) if (!q.flach) pad(q.x, q.z, q.r + 0.6);
@@ -366,12 +385,12 @@ export function makeLayout4(seed = 9101) {
 
   // Am Hauptweg: Feuerschalen und Messinglaternen im Wechsel, vor der großen Pyramide eine Allee aus Widdersphingen
   L.lanterns = [];
-  for (let i = 0; i < main.length - 2; i++) { const [ax, az] = main[i], [bx, bz] = main[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 12; t < len - 8; t += 20 + r() * 6) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd = L.lanterns.length % 2 ? 1 : -1, x = ax + ux * t - uz * 3.0 * sd, z = az + uz * t + ux * 3.0 * sd; if (Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 2 || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5) || pyrs.some(p => inSquare(p, x, z, 2))) continue; const lamp = L.lanterns.length % 2; if (!put(0.3, lamp ? 'SG_Laterne' : 'SG_Feuerschale', x, z, Math.atan2(ux, uz), lamp ? 1 : 0.85, 0, lamp ? 0.25 : 0.6, 'lantern')) continue; pad(x, z, 1); L.lanterns.push({ x, z }); light(x + (lamp ? uz * 0.59 : 0), lamp ? 2.23 : 1.9, z - (lamp ? ux * 0.59 : 0), lamp ? 'lamp' : 'fire', 0.8); } }
+  for (let i = 0; i < main.length - 2; i++) { const [ax, az] = main[i], [bx, bz] = main[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 12; t < len - 8; t += 20 + r() * 6) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd = L.lanterns.length % 2 ? 1 : -1, x = ax + ux * t - uz * 3.0 * sd, z = az + uz * t + ux * 3.0 * sd; if (inStadt(x, z, 1) || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5) || pyrs.some(p => inSquare(p, x, z, 2))) continue; const lamp = L.lanterns.length % 2; if (!put(0.3, lamp ? 'SG_Laterne' : 'SG_Feuerschale', x, z, Math.atan2(ux, uz), lamp ? 1 : 0.85, 0, lamp ? 0.25 : 0.6, 'lantern')) continue; pad(x, z, 1); L.lanterns.push({ x, z }); light(x + (lamp ? uz * 0.59 : 0), lamp ? 2.23 : 1.9, z - (lamp ? ux * 0.59 : 0), lamp ? 'lamp' : 'fire', 0.8); } }
   { const [ax, az] = main[2], [bx, bz] = main[3], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, yaw = Math.atan2(ux, uz);
     for (let t = len - 4, k = 0; t > Math.max(6, len - 40) && k < 8; t -= 7, k += 2) for (const sd of [-1, 1]) { const x = ax + ux * t - uz * 4.2 * sd, z = az + uz * t + ux * 4.2 * sd; if (inSquare(G, x, z, 1) || pyrs.some(p => p !== G && inSquare(p, x, z, 2.5)) || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 2)) continue; if (put(0.3, 'SG_Widdersphinx', x, z, yaw - sd * Math.PI / 2, 1, 0, 0, 'saeule', { seg: [0.3, 1.0] })) pad(x, z, 2); } }
 
   // ---------------------------------------------------------------- Höhle: Felssäulen bis zur Decke, Felsen, Tropfsteine, Sand
-  const clear = (x, z, pad) => pathDist(x, z) > 2.8 + pad && !pyrs.some(p => inSquare(p, x, z, 6 + pad)) && Math.hypot(x - oasis.x, z - oasis.z) > oasis.r + 4 + pad && Math.hypot(x - L.start.x, z - L.start.z) > 8 + pad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + pad) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1 + pad);
+  const clear = (x, z, pad) => pathDist(x, z) > 2.8 + pad && !pyrs.some(p => inSquare(p, x, z, 6 + pad)) && !inStadt(x, z, 1.5 + pad) && Math.hypot(x - L.start.x, z - L.start.z) > 8 + pad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + pad) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1 + pad);
   const scatter = (n, pad, rmin, rmax, fn) => { for (let i = 0, k = 0; i < n * 40 && k < n; i++) { const a = r() * 6.283, d = rmin + Math.sqrt(r()) * (rmax - rmin), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, pad)) continue; if (fn(x, z, k) !== false) k++; } };
   const SAEULENFUSS = [[0, 0, 4.3], [14, 5.2, 1.4], [66, 5.5, 1.5], [120, 5.9, 1.4], [187, 5.2, 1.4], [241, 5.8, 1.4]];   // Umriss am Boden: Kern und fünf Ausläufer (Winkel in Grad, Abstand, Halbmesser)
   L.columns = [];   // gewaltige Felssäulen vom Boden bis zur Decke (SG_Felssaeule, in der Höhe gestreckt)
@@ -406,7 +425,7 @@ export function makeLayout4(seed = 9101) {
 
   // ---------------------------------------------------------------- Gegner, Tiere, Truhen am Weg
   for (const q of L.relics) { const p = pyrs.find(y => y.id === q.pyr); q.rot = p.rot; q.um = { r: p.S * 0.8, h: p.H * 1.25 }; }   // um: Kartenzeichen liegt um die Pyramide (wegmale.js)
-  { const p = [(M1.x + M2.x) / 2, (M1.z + M2.z) / 2]; camp('l4_weg1', p[0] + 6, p[1], ['schakal', 'schakal']); camp('l4_weg2', (M2.x + gfx) / 2 - 6, (M2.z + gfz) / 2, ['grabwaechter', 'wuestenkobra']); }
+  camp('l4_weg2', ...C.W(STADT.weg, -26), ['grabwaechter', 'wuestenkobra'], { wake: 14 });
   camp('l4_tor', gfx, gfz + 2, ['grabwaechter', 'grabgeist', 'grabwaechter'], { wake: 30 });
   // Hinterhalte: Skorpione brechen aus dem Sand, Mumien steigen auf
   for (let i = 0; i < 80 && L.ambush.length < 3; i++) { const sg = pick(segs), t = r(), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 40 || dist({ x, z }, G) < G.S + 10 || L.ambush.some(q => Math.hypot(q.x - x, q.z - z) < 40) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8)) continue;
@@ -422,7 +441,7 @@ export function makeLayout4(seed = 9101) {
 
   // ---- Trockenes Dünengras, Dornbüsche und Kiesel (wiese.js, eigener Würfel): am Fuß von Felsen, Säulen und Pyramiden, in Inseln und entlang der Wege
   { const fest = col.all.filter(c => !c.off && /^(rock|fels|saeule)$/.test(c.tag)), wasser = (x, z) => Math.hypot(x - oasis.x, z - oasis.z) < oasis.r + 0.7 || L.springs.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.9);
-    const frei = (x, z, was) => Math.hypot(x, z) < WALK4 && pathDist(x, z) > (was === 2 ? 1.5 : 2.3) && !wasser(x, z) && !pyrs.some(p => inSquare(p, x, z, was === 3 ? 0.1 : 0.5)) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.7) && Math.hypot(x - L.start.x, z - L.start.z) > 5 && !L.chests.some(q => Math.hypot(q.x - x, q.z - z) < 1.3) && !sites.some(q => q.k && q.k !== 'oase' && Math.hypot(q.x - x, q.z - z) < q.r * 0.75) && !F.at(x, z, 0.02);
+    const frei = (x, z, was) => Math.hypot(x, z) < WALK4 && pathDist(x, z) > (was === 2 ? 1.5 : 2.3) && !wasser(x, z) && !pyrs.some(p => inSquare(p, x, z, was === 3 ? 0.1 : 0.5)) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.7) && Math.hypot(x - L.start.x, z - L.start.z) > 5 && !L.pflaster(x, z) && !L.chests.some(q => Math.hypot(q.x - x, q.z - z) < 1.3) && !sites.some(q => q.k && q.k !== 'oase' && Math.hypot(q.x - x, q.z - z) < q.r * 0.75) && !F.at(x, z, 0.02);
     const W = new Wiese(seed, fest, frei), klein = (n, x, z, rot, s) => L.small.push({ n, x, z, rot, s }), halm = (x, z, w) => klein(w() < 0.6 ? 'WH_Halme1' : 'WH_Halme2', x, z, w() * 6.283, 0.7 + 0.7 * w()), kiesel = (x, z, w) => klein('SG_Kiesel', x, z, w() * 6.283, 0.25 + 0.4 * w());
     const waende = pyrs.flatMap(p => { const h = p.S / 2, e = [[-h, -h], [h, -h], [h, h], [-h, h]].map(q => p.toW(...q)); return e.map(([ax, az], i) => { const [bx, bz] = e[(i + 1) % 4]; return { ax, az, bx, bz, r: 0.15, seite: -(bz - az) * ((ax + bx) / 2 - p.x) + (bx - ax) * ((az + bz) / 2 - p.z) > 0 ? 1 : -1 }; }); });
     W.saum(fest.filter(c => c.t === 0), 0.85, halm, { ab: 0.05, breit: 0.9 }); W.saum(fest.filter(c => c.t === 0), 0.22, kiesel, { ab: 0.05, breit: 1.3 });
