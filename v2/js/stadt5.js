@@ -37,7 +37,7 @@ function mahre(x, y, z, n) {
 
 export function baueStadt5(L, group, { verdeckt, nurHalle, leicht }) {
   if (!festungDa() || !L.festbauten) return null;
-  lichtstimmung({ warm: 1.0, kalt: 1.0, ton: [1.0, 0.86, 0.80], flackern: 0.8 });
+  lichtstimmung({ warm: 1.0, kalt: 1.0, ton: [1.0, 0.86, 0.80], flackern: 0.8, grund: [0.085, 0.072, 0.088] });
   const g = new THREE.Group(); g.name = 'festung'; group.add(g); const T = L.festteile, eu = new THREE.Euler();
   const M = (o) => new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromEuler(eu.set(0, o.rot, o.kipp || 0, 'YXZ')), V(o.s, o.s, o.s)), nah = new StaticBatch({ stufen: leicht ? [7, 18, 36, 62] : [17, 44, 90], verdeckt }), weit = new StaticBatch({ stufen: leicht ? [7, 15, 24, 40] : [22, 48, 110], verdeckt: nurHalle });
   // Große Bauten und Brücken einzeln, Laternen, Statuen und Bodenbilder je Insel zusammen; die Kulisse in fünf Feldern

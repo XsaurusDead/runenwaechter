@@ -364,7 +364,8 @@ export function makeLayout4(seed = 9101) {
   { let best = null; for (let i = 0; i < 80 && !best; i++) { const a = rnd(0, 6.283), d = WALK4 - 3, x = Math.cos(a) * d, z = Math.sin(a) * d; if (sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + 14) && dist({ x, z }, L.start) > 30 && !inSquare(G, x, z, 14)) best = { x, z, a }; }
     if (best) { const rot = Math.atan2(-best.x, -best.z), o = frame({ k: 'grabtunnel', x: best.x, z: best.z, r: 8, rot }); L.pois.push(o); sites.push(o); flats.push({ x: o.x, z: o.z, r: 11, b: 6, y: 0.4 });
       const W2 = (lx, lz) => o.toW(lx, lz), at = (n, lx, lz, lrot = 0, s = 1, cr = 0, op = {}) => { const [x, z] = W2(lx, lz); return S(n, x, z, o.rot + lrot, s, op.dy || 0, cr, 'wand', op); };
-      at('SG_Tunnel', 0, 0, 0, 1, 0, { seg: [4.0, 1.6] }); for (const sd of [-1, 1]) at('SG_Hoehlenwand', sd * 9.4, -1.2, -sd * 0.25, 1, 0, { seg: [5.0, 1.6] });
+      at('SG_Tunnel', 0, 0, 0, 1, 0, { seg: [4.0, 1.6] }); at('SG_Siegeltuer', 0, -2.8, 0, 0.78);   // die Siegeltür schließt den Gang ab, sonst endet er in einer schwarzen Fläche
+      for (const sd of [-1, 1]) at('SG_Hoehlenwand', sd * 9.4, -1.2, -sd * 0.25, 1, 0, { seg: [5.0, 1.6] });
       for (const sd of [-1, 1]) { at('SZ_Schlangenfackel', sd * 2.6, 2.6, 0, 1.1, 0.35); const [x, z] = W2(sd * 2.6, 2.6); light(x, 2.6, z, 'fire', 1.0); }
       chest('c_tunnel', ...W2(0, 6), o.rot); camp('l4_tunnel', ...W2(0, 8), ['grabgeist', 'mumie'], { wake: 16 }); } }
 
