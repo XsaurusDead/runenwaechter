@@ -223,7 +223,7 @@ export function buildWorld2(L, scene, Q = 1) {
   // Basaltklippen um den Burgberg
   for (const q of L.klippen || []) if (lib[q.n]) bau.add(q.n, mtxS(q.x, q.y, q.z, q.rot, q.sx, q.sy, 1), 'k' + Math.floor(bauNr++ / 2));
   // Fenster und Laternen der neuen Bauten: am Tag ein Schimmer, bei Dunkelheit warm, in der Finsternis violett
-  lichtstimmung(MD.eclipse ? { warm: 1.7, kalt: 1.5, ton: [0.62, 0.36, 1.0], flackern: 1 } : MD.night ? { warm: 1.6, kalt: 1.3, flackern: 1 } : MD.storm ? { warm: 1.25, kalt: 0.8, flackern: 1 } : { warm: 0.55, kalt: 0.5 });
+  lichtstimmung(MD.eclipse ? { warm: 1.7, kalt: 1.5, ton: [0.62, 0.36, 1.0], flackern: 1, mond: [0.11, 0.09, 0.17] } : MD.night ? { warm: 1.6, kalt: 1.3, flackern: 1, mond: [0.105, 0.14, 0.23] } : MD.storm ? { warm: 1.25, kalt: 0.8, flackern: 1 } : { warm: 0.55, kalt: 0.5 });
   // Windmühlen: Flügel drehen sich im Wind; Feuerwarten: Signalfeuer auf der Plattform
   const fluegel = lib.B2_Fluegel ? (L.muehlen || []).map(q => { const m = instantiate('B2_Fluegel'), o = new THREE.Group(); o.add(m); o.position.set(q.x, low(q.x, q.z, 2.2) + q.dy + 9.3, q.z); o.rotation.y = q.rot; m.position.z = 3.05; m.rotation.z = q.ph; group.add(o); return m; }) : [];
   { const F = (L.warten || []).flatMap(q => feuer({ x: q.x, y: low(q.x, q.z, 2.2) - 0.08 + 10.5, z: q.z, bx: 1.1, h: 1.7 })); if (F.length && lib.B2_Warte) group.add(feuerMesh(F)); }
