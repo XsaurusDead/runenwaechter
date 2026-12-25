@@ -166,8 +166,9 @@ if (FEST) {
 const KOL = { UE_Puppenfuss: 0.4, UE_Stabkuebel: 0.24, WI_Baum: 0.92, WI_Geschenk_A: 0.26, WI_Geschenk_B: 0.28, WI_Geschenk_C: 0.23, WI_Baeumchen: 0.16, SD_Rundbank: 1.04, SD_Saeule: 0.34, SD_Ruestung: 0.42, SM_Theke: [1.15, 0.42], SM_Zauberregal: [0.85, 0.28], SM_Stabregal: [0.85, 0.28], SM_Stoffregal: [0.85, 0.32], SM_Vitrine: [0.55, 0.4], SM_Drehbank: [0.7, 0.4], SM_Kleiderstange: [0.75, 0.25], SM_Puppe: 0.27, SM_Naehtisch: [0.35, 0.34], SM_Ankleidespiegel: [0.8, 0.3], SM_Podest: 1.05, SM_Bett: [0.15, 0.98], SM_Schrank: [0.5, 0.34], SM_Schreibtisch: [0.4, 0.36], SM_Truhe: [0.3, 0.28], SM_Sofa: [0.72, 0.46], SM_Trophaeenwand: [1.35, 0.26], SM_Museumssockel: 1.0, SM_Absperrung: 0.12, SM_Schachtisch: 0.55, SM_Zielscheibe: 0.42, SM_Korb: 0.42, SM_Eulenstange: 0.24, SM_TeleskopFuss: 0.98, SM_Orrery: 0.62, SM_Schautafel: 0.24,
   MO_Cauldron: 0.55, MO_Workbench: [0.65, 0.42], MO_Barrel: 0.38, MO_CrateWooden: 0.45, MO_Pflanze_8: 0.32, MO_Pflanze_7: 0.38, MO_Pflanze_6: 0.38, MO_Pflanze_4: 0.2, MO_Pflanze_3: 0.2, MO_CandleStickStand: 0.28, MO_CageSmall: 0.42, MO_NightstandShelf: 0.32, MO_Stool: 0.24, MO_Kamin: [1.25, 0.5], MO_Sessel: 1.15, MO_Tisch_Rund: 0.85, MO_D_Chair: 0.27, MO_Grammophon: 0.36, MO_Harfe: 0.4, MO_Standuhr: 0.34, MO_Bookcase_2_hub: [0.6, 0.2], MO_Bookcase_2_hub_B: [0.6, 0.2], MO_Bench: [1.15, 0.24], MO_MD_CandelabrumTall: 0.3, MO_Spiegel: [0.65, 0.22], MO_TableLarge: [0.95, 0.5], MO_Himmelsglobus: 0.7, MO_Aquarium: [0.35, 0.3], MO_Schaukelstuhl: 0.5, MO_BookStand: 0.32 };
 const HOCH = (o) => (o?.y || 0) > 0.05 && Math.abs((o?.y || 0) - OG) > 0.05;   // steht auf einem Möbel: keine eigene Kollision
-// Gerahmte Karten: Raum, x, y, z, Drehung, Breite, mit Ständer
-export const KARTEN = [['halle', -2.6, 1.55, 2.27, 0.56, 1.5, true], ['flur', 2.27, 1.72, -6.5, -PI / 2, 1.5]];
+// Gerahmte Karten: Raum, x, y, z, Drehung, Breite (Ständer und Rahmen dazu: Bausatz „Karte“, tools/schloss/karte.py)
+export const KARTEN = [['halle', -2.6, 1.55, 2.27, 0.56, 1.5], ['flur', 2.27, 1.72, -6.5, -PI / 2, 1.5]];
+R.halle.moebel.push(['KA_Staender', KARTEN[0][1], KARTEN[0][3], KARTEN[0][4]]); R.flur.moebel.push(['KA_Rahmen', KARTEN[1][1], KARTEN[1][3], KARTEN[1][4], { y: KARTEN[1][2] }]);
 export const STANDPLATZ = { spiegel: [1.72, -2.05], tafelSpiegel: [2.62, -4.3] };
 
 export function makeHubLayout() {
