@@ -78,7 +78,7 @@ export function meteors(sim, T, n, dmg, t0 = 1.2, step = 0.38) {
     const tp = players[i % Math.max(1, players.length)] || T, [x, z] = i < players.length ? [tp.head.x, tp.head.z] : near(sim, tp.head.x, tp.head.z, 8), delay = t0 + i * step;
     sim.io.emit({ t: 'fx', k: 'l5meteor', x: r2(x), z: r2(z), r: 3, d: delay });
     sim.later(delay, () => { if (sim.done || sim.over) return; for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < 3) sim.hurtPlayer(p, dmg, 'Meteor'); sim.io.emit({ t: 'fx', k: 'thud', x: r2(x), z: r2(z), r: 2 });
-      const a0 = sim.rng() * 1.57; for (let j = 0; j < 4; j++) { const a = a0 + j * 1.5708; sim.shoot('hglut', x + Math.cos(a) * 1.2, sim.H(x, z) + 1.0, z + Math.sin(a) * 1.2, Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5, { dmg: dmg * 0.35, src: 'Meteorsplitter', life: 1.1 }); } });
+      const a0 = sim.rng() * 1.57; for (let j = 0; j < 4; j++) { const a = a0 + j * 1.5708; sim.shoot('splitter', x + Math.cos(a) * 1.2, sim.H(x, z) + 1.0, z + Math.sin(a) * 1.2, Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5, { dmg: dmg * 0.35, src: 'Meteorsplitter', life: 1.1 }); } });
   }
 }
 // Zufälliger Punkt auf der Plattform in der Nähe von (x, z)

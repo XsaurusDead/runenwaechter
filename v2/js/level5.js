@@ -5,6 +5,7 @@ import { gangart } from './gang.js';
 import { registerEnemies, registerProj } from './sim.js';
 import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
 import { malEreignis, maleNeu } from './wegmale.js';
+import * as THREE from 'three';
 import { registerLooks, registerProjLooks, registerFx, registerMuster } from './view.js';
 import { makeLayout5, PLAT_R } from './layout5.js';
 import { buildWorld5 } from './world5.js';
@@ -261,9 +262,10 @@ export function register() {
     phoenix: PHOENIX,
     glutritter: MINI.glutritter,   // Miniboss auf dem Vorsprung (minibosse.js)
   });
-  registerProj({ hglut: { r: 0.24, enemy: true }, phglut: { r: 0.3, enemy: true }, phkranz: { r: 0.3, enemy: true }, phfeder: { r: 0.26, enemy: true } });
+  registerProj({ hglut: { r: 0.24, enemy: true }, splitter: { r: 0.24, enemy: true }, phglut: { r: 0.3, enemy: true }, phkranz: { r: 0.3, enemy: true }, phfeder: { r: 0.26, enemy: true } });
   gegnerAnmelden({ registerLooks, registerProj, registerProjLooks, registerRuneProj, registerFx });   // Modelle, Bewegungen, Effekte (Paket „Glutthron“)
-  registerProjLooks({ hglut: [0xff6a20, 0.9, 3], phglut: [0xffb030, 1.3, 1], phkranz: [0xff9a30, 1.2, 0], phfeder: [0xffb040, 1, 0] });
+  registerProjLooks({ hglut: [0xff6a20, 0.9, 3], splitter: [0xff8a30, 0.8, 3], phglut: [0xffb030, 1.3, 1], phkranz: [0xff9a30, 1.2, 0], phfeder: [0xffb040, 1, 0] });
+  registerMuster(5, 'splitter', () => new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff })));   // Kern der Meteorsplitter: Shader schon beim Laden
   registerLooks({ glutritter: MINI_LOOKS.glutritter });
   registerBossFx();
   azgorRegister({ registerLooks, registerFx, registerRuneProj, registerMuster });   // Drache und Phönix: Modelle, Bewegungen, Effekte (Paket „Azgoroth“)
