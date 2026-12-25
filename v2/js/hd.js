@@ -14,7 +14,7 @@ import { feuerFuer } from './feuer.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
-const HORIZONT = /^(morgenhain|dorf|wiesenwerk|lebenswelt\/w1)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
+const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
 export const kitHD = (pfx) => KITS[pfx] ||= { geladen: false, an: false, leicht: false };
 export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];
@@ -49,7 +49,8 @@ const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p
   for (const s of ['weit', 'horizont']) if (l.some(q => q.userData[s])) { let v = 0; const W = []; for (const q of l) { for (const i of q.userData[s] || q.userData.weit || q.index.array) W.push(i + v); v += q.attributes.position.count; } if (v < 65536) g.userData[s] = Uint16Array.from(W); } return g; };
 export function stufen(e, mittel, fern) {
   const da = new Set();
-  for (const p of e.parts) { if (da.has(p.mat)) { p.stufen = [mittel ? null : p.geo, null]; continue; } da.add(p.mat); p.stufen = [mittel ? einNetz(mittel, p.mat) : p.geo, einNetz(fern || mittel, p.mat)]; }
+  for (const p of e.parts) { if (e.laubneu && p.geo.userData.weit) { da.add(p.mat); continue; }   // neue Kronen (laubwerk.js): Äpfel, Blüten und Stamm behalten ihre geprüften Listen
+    if (da.has(p.mat)) { p.stufen = [mittel ? null : p.geo, null]; continue; } da.add(p.mat); p.stufen = [mittel ? einNetz(mittel, p.mat) : p.geo, einNetz(fern || mittel, p.mat)]; }
   // Stoffe, die ein Baustein nur in der Ferne (oder nah nur als bewegtes Teil) hat: ein Dreieck ohne Fläche hält ihnen nah den Platz frei
   for (const x of [mittel, fern]) for (const p of x?.parts || []) if (!da.has(p.mat)) { da.add(p.mat); const q = { ...p, geo: leer(p.geo) }; q.stufen = [mittel ? einNetz(mittel, p.mat) || q.geo : q.geo, einNetz(fern || mittel, p.mat)]; e.parts.push(q); }
 }

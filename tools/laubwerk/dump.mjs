@@ -1,0 +1,5 @@
+// dump.mjs kit.glb Regex ziel.json : Teile samt Kindern (Lage, Normale, Bild-Ecke, Farbe, Dreiecke, Stoff)
+import fs from 'fs'; import { lies, netzteil } from '../assets/glb_lesen.mjs';
+const [kit, re, ziel] = process.argv.slice(2), G = lies(kit), { J } = G, R = new RegExp(re), out = {};
+for (const i of J.scenes[0].nodes) { const q = J.nodes[i]; if (!R.test(q.name)) continue; const L = []; const g = (k, t, tief) => { const x = J.nodes[k], u = [0, 1, 2].map(e => t[e] + (x.translation?.[e] || 0)); if (x.rotation || x.scale || x.matrix) console.log('Achtung Drehung', q.name, x.name); if (x.mesh !== undefined) for (const p of J.meshes[x.mesh].primitives) { const T = netzteil(G, p); L.push({ m: J.materials[p.material].name, knoten: x.name, mov: x.extras?.mov, t: u, P: [...T.P], W: [...T.W], F: T.F ? [...T.F] : null, I: [...T.I] }); } for (const c of x.children || []) g(c, u, 1); }; g(i, [0, 0, 0], 0); out[q.name] = { extras: q.extras, teile: L }; }
+fs.writeFileSync(ziel, JSON.stringify(out)); console.log(Object.keys(out).length, Object.keys(out).join(' '));

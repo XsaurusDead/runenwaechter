@@ -317,6 +317,12 @@ Pilzhaus, Heißluftballon, Blumenwagen, Bienenkörbe, Vogelscheuche, Vogelhaus, 
 der Ebene 1, für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/wiesenwerk.js`, Quellen in `tools/wiesenwerk/`. Fehlt das Kit, bleiben die
 Objekte aus `lebenswelt/w1` stehen. `tools/assets/verschmiert.mjs` sucht Fernstufen, auf denen das Farbbild verschmiert.
 
+**Laubwerk (Paket 49, vom Projektinhaber bereitgestellt):** `laubwerk.glb`, `laubwerk_mobil.glb` (Bausteine `LW_<Name>`, `_mittel`, `_fern`) mit
+`_fern.bin` (nur Weitstufe) und `_mobil_horizont.bin`: neue Kronen für alle Laubbäume, Nadelbäume, Büsche und Apfelbäume der Ebene 1. Ein geschlossenes,
+weiches Blätterdach mit gemaltem Laub, davor Zweige als echte Form (kein Alpha-Test), Tannen aus Quirlen dachförmiger Nadelzweige um einen dunklen Kern.
+`v2/js/laubwerk.js` tauscht nur das Laub in `MH_<Name>`; Stämme, Äste, Blüten und Äpfel bleiben aus dem Morgenhain-Kit. Fehlt das Kit, bleibt alles beim
+Alten. Der Stoff heißt `LW_Leaves_Krone`: Wind, Frost und Beidseitigkeit greifen über den Namen. Quellen in `tools/laubwerk/`.
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:

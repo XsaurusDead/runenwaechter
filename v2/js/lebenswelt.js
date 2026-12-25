@@ -3,6 +3,7 @@
 //   planeWelt(ebene, L)                nach makeLayoutN, vor dem Weltbau: neue Bausteine in die Karte eintragen (mit Kollision)
 //   belebe(ebene, L, world)            nach dem Weltbau: Tiere und Steppenroller; world.update/reset/dispose werden umhüllt
 // Fehlt eine Datei, bleibt die Ebene (oder das eine Tier) wie bisher. Tiere sind nur Darstellung: jeder Spieler sieht sie bei sich, die Simulation kennt sie nicht.
+import { tauscheLaub } from './laubwerk.js';
 import * as THREE from 'three';
 import { lib, creatures, loadCreature, spawnCreature, figurStufen } from './assets.js';
 import { kitHD, zusatzHD, stufen } from './hd.js';
@@ -29,7 +30,7 @@ export async function ladeTiere(ebene, leicht) {
 }
 export async function ladeLebenswelt(ebene, { loadKit, light }) {
   const pfx = PFX[ebene]; if (!pfx) return;
-  await Promise.all([kitHD(pfx).geladen && !kitHD(pfx).leben ? zusatzHD(loadKit, `lebenswelt/w${ebene}${light ? '_mobil' : ''}`, pfx).then(() => ebene === 1 ? ladeWiese(loadKit, light) : null).then(() => { kitHD(pfx).leben = true; }).catch(e => console.warn('Lebendige Welten fehlen auf Ebene', ebene, e)) : null, ladeTiere(ebene, light)]);
+  await Promise.all([kitHD(pfx).geladen && !kitHD(pfx).leben ? zusatzHD(loadKit, `lebenswelt/w${ebene}${light ? '_mobil' : ''}`, pfx).then(() => ebene === 1 ? (tauscheLaub(), ladeWiese(loadKit, light)) : null).then(() => { kitHD(pfx).leben = true; }).catch(e => console.warn('Lebendige Welten fehlen auf Ebene', ebene, e)) : null, ladeTiere(ebene, light)]);
 }
 // Das Schloss: zehn Möbel (w0.glb, Stoffe des Mondschlosses), Katze und Eule. Aufgestellt werden sie in schlossplan.js und schloss.js
 export async function ladeSchlossleben(loadKit, leicht) {
