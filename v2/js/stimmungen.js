@@ -56,4 +56,3 @@ export const ZELT = {
     luft: { sonne: [0.27, 0.5, 0.62], glut: 0.14, farbe: [0.75, 0.55, 1.0], schaerfe: 4, boden: { ueber: 0.1, dicke: 1.4, dichte: 0.012, max: 0.5, farbe: [0.230, 0.180, 0.390] } } },
   schloss: { bilder: [...NACHT, 'tal'], himmel: { ...NACHTHIMMEL, hor: [0.085, 0.080, 0.190] }, nacht: SCHLOSS },
 };
-export const zeltVon = (L) => ZELT[L.variant];

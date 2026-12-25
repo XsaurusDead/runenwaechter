@@ -187,4 +187,4 @@ export const sonne = {
   // Sonnenuhr: nur im wandernden Schatten des Zeigers ist es sicher
   sonnenuhr(K) { const m = K.mitte(), h = 0.46, v = (K.rnd() < 0.5 ? 1 : -1) * 0.5, d = 2.6, dauer = 7, T = K.e.target, g = T ? atan2(T.head.x - m.x, T.head.z - m.z) + K.rnd(-1, 1) : 0, einmal = new Map(); K.sage('Die Sonnenuhr!', 'Bleibt im Schatten des Zeigers'); feld(K, 'uhr', { g: 0, d, zeit: dauer, k: 0.42, einmal, ab: 0.55, src: 'Brennende Sonne', werte: { h, v, dreh: r3(g) }, drin: (x, z, t) => { const q = hypot(x, z); return q < 1.6 || abs(winkel(atan2(x, z) - g - v * t)) > h + 0.35 / max(1.6, q); } }); fest(K, 1.0, () => halte(K, 1.2)); },
 };
-export const naheSpieler = naechster, sogEreignis = sog, dinge = geh, muster = feld;
+export const sogEreignis = sog, dinge = geh, muster = feld;
