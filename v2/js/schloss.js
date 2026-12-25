@@ -127,7 +127,7 @@ export class Raumbau {
   oberwand(W, X, b, y0, y1) { const sy = (y1 - y0) / 2.45; this.setz('SB_Tapete_T', W.clone().multiply(lage(X, y0 - 1.22 * sy, 0, 0, [b / 2, sy, 1])), this.r.tapete); this.setz('SB_Gesims', W.clone().multiply(lage(X, this.r.h - 4, 0, 0, [b / 2, 1, 1]))); }
   bodenDecke() {
     const r = this.r, nx = Math.max(1, Math.round(r.b / 2)), nz = Math.max(1, Math.round(r.t / 2)), sx = r.b / nx / 2, sz = r.t / nz / 2;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = -r.b / 2 + (i + 0.5) * r.b / nx, z = -(j + 0.5) * r.t / nz; this.setz('SB_' + r.boden, this.M(x, 0, z, 0, [sx, 1, sz])); if (r.decke === 'Decke' || r.decke === 'Balkendecke') this.setz('SB_' + r.decke, this.M(x, r.h, z, 0, [sx, 1, sz])); }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = -r.b / 2 + (i + 0.5) * r.b / nx, z = -(j + 0.5) * r.t / nz; this.setz('SB_' + r.boden, this.M(x, 0, z, 0, [sx, 1, sz])); if (r.decke === 'Decke' || r.decke === 'Balkendecke') this.setz('SB_' + r.decke, this.M(x, r.h, z, 0, [sx, 1, sz])); if (r.decke === 'Balkendecke') for (const p of hinterlage()) this.batch.addGeo(p.geo, raumstoff(p.mat, true), this.M(x + 0.03, r.h + 0.012, z - 0.03, 0, [sx, 1, sz])); }
   }
   einrichten() {
     const r = this.r; for (const [n, x, z, ry, o] of r.moebel) { const m = this.moebel(n, x, z, ry, o); if (n === 'MO_Kamin') { if (lib.MO_Kaminfeuer) { this.setz('MO_Kaminfeuer', m, null, p => !p.mat.userData.feuer); for (const p of lib.MO_Kaminfeuer.parts) if (p.mat.userData.feuer) { const f = new THREE.Mesh(p.geo.clone(), p.mat); f.geometry.userData = {}; f.matrixAutoUpdate = false; f.matrix.copy(m); f.frustumCulled = false; f.renderOrder = 2; f.name = 'feuer'; this.g.add(f); this.feuernetz = f; } } this.lampe(V(0, 1.15, 0.85).applyMatrix4(m), 5.5, { c: FEUER, r: 0.7, weit: 11, feuer: 1 }); this.schein(V(0, 1.12, 0.0).applyMatrix4(m), 1.9); this.funken.push([V(0, 1.05, 0.05).applyMatrix4(m), 0.9]); } }
@@ -235,6 +235,11 @@ function glasdach(b) {
   b.lampe(b.P(1.5, 7.5, -r.t / 2), 9, { c: MOND, r: 14, weit: 14, feuer: 0, roh: true });
 }
 const BALKEN = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1);
+// Zwischen den Brettern der Balkendecke bleiben haarfeine Fugen, durch die man ins Leere sieht: dieselben Bretter liegen leicht versetzt noch einmal dahinter
+let bretter = null;
+function hinterlage() {
+  return bretter ||= (lib.SB_Balkendecke?.parts || []).map(p => { const P = p.geo.attributes.position, N = p.geo.attributes.normal, I = p.geo.index.array, l = []; for (let i = 0; i < I.length; i += 3) if ([0, 1, 2].every(k => Math.abs(P.getY(I[i + k]) + 0.04) < 0.004 && N.getY(I[i + k]) < -0.9)) l.push(I[i], I[i + 1], I[i + 2]); const geo = p.geo.clone(); geo.userData = { shared: true }; geo.setIndex(l); return { geo, mat: p.mat, n: l.length }; }).filter(p => p.n);
+}
 // ---- Kuppel der Sternwarte: dieselben Rippen und Ringe wie in der Halle, nur kleiner; die Ecken der Decke füllt ein Sternenkranz
 function sternkuppel(b) {
   const r = b.r, k = 0.405, R = A * k, c = V(0, r.h, -r.t / 2), kreis = 48, P = [], N = [], U = [], I = [], h = r.b / 2;
