@@ -5,7 +5,9 @@ const T2 = Math.PI * 2, sin = (hz, t, p = 0) => Math.sin(T2 * hz * t + p), stoss
 const schnapp = (t, t0, auf = 0.05, ab = 5) => t < t0 ? 0 : t < t0 + auf ? weich((t - t0) / auf) : Math.exp(-(t - t0 - auf) * ab);   // schnell hin, langsam zurück
 
 export class Buehne {
-  constructor(f, P) { this.f = f; this.P = P; this.r = new Map(); this.y = [0, 0, 0]; this.fuss = {}; this.hand = {}; this.lid = 0; this.w = null; }
+  constructor(f, P) { this.f = f; this.P = P; this.r = new Map(); this.y = [0, 0, 0]; this.fuss = {}; this.hand = {}; this.lid = 0; this.w = null; this.sk = new Map(); this.lg = new Map(); }
+  dehn(i, k) { if (i !== undefined) this.lg.set(i, (this.lg.get(i) || 1) * k); }
+  gr(i, x, y = x, z = x) { if (i === undefined || i < 0) return; const o = this.sk.get(i) || [1, 1, 1]; this.sk.set(i, [o[0] * x, o[1] * y, o[2] * z]); }
   d(i, x = 0, y = 0, z = 0) { if (i === undefined || i < 0) return; const r = this.r.get(i) || [0, 0, 0]; r[0] += x; r[1] += y; r[2] += z; this.r.set(i, r); }
   rumpf(x, y, z) { this.d(this.f.becken, x, y, z); }
   brust(x, y, z) { const { brust, becken } = this.f; if (brust !== undefined) this.d(brust, x, y, z); else this.d(becken, x * 0.6, y * 0.6, z * 0.6); }
@@ -14,7 +16,7 @@ export class Buehne {
   weg(x, y, z) { const h = this.f.h; this.y[0] += x * h; this.y[1] += y * h; this.y[2] += z * h; }
   tritt(k, x, y, z, n = 0) { const h = this.f.h, o = this.fuss[k] || [0, 0, 0, 0]; this.fuss[k] = [o[0] + x * h, o[1] + y * h, o[2] + z * h, o[3] + n]; }
   ohr(x, y = 0, z = 0) { for (const i of this.f.ohren) this.d(i, x, y * this.f.sx(i), z * this.f.sx(i)); }
-  schwanz(x, y, z = 0, welle = 0, t = 0) { const L = this.f.schwanz; L.forEach((i, k) => this.d(i, x / Math.sqrt(k + 1), y * (welle ? Math.sin(T2 * welle * t - k * 0.75) : 1), z)); }
+  schwanz(x, y, z = 0, welle = 0, t = 0) { const L = this.f.schwanz; if (this.f.tier && L.length > 3) { x *= 2.6 / L.length; y *= 3.4 / L.length; } L.forEach((i, k) => this.d(i, x / Math.sqrt(k + 1), y * (welle ? Math.sin(T2 * welle * t - k * 0.75) : 1), z)); }
   arm(x, a, b, c = 0, ell = 0, hx = 0) { const A = this.f.arme[x]; if (!A) return; this.d(A.a, a, 0, b * x); this.d(A.b, ell, c * x, 0); if (A.c !== undefined) this.d(A.c, hx); }   // a: vor (−) zurück (+), b: abspreizen, ell: Ellbogen beugen (−)
   greif(x, p, w) { const o = this.hand[x]; this.hand[x] = o && o.w > w ? o : { p, w }; }   // Hand zu einem Punkt (Welt)
   weit(i, k) { const v = this.f.weit?.[i]; if (v) this.d(i, v[0] * k, v[1] * k, v[2] * k); }   // Anteil der größten Auslenkung, die dieser Knochen in irgendeinem Clip hat
@@ -24,7 +26,8 @@ export class Buehne {
   fertig(spur) {
     const { f, P } = this, F = f.fuesse(P); if (lang(this.y)) { const o = f.par[f.becken], q = o < 0 ? null : f.fk(P).q[o]; P.t[f.becken] = plus(P.t[f.becken], q ? qv(qi(q), this.y) : this.y); spur.t.add(f.becken); }
     for (const [i, r] of this.r) { f.dreh(P, i, ...r); spur.r.add(i); } if (this.lid > 0) for (const i of f.lider) if (f.zu[i]) { const l = log(P.q[i]), n = lang(l) / lang(f.zu[i]); if (n < this.lid) f.dreh(P, i, ...mal(f.zu[i], this.lid - n)); spur.r.add(i); }
-    f.stelle(P, F, this.fuss, spur);
+    if (this.lid > 0) for (const i in f.augzu) { const z = f.augzu[i], s = P.s[i]; P.s[i] = s.map((x, e) => Math.min(x, 1 + (z[e] - 1) * this.lid)); spur.s.add(+i); } for (const [i, g] of this.lg) { P.t[i] = P.t[i].map(x => x * g); spur.t.add(i); } for (const [i, g] of this.sk) { P.s[i] = P.s[i].map((x, e) => x * g[e]); spur.s.add(i); }
+    if (f.tier) f.beine.forEach((b, k) => { if (!this.fuss[k] && F[k].p[1] - f.lo[1] > f.h * 0.42) { const W = f.fk(P); F[k] = { ...F[k], p: b.c !== undefined ? W.p[b.c] : F[k].p, q: null }; } }); f.stelle(P, F, this.fuss, spur);
     for (const [x, { p, w }] of Object.entries(this.hand)) { const A = f.arme[x]; if (!A || w <= 0.001) continue; const W = f.fk(P), ist = plus(W.p[A.b], qv(W.q[A.b], A.ende)), Z = plus(mal(ist, 1 - w), mal(p, w)), pol = plus(W.p[A.a], [+x * f.h * 0.55, -f.h * 0.6, -f.h * 0.15]); f.ik(P, A, Z, null, w > 0.02 ? plus(mal(W.p[A.b], 1 - w), mal(pol, w)) : null); spur.r.add(A.a); spur.r.add(A.b); }
   }
 }
@@ -64,7 +67,7 @@ export const G = {
   drehen: (f, b, u, e, t, s, k) => { const v = halt(u, 0, 0.26, 0.7, 1); b.rumpf(0, s * 0.30 * v * k, 0); b.weg(-s * 0.05 * v, -0.03 * v, 0); b.kopf(0, s * 0.22 * v, 0); b.schwanz(0, -s * 0.10 * v); },
   putzen: (f, b, u, e, t, s, k) => { const n = f.beine.findIndex(L => L.x === s), v = halt(u, 0, 0.22, 0.78, 1), L = f.beine[n], K = b.kopfort(), F = f.fuesse(b.P)[n].p, Z = [K[0] + s * f.h * 0.10, K[1] - f.h * (0.10 + 0.14 * sin(2.6, t)), K[2] + f.h * (0.62 + 0.10 * sin(2.6, t, 1.3))], d = mal(minus(Z, F), v / f.h); b.tritt(n, d[0], d[1] + 0.35 * v * (1 - v), d[2]); b.kopf(0.10 * v + 0.05 * sin(2.6, t) * v, s * 0.12 * v, 0); b.weg(-s * 0.04 * v, -0.04 * v, 0); for (const i of f.zangen) b.weit(i, 0.3 * v * (0.5 + 0.5 * sin(2.6, t))); },
   stich: (f, b, u, e, t, s, k) => { const aus = halt(u, 0, 0.42, 0.5, 0.58), zu = halt(u, 0.5, 0.58, 0.62, 0.9), nach = u > 0.58 ? Math.exp(-(u - 0.58) * 9) * Math.sin((u - 0.58) * 60) : 0; f.schwanz.forEach((i, j) => b.d(i, (-0.13 * aus + 0.17 * zu + 0.03 * nach) * k, s * 0.04 * aus * (j % 2 ? -1 : 1))); b.weg(0, -0.08 * aus - 0.03 * zu, -0.07 * aus + 0.10 * zu); b.rumpf(0.05 * zu, 0, 0); b.kopf(-0.04 * aus, 0, 0); },
-  fuehler: (f, b, u, e, t, s, k) => { f.tuch.forEach(K => { if (/^Fuehler/.test(f.B[K[0]])) { const x = f.sx(K[0]); b.d(K[0], 0.34 * sin(1.3, t, x) * e * k, 0.30 * sin(0.9, t, x * 1.4) * e, 0); } }); b.kopf(0.05 * sin(1.3, t) * e, 0.12 * sin(0.65, t) * e, 0); for (const i of f.zangen) b.weit(i, 0.35 * e * Math.max(0, sin(2.4, t))); },
+  fuehler: (f, b, u, e, t, s, k) => { f.tuch.forEach(K => { if (/^(Fuehler|Feeler|Antenna)/.test(f.B[K[0]])) { const x = f.sx(K[0]); b.d(K[0], 0.34 * sin(1.3, t, x) * e * k, 0.30 * sin(0.9, t, x * 1.4) * e, 0); } }); b.kopf(0.05 * sin(1.3, t) * e, 0.12 * sin(0.65, t) * e, 0); for (const i of f.zangen) b.weit(i, 0.35 * e * Math.max(0, sin(2.4, t))); },
   surren: (f, b, u, e, t, s, k) => { const v = halt(u, 0, 0.2, 0.75, 1); f.B.forEach((n, i) => { if (/^Shell/.test(n)) b.weit(i, 0.55 * v); if (/^Wing/.test(n)) { b.weit(i, 0.6 * v); b.d(i, 0, 0, 0.16 * sin(11, t) * v * f.sx(i)); } if (/^Schwinge/.test(n)) b.weit(i, 0.5 * v); }); b.weg(0, 0.05 * v + 0.01 * sin(11, t) * v, 0); b.rumpf(0.04 * v, 0, 0.012 * sin(5.5, t) * v); },
   // ---- Schlangen
   wiegen: (f, b, u, e, t, s, k) => { f.hals.forEach((i, j) => { b.d(i, 0.03 * sin(0.8, t, -j) * e, 0.05 * sin(0.4, t, -j * 0.9) * e, s * 0.13 * sin(0.4, t, -j * 0.9) * e * k); }); b.d(f.kopf, 0.05 * sin(0.8, t, -2) * e, 0.10 * sin(0.4, t, -2.4) * e, -s * 0.20 * sin(0.4, t, -2) * e * k); },
