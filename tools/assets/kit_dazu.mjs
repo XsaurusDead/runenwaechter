@@ -1,8 +1,9 @@
 // Bausteine aus einem fertig gepackten Kit in ein anderes gepacktes Kit übernehmen (z. B. neue Pflanzen in <kit>_plus.glb). Die gepackten Daten werden
 // unverändert übernommen, Stoffe nach Namen zugeordnet; Bilder kommen nicht mit. Gleichnamige Bausteine im Ziel werden ersetzt (alte Daten vorher mit teilkit entfernen).
 //   node kit_dazu.mjs ziel.glb quelle.glb Name Name …      (danach stufen.mjs / weitstufe.mjs für das Ziel neu laufen lassen)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; const [ziel, quelle, ...N] = process.argv.slice(2);
-const lies = (p) => { const b = fs.readFileSync(p), n = b.readUInt32LE(12); return { J: JSON.parse(b.subarray(20, 20 + n)), B: b.subarray(28 + n, 28 + n + b.readUInt32LE(20 + n)) }; };
+const lies = (p) => { const b = lesePackung(p), n = b.readUInt32LE(12); return { J: JSON.parse(b.subarray(20, 20 + n)), B: b.subarray(28 + n, 28 + n + b.readUInt32LE(20 + n)) }; };
 const Z = lies(ziel), Q = lies(quelle), J = Z.J, V = Q.J, out = [Z.B]; let len = Z.B.length; const MESH = 'EXT_meshopt_compression';
 const da = new Set(N), alt = J.scenes[0].nodes.length; J.scenes[0].nodes = J.scenes[0].nodes.filter(i => !da.has(J.nodes[i].name)); const weg = alt - J.scenes[0].nodes.length;
 const vn = new Map(), an = new Map(), mn = new Map(), sn = new Map(J.materials.map((m, i) => [m.name, i])), leer = J.buffers.length > 1 ? 1 : null;

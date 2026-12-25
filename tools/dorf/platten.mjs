@@ -1,9 +1,10 @@
 // Fernplatten einbauen (platten.py): hängt ihre Ecken hinten an die Netze eines schon gepackten Kits, tauscht die Bilder und schreibt die Dreieckslisten als _fern.bin.
 // Alle vorhandenen Ecken behalten ihre Nummer, gerechnete Fernstufen bleiben gültig.
 //   MESHOPT=… node platten.mjs <kit.glb gepackt> <Ordner von platten.py> <ziel.glb> <platten_fern.bin>
+import { lesen as lesePackung } from '../assets/packen.mjs';
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
 const lib = process.env.MESHOPT, load = (n) => import(pathToFileURL(path.resolve(lib, n)).href), { MeshoptEncoder: E } = await load('meshopt_encoder.module.js'), { MeshoptDecoder: D } = await load('meshopt_decoder.module.js'); await E.ready; await D.ready;
-const [quelle, ordner, ziel, liste] = process.argv.slice(2), EXT = 'EXT_meshopt_compression', b = fs.readFileSync(quelle), jl = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + jl)), B = b.subarray(28 + jl), { hoch, teile } = JSON.parse(fs.readFileSync(ordner + '/platten.json'));
+const [quelle, ordner, ziel, liste] = process.argv.slice(2), EXT = 'EXT_meshopt_compression', b = lesePackung(quelle), jl = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + jl)), B = b.subarray(28 + jl), { hoch, teile } = JSON.parse(fs.readFileSync(ordner + '/platten.json'));
 if (J.asset.extras?.platten) { console.log('Platten sind schon drin'); process.exit(0); } J.asset.extras = { ...J.asset.extras, platten: 1 };
 const chunks = []; let len = 0, fall = 0; const put = (u) => { const o = len; chunks.push(u); len += u.length; const p = (4 - len % 4) % 4; if (p) { chunks.push(new Uint8Array(p)); len += p; } return o; };
 const NC = { VEC2: 2, VEC3: 3, VEC4: 4 }, BITS = { POSITION: 17, TEXCOORD_0: 16, NORMAL: 12 }, NEU = { POSITION: 'P', NORMAL: 'N', TEXCOORD_0: 'U' }, wer = new Map(), kopf = [], daten = []; let ab = 0;

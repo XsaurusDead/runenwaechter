@@ -16,15 +16,16 @@
 //   LOCH=4 so viel mal schlimmer zählt ein Bildpunkt, durch den man plötzlich hindurchsieht
 //   NUR=<Regex> nur diese Bausteine · PXR=1260 Bildpunkte je Radiant
 // Braucht python3 mit Pillow (liest die Farbbilder des Kits). Danach weitdeckel.mjs (falls keine dritte Entfernung) und rueckseiten.mjs neu ausführen.
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { execFileSync } from 'child_process'; import { lies, netzteil, vereinfache, schuetze, klumpen, S as MS } from './glb_lesen.mjs'; import { dichte, schmier } from './verschmiert.mjs';
-const altlesen = (f) => { const B = fs.readFileSync(f), kl = B.readUInt32LE(0), I = new Uint16Array(new Uint8Array(B.subarray(4 + kl)).buffer); return new Map(JSON.parse(B.subarray(4, 4 + kl)).map(e => [e[0] + '|' + e[1], { e, L: [0, 1, 2].map(k => e[5 + 2 * k] && e[4 + 2 * k] >= 0 ? I.subarray(e[4 + 2 * k], e[4 + 2 * k] + e[5 + 2 * k]) : null) }])); };
+const altlesen = (f) => { const B = lesePackung(f), kl = B.readUInt32LE(0), I = new Uint16Array(new Uint8Array(B.subarray(4 + kl)).buffer); return new Map(JSON.parse(B.subarray(4, 4 + kl)).map(e => [e[0] + '|' + e[1], { e, L: [0, 1, 2].map(k => e[5 + 2 * k] && e[4 + 2 * k] >= 0 ? I.subarray(e[4 + 2 * k], e[4 + 2 * k] + e[5 + 2 * k]) : null) }])); };
 const ALT = process.env.ALT ? altlesen(process.env.ALT) : new Map(), MEHR = (process.env.MEHR || '').split(',').filter(Boolean).map(altlesen), schreib = (ziel, kopf, daten) => { const K = Buffer.from(JSON.stringify(kopf)), pad = (4 - K.length % 4) % 4, H = Buffer.alloc(4); H.writeUInt32LE(K.length + pad); fs.writeFileSync(ziel, Buffer.concat([H, K, Buffer.alloc(pad, 32), ...daten])); };
 const [was, ziel, kit, ent] = process.argv.slice(2); if (was === 'waehle') { waehle(); process.exit(0); }
 const VON = (process.env.VON || '').split(' ').filter(Boolean).map(t => { const [re, r] = t.split('='); return [new RegExp(re), r.split(';').map(q => q.split(',').map(Number))]; });
 const D = ent.split(',').map(Number), LMAX = +(process.env.LMAX || 40), NUR = new RegExp(process.env.NUR || '.'), PXR = +(process.env.PXR || 1260), [TK, TN] = (process.env.TEIL || '0/1').split('/').map(Number);
 const G = lies(kit), { J } = G, namen = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
 // ---- Farbbilder als rohe Bildpunkte
-const TEX = new Map(); { const b = fs.readFileSync(kit), n = b.readUInt32LE(12), B = b.subarray(28 + n); const roh = (i, t) => { const v = J.bufferViews[J.images[i].bufferView]; return execFileSync('python3', ['-I', '-c', t], { input: B.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), maxBuffer: 1 << 27 }); };
+const TEX = new Map(); { const b = lesePackung(kit), n = b.readUInt32LE(12), B = b.subarray(28 + n); const roh = (i, t) => { const v = J.bufferViews[J.images[i].bufferView]; return execFileSync('python3', ['-I', '-c', t], { input: B.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), maxBuffer: 1 << 27 }); };
   const lade = (i) => { if (!TEX.has(i)) TEX.set(i, { gross: +roh(i, `import sys,io;from PIL import Image;print(max(Image.open(io.BytesIO(sys.stdin.buffer.read())).size))`).toString(), stufen: new Map(), hole(n) { if (!this.stufen.has(n)) this.stufen.set(n, roh(i, `import sys,io;from PIL import Image;sys.stdout.buffer.write(Image.open(io.BytesIO(sys.stdin.buffer.read())).convert('RGB').resize((${n},${n}),Image.BOX).tobytes())`)); return this.stufen.get(n); } }); return TEX.get(i); };
   for (const m of J.materials) { const t = m.pbrMetallicRoughness?.baseColorTexture; if (t) { const q = J.textures[t.index], i = q.extensions?.EXT_texture_webp?.source ?? q.source; if (J.images[i]?.bufferView !== undefined) m.bild = lade(i); } } }
 // Farbbild in der Auflösung, die das Spiel auf diese Entfernung zeigt (s Bildpunkte je Meter): ein verkleinertes Bild würde verschmierte Dreiecke verschleiern
@@ -95,7 +96,7 @@ schreib(ziel, { D, kopf }, daten); console.log(zaehler, 'Bausteine gezählt,', k
 function waehle() {
   const SPIEL = (process.env.SPIEL || '').split(' ').filter(Boolean).map(t => { const i = t.lastIndexOf('='); return [new RegExp(t.slice(0, i)), t.slice(i + 1).split(',').map(Number)]; });
   const LA = process.argv[4].split(',').map(Number), neu = [], daten = [], da = new Set(), SU = LA.map(() => [0, 0, 0, 0, 0]), B1 = new Map(); let ab = 0, voll = 0;
-  for (const f of process.argv.slice(5)) { const B = fs.readFileSync(f), kl = B.readUInt32LE(0), { D, kopf } = JSON.parse(B.subarray(4, 4 + kl)), I = new Uint32Array(new Uint8Array(B.subarray(4 + kl)).buffer);
+  for (const f of process.argv.slice(5)) { const B = lesePackung(f), kl = B.readUInt32LE(0), { D, kopf } = JSON.parse(B.subarray(4, 4 + kl)), I = new Uint32Array(new Uint8Array(B.subarray(4 + kl)).buffer);
     for (const [name, i, n, zahl, F] of kopf) { if (process.env.NICHT && new RegExp(process.env.NICHT).test(name)) continue; voll += zahl / 3; da.add(name + '|' + i); const alt = ALT.get(name + '|' + i), z = B1.get(name) || B1.set(name, [0, ...D.map(() => [0, 0, 0, 0])]).get(name); z[0] += zahl / 3;
       const SP = SPIEL.find(([re]) => re.test(name))?.[1];
       const W = F.map((R, k) => { const la = (LA[k] ?? LA[0]) * (SP?.[k] ?? 1); let b = null; for (const r of R) if (!b || r[2] + la * r[1] / 3 < b[2] + la * b[1] / 3) b = r; const a = R.find(r => r[3]) || [0, zahl, 0]; [a[1] / 3, b[1] / 3, a[2], b[2]].forEach((x, q) => { SU[k][q] += x; z[k + 1][q] += x; }); return I.subarray(b[0], b[0] + b[1]); });

@@ -2,6 +2,7 @@
 //   ZIEL=<Ordner aus werk.py> MESHOPT=… node karte.mjs <Nr>   →  v2/assets/arena/a<Nr>_karte.bin und a<Nr>_karte_mobil.bin
 //   BAUTEN='b2 b2d' … node karte.mjs 2   →  Bauten aus tools/bauten: v2/assets/bauten/b2_karte.bin und b2_karte_mobil.bin
 // Aufbau: Länge des Kopfs (u32), Kopf {name: [erste Ecke, Ecken, erster Index, Indizes, Maß, 0]}, Lagen i16×4, Normalen i8×4, Farben u8×4, Dreiecke u16
+import { lesen as lesePackung } from '../assets/packen.mjs';
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { lies, netzteil, S } from '../assets/glb_lesen.mjs';
 const OHNE = /Kuppel|Krone|Rippe|Kette|Korb|Girlande/;   // hängt über der Arena und nähme auf der Karte nur die Sicht
 const BAU = process.env.BAUTEN?.trim().split(/\s+/), N = process.argv[2], ZIEL = process.env.ZIEL || 'bl/aus', O = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../v2/assets/arena'), K = 1024, OB = path.join(O, '../bauten');
@@ -12,7 +13,7 @@ const lin = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
 const KITS = BAU ? BAU.map(g => ({ g, G: lies(`${OB}/${g}_mobil.glb`), FA: bild('farbe', g), GL: bild('glut', g) })) : [{ G: lies(`${O}/a${N}_mobil.glb`), FA: bild('farbe'), GL: bild('glut') }];
 // Häuser und kleine Türme (NAH): Netz aus den Fernstufen des Kits, jede Fläche mit ihrer eigenen Farbe aus dem Atlas. Gemittelt über Dach und Wand würden sie zu grauen Steinen
 const NAH = /_(Haus|Kapelle|Muehle|Warte|Fluegel|Brunnen|Schmiede|Schenke|Speicher|Pochwerk|Zelt|Stand)/;
-const liste = (datei, k) => { const M = new Map(), b = fs.readFileSync(datei), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, e, z, ...L] of JSON.parse(b.subarray(4, 4 + n))) if (L[k * 2 + 1]) M.set(name + '|' + i, I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1])); return M; };
+const liste = (datei, k) => { const M = new Map(), b = lesePackung(datei), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, e, z, ...L] of JSON.parse(b.subarray(4, 4 + n))) if (L[k * 2 + 1]) M.set(name + '|' + i, I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1])); return M; };
 const ort = (U, V) => (Math.min(K - 1, Math.max(0, Math.floor(V * K))) * K + Math.min(K - 1, Math.max(0, Math.floor(U * K)))) * 3;
 
 // Raster: alle Ecken einer Zelle fallen zusammen (Mittelwert), was dabei zu Strichen wird, fällt weg. Verträgt lose Quader, an denen meshoptimizer hängen bleibt

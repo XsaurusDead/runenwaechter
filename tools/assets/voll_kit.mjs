@@ -1,7 +1,8 @@
 // Einzelmodelle (volle Fassung, ein GLB je Baustein) zu einem Kit ohne Bilder zusammenlegen: Vorstufe für die feinen PC-Zusatzkits (<kit>_plus.glb).
 //   node voll_kit.mjs ziel.glb kit.glb Ordner Name Name …      Namen mit Vorsatz (RK_Kiste); Knoten, Bewegung und „ersetzt“ wie im Kit. Danach kit_schonend.mjs, glb_pack.mjs, stufen.mjs
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; const [ziel, kit, ordner, ...N] = process.argv.slice(2);
-const lies = (p) => { const b = fs.readFileSync(p), n = b.readUInt32LE(12); return { J: JSON.parse(b.subarray(20, 20 + n)), B: b.subarray(28 + n) }; };
+const lies = (p) => { const b = lesePackung(p), n = b.readUInt32LE(12); return { J: JSON.parse(b.subarray(20, 20 + n)), B: b.subarray(28 + n) }; };
 const K = lies(kit).J, oben = new Map(K.scenes[0].nodes.map(i => [K.nodes[i].name, K.nodes[i]])), stoffe = [], sn = new Map(), J = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: stoffe, accessors: [], bufferViews: [] }, out = []; let len = 0;
 const stoff = (m) => { if (!sn.has(m.name)) { const q = structuredClone(m); delete q.normalTexture; delete q.emissiveTexture; if (q.pbrMetallicRoughness) delete q.pbrMetallicRoughness.baseColorTexture; sn.set(m.name, stoffe.push(q) - 1); } return sn.get(m.name); };
 const ext = new Set();

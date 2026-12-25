@@ -1,9 +1,10 @@
 // Fernste Stufe voller Bücherregale: Der Vereinfacher lässt ganze Bücher fallen (jedes ist ein eigener Körper), die Reihen werden schwarz. Hier behält jedes Buch seinen Rücken als
 // flaches Rechteck auf vorhandenen Ecken, der Rest des Regals (Bretter, Wangen, Schmuck) kommt aus der bisherigen Liste.
 //   MESHOPT=… node buecherfern.mjs <kit.glb> <kit_fern.bin> <Regex der Regale>        ersetzt die zweite Stufe in der Liste
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil } from './glb_lesen.mjs';
 const [kit, liste, regex] = process.argv.slice(2), G = lies(kit), { J } = G, R = new RegExp(regex), neu = new Map(), alt = new Map();
-const B = fs.readFileSync(liste), kl = B.readUInt32LE(0), kopf = JSON.parse(B.subarray(4, 4 + kl)), A = new Uint16Array(new Uint8Array(B.subarray(4 + kl)).buffer); for (const e of kopf) alt.set(e[0] + '|' + e[1], A.subarray(e[6], e[6] + e[7]));
+const B = lesePackung(liste), kl = B.readUInt32LE(0), kopf = JSON.parse(B.subarray(4, 4 + kl)), A = new Uint16Array(new Uint8Array(B.subarray(4 + kl)).buffer); for (const e of kopf) alt.set(e[0] + '|' + e[1], A.subarray(e[6], e[6] + e[7]));
 for (const top of J.scenes[0].nodes) {
   const q = J.nodes[top]; if (!R.test(q.name) || /_(mittel|fern|rand)$/.test(q.name)) continue;
   J.meshes[q.mesh].primitives.forEach((p, nr) => {

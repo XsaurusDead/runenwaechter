@@ -1,8 +1,9 @@
 // Große Bausteine (über 62000 Ecken) in zwei Netze desselben Bausteins teilen: untere und obere Hälfte, immer ganze lose Stücke. Läuft vor glb_pack.mjs.
 //   node zerteile.mjs a.glb a_mobil.glb …   (ungepackte GLB aus werk.py)
+import { lesen as lesePackung } from '../assets/packen.mjs';
 import fs from 'fs';
 for (const datei of process.argv.slice(2)) {
-  const b = fs.readFileSync(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)); let BIN = b.subarray(28 + n), da = 0; if ((J.extensionsUsed || []).includes('EXT_meshopt_compression')) throw new Error('schon gepackt: ' + datei);
+  const b = lesePackung(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)); let BIN = b.subarray(28 + n), da = 0; if ((J.extensionsUsed || []).includes('EXT_meshopt_compression')) throw new Error('schon gepackt: ' + datei);
   const les = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0); return a.componentType === 5126 ? new Float32Array(BIN.buffer.slice(BIN.byteOffset + o, BIN.byteOffset + o + a.count * 12)) : Uint32Array.from(a.componentType === 5125 ? new Uint32Array(BIN.buffer.slice(BIN.byteOffset + o, BIN.byteOffset + o + a.count * 4)) : new Uint16Array(BIN.buffer.slice(BIN.byteOffset + o, BIN.byteOffset + o + a.count * 2))); };
   for (const m of J.meshes) for (const p of [...m.primitives]) {
     const z = J.accessors[p.attributes.POSITION].count; if (z < 62000) continue; const P = les(p.attributes.POSITION), I = les(p.indices), V = new Int32Array(z), je = new Map(), w = (i) => { while (V[i] !== i) i = V[i] = V[V[i]]; return i; };

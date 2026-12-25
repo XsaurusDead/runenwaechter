@@ -4,6 +4,7 @@
 // Passt eine Liste nicht zum Netz (neu gebautes Kit), bleibt das Netz, wie es ist.
 import * as THREE from 'three';
 import { lib } from './assets.js';
+import { hole } from './packung.js';
 import { laenger } from './figurrueck.js';
 
 function anlegen(geo, S) {
@@ -13,7 +14,7 @@ function anlegen(geo, S) {
   geo.setIndex(new THREE.BufferAttribute(dazu(geo.index.array, S[0]), 1)); if (u.fern) u.fern = [dazu(u.fern[0], S[1]), dazu(u.fern[1], S[2])]; if (u.weit) u.weit = dazu(u.weit, S[3]);
 }
 export async function rueckseiten(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);
+  const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);
   for (const [name, i, ecken, zahl, ...L] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) {
     const U = lib[name]?.luecken, g = U?.includes(i) ? null : lib[name]?.parts[U ? i - U.filter(q => q < i).length : i]?.geo; if (!g || g.attributes.position.count !== ecken || g.index?.count !== zahl) continue;
     anlegen(g, [0, 1, 2, 3].map(k => L[k * 2 + 1] ? I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]) : null));

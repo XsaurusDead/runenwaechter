@@ -3,6 +3,7 @@
 // Alle Miniaturen liegen in einem einzigen Netz (ein Zeichenaufruf); Aufspringen, Wind, Wolken und Vögel rechnet der Shader. Eine Karte je Ebene, alle Spieler teilen sie.
 import * as THREE from 'three';
 import { lader } from './lader.js';
+import { hole } from './packung.js';
 import { LAVA_Y } from './layout5.js';
 
 export const RK = 0.42;            // Halbmesser der Karte in Metern
@@ -19,7 +20,7 @@ function mitArena({ geo, T }, puffer) {
 export function ladeKarte(id, leicht) {
   if (KIT.id === id && KIT.p) return KIT.p;
   KIT.netz?.geo.dispose(); KIT.id = id; KIT.netz = null; KIT.leicht = !!leicht;
-  const art = leicht ? '_mobil' : '', hol = (u) => fetch(`assets/${u}_karte${art}.bin`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), arena = id === 4 ? null : hol('arena/a' + id), bauten = BAUTEN.has(id) ? hol('bauten/b' + id) : null;   // Kampfarena (in Ebene 4 liegt sie in der Pyramide) und Bauten aus tools/bauten
+  const art = leicht ? '_mobil' : '', hol = (u) => hole(`assets/${u}_karte${art}.bin`).catch(() => null), arena = id === 4 ? null : hol('arena/a' + id), bauten = BAUTEN.has(id) ? hol('bauten/b' + id) : null;   // Kampfarena (in Ebene 4 liegt sie in der Pyramide) und Bauten aus tools/bauten
   return KIT.p = lader.loadAsync(`assets/karte_${id}${art}.glb`).then(async g => { const b = await arena, b2 = await bauten; if (KIT.id !== id) return; g.scene.traverse(o => { if (o.isMesh && o.userData.stuecke) KIT.netz = { geo: o.geometry, T: o.userData.stuecke }; }); for (const q of [b, b2]) if (q && KIT.netz) KIT.netz = mitArena(KIT.netz, q); }).catch(e => { if (KIT.id === id) { KIT.p = null; KIT.id = 0; } console.warn('Kartenkit fehlt, es bleibt bei der einfachen Karte', e); });
 }
 

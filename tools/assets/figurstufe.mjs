@@ -4,6 +4,7 @@
 //   KLEIN: eigene Körper ab dieser Größe in Metern bleiben erhalten (Augen, Stacheln, Gepäck), auch wenn das Ziel dadurch überschritten wird
 //   VOLL: Netze mit mehr Dreiecken bleiben ganz (Federkleid und Schuppen der Drachen: ausgelichtet hätten sie Löcher). Drachen: KLEIN=0.12 VOLL=20000 … 0.26 0.03
 //   ALT=<bisherige Datei>: nur die angegebenen Figuren neu rechnen, alle anderen Einträge übernehmen
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import path from 'path'; import { lies, netzteil, vereinfache, schuetze } from './glb_lesen.mjs';
 const KLEIN = +(process.env.KLEIN || 0), VOLL = +(process.env.VOLL || 1e9); const [ziel, anteil, fehler, ...dateien] = process.argv.slice(2), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0;
 // Zusammenhängende Körper des Netzes: Nummer je Ecke, dazu Größe, Mitte und Dreiecke
@@ -33,7 +34,7 @@ for (const d of dateien) {
     kopf.push([name, T.n, T.I.length, ab, N.length]); daten.push(Buffer.from(Uint16Array.from(N).buffer)); ab += N.length;
   }
 }
-if (process.env.ALT) { const b = fs.readFileSync(process.env.ALT), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer), neu = new Map(kopf.map((k, i) => [k.slice(0, 3).join(), [k, daten[i]]])), da = new Set(kopf.map(k => k[0])); const K2 = [], D2 = []; ab = 0;
+if (process.env.ALT) { const b = lesePackung(process.env.ALT), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer), neu = new Map(kopf.map((k, i) => [k.slice(0, 3).join(), [k, daten[i]]])), da = new Set(kopf.map(k => k[0])); const K2 = [], D2 = []; ab = 0;
   for (const k of JSON.parse(b.subarray(4, 4 + n))) { const q = neu.get(k.slice(0, 3).join()); if (!q && da.has(k[0])) continue; neu.delete(k.slice(0, 3).join()); const L = q ? q[1] : Buffer.from(Uint16Array.from(I.subarray(k[3], k[3] + k[4])).buffer); K2.push([k[0], k[1], k[2], ab, L.length / 2]); D2.push(L); ab += L.length / 2; }
   for (const [k, L] of neu.values()) { K2.push([k[0], k[1], k[2], ab, L.length / 2]); D2.push(L); ab += L.length / 2; } kopf.splice(0, kopf.length, ...K2); daten.splice(0, daten.length, ...D2); }
 const K = Buffer.from(JSON.stringify(kopf)), pad = (4 - K.length % 4) % 4, H = Buffer.alloc(4); H.writeUInt32LE(K.length + pad); fs.writeFileSync(ziel, Buffer.concat([H, K, Buffer.alloc(pad, 32), ...daten]));

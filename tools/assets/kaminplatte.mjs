@@ -1,7 +1,8 @@
 // Mörtelplatte hinter den Rußziegeln der Feuerkammer (MO_Kamin, PC-Kit): der Vereinfacher hatte die Platte aufgerissen, durch die Fugen war das Zimmer dahinter zu sehen.
 //   MESHOPT=… node kaminplatte.mjs mondschloss.glb      (hängt ein kleines Netz als letztes Teil an; Fernstufen bleiben gültig; einmal ausführen)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies } from './glb_lesen.mjs';
-const datei = process.argv[2], { J } = lies(datei), b = fs.readFileSync(datei), n = b.readUInt32LE(12); let BIN = Buffer.from(b.subarray(28 + n, 28 + n + b.readUInt32LE(20 + n)));
+const datei = process.argv[2], { J } = lies(datei), b = lesePackung(datei), n = b.readUInt32LE(12); let BIN = Buffer.from(b.subarray(28 + n, 28 + n + b.readUInt32LE(20 + n)));
 const top = J.nodes.find(q => q.name === 'MO_Kamin'); if (top.children.some(i => J.nodes[i].extras?.platte)) { console.log('schon da'); process.exit(0); }
 const erstes = J.meshes[J.nodes[top.children[0]].mesh].primitives[0], P = [], N = [], C = [], U = [], I = [], R = 4;
 for (let r = 0; r <= R; r++) for (const x of [-0.897, 0.897]) { P.push(x, 0.722 + r / R * 1.155, -0.3615); N.push(0, 0, 1); C.push(2900, 1500, 1450, 65535); U.push((x + 0.895) * 1.2507 - 0.4231, r % 2 ? 0.9829 : 0.9702); if (r < R) { const a = r * 2; I.push(a, a + 1, a + 3, a, a + 3, a + 2); } }

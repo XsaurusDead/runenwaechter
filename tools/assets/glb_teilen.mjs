@@ -1,7 +1,8 @@
 // Ein Kit in zwei Dateien teilen: node glb_teilen.mjs kit.glb "Name1 Name2 …" auswahl.glb rest.glb
 // Bilder, die in beiden Teilen vorkommen, erkennt der Lader an der Prüfsumme im Bildnamen (#…) und hält sie nur einmal im Speicher.
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import crypto from 'crypto';
-const [src, namen, a, b] = process.argv.slice(2), wahl = new Set(namen.split(/\s+/)), S = fs.readFileSync(src), jl = S.readUInt32LE(12), text = S.subarray(20, 20 + jl).toString('utf8'), BIN = S.subarray(28 + jl), EXT = 'EXT_meshopt_compression';
+const [src, namen, a, b] = process.argv.slice(2), wahl = new Set(namen.split(/\s+/)), S = lesePackung(src), jl = S.readUInt32LE(12), text = S.subarray(20, 20 + jl).toString('utf8'), BIN = S.subarray(28 + jl), EXT = 'EXT_meshopt_compression';
 for (const [ziel, drin] of [[a, (n) => wahl.has(n)], [b, (n) => !wahl.has(n)]]) {
   const J = JSON.parse(text), neu = {}, nimm = (art, i) => { const m = neu[art] ||= new Map(); if (!m.has(i)) m.set(i, m.size); return m.get(i); };
   const knoten = (i) => { const k = J.nodes[i]; if (k.mesh !== undefined) k.mesh = nimm('meshes', k.mesh); if (k.children) k.children = k.children.map(knoten); return nimm('nodes', i); };

@@ -3,9 +3,10 @@
 // <kit>_rueck.bin bleiben unberührt. Geladen von horizont() in mondschloss.js, geschaltet mit der vierten Zahl in StaticBatch({ stufen: [a, b, c, d] }).
 //   MESHOPT=… GU=0.15 GF=0.1 node horizont.mjs ziel_horizont.bin kit.glb kit_fern.bin kit_rueck.bin [Anteil = 0.42] [größter Fehler in m = 0.2]
 //   nach jeder Änderung am Kit, seinen Fernstufen oder Rückseiten neu ausführen (passen die Zahlen nicht mehr, übergeht das Spiel den Eintrag)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache, klumpen, schuetze } from './glb_lesen.mjs';
 const GU = +(process.env.GU || 0.15), GF = +(process.env.GF || 0.1), [ziel, kit, fern, rueck, a = 0.42, f = 0.2] = process.argv.slice(2).map((x, i) => i > 3 ? +x : x), G = lies(kit), { J } = G, namen = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
-const datei = (p) => { const M = new Map(); if (!p || !fs.existsSync(p)) return M; const b = fs.readFileSync(p), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, e, z, ...L] of JSON.parse(b.subarray(4, 4 + n))) M.set(name + '|' + i, { e, z, L: [0, 1, 2, 3].map(k => L[k * 2 + 1] && L[k * 2] >= 0 ? I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]) : null) }); return M; };
+const datei = (p) => { const M = new Map(); if (!p || !fs.existsSync(p)) return M; const b = lesePackung(p), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, e, z, ...L] of JSON.parse(b.subarray(4, 4 + n))) M.set(name + '|' + i, { e, z, L: [0, 1, 2, 3].map(k => L[k * 2 + 1] && L[k * 2] >= 0 ? I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]) : null) }); return M; };
 const F = datei(fern), R = datei(rueck), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0; const aus = [];
 // wie anlegen() in rueckseiten.js: Gegenstücke auf eigenen Ecken mit umgedrehter Lichtrichtung
 function samtRueck(T, S) {

@@ -2,9 +2,10 @@
 // Stufe der Bausteine neu, die deutlich darüber liegen; nahe und mittlere Listen und alle übrigen Einträge bleiben, wie sie sind. Danach rueckseiten.mjs für dasselbe Kit.
 //   MESHOPT=… node weitdeckel.mjs kit_fern.bin kit.glb [Dreiecke je m² = 180] [größter Fehler in m = 0.035] [nur Namen (Regex)]
 //   180 je m² passt zu 22 m Abstand auf der Quest (rund 50 Bildpunkte je Meter); für 30 m reichen 100, für 40 m 60.
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache } from './glb_lesen.mjs';
 const [bin, kit, dichte = 180, fehler = 0.035, nur = '.'] = process.argv.slice(2), G = lies(kit), { J } = G, namen = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name)), re = new RegExp(nur);
-const roh = fs.readFileSync(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), wo = new Map(alt.map(e => [e[0] + '|' + e[1], e])), kopf = [], daten = [], neu = new Map(); let ab = 0, vor = 0, nach = 0; const aus = [];
+const roh = lesePackung(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), wo = new Map(alt.map(e => [e[0] + '|' + e[1], e])), kopf = [], daten = [], neu = new Map(); let ab = 0, vor = 0, nach = 0; const aus = [];
 const lege = (L) => { const o = ab; daten.push(Buffer.from(Uint16Array.from(L).buffer)); ab += L.length; return [o, L.length]; }, liste = (e, k) => e && e[4 + 2 * k] >= 0 && e.length > 5 + 2 * k ? I0.subarray(e[4 + 2 * k], e[4 + 2 * k] + e[5 + 2 * k]) : null;
 for (const top of J.scenes[0].nodes) {
   const name = J.nodes[top].name; if (/_mittel$|_Wolke_|RoofTower/.test(name) || namen.has(name + '_fern') || !re.test(name)) continue;   // gezeichnet wird in der Ferne die _fern-Fassung, wenn es sie gibt

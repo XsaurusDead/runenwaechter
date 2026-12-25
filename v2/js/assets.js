@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { ohneTextur, Zellwerk, Streuwerk } from './cells.js';
 import { lader } from './lader.js';
+import { hole } from './packung.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { moveInfo, moveGeo, moveMaterial } from './rfmove.js';
@@ -189,7 +190,7 @@ export async function loadCreature(key, url) {
 // wählt die Entfernung den Abschnitt. Alle Exemplare teilen sich das Netz, darum steht der Abschnitt danach wieder auf der vollen Liste.
 // namen: Schlüssel in creatures -> Dateiname, ab: Entfernung in Metern
 export async function figurStufen(url, namen, ab) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+  const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
   for (const [key, datei] of Object.entries(namen)) creatures[key]?.scene.traverse(o => {
     const g = o.geometry, r = o.isMesh && !g.userData.figur && g.index && rohmass(g), q = r && kopf.find(k => k[0] === datei && k[1] === r[0] && k[2] === r[1]); if (!q) return;
     const K = fernRueck(g, I.subarray(q[3], q[3] + q[4])), N = g.index.array, J = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(N.length + K.length); J.set(N); J.set(K, N.length); g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, N.length); g.userData.figur = [N.length, K.length, ab];

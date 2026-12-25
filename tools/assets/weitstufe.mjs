@@ -2,10 +2,11 @@
 // auf denselben Ecken. Ergänzt eine vorhandene <kit>_fern.bin (stufen.mjs / fernstufen.mjs) um zwei Werte je Eintrag [.., Anfang, Länge];
 // Einträge nur mit Weitstufe (Bausteine mit eigener _fern-Fassung, Waldrand) haben als ersten Anfang -1. Geladen von fernstufen() in mondschloss.js.
 //   MESHOPT=… node weitstufe.mjs kit_fern.bin kit.glb [Anteil Fehler Laubanteil]     (Fehler in Metern; nach stufen.mjs und nach jeder Änderung am Kit ausführen)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache, klumpen, schuetze } from './glb_lesen.mjs';
 const GU = +(process.env.GU || 0.01), GF = +(process.env.GF || 0), SCH = +(process.env.SCHUTZ || 0);   // Gewichte der Texturlage und der Eckfarben; SCHUTZ (m): Flächen ab dieser Kantenlänge fallen nie weg (Fahnentuch, Kistenwände, Böden)
 const [bin, kit, a = 0.3, f = 0.14, laub = 0.45] = process.argv.slice(2).map((x, i) => i > 1 ? +x : x), G = lies(kit), { J } = G, namen = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
-const roh = fs.readFileSync(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), wo = new Map(), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0, zahl = 0;
+const roh = lesePackung(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), wo = new Map(), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0, zahl = 0;
 const lege = (N) => { const o = ab; daten.push(Buffer.from(Uint16Array.from(N).buffer)); ab += N.length; return [o, N.length]; };
 for (const e of alt) { const k = e.slice(0, 4); if (e[4] >= 0) k.push(...lege(I0.subarray(e[4], e[4] + e[5])), ...lege(I0.subarray(e[6], e[6] + e[7]))); else continue; wo.set(e[0] + '|' + e[1], k); kopf.push(k); }
 for (const top of J.scenes[0].nodes) {

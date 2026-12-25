@@ -423,6 +423,18 @@ unverändert). `v2/js/lader.js` ist der gemeinsame Lader mit dem passenden Decod
   weiteren Baustein des Grasland-Kits, gehört er in `stage1_schloss.glb`; ohne ihn meldet die Konsole „Baustein fehlt“.
 - Blender kann die gepackten Dateien nicht öffnen. Die ungepackten Fassungen liegen in der Git-Geschichte (Stand `97ce436`).
 
+## Verlustfreie Packung (`RWZ1`)
+
+GitHub Pages erlaubt höchstens 1 GB je Seite. Deshalb liegen Modelle und Listen (`.glb`, `.bin`) zusätzlich verlustfrei gepackt in `v2/assets`, unter ihrem alten Namen.
+Das Spiel packt sie beim Laden aus (`v2/js/packung.js`, eingehängt in `lader.js` und `hole()`), rohe Dateien gehen genauso.
+
+- **Packen** läuft in `node tools/fassung.mjs` von selbst mit. Neue Dateien also einfach roh hineinlegen.
+- **Auspacken** vor Blender oder Python: `node tools/assets/packen.mjs auf [Dateien oder Ordner]`. Ergebnis ist Byte für Byte die ursprüngliche Datei.
+- Werkzeuge in Node lesen mit `lesen(datei)` aus `packen.mjs`, das nimmt beides.
+- `tools/assets/packen.json` merkt sich, bei welchen Dateien sich das Packen nicht lohnt.
+
+Listen speichern den Abstand zur vorigen Zahl, erst alle unteren, dann alle oberen Bytes: 82 → 12 MB. Alles zusammen: 1.038 → 784 MB, je Ebene auf der Brille rund ein Drittel weniger zu laden.
+
 ## Wasser (Ebene 1 bis 4)
 
 Neues Wasser samt 20 Modellen rund ums Ufer (Vorsatz `WA_`), vom Projektinhaber bereitgestellt.

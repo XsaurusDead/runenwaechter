@@ -1,8 +1,9 @@
 // Löcher in den Fernstufen suchen: zeichnet jeden Baustein aus zwölf Richtungen als Tiefenbild und zählt Stellen, an denen eine gröbere Stufe den Blick
 // mehr als 0,5 m tiefer lässt als das volle Netz. Ausgabe je Baustein und Stufe in Promille der Bildfläche.   MESHOPT=… node deckung.mjs kit.glb kit_fern.bin [kit_horizont.bin]
+import { lesen as lesePackung } from '../assets/packen.mjs';
 import fs from 'fs'; import { lies, netzteil } from '../assets/glb_lesen.mjs';
 const [kit, ...listen] = process.argv.slice(2), G = lies(kit), { J } = G, B = 220, NUR = new RegExp(process.env.NUR || '.');
-const datei = (p) => { const M = new Map(), b = fs.readFileSync(p), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, , , ...L] of JSON.parse(b.subarray(4, 4 + n))) M.set(name + '|' + i, [0, 1, 2].filter(k => L[k * 2 + 1] !== undefined).map(k => I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]))); return M; }, F = listen.map(datei);
+const datei = (p) => { const M = new Map(), b = lesePackung(p), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, , , ...L] of JSON.parse(b.subarray(4, 4 + n))) M.set(name + '|' + i, [0, 1, 2].filter(k => L[k * 2 + 1] !== undefined).map(k => I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]))); return M; }, F = listen.map(datei);
 const BL = []; for (const [n, h] of [[8, 0.1], [4, 0.55]]) for (let i = 0; i < n; i++) { const a = 0.2 + i / n * Math.PI * 2, c = Math.cos(h), v = [Math.sin(a) * c, Math.sin(h), Math.cos(a) * c], r = [Math.cos(a), 0, -Math.sin(a)], o = [v[1] * r[2] - v[2] * r[1], v[2] * r[0] - v[0] * r[2], v[0] * r[1] - v[1] * r[0]]; BL.push([r, o, v]); }
 for (const top of J.scenes[0].nodes) {
   const q = J.nodes[top]; if (!NUR.test(q.name)) continue; const T = J.meshes[q.mesh].primitives.map(p => netzteil(G, p)), stufen = [T.map(t => t.I)]; for (const M of F) { const n = M.get(q.name + '|0')?.length || 0; for (let k = 0; k < n; k++) stufen.push(T.map((t, i) => M.get(q.name + '|' + i)?.[k] || t.I)); }

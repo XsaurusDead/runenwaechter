@@ -2,9 +2,10 @@
 // Für Bausteine, deren nahe Fassung feiner geworden ist: In der Ferne bleiben damit so viele Dreiecke wie vorher. Danach rueckseiten.mjs für dasselbe Kit.
 //   MESHOPT=… node einzelstufen.mjs kit_fern.bin kit.glb Name=Stufe1 Name=Stufe1,Stufe2,Weit Name_fern=Weit …
 //   Name=Stufe1: Baustein mit eigener _fern-Fassung (ab der zweiten Grenze steht ohnehin sie) · Name=a,b,c: Baustein ohne eigene Fernfassung · Name_fern=c: Weitstufe der Fernfassung
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache } from './glb_lesen.mjs';
 const [bin, kit, ...N] = process.argv.slice(2), G = lies(kit), { J } = G, will = new Map(N.map(q => { const [n, z] = q.split('='); return [n, z.split(',').map(Number)]; }));
-const roh = fs.readFileSync(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), kopf = [], daten = []; let ab = 0;
+const roh = lesePackung(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), kopf = [], daten = []; let ab = 0;
 const lege = (L) => { const o = ab; daten.push(Buffer.from(Uint16Array.from(L).buffer)); ab += L.length; return [o, L.length]; };
 for (const e of alt) { if (will.has(e[0])) continue; const k = e.slice(0, 4), da = new Map(); for (let i = 4; i < e.length; i += 2) { if (e[i] < 0) { k.push(-1, 0); continue; } const s = e[i] + '|' + e[i + 1]; if (!da.has(s)) da.set(s, lege(I0.subarray(e[i], e[i] + e[i + 1]))); k.push(...da.get(s)); } kopf.push(k); }
 const aus = [];

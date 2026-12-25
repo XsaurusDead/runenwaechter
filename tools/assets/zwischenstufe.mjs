@@ -1,10 +1,11 @@
 // Zwischenstufe: Bausteine mit eigener Fernfassung (<Name>_fern), aber ohne <Name>_mittel, blieben zwischen erster und zweiter Grenze ganz fein. Hier bekommen sie
 // für diese Strecke eine kürzere Dreiecksliste auf denselben Ecken. Ergänzt eine vorhandene <kit>_fern.bin, alle anderen Einträge bleiben Byte für Byte gleich.
 //   MESHOPT=… node zwischenstufe.mjs kit_fern.bin kit.glb Anteil Fehler     (Fehler in Metern; nach stufen.mjs, vor weitstufe.mjs, nach jeder Änderung am Kit)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache, klumpen, schuetze } from './glb_lesen.mjs';
 const GU = +(process.env.GU || 0.04), GF = +(process.env.GF ?? 0.06), SCH = +(process.env.SCHUTZ || '0').split(',')[0], OK = !process.env.OHNEKLUMPEN;   // wie in stufen.mjs
 const [bin, kit, a = 0.35, f = 0.016] = process.argv.slice(2).map((x, i) => i > 1 ? +x : x), G = lies(kit), { J } = G, da = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
-const roh = fs.readFileSync(bin), n = roh.readUInt32LE(0), kopf = JSON.parse(roh.subarray(4, 4 + n)), I0 = roh.subarray(4 + n), hat = new Set(kopf.filter(e => e[4] >= 0).map(e => e[0] + '|' + e[1])), daten = [I0]; let ab = I0.length / 2, vor = 0, nach = 0, zahl = 0; const liste = [];
+const roh = lesePackung(bin), n = roh.readUInt32LE(0), kopf = JSON.parse(roh.subarray(4, 4 + n)), I0 = roh.subarray(4 + n), hat = new Set(kopf.filter(e => e[4] >= 0).map(e => e[0] + '|' + e[1])), daten = [I0]; let ab = I0.length / 2, vor = 0, nach = 0, zahl = 0; const liste = [];
 const soll = new Map();   // veraltete Einträge (Baustein neu gebaut oder nicht mehr im Kit) fallen weg
 for (const top of J.scenes[0].nodes) { let i = 0; (function geh(k) { const q = J.nodes[k]; if (q.mesh !== undefined) for (const p of J.meshes[q.mesh].primitives) soll.set(J.nodes[top].name + '|' + i++, J.accessors[p.attributes.POSITION].count + '|' + J.accessors[p.indices].count); (q.children || []).forEach(geh); })(top); }
 for (let k = kopf.length - 1; k >= 0; k--) { const e = kopf[k], c = soll.get(e[0] + '|' + e[1]); if (c !== e[2] + '|' + e[3]) { kopf.splice(k, 1); hat.delete(e[0] + '|' + e[1]); } }

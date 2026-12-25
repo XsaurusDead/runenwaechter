@@ -1,6 +1,7 @@
 // Verschmierte Dreiecke in Fernstufen: Fasst der Vereinfacher Ecken aus verschiedenen Inseln des Farbbilds zusammen, zieht sich ein Dreieck quer über das Bild und zeigt
 // Streifen fremder Muster. Maß: Länge einer Kante im Farbbild gegen ihre Länge im Raum, verglichen mit dem vollen Netz.
 //   MESHOPT=… node verschmiert.mjs kit.glb kit_fern.bin [ab]     listet Bausteine, deren Stufen mehr als ab (0.03) ihrer Fläche verschmieren (NAMEN=1: als Suchmuster)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { pathToFileURL } from 'url'; import { lies, netzteil } from './glb_lesen.mjs';
 const masse = (T, L, t) => { const { Q, W } = T; let m = 0, uv = 0; const v = [L[t], L[t + 1], L[t + 2]], X = (i, e) => Q[v[i] * 3 + e], ax = X(1, 0) - X(0, 0), ay = X(1, 1) - X(0, 1), az = X(1, 2) - X(0, 2), bx = X(2, 0) - X(0, 0), by = X(2, 1) - X(0, 1), bz = X(2, 2) - X(0, 2), F = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
   for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3], l = Math.hypot(Q[a * 3] - Q[b * 3], Q[a * 3 + 1] - Q[b * 3 + 1], Q[a * 3 + 2] - Q[b * 3 + 2]), u = Math.hypot(W[a * 5 + 3] - W[b * 5 + 3], W[a * 5 + 4] - W[b * 5 + 4]); if (u > uv) uv = u; if (l > 1e-5 && u / l > m) m = u / l; } return [F, m, uv]; };
@@ -9,7 +10,7 @@ export function dichte(T) { if (T.dichte) return T.dichte; const D = []; let S =
 // Verschmierte Fläche einer Liste in m² (nur Kanten, die im Farbbild auch wirklich ein Stück überspringen)
 export function schmier(T, L, sprung = 0.006) { const { grenze } = dichte(T); let S = 0; if (!grenze) return 0; for (let t = 0; t < L.length; t += 3) { const [F, m, uv] = masse(T, L, t); if (m > grenze && uv > sprung) S += F; } return S; }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [kit, bin, ab = 0.03] = process.argv.slice(2), G = lies(kit), { J } = G, B = fs.readFileSync(bin), kl = B.readUInt32LE(0), I = new Uint16Array(new Uint8Array(B.subarray(4 + kl)).buffer), FERN = new Map(JSON.parse(B.subarray(4, 4 + kl)).map(e => [e[0] + '|' + e[1], e])), aus = [];
+  const [kit, bin, ab = 0.03] = process.argv.slice(2), G = lies(kit), { J } = G, B = lesePackung(bin), kl = B.readUInt32LE(0), I = new Uint16Array(new Uint8Array(B.subarray(4 + kl)).buffer), FERN = new Map(JSON.parse(B.subarray(4, 4 + kl)).map(e => [e[0] + '|' + e[1], e])), aus = [];
   for (const top of J.scenes[0].nodes) { const name = J.nodes[top].name; let i = -1; const z = [0, 0, 0], g = [0, 0, 0]; (function geh(k) { const q = J.nodes[k]; if (q.mesh !== undefined) for (const p of J.meshes[q.mesh].primitives) { i++; const e = FERN.get(name + '|' + i); if (!e || p.attributes.TEXCOORD_0 === undefined) continue; const T = netzteil(G, p); for (let s = 0; s < 3; s++) if (e[5 + 2 * s] && e[4 + 2 * s] >= 0) { z[s] += schmier(T, I.subarray(e[4 + 2 * s], e[4 + 2 * s] + e[5 + 2 * s])); g[s] += dichte(T).flaeche; } } (q.children || []).forEach(geh); })(top);
     if (z.some((x, s) => x > ab * g[s])) aus.push([name, z, g, Math.max(...z)]); }
   aus.sort((a, b) => b[3] - a[3]); if (process.env.NAMEN) { console.log(aus.length ? '^(' + aus.map(a => a[0]).join('|') + ')$' : ''); process.exit(0); }   // NAMEN=1: nur ein Suchmuster für bildstufen.mjs (NUR=…)

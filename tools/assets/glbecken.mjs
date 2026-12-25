@@ -1,8 +1,9 @@
 // glbecken.mjs: GLB mit Meshopt lesen, Ecken bearbeiten, an Ort und Stelle zurückschreiben (gleiche Eckenzahl, gleiche Dreiecke, gleiche Genauigkeit)
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
 const lib = process.env.MESHOPT, load = (n) => import(pathToFileURL(path.resolve(lib, n)).href); const { MeshoptEncoder: E } = await load('meshopt_encoder.module.js'), { MeshoptDecoder: D } = await load('meshopt_decoder.module.js'); await E.ready; await D.ready;
 export function auf(datei) {
-  const b = fs.readFileSync(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), BIN = Buffer.from(b.subarray(28 + n)), V = new Map();
+  const b = lesePackung(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), BIN = Buffer.from(b.subarray(28 + n)), V = new Map();
   const sicht = (i) => { if (V.has(i)) return V.get(i); const v = J.bufferViews[i], e = v.extensions?.EXT_meshopt_compression; let u; if (e) { u = new Uint8Array(e.count * e.byteStride); D.decodeGltfBuffer(u, e.count, e.byteStride, new Uint8Array(BIN.subarray(e.byteOffset || 0, (e.byteOffset || 0) + e.byteLength)), e.mode, e.filter); } else u = new Uint8Array(BIN.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength)); const q = { u, e, s: e?.byteStride || v.byteStride, neu: false }; V.set(i, q); return q; };
   return { J, BIN, sicht, acc: (i) => ({ a: J.accessors[i], v: sicht(J.accessors[i].bufferView) }), bild: (i) => { const v = J.bufferViews[J.images[i].bufferView]; return BIN.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength); },
     zu: (ziel, bilder = {}) => { const teile = []; let ab = 0; const lege = (x) => { const p = (4 - ab % 4) % 4; if (p) { teile.push(Buffer.alloc(p)); ab += p; } const o = ab; teile.push(Buffer.from(x)); ab += x.length; return o; }; let roh = 0; const bv = new Map(J.images?.map((im, i) => [im.bufferView, i]) || []);

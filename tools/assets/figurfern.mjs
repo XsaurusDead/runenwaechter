@@ -2,11 +2,12 @@
 // Die Listen hängen als eigene Zugriffe an der Datei; primitive.extras.fern = [Zugriff, …], die feinste zuerst. Gelesen von fernlisten() in mages.js.
 //   MESHOPT=… node figurfern.mjs Fehler[,Fehler…] datei.glb …     (Fehler in Metern; nach jeder Änderung an einer Figur neu ausführen, vorhandene Listen werden ersetzt)
 //   Quest: node figurfern.mjs .011 …_mobil.glb     PC: node figurfern.mjs .005,.011 ….glb
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { lies, netzteil, vereinfache } from './glb_lesen.mjs';
 const { MeshoptEncoder: E } = await import(pathToFileURL(path.resolve(process.env.MESHOPT, 'meshopt_encoder.module.js')).href); await E.ready; const EXT = 'EXT_meshopt_compression';
 const FE = process.argv[2].split(',').map(Number), S = FE.map(() => 0); let S0 = 0, n = 0, mehr = 0;
 for (const d of process.argv.slice(3)) {
-  let roh = fs.readFileSync(d), jl = roh.readUInt32LE(12), J = JSON.parse(roh.subarray(20, 20 + jl)), bin = roh.subarray(28 + jl, 28 + jl + J.buffers[0].byteLength); const vorher = roh.length;
+  let roh = lesePackung(d), jl = roh.readUInt32LE(12), J = JSON.parse(roh.subarray(20, 20 + jl)), bin = roh.subarray(28 + jl, 28 + jl + J.buffers[0].byteLength); const vorher = roh.length;
   if (J.asset.extras?.fern) { const [v, a, b0, b1] = J.asset.extras.fern; J.bufferViews.length = v; J.accessors.length = a; bin = bin.subarray(0, b0); J.buffers[0].byteLength = b0; J.buffers[1].byteLength = b1; for (const m of J.meshes) for (const p of m.primitives) if (p.extras) delete p.extras.fern; }
   J.asset.extras = { ...J.asset.extras, fern: [J.bufferViews.length, J.accessors.length, J.buffers[0].byteLength, J.buffers[1].byteLength] };
   const G = lies(d), stuecke = [Buffer.from(bin)]; let len = bin.length, fall = J.buffers[1].byteLength; const da = new Map(); const fuell = () => { const p = (4 - len % 4) % 4; if (p) { stuecke.push(Buffer.alloc(p)); len += p; } }; fuell(); fall = Math.ceil(fall / 4) * 4;

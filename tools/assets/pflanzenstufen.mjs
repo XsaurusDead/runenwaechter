@@ -3,9 +3,10 @@
 //   <Name>_fern  Weitstufe: Der Kern der Krone (einzelne Dreiecke) bleibt ganz, von den Blättern nur jedes k-te; bei Nadelbäumen und Halmen fallen nur wenige Zweige weg.
 //   <Name>       (nur ohne eigene _mittel-Fassung) erste Fernstufe: vereinfacht auf denselben Ecken; ab der zweiten steht ohnehin <Name>_fern.
 //   MESHOPT=… node pflanzenstufen.mjs kit_fern.bin kit.glb Anteil-Blätter Name Name …
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache } from './glb_lesen.mjs';
 const [bin, kit, a, ...N] = process.argv.slice(2), ANTEIL = +a, G = lies(kit), { J } = G, will = new Set(N), alle = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
-const roh = fs.readFileSync(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0;
+const roh = lesePackung(bin), n = roh.readUInt32LE(0), alt = JSON.parse(roh.subarray(4, 4 + n)), I0 = new Uint16Array(new Uint8Array(roh.subarray(4 + n)).buffer), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0;
 const lege = (L) => { const o = ab; daten.push(Buffer.from(Uint16Array.from(L).buffer)); ab += L.length; return [o, L.length]; };
 let saat = 7; const zufall = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
 for (const e of alt) { if (will.has(e[0])) continue; const k = e.slice(0, 4); for (let i = 4; i < e.length; i += 2) k.push(...(e[i] >= 0 ? lege(I0.subarray(e[i], e[i] + e[i + 1])) : [-1, 0])); kopf.push(k); }

@@ -1,5 +1,6 @@
 // Gemeinsames Lesen von GLB-Dateien (auch EXT_meshopt_compression) für kit_schonend.mjs und fernstufen.mjs.
 // MESHOPT=<node_modules/meshoptimizer> zeigt auf das Paket meshoptimizer@0.22.0 (außerhalb des Projekts installieren).
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
 const dir = process.env.MESHOPT || 'node_modules/meshoptimizer', load = (n) => import(pathToFileURL(path.resolve(dir, n)).href);
 export const { MeshoptSimplifier: S } = await load('meshopt_simplifier.module.js'); const { MeshoptDecoder: D } = await load('meshopt_decoder.module.js');
@@ -7,7 +8,7 @@ await S.ready; await D.ready; S.useExperimentalFeatures = true;
 const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, VOLL = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
 
 export function lies(datei) {
-  const b = fs.readFileSync(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), BIN = b.subarray(28 + n);
+  const b = lesePackung(datei), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), BIN = b.subarray(28 + n);
   const V = (J.bufferViews || []).map(v => {
     const e = v.extensions?.EXT_meshopt_compression, q = e || v, roh = new Uint8Array(BIN.subarray(q.byteOffset || 0, (q.byteOffset || 0) + q.byteLength)); if (!e) return { u: roh, s: v.byteStride };
     const u = new Uint8Array(e.count * e.byteStride); D.decodeGltfBuffer(u, e.count, e.byteStride, roh, e.mode, e.filter); return { u, s: e.byteStride };

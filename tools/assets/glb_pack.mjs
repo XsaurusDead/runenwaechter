@@ -5,6 +5,7 @@
 // --ordnung: Ecken und Dreiecke bleiben in ihrer Reihenfolge (nötig, wenn der Code Teile nach ihr einfärbt); mit Regex nur bei Knoten,
 //            deren Name passt
 // Lagen auf 17, Farben und Normalen auf 12 Bit genau; Indizes, Gewichte, Zeiten und Bilder bleiben unverändert.
+import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
 const lib = process.env.MESHOPT || 'node_modules/meshoptimizer', load = (n) => import(pathToFileURL(path.resolve(lib, n)).href);
 const { MeshoptEncoder: E } = await load('meshopt_encoder.module.js'), { MeshoptDecoder: D } = await load('meshopt_decoder.module.js'); await E.ready; await D.ready;
@@ -12,7 +13,7 @@ const args = process.argv.slice(2), FLACH = args.includes('--flach'), FOLGE = ar
 const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, EXT = 'EXT_meshopt_compression';
 
 for (const file of files) {
-  const src = fs.readFileSync(file), jl = src.readUInt32LE(12), J = JSON.parse(src.subarray(20, 20 + jl).toString('utf8')), BIN = src.subarray(28 + jl);
+  const src = lesePackung(file), jl = src.readUInt32LE(12), J = JSON.parse(src.subarray(20, 20 + jl).toString('utf8')), BIN = src.subarray(28 + jl);
   if (J.extensionsUsed?.includes(EXT)) { console.log(path.basename(file), 'ist schon gepackt'); continue; }
   const read = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], T = CT[a.componentType], c = NC[a.type], st = v.byteStride || c * T.BYTES_PER_ELEMENT, o = (v.byteOffset || 0) + (a.byteOffset || 0), out = new T(a.count * c), dv = new DataView(BIN.buffer, BIN.byteOffset, BIN.byteLength), B = T.BYTES_PER_ELEMENT, get = { 5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16', 5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32' }[a.componentType];
     for (let k = 0; k < a.count; k++) for (let e = 0; e < c; e++) out[k * c + e] = dv[get](o + k * st + e * B, true); return { A: out, c, ct: a.componentType, n: a.count, norm: !!a.normalized, type: a.type }; };

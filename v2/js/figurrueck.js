@@ -3,6 +3,7 @@
 // mit umgedrehter Lichtrichtung und denselben Knochengewichten. Welche das sind, steht je Ordner in rueck.bin und rueck_mobil.bin
 // (tools/assets/figurrueck.cjs), getrennt für die feine Fassung und die Fernlisten. Passt eine Liste nicht zum Netz, bleibt es, wie es ist.
 import * as THREE from 'three';
+import { hole } from './packung.js';
 
 // Merkmal um die Ecken aus L verlängern; dreh: Vorzeichen umkehren. Ecken liegen auf vollen vier Byte, wie die Grafikkarte sie mag
 export function laenger(a, L, dreh) {
@@ -15,8 +16,8 @@ export function laenger(a, L, dreh) {
 // Listen eines Ordners: Kopf als JSON [[Datei, Netz, Ecken, Indizes, [Anfang, Zahl] je Liste], …], danach die Nummern der Dreiecke als Abstände (7 Bit je Byte)
 const ordner = new Map();
 const listen = (url) => {
-  if (!ordner.has(url)) ordner.set(url, fetch(url).then(async r => {
-    if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), D = new Uint8Array(b, 4 + n), M = new Map();
+  if (!ordner.has(url)) ordner.set(url, hole(url).then(b => {
+    const n = new DataView(b).getUint32(0, true), D = new Uint8Array(b, 4 + n), M = new Map();
     for (const [datei, netz, ecken, zahl, ...L] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) M.set(datei + '|' + netz, { ecken, zahl, L: L.map(([ab, z]) => { const T = new Uint32Array(z); let t = 0; for (let i = 0; i < z; i++) { let v = 0, s = 0, c; do { c = D[ab++]; v |= (c & 127) << s; s += 7; } while (c & 128); T[i] = t += v; } return T; }) });
     return M;
   }).catch(e => { console.warn('Rückseiten der Figuren fehlen:', url, e); return new Map(); }));

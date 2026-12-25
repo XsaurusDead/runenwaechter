@@ -1,7 +1,8 @@
 // Fernplatten von Hand in fertige Fernlisten setzen (statt sie von bildstufen.mjs wählen zu lassen) und Eckenzahl und Dreieckszahl an den Bausatz anpassen:
 //   MESHOPT=… node platten_rein.mjs <kit.glb> <kit_fern.bin> <platten_fern.bin | -> <ziel_fern.bin> [Regex der Bausteine] [ab Stufe 1…3]
+import { lesen as lesePackung } from '../assets/packen.mjs';
 import fs from 'fs'; import { lies } from '../assets/glb_lesen.mjs';
-const [kit, bin, plat, ziel, re = '.', ab = '3'] = process.argv.slice(2), { J } = lies(kit), R = new RegExp(re), lade = (p) => { const B = fs.readFileSync(p), n = B.readUInt32LE(0); return { K: JSON.parse(B.subarray(4, 4 + n)), I: new Uint16Array(new Uint8Array(B.subarray(4 + n)).buffer) }; };
+const [kit, bin, plat, ziel, re = '.', ab = '3'] = process.argv.slice(2), { J } = lies(kit), R = new RegExp(re), lade = (p) => { const B = lesePackung(p), n = B.readUInt32LE(0); return { K: JSON.parse(B.subarray(4, 4 + n)), I: new Uint16Array(new Uint8Array(B.subarray(4 + n)).buffer) }; };
 const A = lade(bin), P = plat === '-' ? { K: [] } : lade(plat), neu = [], daten = [], teil = (n, i) => { const q = J.nodes[J.scenes[0].nodes.find(k => J.nodes[k].name === n)], p = q && J.meshes[q.mesh]?.primitives[i]; return p && [J.accessors[p.attributes.POSITION].count, J.accessors[p.indices].count]; }; let o = 0, zahl = 0, vor = 0;
 const da = new Set(A.K.map(e => e[0] + '|' + e[1])); for (const e of P.K) if (!da.has(e[0] + '|' + e[1])) console.log('ohne eigene Liste:', e[0]);
 for (const e of A.K) { const t = teil(e[0], e[1]); if (!t) { console.log('fehlt im Bausatz:', e[0]); continue; } const q = [e[0], e[1], ...t], p = R.test(e[0]) && P.K.find(x => x[0] === e[0] && x[1] === e[1]);
