@@ -2,7 +2,7 @@
 // Zuordnung und Maße: stages/3-erzherz/Quelle/ANGRIFFE.md. Jeden Effekt gibt es zweimal: <id> für den PC, <id>q für die Quest.
 // Fehlt eine Effektdatei, zeigt jedes Ereignis die bisherige schlichte Fassung (Ring, Staub, Funken).
 import * as THREE from 'three';
-import { preloadRunes } from './rune-player.js';
+import { preloadRunes, augennah } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { sfx } from './audio.js';
 
@@ -10,7 +10,7 @@ const IDS = ['ehhieb', 'ehsprung', 'ehwirbel', 'ehtotenruf', 'ehsteinschlag', 'e
 let LEICHT = false, da = new Set();
 const E = (id) => (LEICHT ? id + 'q' : id);
 export async function ladeErzkampf(leicht) {
-  LEICHT = leicht; const weg = new Set(await preloadRunes(IDS.map(E))); da = new Set(IDS.filter(i => !weg.has(E(i))));
+  LEICHT = leicht; const weg = new Set(await preloadRunes(IDS.map(E))); da = new Set(IDS.filter(i => !weg.has(E(i)))); augennah(IDS.map(E));
   if (da.has('ehirrlicht')) registerRuneProj('irrlicht', E('ehirrlicht'), 0.9, 1.2, 0x5affc8);
 }
 

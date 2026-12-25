@@ -1001,7 +1001,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; Object.assign(LP, MP.stash.lp); } MP.stash = null;
   RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
-  G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hell: (k = 1) => { renderer.toneMappingExposure = 1.05 * SET.hell * k; } }, L, W);   // hell(k): Belichtung, z. B. für die Sonnenfinsternis
+  G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, ruhe: diff.ruhe, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hell: (k = 1) => { renderer.toneMappingExposure = 1.05 * SET.hell * k; } }, L, W);   // hell(k): Belichtung, z. B. für die Sonnenfinsternis
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
   wasserVorbereiten(renderer);

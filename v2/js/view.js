@@ -135,6 +135,7 @@ export class View {
     this.ctx = ctx; this.scene = ctx.scene; this.L = layout; this.world = world;
     this.enemies = new Map(); this.projs = new Map(); this.predicted = new Map(); this.picks = new Map(); this.fliegend = []; this.zones = [];
     this.time = 0; this.bossId = null; this.buffs = [];
+    this.ruhe = ctx.ruhe || 1;   // so viel länger holen gewöhnliche Gegner auf dieser Schwierigkeit aus (progress.js); Bosse behalten ihren Takt
     this.runeFX = new RuneBridge(this);
     this.bw = bosswerk(this);   // Angriffe des Kampfsystems (bosskampf.js)
     // Schatten unter allen Gegnern in einem Aufruf
@@ -322,8 +323,11 @@ export class View {
     const a = v.actions[name] || (/^(Attack_|Attack2|Schrei)/.test(name) ? v.actions.Attack : null); if (!a || v.cur === a && !once) return;
     a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = speed;
     if (v.cur && v.cur !== a) a.crossFadeFrom(v.cur, fade, false);
-    a.play(); v.cur = a;
+    a.play(); v.cur = a; return true;
   }
+
+  // Faktor auf die Ausholzeit eines Gegners (sim.js rechnet sie ebenso)
+  ausholen(v) { return v.def.boss || v.def.mini ? 1 : this.ruhe; }
 
   // Gehen oder Laufen passend zur wirklichen Geschwindigkeit, damit die Füße nicht gleiten; rückwärts läuft der Clip rückwärts (Maße aus gang.js)
   laufe(v, g) {
@@ -554,11 +558,11 @@ export class View {
       v.air = !!L.air && v.ty - this.L.heightAt(v.tx, v.tz) > 1.1; const A = L.air && v.air ? L.air : L;
       // Ebenen können an Ausholen (2), Zuschlagen (3) und Ende (4) eigene Effekte hängen (look.fx)
       if (v.st !== v.fxSt) { const prev = v.fxSt; v.fxSt = v.st; if (prev === 3 && v.st === 2) v.lastSt = 3;   // gleich der nächste Angriff einer Folge: Bewegung von vorn
-        if (L.fx) { if (v.st === 2) L.fx.wind?.(this, v); else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
+        if (L.fx) { if (v.st === 2) { this.runeFX.tempo = 1 / this.ausholen(v); L.fx.wind?.(this, v); this.runeFX.tempo = 1; } else if (v.st === 3) L.fx.active?.(this, v); else if (prev === 3 || prev === 2) L.fx.end?.(this, v, prev); } }
       if (v.dead || v.st === 5) { if (v.lastSt !== 5) { v.lastSt = 5; this.startDeath(v); } continue; }
       else if (v.st === 2 || v.st === 3) {
         // look.rise: Auftauchen aus dem Boden (Ausholen mit Angriff 1); look.alt: abwechselnde Angriffsbewegungen; look.windClip: eigene Bewegung beim Ausholen, Zuschlagen dann mit attack
-        if (v.lastSt !== 2 || (L.ausklang && L.attacks && v.atk !== v.atkClip)) { v.lastSt = 2; v.atkClip = v.atk; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.rise && v.atk === 1 && v.actions[L.rise] ? L.rise : L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); this.play(v, clip, clip === L.rise ? 0.01 : 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2); v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
+        if (v.lastSt !== 2 || (L.ausklang && L.attacks && v.atk !== v.atkClip)) { v.lastSt = 2; v.atkClip = v.atk; if (L.alt) v.altClip = L.alt[(v.nAtk = (v.nAtk ?? v.id) + 1) % L.alt.length]; const clip = L.rise && v.atk === 1 && v.actions[L.rise] ? L.rise : L.attacks ? L.attacks[v.atk] || L.attack : L.windClip && v.st === 2 ? L.windClip : L.alt ? v.altClip : (v.key === 'spider' && v.st === 3 ? L.jump : L.attack); v.takt = null; if (this.play(v, clip, clip === L.rise ? 0.01 : 0.1, true, L.tempo?.[clip] && v.actions[L.death] ? L.tempo[clip] : 1.2)) v.takt = [v.cur, v.cur.timeScale]; v.swung = v.st === 3; v.hieb = L.ausklang ? v.cur : null; }
         else if (v.st === 3 && !v.swung) { v.swung = true; if (L.windClip && !L.attacks) this.play(v, L.attack, 0.08, true, 1.2); }
       }
       else {
@@ -571,6 +575,7 @@ export class View {
         else if (A !== L) this.play(v, A.idle, 0.3);
         else { v.grazeT -= dt; if (L.graze && v.grazeT < 0) { this.play(v, L.graze, 0.3); if (v.grazeT < -5) v.grazeT = 6 + Math.random() * 8; } else this.play(v, L.tarn && v.st === 8 && v.actions[L.tarn] ? L.tarn : L.idle, 0.25); }   // look.tarn: reglos, solange der Gegner niemanden bemerkt hat
       }
+      if (v.takt && v.takt[0] === v.cur) v.cur.timeScale = v.takt[1] / (v.st === 2 ? this.ausholen(v) : 1);   // der Schlag sitzt genau dann, wenn der Schaden kommt
       // Bewegung: ferne Gegner nur in jedem zweiten oder dritten Bild, was gerade niemand sieht gar nicht
       v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun || v.halt && !v.def.boss && !v.def.mini ? 0 : 1) * (v.halt ? 0.12 : 1); if (!v.root.visible) continue;
       const dran = !!v.bossBar || (this.frame + id) % takt(off) === 0; v.skel ??= knochenVon(v.root); for (const s of v.skel) s.rast = !dran;

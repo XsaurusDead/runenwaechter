@@ -2,6 +2,7 @@
 // Das Bodenzeichen des Magmaschlägers zeigt genau die Trefferfläche: Radius range + 0,5 m um ihn herum.
 //   Glutkobold: Glutdreizack · Höllenhund: Glutbiss · Magmaschläger: Glutmal und Magmafaust · Glutkobra: Glutnatter · Sonnenauge: Splittersonne
 import { LAVA_Y } from './layout5.js';
+import { augennah } from './rune-player.js';
 
 export const GT_FX_IDS = ['gt_dreizack', 'gt_biss', 'gt_faust', 'gt_natter', 'gt_sonne', 'gt_mal'];
 let leicht = false;
@@ -9,11 +10,12 @@ const yaw = (v) => v.root.rotation.y, vorn = (v, y = 0) => [Math.sin(yaw(v)), y,
 const boden = (view, v, d = 0) => { const p = am(v, d, 0); p[1] = Math.max(LAVA_Y, view.L.heightAt(p[0], p[2])) + 0.03; return p; };
 // spielt einen Effekt einmal; zu viele gleiche zur selben Zeit bleiben weg (Brille: 2, Rechner: 6)
 function wirke(view, id, teil, opt, dauer) { let n = 0; for (const f of view.runeFX.live) if (f.id === id && f.part === teil) n++; return n >= (leicht ? 2 : 6) ? null : view.runeFX.play(id, teil, { loop: false, life: dauer, ...opt }); }
-const halt = (v) => { for (const f of v.gtFx || []) f?.stop?.(); v.gtFx = []; }, spaeter = (v, t, fn) => (v.gtQ ||= []).push({ t, fn });
-function tick(view, v, dt) { if (!v.gtQ?.length) return; const q = v.gtQ; v.gtQ = []; for (const e of q) { e.t -= dt; if (e.t <= 0) { if (!v.dead && v.st !== 5) e.fn(); } else v.gtQ.push(e); } }
-const klar = (v) => { halt(v); v.gtQ = []; };
+const halt = (v) => { for (const f of v.gtFx || []) f?.stop?.(); v.gtFx = []; };
+// v.gtVor { t, fn }: fn startet t Sekunden vor dem Treffer. Der Rest der Ausholzeit kommt aus dem Fortschritt der Simulation (v.wind), stimmt also auf jeder Schwierigkeit und bei verlangsamten Gegnern
+function tick(view, v) { const e = v.gtVor; if (!e) return; if (v.dead || v.st !== 2) { v.gtVor = null; return; } if ((1 - v.wind) * v.def.windup * view.ausholen(v) * (v.slow ? 2 : 1) <= e.t) { v.gtVor = null; e.fn(); } }
+const klar = (v) => { halt(v); v.gtVor = null; };
 // Nahkampf: Der Effekt startet etwas vor dem Treffer, damit sein Aufschlag mit der Bewegung zusammenfällt
-const nah = (vorlauf, los, ansage, danach, aus = 0.36) => ({ wind(view, v) { klar(v); ansage?.(view, v); spaeter(v, Math.max(0, v.def.windup - vorlauf), () => los(view, v)); }, end(view, v, prev) { v.holdT = aus; if (v.dead || v.st === 5) return klar(v); danach?.(view, v, prev); } });
+const nah = (vorlauf, los, ansage, danach, aus = 0.36) => ({ wind(view, v) { klar(v); ansage?.(view, v); v.gtVor = { t: vorlauf, fn: () => los(view, v) }; }, end(view, v, prev) { const vor = v.gtVor; v.holdT = aus; if (v.dead || v.st !== 4) return klar(v); v.gtVor = null; vor?.fn(); danach?.(view, v, prev); } });
 const schuss = (id, d, y, scale) => ({ wind(view, v) { klar(v); v.gtFx.push(wirke(view, id, 'charge', { at: am(v, d, y), dir: vorn(v), scale, follow: (f) => { f.root.position.fromArray(am(v, d, y)); f.aim?.(vorn(v)); } }, v.def.windup + 0.02)); }, end(view, v) { klar(v); v.holdT = 0.4; } });
 
 const L = { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', hitPause: 0.7, tick };
@@ -30,7 +32,7 @@ export const GT_FILES = { imp: 'CinderImp', spitter: 'EmberCobra', hound: 'HellH
 // Höchstzahl gleicher Effekte richtet sich nach dem Gerät
 export async function ladeGegner({ loadCreature, light }, preloadRunes) {
   leicht = !!light;
-  await Promise.all([preloadRunes(GT_FX_IDS), ...Object.entries(GT_FILES).map(([k, f]) => loadCreature(k, `assets/glutthron/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`)))]);
+  await Promise.all([preloadRunes(GT_FX_IDS).then(() => augennah(GT_FX_IDS)), ...Object.entries(GT_FILES).map(([k, f]) => loadCreature(k, `assets/glutthron/${f}${light ? '_mobil' : ''}.glb`).catch(() => loadCreature(k, `assets/creatures/${f}.glb`)))]);
 }
 export function gegnerAnmelden({ registerLooks, registerProj, registerProjLooks, registerRuneProj, registerFx }) {
   registerLooks(GT_LOOKS); registerProj({ gtgift: { r: 0.24, enemy: true }, gtsonne: { r: 0.24, enemy: true } });

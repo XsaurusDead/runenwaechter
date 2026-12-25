@@ -50,6 +50,23 @@ const sheer=root=>root.traverse(o=>{
   o.material=o.material.clone();o.userData.privateMaterial=true;
   o.material.transparent=true;o.material.depthWrite=false;o.material.opacity*=.19;
 });
+// Augenschutz: Was näher als ab/bis Meter vor der Kamera liegt, blendet aus (Glut weich, feste Teile lösen sich gekörnt auf). Ohne ihn füllen
+// Zähne, Klingen und Lichtbögen eines Treffers in der Brille das ganze Bild. Einmal nach dem Laden aufrufen, vor dem ersten Zeichnen.
+export function augennah(ids,ab=.4,bis=1.15){
+  for(const id of ids)for(const {group} of library.get(id)?.values()||[])group.traverse(o=>{
+    if(!o.isMesh||o.material.userData.nah)return;
+    const m=o.material,fest=m.name==='Core',z=n=>n.toFixed(2);m.userData.nah=true;
+    m.onBeforeCompile=sh=>{
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vNah;')
+        .replace('#include <project_vertex>','#include <project_vertex>\nvNah = length(mvPosition.xyz);');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vNah;')
+        .replace('#include <opaque_fragment>',fest
+          ?`if (vNah < ${z(ab)} + ${z((bis-ab)*.5)} * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;\n#include <opaque_fragment>`
+          :`#include <opaque_fragment>\ngl_FragColor.a *= smoothstep(${z(ab)}, ${z(bis)}, vNah);`);
+    };
+    m.customProgramCacheKey=()=>'nah'+(fest?'fest':'glut')+z(ab)+z(bis);m.needsUpdate=true;
+  });
+}
 export function loadRune(id) {
   if(library.has(id)) return Promise.resolve();
   if(pending.has(id)) return pending.get(id);
@@ -73,7 +90,8 @@ export async function preloadRunes(ids) {
 
 // One instance contains only the requested phase. Materials and geometry stay cached.
 export class RunePlayer {
-  constructor(scene){this.scene=scene;this.live=new Set();this.pool=new Map();this.spares=0}
+  // tempo: solange ein Gegner ausholt, laufen neue Effekte im Takt seiner Ausholzeit (view.js)
+  constructor(scene){this.scene=scene;this.live=new Set();this.pool=new Map();this.spares=0;this.tempo=1}
   // Zauber der Spieler zeichnet das Zauberwerk (zauberwerk.js); alles andere kommt aus den GLB-Dateien
   get zw(){return this.view?zauberwerk(this.view):null}
   has(id,part){return (this.view&&zauberDa()&&kannZauber(id,part))||(library.get(id)?.has(part)??false)}
@@ -92,9 +110,10 @@ export class RunePlayer {
     const loop=opts.loop??['area','beam','flight'].includes(part);
     action.reset().setLoop(loop?T.LoopRepeat:T.LoopOnce,loop?Infinity:1);
     action.clampWhenFinished=!loop;
+    action.timeScale=this.tempo;
     action.play();mixer.update(0);
     const grow=[],state={id,part,root,mixer,action,age:0,duration:src.clip.duration,
-      left:opts.life??(loop?Infinity:src.clip.duration),follow:opts.follow,end:opts.end,
+      left:(opts.life??(loop?Infinity:src.clip.duration))/this.tempo,follow:opts.follow,end:opts.end,
       grow,loop,key,reuse:!opts.local&&['cast','impact','flight','beam'].includes(part),stop:()=>this.stop(state)};
     if(opts.at)root.position.copy(vec(opts.at));
     if(opts.scale!=null)Array.isArray(opts.scale)?root.scale.fromArray(opts.scale):root.scale.setScalar(opts.scale);

@@ -19,7 +19,7 @@ import { creatures, lib, animated, loadAnimated, figurStufen } from './assets.js
 // Zusatzmodelle des Frost-Pakets „Nordlicht“ (v2/assets/nordlicht/NZ_*.glb)
 const NZ_FIX = ['Tunnel', 'Ruine', 'See', 'Spalte', 'Gipfel', 'Hof', 'Portalbogen', 'Gleis', 'Lore', 'Holzstapel', 'Geroell'], NZ_ANIM = ['Eissperre', 'Minentor', 'Grubenlampe'];
 import { sfx } from './audio.js';
-import { preloadRunes } from './rune-player.js';
+import { preloadRunes, augennah } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { FROST_FILES, FROST_FX_IDS, FROST_LOOKS, loadFrost } from './raureif.js';
 export const fx = FROST_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
@@ -280,7 +280,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Raureif: Bausteine, alle acht Kreaturen und die Angriffseffekte
   // dazu die Zusatzmodelle aus „Nordlicht“: feste (Tunnel, Ruine, See, Spalte, Gipfel, Hof, Frost-Minenteile) als Bausteine,
   // bewegte (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“) mit ihren Clips
-  await Promise.all([kit, ladeWasser(light), ladeHimmel(light, bilderFuer(2)), ladeWasserleben(loadKit, light), loadFrost({ loadCreature, loadKit: (u) => kit.then(() => reifkroneDa() || lib.RF_Mauer ? null : loadKit(u)), light }, ids => ladeFrosteffekte(ids, light, preloadRunes)),
+  await Promise.all([kit, ladeWasser(light), ladeHimmel(light, bilderFuer(2)), ladeWasserleben(loadKit, light), loadFrost({ loadCreature, loadKit: (u) => kit.then(() => reifkroneDa() || lib.RF_Mauer ? null : loadKit(u)), light }, ids => ladeFrosteffekte(ids, light, preloadRunes).then(r => { augennah(['geisterhauch'], 0.6, 2.4); augennah(FROST_FX_IDS); return r; })),
     ...NZ_FIX.map(n => kit.then(() => reifkroneDa() || lib['NZ_' + n] ? null : loadKit(`assets/nordlicht/NZ_${n}.glb`))),
     ...NZ_ANIM.map(n => animated['NZ_' + n] ? null : bewegt(n)),
     creatures.stag ? null : loadCreature('stag', `assets/morgenhain/stag${light ? '_mobil' : ''}.glb`).catch(() => loadCreature('stag', 'assets/creatures/stag.glb'))]);   // der Hirsch lebt auch hier

@@ -32,6 +32,7 @@ export const PROJ = {
   mberde: { r: 0.3, g: 9.8, enemy: true }, mbdorn: { r: 0.16, enemy: true }, mbnetz: { r: 0.35, g: 6, enemy: true }, mbsplitter: { r: 0.16, enemy: true }, mbfaust: { r: 0.45, enemy: true }, mbkugel: { r: 0.3, enemy: true },
 };
 // Bosse und Minibosse lassen sich nicht betäuben, fesseln oder wegstoßen, nur verlangsamen
+const FLUGABSTAND = 0.6;   // so weit bleibt ein fliegender Gegner (außer Bossen) mit seinem Rand vom Kopf eines Spielers weg
 const zaeh = (e) => !!(e.def.boss || e.def.mini), steht = (sim, e) => sim.wesen.length ? stillstand(sim, e.x, e.z, e) : 1;
 export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
@@ -554,7 +555,9 @@ export class Sim {
         // Stoß, Sturmangriff oder Gedränge schieben niemanden durch die dünne Felswand der Mine oder in die Gletscherspalte, sonst steht er dort für immer. Dann gilt der letzte freie Platz
         if (this.geh) { if (this.geh(POS.x, POS.z)) { e.gx = POS.x; e.gz = POS.z; } else if (e.gx !== undefined) { POS.x = e.gx; POS.z = e.gz; e.kx = e.kz = 0; e.bumped = true; } }
         e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
-    } else { const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
+    } else {
+      if (!zaeh(e)) for (const p of this.io.players()) { if (!p.inGame || !p.alive || Math.abs(p.head.y - 0.25 - e.y - e.def.hc) > 1.2) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz) || 1e-4, min = e.def.radius + FLUGABSTAND; if (pd < min) { e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
+      const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     if (e.x !== e.hx || e.z !== e.hz || rest) { e.hx = e.x; e.hz = e.z; e.hy = this.H(e.x, e.z); }
     // Hochgeschleudert (Faust, Dornen, Wirbel): hub ist die Höhe, die ein Zauber will, hubY die erreichte. Oben kann niemand angreifen
     if (e.hub > 0 || e.hubY > 0) { e.hubY = (e.hubY || 0) + ((e.hub || 0) - (e.hubY || 0)) * Math.min(1, dt * 11); e.hub = Math.max(0, (e.hub || 0) - dt * 4.5); if (e.hubY > 0.35 && !zaeh(e)) e.stunT = Math.max(e.stunT, 0.12); if (e.hub === 0 && e.hubY < 0.02) e.hubY = 0; }
@@ -679,7 +682,10 @@ export class Sim {
         if (e.cool <= 0 && d < 14) this.setWind(e, def.windup, () => {
           const hy = Math.max(0.1, T.head.y - 0.25 - def.hc - this.H(T.head.x, T.head.z)); let ddx = T.head.x - e.x, ddz = T.head.z - e.z; const dl = Math.hypot(ddx, ddz) || 1; ddx /= dl; ddz /= dl; e.hitOnce = new Set(); const f0 = e.fly;
           const dur = Math.min(1.1, dl / 10 + 0.3); let t = 0;
-          this.setActive(e, dur, (dt2) => { t += dt2 / dur; e.x += ddx * 10 * dt2; e.z += ddz * 10 * dt2; e.fly = f0 + (hy - f0) * Math.min(1, t * 1.6); e.rot = Math.atan2(ddx, ddz); e.mv = 1; for (const p of this.alive()) if (!e.hitOnce.has(p.id) && Math.hypot(p.head.x - e.x, p.head.y - 0.25 - e.y - def.hc, p.head.z - e.z) < 0.85) { e.hitOnce.add(p.id); this.hurtPlayer(p, def.dmg, def.name, { melee: true }); } }, () => { e.cool = 2.2 + this.rng() * 1.5; });
+          // Er trifft, wessen Körper in seiner Bahn liegt (0,85 m quer zur Flugrichtung), prallt davor ab und steigt zurück: Durch den Kopf des Spielers fliegt er nicht (physics hält FLUGABSTAND)
+          let prall = 0;
+          this.setActive(e, dur, (dt2) => { t += dt2 / dur; if (prall) prall = Math.max(-1, prall - dt2 * 6); const v = prall ? 5 * prall : 10; e.x += ddx * v * dt2; e.z += ddz * v * dt2; e.fly = prall ? e.fly + dt2 * 1.2 : f0 + (hy - f0) * Math.min(1, t * 1.6); e.rot = Math.atan2(ddx, ddz); e.mv = 1;
+            for (const p of this.alive()) { const px = p.head.x - e.x, pz = p.head.z - e.z; if (!prall && !e.hitOnce.has(p.id) && Math.hypot(px, pz) < def.radius + FLUGABSTAND + 0.15 && Math.hypot(px * ddz - pz * ddx, p.head.y - 0.25 - e.y - def.hc) < 0.85) { e.hitOnce.add(p.id); prall = -0.2; this.hurtPlayer(p, def.dmg, def.name, { melee: true }); } } }, () => { e.cool = 2.2 + this.rng() * 1.5; });
         });
         break;
       }

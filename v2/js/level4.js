@@ -18,7 +18,7 @@ import { registerLooks, registerProjLooks, registerFx } from './view.js';
 import { lib, animated, loadAnimated, instantiate, figurStufen } from './assets.js';
 import { gangart } from './gang.js';
 import { sfx } from './audio.js';
-import { preloadRunes } from './rune-player.js';
+import { preloadRunes, augennah } from './rune-player.js';
 import { registerRuneProj } from './rune-bridge.js';
 import { DESERT_FILES, DESERT_FX_IDS, DESERT_LOOKS, loadDesert } from './sonnengrab.js';
 export const fx = DESERT_FX_IDS;   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
@@ -307,7 +307,7 @@ export async function load({ loadCreature, loadKit, light }) {
   // Dünenglanz: alle Bausteine, dazu zehn Kreaturen und 20 Angriffseffekte. Die früheren Bausätze („Sonnengrab“, die Zusatzmodelle aus
   // „Sonnenfeuer“ samt Sonnentor mit Clip „Open“) werden nur geholt, wenn das neue Kit fehlt.
   const neu = ladeDuenenglanz(loadKit, light), alt = (da, fn) => neu.then(() => DG.da || da() ? null : fn());
-  await Promise.all([ladeArena(4, loadKit, light), ladeBauten(['b4', 'b4d'], 'B4_', loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, preloadRunes),
+  await Promise.all([ladeArena(4, loadKit, light), ladeBauten(['b4', 'b4d'], 'B4_', loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, ids => preloadRunes(ids).then(r => { augennah(DESERT_FX_IDS); return r; })),
     ...SZ.map(n => alt(() => lib['SZ_' + n], () => loadKit(`assets/sonnenfeuer/SZ_${n}.glb`))), alt(() => animated.SZ_Sonnentor, () => loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb'))]);
   await figurStufen(`assets/duenenglanz/figuren${light ? '_mobil' : ''}_fern.bin`, DESERT_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   await ladeLebenswelt(4, { loadKit, light });
