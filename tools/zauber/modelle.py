@@ -264,17 +264,41 @@ def Eissarg(g):   # Kristall, Höhe 1, Fuß am Ursprung; mehrere Prismen ineinan
 FELS = [lin('3a3633'), lin('6d6258'), lin('9a8b78')]
 def fels(p, n, a, T=FELS, moos=None): k = 0.5 + 0.6 * FBM(p, 4.2, 3); c = mix(T[0], T[1], weich(0.1, 0.6, k)); c = mix(c, T[2], weich(0.6, 1.0, k) * 0.7); c = tuple(x * (0.30 + 0.80 * a) for x in c); return mix(c, moos, weich(0.45, 0.85, n.z + 0.35 * N(p, 6)) * 0.75) if moos else c
 def kantig(p, n, s=0.05, w=3.2): c = noise.voronoi(p * w)[0]; return p + n * (s * (c[1] - c[0] - 0.35)) + n * 0.4 * s * FBM(p, 7, 1)
+def brocken(t, c, g, rot=None, rund=0.30, seed=0.0, rau=0.05, u=3):   # Felsbrocken: gerundeter Quader mit Dellen und gebrochenen Kanten, jeder für sich
+    w = bmesh.new(); bmesh.ops.create_cube(w, size=2); bmesh.ops.subdivide_edges(w, edges=w.edges, cuts=u, use_grid_fill=True); m = M.Translation(c) @ (rot.to_matrix().to_4x4() if rot else M()); k = min(g) * 0.5; neu = {}
+    for v in w.verts:
+        q = v.co; r = q.lerp(q.normalized() * 1.12, rund); s = V((r.x * g[0], r.y * g[1], r.z * g[2])) * 0.5; n = N(s * (0.55 / k), 1.0, seed) + 0.5 * N(s * (1.3 / k), 1.0, seed + 5); neu[v] = t.b.verts.new(m @ (s + r.normalized() * (n * rau * 2 * k)))
+    for f in w.faces: t.b.faces.new([neu[v] for v in f.verts])
+    w.free(); return t
+GOLD = [lin('ff9a1c'), lin('ffd873')]
+def rune(t, c, q, s, striche, br=0.16, dicke=0.05):   # eingelegtes Zeichen aus geraden Strichen in der xz-Ebene von q
+    for x0, z0, x1, z1 in striche:
+        a, b = V((x0, 0, z0)) * s, V((x1, 0, z1)) * s; d = b - a; t.kasten(V(c) + q @ ((a + b) * 0.5), (br * s, dicke, d.length + br * s * 0.6), q @ Quaternion((0, 1, 0), math.atan2(d.x, d.z)))
 @modell
-def Steinfaust(g):   # Unterarm aus Felsbrocken und große Faust, Höhe 3 m, Finger nach vorn, Ursprung am Boden
-    t = Teil(); rnd = random.Random(6); t.rohr([(0, 0, -0.4), (0, 0, 0.3), (0, 0, 0.9), (0, 0, 1.5)], [(0.52, 0.48), (0.44, 0.40), (0.38, 0.35), (0.50, 0.42)], 12)
-    for i in range(16): w = i * 2.4 + rnd.uniform(-0.2, 0.2); z = -0.1 + i * 0.095; r = 0.50 - 0.17 * z; t.kasten((math.sin(w) * r, math.cos(w) * r * 0.9, z), (rnd.uniform(0.30, 0.42), rnd.uniform(0.20, 0.28), rnd.uniform(0.30, 0.46)), Quaternion((0, 0, 1), -w) @ Quaternion((1, 0, 0), rnd.uniform(-0.25, 0.25)), 0.05)
-    t.kasten((0, 0.12, 2.12), (1.28, 0.78, 1.10), fase=0.20); t.kasten((0, 0.36, 2.10), (0.90, 0.40, 0.80), fase=0.16)
-    for i in range(4):
-        x = -0.495 + i * 0.33; h = 2.62 + (0.07 if i in (1, 2) else 0); q = 0.265; t.kasten((x, -0.12, h - 0.03), (q, 0.70, 0.34), Quaternion((1, 0, 0), 0.16), 0.09); t.kasten((x, -0.50, h - 0.36), (q, 0.34, 0.60), Quaternion((1, 0, 0), -0.08), 0.09); t.kasten((x, -0.42, h - 0.80), (q * 0.95, 0.42, 0.30), None, 0.09); t.kugel((x, 0.24, h + 0.02), (0.165, 0.18, 0.16))
-    t.rohr([(0.60, 0.12, 1.72), (0.80, -0.20, 1.80), (0.62, -0.62, 1.74), (0.22, -0.74, 1.72)], [0.22, 0.21, 0.185, 0.15], 10); t.kugel((0.12, -0.74, 1.72), (0.15, 0.13, 0.14))
-    o = schmelze(t.netz(), 0.034, 1, lambda p, n: kantig(p, n, 0.045 if p.z > 1.5 else 0.07, 2.4)); duenn(o, 6000 // g); forme(o, lambda p, n: V((-p.x, -p.y, p.z))); A = schatten(o, weit=0.6); hell = [lin('4a443f'), lin('85786a'), lin('b5a48c')]
-    def f(p, n, a): k = 1 - weich(0.008, 0.035, abs(N(p, 1.5, 9))); c = fels(p, n, a, hell, lin('5a8a30') if p.z < 1.4 else None); return mix(c, lin('c8ff50'), k * 0.9 * weich(0.2, 0.6, p.z) * weich(0.2, 0.5, a))
-    return [male(o, f, 'ZW_Leucht2', A, False)]
+def Steinfaust(g):   # Golemfaust, Höhe 3 m, Finger nach vorn, Ursprung am Boden: Brocken mit Fugen, in denen es golden glüht
+    u = 2 if g == 1 else 1; t = Teil(); L = Teil(); rnd = random.Random(6); br = lambda c, s, rot=None, rund=0.30, rau=0.05: brocken(t, c, s, rot, rund, rnd.uniform(0, 50), rau, u); qx = lambda a: Quaternion((1, 0, 0), a); qy = lambda a: Quaternion((0, 1, 0), a); qz = lambda a: Quaternion((0, 0, 1), a)
+    for j, (z, r, n, h) in enumerate(((-0.10, 0.46, 6, 0.62), (0.42, 0.42, 6, 0.54), (0.90, 0.37, 5, 0.50), (1.32, 0.40, 6, 0.40))):   # Unterarm: Ringe aus Brocken, nach oben schlanker, am Handgelenk ein Wulst
+        for i in range(n): w = (i + 0.5 * (j % 2)) / n * tau; b = tau * r / n; br((math.sin(w) * r, math.cos(w) * r * 0.92, z + rnd.uniform(-0.05, 0.05)), (b * 1.02, 0.36, h * rnd.uniform(0.92, 1.12)), qz(-w) @ qx(rnd.uniform(-0.12, 0.12)), 0.34, 0.07)
+    arm = set(t.b.verts); br((0, -0.16, 2.08), (1.30, 0.56, 1.02), None, 0.24, 0.05); br((0, 0.12, 1.72), (1.05, 0.52, 0.42), None, 0.30)   # Handrücken und Ballen
+    F = [(-0.505, 0.00, 0.94), (-0.170, 0.07, 1.0), (0.165, 0.05, 1.0), (0.490, -0.04, 0.90)]
+    for x, h, k in F:   # vier Finger: Grundglied oben nach vorn, Mittelglied vorn herunter, Spitze eingerollt; Knöchel obenauf
+        br((x, 0.08, 2.60 + h), (0.300, 0.62 * k, 0.33), qx(-0.10), 0.26); br((x, 0.50 * k, 2.29 + h), (0.300, 0.33, 0.60 * k), qx(0.10), 0.26); br((x, 0.38, 1.93 + h * 0.5), (0.285, 0.40, 0.26), qx(-0.20), 0.34); br((x, -0.27, 2.63 + h), (0.310, 0.34, 0.36), None, 0.62, 0.04)
+        rune(L, (x, 0.50 * k + 0.158, 2.30 + h), qx(0.10), 0.135, [[(-0.6, -1, -0.6, 1), (-0.6, 0.9, 0.6, 0.1), (0.6, 0.1, -0.6, -0.5)], [(0, -1, 0, 1), (0, 1, 0.7, 0.3), (0, 0.3, 0.7, -0.4)], [(-0.6, -1, 0.6, 1), (0.6, -1, -0.6, 1)], [(-0.5, -1, -0.5, 1), (0.5, -1, 0.5, 1), (-0.5, 0.5, 0.5, -0.5)]][F.index((x, h, k))])
+    br((-0.72, 0.10, 1.86), (0.36, 0.52, 0.66), qy(0.28) @ qz(0.2), 0.34); br((-0.50, 0.60, 1.80), (0.56, 0.33, 0.33), qy(-0.38) @ qz(-0.25), 0.32); br((-0.06, 0.75, 1.96), (0.50, 0.30, 0.29), qy(-0.20) @ qz(0.12), 0.40)   # Daumen liegt quer über den Fingern
+    rune(L, (0, -0.462, 2.08), qz(pi), 0.36, [(0, -1, 0, 1), (0, 1, 0.75, 0.35), (0.75, 0.35, 0, -0.1), (0, 1, -0.75, 0.35), (-0.75, 0.35, 0, -0.1), (-0.55, -0.9, 0.55, -0.9)], 0.13)   # Siegel auf dem Handrücken
+    for b, fest in ((t.b, arm), (L.b, ())):   # die Faust ist mächtiger als der Arm
+        for v in b.verts:
+            if v not in fest: v.co = V((v.co.x * 1.24, v.co.y * 1.24, 1.50 + (v.co.z - 1.50) * 1.24))
+    o = t.netz(); A = schatten(o, weit=0.45); f = lambda p, n, a: fels(p, n, a ** 1.25, [lin('4f463e'), lin('96836c'), lin('d0bb98')], lin('6f9a3a') if p.z < 1.3 else None); male(o, f, 'ZW_Fest', A, False)
+    L.rohr([(0, 0, -0.3), (0, 0, 0.6), (0, 0, 1.5)], [0.36, 0.32, 0.33], 10); L.kasten((0, 0.02, 2.40), (1.40, 0.76, 0.96)); L.kasten((0, 0.42, 2.42), (1.34, 0.32, 0.62))   # Glut im Inneren, scheint durch die Fugen
+    return [o, male(L.netz(), lambda p, n, a: mix(*GOLD, weich(0.3, 2.6, p.z) * 0.6 + 0.4 * N(p, 3)), 'ZW_Leucht2', glatt=False)]
+@modell
+def Felsschild(g):   # Schildplatte der Steinhaut: gebrochenes Sechseck, 1 m hoch, Vorderseite mit goldenem Zeichen zeigt nach vorn und hinten
+    u = 3 if g == 1 else 1; t = Teil(); L = Teil(); rnd = random.Random(12)
+    for i in range(6): w = i / 6 * tau + 0.26; brocken(t, (math.sin(w) * 0.285, 0, math.cos(w) * 0.32), (0.36, 0.15 + 0.03 * (i % 2), 0.32), Quaternion((0, 1, 0), w), 0.22, rnd.uniform(0, 50), 0.07, u)
+    brocken(t, (0, 0, 0), (0.42, 0.20, 0.46), None, 0.22, 3, 0.05, u); o = t.netz(); A = schatten(o, weit=0.2); male(o, lambda p, n, a: fels(p * 2.0, n, a ** 1.2, [lin('4f463e'), lin('96836c'), lin('d0bb98')]), 'ZW_Fest', A, False)
+    for s in (1, -1): rune(L, (0, 0.104 * s, 0), Quaternion((0, 0, 1), 0 if s > 0 else pi), 0.15, [(0, -1, 0, 1), (0, 1, 0.8, 0.2), (0.8, 0.2, 0, -0.3), (-0.7, 0.4, 0, -0.3)], 0.17, 0.03)
+    L.kasten((0, 0, 0), (0.62, 0.07, 0.68)); return [o, male(L.netz(), lambda p, n, a: mix(*GOLD, 0.5 + 0.5 * N(p, 5)), 'ZW_Leucht2', glatt=False)]
 def dornen(seed, T):
     def bau(g):
         t = Teil(); rnd = random.Random(seed)

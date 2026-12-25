@@ -87,7 +87,7 @@ export class RuneBridge extends RunePlayer {
     },hit:p=>{
       shot.stop();
       if(eb){let n=0;for(const f of this.live)if(f.id===id&&f.part==='impact')n++;if(n>=boltCap.n){this.view.ctx.fx.emit(p.isVector3?p:V(...(Array.isArray(p)?p:[p.x,p.y,p.z])),10,eb.color,{speed:2.5,life:.4,gravity:2});return}}
-      if(this.has(id,'impact'))this.play(id,'impact',{at:p,scale:eb?eb.impact:SPELLS[id].radius||1});
+      if(this.has(id,'impact'))this.play(id,'impact',{at:p,scale:eb?eb.impact:SPELLS[id].radius||1,...(!eb&&started?{dir}:0)});
       if(eb?.lache)this.lache(id,p.isVector3?p:V(...(Array.isArray(p)?p:[p.x,p.y,p.z])),eb.lache);
     }};
     return v;
@@ -137,7 +137,7 @@ export class RuneBridge extends RunePlayer {
     if(e.k==='neu'){
       if(e.p==='cast'){if(remote)this.cast(e.s,[e.x,e.y,e.z],V(...e.d));return true}
       if(!this.has(e.s,e.p))return true;
-      const f=this.play(e.s,e.p,{at:[e.x,e.y,e.z],scale:e.p==='impact'&&e.r||1,yaw:e.a,loop:false});
+      const f=this.play(e.s,e.p,{at:[e.x,e.y,e.z],scale:e.p==='impact'&&e.r||1,yaw:e.a,loop:false,...(e.v?{dir:V(...e.v)}:0)});
       f.e=e;if(e.d&&!f.fest){f.dauer=f.left=e.d}this.klang(e.s,e.p);return true;
     }
     const id=e.s||({ray:'arkanerstrahl',zap:'kugelblitz',bloom:'heilendebluete',step:'schattenschritt',buff:buffs[e.b]})[e.k];

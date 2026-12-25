@@ -44,6 +44,7 @@ export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs
 export function registerProj(defs) { for (const [k, d] of Object.entries(defs)) { if (!PROJ[k]) PROJ_KEYS.push(k); PROJ[k] = d; } }
 const EL_C = { feuer: 1, eis: 3, sturm: 2, natur: 4, schatten: 5, arkan: 0 };
 const r2 = (v) => Math.round(v * 100) / 100;
+const WURF = { ...Object.fromEntries(Object.entries(SPELLS).filter(([, s]) => s.proj).map(([id, s]) => [s.proj, id])), kristall: 'kristallkranz' };   // Geschossart -> Zauber (wie bolts in rune-bridge.js)
 const MAX_POTIONS = 3;
 
 export class Sim {
@@ -338,7 +339,9 @@ export class Sim {
         const n = this.nearestEnemy(e.x, e.z, 14, e);
         if (n) { const sx = e.x, sy = e.y + e.def.hc + 0.3, sz = e.z, wx = n.x - sx, wy = n.y + n.def.hc - sy, wz = n.z - sz, wl = Math.hypot(wx, wy, wz) || 1, sp = Math.hypot(p.vx, p.vy, p.vz); this.shoot(p.kind, sx, sy, sz, wx / wl * sp, wy / wl * sp, wz / wl * sp, { owner: p.owner, slot: p.slot, dmg: p.dmg, c: p.c, el: p.el, homing: p.homing, rebound: p.rebound - 1, life: 3, cast: cid, hit: new Set([e.id]) }); }
       }
-      if (p.pierce > 0) { p.pierce--; p.hit.add(e.id); return; }
+      if (p.pierce > 0) {   // fliegt weiter: der Einschlag am Getroffenen braucht ein eigenes Bild (sonst zeigt ihn nur das Ende des Geschosses)
+        p.pierce--; p.hit.add(e.id); if (p.owner && WURF[p.kind]) this.io.emit({ t: 'fx', k: 'neu', s: WURF[p.kind], p: 'impact', x: r2(p.x), y: r2(p.y), z: r2(p.z), v: [r2(p.vx), r2(p.vy), r2(p.vz)] }); return;
+      }
     }
     if (!e) this.hitChests(p.x, p.z, 0.3, p.owner);
     p.dead = true;

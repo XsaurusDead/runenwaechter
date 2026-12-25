@@ -231,7 +231,7 @@ const WIRKEN = {
   },
   // ---------------- Arkan
   spiegelbild(sim, pid, S, k) {
-    ersetze(sim, S.id, pid); for (let i = 0; i < S.count; i++) { const s = i ? -1 : 1; wesen(sim, S.id, { x: k.o[0], y: k.o[1], z: k.o[2], t: S.dur, by: pid, seite: s, st: i, kraft: S.staerke, schritt(w, dt) { const p = spieler(sim, pid); if (!p?.alive) { w.t = 0; return; } const yaw = p.yaw ?? w.rot, tx = p.head.x + Math.cos(yaw) * 1.7 * s + Math.sin(yaw) * 0.5, tz = p.head.z - Math.sin(yaw) * 1.7 * s + Math.cos(yaw) * 0.5, q = Math.min(1, dt * 5); w.x += (tx - w.x) * q; w.z += (tz - w.z) * q; w.y = p.head.y; w.rot = yaw; } }); }
+    ersetze(sim, S.id, pid); for (let i = 0; i < S.count; i++) { const s = i ? -1 : 1; wesen(sim, S.id, { x: k.o[0], y: k.o[1], z: k.o[2], t: S.dur, by: pid, seite: s, st: i, kraft: S.staerke, schritt(w, dt) { const p = spieler(sim, pid); if (!p?.alive) { w.t = 0; return; } const yaw = p.yaw ?? w.rot, tx = p.head.x + Math.cos(yaw) * 1.5 * s + Math.sin(yaw) * 2, tz = p.head.z - Math.sin(yaw) * 1.5 * s + Math.cos(yaw) * 2, q = Math.min(1, dt * 5); w.x += (tx - w.x) * q; w.z += (tz - w.z) * q; sim.col.resolve(w, 0.3); w.y = p.head.y; w.rot = yaw; } }); }   // vorn neben dem Spieler, im eigenen Blick
   },
   machtkreis(sim, pid, S, k) {
     const x = k.o[0], z = k.o[2]; for (const w of sim.wesen) if (w.s === S.id && w.by === pid) w.t = 0;

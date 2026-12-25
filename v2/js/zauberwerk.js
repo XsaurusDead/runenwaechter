@@ -115,7 +115,7 @@ const SIEGEL = `vec2 dre(vec2 p, float a){ float c = cos(a), s = sin(a); return 
   float lage(vec2 p, float feld, float a, int k){ feld = floor(feld + 0.5); p = dre(p, a) * 0.965; if (max(abs(p.x), abs(p.y)) > 0.995) return 0.0; vec2 q = (vec2(p.x, p.y) * 0.5 + 0.5 + vec2(mod(feld, 4.0), 3.0 - floor(feld / 4.0 + 0.01))) * 0.25; vec3 c = texture2D(siegel, q).rgb; return k == 0 ? c.r : k == 1 ? c.g : c.b; }
   void kreisbild(vec2 p, float feld, float auf, float dreh, float th, out vec3 L, out float D){
     float r = length(p), w = atan(p.x, p.y) / 6.28318 + 0.5, e1 = smoothstep(0.0, 0.06, auf * 1.5 - w), e2 = smoothstep(0.0, 0.10, auf * 1.7 - 0.35 - abs(w * 2.0 - 1.0)), e3 = smoothstep(0.45, 0.85, auf + (0.35 - r) * 0.5);
-    float A = lage(p, feld, dreh * 0.35, 0) * e1, B = lage(p, feld, -dreh * 0.62, 1) * e2, C = lage(p, feld, 0.0, 2) * e3, kopf = exp(-abs(auf * 1.5 - w) * 40.0) * smoothstep(0.62, 0.72, r) * smoothstep(0.95, 0.88, r) * step(auf, 0.72);
+    float A = lage(p, feld, dreh * 0.35, 0) * e1, B = lage(p, feld, -dreh * 0.62, 1) * e2, C = lage(p, feld, 0.0, 2) * e3, kopf = exp(-abs(auf * 1.5 - w) * 40.0) * smoothstep(0.62, 0.72, r) * smoothstep(0.95, 0.88, r) * step(auf, 0.72) * smoothstep(0.02, 0.14, auf);
     vec4 m = texture2D(muster, p * 0.35 + vec2(t * 0.05, -t * 0.03)); float pu = 0.78 + 0.35 * m.g + 0.12 * sin(t * 4.0 - r * 9.0);
     L = (H * (A * 1.05 + B * 0.85) + mix(H, K, 0.65) * C * 1.05 + K * kopf + S * smoothstep(0.98, 0.15, r) * e3 * 0.16) * pu; D = max(max(A, B), C) * 0.42 + smoothstep(0.98, 0.80, r) * e3 * 0.12; }\n`;
 class Siegel {
@@ -139,7 +139,7 @@ class Boden {
       vec3 zk = cameraPosition - position; vec4 q = projectionMatrix * viewMatrix * vec4(position + zk * min(0.35, 0.10 / max(zk.y, 0.3)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`, FKOPF + SIEGEL + `
       varying vec2 vU, vP; varying vec4 vA, vB;   // a = (Art, Farbwelt, Beginn, Dauer), b = (Stärke, Tafelfeld, Radius, Zufall)
       void main(){
-        int art = int(vA.x + 0.5); float T = t - vA.z, d = max(vA.w, 0.01), k = clamp(T / d, 0.0, 1.0), r = length(vU), RR = vB.z, zf = vB.w, ein = smoothstep(0.0, 0.10, T), aus = smoothstep(0.0, min(0.6, d * 0.4), d - T), kr = vB.x; if (r > 1.0 || T < 0.0) discard;
+        int art = int(vA.x + 0.5); float T = t - vA.z, d = max(vA.w, 0.01), k = clamp(T / d, 0.0, 1.0), r = length(vU), RR = vB.z, zf = vB.w, ein = smoothstep(0.0, 0.10, T), aus = smoothstep(0.0, min(0.6, d * 0.4), d - T), kr = vB.x; if (r > 1.0 || T < -0.002) discard;
         vec4 m = texture2D(muster, vP * 0.23 + zf), n = texture2D(muster, vP * 0.51 + vec2(t * 0.02, -t * 0.03) + zf * 3.0); vec3 L = vec3(0.0); float D = 0.0;
         if (art == 0) { kreisbild(vU, vB.y, min(1.0, T / min(0.45, d * 0.5)), t * 1.1 + zf * 6.0, 0.0, L, D); L *= aus; D = (D + smoothstep(1.0, 0.6, r) * 0.14) * aus; }
         else if (art == 1) { float w = smoothstep(0.0, 1.0, T / 0.35), rand = w * 1.08 + (n.g - 0.5) * 0.34 - r, f = smoothstep(0.0, 0.10, rand) * smoothstep(1.0, 0.86, r + (m.g - 0.5) * 0.22), kri = m.r * 0.75 + n.r * 0.6 + m.b * 0.6; L = (mix(S * 0.55, vec3(0.80, 0.93, 1.0), clamp(0.40 + 0.75 * kri + (n.g - 0.5) * 0.8, 0.0, 1.0)) * 0.72 + K * smoothstep(0.10, 0.0, rand) * f * (1.0 - w * 0.7) * 0.8 + K * smoothstep(0.86, 0.98, n.a) * 0.4) * f * aus; { float dk = 0.40 + 0.38 * clamp(kri, 0.0, 1.0); L *= dk; D = f * aus * dk; } }
