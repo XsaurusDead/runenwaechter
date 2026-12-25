@@ -106,7 +106,22 @@ const SFX = {
   buzz: () => { const f = 170 + Math.random() * 50; for (let i = 0; i < 3; i++) tone('sawtooth', f + (i % 2) * 26, f + 14 - (i % 2) * 20, 0.1, 0.022, i * 0.08); noise(0.3, 0.03, 'bandpass', 900, 700, 0, 4); },   // Käferschwarm
   spawn: () => { noise(0.6, 0.15, 'bandpass', 200, 900, 0, 4); },
   portal: () => { tone('sine', 200, 800, 1.2, 0.2); noise(1.2, 0.15, 'bandpass', 400, 2000, 0, 5); },
-  chest: () => { tone('triangle', 330, 330, 0.15, 0.15); [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.1, 0.15 + i * 0.07)); },
+  // Truhe: Riegel klackt, Deckel knarrt und schlägt an, Dreiklang mit Glitzern, dazu prasseln Münzen (zeitgleich mit truhen.js)
+  chest: () => { noise(0.05, 0.16, 'bandpass', 1900, 900, 0, 4); tone('sine', 150, 80, 0.10, 0.16, 0.09); for (let i = 0; i < 4; i++) tone('sawtooth', 120 + i * 26 + Math.random() * 16, 150 + i * 30, 0.045, 0.016, 0.12 + i * 0.045); noise(0.12, 0.16, 'lowpass', 620, 130, 0.36);
+    tone('triangle', 330, 330, 0.15, 0.12, 0.10); [523, 659, 784, 1046].forEach((f, i) => { tone('triangle', f, f, 0.5, 0.09, 0.18 + i * 0.07); tone('sine', f * 2, f * 2, 0.7, 0.025, 0.22 + i * 0.07); });
+    for (let i = 0; i < 13; i++) { const t = 0.62 + i * 0.075 + Math.random() * 0.07, f = 2900 + Math.random() * 2300; tone('sine', f, f * 0.985, 0.09, 0.022 * (1 - i / 17), t); tone('sine', f * 1.51, f * 1.5, 0.05, 0.011, t); } },
+  // Tore und Sperren (zeitgleich mit tore.js): Querbretter bersten, Bohlen schlagen auf, Eis reißt, zerspringt und klirrt, etwas rammt gegen die Barrikade
+  torbruch: () => { noise(0.10, 0.5, 'bandpass', 1300, 500, 0, 1.2); noise(0.45, 0.34, 'lowpass', 900, 120); tone('sine', 92, 40, 0.35, 0.34); for (let i = 0; i < 6; i++) noise(0.05, 0.20, 'bandpass', 1700 - i * 160, 700, 0.05 + i * 0.05 + Math.random() * 0.03, 3); for (let i = 0; i < 9; i++) tone('sawtooth', 74 + i * 9 + Math.random() * 14, 84 + i * 10, 0.13, 0.024, 0.34 + i * 0.12); noise(1.3, 0.10, 'lowpass', 420, 240, 0.34); },
+  brett: () => { const f = 170 + Math.random() * 90; tone('triangle', f, f * 0.7, 0.09, 0.16); noise(0.07, 0.20, 'bandpass', 700 + Math.random() * 300, 380, 0, 2); tone('triangle', f * 1.3, f, 0.06, 0.07, 0.11); },
+  eisriss: () => { for (let i = 0; i < 5; i++) { const t = i * 0.055 + Math.random() * 0.04; noise(0.035, 0.24, 'bandpass', 2600 + Math.random() * 2600, 1600, t, 5); tone('sine', 900 + Math.random() * 1200, 260, 0.05, 0.07, t); } tone('sine', 190, 120, 0.3, 0.08); },
+  eisbruch: () => { noise(0.14, 0.55, 'highpass', 2400, 1500); noise(0.8, 0.30, 'bandpass', 3600, 1200, 0.02, 1.2); tone('sine', 84, 34, 0.5, 0.38); for (let i = 0; i < 16; i++) { const t = 0.05 + i * 0.055 + Math.random() * 0.05, f = 2100 + Math.random() * 3600; tone('sine', f, f * 0.97, 0.16, 0.034 * (1 - i / 20), t); tone('sine', f * 1.47, f * 1.45, 0.09, 0.016, t); } },
+  eissplitter: () => { for (let i = 0; i < 3; i++) { const f = 2400 + Math.random() * 3000, t = i * 0.04; tone('sine', f, f * 0.96, 0.12, 0.028, t); } noise(0.05, 0.06, 'highpass', 3000, 2200); },
+  herzschlag: () => { tone('sine', 62, 36, 0.20, 0.5); tone('sine', 50, 30, 0.22, 0.34, 0.17); tone('triangle', 392, 370, 0.30, 0.05); tone('sine', 1176, 1100, 0.35, 0.03, 0.02); },
+  portalfunke: () => { for (let i = 0; i < 9; i++) tone('sine', 420 * Math.pow(1.122, i), 440 * Math.pow(1.122, i), 0.22, 0.045, i * 0.105); noise(0.95, 0.07, 'bandpass', 1400, 5200, 0, 3); tone('sawtooth', 70, 190, 1.0, 0.035); },
+  portalauf: () => { noise(0.9, 0.42, 'lowpass', 2600, 160); tone('sine', 150, 42, 0.8, 0.34); tone('triangle', 330, 660, 0.7, 0.07, 0.04); [392, 523, 659, 784].forEach((f, i) => tone('sine', f, f, 1.6, 0.05, 0.12 + i * 0.05)); noise(1.6, 0.06, 'bandpass', 700, 1800, 0.25, 1.5); },
+  steinwach: () => { [98, 147, 196, 294].forEach((f, i) => { tone('sine', f, f * 1.01, 1.3, 0.10, i * 0.16); tone('triangle', f * 2, f * 2.02, 0.9, 0.03, i * 0.16); }); noise(1.1, 0.10, 'lowpass', 260, 420, 0.3); tone('sine', 588, 882, 0.8, 0.05, 0.5); },
+  steintor: () => { noise(0.44, 0.42, 'lowpass', 340, 120); noise(0.36, 0.12, 'bandpass', 900, 600, 0.02, 2); tone('sine', 58, 40, 0.30, 0.34, 0.26); tone('sawtooth', 44, 40, 0.36, 0.05); },
+  ramme: () => { tone('sine', 70, 34, 0.32, 0.5); noise(0.18, 0.34, 'lowpass', 520, 90); noise(0.10, 0.16, 'bandpass', 1500, 700, 0.03, 3); tone('sawtooth', 130, 96, 0.16, 0.03, 0.08); },
   buy: () => { [784, 1046, 1318].forEach((f, i) => tone('square', f, f, 0.15, 0.07, i * 0.06)); },
   deny: () => { tone('square', 160, 120, 0.25, 0.1); },
   ambush: () => { noise(0.9, 0.25, 'bandpass', 180, 90, 0, 6); tone('sawtooth', 70, 55, 0.9, 0.12); tone('sawtooth', 104, 80, 0.7, 0.06, 0.1); },

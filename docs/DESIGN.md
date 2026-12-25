@@ -1534,6 +1534,13 @@ Ebene, die Stücke sind also vor der Schwarzblende da. Lichtsäulen werden schma
 
 **Hände:** Der rechte Handschuh hängt am Zauberstab, der linke am Griff (VR) oder unter der Armschiene (Browser). Haltungen: Ruhe, Stab, Buch, Flasche, Faust.
 Die Farben kommen aus der Verkleidung (`rig.kleid`).
+Jedes Fingerglied folgt der Haltung an einer eigenen Feder (`federn` in `haende.js`): Der Zeigefinger ist flink, der kleine Finger träge, Auslöser und Griff
+beugen die Finger stufenlos (`tasten`), beim Zaubern springen sie kurz auf (`stoss`), beim Blättern gibt der Daumen die Seite frei (`heb`).
+
+**Tore, Portale und Truhen:** `tore.js` enthält die Auftritte (`haintor`, `eissperre`, `minentor`, `schlossherz`, `sonnentor`, `portalauftritt`, `aufstieg`),
+jeder mit `auf()`, `zu()` und `update(dt, t, fx)`; die Welten rufen sie aus `onObj` und setzen sie in `reset` zurück. Das ist nur Bild: Durchgänge gibt die `Sim`
+wie bisher sofort frei. `bruch.js` zerlegt ein Modell in Stücke und lässt sie fallen, je Stoff ein einziger Zeichenaufruf. `truhen.js` verwaltet alle Truhen
+einer Karte (`neu`, `update`): Rütteln in der Nähe, Deckel an der Feder, Goldregen; höchstens zwei Auftritte zugleich.
 
 **Leib:** Robe und Gürtel werden nur beim Blick nach unten gezeichnet. Die Tränke hängen an festen Haltern (`leib.halter`), Heiltränke links, Manatränke rechts,
 Greifradius 0,2 m. `b.da` sagt, ob ein Trank vorhanden ist, `b.g.visible` nur, ob er gerade gezeichnet wird.

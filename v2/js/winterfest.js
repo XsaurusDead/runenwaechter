@@ -71,7 +71,7 @@ vec3 transformed = vec3(q.x * uMass.x, uMass.y + y * uMass.z, q.y * uMass.x) + v
   const schnee = flocken(leicht ? 380 : 900, SU, { size: 0.12, opacity: 0.9 }), innen = flocken(leicht ? 40 : 70, KU, { size: 0.010, opacity: 1 }); schnee.name = 'schnee'; innen.name = 'kugelschnee'; b.g.add(schnee); kugel.add(innen);
   neu({ id: 'schneekugel', raum: 'halle', p: kp, r: 0.22, hoch: 0.30, weite: 3.0, text: 'Schneekugel schütteln', geteilt: true, tu() { wackel = 1; sturm = 1; ton('schneekugel', kp); sag(lose(KUGEL), V(kp.x, kp.y + 0.55, kp.z), { dauer: 4.5, id: 'kugel' }); } });
   // ================================================================ Kränze an den Zimmertüren und eine Mütze für den alten Drachen
-  for (const t of h.tueren.liste) if (t.platz !== undefined && t.fluegel[0]) { const k = new THREE.Group(); t.fluegel[0].g.add(k); stueck(B.flur, 'WI_Kranz', ort(t.halb * 0.99, 1.66, 0.075), { elter: k }); }
+  for (const t of h.tueren.liste) if (t.platz !== undefined && t.fluegel[0]) { const k = new THREE.Group(); k.position.set(t.halb * 0.99, 1.94, 0.075); k.userData.haengt = true; t.fluegel[0].g.add(k); stueck(B.flur, 'WI_Kranz', ort(0, -0.28, 0), { elter: k }); }   // haengt: der Kranz schwingt mit dem Türblatt (schlosstueren.js)
   { const kopf = B.museum.g.getObjectByName('SD_Schaedel'); if (kopf) { const m = new THREE.Group(); m.position.set(0.03, 0.16, 0.12); m.rotation.set(-0.12, 0.25, -0.30); m.scale.setScalar(1.12); kopf.add(m); stueck(B.museum, 'WI_Muetze', ort(0, 0, 0), { elter: m }); } }
 
   bew.push((dt, t) => {

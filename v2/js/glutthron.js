@@ -17,6 +17,7 @@ import { LAVA_Y, PLAT_R, WALL_R } from './layout5.js';
 import { sichtfeld } from './erzherz.js';
 import { baueArena, arenaDa, LICHTTON, WELTLICHT } from './arenen.js';
 import { baueStadt5, festungDa } from './stadt5.js';
+import { portalauftritt, aufstieg } from './tore.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
@@ -350,7 +351,8 @@ export function baueGlutthron(L, scene, Q = 1) {
       vec3 c = mix(c1 * 0.35, c2, clamp(a * 0.9 + arm * 0.35 - 0.25, 0.0, 1.0)); c += c3 * pow(clamp(b * 0.75 + arm * 0.35, 0.0, 1.0), 4.0) * 0.8 + c3 * exp(-d * 5.0) * 0.8 + c2 * smoothstep(0.62, 0.95, d) * 0.9; float al = smoothstep(1.0, 0.90, d + (a - 0.5) * 0.10) * (0.80 + 0.2 * a) * on; gl_FragColor = vec4(c, al); }` });
   fest('Ankunft', L.arrival.x, y0, L.arrival.z, Math.PI); const ad = new THREE.Mesh(new THREE.CircleGeometry(1, 48), portal(0x2a1260, 0x7a4cf0, 0xe0ccff)); ad.scale.set(1.86, 2.3, 1); ad.position.set(L.arrival.x, y0 + 2.25, L.arrival.z - 0.05); ad.rotation.y = Math.PI; ad.material.uniforms.on.value = 0.72; ad.renderOrder = 5; group.add(ad); licht.push({ x: L.arrival.x, y: y0 + 2.2, z: L.arrival.z - 1.2, r: 6.5, c: [0.55, 0.30, 1.1] });
   const ey = Math.atan2(-L.exit.x, -L.exit.z); setze(A, 'Heimkehr', L.exit.x, 0, L.exit.z, ey, 1, 'exit'); const exit = new THREE.Group(); exit.position.set(L.exit.x, 0, L.exit.z); exit.rotation.y = ey; group.add(exit);
-  const exitDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), portal(0x0e4a40, 0x3cd8b0, 0xd8fff2)); exitDisc.scale.set(1.84, 2.25, 1); exitDisc.position.y = 2.2; exitDisc.renderOrder = 5; exit.add(exitDisc); const exitGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7affd0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })); exitGlow.scale.setScalar(7); exitGlow.position.y = 2.2; exit.add(exitGlow);
+  const heim = portalauftritt(exit, { ort: V(0, 2.2, 0), bodenY: 2.2, r: 1.80, hoch: 1.22, farben: [0x01201c, 0x18a084, 0xb4ffe6], runen: 18, vor: 0.55, leicht: istLeicht() }), heimAuf = aufstieg(exit, { tiefe: 5.6, dauer: 2.8, rucke: 4, breite: 2.3, farbe: 0xff7a30, staub: 0xff8a40, leicht: istLeicht() }); heimAuf.zu();   // Bogen steigt aus dem Fels, dann zündet das Portal (tore.js)
+  const exitGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7affd0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })); exitGlow.scale.setScalar(7); exitGlow.position.y = 2.2; exit.add(exitGlow);
 
   // ---- Einrichtung (Plätze wie bisher)
   const sockel = (key, x, y, z, yaw, s, rad, B = F) => { setze(A, 'Sockel', x, y, z, yaw, V(rad, 1, rad)); setze(B, key, x, y, z, yaw, s); };
@@ -402,16 +404,16 @@ export function baueGlutthron(L, scene, Q = 1) {
   const wetter = hatHimmel(['dunst']) ? new Wetter(group, { leicht: istLeicht(), karte: false, wind: [0.5, 0.25], sonne: [0, -1, 0] }) : null, LUFT5 = { sonne: [0, -1, 0], glut: 0.16, farbe: [1.0, 0.34, 0.08], schaerfe: 1.3 };
   wetter?.glut({ n: 260, hoehe: 13, tempo: 1.1 }).staub({ n: 260, farbe: [0.40, 0.31, 0.30], hell: 0.3, asche: true, groesse: 0.011, hoehe: 9, dichte: 0.85 }).schwaden({ n: 44, farbe: [0.46, 0.17, 0.09], dichte: 0.44, hoehe: 1.9, breite: 5, B: 56, y: 0.05, licht: 0.4 }).decke({ y: 35, sack: 7, R: 72, farbe: [0.20, 0.10, 0.10], hell: [1.0, 0.36, 0.10], glut: 0.75, dichte: 0.80, mass: 0.0080, zug: [0.010, 0.005], dreht: 0.010 });
   // ---- Laufzeit
-  let heatT = 1, exitOn = 0, exitTarget = 0, emit = 0; const tmp = V(), zeige = (an) => { exit.visible = an; if (eigen) eigen.visible = an; };
+  let heatT = 1, exitOn = 0, exitTarget = 0, emit = 0; const tmp = V(), zeige = (an) => { exit.visible = an; if (eigen) eigen.visible = an; }, heb = () => { if (!eigen) return; eigen.position.set(exit.position.x - L.exit.x, exit.position.y, exit.position.z - L.exit.z); eigen.updateMatrix(); eigen.updateMatrixWorld(true); };
   const world = {
     group, fog: new THREE.Fog(fogColor.getHex(), 38, 205), background: new THREE.Color(0x2a0d07), falls,
-    reset() { heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; zeige(false); },
+    reset() { heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; heim.zu(); heimAuf.zu(); zeige(false); },
     dispose() { disposeGroup(group); },
-    onObj(ev) { if (ev.k === 'l3portal') { exitTarget = 1; zeige(true); } else if (ev.k === 'l3phase') heatT = 1 + ev.p * 0.55; },
+    onObj(ev) { if (ev.k === 'l3portal') { exitTarget = 1; zeige(true); heimAuf.auf(); heb(); } else if (ev.k === 'l3phase') heatT = 1 + ev.p * 0.55; },
     update(dt, t, camPos, fx) {
       nimmLuft(wetter ? { ...LUFT5, glut: 0.16 + (U.heat.value - 1) * 0.14 } : null, t); wetter?.update(dt, t, camPos);
       FROST.value = 0; RFT.value = t; halle.visible = sicht.halle(camPos.x, camPos.z); U.heat.value += (heatT - U.heat.value) * Math.min(1, dt * 0.8);
-      exitOn += (exitTarget - exitOn) * Math.min(1, dt * 1.5); exitDisc.material.uniforms.on.value = exitOn; exitGlow.material.opacity = exitOn * (0.45 + Math.sin(t * 3) * 0.1);
+      if (exitTarget) { if (heimAuf.k < 1 || !heim.an || exitOn < 1) { heimAuf.update(dt, t, fx); heb(); } if (heimAuf.k >= 1) heim.auf(); heim.update(dt, t, fx); } exitOn = Math.min(1, heim.offen); exitGlow.material.opacity = exitOn * (0.26 + Math.sin(t * 3) * 0.06);
       krone?.update(dt, t, camPos); if (burg) { burg.gruppe.visible = halle.visible || camPos.z < 100; burg.update(dt, t, camPos, fx); } glowBig.material.opacity = 0.26 + Math.sin(t * 1.7) * 0.04 + (U.heat.value - 1) * 0.12; flameGlow.material.size = 1.9 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.06; core.intensity = 6 + U.heat.value * 3 + Math.sin(t * 2.3) * 1.2;
       if (!fx) return; emit += dt * 14 * Q; let n = Math.floor(emit); emit -= n;
       while (n-- > 0) { const p = L.pools[Math.floor(Math.random() * L.pools.length)]; if (Math.random() < 0.6 && Math.hypot(p.x - camPos.x, p.z - camPos.z) < 28) { const a = Math.random() * 6.283, d = Math.random() * p.r * 0.85; fx.emit(tmp.set(p.x + Math.cos(a) * d, 0.1, p.z + Math.sin(a) * d), 2, Math.random() < 0.5 ? 0xff7a20 : 0xffc050, { speed: 1.1, life: 0.9, gravity: 2.4, spread: 0.6, dir: V(0, 1.4, 0) }); } }

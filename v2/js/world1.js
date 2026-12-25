@@ -13,6 +13,7 @@ import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
 import { softPoints } from './dunst.js';
 import { sfx } from './audio.js';
+import { haintor } from './tore.js';
 import { FLOOR2, imHaus } from './layout1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm, grobHalm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
@@ -390,16 +391,16 @@ export function buildWorld1(source, scene, Q = 1) {
   const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
   const lampK = cozyPrep.C.lamp; lanternGlow.material.opacity = 0.35 + 0.65 * lampK;
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
-  const gateY = gate.position.y;
+  const hain = haintor(gate, { boden: H, leicht: MH.leicht });
   const tmp = new THREE.Vector3();
   return {
     group, ground, mood, foliage: MD.fol,
     sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
-    setGateOpen(v) { gateTarget = v ? 1 : 0; },
+    setGateOpen(v) { gateTarget = v ? 1 : 0; if (v) hain.auf(); else hain.zu(); },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
     trapFx(ev) { const p = plates[ev.i]; if (p) { p.t = 0; sfx('locked'); } },
     onObj(ev) { if (ev.k === 'fangeisen') { if (trapM[ev.i]) schnapp(ev.i, true); return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
-    reset() { resetTraps(); gateTarget = 0; gateOpen = 0; shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
+    reset() { resetTraps(); gateTarget = 0; gateOpen = 0; hain.zu(); shrineState = 0; shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
       RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       arena?.update(dt, t, camPos); mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
@@ -416,8 +417,8 @@ export function buildWorld1(source, scene, Q = 1) {
         birdMesh.setMatrixAt(i * 2 + 1, bW.multiplyMatrices(bB, bR.makeRotationZ(-fl)).multiply(bFlip)); }
       if (vogel) vogel.fertig(); else birdMesh.instanceMatrix.needsUpdate = true;
       // Tor
-      gateOpen += (gateTarget - gateOpen) * Math.min(1, dt * 1.2);
-      gate.position.y = gateY - gateOpen * 5.2; lock.material.opacity = (1 - gateOpen) * (0.7 + Math.sin(t * 3) * 0.3); portalU.open.value = gateOpen; portalU.t.value = t; if (fx && gateOpen > 0.5 && Math.random() < dt * 14) { const [qx, qz] = G.toW((Math.random() - 0.5) * 2.8, -0.8); fx.emit(tmp.set(qx, H(G.x, G.z) + 0.4 + Math.random() * 3.6, qz), 1, 0xd8f4ff, { speed: 0.6, life: 1.6, gravity: 0.4, jitter: 0.3 }); }
+      hain.update(dt, t, fx); gateOpen += ((gateTarget ? hain.offen : 0) - gateOpen) * Math.min(1, dt * 5);
+      lock.material.opacity = (gateTarget ? 0 : 1) * (0.7 + Math.sin(t * 3) * 0.3); portalU.open.value = gateOpen; portalU.t.value = t; if (fx && gateOpen > 0.5 && Math.random() < dt * 14) { const [qx, qz] = G.toW((Math.random() - 0.5) * 2.8, -0.8); fx.emit(tmp.set(qx, H(G.x, G.z) + 0.4 + Math.random() * 3.6, qz), 1, 0xd8f4ff, { speed: 0.6, life: 1.6, gravity: 0.4, jitter: 0.3 }); }
       // Lagerfeuer nur in der Nähe, die Rauchsäule immer
       const fd = Math.hypot(camPos.x - L.fire.x, camPos.z - L.fire.z);
       fireLight.intensity = fd < 60 ? 26 + Math.sin(t * 11) * 4 + Math.sin(t * 23) * 3 : 0;

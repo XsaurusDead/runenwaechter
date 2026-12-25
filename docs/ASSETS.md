@@ -561,7 +561,7 @@ Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Zauberstäbe“): 19
 
 Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Schatzkammer“): zwei Tränke, vier Schriftrollen, Münzen, Schlüssel, Seele, Lichtsäule, zwei Handschuhe, Robe, Gürtel, Oberarm und drei Schutzhüllen.
 
-- `v2/assets/schatzkammer/`: je Modell eine Fassung für PC und eine für die Quest (`_mobil`). Farbbild und Relief kommen aus `v2/assets/zauberstaebe/`.
+- `v2/assets/schatzkammer/`: je Modell eine Fassung für PC und eine für die Quest (`_mobil`). Farbbild und Relief kommen aus `v2/assets/zauberstaebe/`. Die Bewegungen der vier Hände (je acht Haltungen, 12 s) rechnet `tools/figuren/haende.mjs`, vom Projektinhaber bereitgestellt.
 - `v2/js/beute.js` (Fundstücke, Lichtsäulen, Hüllen), `v2/js/haende.js` (Hände), `v2/js/leib.js` (Robe, Gürtel, Oberarme).
 - **Neues Fundstück:** Eintrag in `FUND` und `PICK_ART` (`beute.js`) und eine Datei gleichen Namens. Fehlt eine Datei, erscheint das alte Modell aus dem Kit.
 

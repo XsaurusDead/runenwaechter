@@ -20,6 +20,7 @@ import { Balken } from './anzeigen.js';
 import { Beutestueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
 import { beginne, schritt, ruck } from './sterben.js';
+import { Truhen } from './truhen.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const basic = (color, x = {}) => new THREE.MeshBasicMaterial({ color, ...x });
@@ -145,7 +146,7 @@ export class View {
   }
 
   buildChests() {
-    this.chests = {};
+    this.chests = {}; this.truhen = new Truhen(this.scene, { leicht: istLeicht(), ebene: this.ctx.ebene, hoehe: this.L.heightAt });   // Rütteln, Deckel, Goldregen (truhen.js)
     chestWood();
     const H = this.L.heightAt;
     for (const c of [...(this.L.chests || []), this.L.bossChest].filter(Boolean)) {
@@ -162,7 +163,7 @@ export class View {
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
       const netze = []; for (const w of [body, lid]) w.traverse(o => { if (o.isMesh) { const N = truhenNetze(o.geometry); if (N[2] !== o.geometry) netze.push([o, N]); } });
-      this.chests[c.id] = { g, lid, gl, netze, stufe: 0, opened: false, locked: boss, openT: -1 };
+      this.chests[c.id] = { g, lid, gl, netze, stufe: 0, opened: false, locked: boss, openT: -1 }; this.truhen.neu(this.chests[c.id], { boss, fest: c.y != null });
     }
   }
 
@@ -629,15 +630,7 @@ export class View {
       if (b.t <= 0) { b.mesh.alt?.material.dispose(); b.mesh.dispose(); }
     }
     this.buffs = this.buffs.filter(b => b.t > 0);
-    for (const c of Object.values(this.chests)) {
-      if (!c.opened) { c.gl.material.opacity = 0.5 + Math.sin(this.time * 3) * 0.2; continue; }
-      if (c.openT < 0 || c.openT > 1.4) continue;
-      // Deckel klappt mit Schwung auf (leichtes Überschwingen), danach sprüht Gold heraus
-      const t0 = c.openT; c.openT += dt; const x = Math.min(1, c.openT / 0.5), back = 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
-      c.lid.rotation.x = -1.95 * back;
-      c.g.scale.setScalar(1.08 * (1 + Math.sin(Math.min(1, c.openT / 0.25) * Math.PI) * 0.06));
-      if (t0 < 0.22 && c.openT >= 0.22) { fx.emit(c.g.position.clone().add(V(0, 0.5, 0)), 60, 0xffd060, { speed: 3.4, life: 1.0, gravity: 3.5, spread: 0.6, dir: V(0, 1, 0) }); this.ctx.flash?.(c.g.position.clone().add(V(0, 0.8, 0)), 0xffd060, 0.18); }
-    }
+    this.truhen.update(dt, this.time, camPos, { fx, blitz: this.ctx.flash });
   }
 
   // Strich bei halbem Leben: ruhig golden, blitzt beim Durchbrechen auf, danach glüht der Balken
@@ -698,7 +691,7 @@ export class View {
     for (const v of [...this.picks.values(), ...this.fliegend]) v.mesh.dispose(); this.fliegend = [];
     for (const z of this.zones) this.dropZone(z);
     for (const b of this.buffs) b.mesh?.dispose();
-    for (const c of Object.values(this.chests)) this.scene.remove(c.g);
+    for (const c of Object.values(this.chests)) this.scene.remove(c.g); this.truhen?.weg();
     this.enemies.clear(); this.projs.clear(); this.predicted.clear(); this.picks.clear(); this.zones = []; this.buffs = [];
   }
 }

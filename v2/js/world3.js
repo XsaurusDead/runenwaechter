@@ -22,6 +22,7 @@ import { lader } from './lader.js';
 import { rauchen, EH, hatEH, lichtfeld, grubenzeit, grubenlicht, sichtfeld, felsschale, spielart, kammern, tuerstock, verzug, balken, grubenbatch, anDenFels, haengt } from './erzherz.js';
 import { dampfstrahl, bruchwolke } from './erzkampf.js';
 import { instantiate } from './assets.js';
+import { portalauftritt } from './tore.js';
 import { RFT } from './rfmove.js';
 import { Spuren } from './spuren.js';
 import { baueArena, arenaDa, arenaStoffe } from './arenen.js';
@@ -773,13 +774,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // Durchgang zur versunkenen Wüste: glimmt rot, nach dem Sieg lodert er orange
   const portalLight = new THREE.PointLight(0xff5a20, 2, 26, 1.0); portalLight.position.set(L.portal.x, 2.4, L.portal.z + 2.5); group.add(portalLight);
   const cartLight = new THREE.PointLight(0xff9a50, 0, 11, 1.3); group.add(cartLight);
-  const portalMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, open: { value: 0 } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float t; uniform float open; varying vec2 vU; void main(){ float d = length(vU) * 2.0; float a = atan(vU.y, vU.x);
-      float sw = sin(a * 3.0 + d * 9.0 - t * 2.2) * 0.5 + 0.5; vec3 c = mix(vec3(0.35,0.04,0.02), vec3(1.0,0.42,0.12), sw * (1.0 - d * 0.6));
-      c = mix(c, vec3(1.0,0.78,0.35), smoothstep(0.55, 0.0, d) * open * 0.6);
-      float al = smoothstep(1.0, 0.82, d) * mix(0.18, 0.95, open); gl_FragColor = vec4(c, al); }` });
-  const portal = new THREE.Mesh(new THREE.CircleGeometry(1.78, 28), portalMat); portal.position.set(L.portal.x, 1.12, L.portal.z + 0.05); group.add(portal);
+  const portal = portalauftritt(group, { ort: new THREE.Vector3(L.portal.x, 1.12, L.portal.z + 0.05), bodenY: 1.12, r: 1.78, farben: [0x2a0402, 0xe0480e, 0xffc060], ruhe: 0.34, runen: 18, vor: 0.55, leicht: EH.leicht });   // Funken, Runenkranz, Iris, Schlund (tore.js)
   let portalOpen = 0, portalTarget = 0;
 
   // ================================================================ Fallen: bewegliche Teile
@@ -835,14 +830,14 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   function onObj(ev) {
     if (ev.k === 'tropf') { dropObj(ev); return; }
-    if (ev.k === 'portal') portalTarget = 1;
+    if (ev.k === 'portal') { portalTarget = 1; portal.auf(); }
     else if (ev.k === 'einbruch') { const c = covers.get(ev.id); L.setPit(ev.id, true); if (c && c.st < 2) { c.st = 2; c.t = 0; c.eh = bruchwolke(c.p.cx, c.p.cz, Math.min(c.p.x1 - c.p.x0, c.p.z1 - c.p.z0) / 2 + 0.3); splittern(c.p.cx, c.p.cz, c.p.x1 - c.p.x0, c.p.z1 - c.p.z0); mineSfx('bersten', vol(c.p.cx, c.p.cz, 22)); } }
     else if (ev.k === 'falle') { const f = plateFx.get(ev.id); if (!f || f.st) return; f.st = 1; f.t = 0; f.d = ev.d ?? 1.3; mineSfx('klick', vol(f.q.x, f.q.z, 16)); for (let k = 0; k < 5; k++) { const a = k * 1.26 + f.q.x, d = k ? 0.9 + (k % 2) * 0.7 : 0; rockfall(f.q.x + Math.cos(a) * d, f.q.z + Math.sin(a) * d, f.d + k * 0.05); } }
     else if (ev.k === 'lore_ende') { const f = cartFx.find(q => q.c.id === ev.id); if (!f || f.st === 4) return; const moving = f.st > 0; cartWreck(f); if (moving) mineSfx('krach', vol(f.stop.x, f.stop.z, 30)); f.burst = moving; }
   }
   function reset() {
     resetDrops();
-    portalOpen = portalTarget = 0; for (const q of spaene) q.m.visible = false; for (const q of rocks) group.remove(q.m); rocks.length = 0;
+    portalOpen = portalTarget = 0; portal.zu(); for (const q of spaene) q.m.visible = false; for (const q of rocks) group.remove(q.m); rocks.length = 0;
     L.resetHazards();
     for (const c of covers.values()) { c.st = 0; c.t = 0; for (const k of c.planks) { k.m.visible = true; k.m.position.copy(k.home); k.m.rotation.copy(k.rot); k.vy = 0; } }
     for (const f of plateFx.values()) { f.st = 0; f.rune.visible = true; f.rune.scale.setScalar(1); f.rubble.visible = false; }
@@ -899,8 +894,7 @@ export function buildWorld3(L, scene, Q = 1) {
       if (shaftMat) { shaftMat.uniforms.t.value = t; if (fx) for (const s of shaftDust) if (Math.hypot(s.x - camPos.x, s.z - camPos.z) < 16 && Math.random() < dt * 6) fx.emit(tmp.set(s.x + (Math.random() - 0.5) * s.r * 1.6, 0.3 + Math.random() * (s.y - 0.6), s.z + (Math.random() - 0.5) * s.r * 1.6), 1, 0xfff0c8, { speed: 0.04, life: 3.2, gravity: 0.03, drag: 0.6 }); }
       if (L.variant === 'zerfall' && fx && !W && Math.random() < dt * 4) { const a = Math.random() * 6.283, d = 1 + Math.random() * 6; tmp.set(camPos.x + Math.cos(a) * d, 0.5 + Math.random() * 2.4, camPos.z + Math.sin(a) * d); fx.emit(tmp, 1, 0xb8b0a0, { speed: 0.05, life: 3.5, gravity: 0.04, spread: 1 }); }   // Staub in der Luft
       glows.material.size = VC.glow + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
-      portalOpen += (portalTarget - portalOpen) * Math.min(1, dt * 1.5);
-      portalMat.uniforms.t.value = t; portalMat.uniforms.open.value = portalOpen; portalLight.intensity = 2 + portalOpen * 5 + Math.sin(t * 2.1) * 0.3;
+      portal.update(dt, t, fx); portalOpen = portal.offen; portalLight.intensity = 2 + portalOpen * 5 + portal.U.uB.value * 9 + Math.sin(t * 2.1) * 0.3;
       for (let i = rocks.length - 1; i >= 0; i--) { const q = rocks[i]; q.t += dt; const fall = 0.45, k = (q.t - (q.delay - fall)) / fall; if (k > 0) { q.m.visible = true; q.m.position.y = Math.max(0.3, q.y0 * (1 - Math.min(1, k) ** 2)); q.m.rotation.x += dt * 5; } if (q.t > q.delay + 1.6) { group.remove(q.m); rocks.splice(i, 1); } else if (q.t > q.delay + 0.9) q.m.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); }
       // Sturz in eine Schlucht: Windgeräusch für den, der fällt
       { const down = L.groundAt(camPos.x, camPos.z) < -1; if (down && !falling) mineSfx('sturz', 1); falling = down; }

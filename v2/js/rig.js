@@ -90,10 +90,10 @@ export class Rig {
   // Hände bewegen. links: Haltung der linken Hand, dazu wahlweise ihre Lage { p, q } im Raum ihres Trägers (sonst am Griff)
   belebeHaende(dt, stufe, farbe, links = 'Ruhe', lage = null) {
     const ell = (i) => this.leib ? (gelenk, hin) => this.leib.ellbogen(i, gelenk, hin, dt, this.elle) : null;
-    this.handR.zauber(dt, stufe, farbe, this.wandBase); this.handR.update(dt, ell(0));
+    this.handR.zauber(dt, stufe, farbe, this.wandBase); this.handR.tasten(this.mode === 'vr' ? this.right.source?.gamepad : null); this.handR.update(dt, ell(0));
     const L = this.handL, vr = this.mode === 'vr', ort = vr ? this.left.grip : this.camera; if (!ort || vr && !this.left.active) { L.visible = false; return; }
     if (L.parent !== ort) { ort.add(L); L.position.copy((lage || LINKS[this.mode]).p); L.quaternion.copy((lage || LINKS[this.mode]).q); } L.visible = this.wand.visible;
-    const z = lage || LINKS[this.mode], k = 1 - Math.exp(-dt * 12); L.position.lerp(vr || lage ? z.p : this.linksZiel.p.copy(z.p).add(this.schwung.l), k); L.quaternion.slerp(z.q, k); L.haltung(links); L.zauber(dt, stufe * 0.4, farbe, this.wandBase); L.update(dt, ell(1));
+    const z = lage || LINKS[this.mode], k = 1 - Math.exp(-dt * 12); L.position.lerp(vr || lage ? z.p : this.linksZiel.p.copy(z.p).add(this.schwung.l), k); L.quaternion.slerp(z.q, k); L.haltung(links); L.tasten(vr ? this.left.source?.gamepad : null); L.zauber(dt, stufe * 0.4, farbe, this.wandBase); L.update(dt, ell(1));
   }
 
   // Browser: die Hände leben. Sie atmen, schwingen beim Laufen gegenläufig, ziehen beim Umsehen leicht nach, folgen beim Zeichnen der Maus und stoßen beim Zaubern nach vorn

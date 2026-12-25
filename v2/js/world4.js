@@ -28,6 +28,7 @@ import { laeufer, kammersicht } from './kammerwerk.js';
 import { baueArena, arenaDa, WELTLICHT } from './arenen.js';
 import { baueSonnenhalle, hohlePyramide } from './sonnenhalle.js';
 import { sfx } from './audio.js';
+import { sonnentor, portalauftritt, aufstieg } from './tore.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -207,7 +208,7 @@ export function buildWorld4(L, scene, Q = 1) {
       : new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x6a5a40, side: THREE.DoubleSide, fog: false }));
     m.position.set(x, G.y + 4.05, z); if (sign) m.scale.setScalar(1.7); else m.rotation.y = G.rot; group.add(m); return m; });
   const sunOn = (s, on) => { if (!s) return; if (s.isSprite) s.material.opacity = on ? 0.95 : 0; else s.material.color.set(on ? 0xffd860 : 0x6a5a40); };
-  signGlow(0);
+  signGlow(0); const erwacht = torHD ? sonnentor(gateSlab, seal, suns, { leicht: DG.leicht }) : null;   // Auge, Goldlinien, Absenken in Rucken, Sand (tore.js)
   // Einsturz: Bodenplatte über dem Schacht (zwölf Kacheln fallen einzeln), unten das rote Portal, dazu das Sonnenportal
   const hole = G.hole, floorG = TEMPEL ? new THREE.Group() : instantiate('SG_Einsturzboden', { still: true }); floorG.position.set(hole.x, G.y + 0.03, hole.z); if (!TEMPEL) group.add(floorG);
   // Sonnentempel: Bausteine, Boden, Feuer; Decke, Barke, Lichtkegel und Sandfälle. Von außen sichtbar erst, wenn das Tor offen steht
@@ -219,6 +220,8 @@ export function buildWorld4(L, scene, Q = 1) {
   const portal = instantiate('SG_Hoellenportal'); portal.position.set(hole.x, G.y - 15.62, hole.z); portal.visible = false; group.add(portal);
   const portalLight = new THREE.PointLight(0xff4a18, 0, 18, 1.4); portalLight.position.set(hole.x, G.y - 11, hole.z); group.add(portalLight);   // leuchtet den Schacht aus, die Halle nur schwach
   const sunPortal = instantiate('SG_Portal'); sunPortal.position.set(G.portal.x, G.y - 5.4, G.portal.z); sunPortal.rotation.y = G.portal.rot; sunPortal.visible = false; group.add(sunPortal);
+  if (torHD) for (const m of sunPortal.children.filter(m => m.userData.mov && !/Teil0$|Sonne_1$/.test(m.name) && m.geometry.boundingBox?.max.y < 4.2)) m.visible = false;   // die flache Spirale weicht dem Schlund aus tore.js
+  sunPortal.position.y = G.y; const sonnenAuf = aufstieg(sunPortal, { tiefe: 5.4, dauer: 3.4, rucke: 5, breite: 2.7, leicht: DG.leicht }), sonnenGlut = portalauftritt(sunPortal, { ort: new THREE.Vector3(0, 2.32, -0.05), bodenY: 2.32, r: 1.46, vor: 0.4, farben: [0x3a0e02, 0xff8a1c, 0xffe28a], leicht: DG.leicht }); sonnenAuf.zu();
   // Ankunft: rot glühender Durchgang hinter dem Start (aus der Mine kommt man hier heraus)
   { const A = L.arrival, y = H(A.x, A.z); fixed.add('SG_Ankunft', M4(A.x, y - 0.05, A.z, A.rot), ck(A.x, A.z)); if (!feuerDa()) addGlow(A.x, y + 2.4, A.z, 0xff5a20, 1.2); srcL.push({ x: A.x, y: y + 2.4, z: A.z, c: 0xff5a20, k: 6 }); }
 
@@ -286,10 +289,10 @@ export function buildWorld4(L, scene, Q = 1) {
   const nebel0 = [scene.fog.near, scene.fog.far]; let gateK = 0, holeT = -1, bebenT = 0, assignT = 0, emitAcc = 0;
   const tmp = V(), sealY = seal.position.y;
   const resetAll = () => {
-    gateK = 0; openGate(false); gateSlab.position.y = gateY; gateSlab.visible = true; seal.position.y = sealY; seal.visible = true; for (const s of suns) sunOn(s, false); signGlow(0);
+    gateK = 0; openGate(false); erwacht?.zu(); gateSlab.position.y = gateY; gateSlab.visible = true; seal.position.y = sealY; seal.visible = true; for (const s of suns) sunOn(s, false); signGlow(0);
     for (const o of relics) { o.st = 0; o.p = 0; o.halo.material.opacity = 0.35; }
     holeT = -1; arena?.heil(); floorG.visible = true; for (const l of tiles) { l.g.visible = true; l.g.position.copy(l.p0); l.g.rotation.set(0, 0, 0); l.v = 0; }
-    portal.visible = false; portalLight.intensity = 0; sunPortal.visible = false; sunPortal.position.y = G.y - 5.4; for (const c of G.portal.pfosten) c.off = true;
+    portal.visible = false; portalLight.intensity = 0; sonnenAuf.zu(); sonnenGlut.zu(); sunPortal.visible = false; for (const c of G.portal.pfosten) c.off = true;
   };
 
   return {
@@ -298,7 +301,7 @@ export function buildWorld4(L, scene, Q = 1) {
     reset: resetAll,
     onObj(ev) {
       if (ev.k === 'w4relikt') { const o = relics[ev.i]; if (!o) return; if (ev.st === 1) { o.st = 1; o.p = ev.p ?? 0; } else if (ev.st === 2 && o.st !== 2) { o.st = 2; o.p = 1; o.burst = 1; sunOn(suns[(ev.n || 1) - 1], true); } return; }
-      if (ev.k === 'w4tor') { gateK = 0.001; openGate(true); for (const s of suns) sunOn(s, true); signGlow(1); sfx('explode'); return; }
+      if (ev.k === 'w4tor') { gateK = 0.001; openGate(true); erwacht?.auf(); for (const s of suns) sunOn(s, true); signGlow(1); if (!erwacht) sfx('explode'); return; }
       if (ev.k === 'w4beben') { arena?.beben(1.7); bebenT = 1.7; return; }
       if (ev.k === 'w4einsturz') { holeT = 0; arena?.einsturz(); portal.visible = true; sunPortal.visible = true; return; }
     },
@@ -314,13 +317,13 @@ export function buildWorld4(L, scene, Q = 1) {
       for (const o of relics) { const k = o.st === 2 ? 1 : o.p; o.halo.material.opacity = 0.35 + k * 0.6 + (o.st === 1 ? Math.sin(t * 8) * 0.1 : 0); o.halo.scale.setScalar(2.2 + k * 3);
         if (o.burst && fx) { o.burst = 0; fx.emit(tmp.copy(o.halo.position), 80, 0xffd060, { speed: 6, life: 1.2, gravity: 1 }); } }
       // Tor der großen Pyramide und Siegelstein sinken in den Boden
-      if (gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); if (torHD) { const q = Math.min(1, gateK * 3) * (1 - gateK); gateSlab.position.y = gateY - torweg(gateK); const [x, z] = G.toW(Math.sin(t * 61) * 0.014 * q, G.S / 2 + 0.1); gateSlab.position.x = x; gateSlab.position.z = z; } else if (!gate) gateSlab.position.y = gateY - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
+      erwacht?.update(dt, t, fx); if (!erwacht && gateK > 0 && gateK < 1) { gateK = Math.min(1, gateK + dt * 0.35); if (torHD) { const q = Math.min(1, gateK * 3) * (1 - gateK); gateSlab.position.y = gateY - torweg(gateK); const [x, z] = G.toW(Math.sin(t * 61) * 0.014 * q, G.S / 2 + 0.1); gateSlab.position.x = x; gateSlab.position.z = z; } else if (!gate) gateSlab.position.y = gateY - gateK * 5.6; seal.position.y = sealY - gateK * 3.8; if (fx && Math.random() < dt * 30) { const [x, z] = G.toW((Math.random() - 0.5) * G.door, G.S / 2 + 1.5); fx.emit(tmp.set(x, G.y + 0.3, z), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } if (gateK >= 1) { gateSlab.visible = false; seal.visible = false; } }
       if (bebenT > 0) { bebenT -= dt; if (fx && Math.random() < 0.7) { const a = Math.random() * 6.283, d = hole.r * (0.3 + 0.75 * Math.random()); fx.emit(tmp.set(hole.x + Math.cos(a) * d, G.y + 0.1, hole.z + Math.sin(a) * d), 2, 0xe0b878, { speed: 1.6, life: 0.8, gravity: 3 }); } }
       // Einsturz: die zwölf Kacheln kippen und fallen, das Portal glüht auf, das Sonnenportal steigt aus dem Boden
       if (holeT >= 0) { holeT += dt; for (const l of tiles) { if (!l.g.visible || holeT < l.d) continue; l.v -= 9.8 * dt; l.g.position.y += l.v * dt; l.g.rotation.x += dt * l.w; l.g.rotation.z += dt * l.w * 0.6; if (l.g.position.y < -15) l.g.visible = false; }
         if (fx && holeT < 1.6 && Math.random() < 0.8) { const a = Math.random() * 6.283; fx.emit(tmp.set(hole.x + Math.cos(a) * hole.r, G.y + 0.2, hole.z + Math.sin(a) * hole.r), 3, 0xd0b080, { speed: 2, life: 1, gravity: 4 }); }
         portalLight.intensity = Math.min(1, holeT * 0.5) * (9 + Math.sin(t * 6) * 1.5);
-        if (holeT > 1.5) { for (const c of G.portal.pfosten) c.off = false; const k = Math.min(1, (holeT - 1.5) / 4); sunPortal.position.y = G.y - 5.4 + 5.4 * (1 - (1 - k) ** 3); if (fx && k < 1 && Math.random() < 0.5) fx.emit(tmp.set(G.portal.x + (Math.random() - 0.5) * 5, G.y + 0.2, G.portal.z + (Math.random() - 0.5) * 1.5), 2, 0xd8b880, { speed: 1.5, life: 0.9, gravity: 2 }); } }
+        if (holeT > 1.5) { for (const c of G.portal.pfosten) c.off = false; sonnenAuf.auf(); sonnenAuf.update(dt, t, fx); if (sonnenAuf.k >= 1) sonnenGlut.auf(); sonnenGlut.update(dt, t, fx); } }
       // Lagerfeuer: Licht und Glut
       let bf = null, bd = 1e9; for (const f of fires) { const dd = Math.hypot(f.x - camPos.x, f.z - camPos.z); if (dd < bd) { bd = dd; bf = f; } }
       if (bf && bd < 45) { fireLight.position.set(bf.x, bf.y + 1.3, bf.z); fireLight.intensity = 14 + Math.sin(t * 11) * 3 + Math.sin(t * 23) * 2; if (fx) { emitAcc += dt * 18; while (emitAcc > 1) { emitAcc--; fx.emit(tmp.set(bf.x + (Math.random() - 0.5) * 0.4, bf.y + 0.5, bf.z + (Math.random() - 0.5) * 0.4), 1, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, { speed: 0.6, life: 0.8, gravity: -2.4, spread: 0.6 }); } } } else fireLight.intensity = 0;
