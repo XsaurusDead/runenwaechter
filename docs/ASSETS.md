@@ -336,6 +336,12 @@ Töpferei), für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/wu
 Objekte aus `lebenswelt/w4` stehen. Sandhügel am Fuß nehmen die Bodenfarbe der Stimmung an: `sandton.py` legt ihre Ecken eine Bildhöhe nach oben, der Stoff
 erkennt sie daran. Auf der Brille haben die Kits der Ebene 4 eine zusätzliche Stufe ab 12 m (`duenenglanz_mobil_vor.bin`, `duenenglanz_mobil_plus_vor.bin`).
 
+**Grubenwerk (Paket 53, vom Projektinhaber bereitgestellt):** `grubenwerk.glb`, `grubenwerk_mobil.glb` (Bausteine `GW_<Name>`) mit `_fern.bin`: die zehn
+Fundstücke der Ebene 3 (Kanarienkäfig, Riesenkristalle, Pilzgarten, Wasserrad, Schmelzofen, Fossilienwand, Grubenlok, Sinterbecken, Edelsteinbaum,
+Koboldtür), für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/grubenwerk.js`, Quellen in `tools/grubenwerk/`. Fehlt das Kit, bleiben die
+Objekte aus `lebenswelt/w3` stehen. `tools/schloss/glutrand.py` säubert beim Packen das Leuchtbild: Nur Flächen leuchtender Stoffe bleiben hell, sonst
+bekämen schmale Kanten im verkleinerten Bild das Licht ihrer Nachbarn im Bildblatt.
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:

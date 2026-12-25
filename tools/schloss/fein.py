@@ -129,7 +129,7 @@ def leiste(s, weg, profil, mat, zu_=False, lage=None, zu=None, glatt=True, decke
 _ur_rohr, _ur_leiste = Bau.rohr, Bau.leiste; _dreh = koerper_dreh
 Bau.dreh, Bau.rohr, Bau.quader, Bau.leiste = dreh, rohr, quader, leiste
 def gesehen(s, T_, A, p, n, m, seite, genug, dicht=False):   # wie in werk.py, aber der Abstand zum Prüfpunkt richtet sich nach der Fläche: bei Perlen und dünnen Drähten lägen 4 mm schon jenseits der Rückwand
-    z = 0; Q = [m] + [m.lerp(x, 0.62) for x in p]; n = n * seite; e = max(0.0002, min(0.004, 0.2 * min((a - b).length for a, b in zip(p, p[1:] + p[:1]))))
+    z = 0; Q = [m] + [m.lerp(x, 0.62) for x in p]; n = n * seite; e = max(0.0002, min(0.004, 0.2 * min((a - b).length for a, b in zip(p, p[1:] + p[:1])))); e = max(e, s.hub_ if getattr(s, 'hub_', 0) > 0.0045 else 0)   # hub_: verwundene Vierecke, siehe verdeckt_weg
     if dicht: Q += [m.lerp(x, k) for x in p + [a.lerp(b, u) for a, b in zip(p, p[1:] + p[:1]) for u in (0.25, 0.5, 0.75)] for k in (0.3, 0.8, 0.93, 0.985)]
     for a in A:
         if (a - m).dot(n) <= 0.02 * (a - m).length: continue
@@ -291,6 +291,11 @@ def backe(gruppe, kante=4096, rand=5, proben=(6, 2, 2), je=14):
     import hashlib; kenn = hashlib.sha1()   # Fingerabdruck von Netz und Bildlage: ein abgebrochener Lauf übernimmt mit WEITER=1 fertige Bilder nur bei genau gleicher Lage
     for b in BAUTEN: me = b.o.data; a = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['UVMap'].data.foreach_get('uv', a); kenn.update(a.tobytes()); a = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', a); kenn.update(a.tobytes())
     kenn = f'{kenn.hexdigest()} {kante}'; print('Lage', kenn, flush=True)
+    lage = {'namen': np.array(sorted(ST))}   # Stoff und Mitte jeder Fläche (Achsen wie im Kit), für glutrand.py
+    for b in BAUTEN:
+        me = b.o.data; me.calc_loop_triangles(); n_ = len(me.loop_triangles); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); ec = np.empty(n_ * 3, np.int32); me.loop_triangles.foreach_get('vertices', ec); mi = np.empty(n_, np.int32); me.loop_triangles.foreach_get('material_index', mi)
+        co = co.reshape(-1, 3)[ec].reshape(-1, 3, 3); lage[b.name + '|ecken'] = np.stack([co[..., 0], co[..., 2], -co[..., 1]], -1); lage[b.name + '|stoff'] = np.array([int(np.searchsorted(lage['namen'], q)) for q in b.stoffe], np.int32)[mi]
+    np.savez_compressed(f'{ZIEL}/{gruppe}_stoff.npz', **lage)
     if os.environ.get('NURLAGE'): sys.exit(0)
     for art, k, nr, typ, p in (('farbe', kante, 1, 'EMIT', proben[0]), ('relief', kante, 0, 'NORMAL', proben[1]), ('glut', glutkante, 2, 'EMIT', proben[2])):
         pf = f'{ZIEL}/{gruppe}_{art}.png'

@@ -294,7 +294,7 @@ class Bau:
         for a in A:
             if (a - m).dot(n) <= 0.02 * (a - m).length: continue
             for q in Q:
-                o = q + n * 0.004; d = a - o; h = T_.ray_cast(o, d.normalized(), d.length)
+                o = q + n * getattr(s, 'hub_', 0.004); d = a - o; h = T_.ray_cast(o, d.normalized(), d.length)
                 if h[0] is None: z += 1; break
             if z >= genug: break
         return z
@@ -306,7 +306,7 @@ class Bau:
         for i, f in enumerate(s.F):
             p = [s.P[j] for j in f]; m = sum(p, V()) / len(p); n = sum(((p[k] - p[0]).cross(p[k + 1] - p[0]) for k in range(1, len(p) - 1)), V())   # über alle Ecken, sonst kippt die Richtung bei eingebuchteten Umrissen
             if n.length < 1e-12: B.append(True); s.dop.append(0); continue
-            n.normalize(); st = s.stoffe[s.m[i]]
+            n.normalize(); st = s.stoffe[s.m[i]]; s.hub_ = 0.004 + (min(0.05, 1.05 * max(abs((x - m).dot(n)) for x in p)) if len(p) > 3 else 0)   # verwundene Vierecke verdecken sich sonst selbst
             if s.B[i] in s.gl:   # gleiche Teile: nie umdrehen, nur Verdecktes weglassen
                 v = s.gesehen(T_, A, p, n, m, 1, 1) or (max((x - m).length for x in p) > 0.2 and s.gesehen(T_, A, p, n, m, 1, 1, True)); w = s.gesehen(T_, A, p, n, m, -1, 1) if not v else 0; B.append(bool(v or w)); s.dop.append(int(bool(w))); continue
             if st in LAUB:   # Blätter: die Seite nach außen drehen, die man öfter sieht; was man von beiden sieht, wird doppelt
@@ -323,7 +323,7 @@ class Bau:
             k = max(2, min(7, math.ceil(max((x - m).length for x in p) / 0.16))); ST = [m] + [m.lerp(x, t / k * 0.985) for x in p for t in range(1, k + 1)] + [m.lerp((x + y) / 2, t / k * 0.985) for x, y in zip(p, p[1:] + p[:1]) for t in range(1, k + 1)]
             for q in ST:
                 for d in RI:
-                    d = d if d.dot(n) > 0 else -d; h = T_.ray_cast(q + n * 0.004, (d + n * 0.3).normalized(), weit)
+                    d = d if d.dot(n) > 0 else -d; h = T_.ray_cast(q + n * s.hub_, (d + n * 0.3).normalized(), weit)
                     if h[0] is None: frei = True; break
                 if frei: break
             B.append(frei)

@@ -19,7 +19,7 @@ const BLUMEN = [['A', 0, 0, 0.976, 0.1], ['B', 0.52, 0.20, 0.953, 0.5], ['B', -0
 const BAU = {
   Windmuehle: { bleibt: GRAS, teile: [['Windmuehle'], ['Windmuehle_Fluegel', 0, 6.92, 2.30, 0, 1, starr(-0.5236, [0, S10, C10])], ['Windmuehle_Fahne', 0, 9.60, 0, 0, 1, starr(0, [0, 1, 0], 0.66, 0.16667)]] },
   Pilzhaus: { bleibt: GRAS, teile: [['Pilzhaus'], ['Pilzhaus_Laterne', 0.86, 1.755, 0.92, 0.4, 1, starr(0, [0, 0, 1], 0.122, 0.25)]] },
-  Ballon: { bleibt: (p) => p.mov && p.mov.bew !== 'tuch', teile: [['Ballon'], ...wimpel] },
+  Ballon: { bleibt: (p) => p.feuer || p.mov && p.mov.bew !== 'tuch', teile: [['Ballon'], ...wimpel] },
   Bienenkoerbe: { bleibt: (p) => GRAS(p) || p.mov, teile: [['Bienenkoerbe']] },
   Vogelscheuche: { bleibt: GRAS, teile: [['Vogelscheuche'], ['Vogelscheuche_Koerper', 0, 0, 0, 0, 1, starr(0, [0.287, 0, 0.958], 0.035, 0.16667), [0, 0.98, 0]], ['Vogelscheuche_Schal', -0.01, 1.775, 0.225, 0, 1, [0, 0, 0, 1, 0, 0.33333, 0, 0, 1, 1, 0.424, 0, 0.06], null, 'tuch'],
     ['Vogelscheuche_Kraehe', -0.52, 1.79, 0, 0.5, 1, starr(0, [0, 0.371, 0.928], 0.20, 0.41667)]] },
