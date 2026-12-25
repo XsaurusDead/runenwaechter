@@ -60,7 +60,7 @@ function kegel(uni) {
     vertexShader: 'attribute vec3 kegel; varying vec3 vK, vN, vS; void main(){ vK = kegel; vec4 w = modelMatrix * vec4(position, 1.0); vN = normal; vS = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 vK, vN, vS; uniform float uZeit, uKampf;
       void main(){ vec3 s = normalize(vS); float f = abs(dot(normalize(vN), normalize(vec3(s.x, 0.0, s.z) + 1e-4))); f = f * f * (3.0 - 2.0 * f); float a = vK.z * 6.2831853, st = 0.62 + 0.20 * sin(a * 7.0 + uZeit * 0.21) + 0.18 * sin(a * 12.0 - uZeit * 0.33);
-        float h = mix(0.10, 0.42, vK.x * vK.x) * smoothstep(0.0, 0.10, vK.x) * vK.y; gl_FragColor = vec4(mix(vec3(1.0, 0.76, 0.40), vec3(1.0, 0.30, 0.12), uKampf) * f * st * h, 1.0);
+        float h = mix(0.018, 0.085, vK.x * vK.x) * smoothstep(0.0, 0.10, vK.x) * vK.y * mix(1.0, 0.6, uKampf); gl_FragColor = vec4(mix(vec3(1.0, 0.76, 0.40), vec3(1.0, 0.30, 0.12), uKampf) * f * st * h, 1.0);
         #include <colorspace_fragment>
       }` });
   const o = new THREE.Mesh(g, m); o.name = 'lichtkegel'; o.renderOrder = 6; return o;

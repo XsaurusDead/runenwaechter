@@ -1,6 +1,6 @@
 // Bosskampf: gemeinsames Angriffssystem für Bosse und Minibosse. Hier rechnet nur der Spielleiter; gezeichnet wird in bosswerk.js.
 // Ein Kampfplan (siehe bosse.js) nennt Thema, Arena und Angriffe. Jeder Angriff gehört zu Phase 1 oder 2, hat Reichweite, Abklingzeit
-// und Gewicht. Bei halbem Leben kommt die Wende: kurz unverwundbar, Ausbruch, danach kennt der Boss zusätzlich alle Angriffe der Phase 2.
+// und Gewicht. s = ab welcher Schwierigkeit (0 Leicht … 3 Experte) er dazukommt: je schwerer, desto mehr Angriffe in beiden Phasen. Bei halbem Leben kommt die Wende: kurz unverwundbar, Ausbruch, danach kennt der Boss zusätzlich alle Angriffe der Phase 2.
 // Grundregeln: jeder Flächenangriff kündigt sich am Boden an, nie zweimal derselbe Angriff hintereinander, kurze Atempausen.
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 export const TAU = Math.PI * 2;
@@ -26,7 +26,7 @@ export class Kampf {
   get name() { return this.e.def.name; }
   rnd(a = 1, b = null) { return b == null ? this.sim.rng() * a : a + this.sim.rng() * (b - a); }
   // ---------------------------------------------------------------- Meldungen und Zeit
-  fx(a, o = {}) { this.sim.io.emit({ t: 'fx', k: 'bw', a, s: o.s || this.plan.thema, id: this.e.id, ...o }); }
+  fx(a, o = {}) { this.sim.io.emit({ ...o, t: 'fx', k: 'bw', a, s: o.s || this.plan.thema, id: this.e.id }); }
   spaeter(t, fn) { this.sim.later(t, () => { if (lebt(this.sim, this.e)) fn(); }); }
   laufe(d, fn, vor = 0) { this.sim.bw.push({ e: this.e, t: -vor, d, fn }); }
   sage(titel, text) { this.sim.io.emit({ t: 'ann', l: text ? [titel, { t: text, c: this.plan.farbe || '#ffe2a0' }] : [titel], d: text ? 3.4 : 2.2 }); }
@@ -40,7 +40,7 @@ export class Kampf {
       if (o.einmal && (o.einmal.get(p.id) || 0) > this.sim.time) continue;
       if (!drin(p.head.x, p.head.z, p)) continue;
       if (o.einmal) o.einmal.set(p.id, this.sim.time + (o.ab ?? 0.7));
-      if (this.sim.hurtPlayer(p, this.dmg * k, o.src || this.name, { slow: o.slow || 0, melee: !!o.melee })) n++;
+      if (this.sim.hurtPlayer(p, this.dmg * k, o.src || this.name, { slow: o.slow || 0, melee: !!o.melee })) { n++; o.bei?.(p); }
     }
     return n;
   }
@@ -57,7 +57,7 @@ export class Kampf {
   // Kreis oder Ring (innen = sichere Mitte): kündigt sich d Sekunden an. art: stachel, schlag, ausbruch, kaefig, hand …
   kreis(x, z, r, d, k, o = {}) {
     this.fx('kreis', { x: r2(x), z: r2(z), r: r2(r), i: r2(o.innen || 0), d: r2(d), w: o.art || 'stachel', ...(o.s && { s: o.s }) });
-    this.spaeter(d, () => { this.treffe((px, pz) => { const q = Math.hypot(px - x, pz - z); return q < r && q > (o.innen || 0); }, k, o); o.dann?.(x, z); });
+    this.spaeter(d, () => { this.treffe((px, pz) => { const q = Math.hypot(px - x, pz - z); return q < r && q > (o.innen || -1); }, k, o); o.dann?.(x, z); });
   }
   // Kegel vor dem Boss (dreh = Math.PI: hinter ihm); mit dauer bleibt er stehen und trifft im Takt (Atem)
   kegel(range, halb, d, k, o = {}) {
@@ -141,12 +141,12 @@ export class Kampf {
     const e = this.e; this.treffe((px, pz) => { const dx = px - e.x, dz = pz - e.z, q = Math.hypot(dx, dz) || 1; return q < r && (dx * Math.sin(e.rot) + dz * Math.cos(e.rot)) / q > cos; }, k, { melee: true, slow });
     this.fx('hieb', { x: r2(e.x), y: r2(e.y + hoch), z: r2(e.z), g: r3(e.rot), r: r2(r), o: seite });
   }
-  // Sprung (n Sätze hintereinander) auf den Spieler; w = Ausholzeit, t = Flugzeit
-  sprung({ n = 1, w = 0.7, t = 0.7, h = 3, r = 3.6, k = 1.2, welle = 0, dann = null, atk = null }) {
+  // Sprung (n Sätze hintereinander) auf den Spieler; w = Ausholzeit, t = Flugzeit, je = nach jeder Landung, dann = nach der letzten
+  sprung({ n = 1, w = 0.7, t = 0.7, h = 3, r = 3.6, k = 1.2, welle = 0, dann = null, je = null, atk = null }) {
     const { e, sim } = this, T = e.target; if (!T) return; if (atk != null) e.atk = atk;
     let [tx, tz] = n > 1 ? this.voraus(T, 0.25) : [T.head.x, T.head.z]; if (!this.frei(tx, tz)) [tx, tz] = this.nahe(tx, tz, 3);
     this.fx('kreis', { x: r2(tx), z: r2(tz), r, i: 0, d: r2(w + t), w: 'schlag' });
-    this.hol(w, () => { const fx = e.x, fz = e.z; let q = 0; sim.setActive(e, t, (dt) => { q = Math.min(1, q + dt / t); e.x = fx + (tx - fx) * q; e.z = fz + (tz - fz) * q; e.jump = Math.sin(q * Math.PI) * h; }, () => { e.jump = 0; this.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < r, k, { melee: true }); if (welle) this.welle(e.x, e.z, welle, k * 0.6); if (n > 1) this.sprung({ n: n - 1, w, t, h, r, k, welle, dann, atk }); else dann?.(); }); });
+    this.hol(w, () => { const fx = e.x, fz = e.z; let q = 0; sim.setActive(e, t, (dt) => { q = Math.min(1, q + dt / t); e.x = fx + (tx - fx) * q; e.z = fz + (tz - fz) * q; e.jump = Math.sin(q * Math.PI) * h; }, () => { e.jump = 0; this.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < r, k, { melee: true }); if (welle) this.welle(e.x, e.z, welle, k * 0.6); je?.(e.x, e.z, n); if (n > 1) this.sprung({ n: n - 1, w, t, h, r, k, welle, dann, je, atk }); else dann?.(); }); });
   }
   // Sturmlauf: Bahn am Boden, dann rennt der Boss sie entlang. halt() = true bricht ab (Baum, Fels), dann(prall) erfährt es
   sturm({ w = 0.9, v = 14, l = 16, b = 1.5, k = 1.1, n = 1, dann = null, spur = null, halt = null, atk = null }) {
@@ -181,11 +181,11 @@ export class Kampf {
   }
   waehle(d, frei, T) {
     if (this.nur) return this.plan.angriffe.find(a => a.id === this.nur);   // nur zum Prüfen: immer derselbe Angriff
-    const t = this.sim.time; let sum = 0; const L = [];
+    const t = this.sim.time, stufe = this.sim.diff.stufe ?? 3; let sum = 0; const L = [];
     for (const a of this.plan.angriffe) {
-      if (a.p === 2 && !this.zwei || (this.cd[a.id] || 0) > t || d < a.d[0] || d > a.d[1] || !frei && !a.blind || a.wenn && !a.wenn(this, T)) continue;
+      if (a.p === 2 && !this.zwei || (a.s || 0) > stufe || (this.cd[a.id] || 0) > t || d < a.d[0] || d > a.d[1] || !frei && !a.blind || a.wenn && !a.wenn(this, T)) continue;
       // frisch gelernte und lange nicht benutzte Angriffe sind wahrscheinlicher, der letzte fast ausgeschlossen
-      const g = (a.w || 1) * (a.id === this.letzt ? 0.06 : 1) * (a.p === 2 && !this.nutz[a.id] ? 2.4 : 1) * (1 + Math.min(1.5, (t - (this.nutz[a.id] || t - 8)) / 16)) * (this.weit > 3 && a.d[1] < 12 ? 0.3 : 1);
+      const g = (a.w || 1) * (a.id === this.letzt ? 0.06 : 1) * ((a.p === 2 || a.s) && !this.nutz[a.id] ? 2.4 : 1) * (1 + Math.min(1.5, (t - (this.nutz[a.id] || t - 8)) / 16)) * (this.weit > 3 && a.d[1] < 12 ? 0.3 : 1);
       sum += g; L.push([a, g]);
     }
     let q = this.rnd(sum); for (const [a, g] of L) if ((q -= g) <= 0) return a; return null;

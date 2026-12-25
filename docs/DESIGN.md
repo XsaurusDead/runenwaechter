@@ -1278,10 +1278,25 @@ kämpft (`sim.bosskampf(x, z)`, mit 6 s Nachlauf, etwa für die Wiedergeburt des
 besetzt, Hinterhalte, Streifen, Wespennester, der Schrein und die Prüfungen an Frostsiegel und Sonnenstein warten. Ein Lager, das deshalb
 leer blieb, füllt sich erst wieder, wenn niemand mehr davor steht. Bosse wecken keine Nachbarn und werden nicht mitgeweckt.
 
-Eichbart, Hrimgar, Morl und Kheret kämpfen nach einem gemeinsamen System (`bosskampf.js`, Pläne in `bosse.js`): 51 Angriffe, davon je
-Boss 4 oder 5 in Phase 1 und 8 neue ab halbem Leben. Der Strich im Lebensbalken sitzt bei 50 %; beim Durchbrechen folgt die Wende
-(kurz unverwundbar, Ausbruch um den Boss herum). Jeder Flächenangriff kündigt sich am Boden an und füllt sich bis zum Einschlag,
-Bodenwellen kann man überspringen, Wände haben markierte Gassen. Die Auswahl richtet sich nach Abstand und Abklingzeit.
+Eichbart, Hrimgar, Morl und Kheret kämpfen nach einem gemeinsamen System (`bosskampf.js`, Pläne in `bosse.js`). Zusammen haben sie 69
+Angriffe, und **kein Boss teilt sich einen Angriff mit einem anderen**. Die Regeln der besonderen Angriffe stehen in `bossmuster.js`, die
+Bilder dazu in `bossbild.js`. Der Strich im Lebensbalken sitzt bei 50 %; beim Durchbrechen folgt die Wende (kurz unverwundbar, Ausbruch
+um den Boss herum), danach kommen die Angriffe der Phase 2 dazu. Jeder Flächenangriff kündigt sich am Boden an und füllt sich bis zum
+Einschlag, Bodenwellen kann man überspringen, Wände haben markierte Gassen. Die Auswahl richtet sich nach Abstand und Abklingzeit.
+
+**Je schwerer, desto mehr Angriffe.** In jedem Plan steht bei einem Angriff `p` (Phase 1 oder 2) und `s` (ab welcher Schwierigkeit er
+dazukommt: 0 Leicht, 1 Mittel, 2 Schwer, 3 Experte; `DIFFS[…].stufe` in `progress.js`). Auf Leicht kennt ein Boss je Phase etwa fünf
+Angriffe, auf Experte acht bis zehn. Angriffe, die der Spieler noch nicht gesehen hat, kommen bevorzugt.
+
+| Boss | besondere Angriffe |
+|---|---|
+| Eichbart | Wurzelschlag, springende Eicheln, Rammbaum, Heckengasse, Sporenpilze, Lianenpeitsche, Urschrei, stürzende Bäume, Dornenlabyrinth |
+| Hrimgar | wachsender Schneeball, Eisring mit Lücke, Frostschrift, Schachbrett aus Eis, Eisbahn, Gletscherwand, Whiteout mit sicheren Feuern |
+| Morl | Kettenhaken, Kugelkette, Lunten, Totenhände, Gas, Schichtglocke, Fässer, Laterne, sich gabelnde Erzader, Klopfgeister, Mahlwerk |
+| Kheret | Wühlgang, Treibsand, Sonnenball, Domino-Obelisken, Fluchmal, Säbeltanz, Käferstrom, Spiegelstrahl, Rätselkreise, Sonnenuhr |
+
+Bausteine in `bossmuster.js`: `pfad` (beliebiger Weg, der der Reihe nach aufbricht), `feld` (Muster über die ganze Arena), `geh` (frei
+bewegliche Dinge, Orte etwa achtmal je Sekunde) und `sog` (Ereignis `sog`: zieht oder schiebt die Spieler sanft, der Kopf bleibt frei).
 
 Es rechnet nur der Gastgeber; Mitspieler bekommen jeden Angriff als Ereignis (`fx`, `k: 'bw'`), den Wechsel als `boss` mit
 `st: 'phase'`. Alle Spieler einer Runde brauchen dieselbe Fassung. Zum Prüfen: `sim.boss.kampf.nur = 'sonne'` legt einen Boss auf

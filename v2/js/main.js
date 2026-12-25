@@ -57,6 +57,7 @@ import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo, stimme } from
 import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
 import { ladeBosswerk } from './bosswerk.js';
+import './bossbild.js';
 import { FASSUNG } from './umriss.js';
 import { ladeZauberwerk } from './zauberwerk.js';
 import { warmRuneFX } from './rune-bridge.js';
@@ -194,6 +195,17 @@ G.onRune = (score) => { if (score >= 0.93) { addStat('clean'); statsDirty = true
 let RUN = { damaged: false, potions: 0, usedSlot: false, cid: {} }, statsDirty = false, fogHintAt = -99;
 
 // ================================================================ Ereignisse aus der Simulation
+// Sog und Stoß: verschieben den Spieler langsam und mit weichem Anfang und Ende (in VR angenehm), Wände halten ihn auf; ein Dash reißt ihn los
+const SOG = [];
+function sogen(dt) {
+  if (!SOG.length) return; const h = rig.headPos(); let x = 0, z = 0;
+  for (let i = SOG.length - 1; i >= 0; i--) {
+    const s = SOG[i], q = (s.t += dt) - s.vor; if (q > s.d || s.L !== G.layout) { SOG.splice(i, 1); continue; } if (q < 0 || !LP.alive || LP.dash > 0) continue;
+    const dx = s.x - h.x, dz = s.z - h.z, l = Math.hypot(dx, dz) || 1; if (l > s.r) continue;
+    const k = Math.min(1, q / 0.35, (s.d - q) / 0.3) * (s.v > 0 ? Math.max(0, Math.min(1, (l - s.kern) / 1.2)) : 1); x += dx / l * s.v * k; z += dz / l * s.v * k;
+  }
+  rig.dolly.position.x += x * dt; rig.dolly.position.z += z * dt;
+}
 function handleEvent(ev) {
   if (ev.t === 'fx' && (ev.k === 'boom' || ev.k === 'thud') && G.world?.fauna && ev.x != null) G.world.fauna.hit(ev.x, ev.z, (ev.r || 1.5) + 0.8);   // Kulissentiere in der Nähe fallen um
   if (caster.handle(ev)) return;
@@ -207,6 +219,7 @@ function handleEvent(ev) {
       if (LP.hp <= 0 && caster.rette()) { sfx('portal'); rig.pulse('right', 1, 300); G.view?.fxEvent({ k: 'neu', s: 'zeitumkehr', p: 'rettung', ...me.head, pid: me.id }); announce([{ t: 'Die Zeit dreht sich zurück!', c: '#ffd98a' }], 2.2); break; }
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; healLeft = manaLeft = 0; held = null; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
       break;
+    case 'sog': if (!(ev.haken && LP.dash > 0)) SOG.push({ ...ev, t: 0, L: G.layout }); break;   // Treibsand, Schrei, Kettenhaken: zieht oder schiebt sanft
     case 'revive': if (!LP.alive) { LP.alive = true; LP.hp = Math.round(LP.maxHp * (ev.hp || 0.4)); LP.invuln = 1.5; sfx('heal'); announce([{ t: 'Du lebst wieder!', c: '#9aff9a' }], 2); } break;
     case 'heal': { if (!LP.alive) break; const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
     case 'kh': {
@@ -880,7 +893,7 @@ function update(dt) {
   } else {
     const frozen = (G.paused && !online()) || G.state === 'end' || fadeDir > 0, simOn = !(G.paused && !online()) && fadeDir <= 0;
     const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6);
-    const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen); fensterFolgen(dt); bewegeLeib(dt);
+    if (!frozen) sogen(dt); const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen); fensterFolgen(dt); bewegeLeib(dt);
     if (simOn && G.sim) {
       // Ausdauer und Mana
       if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }

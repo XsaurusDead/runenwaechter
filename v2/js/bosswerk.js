@@ -98,9 +98,9 @@ class Zeichen {
   // Ein Zeichen anlegen (oder mit platz: ein bestehendes neu legen, z. B. den Kegel eines Bosses, der sich dreht)
   lege(H, o, platz = -1) {
     const jetzt = ZEIT.value; let s = platz; if (s < 0) { s = 0; let alt = 1e18; for (let i = 0; i < this.platz; i++) { if (this.bis[i] < jetzt) { s = i; break; } if (this.bis[i] < alt) { alt = this.bis[i]; s = i; } } o.t0 = jetzt; o.seed = Math.random(); }
-    const { art, x, z, r = 1, innen = 0, g = 0, h = 1, l = 1, b = 1, d = 0, leben = 0, v = 0, nr = 0, kraft = 1 } = o, D = this.puffer.array, nu = this.nu, nv = this.nv, sx = Math.sin(g), sz = Math.cos(g), lang = art === 2 || art === 7; let k = s * this.ecken * 15;
+    const { art, x, z, r = 1, innen = 0, g = 0, h = 1, l = 1, b = 1, d = 0, leben = 0, v = 0, nr = 0, kraft = 1, weg = null } = o, D = this.puffer.array, nu = this.nu, nv = this.nv, sx = Math.sin(g), sz = Math.cos(g), lang = art === 2 || art === 7; let k = s * this.ecken * 15;   // weg(m) -> [x, z, nx, nz]: Bahn entlang einer Kurve statt geradeaus
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
-      let px, pz, u, w; if (lang) { u = j / nv; w = i / nu * 2 - 1; const a = u * l, c = w * b / 2; px = x + sx * a + sz * c; pz = z + sz * a - sx * c; } else { u = innen + (1 - innen) * i / nu; w = j / nv * 2 - 1; const a = art === 1 ? g + w * h : w * Math.PI; px = x + Math.sin(a) * u * r; pz = z + Math.cos(a) * u * r; }
+      let px, pz, u, w; if (lang) { u = j / nv; w = i / nu * 2 - 1; const a = u * l, c = w * b / 2; if (weg) { const [qx, qz, nx, nz] = weg(a); px = qx + nx * c; pz = qz + nz * c; } else { px = x + sx * a + sz * c; pz = z + sz * a - sx * c; } } else { u = innen + (1 - innen) * i / nu; w = j / nv * 2 - 1; const a = art === 1 ? g + w * h : w * Math.PI; px = x + Math.sin(a) * u * r; pz = z + Math.cos(a) * u * r; }
       D[k] = px; D[k + 1] = H(px, pz) + 0.045; D[k + 2] = pz; D[k + 3] = u; D[k + 4] = w; D[k + 5] = art; D[k + 6] = nr; D[k + 7] = o.t0; D[k + 8] = d; D[k + 9] = leben; D[k + 10] = o.seed; D[k + 11] = lang ? l : r; D[k + 12] = lang ? b : innen; D[k + 13] = art === 1 ? h : v; D[k + 14] = kraft; k += 15;
     }
     this.puffer.addUpdateRange(s * this.ecken * 15, this.ecken * 15); this.puffer.needsUpdate = true; this.bis[s] = o.t0 + (art === 7 ? leben : d + leben + 0.45 + (v ? l / v : 0)); return s;
@@ -206,7 +206,7 @@ function modellstoff(m) {
 const grobesNetz = (g) => { if (g.userData.bwGrob) return g.userData.bwGrob; const I = g.userData.weit || g.userData.fern?.[1]; if (!I || !I.length) return g; const n = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) n.setAttribute(k, a); n.setIndex(new THREE.BufferAttribute(Uint16Array.from(I), 1)); n.userData.shared = true; return g.userData.bwGrob = n; };
 class Vorrat {
   constructor(name, max, grob = false) {
-    this.max = max; this.n = 0; const e = lib['BW_' + name];
+    this.max = max; this.n = 0; const e = lib['BW_' + name] || lib[name];   // sonst ein Modell der Ebene unter seinem vollen Namen
     this.netze = !e ? [] : e.parts.map(p => { const m = new THREE.InstancedMesh(grob ? grobesNetz(p.geo) : p.geo, modellstoff(p.still || p.mat), max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; m.count = 0; m.castShadow = !LEICHT && !grob; m.name = 'bw_' + name; return m; });
   }
   setze(mat) { if (this.n >= this.max || !this.netze.length) return; for (const m of this.netze) m.setMatrixAt(this.n, mat); this.n++; }
@@ -214,7 +214,8 @@ class Vorrat {
 }
 
 // ================================================================ Das Werk: bleibt über alle Runs bestehen, jede Ansicht hängt es in ihre Szene
-let WERK = null;
+let WERK = null; const ZUSATZ = [];   // Zusatzwerke (bossbild.js): an, bild, ab
+export const zusatzwerk = (z) => ZUSATZ.push(z);
 export const bosswerk = (view) => { WERK ||= new Bosswerk(); WERK.an(view); return WERK; };
 const M1 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P1 = V(), S1 = V(), N1 = V(), E1 = new THREE.Euler();
 class Bosswerk {
@@ -224,9 +225,9 @@ class Bosswerk {
     this.view = view; this.L = view.L; this.H = view.L.heightAt; this.leeren(); this.zeichen.clear(); ZEIT.value = 0; const id = view.ctx.ebene || 0; GRUND.value = id === 3 ? 0.42 : 0.12;
     for (const [n, a, b] of VORRAT[id] || []) if (!this.v[n]) { this.v[n] = new Vorrat(n, LEICHT ? b : a); this.v[n].netze.length && this.gruppe.add(...this.v[n].netze); }
     for (const n of STUECKE[id] || []) if (!this.st[n]) { this.st[n] = new Vorrat(n, LEICHT ? 34 : 110, true); this.st[n].netze.length && this.gruppe.add(...this.st[n].netze); }
-    view.scene.add(this.gruppe);
+    for (const z of ZUSATZ) z.an(this); view.scene.add(this.gruppe);
   }
-  ab() { this.leeren(); this.zeichen.clear(); this.schwaden.update(0); for (const h of Object.values(this.h)) { h.n = 0; h.fertig(); } for (const h of [...Object.values(this.v), ...Object.values(this.st)]) { h.n = 0; h.fertig(); } this.kaemme.neu(); this.kaemme.fertig(); this.gruppe.removeFromParent(); }
+  ab() { for (const z of ZUSATZ) z.ab(this); this.leeren(); this.zeichen.clear(); this.schwaden.update(0); for (const h of Object.values(this.h)) { h.n = 0; h.fertig(); } for (const h of [...Object.values(this.v), ...Object.values(this.st)]) { h.n = 0; h.fertig(); } this.kaemme.neu(); this.kaemme.fertig(); this.gruppe.removeFromParent(); }
   // ---- Hilfen
   get muster() { return musterbild(LEICHT); }
   y(x, z) { return this.H(x, z); }
@@ -272,7 +273,7 @@ class Bosswerk {
     // Trümmer
     this.stuecke = this.stuecke.filter(p => { p.t += dt; if (p.t > p.l) return false; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const b = this.H(p.x, p.z) + p.s * 0.35; if (p.y < b) { p.y = b; p.vy = p.vy < -2 ? -p.vy * 0.32 : 0; p.vx *= 0.55; p.vz *= 0.55; p.w *= 0.4; } p.r += p.w * dt; const k = p.s * weich(0, 0.3, p.l - p.t); Q1.setFromAxisAngle(N1.set(p.ax, p.ay, p.az).normalize(), p.r); this.st[p.name].setze(M1.compose(P1.set(p.x, p.y, p.z), Q1, S1.set(k, k, k))); return true; });
     for (const v of T.values()) if (v.def.phasen && !v.dead && v.st !== 5) this.zorn(v, dt);
-    this.zeichen.update(); this.kaemme.fertig(); this.schwaden.update(dt); for (const h of Object.values(this.h)) h.fertig(); for (const h of Object.values(this.v)) h.fertig(); for (const h of Object.values(this.st)) h.fertig();
+    for (const z of ZUSATZ) z.bild(this, dt); this.zeichen.update(); this.kaemme.fertig(); this.schwaden.update(dt); for (const h of Object.values(this.h)) h.fertig(); for (const h of Object.values(this.v)) h.fertig(); for (const h of Object.values(this.st)) h.fertig();
   }
   // Ab halbem Leben: Splitter kreisen um den Boss, sein Körper glimmt, unter ihm brennt ein Kreis
   zorn(v, dt) {
@@ -305,6 +306,7 @@ class Bosswerk {
   }
 }
 const MINIGESCHOSS = {
+  bweichel: { n: 'N_Eichel', gr: 0.9, s: 'natur', pfeil: 3, funken: 2, staub: 0.6 },
   mberde: { n: 'N_Brocken', gr: 0.75, s: 'natur', staub: 1.2 }, mbdorn: { n: 'N_Dornpfeil', gr: 1.25, s: 'natur', pfeil: 6, funken: 2, schweif: 0.8 },
   mbnetz: { n: 'Z_Netzball', gr: 1, s: 'erz', pfeil: 5, funken: 2 }, mbsplitter: { n: 'Z_Splitter', gr: 1.05, s: 'erz', pfeil: 9, funken: 2, schweif: 0.6 },
   mbfaust: { n: 'S_Faust', gr: 1.15, s: 'sand', pfeil: 3, staub: 1.5, funken: 3, schweif: 1.1 }, mbkugel: { n: 'G_Kugel', gr: 1, s: 'glut', pfeil: 4, staub: 0.9, funken: 4, schweif: 0.9, glanz: 0.55 },
@@ -496,3 +498,6 @@ const TUN = {
   schwirr(B, ev, s, v) { const l = ev.l || 2, nr = ART[s].nr; let q = 0; B.ton('bwwind'); B.lauf(l, (dt, t) => { if (!v?.root) return; const p = v.root.position, y = B.y(p.x, p.z), k = weich(0, 0.4, t) * weich(0, 0.2, l - t); B.h.scheibe.setze(B.matrix(p.x, y + 0.07, p.z, 0, 3.4, 1, 3.4), 0, nr, 0.2, k * 0.6); if ((q += dt) > 0.05) { q = 0; const a = Math.random() * TAU; B.staub(s, p.x + Math.cos(a) * 1.8, y, p.z + Math.sin(a) * 1.8, 1, 0.3, { gr: 1.1, raus: 3, a: 0.45 }); } }, { id: ev.id }); },
 };
 export const bwArten = () => Object.keys(TUN);
+// Weitere Bilder anmelden (bossbild.js) und die Werkzeuge dafür
+export const neueBilder = (o) => Object.assign(TUN, o), neueWucht = (o) => Object.assign(WUCHT, o), wuchtVon = (w) => WUCHT[w], neueModelle = (id, L) => { for (const m of L) { const a = VORRAT[id].find(q => q[0] === m[0]); if (a) { a[1] = Math.max(a[1], m[1]); a[2] = Math.max(a[2], m[2]); } else VORRAT[id].push(m); } };
+export const themen = ART, uhrzeit = ZEIT, bodenstoff = (v, f, u, extra) => { const m = stoff(v, KOPF + f + ENDE, extra); Object.assign(m.uniforms, u); return m; }, bwLeicht = () => LEICHT;

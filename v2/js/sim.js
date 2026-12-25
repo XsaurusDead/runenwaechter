@@ -27,7 +27,7 @@ export const PROJ = {
   // eigene Geschosse für Zauber, die sich vorher eines teilten (gleiche Flugbahn, anderes Aussehen)
   stern: { r: 0.1 }, kristall: { r: 0.18 }, hammer: { r: 0.22 }, wasser: { r: 0.14 }, mond: { r: 0.9 },
   pfeil: { r: 0.07, enemy: true },   // Pfeilfallen (Ebene 1)
-  bwhacke: { r: 0.42, enemy: true }, bwfass: { r: 0.4, g: 9.8, enemy: true },   // Morl: Wurfhacke, Sprengfass (gezeichnet in bosswerk.js)
+  bwhacke: { r: 0.42, enemy: true }, bwfass: { r: 0.4, g: 9.8, enemy: true }, bweichel: { r: 0.3, g: 9.8, enemy: true },   // Morl: Wurfhacke, Sprengfass; Eichbart: Eichel (gezeichnet in bosswerk.js)
   // Minibosse: Erdbrocken, Dorn, Netzballen, Kristallsplitter, Steinfaust, Glutkugel (gezeichnet in bosswerk.js)
   mberde: { r: 0.3, g: 9.8, enemy: true }, mbdorn: { r: 0.16, enemy: true }, mbnetz: { r: 0.35, g: 6, enemy: true }, mbsplitter: { r: 0.16, enemy: true }, mbfaust: { r: 0.45, enemy: true }, mbkugel: { r: 0.3, enemy: true },
 };
