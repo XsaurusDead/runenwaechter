@@ -39,14 +39,15 @@ export class Net {
       this.code = makeCode();
       const peer = new window.Peer(PREFIX + this.code, peerOptions());
       try { await waitOpen(peer); this.peer = peer; break; }
-      catch (e) { peer.destroy(); if (e?.type !== 'unavailable-id' || tries === 3) throw e; }
+      catch (e) { peer.destroy(); if (tries === 3 || e?.type !== 'unavailable-id' && tries > 0) throw e; if (e?.type !== 'unavailable-id') await new Promise(r => setTimeout(r, 1200)); }   // Code vergeben: anderer Code; Vermittlungsserver nicht erreicht: einmal neu
     }
     this.role = 'host';
     this.peer.on('connection', conn => {
-      conn.on('open', () => { this.conns.set(conn.peer, conn); this.fire('connect', conn.peer, conn.metadata); });
-      conn.on('data', msg => this.fire('message', conn.peer, msg));
-      conn.on('close', () => { this.conns.delete(conn.peer); this.fire('disconnect', conn.peer); });
-      conn.on('error', () => { this.conns.delete(conn.peer); this.fire('disconnect', conn.peer); });
+      // Ein Mitspieler kann mehrere Anläufe brauchen (join): Es zählt immer nur seine neueste Leitung
+      const gilt = () => this.conns.get(conn.peer) === conn, weg = () => { if (gilt()) { this.conns.delete(conn.peer); this.fire('disconnect', conn.peer); } };
+      conn.on('open', () => { const alt = this.conns.get(conn.peer); if (alt) { this.conns.delete(conn.peer); this.fire('disconnect', conn.peer); try { alt.close(); } catch (e) { /* egal */ } } this.conns.set(conn.peer, conn); this.fire('connect', conn.peer, conn.metadata); });
+      conn.on('data', msg => { if (gilt()) this.fire('message', conn.peer, msg); });
+      conn.on('close', weg); conn.on('error', weg);
     });
     this.keepSignal(this.peer);
     return this.code;
@@ -63,17 +64,27 @@ export class Net {
     if (!window.Peer) throw new Error('Netzwerkbibliothek nicht geladen');
     const tok = this.tok = {}, weg = (peer) => { if (this.tok === tok) return; try { peer.destroy(); } catch (e) { /* egal */ } throw new Error('Abgebrochen'); };
     this.code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const peer = new window.Peer(undefined, peerOptions());
-    try { await waitOpen(peer); } catch (e) { peer.destroy(); throw e; }
+    let peer; for (let n = 0; ; n++) { peer = new window.Peer(undefined, peerOptions()); try { await waitOpen(peer); break; } catch (e) { peer.destroy(); if (n) throw e; await new Promise(r => setTimeout(r, 1200)); weg(peer); } }
     weg(peer); this.peer = peer; this.role = 'client'; this.keepSignal(peer);
+    // Bis zu drei Anläufe: Der erste Verbindungsaufbau scheitert im WLAN manchmal, und der Host kann sich gerade neu beim Vermittlungsserver anmelden
+    for (let n = 0; ; n++) {
+      if (n) this.fire('anlauf', n + 1);
+      try { await this.verbinde(peer, cid, 7000 + n * 2000); return; }
+      catch (e) { weg(peer); if (n === 2 || peer.destroyed || n === 1 && e.fehlt) throw e; await new Promise(r => setTimeout(r, e.fehlt ? 1800 : 400)); weg(peer); }
+    }
+  }
+  // Ein Anlauf vom Gast zum Host; e.fehlt: Der Vermittlungsserver kennt keine Lobby mit diesem Code
+  verbinde(peer, cid, frist) {
     return new Promise((res, rej) => {
       const conn = peer.connect(PREFIX + this.code, { reliable: true, serialization: 'json', metadata: { cid } });
-      const lost = () => { if (this.hostConn === conn) this.fire('hostlost'); };
-      const t = setTimeout(() => rej(new Error('Lobby nicht gefunden. Stimmt der Code?')), 12000);
-      peer.on('error', err => { clearTimeout(t); rej(err?.type === 'peer-unavailable' ? new Error('Lobby nicht gefunden. Stimmt der Code?') : err); });
-      conn.on('open', () => { clearTimeout(t); this.hostConn = conn; res(); });
+      if (!conn) { rej(new Error('Keine Verbindung zum Vermittlungsserver')); return; }
+      let offen = false; const lost = () => { if (this.hostConn === conn) this.fire('hostlost'); };
+      const ende = (e) => { clearTimeout(t); peer.off('error', fehler); if (e) { try { conn.close(); } catch (x) { /* egal */ } rej(e); } else res(); };
+      const nichts = (fehlt) => Object.assign(new Error('Lobby nicht gefunden. Stimmt der Code?'), { fehlt }), t = setTimeout(() => ende(nichts(false)), frist);
+      const fehler = (e) => ende(e?.type === 'peer-unavailable' ? nichts(true) : e instanceof Error ? e : new Error(String(e?.type || e))); peer.on('error', fehler);
+      conn.on('open', () => { if (offen) return; offen = true; this.hostConn = conn; ende(); });
       conn.on('data', msg => { if (this.hostConn === conn) this.fire('message', 'host', msg); });
-      conn.on('close', lost); conn.on('error', lost);
+      conn.on('close', () => { if (offen) lost(); }); conn.on('error', (e) => { if (offen) lost(); else ende(e instanceof Error ? e : new Error(String(e?.type || e))); });
     });
   }
 

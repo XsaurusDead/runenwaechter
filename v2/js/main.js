@@ -666,7 +666,7 @@ net.on('connect', (peer, meta) => {
 function sendVoicePeers() { if (MP.role !== 'host' || !net.peer) return; const p = { 0: net.peer.id }; for (const r of MP.remotes.values()) p[r.slot] = r.peer; net.broadcast({ t: 'vp', p }); voiceSync(p, 0); }
 function dropRemote(peer, still) { const r = MP.remotes.get(peer); if (!r) return; MP.remotes.delete(peer); if (G.sim?.offer) delete G.sim.offer[r.id]; delete MP.roster[r.slot]; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); lobbyStatus(); if (still !== true && G.state !== 'menu') announce([{ t: 'Ein Mitspieler hat die Lobby verlassen', c: '#ffe2a0' }], 2.5); }
 net.on('disconnect', (peer) => dropRemote(peer));
-net.on('hostlost', hostLost);
+net.on('hostlost', hostLost); net.on('anlauf', (n) => { if (MP.role === 'offline') lobbyMsg(`Verbinde … (${n}. Anlauf)`); });
 addEventListener('pagehide', () => { if (MP.role === 'host') net.broadcast({ t: 'bye' }); });   // Seite geschlossen: Mitspieler müssen nicht auf ein Wiederverbinden warten
 // Die Karten entstehen bei jedem selbst: Haben zwei Spieler verschiedene Fassungen des Spiels (Seite vor einem Update geöffnet), passen sie nicht zusammen
 function andereFassung(name) { const t = name ? `${name} spielt mit einer anderen Fassung` : 'Der Host spielt mit einer anderen Fassung'; lobbyMsg(`${t}. Ladet beide die Seite neu, sonst passen eure Karten nicht zusammen.`, true); if (G.state !== 'menu') announce([{ t, c: '#ff9a7a' }, { t: 'Ladet beide die Seite neu', c: '#d8cce8' }], 7); }
