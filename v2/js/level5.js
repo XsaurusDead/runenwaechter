@@ -32,7 +32,7 @@ function impAI(sim, e, T, d, ux, uz, dt, sp) {
   const def = e.def;
   sim.face(e, T.head.x, T.head.z, dt, 10);
   if (d < def.range && e.cool <= 0) sim.setWind(e, def.windup, () => { sim.melee(e, def.range + 0.5); e.cool = 0.9 + sim.rng() * 0.5; });
-  else if (d > def.range * 0.8) { const [wx, wz] = steer(sim, e, T), mx = wx - e.x, mz = wz - e.z, ml = Math.hypot(mx, mz) || 1, w = Math.sin(sim.time * 3 + e.id) * 0.35; sim.face(e, wx, wz, dt, 10); sim.move(e, mx / ml + w * mz / ml, mz / ml - w * mx / ml, sp, dt, 1); }
+  else if (d > Math.max(def.range * 0.8, def.abst || 0)) { const [wx, wz] = steer(sim, e, T), mx = wx - e.x, mz = wz - e.z, ml = Math.hypot(mx, mz) || 1, w = Math.sin(sim.time * 3 + e.id) * 0.35; sim.face(e, wx, wz, dt, 10); sim.move(e, mx / ml + w * mz / ml, mz / ml - w * mx / ml, sp, dt, 1); }
 }
 // Schwefelkobold: hält Abstand und spuckt Glutbälle in gerader Linie
 function spitterAI(sim, e, T, d, ux, uz, dt, sp) {
@@ -255,7 +255,7 @@ export function register() {
   registerEnemies({
     imp: { name: 'Glutkobold', hp: 54, speed: 3.8, walk: 1.1, radius: 0.45, hc: 0.75, dmg: 10, ai: impAI, aggro: 13, range: 1.4, windup: 0.42 },
     spitter: { name: 'Glutkobra', hp: 46, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.1, dmg: 11, ai: spitterAI, aggro: 17, range: 12, windup: 0.7, proj: 'gtgift' },
-    hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
+    hound: { name: 'Höllenhund', hp: 70, speed: 4.7, walk: 1.3, radius: 0.6, abst: 1.5, hc: 0.8, dmg: 13, ai: impAI, aggro: 16, range: 1.6, windup: 0.38 },
     brute: { name: 'Magmaschläger', hp: 170, speed: 2.5, walk: 0.9, radius: 0.85, hc: 1.2, dmg: 20, ai: impAI, aggro: 14, range: 2.1, windup: 0.7 },
     watcher: { name: 'Sonnenauge', hp: 46, speed: 2.4, walk: 0.8, radius: 0.6, hc: 1.6, dmg: 12, ai: spitterAI, aggro: 18, range: 13, windup: 0.8, proj: 'gtsonne', mund: 1.6 },
     azgor: { name: BOSS, hp: 1600, speed: 3.3, walk: 1.2, radius: 1.7, body: 2.9, hc: 2.3, spots: [[3.6, 4.5, 1.2]], dmg: 18, ai: bossAI, aggro: 28, boss: true, leine: 80, lethal: rebirth },

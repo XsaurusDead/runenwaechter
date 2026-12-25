@@ -222,14 +222,14 @@ export function register() {
   registerEnemies({
     mumie: { name: 'Mumie', hp: 84, speed: 2.4, walk: 0.8, radius: 0.5, hc: 1.0, dmg: 13, ai: 'chaser', aggro: 13, range: 1.8, windup: 0.6 },
     sandskorpion: { name: 'Sandskorpion', hp: 58, speed: 3.4, walk: 1.0, radius: 0.7, hc: 0.6, dmg: 11, ai: 'pounce', aggro: 14, range: 1.6, windup: 0.45 },
-    wuestenkobra: { name: 'Wüstenkobra', hp: 46, speed: 2.4, walk: 0.9, radius: 0.55, hc: 1.0, dmg: 11, ai: rangedAI('w4gift'), aggro: 16, range: 12, windup: 0.7 },
-    schakal: { name: 'Schakal', hp: 58, speed: 4.8, walk: 1.3, radius: 0.55, hc: 0.7, dmg: 11, ai: 'lunge', aggro: 19, range: 1.6, windup: 0.42 },
+    wuestenkobra: { name: 'Wüstenkobra', hp: 46, speed: 2.4, walk: 0.9, radius: 0.55, abst: 1.5, hc: 1.0, dmg: 11, ai: rangedAI('w4gift'), aggro: 16, range: 12, windup: 0.7 },
+    schakal: { name: 'Schakal', hp: 58, speed: 4.8, walk: 1.3, radius: 0.55, abst: 1.55, hc: 0.7, dmg: 11, ai: 'lunge', aggro: 19, range: 1.6, windup: 0.42 },
     grabgeist: { name: 'Grabgeist', hp: 44, speed: 2.6, walk: 0.9, radius: 0.45, hc: 1.3, dmg: 11, ai: rangedAI('w4fluch'), aggro: 16, range: 11, windup: 0.75 },
     grabwaechter: { name: 'Grabwächter', hp: 120, speed: 2.8, walk: 1.0, radius: 0.6, hc: 1.3, dmg: 16, ai: 'chaser', aggro: 14, range: 1.9, windup: 0.6 },
     sandgolem: MINI.sandgolem,   // Miniboss am dritten Sonnenstein (minibosse.js)
     skarabaeus_klein: { name: 'Skarabäus', hp: 18, speed: 4.2, walk: 1.2, radius: 0.35, hc: 0.25, dmg: 6, ai: 'chaser', aggro: 20, range: 1.2, windup: 0.3 },
     fennek: { name: 'Fennek', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
-    skarabaeus: { name: BOSS, hp: 2400, speed: 3.3, walk: 1.1, radius: 1.8, hc: 2.2, dmg: 24, ai: kampfAI(kheretPlan({ blast, lob, arise, rfx })), aggro: 28, boss: true, leine: 60, phasen: 2, thema: 'sand' },
+    skarabaeus: { name: BOSS, hp: 2400, speed: 3.3, walk: 1.1, radius: 1.8, abst: 3.3, hc: 2.2, dmg: 24, ai: kampfAI(kheretPlan({ blast, lob, arise, rfx })), aggro: 28, boss: true, leine: 60, phasen: 2, thema: 'sand' },
   });
   // Geschosse: Giftspucke der Kobra, Giftsalve des Bosses (Bogen), Fluch des Grabgeists (gerade)
   registerProj({ w4gift: { r: 0.22, g: 9.8, enemy: true }, w4salve: { r: 0.24, g: 9.8, enemy: true }, w4fluch: { r: 0.2, enemy: true } });

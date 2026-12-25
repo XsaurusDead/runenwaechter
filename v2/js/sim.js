@@ -9,12 +9,12 @@ import { Nav } from './nav.js';
 const POS = { x: 0, z: 0 };
 
 export const ENEMIES = {
-  wolf: { name: 'Dornenwolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.6, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
+  wolf: { name: 'Dornenwolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.6, abst: 1.2, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
   spider: { name: 'Dornenspinne', hp: 46, speed: 3.1, walk: 1.0, radius: 0.65, hc: 0.45, dmg: 9, ai: 'pounce', aggro: 14, range: 1.4, windup: 0.45 },
   wasp: { name: 'Haingeist', hp: 28, speed: 4.2, walk: 1.6, radius: 0.45, hc: 0.85, dmg: 7, ai: 'flyer', aggro: 17, fly: 0.5, windup: 0.4 },
   snake: { name: 'Dornenspäher', hp: 36, speed: 2.2, walk: 0.8, radius: 0.4, hc: 0.8, dmg: 9, ai: 'ranged', aggro: 15, range: 10, windup: 0.75 },
   rat: { name: 'Sporenfechter', hp: 26, speed: 3.6, walk: 1.0, radius: 0.38, hc: 0.6, dmg: 6, ai: 'chaser', aggro: 12, range: 1.2, windup: 0.35 },
-  orc: { name: 'Eichbart, der Waldriese', hp: 1200, speed: 3.2, walk: 1.2, radius: 1.25, hc: 2.0, dmg: 22, ai: kampfAI(EICHBART), aggro: 22, boss: true, phasen: 2, thema: 'natur' },
+  orc: { name: 'Eichbart, der Waldriese', hp: 1200, speed: 3.2, walk: 1.2, radius: 1.25, abst: 2.15, hc: 2.0, dmg: 22, ai: kampfAI(EICHBART), aggro: 22, boss: true, phasen: 2, thema: 'natur' },
   deer: { name: 'Reh', hp: 25, speed: 6, walk: 0.9, radius: 0.5, hc: 0.9, ai: 'critter' },
   stag: { name: 'Hirsch', hp: 40, speed: 6, walk: 0.9, radius: 0.6, hc: 1.1, ai: 'critter' },
   fox: { name: 'Fuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.35, hc: 0.4, ai: 'critter' },
@@ -550,7 +550,7 @@ export class Sim {
     if (Math.abs(e.kx) + Math.abs(e.kz) > 0.05) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.max(0, 1 - dt * 4); e.kx *= k; e.kz *= k; }
     if (!e.fly) {
       for (const o of this.enemies) { const ox = e.x - o.x, oz = e.z - o.z, min = e.def.radius + o.def.radius + 0.1; if (ox > min || ox < -min || oz > min || oz < -min || o === e || o.st === 5 || o.fly) continue; const od = Math.sqrt(ox * ox + oz * oz); if (od < min && od > 1e-4) { e.x += ox / od * (min - od) * 0.5; e.z += oz / od * (min - od) * 0.5; } }
-      for (const p of this.io.players()) { if (!p.inGame || !p.alive) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
+      for (const p of this.io.players()) { if (!p.inGame || !p.alive) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz), min = (e.def.body || e.def.radius) + 0.32; if (pd < min) { if (pd < 1e-4) { e.x += min; continue; } e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } else if (e.def.abst > pd && e.st !== 3 && pd > 0.05) { const q = Math.min(e.def.abst - pd, dt * 2.8); e.x += px / pd * q; e.z += pz / pd * q; } }   // abst: wer eine lange Schnauze hat, tritt außerhalb des Zuschlagens zurück, bis das Gesicht frei ist
       if (e.x !== e.qx || e.z !== e.qz || rest) { POS.x = e.x; POS.z = e.z; e.bumped = this.col.resolve(POS, e.eng > this.time ? Math.min(0.28, e.def.radius) : e.def.radius);
         // Stoß, Sturmangriff oder Gedränge schieben niemanden durch die dünne Felswand der Mine oder in die Gletscherspalte, sonst steht er dort für immer. Dann gilt der letzte freie Platz
         if (this.geh) { if (this.geh(POS.x, POS.z)) { e.gx = POS.x; e.gz = POS.z; } else if (e.gx !== undefined) { POS.x = e.gx; POS.z = e.gz; e.kx = e.kz = 0; e.bumped = true; } }
@@ -651,7 +651,7 @@ export class Sim {
         else if (e.cool <= 0 && d > 1.2) {
           this.setWind(e, def.windup, () => {
             const cx = ux, cz = uz; e.hitOnce = new Set();
-            this.setActive(e, 0.5, (dt2) => { e.x += cx * 11 * dt2; e.z += cz * 11 * dt2; e.mv = 1; e.run = 1; for (const p of this.alive()) if (!e.hitOnce.has(p.id) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < def.radius + 0.75) { e.hitOnce.add(p.id); this.hurtPlayer(p, def.dmg, def.name, { melee: true }); } }, () => { e.cool = 1.6 + this.rng() * 1.2; });
+            this.setActive(e, 0.5, (dt2) => { e.x += cx * 11 * dt2; e.z += cz * 11 * dt2; e.mv = 1; e.run = 1; for (const p of this.alive()) if (!e.hitOnce.has(p.id) && Math.hypot(p.head.x - e.x, p.head.z - e.z) < def.radius + 0.75) { e.hitOnce.add(p.id); this.hurtPlayer(p, def.dmg, def.name, { melee: true }); e.stT = Math.min(e.stT, 0.09); } }, () => { e.cool = 1.6 + this.rng() * 1.2; });
           });
         } else { e.strafe ??= this.rng() < 0.5 ? 1 : -1; if (this.rng() < dt * 0.4) e.strafe *= -1; const rad = d < 4 ? -0.5 : d > 5.5 ? 0.4 : 0; this.move(e, ux * rad - uz * e.strafe, uz * rad + ux * e.strafe, sp * 0.55, dt, 0); }
         break;

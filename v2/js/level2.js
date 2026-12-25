@@ -242,14 +242,14 @@ export const meta = { id: 2, ambient: 'frost' };
 
 export function register() {
   registerEnemies({
-    frostwolf: { name: 'Frostwolf', hp: 66, speed: 4.5, walk: 1.3, radius: 0.6, hc: 0.75, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
+    frostwolf: { name: 'Frostwolf', hp: 66, speed: 4.5, walk: 1.3, radius: 0.6, abst: 1.65, hc: 0.75, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
     schneegeist: { name: 'Schneegeist', hp: 30, speed: 4.3, walk: 1.6, radius: 0.5, hc: 1.2, dmg: 8, ai: 'flyer', aggro: 17, fly: 0.5, windup: 0.5 },
     frostlaterne: { name: 'Frostlaterne', hp: 52, speed: 2.5, walk: 0.9, radius: 0.55, hc: 1.4, dmg: 11, ai: lanternAI, aggro: 17, range: 12, windup: 0.75 },
     frostritter: { name: 'Frostritter', hp: 112, speed: 2.9, walk: 1.0, radius: 0.6, hc: 1.25, dmg: 16, ai: 'chaser', aggro: 14, range: 2.0, windup: 0.6 },
     eisskorpion: { name: 'Eisskorpion', hp: 60, speed: 3.3, walk: 1.0, radius: 0.8, hc: 0.65, dmg: 11, ai: scorpAI, aggro: 15, range: 1.6, windup: 0.45 },
     frostriese: MINI.frostriese,   // Miniboss am dritten Siegel (minibosse.js)
     polarfuchs: { name: 'Polarfuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
-    koloss: { name: BOSS, hp: 2300, speed: 3.0, walk: 1.1, radius: 2.2, hc: 3.2, dmg: 23, ai: kampfAI(HRIMGAR), aggro: 26, boss: true, phasen: 2, thema: 'eis' },
+    koloss: { name: BOSS, hp: 2300, speed: 3.0, walk: 1.1, radius: 2.2, abst: 3.3, hc: 3.2, dmg: 23, ai: kampfAI(HRIMGAR), aggro: 26, boss: true, phasen: 2, thema: 'eis' },
   });
   // Geschosse: Irrlichtflamme der Laterne, Eisdorn des Skorpions, Eisbrocken des Riesen, Kristalle des Kolosses
   registerProj({ f3funke: { r: 0.2, enemy: true }, f3stachel: { r: 0.16, enemy: true }, f3brocken: { r: 0.55, g: 9.8, enemy: true }, f3kristall: { r: 0.2, enemy: true } });

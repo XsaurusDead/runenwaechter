@@ -18,18 +18,18 @@ const auftakt = (atk, w, r = 0) => ({ atk, w, fn: (K) => { K.fx('ruhm', {}); if 
 // Folge von Hieben: Z = [[Zeit nach dem ersten, fn], …]; der Kämpfer rückt dabei mit v m/s nach
 function folge(K, w, erster, Z, { v = 3, dreh = 3.2, ende = null } = {}) {
   const e = K.e, S = K.sim, letzte = Z[Z.length - 1][0];
-  K.hol(w, () => { erster(); let t = 0, n = 0; S.setActive(e, letzte + 0.12, (dt) => { t += dt; const T = e.target; if (T) { S.face(e, T.head.x, T.head.z, dt, dreh); if (t < letzte - 0.12 && Math.hypot(T.head.x - e.x, T.head.z - e.z) > 1.7) S.move(e, Math.sin(e.rot), Math.cos(e.rot), v, dt, 0); } while (n < Z.length && t >= Z[n][0]) Z[n++][1](); }, () => { while (n < Z.length) Z[n++][1](); ende?.(); }); });
+  K.hol(w, () => { erster(); let t = 0, n = 0; S.setActive(e, letzte + 0.12, (dt) => { t += dt; const T = e.target; if (T) { S.face(e, T.head.x, T.head.z, dt, dreh); if (t < letzte - 0.12 && Math.hypot(T.head.x - e.x, T.head.z - e.z) > e.def.radius + 1.05) S.move(e, Math.sin(e.rot), Math.cos(e.rot), v, dt, 0); } while (n < Z.length && t >= Z[n][0]) Z[n++][1](); }, () => { while (n < Z.length) Z[n++][1](); ende?.(); }); });
 }
 // Wirbel: der Kämpfer dreht sich und verfolgt sein Ziel
 function dreher(K, { w, dauer, r, v, k, je = null, takt = 0.5, slow = 0 }) {
   const e = K.e, S = K.sim; K.fx('kreis', { x: e.x, z: e.z, r, i: 0, d: w, w: 'nichts' });
-  K.hol(w, () => { const einmal = new Map(); let s = takt * 0.6; K.fx('dreh', { l: dauer, r }); S.setActive(e, dauer, (dt) => { const T = e.target; if (T) { const dx = T.head.x - e.x, dz = T.head.z - e.z, l = Math.hypot(dx, dz) || 1; if (l > 0.7) S.move(e, dx / l, dz / l, v, dt, 1); } K.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < r - 0.1, k, { melee: true, einmal, ab: 0.65, slow }); if (je && (s -= dt) <= 0) { s += takt; je(); } }); });
+  K.hol(w, () => { const einmal = new Map(); let s = takt * 0.6; K.fx('dreh', { l: dauer, r }); S.setActive(e, dauer, (dt) => { const T = e.target; if (T) { const dx = T.head.x - e.x, dz = T.head.z - e.z, l = Math.hypot(dx, dz) || 1; if (l > e.def.radius + 0.95) S.move(e, dx / l, dz / l, v, dt, 1); } K.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < r - 0.1, k, { melee: true, einmal, ab: 0.65, slow }); if (je && (s -= dt) <= 0) { s += takt; je(); } }); });
 }
 
 // ================================================================ Grimmhauer, der Dornenkeiler (Ebene 1)
 // 0 Hauer, 1 Dreierhauer, 2 Sturm, 3 Wühlen, 4 Stampfen, 5 Dornenkranz, 6 Tritt, 7 Wurzeln, 8 Schrei
 export const GRIMMHAUER = {
-  thema: 'natur', farbe: '#d8f08a', nah: 2.3, pause: 0.75, ...platz(17), sicht: offen, auftakt: auftakt(8, 0.9),
+  thema: 'natur', farbe: '#d8f08a', nah: 2.65, pause: 0.75, ...platz(17), sicht: offen, auftakt: auftakt(8, 0.9),
   angriffe: [
     { id: 'hauer', p: 1, atk: 0, d: [0, 3.3], cd: 1.4, w: 3, fn: keiler.hauer },
     { id: 'haken', p: 1, atk: 1, d: [3, 16], cd: 7, w: 2, fn: keiler.haken },
@@ -128,11 +128,11 @@ export const VHAROK = {
 // mini = großer Name über dem Kopf, eigener Lebensbalken ohne Strich, reiche Beute; leine = so weit folgt er einem vom Lager weg
 const wer = (name, spruch, plan, w) => ({ name, spruch, ai: kampfAI(plan), mini: true, thema: plan.thema, ...w });
 export const MINI = {
-  keiler: wer('Grimmhauer, der Dornenkeiler', 'wittert euch und scharrt mit den Hufen!', GRIMMHAUER, { hp: 520, speed: 4.0, walk: 1.2, radius: 0.95, hc: 1.15, dmg: 17, aggro: 17, leine: 27 }),
-  frostriese: wer('Hrodgrim, der Frostriese', 'erhebt sich aus dem Schnee!', FROSTRIESE, { hp: 640, speed: 2.9, walk: 1.0, radius: 1.3, hc: 2.4, dmg: 20, aggro: 18, leine: 27 }),
-  witwe: (H) => wer('Veshra, die Kristallwitwe', 'lässt sich von der Firste herab!', veshraPlan(H), { hp: 620, speed: 3.4, walk: 1.1, radius: 1.05, hc: 1.05, dmg: 18, aggro: 14, leine: 16 }),
-  sandgolem: wer('Khaz-Ur, der Sandgolem', 'ist aus dem Stein erwacht!', SANDGOLEM, { hp: 680, speed: 2.7, walk: 0.9, radius: 1.2, hc: 2.0, dmg: 20, aggro: 17, leine: 24 }),
-  glutritter: wer('Vharok, der Glutritter', 'fordert euch zum Duell!', VHAROK, { hp: 760, speed: 3.1, walk: 1.1, radius: 0.85, hc: 1.7, dmg: 20, aggro: 17, leine: 23 }),
+  keiler: wer('Grimmhauer, der Dornenkeiler', 'wittert euch und scharrt mit den Hufen!', GRIMMHAUER, { hp: 520, speed: 4.0, walk: 1.2, radius: 0.95, abst: 2.45, hc: 1.15, dmg: 17, aggro: 17, leine: 27 }),
+  frostriese: wer('Hrodgrim, der Frostriese', 'erhebt sich aus dem Schnee!', FROSTRIESE, { hp: 640, speed: 2.9, walk: 1.0, radius: 1.3, abst: 2.4, hc: 2.4, dmg: 20, aggro: 18, leine: 27 }),
+  witwe: (H) => wer('Veshra, die Kristallwitwe', 'lässt sich von der Firste herab!', veshraPlan(H), { hp: 620, speed: 3.4, walk: 1.1, radius: 1.05, abst: 2, hc: 1.05, dmg: 18, aggro: 14, leine: 16 }),
+  sandgolem: wer('Khaz-Ur, der Sandgolem', 'ist aus dem Stein erwacht!', SANDGOLEM, { hp: 680, speed: 2.7, walk: 0.9, radius: 1.2, abst: 2.2, hc: 2.0, dmg: 20, aggro: 17, leine: 24 }),
+  glutritter: wer('Vharok, der Glutritter', 'fordert euch zum Duell!', VHAROK, { hp: 760, speed: 3.1, walk: 1.1, radius: 0.85, abst: 1.9, hc: 1.7, dmg: 20, aggro: 17, leine: 23 }),
 };
 const B = { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', hit: 'Hit', hitPause: 3, death: 'Death', ausklang: true, bar: 0 };
 export const MINI_LOOKS = {

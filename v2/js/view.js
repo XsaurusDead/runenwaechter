@@ -14,7 +14,7 @@ import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { NEU_KEYS } from './zauberwesen.js';
 import { seltenheit, ELEMENT, SPELLS } from './spells.js';
 import { sfx } from './audio.js';
-import { bosswerk } from './bosswerk.js';
+import { bosswerk, augenfrei } from './bosswerk.js';
 import { werkDa } from './sternenwerk.js';
 import { Balken } from './anzeigen.js';
 import { Beutestueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
@@ -343,7 +343,7 @@ export class View {
     const animated = this.runeFX.projectile(kind, x, y, z, PROJ[kind]?.g || 0);
     if (animated) return animated;
     const st = PROJ_STYLE[kind];
-    if (st) { const mesh = st.make(); mesh.userData.orient = st.orient; mesh.position.set(x, y, z); this.scene.add(mesh); return { mesh, kind, col, trail: 0, st, t: Math.random() * 3, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }
+    if (st) { const mesh = st.make(); if (PROJ[kind]?.enemy) augenfrei(mesh); mesh.userData.orient = st.orient; mesh.position.set(x, y, z); this.scene.add(mesh); return { mesh, kind, col, trail: 0, st, t: Math.random() * 3, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 }; }
     const mesh = new THREE.Group();
     if (kind === 'fels' && hatMH('Felsbrocken')) { const f = instantiate('MH_Felsbrocken'); f.scale.setScalar(FELS); mesh.add(f); }
     else if ((kind === 'pfeil' && hatMH('Fallenpfeil')) || (kind === 'gift' && hatMH('Giftdorn'))) { mesh.add(instantiate(kind === 'pfeil' ? 'MH_Fallenpfeil' : 'MH_Giftdorn')); mesh.userData.orient = true; if (kind === 'gift') mesh.add(glow(col, size, 0.7)); }
@@ -352,6 +352,7 @@ export class View {
     else if (kind === 'klinge') { const m = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 4, 14, Math.PI).rotateZ(0).rotateX(Math.PI / 2).translate(0, 0, -0.5), basic(0xe8f6ff, { transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); m.scale.set(1, 2.2, 1); mesh.add(m); mesh.userData.orient = true; mesh.add(glow(col, size, 0.6)); }
     else if (kind === 'kugel') { mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), basic(0xeaf6ff))); mesh.add(glow(col, size)); }
     else { mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(size * 0.14, 1), basic(kind === 'gift' ? 0x4a8a1a : 0xffffff))); mesh.add(glow(col, size)); }
+    if (PROJ[kind]?.enemy) augenfrei(mesh);
     mesh.position.set(x, y, z); this.scene.add(mesh);
     return { mesh, kind, col, trail, x, y, z, sx: x, sy: y, sz: z, vx: 0, vy: 0, vz: 0, g: PROJ[kind]?.g || 0 };
   }

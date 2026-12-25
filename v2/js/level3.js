@@ -214,7 +214,7 @@ export function register() {
     fledermaus: { name: 'Höhlenfledermaus', hp: 20, speed: 4.4, walk: 1.4, radius: 0.4, hc: 1.5, dmg: 6, ai: aiKumpel, aggro: 13, range: 1.3, windup: 0.3 },
     // Truhenschnapper: sitzt still wie eine Truhe und schnappt erst zu, wenn jemand ganz nah ist
     mimic: { name: 'Truhenschnapper', hp: 110, speed: 3.4, walk: 0, radius: 0.6, hc: 0.6, dmg: 16, ai: aiKumpel, aggro: 3.4, range: 1.6, windup: 0.4 },
-    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1800, speed: 3.2, walk: 1.2, radius: 1.15, hc: 1.9, dmg: 24, ai: kampfAI(morlPlan({ sees, steer })), aggro: 22, boss: true, leine: 44, phasen: 2, thema: 'erz' },
+    waechter: { name: 'Morl, der Skelett-Kumpel', hp: 1800, speed: 3.2, walk: 1.2, radius: 1.15, abst: 2.2, hc: 1.9, dmg: 24, ai: kampfAI(morlPlan({ sees, steer })), aggro: 22, boss: true, leine: 44, phasen: 2, thema: 'erz' },
     // Miniboss im Kristallnest (minibosse.js)
     witwe: MINI.witwe({ sees, steer }),
   });
