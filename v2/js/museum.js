@@ -8,6 +8,7 @@ import { BUEHNEN, BUEHNE } from './schlossplan.js';
 import { zeichen } from './schlossschilder.js';
 import { feuer } from './feuer.js';
 import { GLOW } from './fx.js';
+import { drachenhaut } from './drachenhaut.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lage = (x, y, z, ry = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), V(...s));
@@ -97,7 +98,7 @@ export function macheMuseum(b, { leicht = false, siege = () => 0, ton = () => {}
   // Laden: Rundbild, dann eine Figur nach der anderen, damit nichts ruckelt. Bricht ab, sobald das Schloss verlassen wird (M.ruht): in den Ebenen darf nichts mehr nachladen
   const lade = async (s) => {
     s.stand = 'lädt'; const t = await new THREE.TextureLoader().loadAsync(`assets/schloss/buehne_${s.n.lvl}${leicht ? '_mobil' : ''}.webp`).catch(e => { console.warn('Rundbild fehlt', s.n.lvl); return null; }); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; s.bild = new THREE.Mesh(kulisse(), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide })); s.innen.add(s.bild); }
-    const eigene = {}; for (const [k, [datei]] of Object.entries(s.D.wesen)) { if (M.ruht) break; const key = 'mus_' + k; if (!creatures[key]) await loadCreature(key, pfad(datei)).catch(e => console.warn('Figur fehlt', k, e.message)); if (creatures[key]) eigene[key] = datei.split('/').pop() + (datei.startsWith('creatures/') && leicht ? 'Quest' : ''); await new Promise(r => setTimeout(r, 12)); }
+    const eigene = {}; for (const [k, [datei]] of Object.entries(s.D.wesen)) { if (M.ruht) break; const key = 'mus_' + k; if (!creatures[key]) await loadCreature(key, pfad(datei)).catch(e => console.warn('Figur fehlt', k, e.message)); if (creatures[key] && (k === 'azgor' || k === 'phoenix')) creatures[key].stoff = drachenhaut(k, leicht); if (creatures[key]) eigene[key] = datei.split('/').pop() + (datei.startsWith('creatures/') && leicht ? 'Quest' : ''); await new Promise(r => setTimeout(r, 12)); }
     if (M.ruht) { for (const k in s.D.wesen) delete creatures['mus_' + k]; s.stand = 'da'; frei(s); return; }
     if (leicht || s.D.fern) await figurStufen(`assets/${s.D.fern[0]}${leicht ? '_mobil' : ''}_fern.bin`, eigene, leicht ? s.D.fern[1] : 11).catch(() => {}); if (leicht && s.n.lvl === 5) await figurStufen('assets/creatures/azgoroth_mobil_fern.bin', eigene, 7).catch(() => {});
     for (const [k, [, x, z, ry, H, y, zeigt]] of Object.entries(s.D.wesen)) { if (!creatures['mus_' + k]) continue; const c = spawnCreature('mus_' + k), h = c.box.max.y - c.box.min.y, f = H / h; c.root.scale.setScalar(f); c.root.position.set(x, y, z); c.root.rotation.y = ry; s.innen.add(c.root); const d = ENEMIES[k], w = { k, c, def: d, x, y, z, ry, H, zeigt: zeigt.filter(a => c.actions[a]), cur: null, naechste: 3 + Math.random() * 9, name: d?.name || k, art: ART(d, k), p: V(x, y + H * 0.5, z).applyMatrix4(s.g.matrixWorld), radius: Math.max(0.28, H * 0.42) }; spiele(w, 'Idle'); w.c.mixer.update(Math.random() * 3); s.figuren.push(w); }

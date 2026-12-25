@@ -2,9 +2,10 @@
 // Datei: Länge des Kopfs, Kopf als JSON [[Datei, Ecken, Indizes, Anfang, Länge], …], danach die Listen (Uint16). Geladen von figurStufen() in assets.js.
 //   MESHOPT=… [KLEIN=0.012] node figurstufe.mjs ziel.bin Anteil Fehler datei.glb …     (Fehler in Metern; nach jeder Änderung an den Figuren neu ausführen)
 //   KLEIN: eigene Körper ab dieser Größe in Metern bleiben erhalten (Augen, Stacheln, Gepäck), auch wenn das Ziel dadurch überschritten wird
+//   VOLL: Netze mit mehr Dreiecken bleiben ganz (Federkleid und Schuppen der Drachen: ausgelichtet hätten sie Löcher). Drachen: KLEIN=0.12 VOLL=20000 … 0.26 0.03
 //   ALT=<bisherige Datei>: nur die angegebenen Figuren neu rechnen, alle anderen Einträge übernehmen
 import fs from 'fs'; import path from 'path'; import { lies, netzteil, vereinfache, schuetze } from './glb_lesen.mjs';
-const KLEIN = +(process.env.KLEIN || 0); const [ziel, anteil, fehler, ...dateien] = process.argv.slice(2), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0;
+const KLEIN = +(process.env.KLEIN || 0), VOLL = +(process.env.VOLL || 1e9); const [ziel, anteil, fehler, ...dateien] = process.argv.slice(2), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0;
 // Zusammenhängende Körper des Netzes: Nummer je Ecke, dazu Größe, Mitte und Dreiecke
 function koerper(T) {
   const V = Uint32Array.from({ length: T.n }, (_, i) => i), f = (i) => { while (V[i] !== i) i = V[i] = V[V[i]]; return i; }, ort = new Map(), K = new Map();
@@ -28,7 +29,7 @@ function duenn(T, M, ziel, { K, f }) {
 for (const d of dateien) {
   const G = lies(d), name = path.basename(d).replace(/(_mobil)?\.glb$/, '');
   for (const m of G.J.meshes) for (const p of m.primitives) {
-    const T = netzteil(G, p), z = T.I.length / 3; if (T.n > 65535 || z < 300) continue; const KO = KLEIN && koerper(T), zu = KLEIN && augenhoehlen(T, KO); let mehr = 0; if (zu) for (let t = 0; t < T.I.length; t += 3) mehr += zu[T.I[t]] && zu[T.I[t + 1]] && zu[T.I[t + 2]]; let N = vereinfache(T, z * anteil + mehr * 0.6, +fehler, 0.005, 0.01, 0, false, zu || null); if (KLEIN) N = duenn(T, schuetze(T, N, +fehler * 0.4, 0.005, 0.01, 0, KLEIN), z * anteil * 1.6, KO); vor += z; nach += N.length / 3; console.log(name, z, '→', N.length / 3);
+    const T = netzteil(G, p), z = T.I.length / 3; if (T.n > 65535 || z < 300 || z > VOLL) continue; const KO = KLEIN && koerper(T), zu = KLEIN && augenhoehlen(T, KO); let mehr = 0; if (zu) for (let t = 0; t < T.I.length; t += 3) mehr += zu[T.I[t]] && zu[T.I[t + 1]] && zu[T.I[t + 2]]; let N = vereinfache(T, z * anteil + mehr * 0.6, +fehler, 0.005, 0.01, 0, false, zu || null); if (KLEIN) N = duenn(T, schuetze(T, N, +fehler * 0.4, 0.005, 0.01, 0, KLEIN), z * anteil * 1.6, KO); vor += z; nach += N.length / 3; console.log(name, z, '→', N.length / 3);
     kopf.push([name, T.n, T.I.length, ab, N.length]); daten.push(Buffer.from(Uint16Array.from(N).buffer)); ab += N.length;
   }
 }

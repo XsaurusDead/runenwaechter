@@ -435,7 +435,7 @@ export function phoenixAI(sim, e, T, d, ux, uz, dt, sp) {
 // Auswahl: nie zweimal derselbe hintereinander, noch nicht gezeigte Angriffe kommen bevorzugt
 export function pick(sim, e, list) { let l = list.filter(k => k !== e.last); if (!l.length) l = list; const neu = l.filter(k => !e.done?.[k]); if (neu.length && sim.rng() < 0.55) l = neu; const k = l[Math.floor(sim.rng() * l.length)]; e.last = k; (e.done ||= {})[k] = (e.done[k] || 0) + 1; return k; }
 
-export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.9, body: 3.2, hc: 2.7, spots: [[3.3, 4.2, 1.2]], dmg: 30, ai: phoenixAI, aggro: 60, boss: true, leine: 80, fly: SKY };
+export const PHOENIX = { name: PHX, hp: 2900, speed: 6, walk: 1.2, radius: 1.9, body: 3.2, hc: 2.7, spots: [[3.6, 4.6, 1.3]], dmg: 30, ai: phoenixAI, aggro: 60, boss: true, leine: 80, fly: SKY };
 
 // ================================================================ Bahn am Boden (alle anderen Effekte des Endkampfs: azgoroth.js)
 const addMat = (c, o = 0.3) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false });

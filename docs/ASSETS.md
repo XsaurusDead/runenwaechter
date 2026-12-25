@@ -131,13 +131,14 @@ SZ_Schlangenfackel, SZ_Lotuslaterne, SZ_Sonnenuhr, SZ_Schreiberpult und SZ_Wuest
 Tempel, Sphinx, Grabtunnel, Oase, Karawane, Obelisken, Gruft, Bernsteingrotte und verstreut im Sand). Die frühere
 Darstellung im Code springt nur noch ein, wenn ein Zusatzmodell fehlt.
 
-**Endboss (Ebene 5) – Paket „Azgoroth“, vom Projektinhaber bereitgestellt** (eigener Entwurf, prozedural in Python erzeugt):
-`v2/assets/creatures/Azgoroth.glb` (Lavadrache, 144.430 Dreiecke, 24 Bewegungen) und `AzgorothPhoenix.glb` (Phönixdrache mit
-Federschwingen, 226.784 Dreiecke, 33 Bewegungen), dazu `AzgorothQuest.glb` und `AzgorothPhoenixQuest.glb` (57 und 65 Tsd. Dreiecke,
-gleiche Knochen und Bewegungen; laden auf der Quest und bei Qualität „mittel“ oder „niedrig“, die Quest-Fassung des Drachen steht
-auch im Bestiarium). 22 Effekte im RuneFX-Format in `v2/assets/spells/` (drachenhieb, drachensturz, hoellenglut, hoellenatem,
+**Endboss (Ebene 5) – Paket „Azgoroth“, vom Projektinhaber bereitgestellt** (eigener Entwurf, prozedural in Python erzeugt; seit
+Paket 45 von Grund auf neu gebaut): `v2/assets/creatures/Azgoroth.glb` (Lavadrache, 257.226 Dreiecke, 38 Bewegungen) und
+`AzgorothPhoenix.glb` (Phönixdrache mit vier Schwingen, Sonnenkrone und Hakenschnabel, 314.884 Dreiecke, 46 Bewegungen), dazu
+`AzgorothQuest.glb` und `AzgorothPhoenixQuest.glb` (44 und 45 Tsd. Dreiecke, zwei Stoffe, gleiche Knochen und Bewegungen; laden auf der
+Quest und bei Qualität „mittel“ oder „niedrig“, die Quest-Fassung des Drachen steht auch im Bestiarium). `v2/js/drachenhaut.js` lässt
+Lava durch die Adern fließen und Flammen durchs Gefieder laufen, dazu Rauch aus den Schloten und Lichtspuren an den Schwingen. 22 Effekte im RuneFX-Format in `v2/assets/spells/` (drachenhieb, drachensturz, hoellenglut, hoellenatem,
 lavaeruption, hoellenmeteor, drachengebruell, atembann, schwanzfeger, fluegelsturm, erdriss, glutspur, wiedergeburt, phoenixaura,
-glutfeder, sturzfeuer, feuerkranz, feuerrad, feuertornado, sonnennova, aschetod, phoenixglut) und `v2/js/azgoroth.js` (Looks und
+glutfeder, sturzfeuer, feuerkranz, phoenixrad, feuertornado, sonnennova, aschetod, phoenixglut) und `v2/js/azgoroth.js` (Looks und
 Effekte; beim Einbau um Klänge, breite Atemkeile und die sparsame Darstellung für die Brille ergänzt). Ersetzt `LavaDragon.glb`.
 **Paket „Endboss“, vom Projektinhaber bereitgestellt:** acht neue Bewegungen für beide Formen und sieben Modelle im Bausatz
 `bosswerk*.glb` (Obsidianspeer, zwei Panzerschuppen, Feuergeist mit linker und rechter Schwinge, Finstersonne).
@@ -498,7 +499,7 @@ Vom Projektinhaber bereitgestellt (eigene Modelle, Paket „Lebendige Welten“)
 
 - `v2/assets/lebenswelt/w0…w5`: je Welt ein Baukasten (0 Schloss, 1 Grasland, 2 Frosttal, 3 Mine, 4 Wüste, 5 Höllenschlund), für PC und Quest (`_mobil`), dazu Fernstufen (`_fern.bin`).
 - Tiere als eigene Dateien (`hase`, `huhn`, `igel`, `schaf`, `waldkauz`, `pinguin`, `robbe`, `mammut`, `kamel`, `maulwurf`, `schlosskatze` …), Fernstufen gesammelt in `figuren_fern.bin`.
-- `v2/assets/creatures/azgoroth_mobil_fern.bin`: Fernstufe des Drachen für die Quest.
+- `v2/assets/creatures/azgoroth_mobil_fern.bin`: Fernstufe beider Drachen für die Quest (nach jeder Änderung an den Quest-Dateien neu: `KLEIN=0.12 VOLL=20000 node tools/assets/figurstufe.mjs azgoroth_mobil_fern.bin 0.26 0.03 AzgorothQuest.glb AzgorothPhoenixQuest.glb`).
 
 ## Nachbesserungen (vom Projektinhaber bereitgestellt)
 

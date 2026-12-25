@@ -403,7 +403,8 @@ export class View {
     const { fx, texts, beams } = this.ctx;
     switch (ev.t) {
       case 'dmg':
-        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; v.flashT = 0.12; if (v.look.hit && v.st !== 2 && v.st !== 3 && (!v.look.hitPause || this.time - (v.hitAt ?? -99) > v.look.hitPause)) { v.hitT = 0.3; v.hitAt = this.time; }   // hitPause: große Gegner zucken nicht bei jedem Treffer
+        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; if (!v.bossBar || this.time - (v.blitzAt ?? -9) > 0.34) { v.flashT = 0.12; v.blitzAt = this.time; }   // Bosse blitzen bei Dauerbeschuss im Takt statt durchgehend weiß zu bleiben
+          if (v.look.hit && v.st !== 2 && v.st !== 3 && (!v.look.hitPause || this.time - (v.hitAt ?? -99) > v.look.hitPause)) { v.hitT = 0.3; v.hitAt = this.time; }   // hitPause: große Gegner zucken nicht bei jedem Treffer
           const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; }
         sfx('hit'); break;
       case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; v.stoss = ev.w == null ? null : [Math.sin(ev.w), Math.cos(ev.w), ev.k]; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
@@ -578,7 +579,7 @@ export class View {
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)
       if (v.flashT > 0) v.flashT -= dt;
       const want = v.flashT > 0 ? 2 : v.slow || v.stun || v.halt ? 1 : 0;
-      if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) c?.setScalar(v.bossBar ? 0.16 : 0.34); else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
+      if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) { if (v.look.treffer) c?.setRGB(...v.look.treffer); else c?.setScalar(v.bossBar ? 0.16 : 0.34); } else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
       if (!want && v.glimm) for (const m of v.mats) m.userData.dis?.uTon.value.copy(v.glimm);   // zweite Phase: der Körper glimmt in der Farbe des Bosses (bosswerk.js)
       if (v.bar?.visible || v.bossBar?.visible) v.balken?.update(dt, v.hp / 100);
       if (v.bar) { if (v.fill) v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
