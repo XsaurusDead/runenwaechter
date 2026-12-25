@@ -1105,7 +1105,7 @@ Glutbild, am PC 4096², auf der Quest 2048²), also einen Zeichenaufruf je Kache
   (`setzeKampf`, `DATEN[N].kampf`). Feinzeichnung aus der Nähe kommt aus einem kachelbaren Rauschbild.
 - Der Stoffname muss mit `AR<N>` beginnen, nur dann behält `assets.js` das Glutbild.
 
-## Bauten der Ebenen (`bauten.js`, `bauplan2.js` … `bauplan4.js`, `stadt3.js`, `stadt4.js`, `tools/bauten/`)
+## Bauten der Ebenen (`bauten.js`, `bauplan2.js` … `bauplan5.js`, `stadt3.js` … `stadt5.js`, `tools/bauten/`)
 
 Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfarenen aus eigenen Blender-Skripten, stehen aber draußen in der Karte.
 
@@ -1123,6 +1123,10 @@ Alle Ebenen bekommen von Grund auf neue Gebäude. Sie entstehen wie die Kampfare
   Zeltdach des Basars hindurch, über den Platz mit dem Sternmosaik und durch das Nordtor weiter zur großen Pyramide. Am Ostufer stehen Läden, Wohnhäuser und der Sonnenturm, am Westufer der Palast mit
   Freitreppe (Truhe im Iwan), im Norden hängende Gärten, Wasserturm und Aquädukt, dazu Pavillon, Taubenturm, Springbrunnen und Marktstände. Es bewegen sich Schöpfrad, Segelboot, Taubenschwarm, Wasserfall und Feuerschalen.
   `bauplan4.js` setzt die Stadt (gedreht und gespiegelt je Karte), `layout4.js` legt die Wege hindurch, `stadt4.js` baut Boden, Wasser und Bewegliches.
+- **Ebene 5, Schwarze Festung** (`b5.py`, `b5_inseln.py`, `b5_fern.py`, Kits `b5`, `b5f`): Der Gang aus dem Spawnraum endet in einem Torhaus mit Drachenkopf, Fallgitter und zwei Rundtürmen. Vom Felssims
+  führen neben dem geraden Damm zwei Rundwege über Kettenbrücken: links zur **Kolossschmiede** (Halle mit Drachenmaul als Hochofen, Fallhammer mit Zahnrädern, Gusskran über der Lava), rechts zum **Seelenkerker**
+  (Turm mit hängenden Käfigen und Seelenstein, Seelenbrunnen, der heilt, Galgen). Beide Inseln haben eigene Gegner und eine Truhe und sind über längere Brücken mit der Wachinsel verbunden. Im Lavasee stehen eine
+  Ringmauer mit Türmen und im Norden, hinter dem Thron, die geflügelte **Zitadelle**. Bodengegner finden den kürzesten Weg über Dämme und Brücken (`steer` in `feuerkampf.js`). `bauplan5.js` setzt alles, `stadt5.js` baut und bewegt es.
 - **Licht**: Ein gemeinsames Leuchtbild je Kit. `lichtstimmung()` stellt je Karte ein, wie stark Fenster (warm) und Eis (kalt) scheinen: am Tag ein Schimmer, nachts und im Sturm warm und
   flackernd, in der Finsternis violett. Weiche Schatten unter Dächern und in Winkeln stecken als Eckenfarbe im Modell (`eckenlicht()` in `werk.py`).
 - **Bauplan** (`bauplan2.js`): setzt die Bausteine und ihre Mauern, Lichter, Truhen und Lager. Vorderseite ist immer +Z, Maße in Metern.

@@ -41,7 +41,7 @@ export function makeStations(hub, ctx) {
     });
     DIFFS.forEach((d, i) => ui.button(556, 150 + i * 78, 432, 68, d.name, () => { S.diff = i; profile.diff = i; saveProfile(); tick(); }, { sel: S.diff === i, align: 'left', color: hex(d.color), sub: `Münzen ×${String(d.coins).replace('.', ',')} · Seltene Zauber: ${d.lootText}`, size: 27 }));
     const d = DIFFS[S.diff], l = LEVELS[S.level], can = l.built && levelUnlocked(l);
-    ui.text(`Gegner: Leben ${pct(d.hp)} · Schaden ${pct(d.dmg)} · Anzahl ${pct(d.spawn)}`, W / 2, 492, { size: 25, align: 'center', color: '#d8cce8' });
+    ui.text(`Gegner: Leben ${pct(d.hp)} · Schaden ${pct(d.dmg)} · Anzahl ${pct(d.spawn)} · Bosse: ${['Grundangriffe', 'neue Angriffe', 'viele neue Angriffe', 'alle Angriffe'][d.stufe]}`, W / 2, 492, { size: 25, align: 'center', color: '#d8cce8' });
     const c = CHARACTERS.find(x => x.id === profile.char) || CHARACTERS[0];
     ui.text(`Du spielst ${c.name}, ${c.title} – den Magier wechselst du am Spiegel in deinem Zimmer`, W / 2, 530, { size: 22, align: 'center', color: '#9a8eaa' });
     note(ui, 'globus', 574);

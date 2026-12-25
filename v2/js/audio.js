@@ -162,12 +162,14 @@ const SFX = {
   quietsch: () => { tone('sine', 880, 1480, 0.09, 0.07); tone('sine', 1480, 1040, 0.14, 0.06, 0.09); noise(0.16, 0.03, 'bandpass', 1800, 1200, 0, 2); },
   mobile: () => { [1046, 1318, 1568, 1318, 1760, 1568, 2093].forEach((f, i) => { tone('sine', f, f, 0.9, 0.05, i * 0.16); tone('triangle', f * 2, f * 2, 0.3, 0.014, i * 0.16); }); },
   kristall: () => { [1318, 1760, 2637].forEach((f, i) => { tone('sine', f, f * 1.004, 1.1, 0.045, i * 0.09); tone('sine', f * 1.007, f, 1.0, 0.025, i * 0.09 + 0.02); }); },
+  // Fallhammer der Kolossschmiede (Ebene 5): k = Nähe 0..1
+  hammer: (k = 1) => { tone('sine', 92, 38, 0.55, 0.30 * k); noise(0.16, 0.22 * k, 'lowpass', 900, 160); for (const [f, d, v] of [[417, 1.5, 0.050], [1113, 0.9, 0.030], [1987, 0.5, 0.016]]) tone('sine', f, f * 0.996, d, v * k, 0.01); },
   wave: () => { tone('sawtooth', 110, 110, 0.8, 0.1); tone('sawtooth', 165, 165, 0.8, 0.08, 0.05); },
 };
 
 let still = false;
 export const stumm = (v) => { still = v; };   // nachgereichter Weltstand: Dinge ändern sich, ohne dass alles auf einmal klingt
-export function sfx(name) { if (still) return; try { SFX[name]?.(); } catch (e) { /* stumm */ } }
+export function sfx(name, k) { if (still) return; try { SFX[name]?.(k); } catch (e) { /* stumm */ } }
 
 // Leiser Hintergrund-Klangteppich pro Gebiet
 export function setAmbient(kind) {

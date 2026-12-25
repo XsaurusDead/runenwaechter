@@ -18,6 +18,7 @@ import { preloadRunes } from './rune-player.js';
 import { AZGOR_FILES_LIGHT, AZGOR_FX_IDS, azgorRegister, loadAzgor } from './azgoroth.js';
 import { GT, ladeGlutthron, baueGlutthron } from './glutthron.js';
 import { ladeArena } from './arenen.js';
+import { ladeBauten } from './bauten.js';
 import { GT_FILES, GT_FX_IDS, ladeGegner, gegnerAnmelden } from './glutgegner.js';
 export const fx = [...AZGOR_FX_IDS, ...GT_FX_IDS];   // Gegnereffekte nur dieser Ebene (Vorwärmen, Grafikspeicher)
 
@@ -211,7 +212,9 @@ const script5 = {
     if (S.tick <= 0) {
       S.tick = 0.5; S.hot = S.hot.filter(h => h.until > sim.time);
       for (const p of players) {
-        const x = p.head.x, z = p.head.z;
+        const x = p.head.x, z = p.head.z, q = L.festteile?.brunnen;
+        // Der Seelenbrunnen auf der Kerkerinsel heilt, wer an seinem Rand steht
+        if (q && Math.hypot(x - q.x, z - q.z) < 3.1) { sim.io.sendTo(p.id, { t: 'heal', a: 5, quiet: 1 }); if (!((S.brunnen ||= {})[p.id] > sim.time)) { S.brunnen[p.id] = sim.time + 60; sim.io.sendTo(p.id, { t: 'hint', m: 'Die befreiten Seelen heilen dich' }); } }
         if (!L.walk(x, z, 0.6)) sim.hurtPlayer(p, 16, 'Lava');
         else if (L.pools.some(q => Math.hypot(x - q.x, z - q.z) < q.r - 0.15)) sim.hurtPlayer(p, 10, 'Lava', { slow: 0.8 });
         else if (S.hot.some(h => Math.hypot(x - h.x, z - h.z) < h.r)) sim.hurtPlayer(p, 6, 'Glut');
@@ -270,7 +273,7 @@ let LEICHT = false;
 export async function load({ loadCreature, loadKit, light }) {
   const alt = () => GT.da || lib.GK_Becken ? null : loadKit('assets/glutkrone.glb');   // die bisherige Halle nur, wenn das Kit fehlt
   LEICHT = !!light; let ritter;
-  await Promise.all([ladeGlutthron(loadKit, light).then(alt), ladeArena(5, loadKit, light), ladeHimmel(light, bilderFuer(5)), ladeMini(loadCreature, 'glutritter', 'glutthron/EmberKnight', 'brute', light).then(f => (ritter = f)), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]); ritter(); await ladeLebenswelt(5, { loadKit, light });
+  await Promise.all([ladeGlutthron(loadKit, light).then(alt), ladeArena(5, loadKit, light), ladeBauten(['b5', 'b5f'], 'B5_', loadKit, light), ladeHimmel(light, bilderFuer(5)), ladeMini(loadCreature, 'glutritter', 'glutthron/EmberKnight', 'brute', light).then(f => (ritter = f)), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]); ritter(); await ladeLebenswelt(5, { loadKit, light });
   if (light) await figurStufen('assets/creatures/azgoroth_mobil_fern.bin', AZGOR_FILES_LIGHT, 24).catch(e => console.warn('Fernstufe des Endbosses fehlt', e));
   await figurStufen(`assets/glutthron/figuren${light ? '_mobil' : ''}_fern.bin`, { ...GT_FILES, glutritter: 'EmberKnight', ...Object.fromEntries(FAUNA[5].map(id => [id, id])) }, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   gangart('imp', { weit: 1.8 }); gangart('hound', { weit: 1.8 }); gangart('brute', { weit: 1.55, sprung: 0.15 }); gangart('glutritter', { weit: 1.5, sprung: 0.1 });

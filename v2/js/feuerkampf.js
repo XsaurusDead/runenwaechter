@@ -23,17 +23,33 @@ function around(L, e, tx, tz) {
     const off = cx * uz - cz * ux; if (Math.abs(off) >= need) continue; const sd = Math.abs(off) < 0.2 ? (e.id % 2 ? 1 : -1) : -Math.sign(off); return [c.x + uz * sd * (need + 0.5), c.z - ux * sd * (need + 0.5)]; }
   return [tx, tz];
 }
-// Wegpunkt für Bodengegner: Vorsprung, Insel und Plattform hängen nur über die schmalen Dämme zusammen.
-// Liegt das Ziel auf einer anderen Fläche, läuft der Gegner erst zur Mündung des Damms und dann die Mitte entlang.
+// Wegpunkt für Bodengegner: Vorsprung, Inseln und Plattform hängen nur über schmale Dämme und Kettenbrücken zusammen. Liegt das Ziel auf einer
+// anderen Fläche, läuft der Gegner auf dem kürzesten Weg von Mündung zu Mündung und auf den Stegen in der Mitte. Flächen: 0 Plattform, 1 Wachinsel,
+// 2 Vorsprung mit den Gängen, 3 Schmiede, 4 Kerker; Stege: {a, b, p, q} mit den Mündungen p auf a und q auf b.
+const WEGNETZ = new WeakMap();
+function wegnetz(L) {
+  let N = WEGNETZ.get(L); if (N) return N; const [d0, d1] = L.dams, F = [{ x: 0, z: 0, r: PLAT_R }, L.island, null, ...(L.festung?.inseln || [])], S = [], steg = (a, b, p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); S.push({ a, b, p, q, l, ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l }); };
+  steg(0, 1, [0, d0.z0 + 0.4], [0, d0.z1 - 0.2]); steg(1, 2, [0, d1.z0 + 0.2], [0, d1.z1 - 0.2]); (L.festung?.stege || []).forEach((s, i) => steg(i % 2 ? 1 : 2, 3 + (i >> 1), [s.ax + s.ux * 0.4, s.az + s.uz * 0.4], [s.bx - s.ux * 0.4, s.bz - s.uz * 0.4]));
+  const n = F.length, D = F.map((_, i) => F.map((_, j) => i === j ? 0 : 1e6)); for (const s of S) D[s.a][s.b] = D[s.b][s.a] = s.l + 14; for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) D[i][j] = Math.min(D[i][j], D[i][k] + D[k][j]);
+  WEGNETZ.set(L, N = { F, S, D, ort: (x, z) => { for (let i = 0; i < n; i++) if (F[i] && Math.hypot(x - F[i].x, z - F[i].z) < F[i].r + 0.4) return i; for (let k = 0; k < S.length; k++) { const s = S[k], dx = x - s.p[0], dz = z - s.p[1], t = dx * s.ux + dz * s.uz; if (t > -0.6 && t < s.l + 0.6 && Math.abs(dx * s.uz - dz * s.ux) < 2.6) return -1 - k; } return 2; } }); return N;
+}
+// Der Gang zwischen Startraum und Vorsprung hat Ecken. Abschnitte: 0 Startraum, 1…n die geraden Stücke, n + 1 der Vorsprung; liegt das Ziel in einem
+// anderen Abschnitt, geht es von Ecke zu Ecke (sonst liefe der Gegner geradewegs gegen die Wand)
+function gangweg(L, e, tx, tz) {
+  const G = L.gang, n = G.length - 1, wo = (x, z) => { if (Math.hypot(x - L.ledge.x, z - L.ledge.z) < L.ledge.r + 0.3) return n + 1; if (Math.hypot(x - L.room.x, z - L.room.z) < L.room.r + 0.3) return 0;
+    let b = 1, bd = 1e9; for (let i = 0; i < n; i++) { const [ax, az] = G[i], [cx, cz] = G[i + 1], l = Math.hypot(cx - ax, cz - az), ux = (cx - ax) / l, uz = (cz - az) / l, k = Math.max(0, Math.min(l, (x - ax) * ux + (z - az) * uz)), d = Math.hypot(x - ax - ux * k, z - az - uz * k); if (d < bd) { bd = d; b = i + 1; } } return b; };
+  const a = wo(e.x, e.z), b = wo(tx, tz); if (a === b) return null; const s = b > a ? 1 : -1, ecke = (k) => k === n ? [L.ledge.x, L.ledge.z + L.ledge.r - 0.7] : G[k], i = s > 0 ? a : a - 1, E = ecke(i);
+  return Math.hypot(e.x - E[0], e.z - E[1]) > 0.9 ? E : a + s === b ? null : ecke(i + s);
+}
 export function steer(sim, e, T) {
-  const L = sim.L, tx = T.head.x, tz = T.head.z;
-  const zone = (x, z) => Math.hypot(x, z) < PLAT_R + 0.4 ? 0 : z < L.dams[0].z1 - 0.3 ? 1 : Math.hypot(x - L.island.x, z - L.island.z) < L.island.r + 0.4 ? 2 : z < L.dams[1].z1 - 0.3 ? 3 : 4;
-  const ze = zone(e.x, e.z), zt = zone(tx, tz);
-  if (ze === zt) return around(L, e, tx, tz);
-  const north = zt < ze; // Ziel liegt Richtung Plattform
-  if (ze === 1 || ze === 3) return [Math.max(-1.2, Math.min(1.2, tx)), e.z + (north ? -3 : 3)];
-  const mouth = ze === 0 ? L.dams[0].z0 + 0.6 : ze === 2 ? (north ? L.dams[0].z1 - 0.2 : L.dams[1].z0 + 0.2) : L.dams[1].z1 - 0.2;
-  return Math.abs(e.x) < 1.3 && Math.abs(e.z - mouth) < 1.6 ? [0, e.z + (north ? -3 : 3)] : [0, mouth];
+  const L = sim.L, tx = T.head.x, tz = T.head.z, N = wegnetz(L), ze = N.ort(e.x, e.z), zt = N.ort(tx, tz); if (ze === zt) return ze === 2 && gangweg(L, e, tx, tz) || around(L, e, tx, tz);
+  // Weglänge von einer Fläche bis zum Ziel (das auch auf einem Steg stehen kann)
+  const rest = (f) => { if (zt >= 0) return N.D[f][zt]; const s = N.S[-1 - zt]; return Math.min(N.D[f][s.a] + Math.hypot(tx - s.p[0], tz - s.p[1]), N.D[f][s.b] + Math.hypot(tx - s.q[0], tz - s.q[1])); };
+  const entlang = (s, hin) => { const t = Math.max(0, (e.x - s.p[0]) * s.ux + (e.z - s.p[1]) * s.uz) + (hin ? 3 : -3); return [s.p[0] + s.ux * t, s.p[1] + s.uz * t]; };
+  if (ze < 0) { const s = N.S[-1 - ze]; return entlang(s, Math.hypot(e.x - s.q[0], e.z - s.q[1]) + rest(s.b) < Math.hypot(e.x - s.p[0], e.z - s.p[1]) + rest(s.a)); }
+  let best = null, bw = 1e9; for (let k = 0; k < N.S.length; k++) { const s = N.S[k]; if (s.a !== ze && s.b !== ze) continue; const hin = s.a === ze, m = hin ? s.p : s.q, w = Math.hypot(e.x - m[0], e.z - m[1]) + (-1 - zt === k ? Math.hypot(tx - m[0], tz - m[1]) : s.l + rest(hin ? s.b : s.a)); if (w < bw) { bw = w; best = [s, hin, m]; } }
+  if (!best) return [tx, tz]; const [s, hin, m] = best, g = ze === 2 && gangweg(L, e, ...m); if (g) return g; const dx = e.x - m[0], dz = e.z - m[1];
+  return Math.abs(dx * s.uz - dz * s.ux) < 1.0 && Math.abs(dx * s.ux + dz * s.uz) < 1.6 ? entlang(s, hin) : ze === 0 ? around(L, e, ...m) : m;
 }
 // Glutball von e auf die Brust des Spielers T, um den Winkel off zur Seite gedreht; lead (0..1) = Vorhalt auf die Laufrichtung
 export function fireball(sim, e, T, off, speed, dmg, height, fwd, kind = 'hglut', lead = 0) {

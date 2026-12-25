@@ -1,8 +1,10 @@
 // Ebene 5 – Der Höllenschlund: begehbare Flächen, Kollision und feste Punkte.
-// Aufbau von Süden nach Norden: Felsvorsprung mit Ankunftsportal -> Damm -> Felsinsel -> Damm -> große Plattform über dem Lavasee.
+// Aufbau von Süden nach Norden: Felsvorsprung mit Torhaus -> Damm -> Felsinsel -> Damm -> große Plattform über dem Lavasee. Vom Vorsprung und von der
+// Felsinsel führen Kettenbrücken zu zwei Festungsinseln, der Kolossschmiede und dem Seelenkerker (bauplan5.js).
 import { Colliders } from './collide.js';
 import { makeRng } from './rng.js';
 import { drachenkrone } from './arenaplan.js';
+import { FESTUNG, festungsgrund, festung, stegort, steghoehe } from './bauplan5.js';
 
 export const LAVA_Y = -2.6;      // Höhe des Lavasees
 export const PLAT_R = 30;        // Radius der Boss-Plattform
@@ -33,16 +35,18 @@ export function makeLayout5(seed = 9031) {
   const segDist = (x, z, [ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return [Math.hypot(x - ax - dx * t, z - az - dz * t), ax + dx * t, az + dz * t]; };
   const inGang = (x, z, pad = 0) => segs.some(sg => segDist(x, z, sg)[0] < CHW + pad) || Math.hypot(x - room.x, z - room.z) < room.r + pad;
   // Steht man hier auf festem Boden?
-  const walk = (x, z, pad = 0) => inPlat(x, z, pad) || inCircle(island, x, z, pad) || inCircle(ledge, x, z, pad) || inDam(x, z, pad) || inGang(x, z, pad);
+  const FEST = festungsgrund(ledge, island), aufInsel = (x, z, pad = 0) => FEST.inseln.find(i => inCircle(i, x, z, pad)), aufSteg = (x, z, pad = 0) => FEST.stege.find(s => { const [t, q] = stegort(s, x, z); return t > -0.3 && t < s.L + 0.3 && Math.abs(q) < FESTUNG.halb + pad; });   // Festungsinseln und Kettenbrücken (bauplan5.js)
+  const walk0 = (x, z, pad = 0) => inPlat(x, z, pad) || inCircle(island, x, z, pad) || inCircle(ledge, x, z, pad) || inDam(x, z, pad) || inGang(x, z, pad);
+  const walk = (x, z, pad = 0) => walk0(x, z, pad) || !!aufInsel(x, z, pad) || !!aufSteg(x, z, pad);
   const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   const pathY = (z) => z <= dams[0].z0 ? 0 : z < dams[0].z1 ? lerp(0, island.y, (z - dams[0].z0) / (dams[0].z1 - dams[0].z0)) : z <= dams[1].z0 ? island.y : z < dams[1].z1 ? lerp(island.y, ledge.y, (z - dams[1].z0) / (dams[1].z1 - dams[1].z0)) : ledge.y;
-  const heightAt = (x, z) => inPlat(x, z, 0.5) ? 0 : walk(x, z, 0.5) ? pathY(z) : LAVA_Y;
+  const heightAt = (x, z) => { if (inPlat(x, z, 0.5)) return 0; if (walk0(x, z, 0.5)) return pathY(z); if (aufInsel(x, z, 0.35)) return FESTUNG.y; const s = aufSteg(x, z, 0.6); return s ? steghoehe(s, x, z) : LAVA_Y; };
 
   // Rand: Punkte auf der Außenlinie aller Flächen mit Normale nach außen (für Randsteine und die unsichtbare Kante)
   const rim = [];
-  const addRim = (x, z, nx, nz) => { if (!walk(x + nx * 0.25, z + nz * 0.25)) rim.push({ x, z, nx, nz, y: inPlat(x, z, 0.3) ? 0 : pathY(z) }); };
+  const addRim = (x, z, nx, nz) => { if (!walk(x + nx * 0.25, z + nz * 0.25)) rim.push({ x, z, nx, nz, y: inPlat(x, z, 0.3) ? 0 : aufInsel(x, z, 0.3) ? FESTUNG.y : pathY(z) }); };
   const ringPts = (c, rad, step = 0.55) => { const n = Math.ceil(Math.PI * 2 * rad / step); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; addRim(c.x + Math.cos(a) * rad, c.z + Math.sin(a) * rad, Math.cos(a), Math.sin(a)); } };
-  ringPts({ x: 0, z: 0 }, PLAT_R); ringPts(island, island.r); ringPts(ledge, ledge.r);
+  ringPts({ x: 0, z: 0 }, PLAT_R); ringPts(island, island.r); ringPts(ledge, ledge.r); for (const i of FEST.inseln) ringPts(i, i.r);
   for (const d of dams) for (let z = d.z0; z <= d.z1; z += 0.55) for (const s of [-1, 1]) addRim(s * HW, z, s, 0);
   // Kante: Wer (oder was) über den Fels hinausgeraten würde, wird auf den nächsten festen Punkt zurückgesetzt.
   // So bleiben Spieler, Gegner und Beute auf dem Fels (auch nach einem Teleport), Geschosse und Blicke gehen frei über die Lava.
@@ -50,7 +54,7 @@ export function makeLayout5(seed = 9031) {
   const M = 0.3; // Abstand zur Kante
   const intoCircle = (c, x, z) => { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, (c.r - M) / d); return [c.x + dx * k, c.z + dz * k]; };
   const nearestWalk = (x, z) => {
-    const cand = [intoCircle({ x: 0, z: 0, r: PLAT_R }, x, z), intoCircle(island, x, z), intoCircle(ledge, x, z), intoCircle(room, x, z), ...dams.map(d => [Math.max(-HW + M, Math.min(HW - M, x)), Math.max(d.z0 - 0.4, Math.min(d.z1 + 0.4, z))]),
+    const cand = [intoCircle({ x: 0, z: 0, r: PLAT_R }, x, z), intoCircle(island, x, z), intoCircle(ledge, x, z), intoCircle(room, x, z), ...FEST.inseln.map(i => intoCircle(i, x, z)), ...FEST.stege.map(s => { const [t, q] = stegort(s, x, z), a = Math.max(0, Math.min(s.L, t)), b = Math.max(M - FESTUNG.halb, Math.min(FESTUNG.halb - M, q)); return [s.ax + s.ux * a + s.uz * b, s.az + s.uz * a - s.ux * b]; }), ...dams.map(d => [Math.max(-HW + M, Math.min(HW - M, x)), Math.max(d.z0 - 0.4, Math.min(d.z1 + 0.4, z))]),
       ...segs.map(sg => { const [d, px, pz] = segDist(x, z, sg); const k = d > CHW - M ? (CHW - M) / d : 1; return [px + (x - px) * k, pz + (z - pz) * k]; })];
     let best = cand[0], bd = 1e9; for (const c of cand) { const dd = Math.hypot(c[0] - x, c[1] - z); if (dd < bd) { bd = dd; best = c; } } return best;
   };
@@ -62,7 +66,7 @@ export function makeLayout5(seed = 9031) {
   };
 
   // Duellplatz auf dem Vorsprung: Stelen und Glutschwerter im Rund, der Weg in der Mitte (x = 0) bleibt frei
-  const stelen = [[-6.7, 64.6], [6.7, 64.6], [-6.9, 58.0], [6.9, 58.0]].map(p => neu(...p)).map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-5.0, 67.2, 0.4], [5.1, 67.0, 2.1], [-7.2, 63.1, 1.2], [7.2, 63.3, 4.0], [4.0, 55.3, 5.2]].map(([x, z, rot]) => [...neu(x, z), rot]).map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
+  const stelen = [[-8.9, 60.9], [8.9, 60.9]].map(([x, z]) => ({ n: 'G_Stele', x, z, y: ledge.y, rot: Math.atan2(-x, ledge.z - z), s: 1.15 })), schwerter = [[-4.5, 77.4, 0.4], [4.6, 77.2, 2.1], [-4.4, 58.2, 1.2], [4.3, 58.1, 4.0]].map(([x, z, rot], i) => ({ n: 'G_Schwert', x, z, y: ledge.y, rot, s: 0.95 + (i % 3) * 0.12 }));
   for (const o of stelen) col.addCircle(o.x, o.z, 0.42, 'deko'); for (const o of schwerter) col.addCircle(o.x, o.z, 0.2, 'deko');
   // Funde in den Gängen: an der Wand, damit der Weg frei bleibt; jedes Stück hat eine kleine Kollision
   const gangDeco = [[13.35, 103, 'Rippen', Math.PI / 2, 0.55, 0.7], [-10.45, 91, 'Schaedel', 1.8, 1, 0.35], [13.4, 106, 'Truemmer', 0.2, 0.8, 0], [-10.4, 87.6, 'Urne', 0.9, 1, 0.4]].map(([x, z, ...o]) => [x, z + GANGZ, ...o]);
@@ -134,7 +138,7 @@ export function makeLayout5(seed = 9031) {
     arrival: { x: 0, z: 135.2 + GANGZ },                // Ankunftsportal an der Südwand des Spawnraums
     wachen: [{ x: ledge.x, z: ledge.z, st: 0, p: 0 }],   // erst Vharok, dann kommt der Drache (Wegmal auf der Karte)
     bossSpot: { x: 0, z: -3 }, center: { x: 0, z: 0 },
-    chests: [{ id: 'l3a', x: -4.4, z: island.z + 0.7, rot: Math.PI / 2 }, { id: 'l3b', x: 4.4, z: island.z - 0.7, rot: -Math.PI / 2 }],
+    chests: [{ id: 'l3a', x: -4.7, z: island.z - 1.9, rot: Math.PI / 2 }, { id: 'l3b', x: 4.7, z: island.z - 1.9, rot: -Math.PI / 2 }],
     // Vharok, der Glutritter, bewacht den Vorsprung: Duellstelen und Glutschwerter säumen den Rand (minibosse.js)
     miniDeko: [...stelen, ...schwerter],
     camps: [
@@ -144,9 +148,10 @@ export function makeLayout5(seed = 9031) {
       { id: 'l3gang', x: 2, z: 96 + GANGZ, mobs: ['imp', 'hound'], tight: 2, wake: 16 },
       { id: 'l3gang2', x: -9, z: 88 + GANGZ, mobs: ['imp', 'imp', 'spitter'], tight: 1.6, wake: 14 },
     ],
-    fog: { x: 0, z: 0, r0: 160, r1: 19 },
+    festung: FEST, fog: { x: 0, z: 0, r0: 160, r1: 19 },
     reward: 320,
   };
+  festung(L, col); L.chests.push(...L.festteile.truhen); L.camps.push(...L.lager5);   // Torhaus, Schmiede, Kerker, Ringmauer, Zitadelle
   for (const c of L.chests) col.addCircle(c.x, c.z, 0.5, 'chest');
   drachenkrone(L, PLAT_R);   // Einrichtung der Arena: Deckung, Lavabecken, Portal nach Hause, Truhe (arenaplan.js)
   return L;

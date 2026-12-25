@@ -16,6 +16,7 @@ import { makeRng } from './rng.js';
 import { LAVA_Y, PLAT_R, WALL_R } from './layout5.js';
 import { sichtfeld } from './erzherz.js';
 import { baueArena, arenaDa, LICHTTON, WELTLICHT } from './arenen.js';
+import { baueStadt5, festungDa } from './stadt5.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
@@ -198,6 +199,8 @@ export function baueGlutthron(L, scene, Q = 1) {
   const group = still(new THREE.Group()); group.name = 'glutthron'; scene.add(group); const fogColor = new THREE.Color(0x4a1b10), y0 = L.ledge.y;
   const G = GRENZEN(), sicht = gangsicht(L), nurHalle = (x, y, z) => !sicht.halle(x, z), F = new StaticBatch({ stufen: G.fest, cell: 6, verdeckt: sicht.verdeckt }), A = new StaticBatch({ stufen: G.gross, cell: 20, frei: /^exit$/, verdeckt: nurHalle }), W = new StaticBatch({ stufen: G.wand, cell: 40, verdeckt: nurHalle });
   const KRONE = L.arenaBau && arenaDa(5), BODEN5 = KRONE ? 0.03 : 0, imRang = (x, z, rand) => KRONE && L.arenaBau.teile.some(q => /Rang|Waechter|Pylon|Kralle|Schaedel/.test(q.n) && Math.hypot(q.x - x, q.z - z) < (/Rang|Schaedel/.test(q.n) ? 9 : 4) + rand);   // eigener Baukasten der Arena (arenen.js); fehlt er, steht die bisherige Plattform
+  // Schwarze Festung (bauplan5.js, stadt5.js): FEST = Kit geladen. imBau: steht hier schon ein Bau der Kulisse oder eine Festungsinsel?
+  const FEST = festungDa() && !!L.festbauten, imBau = (x, z, rand) => FEST && (L.walk(x, z, rand + 2.5) || L.festfern.some(o => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.rot), s = Math.sin(o.rot), a = Math.abs(dx * c - dz * s), b = Math.abs(dx * s + dz * c), [hx, hz] = /Viadukt/.test(o.n) ? [15, 2.4] : /Zitadelle/.test(o.n) ? [29, 12] : [5, 5]; return a < hx + rand && b < hz + rand; }) || L.festbauten.some(o => o.gross && Math.hypot(o.x - x, o.z - z) < 7.5 + rand));
   const halle = still(new THREE.Group()); group.add(halle);   // was nur zur Halle gehört (Kuppel, Lavasee, Fälle, Funken)
   const vermisst = new Set();
   function setze(B, key, x, y, z, yaw = 0, s = 1, zelle = '') { if (!lib['GT_' + key]) { if (!vermisst.has(key)) { vermisst.add(key); console.warn('Glutthron: Baustein fehlt', key); } return; } B.add('GT_' + key, lage(x, y, z, yaw, s), zelle); }
@@ -209,6 +212,12 @@ export function baueGlutthron(L, scene, Q = 1) {
   // ---- Lavafälle rund um die Halle (gleiche Stellen wie bisher)
   const falls = []; for (let i = 0; i < 12; i++) { const a = 0.48 + i * (Math.PI * 2 - 0.96) / 11 + (r() - 0.5) * 0.16; falls.push({ a, w: 5 + r() * 4.5, top: 22 + r() * 13, seed: r() * 40 }); }
   for (let i = 0; i < 10; i++) { const a = 0.3 + i * (Math.PI * 2 - 0.6) / 9 + 0.27 + (r() - 0.5) * 0.12; falls.push({ a, w: 1.4 + r() * 1.4, top: 10 + r() * 9, seed: r() * 40 }); }
+  // Kein Fall stürzt auf eine Festungsinsel, das Torhaus oder in einen Bau der Kulisse: Er rückt zur nächsten freien Stelle der Wand
+  if (FEST) {
+    const frei = [], platz = (f, a) => { const q = polar(a, wallAt(a, f.top) - 1.4), h = f.w * 0.5; return !imBau(q.x, q.z, h + 0.8) && !(q.z > 0 && Math.abs(q.x) < 17 + h) && frei.every(o => { const p = polar(o.a, o.rad); return Math.hypot(p.x - q.x, p.z - q.z) > (o.w + f.w) * 0.62 + 0.8; }); };
+    for (const f of falls.splice(0)) for (let k = 0; k < 40; k++) { const a = f.a + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.03; if (!platz(f, a)) continue; f.a = a; f.rad = wallAt(a, f.top) - 1.4; frei.push(f); break; }
+    falls.push(...frei);
+  }
   for (const f of falls) f.rad = wallAt(f.a, f.top) - 1.4;
   const imFall = (x, z, rand) => falls.some(f => { const q = polar(f.a, f.rad); return Math.hypot(q.x - x, q.z - z) < f.w * 0.5 + rand; });
 
@@ -242,15 +251,15 @@ export function baueGlutthron(L, scene, Q = 1) {
   }
   // Mündung des Gangs: Felsnase links, rechts und oben
   for (const [k, x, y, z, s, w] of [['Fels2', -6.0, 2.4, 87, [2.6, 4.2, 4.4], 0.3], ['Fels2', 6.0, 2.4, 87, [2.6, 4.2, 4.4], 2.8], ['Fels3', 0, 10.4, 86.6, [3.7, 2.4, 3.6], 0.1], ['Fels1', -10.5, 0.2, 83.6, [3.0, 3.4, 3.6], 1], ['Fels1', 10.5, 0, 83.6, [3.2, 3.4, 3.6], 4]]) gross(k, x, y, z, w, V(...s));
-  for (const s of [-1, 1]) { gross('Buendel1', s * 9.4, LAVA_Y, 82.4, s, 1.15); gross('Buendel2', s * 14.5, LAVA_Y, 80.5, s * 2, 1.2); }
+  if (!FEST) for (const s of [-1, 1]) { gross('Buendel1', s * 9.4, LAVA_Y, 82.4, s, 1.15); gross('Buendel2', s * 14.5, LAVA_Y, 80.5, s * 2, 1.2); }
 
   // ---- Ränder: Säulenkranz aus 2,2 m breiten Stücken entlang der Außenlinie
-  { let acc = 0, vor = null, k = 0; for (const p of L.rim) { if (KRONE && p.z < 31.6) continue; const d = vor ? Math.hypot(p.x - vor.x, p.z - vor.z) : 9; vor = p; acc = d > 1.2 ? 1.0 : acc + d; if (acc < 1.98) continue; acc = 0; fest('Rand' + (1 + (k * 5 + (k >> 2)) % 4), p.x + p.nx * 0.06, p.y, p.z + p.nz * 0.06, Math.atan2(p.nx, p.nz), V(1, 1, 1));
+  { let acc = 0, vor = null, k = 0; for (const p of L.rim) { if (KRONE && p.z < 31.6 || p.y === 2 && (!FEST || L.festbauten.some(o => o.gross && Math.abs(o.z - p.z) < 4.6 && Math.abs(o.x - p.x) < 3.2))) continue; const d = vor ? Math.hypot(p.x - vor.x, p.z - vor.z) : 9; vor = p; acc = d > 1.2 ? 1.0 : acc + d; if (acc < 1.98) continue; acc = 0; fest('Rand' + (1 + (k * 5 + (k >> 2)) % 4), p.x + p.nx * 0.06, p.y, p.z + p.nz * 0.06, Math.atan2(p.nx, p.nz), V(1, 1, 1));
     // Insel und Startplatz liegen höher, als eine Säulenreihe reicht: eine zweite davor geht bis in die Lava
     if (p.y > 0.6) fest('Rand' + (1 + (k * 7 + 2) % 4), p.x + p.nx * (p.y > 2 ? 0.34 : 0.1), LAVA_Y + 2.9, p.z + p.nz * (p.y > 2 ? 0.34 : 0.1), Math.atan2(p.nx, p.nz), V(1.04, 1, 1)); k++; } }
   // Unterbauten
   const bau = felsstoff(0x8a7e7c, 0.16), koerper = (g) => { const m = new THREE.Mesh(g, bau); m.matrixAutoUpdate = false; halle.add(m); };
-  koerper(new THREE.CylinderGeometry(PLAT_R - 0.1, PLAT_R - 0.6, -LAVA_Y + 0.4, 48, 1, true).translate(0, LAVA_Y / 2 - 0.25, 0)); for (const c of [L.island, L.ledge]) koerper(new THREE.CylinderGeometry(c.r - 0.1, c.r - 0.5, c.y - LAVA_Y + 0.4, 28, 1, true).translate(c.x, (c.y + LAVA_Y) / 2 - 0.25, c.z));
+  koerper(new THREE.CylinderGeometry(PLAT_R - 0.1, PLAT_R - 0.6, -LAVA_Y + 0.4, 48, 1, true).translate(0, LAVA_Y / 2 - 0.25, 0)); for (const c of [L.island, L.ledge, ...L.festung.inseln]) koerper(new THREE.CylinderGeometry(c.r - 0.1, c.r - 0.5, c.y - LAVA_Y + 0.4, 28, 1, true).translate(c.x, (c.y + LAVA_Y) / 2 - 0.25, c.z));
   for (const d of L.dams) {   // Unterbau folgt dem Gefälle des Wegs
     const S = 14, pos = [], idx = [], b = L.HW - 0.15, u = LAVA_Y - 0.5, za = d.z0 - 0.6, zb = d.z1 + 0.6;
     for (let j = 0; j <= S; j++) { const z = za + (zb - za) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) - 0.09; pos.push(-b, u, z, -b, y, z, b, y, z, b, u, z); if (j) for (let k = 0; k < 3; k++) { const o = (j - 1) * 4 + k; idx.push(o, o + 4, o + 1, o + 1, o + 4, o + 5); } }
@@ -258,10 +267,10 @@ export function baueGlutthron(L, scene, Q = 1) {
   }
   // Deckung auf der Plattform, Säuleninseln im See
   if (!KRONE) for (const c of L.cover) { const g = c.r > 1.3, k = g ? 1.5 : 1.15; fest(g ? 'Deckung1' : 'Deckung2', c.x, 0, c.z, c.seed * 0.01, V(c.r / k, c.h / (g ? 3.7 : 3.4), c.r / k)); }
-  for (let i = 0; i < 11; i++) { const a = 0.5 + i * 0.55 + r() * 0.3, d = 43 + r() * 20, x = Math.sin(a) * d, z = Math.cos(a) * d; if ((Math.abs(x) < 9 && z > 20) || (z < -20 && Math.abs(x) < 14) || z > 50 && Math.abs(x) < 20 || imFall(x, z, 5) || imRang(x, z, 4)) continue; const s = 0.9 + r() * 0.6; gross('Buendel' + (1 + i % 3), x, LAVA_Y, z, r() * 6, s); if (r() < 0.7) gross('Buendel3', x + 5.5 * s * Math.sin(a * 5), LAVA_Y, z + 5.5 * s * Math.cos(a * 5), r() * 6, 0.8 + r() * 0.4); }
+  for (let i = 0; i < 11; i++) { const a = 0.5 + i * 0.55 + r() * 0.3, d = 43 + r() * 20, x = Math.sin(a) * d, z = Math.cos(a) * d; if ((Math.abs(x) < 9 && z > 20) || (z < -20 && Math.abs(x) < 14) || z > 50 && Math.abs(x) < 20 || imFall(x, z, 5) || imRang(x, z, 4) || imBau(x, z, 4)) continue; const s = 0.9 + r() * 0.6; gross('Buendel' + (1 + i % 3), x, LAVA_Y, z, r() * 6, s); if (r() < 0.7 && !imBau(x + 5.5 * s * Math.sin(a * 5), z + 5.5 * s * Math.cos(a * 5), 3)) gross('Buendel3', x + 5.5 * s * Math.sin(a * 5), LAVA_Y, z + 5.5 * s * Math.cos(a * 5), r() * 6, 0.8 + r() * 0.4); }
 
   // Neue Stücke aus „Lebendige Welten“ (lebensplan.js)
-  for (const o of L.leben || []) (o.n === 'Basaltinsel' || Math.hypot(o.x, o.z) < 52 && o.y < 1 ? gross : fest)(o.n, o.x, o.y, o.z, o.rot, o.s);
+  for (const o of L.leben || []) if (!imBau(o.x, o.z, 0) || L.walk(o.x, o.z)) (o.n === 'Basaltinsel' || Math.hypot(o.x, o.z) < 52 && o.y < 1 ? gross : fest)(o.n, o.x, o.y, o.z, o.rot, o.s);
 
   // ---- Spawnraum und Gänge: Säulenwände entlang der Außenlinie, Decke aus hängenden Säulen
   if (L.gang) {
@@ -287,7 +296,7 @@ export function baueGlutthron(L, scene, Q = 1) {
     const heiss = (x, z) => { let k = 0; for (const p of L.pools) k += Math.max(0, 1 - (Math.hypot(x - p.x, z - p.z) - p.r) / 2.0) ** 2 * 0.8; for (const [gx, gz, gk] of L.gangGlut || []) k += Math.max(0, 1 - Math.hypot(x - gx, z - gz) / 3.4) ** 2 * gk; return Math.min(1, k); };
     const vert = (x, y, z, rand) => { pos.push(x, y, z); uv.push(x / 4.8, z / 4.8); glut.push(Math.min(1, heiss(x, z) + rand * 0.24)); return n++; };
     const scheibe = (cx, cz, rad, y, ringe, seg) => { const b = n; vert(cx, y, cz, 0); for (let j = 1; j <= ringe; j++) for (let i = 0; i < seg; i++) { const a = i / seg * 6.283, rr = rad * j / ringe; vert(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, j === ringe ? 1 : j === ringe - 1 ? 0.3 : 0); } for (let i = 0; i < seg; i++) idx.push(b, b + 1 + (i + 1) % seg, b + 1 + i); for (let j = 1; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = b + 1 + (j - 1) * seg + i, c = b + 1 + (j - 1) * seg + (i + 1) % seg; idx.push(a, c, a + seg, c, c + seg, a + seg); } };
-    if (!KRONE) scheibe(0, 0, PLAT_R + 0.3, 0, 27, 96); scheibe(L.island.x, L.island.z, L.island.r + 0.3, L.island.y + 0.005, 6, 36); scheibe(L.ledge.x, L.ledge.z, L.ledge.r + 0.3, L.ledge.y + 0.005, 7, 40);
+    if (!KRONE) scheibe(0, 0, PLAT_R + 0.3, 0, 27, 96); scheibe(L.island.x, L.island.z, L.island.r + 0.3, L.island.y + 0.005, 6, 36); scheibe(L.ledge.x, L.ledge.z, L.ledge.r + 0.3, L.ledge.y + 0.005, 7, 40); for (const i of L.festung.inseln) scheibe(i.x, i.z, i.r + 0.3, i.y + 0.005, 6, 36);
     if (L.gang) { const C = 0.75; for (let z = 79.5; z < 148; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 82 ? 0.75 : 0.2)) continue; const y = y0 + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); } scheibe(L.room.x, L.room.z, L.room.r + 0.3, y0 + 0.008, 7, 44); }
     for (const d of L.dams) { const S = 12, b = n; for (let j = 0; j <= S; j++) { const z = d.z0 - 0.5 + (d.z1 - d.z0 + 1) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) + 0.012; for (const x of [-L.HW - 0.25, 0, L.HW + 0.25]) vert(x, y, z, x ? 1 : 0); } for (let j = 0; j < S; j++) for (let i = 0; i < 2; i++) { const a = b + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
     const N = new Float32Array(n * 3); for (let i = 1; i < N.length; i += 3) N[i] = 1; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('glut', new THREE.Float32BufferAttribute(glut, 1)); g.setIndex(idx);
@@ -364,16 +373,18 @@ export function baueGlutthron(L, scene, Q = 1) {
     if (!KRONE) { sockelN('Becken', k * 5.61, 0.66, 24.76, 0, 1.32, 1.72); flammeN(k * 5.61, 2.6, 24.76, 9, 1.1); sockelN('Siegel', k * 11.06, 0.58, -23.76, -k * 0.48, 1.28, 1.75); const [x, z] = N(k * 11.06, -23.76); licht.push({ x, y: 3.5, z, r: 5, c: [0.4, 0.2, 0.8] });
     grossN('Turm', k * 18, LAVA_Y - 0.28, -30, -k * 0.46, 1.54); grossN('Turm', k * 17, LAVA_Y - 0.28, 34, -k * 0.42, 1.23); for (const [tx, tz, hf, hl, rl] of [[18, -30, 20, 17, 14], [17, 34, 15.5, 13, 12]]) { const [x, z] = N(k * tx, tz); flames.push(x, LAVA_Y + hf, z); licht.push({ x, y: hl, z, r: rl, c: WARM }); }
     grossN('Schlot', k * 10.45, LAVA_Y - 0.24, 26, k, 1.91); }
-    grossN('Rippen', k * 12.7, LAVA_Y - 0.17, 44.8, -k * 0.67, 2.63); festN('Druse', k * 6.58, L.ledge.y - 0.12, 61.54, k, 1.31); festN('Lilie', k * 6.1, L.ledge.y, 59.3, k, 0.72);
+    if (FEST) gross('Rippen', k * 14.2, LAVA_Y - 0.17, 39.5, -k * 0.67, 2.4); else grossN('Rippen', k * 12.7, LAVA_Y - 0.17, 44.8, -k * 0.67, 2.63); festN('Druse', k * 6.58, L.ledge.y - 0.12, 61.54, k, 1.31); festN('Lilie', k * 6.1, L.ledge.y, 59.3, k, 0.72);
     sockelN('Stalagmit', k * 8.15, 0.42, 38.85, k, 1.49, 1.75); festN('Druse', k * 7.58, 0.46, 39.58, k, 0.88); festN('Lilie', k * 5.6, L.island.y, 41.4, k, 0.84); grossN('Rad', k * 26, 20.15, -29, -k * 0.72, 1.48); grossN('Kettenzug', k * 26, 20.15 + 25.5, -29, -k * 0.72, V(1.25, 1.02, 1.25));
     // Kettengeländer an den Dämmen
     for (const d of L.dams) { const n = Math.floor((d.z1 - d.z0 - 1.4) / 1.8), z0 = (d.z0 + d.z1) / 2 - n * 0.9; for (let i = 0; i <= n; i++) { const z = z0 + i * 1.8, y = L.pathY(z), nah = L.dams[1] === d && Math.abs(z - bz) < 1.3; if (KRONE && z < 32.4) continue; if (!nah) fest('Pfosten', k * (L.HW + 0.30), y, z, 0, 1); if (i < n && !(L.dams[1] === d && Math.abs(z + 0.9 - bz) < 1.9)) { const ym = L.pathY(z + 0.9), st = Math.atan2(L.pathY(z + 1.8) - y, 1.8), q = new THREE.Matrix4().compose(V(k * (L.HW + 0.30), ym, z + 0.9), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, st, 'YXZ')), V(1, 1, 1)); if (lib.GT_Gelaender) F.add('GT_Gelaender', q); } } }
     // verkohlte Gärten auf kleinen Inseln im See
-    for (const [xa, za, y, s, n] of [[9.6, 52.5, 0.2, 1.7, 1], [13.6, 60.5, 1.0, 2.0, 2], [13.2, 30.5, -0.5, 1.6, 2], ...(KRONE ? [] : [[29, 8, -0.6, 2.1, 1], [28.5, -13, -0.4, 1.9, 2]])]) { const [X, z] = N(k * xa, za), w = k * 1.3 + za; gross('Sockel', X, y, z, w, V(s, 1, s)); gross('Glutbaum' + n, X, y - 0.06, z, w, 0.95 + s * 0.12); const oben = saeulen('Sockel', lage(X, y, z, w, V(s, 1, s))); for (const [n, a, sc] of [['Glutpilz', 0.92, 0.9], ['Aschefarn', -0.71, 1]]) { const q = oben(X, z, a, s); if (q) fest(n, q[0], q[1] - 0.03, q[2], w, sc); } }
+    for (const [xa, za, y, s, n] of [[9.6, 52.5, 0.2, 1.7, 1], ...(FEST ? [] : [[13.6, 60.5, 1.0, 2.0, 2]]), [13.2, 30.5, -0.5, 1.6, 2], ...(KRONE ? [] : [[29, 8, -0.6, 2.1, 1], [28.5, -13, -0.4, 1.9, 2]])]) { const [X, z] = N(k * xa, za), w = k * 1.3 + za; gross('Sockel', X, y, z, w, V(s, 1, s)); gross('Glutbaum' + n, X, y - 0.06, z, w, 0.95 + s * 0.12); const oben = saeulen('Sockel', lage(X, y, z, w, V(s, 1, s))); for (const [n, a, sc] of [['Glutpilz', 0.92, 0.9], ['Aschefarn', -0.71, 1]]) { const q = oben(X, z, a, s); if (q) fest(n, q[0], q[1] - 0.03, q[2], w, sc); } }
   }
   if (!KRONE) { grossN('Thronfels', 0, 0.32, -34, 0, 1); grossN('Thron', 0, 0.32, -34, 0, 2.48); for (const k of [-1, 1]) flammeN(k * 6.3, 5.2, -29.2, 9, 1.1); grossN('Rad', 0, 27.8, -34, 0, 2.08); grossN('Kettenzug', 0, 27.8 + 27, -34, 0, V(1.4, 1.1, 1.4)); }
-  { const deco = makeRng(L.seed ^ 0xab74); for (let i = 0; i < (fein ? 44 : 24); i++) { const a = deco() * 6.283, d = PLAT_R + 5 + deco() * 28, x = d * Math.sin(a), z = d * Math.cos(a); if ((z > 19 && Math.abs(x) < 12) || z > 50 && Math.abs(x) < 17 || (z < -21 && Math.abs(x) < 14) || imFall(x, z, 3) || imRang(x, z, 0)) continue; fest(i % 4 === 0 ? 'Geysir' : 'Scholle', x, LAVA_Y, z, a, 0.76 + deco() * 1.14); } }
-  { const y = 2.8, [ax, az] = N(9.38, 58.74), mit = (fn) => (key, x, h, z, ...o) => fn(key, x + ax - 9.38, h, z + az - 58.74, ...o), sockelG = mit(sockel), festG = mit(fest); sockelG('Altar', 9.38, y, 58.74, -1.23, 1.42, 3.3); festG('Ei', 9.38, y + 1.649, 58.74, -1.23, 1.39); festG('Kelch', 9.16, y + 1.649, 59.42, -0.8, 0.73); festG('Amboss', 8.111, y, 57.22, -0.8, 1.16); festG('Hammer', 8.06, y + 0.99, 57.23, -0.81, 0.69); festG('Schild', 8.23, y, 60.06, -1.28, 0.97); festG('Splitter', 7.23, y, 59.21, 0.21, 0.811); festG('Becken', 10.47, y, 57.32, 0, 0.92); flamme(10.47 + ax - 9.38, y + 1.8, 57.32 + az - 58.74, 7); }
+  { const deco = makeRng(L.seed ^ 0xab74); for (let i = 0; i < (fein ? 44 : 24); i++) { const a = deco() * 6.283, d = PLAT_R + 5 + deco() * 28, x = d * Math.sin(a), z = d * Math.cos(a); if ((z > 19 && Math.abs(x) < 12) || z > 50 && Math.abs(x) < 17 || (z < -21 && Math.abs(x) < 14) || imFall(x, z, 3) || imRang(x, z, 0) || imBau(x, z, 1.5)) continue; fest(i % 4 === 0 ? 'Geysir' : 'Scholle', x, LAVA_Y, z, a, 0.76 + deco() * 1.14); } }
+  if (!FEST) { const y = 2.8, [ax, az] = N(9.38, 58.74), mit = (fn) => (key, x, h, z, ...o) => fn(key, x + ax - 9.38, h, z + az - 58.74, ...o), sockelG = mit(sockel), festG = mit(fest); sockelG('Altar', 9.38, y, 58.74, -1.23, 1.42, 3.3); festG('Ei', 9.38, y + 1.649, 58.74, -1.23, 1.39); festG('Kelch', 9.16, y + 1.649, 59.42, -0.8, 0.73); festG('Amboss', 8.111, y, 57.22, -0.8, 1.16); festG('Hammer', 8.06, y + 0.99, 57.23, -0.81, 0.69); festG('Schild', 8.23, y, 60.06, -1.28, 0.97); festG('Splitter', 7.23, y, 59.21, 0.21, 0.811); festG('Becken', 10.47, y, 57.32, 0, 0.92); flamme(10.47 + ax - 9.38, y + 1.8, 57.32 + az - 58.74, 7); }
+  if (FEST) { for (const q of L.festlicht) licht.push(q); for (const f of L.festfeuer) if (f.b > 1.6) licht.push({ x: f.x, y: f.y + 1, z: f.z, r: 13, c: WARM.map(c => c * 1.1) }); }
+  const burg = FEST ? baueStadt5(L, group, { verdeckt: sicht.verdeckt, nurHalle, leicht: !fein }) : null;
   U.licht.value?.dispose(); U.richt.value?.dispose(); [U.licht.value, U.richt.value] = lichtkarte(licht); const flameGlow = leuchten(flames, 0xff9a40, 1.9, 0.75, group);
   F.build(group); W.build(group); const eigen = A.build(group).find(c => c.key === 'exit')?.group;
 
@@ -401,7 +412,7 @@ export function baueGlutthron(L, scene, Q = 1) {
       nimmLuft(wetter ? { ...LUFT5, glut: 0.16 + (U.heat.value - 1) * 0.14 } : null, t); wetter?.update(dt, t, camPos);
       FROST.value = 0; RFT.value = t; halle.visible = sicht.halle(camPos.x, camPos.z); U.heat.value += (heatT - U.heat.value) * Math.min(1, dt * 0.8);
       exitOn += (exitTarget - exitOn) * Math.min(1, dt * 1.5); exitDisc.material.uniforms.on.value = exitOn; exitGlow.material.opacity = exitOn * (0.45 + Math.sin(t * 3) * 0.1);
-      krone?.update(dt, t, camPos); glowBig.material.opacity = 0.26 + Math.sin(t * 1.7) * 0.04 + (U.heat.value - 1) * 0.12; flameGlow.material.size = 1.9 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.06; core.intensity = 6 + U.heat.value * 3 + Math.sin(t * 2.3) * 1.2;
+      krone?.update(dt, t, camPos); if (burg) { burg.gruppe.visible = halle.visible || camPos.z < 100; burg.update(dt, t, camPos, fx); } glowBig.material.opacity = 0.26 + Math.sin(t * 1.7) * 0.04 + (U.heat.value - 1) * 0.12; flameGlow.material.size = 1.9 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.06; core.intensity = 6 + U.heat.value * 3 + Math.sin(t * 2.3) * 1.2;
       if (!fx) return; emit += dt * 14 * Q; let n = Math.floor(emit); emit -= n;
       while (n-- > 0) { const p = L.pools[Math.floor(Math.random() * L.pools.length)]; if (Math.random() < 0.6 && Math.hypot(p.x - camPos.x, p.z - camPos.z) < 28) { const a = Math.random() * 6.283, d = Math.random() * p.r * 0.85; fx.emit(tmp.set(p.x + Math.cos(a) * d, 0.1, p.z + Math.sin(a) * d), 2, Math.random() < 0.5 ? 0xff7a20 : 0xffc050, { speed: 1.1, life: 0.9, gravity: 2.4, spread: 0.6, dir: V(0, 1.4, 0) }); } }
       for (let i = 0; i < 2; i++) if (Math.random() < dt * 9) fx.emit(tmp.set(flames[i * 3], flames[i * 3 + 1] - 0.1, flames[i * 3 + 2]), 1, 0xffa040, { speed: 0.4, life: 0.6, gravity: -2 });
