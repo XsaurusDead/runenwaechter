@@ -16,7 +16,7 @@ import { MO, fernstufen, teile as moTeile, lichter, gruppe, macheLeitern, macheT
 import { zauberbilder } from './zauberbilder.js';
 import { makeTier, oben } from './lebenswelt.js';
 import { macheGlobus } from './globus.js';
-import { raumstoff, istRaumstoff, falteFarbe, gitterAus, belichte, teile, sichtbareRaeume, FLACKER } from './schlossraum.js';
+import { raumstoff, istRaumstoff, falteFarbe, gitterAus, belichte, teile, sichtbareRaeume, hinterWand, FLACKER } from './schlossraum.js';
 import { macheTueren } from './schlosstueren.js';
 import { schilderbogen } from './schlossschilder.js';
 import { museumBau, macheMuseum } from './museum.js';
@@ -26,7 +26,7 @@ import { macheLeute } from './schlossleute.js';
 import { macheTrophaeen } from './trophaeen.js';
 import { macheKarte } from './schlosskarte.js';
 import { FEST } from './festzeit.js';
-import { schmuecke, groeber } from './winterfest.js';
+import { schmuecke } from './winterfest.js';
 import { A, SEG, EC, OG, WANDH, KUPPEL, GEL, WAND, TR, RAUM, RAUMLISTE, TUEREN, FELD_EG, FELD_OG, BUEHNEN, zurMitte, pol, inWelt, makeHubLayout } from './schlossplan.js';
 
 export { makeHubLayout };
@@ -35,8 +35,8 @@ export const lage = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x,
 const KIT = /^(HB|SB|SM|SD|TP|WI|UE)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
 
 export async function ladeSchloss(loadKit, leicht) {
-  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', 'ue', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && n === 'tp' ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
-  if (FEST && leicht) groeber();
+  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', 'ue', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && /^(tp|sm|wi)$/.test(n) ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
+  for (const n in lib) if (KIT.test(n) && lib[n + '_fern']) for (const p of lib[n].parts) { const f = lib[n + '_fern'].parts.find(q => q.mat === p.mat)?.geo; if (f) p.stufen = [f, f]; }   // Tanne, Girlande (PC): nah aus einzelnen Nadeln, ab der ersten Grenze aus Wedeln
   const stoffe = new Set(); for (const [n, e] of Object.entries(lib)) if (KIT.test(n)) for (const p of e.parts) stoffe.add(p.mat);   // jeder Stoff einmal: alle Bausteine eines Kits teilen sich ihn
   for (const m of stoffe) { if (!m.emissiveMap) m.emissive.set(0); else m.emissiveIntensity = 1; if (m.normalMap) m.normalScale.set(1.6, 1.6 * Math.sign(m.normalScale.y || 1)); }
 }
@@ -68,7 +68,7 @@ const LEUCHT = { SD_Lampe_Glut: [[0, 0.20, 0.10], 0.85, [1.0, 0.52, 0.22]], SD_L
 export class Raumbau {
   constructor(r, group) {
     this.r = r; this.id = r.id; this.g = still(new THREE.Group()); this.g.name = 'raum_' + r.id; group.add(this.g); this.licht = lichtVon(r.id);
-    this.batch = new StaticBatch({ cell: r.id === 'halle' ? 5 : 4, roh: true, ...(MO.leicht ? { stufen: [6, 10] } : { stufen: [9, 15] }) }); this.lampen = []; this.glanz = []; this.flammen = []; this.funken = []; this.steht = []; this.scheiben = []; this.schilder = []; this.zeit = 0;
+    this.batch = new StaticBatch({ cell: 1.5, roh: true, verdeckt: hinterWand(r.id), ...(MO.leicht ? { stufen: [6, 10] } : { stufen: [9, 15] }) }); this.lampen = []; this.glanz = []; this.flammen = []; this.funken = []; this.steht = []; this.scheiben = []; this.schilder = []; this.zeit = 0;
   }
   // Lage im Raummaß → Weltlage
   M(x, y, z, ry = 0, s = 1) { const [wx, wz] = inWelt(this.r, x, z); return lage(wx, this.r.y + y, wz, this.r.ry + ry, s); }

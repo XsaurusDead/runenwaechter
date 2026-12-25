@@ -59,9 +59,9 @@ const im = (n, x, z) => { const c = Math.cos(n.ry), s = Math.sin(n.ry); return [
 const VORHANG = (samt, zeit) => new THREE.ShaderMaterial({ name: 'Vorhang', side: THREE.DoubleSide, fog: false, uniforms: { uK: { value: 0 }, uV: { value: 0 }, t: zeit, samt: { value: new THREE.Color(samt) } },
   vertexShader: `uniform float uK, uV, t; attribute float seite; varying vec3 vN, vP; varying vec2 vU;
     void main() { float u = uv.x, v = uv.y; float k = clamp(uK - (1.0 - v) * 0.10 * sin(uK * 3.1416), 0.0, 1.0), k2 = k * k * (3.0 - 2.0 * k), B = ${(BUEHNE.b / 2).toFixed(2)};
-      float w = mix(B + 0.06, 0.62, k2), n = 7.0, a = mix(0.055, 0.12, k2) * (0.55 + 0.45 * smoothstep(0.0, 0.25, 1.0 - v)), ph = u * n * 6.2832 + sin(u * 9.0) * 0.5;
+      float w = mix(B + 0.36, 0.70, k2), n = 7.0, a = mix(0.055, 0.12, k2) * (0.55 + 0.45 * smoothstep(0.0, 0.25, 1.0 - v)), ph = u * n * 6.2832 + sin(u * 9.0) * 0.5;
       float z = a * sin(ph) + 0.03 * sin(ph * 2.0 + 1.0) * a * 8.0 * 0.3 + (1.0 - v) * (0.018 * sin(t * 0.9 + u * 5.0) + uV * 0.10 * sin(t * 5.0 + u * 4.0));
-      float x = seite * (B + 0.02 - u * w), raff = k2 * 0.18 * sin(v * 3.1416) * u; x += seite * raff; vec3 p = vec3(x, 0.03 + v * ${(BUEHNE.h - 0.1).toFixed(2)}, z - 0.22);
+      float x = seite * (B + 0.32 - u * w), raff = k2 * 0.18 * sin(v * 3.1416) * u; x += seite * raff; vec3 p = vec3(x, 0.012 + v * ${(BUEHNE.h - 0.08).toFixed(2)}, z - 0.22);
       float dz = a * n * 6.2832 * cos(ph) / w; vec3 nn = normalize(vec3(seite * dz, 0.05, 1.0)); vU = uv; vec4 e = modelViewMatrix * vec4(p, 1.0); vP = -e.xyz; vN = normalMatrix * nn; gl_Position = projectionMatrix * e; }`,
   fragmentShader: `uniform vec3 samt; varying vec3 vN, vP; varying vec2 vU;
     void main() { vec3 n = normalize(vN), v = normalize(vP); float nv = abs(dot(n, v)), oben = smoothstep(0.0, 1.0, vU.y); vec3 L = normalize(vec3(0.25, 0.75, 0.6)); float d = 0.25 + 0.55 * max(0.0, dot(gl_FrontFacing ? n : -n, L)) + 0.30 * pow(1.0 - nv, 2.0);
@@ -83,6 +83,8 @@ function kulisse() {
   const o = P.length / 3; P.push(0, 0.001, 0); U.push(0.25, 0.004); for (let i = 0; i <= N; i++) { const a = (i / N - 0.5) * PI, x = Math.sin(a) * RB, z = -Math.cos(a) * RT; P.push(x, 0.001, z); U.push((x / 5.9 + 0.5) * 0.5, 0.004 + (-z / 4.7) * (1 - RUND - 0.012)); if (i < N) I.push(o, o + 2 + i, o + 1 + i); }
   KULISSE = new THREE.BufferGeometry(); KULISSE.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); KULISSE.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); KULISSE.setIndex(I); return KULISSE;
 }
+// Dunkler Raum hinter dem geschlossenen Vorhang: sonst blickt man am Saum und seitlich ins Freie
+let ZU = null; const nische = () => ZU ||= new THREE.BoxGeometry(2 * RB, BUEHNE.h + 0.02, 0.8).translate(0, BUEHNE.h / 2 + 0.012, -0.4);
 let DECKEL = null; const deckel = () => DECKEL ||= new THREE.PlaneGeometry(BUEHNE.b + 0.8, BUEHNE.t).rotateX(PI / 2).translate(0, BUEHNE.h + 0.02, -BUEHNE.t / 2);
 
 // ================================================================ Betrieb
@@ -93,7 +95,8 @@ export function macheMuseum(b, { leicht = false, siege = () => 0, ton = () => {}
   for (const n of BUEHNEN) {
     const g = new THREE.Group(); g.applyMatrix4(b.M(n.x, 0, n.z, n.ry)); b.g.add(g); const D = SCHAU[n.lvl - 1], stoff = VORHANG(D.samt, zeit), v = new THREE.Mesh(tuch(), stoff); g.add(v); const innen = new THREE.Group(); innen.visible = false; g.add(innen); g.updateMatrixWorld(true);
     const dunkel = new THREE.Mesh(deckel(), new THREE.MeshBasicMaterial({ color: 0x0c0a12, side: THREE.DoubleSide })); innen.add(dunkel);
-    S0.push({ n, D, g, v, innen, k: 0, ziel: 0, stand: 'leer', figuren: [], bild: null, wechsel: 0, mitte: b.P(...(([x, z]) => [x, 0, z])(im(n, 0, 1.2))) });
+    const zu = new THREE.Mesh(nische(), new THREE.MeshBasicMaterial({ color: 0x0c0a12, side: THREE.BackSide, fog: false })); g.add(zu);
+    S0.push({ n, D, g, v, innen, zu, k: 0, ziel: 0, stand: 'leer', figuren: [], bild: null, wechsel: 0, mitte: b.P(...(([x, z]) => [x, 0, z])(im(n, 0, 1.2))) });
   }
   // Laden: Rundbild, dann eine Figur nach der anderen, damit nichts ruckelt. Bricht ab, sobald das Schloss verlassen wird (M.ruht): in den Ebenen darf nichts mehr nachladen
   const lade = async (s) => {
@@ -136,7 +139,7 @@ export function macheMuseum(b, { leicht = false, siege = () => 0, ton = () => {}
         if (leicht && s.stand === 'da' && i > 2 && d > 11 && s.k === 0) frei(s);
         if (s.hoch.length && M.renderer) M.renderer.initTexture(s.hoch.pop());   // je Bild ein Farbbild auf die Karte, solange der Vorhang noch zu ist
         const war = s.ziel; s.ziel = s.stand === 'da' && !s.hoch.length && i < 2 && d < (war ? 5.4 : 4.3) || (M.alle && s.stand === 'da') ? 1 : 0; if (war !== s.ziel) ton(s.ziel ? 'vorhangAuf' : 'vorhangZu', s);
-        const vor = s.k; s.k = klemm(s.k + (s.ziel ? dt / 1.9 : -dt / 1.5)); s.v.material.uniforms.uK.value = s.k; const U = s.v.material.uniforms.uV; U.value += ((s.k !== vor ? 1 : 0) - U.value) * Math.min(1, dt * 2.5); s.innen.visible = s.k > 0; if (!s.innen.visible) return;
+        const vor = s.k; s.k = klemm(s.k + (s.ziel ? dt / 1.9 : -dt / 1.5)); s.v.material.uniforms.uK.value = s.k; const U = s.v.material.uniforms.uV; U.value += ((s.k !== vor ? 1 : 0) - U.value) * Math.min(1, dt * 2.5); s.innen.visible = s.k > 0; s.zu.visible = !s.innen.visible; if (!s.innen.visible) return;
         if (s.n.lvl === 5 && (s.wechsel -= dt) < 0) { gestalt(s, s.figuren.find(w => w.k === 'azgor')?.weg ? 'azgor' : 'phoenix'); M.blitz = s; }
         s.figuren.forEach((w, j) => { if (w.weg) return; w.dt = (w.dt || 0) + dt; if (leicht && (takt + j) % 2) return; const q = w.dt; w.dt = 0; w.c.mixer.update(q); if (w.ende && w.cur.time >= w.ende) { spiele(w, 'Idle'); w.naechste = 6 + Math.random() * 12; } else if (!w.ende && (w.naechste -= q) < 0 && w.zeigt.length) spiele(w, w.zeigt[Math.floor(Math.random() * w.zeigt.length)], true);
           // Wer nicht gerade vorführt, dreht sich ein wenig zum Besucher

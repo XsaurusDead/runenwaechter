@@ -291,9 +291,9 @@ class Bau:
     def verdeckt_weg(s, weit=0.22, strahlen=16):
         """Flächen entfernen, die niemand sehen kann: nach unten auf dem Boden oder in jede Richtung sofort verdeckt"""
         from mathutils.bvhtree import BVHTree
-        LAUB = ('efeu', 'farn', 'blatt'); T_ = BVHTree.FromPolygons(s.P, [f for f, m in zip(s.F, s.m) if s.stoffe[m] not in LAUB]); B = []; A = s.augen(); s.dop, s.dreh_, s.rett = [], 0, 0; r = random.Random(1); RI = [V((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(strahlen)]
+        LAUB = ('efeu', 'farn', 'blatt'); T_ = BVHTree.FromPolygons(s.P, [f for f, m in zip(s.F, s.m) if s.stoffe[m] not in LAUB]); B = []; A = s.augen(); F0 = [list(f) for f in s.F]; s.dop, s.dreh_, s.rett = [], 0, 0; r = random.Random(1); RI = [V((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(strahlen)]
         for i, f in enumerate(s.F):
-            p = [s.P[j] for j in f]; m = sum(p, V()) / len(p); n = (p[1] - p[0]).cross(p[2] - p[0]); n = n if len(p) == 3 else n + (p[2] - p[0]).cross(p[3] - p[0])
+            p = [s.P[j] for j in f]; m = sum(p, V()) / len(p); n = sum(((p[k] - p[0]).cross(p[k + 1] - p[0]) for k in range(1, len(p) - 1)), V())   # über alle Ecken, sonst kippt die Richtung bei eingebuchteten Umrissen
             if n.length < 1e-12: B.append(True); s.dop.append(0); continue
             n.normalize(); st = s.stoffe[s.m[i]]
             if st in LAUB:   # Blätter: die Seite nach außen drehen, die man öfter sieht; was man von beiden sieht, wird doppelt
@@ -314,6 +314,19 @@ class Bau:
                     if h[0] is None: frei = True; break
                 if frei: break
             B.append(frei)
+        # Beidseitig sichtbare Flächen richten sich nach ihren Nachbarn: Wurde das übrige Stück umgedreht, gilt das auch für sie. Sonst bekäme die Schauseite das Bild der dunklen Innenseite
+        K_ = {}; [K_.setdefault((f[k], f[(k + 1) % len(f)]), i) for i, f in enumerate(F0) for k in range(len(f))]; T1 = list(range(len(F0)))
+        def oben(i):
+            while T1[i] != i: T1[i] = T1[T1[i]]; i = T1[i]
+            return i
+        for (x, y), i in K_.items():   # Nachbarn mit gleichem Umlaufsinn: die Kante läuft in beiden Flächen gegenläufig
+            j = K_.get((y, x))
+            if j is not None and s.m[i] == s.m[j]: T1[oben(i)] = oben(j)
+        Z_ = {}
+        for i in range(len(F0)): q = Z_.setdefault(oben(i), [0.0, 0.0]); fl_ = sum((V(s.P[F0[i][k]]) - V(s.P[F0[i][0]])).cross(V(s.P[F0[i][k + 1]]) - V(s.P[F0[i][0]])).length for k in range(1, len(F0[i]) - 1)); q[0] += fl_ * (not s.dop[i]) * (s.F[i] == list(F0[i])[::-1]); q[1] += fl_ * (not s.dop[i]) * (s.F[i] == list(F0[i]))
+        for i in range(len(F0)):
+            q = Z_[oben(i)]
+            if s.dop[i] and q[0] > 2 * q[1] and s.stoffe[s.m[i]] not in LAUB: s.F[i] = list(s.F[i])[::-1]; s.G[i] = list(s.G[i])[::-1]; s.dreh_ += 1
         n0 = len(s.F)
         for a in ('F', 'm', 'z', 'G', 'glatt', 'D', 'B', 'dop'): setattr(s, a, [x for x, b in zip(getattr(s, a), B) if b])
         s.weg = n0 - len(s.F)

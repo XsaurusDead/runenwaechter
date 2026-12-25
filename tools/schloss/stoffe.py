@@ -166,9 +166,10 @@ def probe(datei, fn, von, nach, b=1000, h=640, proben=6, brenn=24):   # schnelle
     fn(); foto(f'{ZIEL}/{datei}', von, nach, b, h, proben, brenn)
 def fertig(gruppe, datei, kante=4096, namen=None, probe_=None):
     WAS = sys.argv[1] if len(sys.argv) > 1 else 'schau'; NUR = os.environ.get('NUR'); NUR = NUR.split(',') if NUR else None
-    if NUR and WAS == 'schau': BAUTEN[:] = [b for b in BAUTEN if b.name in NUR]
+    if NUR and WAS in ('schau', 'zahl'): BAUTEN[:] = [b for b in BAUTEN if b.name in NUR]
     for b in BAUTEN: b.netz()
     zaehle()
+    if WAS == 'zahl': return
     if WAS == 'probe': licht(2.0, ('d8c0a0', 0.8)); SC.render.threads = 4; probe_()
     elif WAS == 'schau': licht(2.2, ('c8c0b8', 0.9)); bogenfoto(f'{ZIEL}/{datei}_schau{os.environ.get("NR", "")}.jpg', spalten=int(os.environ.get('SP', '4')), b=int(os.environ.get('B', '1600')), h=int(os.environ.get('H', '1000')), abstand=float(os.environ.get('AB', '0.8')), proben=int(os.environ.get('PR', '16')))
     else: K_ = int(os.environ.get('BILD', kante)); B_ = backe(gruppe, K_, rand=max(3, K_ // 700)); ausgabe(gruppe, B_, datei)

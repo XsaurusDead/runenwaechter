@@ -30,11 +30,17 @@ export function kleidstoff(map, rel, u) {
   m.customProgramCacheKey = () => 'stab-hand'; m.name = 'Handschuh'; return m;
 }
 
+// Das Ende des Ärmels am Ellbogen etwas schlanker, damit es ganz in der Gelenkkugel des Oberarms steckt (leib.js, oberaermel) und dort keine Zacken zeigt
+function schlank(g) {
+  if (g.userData.schlank) return; g.userData.schlank = true; const P = g.attributes.position; if (P.normalized || !(P.array instanceof Float32Array)) return;
+  for (let i = 0; i < P.count; i++) { const y = P.getY(i), x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z); if (y > -1.95) continue; const m = 0.425 + 0.02 * THREE.MathUtils.smoothstep(y, -2.3, -1.95); if (r > m) { P.setX(i, x * m / r); P.setZ(i, z * m / r); } }
+}
+
 export class Hand extends THREE.Group {
   constructor(seite) {
     super(); this.seite = seite; this.u = { ...werte(0x6ab0ff), uTuch: { value: new THREE.Color(0x3a4a8a) }, uZier: { value: new THREE.Color(0xc8a050) } }; this.knochen = {}; this.akt = {}; this.name_ = 'Ruhe'; this.traeg = V(); this.alt = null;
     this.bereit = Promise.all([lader.loadAsync(`assets/schatzkammer/Hand_${seite}${LEICHT ? '_mobil' : ''}.glb`), ladeStoffe()]).then(([g, [map, rel]]) => {
-      const s = this.modell = g.scene, a = kleidstoff(map, rel, this.u), b = licht(this.u); s.traverse(o => { if (o.isMesh) { const li = /Licht/.test(o.material.name); o.material = li ? b : a; o.frustumCulled = false; if (li) o.renderOrder = 6; } if (o.isBone) this.knochen[o.name] = o; });
+      const s = this.modell = g.scene, a = kleidstoff(map, rel, this.u), b = licht(this.u); s.traverse(o => { if (o.isMesh) { const li = /Licht/.test(o.material.name); if (!li) schlank(o.geometry); o.material = li ? b : a; o.frustumCulled = false; if (li) o.renderOrder = 6; } if (o.isBone) this.knochen[o.name] = o; });
       s.rotation.x = Math.PI / 2; this.mixer = new THREE.AnimationMixer(s); this.gew = {}; for (const c of g.animations) { const k = this.akt[c.name] = this.mixer.clipAction(c), an = c.name === this.name_ ? 1 : 0; k.play(); k.setEffectiveWeight(an); this.gew[c.name] = an; }
       this.add(s); this.fertig = true; return true;
     }).catch(e => { console.warn('Hand fehlt, es geht ohne weiter:', e?.message || e); return false; });

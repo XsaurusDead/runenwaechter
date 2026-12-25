@@ -68,7 +68,7 @@ export const FUNDSTUECKE = [
   ['SD_Phoenixfeder', -3.5, 1.01, -10.6, PI / 2, 0xff9a40], ['SD_Drachenei_T', 3.5, 1.01, -10.6, -PI / 2, 0x5ab4a6],
 ];
 raum('museum', { ...anHalle(-135), b: 9, t: 18, h: 6.4, name: 'Museum der Kreaturen', sinn: 'Alle Gegner und Bosse', icon: 'museum', farbe: '#8fd0ff', tapete: 0x35506e, boden: 'Fliesen', decke: 'Balkendecke',
-  wand: { tuer: 'TDT', hinten: '', links: '', rechts: '' }, haenge: [[0, -2.0], [0, -14.8]], wandlicht: [['tuer', -2.6], ['tuer', 2.6], ['links', -2.6], ['rechts', -2.6]],
+  wand: { tuer: 'ThDhT', hinten: '', links: '', rechts: '' }, haenge: [[0, -2.0], [0, -14.8]], wandlicht: [['tuer', -3.5], ['tuer', 3.5], ['links', -2.6], ['rechts', -2.6]],
   moebel: [['SD_Rundbank', 0, -8.6, 0], ...FUNDSTUECKE.flatMap(([n, x, y, z, ry]) => [['SD_Saeule', x, z, x < 0 ? PI / 2 : -PI / 2], ...(/Drachenei|Goldkaefer/.test(n) ? [] : [[n, x, z, ry, { y }]])])] });
 // Schlafturm auf der Empore im Süden: Flur mit vier Zimmern
 raum('flur', { ...anHalle(90), y: OG, b: 5, t: 13, name: 'Schlafturm', sinn: 'Zimmer aller Magier', icon: 'flur', farbe: '#e8c890', tapete: 0x6e4a5c,

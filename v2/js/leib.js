@@ -9,14 +9,22 @@ const UNTEN = V(0, -1, 0), OBENACHSE = V(0, 1, 0), dreh = (w) => Math.atan2(Math
 // Halter am Gürtel: Winkel von vorn und Ringmitte, Maße wie im Modell (1/8 m)
 // Arme (Meter): Schulter im Raum des Leibs, Länge von Ober- und Unterarm. ARMVOR: Grundrichtung, in der der Ellbogen unten und etwas außen steht
 const SCHULTER = [1.50 / 8, 1.88 / 8], OBEN = 2.3 / 8, UNTER = 2.32 / 8, ARMVOR = V(0, -0.35, 1).normalize(), D = V(), N = V(), W = V(), S = V(), H = V(), R = V(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), stufe = THREE.MathUtils.smoothstep;
-// Der Oberarm endet im Modell als weite Glocke, die bei gebeugtem Arm absteht: hier wird sie zum anliegenden Bündchen, und eine Kugel schließt den Ellbogen
-function buendchen(g) {
-  if (g.userData.neu) return g.userData.neu; const P = g.attributes.position, K = new THREE.SphereGeometry(0.455, 16, 12), n = P.count, m = K.attributes.position.count, neu = new THREE.BufferGeometry(); let probe = 0;
-  for (let i = 0, best = 9; i < n; i++) { const w = Math.abs(P.getY(i) + 1.42) + Math.abs(Math.hypot(P.getX(i), P.getZ(i)) - 0.47); if (w < best) { best = w; probe = i; } }   // Stoff und Farbe für die Kugel
+// Der Oberarm endet im Modell als weite Glocke mit Borte und Futter. Bei gebeugtem Arm schnitt der Unterarm sie durch, und auf der Quest stach das Futter durch den Stoff:
+// hier wird daraus ein durchgehender Ärmel. Borte und Futter unten fallen weg, der Stoff läuft auf den Ellbogen zu, und eine Kugel knapp darunter schließt das Gelenk
+const GELENK = 0.455;
+function oberaermel(g) {
+  if (g.userData.neu) return g.userData.neu; const P = g.attributes.position, C = g.attributes.color, fein = P.count > 4000, K = new THREE.SphereGeometry(GELENK - 0.006, fein ? 40 : 28, fein ? 24 : 14), n = P.count, m = K.attributes.position.count, neu = new THREE.BufferGeometry(); let probe = 0;
+  const art = new Uint8Array(n); for (let i = 0; i < n; i++) { const r = C.getX(i), b = C.getZ(i), k = Math.max(r, b); art[i] = C.getY(i) < 0.03 * k && k > 0.02 ? (r >= 0.5 * k ? (b >= 0.5 * k ? 1 : 2) : 3) : 0; }   // Schlüsselfarben wie in kleidstoff: 1 Stoff, 2 Borte, 3 Futter, 0 Zierrat
+  for (let i = 0, best = 9; i < n; i++) { if (art[i] !== 1) continue; const w = Math.abs(P.getY(i) + 1.42) + Math.abs(Math.hypot(P.getX(i), P.getZ(i)) - 0.47); if (w < best) { best = w; probe = i; } }   // Stoff und Farbe für die Kugel
   for (const k in g.attributes) { const A = g.attributes[k], z = A.itemSize, F = k === 'skinIndex' ? new Uint16Array((n + m) * z) : new Float32Array((n + m) * z); for (let i = 0; i < n + m; i++) for (let j = 0; j < z; j++) F[i * z + j] = A.getComponent(i < n ? i : probe, j); neu.setAttribute(k, new THREE.BufferAttribute(F, z)); }
-  const p = neu.attributes.position, no = neu.attributes.normal; for (let i = 0; i < m; i++) { p.setXYZ(n + i, K.attributes.position.getX(i), K.attributes.position.getY(i) - 2.30, K.attributes.position.getZ(i)); no.setXYZ(n + i, K.attributes.normal.getX(i), K.attributes.normal.getY(i), K.attributes.normal.getZ(i)); }
-  for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z), t = stufe(-y, 1.5, 2.1); if (t <= 0 || r < 1e-4) continue; const f = (r + (0.45 + (r - 0.45) * 0.26 - r) * t) / r; p.setXYZ(i, x * f, y < -1.65 ? -1.65 + (y + 1.65) * 0.76 : y, z * f); N.set(no.getX(i), no.getY(i) * (1 - 0.7 * t), no.getZ(i)).normalize(); no.setXYZ(i, N.x, N.y, N.z); }
-  const I = []; for (let i = 0; i < g.index.count; i++) I.push(g.index.getX(i)); for (let i = 0; i < K.index.count; i++) I.push(K.index.getX(i) + n); neu.setIndex(I); neu.boundingSphere = g.boundingSphere; neu.boundingBox = g.boundingBox; return g.userData.neu = neu;
+  const p = neu.attributes.position, no = neu.attributes.normal; for (let i = 0; i < m; i++) { p.setXYZ(n + i, K.attributes.position.getX(i), K.attributes.position.getY(i) - 2.32, K.attributes.position.getZ(i)); no.setXYZ(n + i, K.attributes.normal.getX(i), K.attributes.normal.getY(i), K.attributes.normal.getZ(i)); }
+  for (let i = 0; i < n; i++) {
+    if (art[i] !== 1) continue; const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z), t = stufe(-y, 1.3, 2.0); if (r < 1e-4) continue;
+    if (y < -0.68 && y > -1.12) { const f = Math.min(1, 0.503 / r); p.setXYZ(i, x * f, y, z * f); continue; }   // unter der Borte an der Schulter liegt der Stoff an, sonst sticht er hindurch
+    if (t <= 0) continue; const f = (r + (GELENK + (r - 0.45) * 0.14 * (1 - stufe(-y, 2.0, 2.3)) - r) * t) / r; p.setXYZ(i, x * f, Math.max(y, -2.32), z * f); N.set(no.getX(i), no.getY(i) * (1 - 0.9 * t), no.getZ(i)).normalize(); no.setXYZ(i, N.x, N.y, N.z);
+  }
+  const I = [], X = g.index; for (let i = 0; i < X.count; i += 3) { const D3 = [X.getX(i), X.getX(i + 1), X.getX(i + 2)]; if (D3.some(v => art[v] === 3) || D3.some(v => P.getY(v) < -1.85 && art[v] !== 1)) continue; I.push(...D3); }
+  for (let i = 0; i < K.index.count; i++) I.push(K.index.getX(i) + n); neu.setIndex(I); neu.boundingSphere = g.boundingSphere; neu.boundingBox = g.boundingBox; return g.userData.neu = neu;
 }
 const HALTER = [22, 48, 74].map(w => { const r = w * Math.PI / 180; return { w: r, x: Math.sin(r) * (1.64 + 0.195), y: 0.02, z: Math.cos(r) * (1.40 + 0.195) }; });
 
@@ -29,7 +37,7 @@ export class Leib {
   // Erst laden, wenn das Spiel beginnt
   lade() {
     if (this.teile) return; this.teile = ['Robe', 'Guertel', 'Oberarm', 'Oberarm'].map((n, i) => { const s = new Fundstueck(n, { farbe: 0xffc040 });
-      s.beiFertig = () => { let m = null; for (const o of s.netze) if (!/Licht/.test(o.material.name)) o.material = m ||= kleidstoff(o.material.map, o.material.normalMap, this.u); if (i > 1) for (const o of s.netze) o.geometry = buendchen(o.geometry); }; (i < 2 ? this.g : this.g.parent).add(s); return s; });
+      s.beiFertig = () => { let m = null; for (const o of s.netze) if (!/Licht/.test(o.material.name)) o.material = m ||= kleidstoff(o.material.map, o.material.normalMap, this.u); if (i > 1) for (const o of s.netze) o.geometry = oberaermel(o.geometry); }; (i < 2 ? this.g : this.g.parent).add(s); return s; });
   }
   kleid(stoff, zier) { this.u.uTuch.value.set(stoff); this.u.uZier.value.set(zier); }
   // Blickrichtung des Leibs; auch beim Blick auf die Füße oder in den Himmel eindeutig

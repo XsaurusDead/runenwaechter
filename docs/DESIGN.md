@@ -1210,7 +1210,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 | `sammlung.js` | Bewegliches aus dem Bausatz `sd`: Drachenskelett, Fundstücke, Mobiles, Stofftiere |
 | `haushalt.js` | Ritterrüstungen, Besen samt Rundflug (`ritt`), Sternenstaub, Staubwedel, Kassenbuch, Strickzeug |
 | `uebung.js` | Übungssaal: eigene kleine `Sim` und eigene `View` (entstehen beim ersten Betreten, `weg()` räumt sie beim Verlassen des Schlosses ab), Pendel der Puppen, Schiefertafel. `casting.g` zeigt im Bannkreis auf einen eigenen Spielstand `UG`, danach wieder auf `G` |
-| `festzeit.js`, `winterfest.js` | Zeitraum des Festschmucks, Tanne, Tagesgeschenk, Strümpfe, Schneekugel und Schnee; auf der Quest beginnt jede Stufe eine gröber (`groeber`) |
+| `festzeit.js`, `winterfest.js` | Zeitraum des Festschmucks, Tanne, Tagesgeschenk, Strümpfe, Schneekugel und Schnee; am PC bestehen Tanne und Girlande nah aus einzelnen Nadeln und wechseln in der Ferne auf ihr Netz aus Wedeln (`WI_…_fern`) |
 | `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
 | `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |
 | `schlosstueren.js`, `globus.js`, `schlossschilder.js`, `schlosskarte.js` | Türen, Weltenglobus, Schilder, Pergamentkarte mit Irrlicht |

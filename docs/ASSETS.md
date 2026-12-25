@@ -226,6 +226,11 @@ Eigene Modelle für das Magierschloss, mit Blender-Skripten in `tools/schloss/` 
 `sm` (Möbel), `sd` (Drachenskelett, Fundstücke, Rundbank, Lampen, Mobiles, Stofftiere, Ritterrüstung, Besen, Staubwedel, Kassenbuch, Strickzeug), `wi` (Festschmuck, nur in der Festzeit geladen), `ue` (Strohpuppe, Schiefertafel, Bannkreis, Banner der sechs Elemente, Stabkübel), je als PC- und `_mobil`-Fassung mit
 Fernstufen (`_fern.bin`; auch die Türflügel nutzen sie, siehe `mitStufen` in `schlosstueren.js`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen.
 
+Feine Formen (gedrechselte Profile, geheftete Polster, Stoff mit Falten, Flechtwerk, Nieten) stehen in `fein.py`. Dieselben Baupläne ergeben zwei Netze: ohne Angabe die Fassung für
+den PC, mit `MOBIL=1` die für die Brille (weniger Ecken, eigene Bildlage und eigene Bilder, eigene Fernliste `<kit>_mobil_fern.bin`). `packe.sh` nimmt beide Ordner entgegen (`ZIEL`, `ZIEL_MOBIL`).
+Bricht ein Lauf ab, übernimmt `WEITER=1` die fertigen Bilder, wenn Netz und Bildlage noch genau gleich sind. `tools/schloss/uvsplitter.mjs` findet Dreiecke, deren Ecken in der
+Bildlage weit auseinanderliegen (sie zögen einen Streifen quer durch das Bild); nach jedem Backen muss die Liste für das gebaute Kit leer sein.
+
 `tp` sind die Teppiche: elf gewebte Muster mit Kordel, Fransen und Quasten, je Raum ein eigenes Wappen. Gezeichnet in `tools/schloss/teppich/muster.js`
 (`zeichne.cjs` legt die Bilder ab), gewebt und zu Netzen gemacht von `weben.py`, gepackt mit `tools/assets/glb_pack.mjs`. PC und Quest haben verschiedene Netze,
 deshalb zwei Fernlisten (`tp_fern.bin`, `tp_mobil_fern.bin`, beide aus `bildstufen.mjs`). `TP_Teppich_Zimmer_T` ist das Feld, das die Farbe des Zimmers annimmt.

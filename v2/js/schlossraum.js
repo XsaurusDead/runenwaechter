@@ -94,13 +94,29 @@ function verschweisst(g) {   // gleiche Ecken zusammenlegen
 // ---------------------------------------------------------------- Welche Räume sieht man?
 // tueren: [{ von, nach, x, y, z, ry, halb, h, offen (0…1) }]. Ein Raum ist sichtbar, wenn man durch eine Kette offener Türen hineinschauen kann; geprüft wird der Ausschnitt im Winkel.
 const norm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Dazu merkt sich jeder Raum hinter einer Tür die Keile, durch die man ihn sieht (KEILE: Raum -> [[nx, nz, mx, mz], …], zwei senkrechte Ebenen durch das Auge): Zellen, die ganz hinter der
+// Wand neben der Tür liegen, zeichnet hinterWand nicht. Vom Laden aus ist das drei Viertel der Halle.
+const KEILE = new Map(), AUGE = { x: 1e9, z: 1e9 };
+export const hinterWand = (raum) => (cx, cy, cz, B, b) => {
+  const K = KEILE.get(raum); if (!K || Math.abs(cx - AUGE.x) + Math.abs(cz - AUGE.z) > 0.4) return false;   // andere Kamera (Spiegel) oder ganz offener Raum: alles zeichnen
+  for (const k of K) if (k[0] * (B[k[0] > 0 ? b + 3 : b] - cx) + k[1] * (B[k[1] > 0 ? b + 5 : b + 2] - cz) > 0 && k[2] * (B[k[2] > 0 ? b + 3 : b] - cx) + k[3] * (B[k[3] > 0 ? b + 5 : b + 2] - cz) > 0) return false;
+  return true;
+};
+// Winkel der Türöffnung (alle vier Pfostenkanten, dazu etwas Luft für beide Augen), null: man steht in oder dicht an ihr
+function oeffnung(t, cam) {
+  const c = Math.cos(t.ry), s = Math.sin(t.ry), dx = cam.x - t.x, dz = cam.z - t.z, v = s * dx + c * dz; if (v > -t.tief - 0.7 && v < 0.7) return null;
+  const m = Math.atan2(-dx - s * t.tief / 2, -dz - c * t.tief / 2); let a = 9, b = -9; for (const u of [-t.halb - 0.12, t.halb + 0.12]) for (const w of [0.12, -t.tief - 0.12]) { const q = norm(Math.atan2(c * u + s * w - dx, -s * u + c * w - dz) - m); a = Math.min(a, q); b = Math.max(b, q); } return [m + a - 0.02, m + b + 0.02];
+}
 export function sichtbareRaeume(start, cam, fx, fz, tueren, weit = 1.25) {
+  KEILE.clear(); AUGE.x = cam.x; AUGE.z = cam.z; const offen = new Set([start]);
   const S = new Set([start]), blick = Math.atan2(fx, fz), nah = Math.hypot(fx, fz) < 0.35;   // steil nach oben oder unten: alles gilt
-  const geh = (raum, lo, hi, tiefe) => {   // lo, hi: sichtbarer Winkelbereich gegen die Blickrichtung
+  const geh = (raum, lo, hi, tiefe, keil) => {   // lo, hi: sichtbarer Winkelbereich gegen die Blickrichtung
     for (const t of tueren) { if (t.offen <= 0.004 || (t.von !== raum && t.nach !== raum)) continue; const ziel = t.von === raum ? t.nach : t.von; if (S.has(ziel) && ziel === start) continue;
       const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz); let a = lo, b = hi;
       if (d > 1.9) { const c = Math.cos(t.ry) * t.halb, s = -Math.sin(t.ry) * t.halb, w0 = norm(Math.atan2(dx, dz) - blick), w1 = norm(Math.atan2(dx - c, dz - s) - blick - w0), w2 = norm(Math.atan2(dx + c, dz + s) - blick - w0); a = Math.max(lo, w0 + Math.min(w1, w2) - 0.05); b = Math.min(hi, w0 + Math.max(w1, w2) + 0.05); if (a > b) continue; }
-      S.add(ziel); if (tiefe < 3) geh(ziel, a, b, tiefe + 1); }
+      let k = oeffnung(t, cam); if (!k) k = keil; else if (keil) { const m = (keil[0] + keil[1]) / 2, w = (k[0] + k[1]) / 2, d = norm(w - m) + m - w; k = [Math.max(keil[0], k[0] + d), Math.min(keil[1], k[1] + d)]; if (k[0] >= k[1]) continue; }   // Keil durch alle Türen bis hierher
+      S.add(ziel); if (!k || k[1] - k[0] > 3) offen.add(ziel); else { if (!KEILE.has(ziel)) KEILE.set(ziel, []); KEILE.get(ziel).push([Math.cos(k[0]), -Math.sin(k[0]), -Math.cos(k[1]), Math.sin(k[1])]); }
+      if (tiefe < 3) geh(ziel, a, b, tiefe + 1, k); }
   };
-  geh(start, nah ? -4 : -weit, nah ? 4 : weit, 0); return S;
+  geh(start, nah ? -4 : -weit, nah ? 4 : weit, 0, null); for (const r of offen) KEILE.delete(r); return S;
 }

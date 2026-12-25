@@ -26,8 +26,9 @@ function entschmiert(Z, T, { V, L }, je, grenze) {
 }
 // nur die benutzten Ecken übergeben: fremde Ecken an derselben Stelle (die Rückschicht) hielte der Vereinfacher sonst für Bildnähte
 function einfach(R, T, k, e) { if (!R.length) return []; const alt = [...new Set(R)], neu = new Map(alt.map((v, i) => [v, i])), Q = new Float32Array(alt.length * 3), W = new Float32Array(alt.length * 5); alt.forEach((v, i) => { for (let c = 0; c < 3; c++) Q[i * 3 + c] = T.Q[v * 3 + c]; for (let c = 0; c < 5; c++) W[i * 5 + c] = T.W[v * 5 + c]; }); return Array.from(M.simplifyWithAttributes(Uint32Array.from(R, v => neu.get(v)), Q, 3, W, 5, [0.03, 0.03, 0.03, 0.5, 0.5], null, Math.max(3, Math.floor(R.length * k / 3) * 3), e, ['ErrorAbsolute', 'Prune', 'Permissive'])[0], v => alt[v]); }
+const FERNNETZ = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name).filter(n => /^WI_.*_fern$/.test(n)).flatMap(n => [n, n.slice(0, -5)]));   // Festschmuck: Baum, Girlande und Bäumchen bringen ihr eigenes Fernnetz mit (winter.py)
 for (const top of J.scenes[0].nodes) {
-  const q = J.nodes[top], L = []; for (const p of J.meshes[q.mesh].primitives) L.push(netzteil(G, p));
+  const q = J.nodes[top], L = []; if (FERNNETZ.has(q.name)) continue; for (const p of J.meshes[q.mesh].primitives) L.push(netzteil(G, p));
   L.forEach((T, i) => {
     const klein = [], rest = [], d = (I) => { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const j of I) for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], T.P[j * 3 + k]); b[k] = Math.max(b[k], T.P[j * 3 + k]); } return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); };
     // Rückseiten doppelseitiger Flächen (werk.py, beidseitig) getrennt vereinfachen: zusammen gelten sie als flacher Hohlkörper und verschwänden spurlos

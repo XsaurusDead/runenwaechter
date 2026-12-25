@@ -12,17 +12,6 @@ const lichter = (n) => (lib[n]?.licht ? (typeof lib[n].licht === 'string' ? JSON
 const GIRLANDEN = Array.from({ length: SEG }, (_, k) => k).filter(k => k < 5 || k > 7), girlande = (k) => { const w = k * 15 * PI / 180, [x, z] = pol(GEL - 0.03, w); return ort(x, OG + 0.86, z, zurMitte(w)); };
 const STRUMPF = [-0.72, -0.24, 0.24, 0.72], kamin = () => { const [x, z] = pol(13, PI / 2); return ort(x, 0, z, zurMitte(PI / 2)); }, strumpfort = (i) => kamin().multiply(ort(STRUMPF[i], 1.70, 1.085));
 
-// Quest: Jede Stufe beginnt eine gröber, und die Ecken, die nur die feinste brauchte, fallen weg
-export function groeber() {
-  for (const n in lib) if (n.startsWith('WI_')) for (const p of lib[n].parts) {
-    const g = p.geo, { fern, weit } = g.userData; if (g.userData.grob || !fern?.[0]?.length || !fern[1]?.length) continue; const L = [...fern, weit || fern[1]], neu = new Int32Array(g.attributes.position.count).fill(-1), alt = [];
-    for (const l of L) for (const i of l) if (neu[i] < 0) { neu[i] = alt.length; alt.push(i); }
-    const h = new THREE.BufferGeometry(), um = (l) => Uint16Array.from(l, i => neu[i]); h.setIndex(new THREE.BufferAttribute(um(L[0]), 1));
-    for (const a in g.attributes) { const q = g.attributes[a], k = q.itemSize, d = q.isInterleavedBufferAttribute ? q.data : null, A = d ? d.array : q.array, s = d ? d.stride : k, o = d ? q.offset : 0, z = new A.constructor(alt.length * k); alt.forEach((i, j) => { for (let c = 0; c < k; c++) z[j * k + c] = A[i * s + o + c]; }); h.setAttribute(a, new THREE.BufferAttribute(z, k, q.normalized)); }
-    h.userData = { ...g.userData, fern: [um(L[1]), um(L[2])], grob: true }; delete h.userData.weit; h.boundingBox = g.boundingBox?.clone() ?? null; g.dispose(); p.geo = h;
-  }
-}
-
 // Was fest im Raum steht, wird mit den Möbeln verschmolzen (aufgerufen, bevor das Licht gerechnet wird)
 export function schmuecke(B) {
   const H = B.halle; if (!lib.WI_Baum) return;
