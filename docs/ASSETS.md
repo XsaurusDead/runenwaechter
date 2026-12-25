@@ -342,6 +342,10 @@ Koboldtür), für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/g
 Objekte aus `lebenswelt/w3` stehen. `tools/schloss/glutrand.py` säubert beim Packen das Leuchtbild: Nur Flächen leuchtender Stoffe bleiben hell, sonst
 bekämen schmale Kanten im verkleinerten Bild das Licht ihrer Nachbarn im Bildblatt.
 
+**Firnwerk (Paket 54, vom Projektinhaber bereitgestellt):** `firnwerk.glb`, `firnwerk_mobil.glb` (Bausteine `FN_<Name>`) mit `_fern.bin`: die acht
+Fundstücke der Ebene 2 (Iglu, Schneemann, Schneeburg, Eisschwan, Totempfahl, Schneeglöckchen, Nordlichtbaum, Schmucktanne), für PC und Brille getrennt
+gebacken. Bauplan je Objekt in `v2/js/firnwerk.js`, Quellen in `tools/firnwerk/`. Fehlt das Kit, bleiben die Objekte aus `lebenswelt/w2` stehen.
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:
