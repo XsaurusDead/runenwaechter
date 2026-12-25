@@ -88,8 +88,8 @@ const PLAN = {
   4: (L) => { const O = L.oasis; return [
     { n: 'Wuestenschiff', zahl: 1, r: 4.8, k: [[-2.6, 0, 1.3], [-0.6, 0, 1.6], [1.6, 0, 1.4], [3.4, 0, 0.8]], weg: [4, 26], hang: 1.8, blick: 1 },
     { n: 'Riesenhand', zahl: 1, r: 2.2, k: 1.15, weg: [4, 24], blick: 1, abst: 20 },
-    { n: 'Teeplatz', zahl: 2, r: 2.2, k: [[-1.35, -1.0, 0.2], [1.35, -1.0, 0.2]], weg: [1.8, 9], blick: 1, abst: 50, hang: 0.7, name: 'tee' },
-    { n: 'Toepferei', zahl: 1, r: 2.2, k: 0.85, weg: [1.6, 9], blick: 1, abst: 20, hang: 0.7 },
+    { n: 'Teeplatz', zahl: 2, r: 2.2, k: [[-1.35, -1.0, 0.2], [1.35, -1.0, 0.2]], weg: [1.8, 9], blick: 1, abst: 50, hang: 0.7, eben: 2.3, name: 'tee' },
+    { n: 'Toepferei', zahl: 1, r: 2.2, k: 0.85, weg: [1.6, 9], blick: 1, abst: 20, hang: 0.7, eben: 2.0 },
     { n: 'Windspiel', zahl: 3, r: 1.7, k: [[-1.1, 0, 0.16], [1.1, 0, 0.16]], weg: [1.2, 8], blick: 1, abst: 34 },
     { n: 'Drachenbaum', zahl: 5, r: 1.8, k: 0.42, weg: [2, 20], abst: 20, hang: 1.2 },
     { n: 'Saguaro', zahl: 12, r: 1.2, k: 0.38, weg: [1.5, 24], abst: 10, hang: 1.2 },
@@ -115,6 +115,7 @@ export function planeLeben(level, L, da = () => true) {
       if (p.truppe && rest <= 0) { kern = null; rest = p.truppe; }   // Blumen wachsen in Gruppen
       const q = such(kern ? { ...p, um: { x: kern.x, z: kern.z, von: 0.6, bis: 3.4 } } : p.truppe ? { ...p, versuche: 60, abst: 12 } : p, liste); rest--; if (!q) { rest = 0; continue; } if (p.truppe && !kern) kern = q;
       const o = { n: nn(p.n), x: q.x, z: q.z, rot: p.blick ? zumWeg(L, q.x, q.z) + (r() - 0.5) * 0.5 : r() * TAU, s: p.k && p.r > 2 ? 1 : 0.9 + r() * 0.22, dy: p.dy ?? -0.03, leben: true };
+      if (p.eben) L.ebne?.(q.x, q.z, p.eben * o.s, 1.8);   // flache Böden (Teppich, Werkstatt) stehen auf geglättetem Sand
       liste.push(o); F.dazu(q.x, q.z, p.r); (p.art === 'k' ? L.small : L.statics).push(o); anlegen(o, p.k);
       for (const [k, f] of RAEUMEN) if (L[k] && p.art !== 'k') { const rr = p.r * f; L[k] = L[k].filter(g => hyp(g.x - q.x, g.z - q.z) > rr); }   // Gras und Kies unter dem Baustein weg
     }

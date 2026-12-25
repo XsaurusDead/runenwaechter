@@ -122,7 +122,7 @@ export function makeLayout4(seed = 9101) {
   L.groundAt = (x, z, y) => L.holeOpen && y < G.y - 0.7 && Math.hypot(x - G.hole.x, z - G.hole.z) < G.hole.r + 3 ? G.y - 15.5 : heightAt(x, z);
   L.schacht = (p, y) => { if (!L.holeOpen || y > G.y - 0.7) return; const dx = p.x - G.hole.x, dz = p.z - G.hole.z, d = Math.hypot(dx, dz), m = G.hole.r - 0.45; if (d > m && d < G.hole.r + 3) { p.x = G.hole.x + dx / d * m; p.z = G.hole.z + dz / d * m; } };
   L.heightAt = heightAt; L.sandAt = (x, z) => hoehe(x, z, true);   // sandAt: Netz des Sandes; unter dem Prozessionsweg läuft er eben weiter, sonst läge er genau auf Höhe des Pflasters
-  const pad = (x, z, r2, b = 4) => flats.push({ x, z, r: r2, b, y: baseH(x, z) });   // ebnet den Sand unter einem Bauwerk
+  const pad = L.ebne = (x, z, r2, b = 4) => flats.push({ x, z, r: r2, b, y: baseH(x, z) });   // ebnet den Sand unter einem Bauwerk (auch für Teeplatz und Töpferei, lebensplan.js)
   const lowAt = (x, z, e) => { let y = heightAt(x, z); for (let i = 0; i < 8; i++) y = Math.min(y, heightAt(x + Math.cos(i * 0.7854) * e, z + Math.sin(i * 0.7854) * e)); return y; };   // tiefster Punkt unter einer Grundfläche
   L.walk = (x, z) => Math.hypot(x, z) < WALK4;
 

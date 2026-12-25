@@ -16,6 +16,11 @@ export async function fernstufen(url) {
   for (const [name, i, ecken, zahl, a1, l1, a2, l2, a3, l3] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const U = lib[name]?.luecken, g = U?.includes(i) ? null : lib[name]?.parts[U ? i - U.filter(q => q < i).length : i]?.geo; if (!g || g.attributes.position.count !== ecken || g.index?.count !== zahl) continue;
     if (a1 >= 0) g.userData.fern = [I.subarray(a1, a1 + l1), I.subarray(a2, a2 + l2)]; if (l3) g.userData.weit = I.subarray(a3, a3 + l3); }   // weit: dritte Stufe (tools/assets/weitstufe.mjs)
 }
+// Vorstufe: eine zusätzliche Stufe vor der ersten (Quest, Ebene 4 ab 12 m), eigene Datei im selben Aufbau mit nur einer Liste. Vor rueckseiten() laden; duenenglanz.js reiht sie ein
+export async function vorstufen(url) {
+  const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);
+  for (const [name, i, ecken, zahl, a, l] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const U = lib[name]?.luecken, g = U?.includes(i) ? null : lib[name]?.parts[U ? i - U.filter(q => q < i).length : i]?.geo; if (l && g && g.attributes.position.count === ecken && g.index?.count === zahl) g.userData.vor = I.subarray(a, a + l); }
+}
 // Vierte Stufe („Horizont“, tools/assets/horizont.mjs): nur noch der Umriss, für die weite Ferne der Quest-Fassung. Zählt auf den Ecken nach rueckseiten(), also danach laden.
 export async function horizont(url) {
   const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);

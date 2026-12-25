@@ -13,8 +13,8 @@ import { beckenstoff } from './wasser.js';
 // an: Kit geladen und eingesetzt · leicht: Quest-Fassung · sand, fels: Feinstruktur · sandR, felsR: Relief dazu (nur PC)
 export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
 export const hatDG = (name) => hatHD('DG', name);
-// Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke
-export const GRENZEN = () => DG.leicht ? { fest: [28, 68], klein: [17, 36], raum: [19, 42], decke: [30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
+// Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke. In der Brille beginnt eine Vorstufe schon bei 12 m (duenenglanz_mobil*_vor.bin)
+export const GRENZEN = () => DG.leicht ? { fest: [12, 28, 68], klein: [12, 17, 36], raum: [12, 19, 42], decke: [12, 30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
 
 export async function ladeDuenenglanz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'duenenglanz', 'DG', leicht) || DG.sand) return;
@@ -27,7 +27,7 @@ export const SZ = ['Zwischenwand', 'Oasensee', 'Deckenzapfen', 'Wurzelhang', 'St
 const NEU = /^(Uferstein|Schilfguertel|Warnkreis|Pfeil$)/;   // hat kein Vorbild
 fuerEbene(4, () => {
   if (!tauscheHD('DG', (kurz) => NEU.test(kurz) ? null : [(SZ.includes(kurz) || kurz === 'Sonnentor' ? 'SZ_' : 'SG_') + kurz, lib[BEUTE[kurz]] ? BEUTE[kurz] : null].filter(Boolean))) return;
-  const M = new Set(); for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); }
+  const M = new Set(); for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); if (DG.leicht) vorn(p); }
   // Lichtschacht: die flache Sandscheibe am Boden weglassen, ihr Rand schnitt hart in den gerippelten Sand (den Schein malt world4.js auf den Boden)
   for (const p of lib.DG_Lichtschacht?.parts || []) { const I = p.geo.index, y = p.geo.attributes.position; if (p.mat.name !== 'DG_Atlas' || !I) continue; const B = []; for (let i = 0; i < I.count; i += 3) if (Math.max(y.getY(I.getX(i)), y.getY(I.getX(i + 1)), y.getY(I.getX(i + 2))) > 0.5) B.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); if (B.length < I.count) p.geo.setIndex(B); }
   // Decken der Eingangsgänge: im Modell zeigt ihre Sichtseite nach oben, von innen sah man durch sie in die Höhle
@@ -36,6 +36,11 @@ fuerEbene(4, () => {
   if (!lib.WH_Halme1) { const g = [...M].find(m => m.name === 'DG_Grass'); if (g) { lib.WH_Halme1 = halme(g, 15, 0.98, 0.36, 71); lib.WH_Halme2 = halme(g, 15, 0.52, 0.46, 72); } }
   for (const m of M) if (/^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); else if (m.name === 'DG_Wasser') beckenstoff(m, RFT); else if (m.name === 'DG_Himmel') eckenlicht(m, 0.30, 0.27, 0.30); else if (m.name === 'DG_Stern') eckenlicht(m, 1.25, 1.0, 0.62, true);
 });
+// Brille: die Listen rücken eine Stufe weiter, davor kommt die Vorstufe. Teile mit drei fertigen Listen (wuestenwerk.js) tragen den Vermerk schon
+function vorn(p) {
+  const u = p.geo.userData; if (!p.vorn) { p.vorn = true; if (p.stufen) p.stufen = [p.geo, ...p.stufen]; }
+  if (u.vorn) return; u.vorn = true; const v = u.vor, [a, b] = u.fern || []; if (v || a) { u.fern = [v || p.geo.index.array, a || v]; u.weit = b || a || v; }
+}
 // Nach oben zeigende Dreiecke, deren drei Ecken im angegebenen Bereich liegen, nach unten drehen
 function wende(name, drin) {
   for (const p of lib[name]?.parts || []) { const P = p.geo.attributes.position, N = p.geo.attributes.normal, I = p.geo.index; if (!I || p.mat.name !== 'DG_Atlas') continue;

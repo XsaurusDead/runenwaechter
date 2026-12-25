@@ -7,12 +7,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lib, verdraengt, weltbilder } from './assets.js';
-import { fernstufen, horizont } from './mondschloss.js';
+import { fernstufen, horizont, vorstufen } from './mondschloss.js';
 import { rueckseiten } from './rueckseiten.js';
 import { moveMaterial } from './rfmove.js';
 import { feuerFuer } from './feuer.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const VOR = /^duenenglanz_mobil/, frueher = async (datei) => { if (VOR.test(datei)) await vorstufen('assets/' + datei + '_vor.bin').catch(e => console.warn('Vorstufe fehlt:', datei, e)); };   // Kits mit einer zusätzlichen Stufe vor der ersten
 const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
 const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
@@ -32,7 +33,7 @@ export const bild = (url) => new Promise((ok) => new THREE.TextureLoader().load(
 export async function ladeHD(loadKit, datei, pfx, leicht) {
   const k = kitHD(pfx); if (k.geladen) return true; const u = 'assets/' + datei + (leicht ? '_mobil' : '');
   try { await loadKit(u + '.glb'); } catch (e) { console.warn('HD-Kit fehlt, es bleibt beim alten Bausatz:', u, e); return false; }
-  k.geladen = true; k.leicht = leicht; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', u, e)); if (RUECK.test(datei)) await rueckseiten(u + '_rueck.bin').catch(e => console.warn('Rückseiten fehlen:', u, e)); await ferner(datei + (leicht ? '_mobil' : '')); await feuerFuer(pfx, leicht); return true;
+  k.geladen = true; k.leicht = leicht; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', u, e)); await frueher(datei + (leicht ? '_mobil' : '')); if (RUECK.test(datei)) await rueckseiten(u + '_rueck.bin').catch(e => console.warn('Rückseiten fehlen:', u, e)); await ferner(datei + (leicht ? '_mobil' : '')); await feuerFuer(pfx, leicht); return true;
 }
 
 // Zusatzkit ohne Bilder (tools/assets/kit_schonend.mjs): seine Bausteine ersetzen die gleichnamigen des Hauptkits und bekommen dessen Stoffe
@@ -41,7 +42,7 @@ export async function zusatzHD(loadKit, datei, pfx) {
   for (const [n, e] of Object.entries(lib)) if (eigen(n)) for (const p of e.parts) if (!stoff.has(key(p))) stoff.set(key(p), p);
   await loadKit('assets/' + datei + '.glb');
   for (const [n, e] of Object.entries(lib)) if (eigen(n) && !vor.has(e)) for (const p of e.parts) { let q = stoff.get(key(p)); if (!q) { const w = stoff.get((p.still || p.mat).name + '|' + !p.mov); if (w) { const s = w.still || w.mat; q = { mat: p.mov ? moveMaterial(s) : s, still: s }; } } if (q) { p.mat = q.mat; if (p.still) p.still = q.still || q.mat; } }
-  await fernstufen('assets/' + datei + '_fern.bin').catch(e => console.warn('Fernstufen fehlen:', datei, e)); if (RUECK.test(datei)) await rueckseiten('assets/' + datei + '_rueck.bin').catch(e => console.warn('Rückseiten fehlen:', datei, e)); await ferner(datei); await feuerFuer(pfx, kitHD(pfx).leicht);
+  await fernstufen('assets/' + datei + '_fern.bin').catch(e => console.warn('Fernstufen fehlen:', datei, e)); await frueher(datei); if (RUECK.test(datei)) await rueckseiten('assets/' + datei + '_rueck.bin').catch(e => console.warn('Rückseiten fehlen:', datei, e)); await ferner(datei); await feuerFuer(pfx, kitHD(pfx).leicht);
 }
 
 // Alle Teile einer Fernfassung mit demselben Stoff als ein Netz

@@ -13,6 +13,7 @@ import { rueckseiten } from './rueckseiten.js';
 import { feuerFuer } from './feuer.js';
 import { planeLeben } from './lebensplan.js';
 import { ladeWiese } from './wiesenwerk.js';
+import { ladeWueste } from './wuestenwerk.js';
 import { makeRng } from './rng.js';
 import { raucher } from './dunst.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
@@ -31,7 +32,7 @@ export async function ladeTiere(ebene, leicht) {
 }
 export async function ladeLebenswelt(ebene, { loadKit, light }) {
   const pfx = PFX[ebene]; if (!pfx) return;
-  await Promise.all([kitHD(pfx).geladen && !kitHD(pfx).leben ? zusatzHD(loadKit, `lebenswelt/w${ebene}${light ? '_mobil' : ''}`, pfx).then(() => ebene === 1 ? (tauscheLaub(), tauscheBlumen(), ladeWiese(loadKit, light)) : null).then(() => { kitHD(pfx).leben = true; }).catch(e => console.warn('Lebendige Welten fehlen auf Ebene', ebene, e)) : null, ladeTiere(ebene, light)]);
+  await Promise.all([kitHD(pfx).geladen && !kitHD(pfx).leben ? zusatzHD(loadKit, `lebenswelt/w${ebene}${light ? '_mobil' : ''}`, pfx).then(() => ebene === 1 ? (tauscheLaub(), tauscheBlumen(), ladeWiese(loadKit, light)) : ebene === 4 ? ladeWueste(loadKit, light) : null).then(() => { kitHD(pfx).leben = true; }).catch(e => console.warn('Lebendige Welten fehlen auf Ebene', ebene, e)) : null, ladeTiere(ebene, light)]);
 }
 // Das Schloss: zehn Möbel (w0.glb, Stoffe des Mondschlosses), Katze und Eule. Aufgestellt werden sie in schlossplan.js und schloss.js
 export async function ladeSchlossleben(loadKit, leicht) {

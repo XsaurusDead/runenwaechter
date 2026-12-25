@@ -11,7 +11,7 @@ function anlegen(geo, S) {
   const n = geo.attributes.position.count, neu = new Int32Array(n).fill(-1), L = []; for (const l of S) if (l) for (const v of l) if (neu[v] < 0) { neu[v] = n + L.length; L.push(v); }
   if (n + L.length > 65535) return; for (const [k, a] of Object.entries(geo.attributes)) geo.setAttribute(k, laenger(a, L, k === 'normal'));
   const dazu = (I, l) => { if (!l) return I; const J = new Uint16Array(I.length + l.length); J.set(I); for (let i = 0, o = I.length; i < l.length; i += 3, o += 3) { J[o] = neu[l[i]]; J[o + 1] = neu[l[i + 2]]; J[o + 2] = neu[l[i + 1]]; } return J; }, u = geo.userData;
-  geo.setIndex(new THREE.BufferAttribute(dazu(geo.index.array, S[0]), 1)); if (u.fern) u.fern = [dazu(u.fern[0], S[1]), dazu(u.fern[1], S[2])]; if (u.weit) u.weit = dazu(u.weit, S[3]);
+  geo.setIndex(new THREE.BufferAttribute(dazu(geo.index.array, S[0]), 1)); if (u.fern) u.fern = [dazu(u.fern[0], S[1]), dazu(u.fern[1], S[2])]; if (u.weit) u.weit = dazu(u.weit, S[3]); if (u.vor) u.vor = dazu(u.vor, S[0]);
 }
 export async function rueckseiten(url) {
   const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);

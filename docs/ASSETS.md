@@ -330,6 +330,12 @@ fliegende Schirmchen der alten Bausteine bleiben. Fehlt das Kit, bleibt alles be
 Beidseitigkeit über den Namen. Quellen in `tools/blumenwerk/`. Nahes Gras auf dem PC hat zwei gröbere Stufen (ab 9 m und 19 m, `grobHalm` in
 `morgenhain.js`, Dreiecke aus `morgenhain_fern.bin`).
 
+**Wüstenwerk (Paket 52, vom Projektinhaber bereitgestellt):** `wuestenwerk.glb`, `wuestenwerk_mobil.glb` (Bausteine `WK_<Name>`) mit `_fern.bin`: die elf
+Fundstücke der Ebene 4 (Saguaro, Kugelkakteen, Feigenkaktus, Drachenbaum, Blütenteppich, Steppenroller, Wüstenschiff, Riesenhand, Windspiel, Teeplatz,
+Töpferei), für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/wuestenwerk.js`, Quellen in `tools/wuestenwerk/`. Fehlt das Kit, bleiben die
+Objekte aus `lebenswelt/w4` stehen. Sandhügel am Fuß nehmen die Bodenfarbe der Stimmung an: `sandton.py` legt ihre Ecken eine Bildhöhe nach oben, der Stoff
+erkennt sie daran. Auf der Brille haben die Kits der Ebene 4 eine zusätzliche Stufe ab 12 m (`duenenglanz_mobil_vor.bin`, `duenenglanz_mobil_plus_vor.bin`).
+
 ## Reifkrone (Ebene 2)
 
 Die Modelle des Frostschlosses in High Poly, vom Projektinhaber bereitgestellt; die Rechte liegen beim Projektinhaber. 132 Modelle:

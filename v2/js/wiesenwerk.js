@@ -10,8 +10,8 @@ import { moveInfo, moveGeo, moveMaterial } from './rfmove.js';
 
 const S10 = Math.sin(Math.PI / 18), C10 = Math.cos(Math.PI / 18), GRAS = (p) => p.mat.name === 'MH_Grass' && !p.mov, FREI = (p) => p.mov && !p.mov.alt;
 // Ein Teil: [Baustein, x, y, z, Drehung um y, Größe, Bewegung, Drehpunkt (sonst x, y, z), Art, Stoff]; Bewegung = Werte wie extras.mov (rfmove.js)
-const starr = (spin, achse, osc = 0, hz = 0, hub = 0, hubhz = 0, takt = 0) => [spin, ...achse, osc, hz, hub, hubhz, 1, 1, 1, 0, 0, takt];
-const atmen = (hz, takt) => [0, 0, 1, 0, 0, 0, 0, 0, 0.965, 1.035, 1.6, hz, 0, takt], WIND = [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0];
+export const starr = (spin, achse, osc = 0, hz = 0, hub = 0, hubhz = 0, takt = 0) => [spin, ...achse, osc, hz, hub, hubhz, 1, 1, 1, 0, 0, takt];
+export const atmen = (hz, takt) => [0, 0, 1, 0, 0, 0, 0, 0, 0.965, 1.035, 1.6, hz, 0, takt], WIND = [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0];
 const wimpel = [1, 3, 5, 7].map(i => { const w = i * Math.PI / 4, s = Math.sin(w), c = Math.cos(w); return ['Ballon_Wimpel', s * 0.925, 2.655, c * 0.925, w, 1, [0, s, 0, c, 0, 0.33333, 0, 0, 1, 1, 0.64, 0, 0.07], null, 'tuch']; });
 //             x, z, Stielhöhe, Hut (Halbmesser), Farbe
 const FEEN = [[0, 0, 1.45, 0.58, 'B'], [0.70, 0.28, 0.92, 0.38, 'V'], [-0.62, 0.35, 1.08, 0.42, 'A'], [0.30, -0.62, 0.70, 0.30, 'B'], [-0.42, -0.48, 0.52, 0.24, 'V'], [0.95, -0.35, 0.46, 0.20, 'A'], [-1.0, -0.10, 0.40, 0.18, 'V'], [0.12, 0.72, 0.36, 0.17, 'B']], HUT = { B: 0.58, V: 0.40, A: 0.30 };
@@ -46,18 +46,23 @@ function verbinde(L) {
   const liste = (f) => { let v = 0; const W = []; for (const q of L) { for (const i of f(q) || q.index.array) W.push(i + v); v += q.attributes.position.count; } return v < 65536 ? Uint16Array.from(W) : Uint32Array.from(W); };
   if (L.some(q => q.userData.fern)) g.userData.fern = [liste(holen[0]), liste(holen[1])]; if (L.some(q => q.userData.weit)) g.userData.weit = liste(holen.weit); g.computeBoundingBox(); return g;
 }
+// Bausteine <alt>_<Name> bekommen die Teile aus der Tabelle (Kit mit dem Vorsatz <kurz>); auch für die Fundstücke der Wüste (wuestenwerk.js).
+// glanzstoff(m) gibt den Stoff der Teile mit dem Vermerk 'glanz' (leuchten immer)
+export function ersetze(tabelle, alt, kurz, glanzstoff) {
+  const EINS = new THREE.Vector3(0, 1, 0);
+  for (const [name, { bleibt, teile }] of Object.entries(tabelle)) {
+    const e = lib[`${alt}_${name}`]; if (!e || teile.some(([n]) => !lib[`${kurz}_${n}`])) continue; const gruppen = new Map();
+    teile.forEach(([n, x = 0, y = 0, z = 0, rot = 0, s = 1, mov, piv, art = 'starr', stoff], i) => { for (const p of lib[`${kurz}_${n}`].parts) {
+      const M = x || y || z || rot || s !== 1 ? new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(EINS, rot), new THREE.Vector3(s, s, s)) : null, still = stoff ? glanzstoff(p.mat) : p.mat, g = setze(p.geo, M);
+      let info = null; if (mov) { info = moveInfo(`${kurz}_${name}_Teil${i}`, art, piv || [x, y, z], g.boundingBox, mov); moveGeo(g, info); } const key = still.uuid + '|' + !!mov, n = g.attributes.position.count; let q = gruppen.get(key); if (!q || q.n + n > 65535) { gruppen.set(q ? key + '|' + gruppen.size : key, q || { still, info, L: [], n: 0 }); gruppen.set(key, q = { still, info, L: [], n: 0 }); } q.L.push(g); q.n += n; } });   // höchstens 65535 Ecken je Netz
+    const neu = [...gruppen.values()].filter(q => q.L.length).map(({ still, info, L }) => info ? { geo: verbinde(L), mat: moveMaterial(still), still, mov: info, node: info.name } : { geo: verbinde(L), mat: still });
+    e.parts = [...neu, ...e.parts.filter(p => bleibt(p))]; delete e.luecken; e.box = new THREE.Box3(); for (const p of e.parts) { p.geo.computeBoundingBox(); e.box.union(p.geo.boundingBox); }
+    delete lib[`${alt}_${name}_fern`]; delete lib[`${alt}_${name}_mittel`];   // die alten Fernnetze zeigen noch die alten Objekte; die neuen haben eigene Listen
+  }
+}
 const glanz = new Map(), glanzstoff = (m) => { if (!glanz.has(m)) { const c = m.clone(); c.name = m.name + '_Fee'; c.userData = { ...m.userData, shared: true }; glanz.set(m, c); GLANZ.push(c); } return glanz.get(m); };
 export async function ladeWiese(loadKit, leicht) {
-  if (NEU || !lib.MH_Windmuehle || !await ladeHD(loadKit, 'wiesenwerk', 'WS', leicht)) return; NEU = true; const EINS = new THREE.Vector3(0, 1, 0);
-  for (const [name, { bleibt, teile }] of Object.entries(BAU)) {
-    const e = lib['MH_' + name]; if (!e || teile.some(([n]) => !lib['WS_' + n])) continue; const gruppen = new Map();
-    teile.forEach(([n, x = 0, y = 0, z = 0, rot = 0, s = 1, mov, piv, art = 'starr', stoff], i) => { for (const p of lib['WS_' + n].parts) {
-      const M = x || y || z || rot || s !== 1 ? new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(EINS, rot), new THREE.Vector3(s, s, s)) : null, still = stoff ? glanzstoff(p.mat) : p.mat, g = setze(p.geo, M);
-      let info = null; if (mov) { info = moveInfo(`WS_${name}_Teil${i}`, art, piv || [x, y, z], g.boundingBox, mov); moveGeo(g, info); } const key = still.uuid + '|' + !!mov, n = g.attributes.position.count; let q = gruppen.get(key); if (!q || q.n + n > 65535) { gruppen.set(q ? key + '|' + gruppen.size : key, q || { still, info, L: [], n: 0 }); gruppen.set(key, q = { still, info, L: [], n: 0 }); } q.L.push(g); q.n += n; } });   // höchstens 65535 Ecken je Netz
-    const neu = [...gruppen.values()].map(({ still, info, L }) => info ? { geo: verbinde(L), mat: moveMaterial(still), still, mov: info, node: info.name } : { geo: verbinde(L), mat: still });
-    e.parts = [...neu, ...e.parts.filter(p => bleibt(p))]; delete e.luecken; e.box = new THREE.Box3(); for (const p of e.parts) { p.geo.computeBoundingBox(); e.box.union(p.geo.boundingBox); }
-    delete lib['MH_' + name + '_fern']; delete lib['MH_' + name + '_mittel'];   // die alten Fernnetze zeigen noch die alten Objekte; die neuen haben eigene Listen
-  }
+  if (NEU || !lib.MH_Windmuehle || !await ladeHD(loadKit, 'wiesenwerk', 'WS', leicht)) return; NEU = true; ersetze(BAU, 'MH', 'WS', glanzstoff);
 }
 fuerEbene(1, () => tauscheHD('WS', () => null));
 
