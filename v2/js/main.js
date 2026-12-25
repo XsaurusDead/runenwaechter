@@ -56,6 +56,7 @@ import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo, stimme } from './voice.js';
 import { RUNES } from './runes.js';
 import { Warmer } from './warm.js';
+import { BERGUNG, grafik, wacheGrafik } from './bergung.js';
 import { ladeBosswerk } from './bosswerk.js';
 import './bossbild.js';
 import { FASSUNG } from './umriss.js';
@@ -73,6 +74,7 @@ const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
 // ================================================================ Grundgerüst
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+wacheGrafik(renderer.domElement, () => bergeStand());
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
@@ -627,7 +629,7 @@ async function hostLobby(pub) {
 }
 // Abgerissene Verbindung (WLAN, Brille kurz abgesetzt): eine Weile von selbst neu verbinden. Der Mitspieler bleibt so lange in seiner Welt
 // und spielt danach im selben Run weiter; der Host erkennt ihn an seiner Kennung und gibt ihm seinen Platz zurück.
-const CID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const CID = BERGUNG?.cid || Math.random().toString(36).slice(2) + Date.now().toString(36);
 async function hostLost() {
   if (MP.role !== 'client' || MP.rejoin) return;
   const code = net.code, tok = MP.rejoin = {}, ende = performance.now() + 50000;
@@ -843,6 +845,7 @@ let time = 0, birdT = 4;
 let pannen = 0; const panne = (wo, e) => { if (pannen++ < 25) console.error(wo, e); };
 let lockHint = false;   // Browser: Hinweis „Klicken, um mit der Maus zu steuern“
 renderer.setAnimationLoop(() => {
+  if (grafik.weg) return;   // das Gerät hat die Grafik weggenommen, gleich lädt die Seite neu (bergung.js)
   const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt; tempo.bild(raw, !warmer.job && fadeDir === 0 && (G.state === 'play' || G.state === 'hub'));
   STATS.n++; STATS.t += raw; if (STATS.t >= 0.5) { STATS.fps = Math.round(STATS.n / STATS.t); STATS.n = 0; STATS.t = 0; STATS.calls = renderer.info.render.calls; STATS.tris = renderer.info.render.triangles; }
   try { update(dt); } catch (e) { panne('Spielablauf', e); }
@@ -958,6 +961,7 @@ function enterHub(mode) {
   if (mode === 'vr') rig.setVR(); else if (mode === 'desk') { rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); }
   MP.myRun = null;
   burg.betreten();   // jeder Spieler wacht in seinem eigenen Zimmer auf
+  if (mode && fort) laufFortsetzen();
   setTimeout(() => { if (G.state === 'hub') reise.hole(profile.level); }, 5000);   // Bild der zuletzt gewählten Ebene für die Reise
   applyEquip(); stations.refresh(); checkAchievements();
   // Die ersten Besuche im Schloss: womit man etwas benutzt und wie man sich zurechtfindet
@@ -1044,7 +1048,25 @@ function endRun(ev, silent = false) {
 // Abbruch über das Pausenmenü: zählt als gescheitert
 function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ win: false, time: Math.round(s.time), kills: s.kills, coins: s.coins, reward: 0 }, true); transition(() => enterHub()); }
 
+// Geht die Grafik verloren (bergung.js): Spielstand, Lobby und der laufende Run überstehen das Neuladen. Die Ebene beginnt danach von vorn, Zauber, Tränke und Münzen bleiben.
+let letzterStand = null, fort = BERGUNG && !BERGUNG.code ? BERGUNG.lauf : null;
+function standJetzt() {
+  const s = { slot: activeSlot(), code: MP.role === 'client' ? net.code : null, cid: CID, coins: G.state === 'play' ? G.coins | 0 : 0, lauf: null };
+  if (G.state === 'play' && LP.alive && G.level) s.lauf = { level: G.level.id, diff: DIFFS.indexOf(G.diff), run: MP.myRun, kette: CHAIN, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };
+  return s;
+}
+function bergeStand() {
+  let s = standJetzt(); if (!s.lauf && letzterStand && performance.now() - letzterStand[0] < 5000) s = letzterStand[1];   // die Brille beendet VR kurz vorher
+  if (s.coins) { profile.coins += s.coins; s.coins = 0; } saveProfile(); return s;
+}
+function laufFortsetzen() {
+  const b = fort, lvl = LEVELS.find(l => l.id === b.level && l.built), diff = DIFFS[b.diff]; fort = null; if (!lvl || !diff || MP.role === 'client') return;
+  announce([{ t: 'Dein Abenteuer geht weiter', c: '#ffe2a0' }, { t: `${lvl.name} beginnt von vorn, deine Zauber und Tränke hast du noch`, c: '#ffffff' }], 3.2);
+  setTimeout(() => { if (G.state !== 'hub' || fadeDir > 0) return; transition(() => { resetPlayer(diff); G.slots = b.slots; Object.assign(LP, b.lp); CHAIN = b.kette || []; return beginLevel(lvl, diff, true); }); }, 3000);
+}
+
 function backToMenu() {
+  letzterStand = G.state === 'play' ? [performance.now(), standJetzt()] : null;
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
   if (MP.role === 'client' && G.state === 'play') MP.stash = { run: MP.myRun, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };   // wer im selben Run wieder einsteigt (VR kurz verlassen), behält seine Zauber
   reise.ende(true); clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
@@ -1142,6 +1164,11 @@ setLoad('Entzünde die Kerzen …');
   await hub.spiegel.probe(() => warmer.run({ runes: false, ready: Promise.all([rig.stab?.bereit, rig.charm?.bereit, hub.auslage?.(), ladePrunk(lightKits())]), more: [prunkMuster(), ...(herzblatt.buch ? [herzblatt.buch.root] : [])] }), volk); hub.alles = false;
 }
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
+if (BERGUNG && playerName() && SLOTS.includes(BERGUNG.slot)) {   // nach einem Neustart der Grafik gleich weiter statt von vorn durchs Menü
+  chooseSlot(BERGUNG.slot); const b = $('bergtext'), l = BERGUNG.lauf && LEVELS.find(q => q.id === BERGUNG.lauf.level); b.hidden = false;
+  b.textContent = 'Das Gerät hatte die Grafik angehalten, dein Stand ist gesichert. ' + (BERGUNG.code ? 'Du trittst der Lobby gerade wieder bei …' : l ? `Starte einfach wieder: Es geht in „${l.name}“ weiter.` : 'Starte einfach wieder.');
+  if (BERGUNG.code) { const L = BERGUNG.lauf; joinLobby(BERGUNG.code).then(() => { if (MP.role !== 'client') { b.textContent = 'Das Gerät hatte die Grafik angehalten, dein Spielstand ist gesichert. Die Lobby ist nicht mehr erreichbar.'; return; } if (L) MP.stash = { run: L.run, slots: L.slots, lp: L.lp }; b.textContent = 'Das Gerät hatte die Grafik angehalten. Du bist wieder in der Lobby, starte einfach mit VR oder Browser.'; }); }
+}
 // Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)
 { const waehle = hub.setLevel; let uhr = 0; hub.setLevel = (i) => { waehle.call(hub, i); clearTimeout(uhr); if (LEVELS[i]?.built) uhr = setTimeout(() => vorholen(LEVELS[i].id, lightKits()), 900); }; }
 // Ebene 1 und die Zaubereffekte laden im Hintergrund, während man im Menü oder Schloss ist
