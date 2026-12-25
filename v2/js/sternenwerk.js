@@ -168,6 +168,7 @@ void main() {
     #endif
     vec3 spek = art == 10 ? c : mix(vec3(0.55, 0.62, 0.74), vec3(0.95), g) * (0.25 + 0.75 * c); vec3 u = um(r, 3.2 - 2.6 * g); float fr = pow(1.0 - ne, 4.0);
     float hu = dot(u, vec3(0.3, 0.55, 0.15)); u *= 0.35 + 1.5 * smoothstep(0.0, 0.42, hu); c = spek * (u * 1.9 + 0.075) + mix(spek, vec3(1.0), 0.62) * u * u * 0.85 + mix(spek, vec3(1.0), 0.5) * fr * u * 0.55; c += spek * vec3(1.0, 0.86, 0.6) * pow(max(0.0, dot(n, normalize(vec3(0.25 + 0.35 * sin(uT * 0.55), 0.62, 0.75)))), 60.0) * 0.8;
+    c /= 1.0 + smoothstep(0.55, 0.92, 1.0 - abs(vN.z)) * 1.7 * max(0.0, max(c.r, c.g) - 0.30);   // Innenwände der Rahmen: von der Seite gesehen spiegeln sie das Licht als weißen Streifen, das dämpft diese Zeile
     #ifdef PLATTE
     #if PLATTE == 1
     float zu = vI.a; float he = dot(c, vec3(0.35, 0.5, 0.15)); c = zu > 1.5 ? c * 1.15 : zu > 0.8 ? c * vec3(0.76, 0.78, 0.84) : zu > 0.5 ? mix(vec3(he), c, 0.55) * vec3(0.40, 0.42, 0.46) : he * (zu > -0.5 ? vec3(0.30, 0.41, 0.58) : vec3(0.16, 0.22, 0.32));
