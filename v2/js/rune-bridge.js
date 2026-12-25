@@ -3,7 +3,7 @@ import { SPELLS } from './spells.js';
 import { RunePlayer,preloadRunes } from './rune-player.js';
 import { sfx } from './audio.js';
 import { zauberDa,klangVon,TH } from './zauberwerk.js';
-import { stoss,knall,saeule } from './zauberkunst.js';
+import { stoss,treffer,knall,saeule } from './zauberkunst.js';
 import './zauberkunst2.js';
 import './zauberkunst3.js';
 import { NEU_KEYS } from './zauberwesen.js';
@@ -119,6 +119,11 @@ export class RuneBridge extends RunePlayer {
   }
   // Explosion ohne eigenen Einschlag (Anhänger, Gegner): das Zauberwerk zeichnet sie in den Farben der Schule. Kam gerade ein Einschlag an dieser Stelle, zeigt der schon alles.
   stoss(e){if(!zauberDa())return false;stoss(this.zw,e);return true}
+  // Schaden an einem Gegner: Trefferfunken, sofern dort nicht gerade ein Einschlag zu sehen ist; je Gegner höchstens gut dreimal in der Sekunde
+  getroffen(v,c){
+    if(!zauberDa())return;const w=this.zw,p=v.root.position,t=w.t;if(t-(v.funkT??-9)<.3&&t>=(v.funkT??0))return;v.funkT=t;
+    w.nach(.07,()=>{if(v.dead&&!v.root.parent||w.treffer.some(q=>w.t-q[2]<.4&&Math.hypot(q[0]-p.x,q[1]-p.z)<1.4+(v.def.radius||.5)))return;treffer(w,V(p.x,p.y+(v.def.hc||.8),p.z),Math.min(1.6,v.def.radius||.5),c)});
+  }
   channel(key,id,name,opt){
     let f=this.channels.get(key);
     if(!this.live.has(f)){

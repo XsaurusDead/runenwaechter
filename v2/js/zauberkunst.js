@@ -51,6 +51,9 @@ function knall(w, p, r, th, { rauch = 1, brand = 2, funken = 1, ball = 1, ring =
 }
 // Explosion aus dem Spielkern (boom): nur zeichnen, wenn hier nicht gerade ein Zauber eingeschlagen ist
 const SCHULE = { feuer: TH.feuer, eis: TH.eis, sturm: TH.sturm, natur: TH.natur, schatten: TH.schatten, arkan: TH.arkan };
+// Getroffener eines Flächenzaubers: kurzes Aufblitzen in den Farben der Schule (Reihenfolge wie DMG_COLORS in view.js)
+const FARBZAHL = [TH.arkan, TH.feuer, TH.sturm, TH.eis, TH.natur, TH.schatten];
+export function treffer(w, p, r, c) { const th = FARBZAHL[c] ?? TH.arkan, sd = Math.random() * 6; w.funk(p, 11, { th, v: 3.4, r: r * 0.6, leben: 0.45, gr: 0.05, zieh: 0.09 }); w.lauf(0.26, (dt, t, k) => { w.glanz(p, 0.6 + r, th, 0.8 * (1 - k), 0, 0, 0, sd); w.glanz(p, 0.5 + r * 0.7, th, 1 - k, 1, sd); }); }
 export function stoss(w, e) { const p = V(e.x, e.y, e.z), r = Math.min(4, e.r || 1), t = w.t; w.nach(0.07, () => { if (w.treffer.some(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 1.6 + r * 0.4 && q[2] > t - 0.3)) return; knall(w, p, r, SCHULE[e.el] ?? TH.feuer, { licht: false }); }); }
 // Säule aus Licht
 const saeule = (w, p, r, h, th, d = 0.8, kraft = 1) => { const sd = Math.random(); w.lauf(d, (dt, t, k) => w.huelle('saeule', p, sd * 6, V(r * (1 + 0.15 * k), h, r * (1 + 0.15 * k)), th, { k, sd, kraft })); };
