@@ -10,6 +10,7 @@ import { disposeGroup, figurStufen, lib } from './assets.js';
 import { ladeHimmel, bilderFuer } from './himmel.js';
 import { ladeWasser, ladeWasserleben } from './wasser.js';
 import { registerFx, registerLooks } from './view.js';
+import { wuchtAnmelden } from './wucht.js';
 import { registerEnemies } from './sim.js';
 import { MINI, MINI_LOOKS, ladeMini, lagerDeko } from './minibosse.js';
 import { FAUNA, loadFauna, addFauna } from './fauna.js';
@@ -117,7 +118,7 @@ export const script1 = {
 
 // ---------------------------------------------------------------- Anbindung (gleiche Form für alle Ebenen, siehe levels.js)
 export const meta = { id: 1, ambient: 'wiese' };
-export function register() { registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); registerEnemies({ keiler: MINI.keiler }); registerLooks({ keiler: MINI_LOOKS.keiler }); }   // die übrigen Gegner der Ebene 1 stehen direkt in sim.js und view.js
+export function register() { wuchtAnmelden(registerFx); registerFx('pfeilplatte', (view, ev) => view.world.trapFx?.(ev)); registerEnemies({ keiler: MINI.keiler }); registerLooks({ keiler: MINI_LOOKS.keiler }); }   // die übrigen Gegner der Ebene 1 stehen direkt in sim.js und view.js
 let LEICHT = false;
 const FILES = { spider: 'BrambleSpider', rat: 'SporeDuelist', wasp: 'GroveSpirit', snake: 'ThornScout', wolf: 'BriarWolf', orc: 'ForestGiant', frog: 'frog', stag: 'stag', deer: 'deer', fox: 'fox' };   // Schlüssel in der Simulation -> Modelldatei
 export async function load({ loadKit, loadCreature, light }) {

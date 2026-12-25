@@ -55,6 +55,7 @@ import { FOLIAGE, FROST } from './assets.js';
 import { LobbyDir, fetchLobbies } from './lobbydir.js';
 import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo, stimme } from './voice.js';
 import { RUNES } from './runes.js';
+import { wuchtVorlegen } from './wucht.js';
 import { Warmer } from './warm.js';
 import { BERGUNG, grafik, wacheGrafik } from './bergung.js';
 import { ladeBosswerk } from './bosswerk.js';
@@ -1010,6 +1011,7 @@ async function beginLevel(lvl, diff, carry, seed) {
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
   wasserVorbereiten(renderer);
+  wuchtVorlegen(G.view);
   await warmer.run({ stand: (k) => reise.stand('Kreaturen erwachen, Zauber laden sich auf …', 0.84 + 0.15 * k), skip: [hub.group], keys: levelMobs[lvl.id] || [], more: [...G.view.samples(), prunkMuster()], ohne: fremdeFx(lvl.id), ready: G.view.runeFX.ready });
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus

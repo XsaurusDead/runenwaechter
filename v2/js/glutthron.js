@@ -18,6 +18,7 @@ import { sichtfeld } from './erzherz.js';
 import { baueArena, arenaDa, LICHTTON, WELTLICHT } from './arenen.js';
 import { baueStadt5, festungDa } from './stadt5.js';
 import { portalauftritt, aufstieg } from './tore.js';
+import { lavaausbruch } from './ausbruch.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
@@ -404,15 +405,17 @@ export function baueGlutthron(L, scene, Q = 1) {
   const wetter = hatHimmel(['dunst']) ? new Wetter(group, { leicht: istLeicht(), karte: false, wind: [0.5, 0.25], sonne: [0, -1, 0] }) : null, LUFT5 = { sonne: [0, -1, 0], glut: 0.16, farbe: [1.0, 0.34, 0.08], schaerfe: 1.3 };
   wetter?.glut({ n: 260, hoehe: 13, tempo: 1.1 }).staub({ n: 260, farbe: [0.40, 0.31, 0.30], hell: 0.3, asche: true, groesse: 0.011, hoehe: 9, dichte: 0.85 }).schwaden({ n: 44, farbe: [0.46, 0.17, 0.09], dichte: 0.44, hoehe: 1.9, breite: 5, B: 56, y: 0.05, licht: 0.4 }).decke({ y: 35, sack: 7, R: 72, farbe: [0.20, 0.10, 0.10], hell: [1.0, 0.36, 0.10], glut: 0.75, dichte: 0.80, mass: 0.0080, zug: [0.010, 0.005], dreht: 0.010 });
   // ---- Laufzeit
+  const arenaBau = Array.isArray(L.arenaBau) ? L.arenaBau : L.arenaBau?.teile || [];   // Fontänen, Runenwelle und Augenfeuer beim Stufenwechsel (ausbruch.js); die Augen gehören zum Riesenschädel der Arena
+  const ausbruch = lavaausbruch(group, { R: PLAT_R, y: LAVA_Y, leicht: !fein, frei: (x, z) => !L.walk(x, z, 3) && !imFall(x, z, 4) && !imBau(x, z, 2) && !arenaBau.some(o => Math.hypot(o.x - x, o.z - z) < 3.4), augen: arenaDa(5) ? [-1, 1].map(s => ({ x: s * 6.7, y: 12.7, z: -40.2, r: 1.45 })) : [] });
   let heatT = 1, exitOn = 0, exitTarget = 0, emit = 0; const tmp = V(), zeige = (an) => { exit.visible = an; if (eigen) eigen.visible = an; }, heb = () => { if (!eigen) return; eigen.position.set(exit.position.x - L.exit.x, exit.position.y, exit.position.z - L.exit.z); eigen.updateMatrix(); eigen.updateMatrixWorld(true); };
   const world = {
     group, fog: new THREE.Fog(fogColor.getHex(), 38, 205), background: new THREE.Color(0x2a0d07), falls,
-    reset() { heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; heim.zu(); heimAuf.zu(); zeige(false); },
+    reset() { ausbruch.zu(); heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; heim.zu(); heimAuf.zu(); zeige(false); },
     dispose() { disposeGroup(group); },
-    onObj(ev) { if (ev.k === 'l3portal') { exitTarget = 1; zeige(true); heimAuf.auf(); heb(); } else if (ev.k === 'l3phase') heatT = 1 + ev.p * 0.55; },
+    onObj(ev) { if (ev.k === 'l3portal') { ausbruch.ende(); exitTarget = 1; zeige(true); heimAuf.auf(); heb(); } else if (ev.k === 'l3phase') { heatT = 1 + ev.p * 0.55; if (ev.p > 0) ausbruch.los(ev.p); else ausbruch.ende(); } },
     update(dt, t, camPos, fx) {
       nimmLuft(wetter ? { ...LUFT5, glut: 0.16 + (U.heat.value - 1) * 0.14 } : null, t); wetter?.update(dt, t, camPos);
-      FROST.value = 0; RFT.value = t; halle.visible = sicht.halle(camPos.x, camPos.z); U.heat.value += (heatT - U.heat.value) * Math.min(1, dt * 0.8);
+      FROST.value = 0; RFT.value = t; halle.visible = sicht.halle(camPos.x, camPos.z); U.heat.value += (heatT + ausbruch.puls * 0.7 - U.heat.value) * Math.min(1, dt * (ausbruch.puls > 0 ? 2.4 : 0.8)); ausbruch.update(dt, t);
       if (exitTarget) { if (heimAuf.k < 1 || !heim.an || exitOn < 1) { heimAuf.update(dt, t, fx); heb(); } if (heimAuf.k >= 1) heim.auf(); heim.update(dt, t, fx); } exitOn = Math.min(1, heim.offen); exitGlow.material.opacity = exitOn * (0.26 + Math.sin(t * 3) * 0.06);
       krone?.update(dt, t, camPos); if (burg) { burg.gruppe.visible = halle.visible || camPos.z < 100; burg.update(dt, t, camPos, fx); } glowBig.material.opacity = 0.26 + Math.sin(t * 1.7) * 0.04 + (U.heat.value - 1) * 0.12; flameGlow.material.size = 1.9 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.06; core.intensity = 6 + U.heat.value * 3 + Math.sin(t * 2.3) * 1.2;
       if (!fx) return; emit += dt * 14 * Q; let n = Math.floor(emit); emit -= n;
