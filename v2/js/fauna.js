@@ -35,6 +35,7 @@ const KIND = {
 };
 
 // Ein Tier: home = { x, z }, ok(x, z) = darf dort laufen, H(x, z) = Bodenhöhe, line = [dx, dz] für Läufer in einer Reihe
+class Kleintier { constructor(s) { this.s = s; } get alive() { return !this.s.dead; } }   // eine Klasse statt get im Objekt (siehe Lage in lebenswelt.js)
 function makeCritter(id, home, H, ok, rnd, o = {}) {
   const k = KIND[id], c = spawnCreature(id), root = new THREE.Group(); root.add(c.root);
   for (const m of c.mats) m.userData.shared = false;
@@ -47,9 +48,8 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
   play(k.m === 'walk' ? 'Idle' : 'Fly'); c.mixer.update(rnd() * 3);
   const skel = knochenVon(root); let lag = 0, bild = Math.floor(rnd() * 6);
   const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; root.scale.setScalar(1); c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
-  return {
+  return Object.assign(new Kleintier(s), {
     root, id,
-    get alive() { return !s.dead; },
     pos: () => root.position,
     // Explosion in der Nähe: Besiegt-Clip, Flieger stürzen zu Boden; nach einer Weile kommt das Tier zurück
     hit() { if (s.dead || !root.visible) return; s.dead = (A.Death?.getClip().duration || 1) + 1.6; s.vy = 0; play('Death', 0.08, true); },
@@ -95,7 +95,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
       if (!vis) return; lag += dt; const dran = (bild++) % takt(dc, 12) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
     },
     dispose() { c.mixer.stopAllAction(); c.mixer.uncacheRoot(c.root); root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of c.mats) m.dispose(); root.removeFromParent(); },
-  };
+  });
 }
 
 // Plätze je Ebene aus dem Layout würfeln und die Tiere an die Welt hängen (update, reset, dispose werden umhüllt).

@@ -171,7 +171,7 @@ export class View {
     this.fogR = s.fog || 0;
     const seen = new Set();
     for (const a of s.e) {
-      const [id, ki, x, y, z, rot, hp, st, wind, flags, atk] = a;
+      const id = a[0], ki = a[1], x = a[2], y = a[3], z = a[4], rot = a[5], hp = a[6], st = a[7], wind = a[8], flags = a[9], atk = a[10];   // einzeln gelesen: Zerlegen erzeugt je Gegner und Bild Müll
       seen.add(id);
       let v = this.enemies.get(id);
       if (!v) v = this.createEnemy(id, ENEMY_KEYS[ki], x, y, z, rot);
@@ -204,7 +204,10 @@ export class View {
     const c = spawnCreature(key);
     const root = new THREE.Group(); root.add(c.root); c.root.scale.setScalar(look.s); if (look.lift) c.root.position.y = look.lift; // schwebende Gegner
     root.position.set(x, y, z); root.rotation.y = rot;
-    const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, shs: def.radius * 3.2, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8 };
+    const v = { id, key, def, look, root, model: c.root, mixer: c.mixer, actions: c.actions, mats: c.mats, shs: def.radius * 3.2, cur: null, tx: x, ty: y, tz: z, trot: rot, hp: 100, st: 8, t: Math.random() * 10, flashT: 0, tint: -1, lastSt: -1, grazeT: Math.random() * 8,
+      // Was erst im Lauf dazukommt, steht von Anfang an da: gleiche Bauart für alle (siehe gleiche in sim.js)
+      lx: x, lz: z, wx: 0, wz: 0, gehT: 0, vorT: 0, lag: 0, missing: 0, shx: 1e9 + 0.5, shz: 1e9 + 0.5, shy: undefined, wind: 0, mv: 0, slow: false, run: false, stun: false, atk: 0, curse: false, mark: false, rooted: false, burn: false, poison: false, halt: false, furcht: false, air: false, dead: undefined, gone: undefined, die: undefined,
+      spawnClip: undefined, holdT: undefined, h: 0, tall: false, hang: null, bar: undefined, fill: undefined, barW: undefined, balken: undefined, bossBar: undefined, bossFill: undefined, bossW: undefined, bossStrich: undefined, skel: undefined, takt: null, swung: undefined, hieb: undefined, altClip: undefined, atkClip: undefined, nAtk: undefined, hitT: undefined, hitAt: undefined, hitClip: undefined, blitzAt: undefined, fxSt: undefined, sign: undefined, marker: undefined, killEl: undefined, stoss: undefined, zorn: undefined, glimm: undefined };
     for (const m of c.mats) m.userData.base = m.emissive.clone();
     c.root.traverse(o => { if (o.isMesh) { dissolvable(o.material, o.geometry, look.saum); if (def.boss) o.frustumCulled = false; } });
     // look.spawn: wer erst während der Ebene erscheint (nicht beim Laden), spielt einmal seinen Auftritt (Mumie steigt aus dem Sarg …)
@@ -257,7 +260,7 @@ export class View {
   }
   // Gefälle des Bodens unter einer Figur (Höhe je Meter nach +x und +z), neu nach jeweils 8 cm Weg. Stufen und Kanten zählen nicht.
   gefaelle(v) {
-    const g = v.hang, { x, z } = v.root.position; if (g.px != null && Math.abs(x - g.px) + Math.abs(z - g.pz) < 0.08) return g;
+    const g = v.hang, x = v.root.position.x, z = v.root.position.z; if (g.px != null && Math.abs(x - g.px) + Math.abs(z - g.pz) < 0.08) return g;
     const H = this.L.heightAt, r = g.r, steig = (d) => Math.abs(d) > r * 1.7 ? 0 : d / (2 * r);
     g.px = x; g.pz = z; g.gx = steig(H(x + r, z) - H(x - r, z)); g.gz = steig(H(x, z + r) - H(x, z - r)); return g;
   }

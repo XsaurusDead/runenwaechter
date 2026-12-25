@@ -1,4 +1,7 @@
 // Kollisionen in der Ebene: Kreise (Bäume, Felsen) und Strecken (Hauswände), in einem Raster abgelegt.
+// Kreise und Strecken haben dieselbe Bauart (gleiche Felder, gleiche Reihenfolge), sonst liest der Browser sie in den Prüfungen langsam und erzeugt dabei Müll
+class Hindernis { constructor(t, x, z, ax, az, bx, bz, r, tag) { this.t = t; this.x = x; this.z = z; this.ax = ax; this.az = az; this.bx = bx; this.bz = bz; this.r = r; this.tag = tag; this.off = false; this.seen = 0; this.niedrig = undefined; this.fern = undefined; this.genau = undefined; this.of = undefined; this.statt = undefined; } }
+
 export class Colliders {
   constructor(cell = 8, R = 112) { this.cell = cell; this.R = R; this.grid = new Map(); this.all = []; this.stamp = 0; }
   _key(cx, cz) { return cx * 4096 + cz; }
@@ -12,8 +15,8 @@ export class Colliders {
   }
   // fern: zählt nur für Blicke und Schüsse, Schritte halten die passgenauen Formen auf (umriss.js)
   // niedrig: hält nur Schritte auf, Blicke und Schüsse gehen darüber hinweg (Bett, Tisch, liegende Säule). 2 = zählt auch bei der Wegsuche nicht (enge Räume)
-  addCircle(x, z, r, tag) { const c = { t: 0, x, z, r, tag, off: false, seen: 0 }; this._insert(c, x - r, z - r, x + r, z + r); return c; }
-  addSeg(ax, az, bx, bz, r = 0.18, tag) { const c = { t: 1, ax, az, bx, bz, r, tag, off: false, seen: 0 }; this._insert(c, Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r); return c; }
+  addCircle(x, z, r, tag) { const c = new Hindernis(0, x, z, undefined, undefined, undefined, undefined, r, tag); this._insert(c, x - r, z - r, x + r, z + r); return c; }
+  addSeg(ax, az, bx, bz, r = 0.18, tag) { const c = new Hindernis(1, undefined, undefined, ax, az, bx, bz, r, tag); this._insert(c, Math.min(ax, bx) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(az, bz) + r); return c; }
 
   // Hindernisse (Menge) ganz herausnehmen
   entferne(M) { this.all = this.all.filter(c => !M.has(c)); for (const [k, a] of this.grid) if (a.some(c => M.has(c))) this.grid.set(k, a.filter(c => !M.has(c))); }

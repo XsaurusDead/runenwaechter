@@ -1228,6 +1228,10 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   Reicht das nicht (oder ist die Rate festgelegt), beginnen die gröberen Fassungen der Ferne früher: Faktor 1,5, dann 2,2 auf die Entfernung
   (`ZELLEN.naeher` in `cells.js`). Nach einer Minute ohne Aussetzer geht es eine Stufe zurück; ruckelt es dann binnen einer halben Minute wieder,
   bleibt es für diese Sitzung bei der gröberen Stufe. Die Bildraten-Anzeige in den Einstellungen nennt die Stufe („Ferne gröber“).
+- **Gleiche Bauart (`spawn` und `gleiche` in `sim.js`, `createEnemy` in `view.js`, `Hindernis` in `collide.js`, `Lage` in `lebenswelt.js`):** Objekte, die
+  je Bild zu Dutzenden gelesen werden, haben alle dieselben Felder in derselben Reihenfolge. Sonst liest der Browser sie langsam und legt für jede
+  gelesene Kommazahl ein Objekt an. Im Grasland sank der Speichermüll dadurch von 309 auf 163 KB je Bild (weniger Pausen durch das Aufräumen).
+  Neue Felder an Gegnern oder Datenblättern darum dort in die Vorlage eintragen; keine Objekte mit eigenem `get` in Listen, dafür eine Klasse.
 - **Mehrspieler, Verbindung (`net.js`, `hostLost` in `main.js`):** Reißt die Leitung zum Host ab, verbindet sich der Mitspieler 50 Sekunden
   lang von selbst neu. Er bleibt in seiner Welt; der Host erkennt ihn an seiner Kennung (`CID`), gibt ihm seinen Platz zurück und reicht den
   Weltstand nach. Der Weltstand (`MP.log`) hält je Ding nur das letzte `obj`-Ereignis, Schlüssel `k` + `i`/`id`: Neue Ereignisse müssen den

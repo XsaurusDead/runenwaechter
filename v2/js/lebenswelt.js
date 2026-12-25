@@ -73,6 +73,9 @@ const ART = {
 const winkel = (d) => ((d + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
 
 // Ein Tier. t = { id, x, z, r, sitz?, y?, yaw?, haengt? } aus lebensplan.js, H = Bodenhöhe, ok(x, z) = darf dort laufen
+// Lage eines Tiers. Eine Klasse, weil Objekte mit eigenen get-Abfragen im Browser zu langsamen Wörterbüchern werden (jedes Lesen erzeugte Müll)
+class Lage { constructor(s) { this.s = s; this.rad = 0; this.da = false; this.dist = 0; this.d2 = 1e9; } get x() { return this.s.x; } get z() { return this.s.z; } }
+
 export function makeTier(t, H, darf, rnd, herde = null) {
   // Tiere einer Welt weichen einander aus: niemand geht oder stellt sich näher als eine halbe Körperlänge an ein anderes heran
   const ok = (x, z) => { if (!darf(x, z)) return false; if (herde && ich.rad) for (const o of herde) if (o !== ich && o.rad) { const d = (x - o.x) ** 2 + (z - o.z) ** 2, R = ich.rad + o.rad; if (d < R * R && (!ich.da || d < (s.x - o.x) ** 2 + (s.z - o.z) ** 2)) return false; } return true; };
@@ -81,7 +84,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
   const play = (n, fade = 0.3, einmal = false, tempo = 1) => { const a = A[n]; if (!a) return 0; if (cur === a && !einmal) { a.timeScale = tempo; return 0; } a.reset(); a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = einmal; a.timeScale = tempo; if (cur && cur !== a) a.crossFadeFrom(cur, fade, false); a.play(); cur = a; name = n; return a.getClip().duration; };
   const s = { x: t.x, z: t.z, y: t.y ?? H(t.x, t.z), yaw: t.yaw ?? rnd() * 6.283, tx: t.x, tz: t.z, wait: rnd() * 4, tun: 'Idle', rennt: 0, flug: 0, a: rnd() * 6.283, schreck: 0 };
   const skel = knochenVon(root), feld = t.r || 0; let lag = 0, bild = Math.floor(rnd() * 6), neig = 0, neigZ = 0;
-  const ich = { rad: 0, da: false, get x() { return s.x; }, get z() { return s.z; } }; if (!k.haengt && !k.sitzt && feld) { const b = new THREE.Box3().setFromObject(root); ich.rad = Math.min(1.1, (b.max.z - b.min.z) * 0.42); }
+  const ich = new Lage(s); if (!k.haengt && !k.sitzt && feld) { const b = new THREE.Box3().setFromObject(root); ich.rad = Math.min(1.1, (b.max.z - b.min.z) * 0.42); }
   if (!ok(s.x, s.z) && feld) for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, d = 0.4 + rnd() * feld, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (ok(x, z)) { s.x = s.tx = x; s.z = s.tz = z; break; } }
   const ziel = () => { if (s.folgt > 0 && s.wem) { const w = Math.atan2(s.x - s.wem.x, s.z - s.wem.z) + (rnd() - 0.5) * 1.6, x = s.wem.x + Math.sin(w) * 0.95, z = s.wem.z + Math.cos(w) * 0.95; if (Math.hypot(x - s.x, z - s.z) > 0.5 && ok(x, z) && ok((x + s.x) / 2, (z + s.z) / 2)) { s.tx = x; s.tz = z; return true; } } for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * feld, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (ok(x, z) && ok((x + s.x) / 2, (z + s.z) / 2)) { s.tx = x; s.tz = z; return true; } } return false; };
   // Was in der Pause geschieht: fressen, sich strecken, wachen … oder einfach schauen
@@ -89,8 +92,8 @@ export function makeTier(t, H, darf, rnd, herde = null) {
     if (extra.length && w < oft) { const n = extra[Math.floor(rnd() * extra.length)], d = A[n].getClip().duration, soll = k.lange?.[n]; s.tun = n; s.wait = soll ? soll * (0.7 + rnd() * 0.6) : d * (d < 2.5 ? 2 : 1); } else if (A.Eating && w < oft + (k.frisst || 0) * (1 - oft)) s.tun = 'Eating'; else s.tun = 'Idle'; };
   ich.da = true; herde?.push(ich); const start = { x: s.x, z: s.z };
   play('Idle'); c.mixer.update(rnd() * 3); if (k.haengt) s.y = t.y;
-  return {
-    root, id: t.id, get x() { return s.x; }, get z() { return s.z; }, get rad() { return ich.rad; }, dist: 0, d2: 1e9,
+  return Object.assign(ich, {
+    root, id: t.id,
     schreck(x, z) { s.schreck = 2.5 + rnd(); const l = Math.hypot(s.x - x, s.z - z) || 1; s.ux = (s.x - x) / l; s.uz = (s.z - z) / l; if (k.haengt) s.flug = 7; },
     // Gestreichelt: bleibt stehen, schaut hin, räkelt sich und läuft dem Gast eine Weile nach
     streichel(wem) { s.tx = s.x; s.tz = s.z; s.schreck = s.rennt = 0; s.wem = wem; s.folgt = 40; s.mag = 3.2; s.tun = A.Strecken && rnd() < 0.55 ? 'Strecken' : A.Putzen && rnd() < 0.5 ? 'Putzen' : 'Idle'; s.wait = s.tun === 'Idle' ? 3 : Math.max(2.5, A[s.tun].getClip().duration); return { x: s.x, y: s.y, z: s.z }; },
@@ -122,7 +125,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
       lag += dt; const dran = (bild++) % takt(d, 10) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
     },
     dispose() { c.mixer.stopAllAction(); c.mixer.uncacheRoot(c.root); root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of c.mats) m.dispose(); root.removeFromParent(); },
-  };
+  });
 }
 
 // Steppenroller: der Wind treibt ihn in Böen über den Sand, er rollt, hüpft und prallt von Hindernissen ab
@@ -130,7 +133,7 @@ function makeRoller(t, H, frei, rnd, e) {
   const g = new THREE.Group(), kern = new THREE.Group(), box = e.box, rad = (box.max.y - box.min.y) / 2 * 0.92, my = (box.max.y + box.min.y) / 2; g.add(kern);
   for (const p of e.parts) { const m = new THREE.Mesh(p.geo, p.still || p.mat); m.position.y = -my; m.frustumCulled = true; kern.add(m); }
   const s = { x: t.x, z: t.z, vx: 0, vz: 0, h: 0, vh: 0 }, achse = new THREE.Vector3(), dq = new THREE.Quaternion(), ph = rnd() * 40, gr = 0.8 + rnd() * 0.5; kern.scale.setScalar(gr); kern.quaternion.setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)); let zeit = rnd() * 60;
-  return { root: g, id: t.id, dist: 0, get x() { return s.x; }, get z() { return s.z; }, reset() { s.x = t.x; s.z = t.z; s.vx = s.vz = 0; }, schreck(x, z) { const l = Math.hypot(s.x - x, s.z - z) || 1; s.vx += (s.x - x) / l * 4; s.vz += (s.z - z) / l * 4; s.vh = 2.4; },
+  return Object.assign(new Lage(s), { root: g, id: t.id, reset() { s.x = t.x; s.z = t.z; s.vx = s.vz = 0; }, schreck(x, z) { const l = Math.hypot(s.x - x, s.z - z) || 1; s.vx += (s.x - x) / l * 4; s.vz += (s.z - z) / l * 4; s.vh = 2.4; },
     sichtbar(cam) { this.dist = Math.hypot(s.x - cam.x, s.z - cam.z); return this.dist < (LEICHT ? 34 : 60); },
     update(dt, cam, vis) {
       zeit += dt; const boe = Math.max(0, Math.sin(zeit * 0.31 + ph) + 0.45 * Math.sin(zeit * 0.83 + ph * 2)), wa = 0.7 + Math.sin(zeit * 0.05 + ph) * 0.9 + (Math.hypot(s.x - t.x, s.z - t.z) > t.r ? Math.atan2(t.z - s.z, t.x - s.x) - 0.7 : 0), k = Math.min(1, dt * 1.1);
@@ -139,7 +142,7 @@ function makeRoller(t, H, frei, rnd, e) {
       const weg = Math.hypot(nx - s.x, nz - s.z), v = Math.hypot(s.vx, s.vz); if (weg > 1e-5) { achse.set((nz - s.z) / weg, 0, -(nx - s.x) / weg); kern.quaternion.premultiply(dq.setFromAxisAngle(achse, weg / (rad * gr))); } s.x = nx; s.z = nz;
       if (s.h <= 0 && v > 1.2 && rnd() < dt * 1.6) s.vh = 0.8 + v * 0.5; s.vh -= dt * 7; s.h = Math.max(0, s.h + s.vh * dt); if (s.h <= 0) s.vh = 0;
       g.visible = vis; if (vis) g.position.set(s.x, H(s.x, s.z) + rad * gr * 0.94 + s.h, s.z);
-    }, dispose() { g.removeFromParent(); } };
+    }, dispose() { g.removeFromParent(); } });
 }
 
 // Sitzhöhe über dem Baustein, auf dem ein Tier hockt: [Baustein, quer, Höhe, nach vorn] in Modellmaßen

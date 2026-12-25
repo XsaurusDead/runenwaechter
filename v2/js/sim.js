@@ -6,7 +6,8 @@ import { spellStats, rollRarity, boltVels, SPELLS, UPGRADES, MYTHEN, MYTHISCH } 
 import { wirke, schritt as wesenSchritt, kraft, bohrt, stillstand, nachTreffer, nachKill, spiegel, schnapp } from './zauberwesen.js';
 import { Nav } from './nav.js';
 
-const POS = { x: 0, z: 0 };
+const POS = { x: 0, z: 0 }, NIE = 1e9 + 0.5;
+const naechster = (players, x, z) => { let n = Infinity; for (const p of players) { const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < n) n = d; } return n; };   // Abstand zum nächsten Spieler
 
 export const ENEMIES = {
   wolf: { name: 'Dornenwolf', hp: 60, speed: 4.4, walk: 1.3, radius: 0.6, abst: 1.2, hc: 0.7, dmg: 12, ai: 'lunge', aggro: 19, range: 1.7, windup: 0.45 },
@@ -41,7 +42,12 @@ const castStats = (msg) => spellStats(msg.s, Math.max(0, Math.min(3, msg.r | 0))
 export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana'];
 // Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
 // deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
-export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs)) { if (!ENEMIES[k]) ENEMY_KEYS.push(k); ENEMIES[k] = d; } }
+export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs)) { if (!ENEMIES[k]) ENEMY_KEYS.push(k); ENEMIES[k] = d; } gleiche(); }
+// Alle Datenblätter bekommen dieselben Felder in derselben Reihenfolge. Haben Objekte einer Liste mehr als vier verschiedene Bauarten, liest der Browser
+// sie langsam und legt für jede gelesene Kommazahl ein neues Objekt an: bei 60 Gegnern waren das 90 KB Müll in jedem Bild
+// (Vorlage ausgeschrieben, weil ein in einer Schleife gefülltes Objekt wieder zum langsamen Wörterbuch wird)
+const BLATT = { name: '', hp: 0, speed: 0.5, walk: 0.5, radius: 0.5, hc: 0.5, ai: '', abst: undefined, dmg: undefined, aggro: undefined, range: undefined, windup: undefined, fly: undefined, body: undefined, boss: undefined, mini: undefined, phasen: undefined, thema: undefined, spruch: undefined, spots: undefined, leine: undefined, proj: undefined, mund: undefined, lethal: undefined };
+function gleiche() { for (const k in ENEMIES) ENEMIES[k] = Object.assign({ ...BLATT }, ENEMIES[k]); }
 export function registerProj(defs) { for (const [k, d] of Object.entries(defs)) { if (!PROJ[k]) PROJ_KEYS.push(k); PROJ[k] = d; } }
 const EL_C = { feuer: 1, eis: 3, sturm: 2, natur: 4, schatten: 5, arkan: 0 };
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -85,7 +91,7 @@ export class Sim {
   later(t, fn) { this.timers.push({ t, fn, z: this.zaubernd }); }   // z: gehört zu einem Zauber der Spieler (läuft in der Weltenstille weiter)
   zauber(fn) { const v = this.zaubernd; this.zaubernd = true; try { fn(); } finally { this.zaubernd = v; } }
   players() { return this.io.players().filter(p => p.inGame); }
-  alive() { return this.players().filter(p => p.alive); }
+  alive() { const da = []; for (const p of this.io.players()) if (p.inGame && p.alive) da.push(p); return da; }
   hidden(p) { return ((this.buffs[p.id] || {}).schleier || 0) > this.time; }
   // Nächster Spieler, den Gegner sehen können (unter dem Nachtschleier ist man unsichtbar)
   nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.io.players()) { if (!p.inGame || !p.alive || this.hidden(p)) continue; const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
@@ -119,6 +125,9 @@ export class Sim {
       hp: 0, maxHp: 0, st: 8, stT: 0, windT: 1, wind: 0, cool: 0.5 + this.rng(), slowT: 0, stunT: 0, kx: 0, kz: 0,
       rootT: 0, curseT: 0, curseK: 1, markT: 0, dots: [], dotT: 0.5,
       home: o.home || { x: p.x, z: p.z }, wanderT: this.rng() * 4, wx: p.x, wz: p.z, target: null, tgtT: 0, camp: o.camp || null, mv: 0, run: 0, ang: this.rng() * 6.28, hitOnce: new Set(),
+      // Alles, was erst im Lauf dazukommt, steht von Anfang an da: Alle Gegner haben so dieselbe Bauart (siehe gleiche). NIE = noch nie berechnet
+      qx: NIE, qz: NIE, hx: NIE, hz: NIE, hy: 0.5, weg: undefined, jump: 0, hub: 0, hubY: 0, eng: 0, furchtT: 0, halt: false, bumped: false, gx: undefined, gz: undefined, atk: undefined, strafe: undefined, spitT: undefined,
+      umweg: undefined, heimT: undefined, lockFace: undefined, pause: undefined, gemeldet: undefined, curseBy: undefined, curseS: undefined, curseJump: undefined, onFire: undefined, onTick: undefined, onEnd: undefined, invul: undefined, burrow: undefined, tm: undefined, gcd: undefined,
     };
     e.hp = e.maxHp = Math.round(def.hp * (def.ai === 'critter' ? 1 : this.diff.hp));
     Object.assign(e, o.set || {});
@@ -488,7 +497,7 @@ export class Sim {
     // Gruppen erwachen
     for (const c of L.camps || []) {
       if (this.camps[c.id]) continue;
-      const wach = c.wake ?? 46, nah = Math.min(...players.map(p => Math.hypot(p.head.x - c.x, p.head.z - c.z))); if (!(nah < wach)) continue;
+      const wach = c.wake ?? 46, nah = naechster(players, c.x, c.z); if (!(nah < wach)) continue;
       // Im Bosskampf kommt niemand dazu. Wer dadurch neben einem noch leeren Lager steht, muss sich erst entfernen, sonst erschienen die Gegner vor seinen Augen
       if (this.bosskampf(c.x, c.z)) { c.wartet = true; continue; } if (c.wartet && nah < Math.min(20, wach * 0.7)) continue;
       this.camps[c.id] = 1;
@@ -884,7 +893,7 @@ export class Sim {
 
   snapshot() {
     return {
-      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0) | (e.halt ? 512 : 0) | (e.furchtT > 0 ? 1024 : 0), e.atk || 0]),
+      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.length ? (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0) : 0) | (e.halt ? 512 : 0) | (e.furchtT > 0 ? 1024 : 0), e.atk || 0]),
       p: this.projectiles.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), p.slot, p.cid || 0]),
       k: this.pickups.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), p.q, p.s]),
       // Laufende Zonen (für später Beitretende und zur Kontrolle): [id, Restzeit, x, z]
