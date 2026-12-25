@@ -112,28 +112,34 @@ class Zeichen {
 
 // ================================================================ Kämme: Bodenwellen (Ringe) und rollende Wände, ein Netz für alle
 const PROFIL = { ring: [[0.62, 0], [0.34, 0.20], [0.10, 0.44], [-0.10, 0.50], [-0.40, 0.26], [-0.95, 0.07], [-1.7, 0]], wand: [[1.25, 0], [0.85, 0.55], [0.42, 1.35], [0.02, 1.78], [-0.42, 1.30], [-1.1, 0.42], [-2.1, 0]] };
+// Wellenbewegung längs einer Linie: Winkel für drei Schwingungen je Ecke. Nie feiner, als das Netz sie zeigen kann (sonst Zacken), und bei Ringen nahtlos geschlossen. r = Halbmesser des Rings
+export function fluss(an, n, takte) {
+  const A = an(0), Z = an(1), M = Math.abs(Z[4] - A[4]), H = an(0.5), zu = Math.hypot(Z[0] - A[0], Z[1] - A[1]) < 1e-3 && Math.hypot(H[0] - A[0], H[1] - A[1]) > 0.01;
+  const f = takte.map(o => { const g = Math.min(o * M, n * 0.72); return (zu ? Math.round(g / TAU) * TAU : g) / n; });
+  return { r: zu ? Math.hypot(H[0] - A[0], H[1] - A[1]) / 2 : 1e9, w: (i) => [f[0] * i, f[1] * i, f[2] * i] };
+}
 class Kaemme {
   constructor() {
-    this.n = LEICHT ? 48 : 112; this.m = 7; this.platz = 6; const e = (this.n + 1) * this.m, I = []; this.ecken = e; for (let s = 0; s < this.platz; s++) for (let i = 0; i < this.n; i++) for (let j = 0; j < this.m - 1; j++) { const a = s * e + i * this.m + j, b = a + this.m; I.push(a, a + 1, b, b, a + 1, b + 1); }
-    const B = this.puffer = new THREE.InterleavedBuffer(new Float32Array(e * this.platz * 9), 9); B.setUsage(THREE.DynamicDrawUsage); const g = new THREE.BufferGeometry(); g.setIndex(I); [['position', 3, 0], ['a', 4, 3], ['q', 2, 7]].forEach(([n, k, o]) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(B, k, o))); g.userData.shared = true; this.je = this.n * (this.m - 1) * 6; this.belegt = 0;
-    this.netz = new THREE.Mesh(g, stoff(`attribute vec4 a; attribute vec2 q; varying vec4 vA; varying vec2 vQ; varying vec3 vW; void main(){ vA = a; vQ = q; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`, KOPF + `
-      varying vec4 vA; varying vec2 vQ; varying vec3 vW;
+    this.n = LEICHT ? 88 : 160; this.m = 7; this.platz = 6; const e = (this.n + 1) * this.m, I = []; this.ecken = e; for (let s = 0; s < this.platz; s++) for (let i = 0; i < this.n; i++) for (let j = 0; j < this.m - 1; j++) { const a = s * e + i * this.m + j, b = a + this.m; I.push(a, a + 1, b, b, a + 1, b + 1); }
+    const B = this.puffer = new THREE.InterleavedBuffer(new Float32Array(e * this.platz * 12), 12); B.setUsage(THREE.DynamicDrawUsage); const g = new THREE.BufferGeometry(); g.setIndex(I); [['position', 3, 0], ['a', 4, 3], ['q', 2, 7], ['nn', 3, 9]].forEach(([n, k, o]) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(B, k, o))); g.userData.shared = true; this.je = this.n * (this.m - 1) * 6; this.belegt = 0;
+    this.netz = new THREE.Mesh(g, stoff(`attribute vec4 a; attribute vec2 q; attribute vec3 nn; varying vec4 vA; varying vec2 vQ; varying vec3 vW, vN; void main(){ vA = a; vQ = q; vW = position; vN = nn; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`, KOPF + `
+      varying vec4 vA; varying vec2 vQ; varying vec3 vW, vN;
       void main(){
         int th = int(vA.z + 0.5); float s = vA.x, h = vA.y, w = vA.w; vec4 m = texture2D(muster, vec2(s * 0.16, h * 0.45 - t * 0.55)), n = texture2D(muster, vec2(s * 0.41 + 0.3, h * 0.9 - t * 1.15));
-        vec3 N = normalize(cross(dFdx(vW), dFdy(vW))); float licht = 0.62 + 0.38 * abs(N.y) + (m.g - 0.5) * 0.5, gi = smoothstep(0.30, 0.46, h) * smoothstep(0.62, 0.47, h), saum = smoothstep(0.0, 0.12, h) * smoothstep(1.0, 0.62, h);
-        vec3 K = th == 1 ? mix(tief[1] * 1.2, vec3(0.80, 0.94, 1.0), smoothstep(0.25, 0.8, m.g * 0.55 + n.g * 0.35 + gi * 0.5)) : th == 3 ? mix(staub[3] * 0.62, staub[3] * 1.35, m.g * 0.6 + n.g * 0.5) : th == 4 ? mix(vec3(0.10, 0.05, 0.05), hell[4] * 1.5, smoothstep(0.35, 0.9, n.r * 0.7 + m.b)) : mix(staub[th] * 0.55, staub[th] * 1.15, m.g * 0.5 + n.g * 0.5);
-        vec3 L = K * licht + hell[th] * (gi * gi * 0.42 * (0.4 + n.g) + n.b * 0.35 * vQ.x + smoothstep(0.30, 0.1, h) * 0.12); float D = saum * (0.72 + 0.28 * gi) * smoothstep(0.12, 0.42, saum + (n.g - 0.45) * 0.9) * w * vQ.y;
+        vec3 N = normalize(vN + 1e-5); float licht = 0.62 + 0.38 * abs(N.y) + (m.g - 0.5) * 0.5, gi = smoothstep(0.30, 0.46, h) * smoothstep(0.62, 0.47, h), saum = smoothstep(0.0, 0.12, h) * smoothstep(1.0, 0.62, h);
+        vec3 K = th == 1 ? mix(tief[1] * 1.2, vec3(0.80, 0.94, 1.0), smoothstep(0.25, 0.8, m.g * 0.55 + n.g * 0.35 + gi * 0.5)) : th == 3 ? mix(staub[3] * 0.62, staub[3] * 1.35, m.g * 0.6 + n.g * 0.5) : th == 4 ? mix(vec3(0.10, 0.05, 0.05), hell[4] * 1.5, smoothstep(0.35, 0.9, n.r * 0.7 + m.b)) : th == 0 ? mix(tief[0] * 0.55, mix(staub[0], tief[0], 0.45) * 1.5, smoothstep(0.3, 0.75, m.g * 0.55 + n.g * 0.45)) : mix(staub[th] * 0.55, staub[th] * 1.15, m.g * 0.5 + n.g * 0.5);
+        vec3 L = K * licht + hell[th] * (gi * gi * 0.42 * (0.4 + n.g) + n.b * 0.35 * vQ.x + smoothstep(0.30, 0.1, h) * 0.12); float D = saum * (0.84 + 0.16 * gi) * smoothstep(0.08, 0.34, saum + (n.g - 0.45) * 0.7) * w * vQ.y * (0.12 + 0.88 * smoothstep(0.35, 1.9, distance(vW, cameraPosition)));   // dicht vor den Augen durchsichtig
         gl_FragColor = vec4(L * D, D); if (D < 0.01) discard;` + ENDE));
     this.netz.frustumCulled = false; this.netz.renderOrder = 3; this.netz.name = 'bwKamm';
   }
   neu() { this.belegt = 0; }
   // an(i 0..1) -> [x, z, nx, nz, meter, kraft]: Punkt auf der Linie, Laufrichtung, Länge entlang (für das Muster), Stärke (0 = Lücke)
   setze(H, an, profil, hoch, nr, sicht) {
-    if (this.belegt >= this.platz) return; const D = this.puffer.array, P = PROFIL[profil]; let k = this.belegt++ * this.ecken * 9;
-    for (let i = 0; i <= this.n; i++) { const [x, z, nx, nz, m, w] = an(i / this.n), y = H(x, z), hh = hoch * w * (0.88 + 0.12 * Math.sin(m * 2.3 + ZEIT.value * 9) + 0.07 * Math.sin(m * 5.1 - ZEIT.value * 13));
-      for (let j = 0; j < this.m; j++) { const [q, h] = P[j]; D[k] = x + nx * q; D[k + 1] = y + 0.03 + h * hh; D[k + 2] = z + nz * q; D[k + 3] = m; D[k + 4] = j / (this.m - 1); D[k + 5] = nr; D[k + 6] = w; D[k + 7] = profil === 'wand' ? 1 : 0; D[k + 8] = sicht; k += 9; } }
+    if (this.belegt >= this.platz) return; const D = this.puffer.array, P = PROFIL[profil], n = this.n, T = ZEIT.value, F = fluss(an, n, [2.3, 5.1, 0]), br = Math.min(1, F.r / 1.75); let k = this.belegt++ * this.ecken * 12;
+    for (let i = 0; i <= n; i++) { const [x, z, nx, nz, m, w] = an(i / n), y = H(x, z), [f0, f1] = F.w(i), hh = hoch * w * (0.88 + 0.12 * Math.sin(f0 + T * 9) + 0.07 * Math.sin(f1 - T * 13));
+      for (let j = 0; j < this.m; j++) { const [q, h] = P[j], A = P[Math.max(0, j - 1)], Z = P[Math.min(this.m - 1, j + 1)], dh = (Z[1] - A[1]) * hh; D[k] = x + nx * q * br; D[k + 1] = y + 0.03 + h * hh; D[k + 2] = z + nz * q * br; D[k + 3] = m; D[k + 4] = j / (this.m - 1); D[k + 5] = nr; D[k + 6] = w; D[k + 7] = profil === 'wand' ? 1 : 0; D[k + 8] = sicht; D[k + 9] = nx * dh; D[k + 10] = (A[0] - Z[0]) * br; D[k + 11] = nz * dh; k += 12; } }
   }
-  fertig() { const n = this.belegt; this.netz.visible = n > 0; if (!n) return; this.puffer.addUpdateRange(0, n * this.ecken * 9); this.puffer.needsUpdate = true; this.netz.geometry.setDrawRange(0, n * this.je); }
+  fertig() { const n = this.belegt; this.netz.visible = n > 0; if (!n) return; this.puffer.addUpdateRange(0, n * this.ecken * 12); this.puffer.needsUpdate = true; this.netz.geometry.setDrawRange(0, n * this.je); }
 }
 
 // ================================================================ Hüllen: je Form ein Netz mit vielen Lagen; i0 = (Alter 0..1, Thema, Zufall, Stärke), i1 frei
