@@ -227,6 +227,9 @@ Eigene Modelle für das Magierschloss, mit Blender-Skripten in `tools/schloss/` 
 `sm` (Möbel), `sd` (Drachenskelett, Fundstücke, Rundbank, Lampen, Mobiles, Stofftiere, Ritterrüstung, Besen, Staubwedel, Kassenbuch, Strickzeug), `wi` (Festschmuck, nur in der Festzeit geladen), `ue` (Strohpuppe, Schiefertafel, Bannkreis, Banner der sechs Elemente, Stabkübel), `ka` (Schlosskarte: Ständer, Rahmen, Kompassnadel), je als PC- und `_mobil`-Fassung mit
 Fernstufen (`_fern.bin`; auch die Türflügel nutzen sie, siehe `mitStufen` in `schlosstueren.js`). `buehne_1` bis `buehne_5` sind Rundbilder der Ebenen für das Museum, aus dem Spiel selbst aufgenommen.
 
+`assets/schloss/fs*.glb` (Bausteine `FS_…`, `tools/schlossfund/`, `v2/js/schlossfund.js`): acht bewegte Fundstücke des Schlosses (Harfe, Standuhr, Grammophon, Teeservice, Aquarium, Alraunen, Schaukelstuhl, Blumenampel),
+eigene Modelle, vom Projektinhaber bereitgestellt. Sie treten an die Stelle der gleichnamigen `MO_…` aus `assets/lebenswelt/w0`; fehlt der Bausatz, bleiben die alten stehen.
+
 Feine Formen (gedrechselte Profile, geheftete Polster, Stoff mit Falten, Flechtwerk, Nieten) stehen in `fein.py`. Dieselben Baupläne ergeben zwei Netze: ohne Angabe die Fassung für
 den PC, mit `MOBIL=1` die für die Brille (weniger Ecken, eigene Bildlage und eigene Bilder, eigene Fernliste `<kit>_mobil_fern.bin`). `packe.sh` nimmt beide Ordner entgegen (`ZIEL`, `ZIEL_MOBIL`).
 Nach `hb` und `sb` gehört `tools/schloss/tuerkern.py` (Kern der Türblätter, damit kein Himmel zwischen den Brettern steht) und auf `hb_fern.bin` `tools/assets/buecherfern.mjs` (jedes Buch

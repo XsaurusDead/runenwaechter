@@ -17,6 +17,7 @@ import { ladeWueste } from './wuestenwerk.js';
 import { ladeGrube } from './grubenwerk.js';
 import { ladeFirn } from './firnwerk.js';
 import { ladeGlut } from './glutwerk.js';
+import { ladeFund } from './schlossfund.js';
 import { makeRng } from './rng.js';
 import { raucher } from './dunst.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
@@ -40,7 +41,7 @@ export async function ladeLebenswelt(ebene, { loadKit, light }) {
 // Das Schloss: zehn Möbel (w0.glb, Stoffe des Mondschlosses), Katze und Eule. Aufgestellt werden sie in schlossplan.js und schloss.js
 export async function ladeSchlossleben(loadKit, leicht) {
   if (!hat('Sessel')) return; const vor = new Set(Object.keys(lib)), u = 'assets/lebenswelt/w0' + (leicht ? '_mobil' : '');
-  await Promise.all([ladeTiere(0, leicht), zusatz(loadKit, u + '.glb').then(() => fernstufen(u + '_fern.bin').catch(() => {})).then(() => rueckseiten(u + '_rueck.bin').catch(() => {})).then(() => { for (const n of Object.keys(lib)) if (n.startsWith('MO_') && !vor.has(n) && lib[n + '_fern']) stufen(lib[n], null, lib[n + '_fern']); }).then(() => feuerFuer('MO', leicht)).catch(e => console.warn('Neue Möbel fürs Schloss fehlen', e))]);
+  await Promise.all([ladeTiere(0, leicht), zusatz(loadKit, u + '.glb').then(() => fernstufen(u + '_fern.bin').catch(() => {})).then(() => rueckseiten(u + '_rueck.bin').catch(() => {})).then(() => { for (const n of Object.keys(lib)) if (n.startsWith('MO_') && !vor.has(n) && lib[n + '_fern']) stufen(lib[n], null, lib[n + '_fern']); }).then(() => feuerFuer('MO', leicht)).then(() => ladeFund(loadKit, leicht)).catch(e => console.warn('Neue Möbel fürs Schloss fehlen', e))]);
 }
 export const planeWelt = (ebene, L) => { const pfx = PFX[ebene]; return kitHD(pfx).leben ? planeLeben(ebene, L, (n) => !!lib[pfx + '_' + n]) : {}; };
 
