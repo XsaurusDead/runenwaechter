@@ -1059,14 +1059,18 @@ function bergeStand() {
   let s = standJetzt(); if (!s.lauf && letzterStand && performance.now() - letzterStand[0] < 5000) s = letzterStand[1];   // die Brille beendet VR kurz vorher
   if (s.coins) { profile.coins += s.coins; s.coins = 0; } saveProfile(); return s;
 }
+// Ein unterbrochener Run (Grafik verloren, VR vom System beendet) wird beim nächsten Betreten des Schlosses zum Weiterspielen angeboten
 function laufFortsetzen() {
-  const b = fort, lvl = LEVELS.find(l => l.id === b.level && l.built), diff = DIFFS[b.diff]; fort = null; if (!lvl || !diff || MP.role === 'client') return;
-  announce([{ t: 'Dein Abenteuer geht weiter', c: '#ffe2a0' }, { t: `${lvl.name} beginnt von vorn, deine Zauber und Tränke hast du noch`, c: '#ffffff' }], 3.2);
-  setTimeout(() => { if (G.state !== 'hub' || fadeDir > 0) return; transition(() => { resetPlayer(diff); G.slots = b.slots; Object.assign(LP, b.lp); CHAIN = b.kette || []; return beginLevel(lvl, diff, true); }); }, 3000);
+  const b = fort, lvl = LEVELS.find(l => l.id === b.level && l.built), diff = DIFFS[b.diff]; fort = null; $('bergtext').hidden = true; if (!lvl || !diff || MP.role === 'client') return;
+  loadLevel(lvl.id).catch(() => { /* beim Betreten wird es erneut versucht */ });
+  const los = () => transition(() => { resetPlayer(diff); G.slots = b.slots; Object.assign(LP, b.lp); CHAIN = b.kette || []; return beginLevel(lvl, diff, true); });
+  const frage = () => { if (G.state !== 'hub') return; if (menu.open || settings.open || fadeDir > 0) { setTimeout(frage, 1000); return; }
+    openMenu({ title: 'Dein Abenteuer wartet', color: 0xffe2a0, lines: [{ t: `Du warst mitten in „${lvl.name}“ (${diff.name}).`, c: '#ffffff' }, { t: 'Die Ebene beginnt von vorn, Zauber und Tränke hast du noch.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: los }, { key: '0', label: 'Im Schloss bleiben', fn: () => {} }] }); };
+  setTimeout(frage, 1500);
 }
 
 function backToMenu() {
-  letzterStand = G.state === 'play' ? [performance.now(), standJetzt()] : null;
+  letzterStand = G.state === 'play' ? [performance.now(), standJetzt()] : null; fort = null;
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
   if (MP.role === 'client' && G.state === 'play') MP.stash = { run: MP.myRun, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };   // wer im selben Run wieder einsteigt (VR kurz verlassen), behält seine Zauber
   reise.ende(true); clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
@@ -1080,7 +1084,8 @@ async function enterVR() {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
     await renderer.xr.setSession(session); tempo.start(session, SET.hz);
     session.addEventListener('visibilitychange', pruefeWeg);
-    session.addEventListener('end', () => { if (G.state !== 'menu') backToMenu(); });
+    session.addEventListener('end', () => { if (G.state === 'menu') return; const s = MP.role === 'client' ? null : standJetzt(); backToMenu(); if (!s?.lauf || grafik.weg) return;   // nicht über das Menü verlassen: Der Lauf wartet
+      fort = s.lauf; profile.coins += s.coins; letzterStand[1].coins = 0; saveProfile(); refreshMenu(); const b = $('bergtext'); b.hidden = false; b.textContent = `VR wurde mitten in „${LEVELS.find(l => l.id === s.lauf.level).name}“ beendet. Starte wieder, dann kannst du mit deinen Zaubern weiterspielen.`; });
     enterHub('vr');
   } catch (err) { $('vrmsg').textContent = 'VR konnte nicht gestartet werden: ' + (err?.message || err); }
 }
@@ -1105,7 +1110,7 @@ function renderSlots() {
   }
 }
 function chooseSlot(n) {
-  if (n !== activeSlot()) { useSlot(n); CHAIN = []; applyEquip(); stations.neuesProfil(); }
+  if (n !== activeSlot()) { fort = null; useSlot(n); CHAIN = []; applyEquip(); stations.neuesProfil(); }
   if (slotInfo(n).empty) saveProfile();   // neuer Spielstand: gleich anlegen, damit er in der Liste nicht mehr „leer“ ist
   refreshMenu(); showPage('pgMain');
 }
@@ -1166,7 +1171,7 @@ setLoad('Entzünde die Kerzen …');
 $('loading').hidden = true; $('menu').hidden = false; showPage(playerName() ? 'pgSlot' : 'pgName');
 if (BERGUNG && playerName() && SLOTS.includes(BERGUNG.slot)) {   // nach einem Neustart der Grafik gleich weiter statt von vorn durchs Menü
   chooseSlot(BERGUNG.slot); const b = $('bergtext'), l = BERGUNG.lauf && LEVELS.find(q => q.id === BERGUNG.lauf.level); b.hidden = false;
-  b.textContent = 'Das Gerät hatte die Grafik angehalten, dein Stand ist gesichert. ' + (BERGUNG.code ? 'Du trittst der Lobby gerade wieder bei …' : l ? `Starte einfach wieder: Es geht in „${l.name}“ weiter.` : 'Starte einfach wieder.');
+  b.textContent = 'Das Gerät hatte die Grafik angehalten, dein Stand ist gesichert. ' + (BERGUNG.code ? 'Du trittst der Lobby gerade wieder bei …' : l ? `Starte einfach wieder, dann kannst du in „${l.name}“ weiterspielen.` : 'Starte einfach wieder.');
   if (BERGUNG.code) { const L = BERGUNG.lauf; joinLobby(BERGUNG.code).then(() => { if (MP.role !== 'client') { b.textContent = 'Das Gerät hatte die Grafik angehalten, dein Spielstand ist gesichert. Die Lobby ist nicht mehr erreichbar.'; return; } if (L) MP.stash = { run: L.run, slots: L.slots, lp: L.lp }; b.textContent = 'Das Gerät hatte die Grafik angehalten. Du bist wieder in der Lobby, starte einfach mit VR oder Browser.'; }); }
 }
 // Am Globus gewählte Ebene: ihre Dateien gleich vorholen (kurz warten, falls nur durchgeblättert wird)

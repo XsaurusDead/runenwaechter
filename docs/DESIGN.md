@@ -1208,6 +1208,13 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   `StaticBatch` baut darauf auf: `range` ist die Sichtweite, `cell` die automatische Zellgröße, `frei` nennt Zellen, die ein eigenes Netz
   behalten, um sie einzeln ein- und auszublenden. Große Flächen (Gelände, Höhlendecke) teilt `kacheln()`, volle Bäume füllt `Scatter` als
   Instanzen. `ZELLEN.alles = true` zeichnet alles (Vorwärmen, Prüfwerkzeuge). Neue feste Teile also nie einzeln mit `group.add` setzen.
+- **Bergung (`v2/js/bergung.js`):** Nimmt das Gerät dem Spiel den Grafikspeicher weg (Standby, Speicher knapp), fehlen die Kopien der Modelle im
+  Arbeitsspeicher, und das Bild bliebe schwarz. Dann sichert das Spiel Spielstand, Münzen, Zauber, Tränke, Ebene und Lobby in `sessionStorage`, zeigt
+  einen Hinweis und lädt die Seite neu. Beim nächsten Betreten des Schlosses fragt ein Fenster „Dein Abenteuer wartet“, ob es am Anfang derselben Ebene
+  weitergehen soll (`laufFortsetzen` in `main.js`). Gäste treten ihrer Lobby von selbst wieder bei. Höchstens dreimal in 15 Minuten von selbst, danach mit
+  Knopf. Dasselbe Angebot kommt, wenn die Brille VR mitten im Lauf beendet. Test: `WEBGL_lose_context`.
+- **Mondlicht auf Bauten:** `lichtstimmung({ mond: [r, g, b] })` in `bauten.js` hebt Mauern und Dächer der gebackenen Bauten in dunklen Karten sanft an
+  (Polarnacht, Finsternis), ohne ein weiteres Licht zu kosten.
 - **Schlanke Geometrie:** `schlicht()` in `assets.js` erkennt flach schattierte Kits, teilt gleiche Ecken und lässt die Normalen weg
   (`flatShading`). `schlank()` in `cells.js` speichert Normalen, Eckfarben und Bewegungsdaten kompakt und gibt die Kopie im Arbeitsspeicher
   nach dem Hochladen frei. Weltnetze haben danach kein `array` mehr; wer es lesen will (Prüfwerkzeuge), setzt vorher
