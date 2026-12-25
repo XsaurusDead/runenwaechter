@@ -22,7 +22,7 @@ const WELT = {
   auge: [0xe85ac4, 0x560c74, 0xffe0f6, 0x2a1030], stern: [0xffb85a, 0x8a3ef0, 0xfff8d0, 0x7a68a8], drache: [0xff6e14, 0xa80e00, 0xffe890, 0x2e1a18], schmiede: [0xff9c30, 0xb03c08, 0xfff2b8, 0x4a3a34],
   bluete: [0xff8cc0, 0xd42e74, 0xfff0f8, 0xe0a0c0], gold: [0xffd05a, 0xa86a10, 0xfffbdc, 0xb89858], rabe: [0x4c3288, 0x0e0718, 0xc49cff, 0x181022], schnee: [0xa6d0f0, 0x4684cc, 0xeef7ff, 0x86a6c2],
   erde: [0xc6a270, 0x644c34, 0xf0dcb0, 0x7a6448], rauch: [0x5e504a, 0x1e1614, 0xff9a40, 0x2a2220], laub: [0x86cc3a, 0x2a6a1c, 0xe8ffa0, 0x5a7038], wind: [0xc6e0ff, 0x6c94d4, 0xffffff, 0xa4b8d4],
-  mythos: [0xb00509, 0x2c0002, 0xff5a2c, 0x120203], blut: [0x9c0418, 0x240004, 0xff4a40, 0x1a0305], leere: [0x3a0408, 0x000000, 0xff5230, 0x080003], firn: [0x7fb0d8, 0x2c5c98, 0xd8ecfa, 0x5b7d9e], wetter: [0x5c7898, 0x243448, 0xb8d4f0, 0x4a5a6c],   // mythische Zauber: dunkles Rot, Blut und das Nichts (Siegel brauchen dazu ein eigenes Tafelfeld)
+  mythos: [0xb00509, 0x2c0002, 0xff5a2c, 0x120203], blut: [0x9c0418, 0x240004, 0xff4a40, 0x1a0305], leere: [0x3a0408, 0x000000, 0xff5230, 0x080003], firn: [0x7fb0d8, 0x2c5c98, 0xd8ecfa, 0x5b7d9e], wetter: [0x5c7898, 0x243448, 0xb8d4f0, 0x4a5a6c], gott: [0xf0b048, 0x6e3c08, 0xfff0c4, 0x8c7446],   // gott: göttliche Zauber, weißes Gold; mythische Zauber: dunkles Rot, Blut und das Nichts (Siegel brauchen dazu ein eigenes Tafelfeld)
 };
 export const TH = Object.fromEntries(Object.keys(WELT).map((n, i) => [n, i])), FARBE = Object.fromEntries(Object.entries(WELT).map(([n, f]) => [n, f[0]]));
 export const BILD = { weich: 0, funke: 1, stern: 2, flocke: 3, blatt: 4, bluete: 5, flamme: 6, glut: 7, tropfen: 8, blase: 9, feder: 10, rune: 11, wirbel: 12, blitz: 13, splitter: 14, rune2: 15 };
@@ -32,7 +32,7 @@ export const leicht = () => LEICHT, zauberDa = () => DA;
 const tafel = (n) => new Promise((ok) => new THREE.TextureLoader().load('assets/zauberwerk_' + n + '.webp', (t) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.userData.shared = true; ok(t); }, undefined, () => ok(null)));
 let laden = null;
 export function ladeZauberwerk(loadKit, l) {
-  LEICHT = l; return laden ||= (async () => { const [a, b, k] = await Promise.all([tafel('siegel'), tafel('funken'), ladeHD(loadKit, 'zauberwerk', 'ZW', l), loadKit('assets/zauberwerk2' + (l ? '_mobil' : '') + '.glb').catch(e => console.warn('Zusatzkit der Zauber fehlt', e))]); if (!a || !b || !k) { console.warn('Zauberwerk fehlt, es bleibt bei den alten Zaubereffekten'); return false; } BILDER.siegel.value = a; BILDER.funken.value = b; BILDER.muster.value = musterbild(l); return DA = true; })();
+  LEICHT = l; return laden ||= (async () => { const [a, b, k] = await Promise.all([tafel('siegel'), tafel('funken'), ladeHD(loadKit, 'zauberwerk', 'ZW', l), ...[2, 3].map(n => loadKit(`assets/zauberwerk${n}${l ? '_mobil' : ''}.glb`).catch(e => console.warn('Zusatzkit der Zauber fehlt', n, e)))]); if (!a || !b || !k) { console.warn('Zauberwerk fehlt, es bleibt bei den alten Zaubereffekten'); return false; } BILDER.siegel.value = a; BILDER.funken.value = b; BILDER.muster.value = musterbild(l); return DA = true; })();
 }
 
 // ================================================================ Gemeinsames aller Shader

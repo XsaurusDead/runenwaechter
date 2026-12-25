@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { instantiate, lib, loadKit } from './assets.js';
 import { lader } from './lader.js';
 
-let LEICHT = false; export const stabLeicht = (l) => { LEICHT = l; };
+let LEICHT = false; export const stabLeicht = (l) => { LEICHT = l; }, istLeicht = () => LEICHT;
 const ORT = 'assets/zauberstaebe/', bilder = new THREE.TextureLoader(), modelle = new Map();
 export const ZEIT = { value: 0 };   // Uhr aller Leuchtstoffe (auch für beute.js und haende.js)
 let stoffe = null, funkenbild = null;
@@ -77,9 +77,9 @@ export const THEMEN = {
   Kirschklang: TH([5, 5], ['#ff9abc', '#ff6a98'], { g: -0.16, w: 1.8, gr: 0.013, l: 2.2 }), Rosenhain: TH([5, 0], ['#ff4a78', '#ffb0c4'], { g: -0.16, w: 1.6, gr: 0.015, l: 2.1 }), Flutkrone: TH([9, 8], ['#8affee', '#3ac8ff'], { g: 0.14, w: 1.0, gr: 0.011, l: 1.6 }), Sonnenwerk: TH([2, 1], ['#ffe08a', '#ff9a20'], { g: 0.05, gr: 0.013 }),
 };
 const MAX = () => LEICHT ? 90 : 220;
-class Funkenflug {
-  constructor(tafel) {
-    const n = this.max = MAX(), g = this.geo = new THREE.BufferGeometry(); this.i = 0; this.a = {}; for (const [k, z] of [['position', 3], ['bahn', 4], ['leben', 4], ['farbe', 3]]) g.setAttribute(k, this.a[k] = new THREE.BufferAttribute(new Float32Array(n * z), z).setUsage(THREE.DynamicDrawUsage)); this.a.leben.array.fill(-99);
+export class Funkenflug {   // auch für besenbild.js
+  constructor(tafel, max = MAX()) {
+    const n = this.max = max, g = this.geo = new THREE.BufferGeometry(); this.i = 0; this.a = {}; for (const [k, z] of [['position', 3], ['bahn', 4], ['leben', 4], ['farbe', 3]]) g.setAttribute(k, this.a[k] = new THREE.BufferAttribute(new Float32Array(n * z), z).setUsage(THREE.DynamicDrawUsage)); this.a.leben.array.fill(-99);
     const m = new THREE.ShaderMaterial({ uniforms: { zeit: ZEIT, tafel: { value: tafel }, px: { value: 800 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec4 bahn, leben; attribute vec3 farbe; uniform float zeit, px; varying vec3 vF; varying float vK, vA, vB; varying vec2 vD;
       void main(){ float k = (zeit - leben.x) / leben.y; vK = k; vF = farbe; vB = floor(leben.w); if (k < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = 0.0; return; } float s = fract(leben.w) * 100.0, t = k * leben.y; vec3 P = position + bahn.xyz * (1.0 - exp(-t * 2.6)) / 2.6; P.y += bahn.w * t * (0.35 + t * 0.5); float w = min(1.0, t) * 0.035; P += vec3(sin(t * 3.1 + s), sin(t * 2.3 + s * 1.7) * 0.6, cos(t * 2.7 + s * 2.3)) * w * step(0.0, leben.z);
         vA = smoothstep(0.0, 0.10, k) * smoothstep(1.0, 0.55, k); float dr = s + t * 2.2 * sign(sin(s * 5.0)); if (vB == 6.0 || vB == 8.0) dr = 0.0; vD = vec2(cos(dr), sin(dr)); vec4 v = viewMatrix * vec4(P, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = min(140.0, abs(leben.z) * px * projectionMatrix[1][1] / max(0.05, -v.z) * (0.55 + 0.45 * smoothstep(0.0, 0.2, k))); }`,

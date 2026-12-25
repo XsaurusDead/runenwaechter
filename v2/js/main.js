@@ -11,12 +11,14 @@ import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, G
 import { LEVEL_MODS } from './levels.js';
 import { mountHerzblatt, remoteBook } from './herzblatt.js';
 import { Rig } from './rig.js';
+import { Erfahrung, SK } from './erfahrung.js';
+import { ausNetz } from './faehigkeiten.js';
 import { Casting } from './casting.js';
 import { Caster } from './cast.js';
 import { Sim } from './sim.js';
 import { View } from './view.js';
 import { SPELLS, RARITY, ELEMENT, UPGRADES, CHARACTERS, spellStats, wirkung, seltenheit } from './spells.js';
-import { CanvasPanel, Menu3D, drawBracer, drawSpellList, drawAnnouncement } from './ui.js';
+import { CanvasPanel, Menu3D, drawBracer, drawAnnouncement } from './ui.js';
 import { makeHubLayout, buildHub, ladeSchloss } from './schloss.js';
 import { verbindeSchloss } from './schlossspiel.js';
 import { macheUebung } from './uebung.js';
@@ -40,7 +42,7 @@ import { haendeLeicht, buchSitz, FLASCHE } from './haende.js';
 import { Leib } from './leib.js';
 import { spurLeicht } from './spur.js';
 import { Mitstab } from './mitstab.js';
-import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, merkeSieg, collectAchievements, recordRun, startSlots, upOf, merkeMythos, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
+import { profile, saveProfile, resetProfile, SLOTS, activeSlot, slotInfo, useSlot, renameSlot, deleteSlot, playerName, setPlayerName, DIFFS, LEVELS, LOOKS, addStat, maxStat, merkeSieg, collectAchievements, recordRun, startSlots, rubinDazu, upOf, merkeMythos, lootPool, currentCostume, currentWand, currentCharm, currentTrail, charUnlocked, levelUnlocked, tierLabel, tierOf, ACHIEVEMENTS } from './progress.js';
 import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
@@ -149,12 +151,12 @@ const herzblatt = mountHerzblatt(rig, () => G.equipped(), SPELLS, RUNES, { leich
   werte: (e) => { const up = upOf(e.id), w = wirkung(e.id, up, e.rarity || 0); return { element: ELEMENT[SPELLS[e.id].el]?.name, selten: seltenheit(e.rarity || 0).name, cd: spellStats(e.id, e.rarity || 0, up).cd.toFixed(1).replace('.', ','), wirkung: w[1] && w[1] !== '0' ? `${w[0]}: ${w[1]}` : '' }; } });
 
 // ================================================================ Profil und Spielzustand
-const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
-const me = { id: 'p0', slot: 0, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, potions: 1 };
+const LP = { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 100, maxStamina: 100, potions: 1, manaPotions: 0, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0, castN: 0 };
+const me = { id: 'p0', slot: 0, inGame: false, alive: true, head: { x: 0, y: 1.6, z: 0 }, ziel: [0, 0, -1], potions: 1 };
 const ALLEIN = [me];   // Spielerliste ohne Mitspieler (nur lesen)
 const G = {
   scene, rig, fx, texts, beams, layout: hubLayout, world: hub, camera,
-  state: 'menu', paused: false, char: CHARACTERS[0], slots: [null, null, null, null], cds: {}, sim: null, view: null, key: false, coins: 0, listOpen: false, diff: DIFFS[0], level: LEVELS[0],
+  state: 'menu', paused: false, char: CHARACTERS[0], slots: [null, null, null, null], cds: {}, sim: null, view: null, key: false, coins: 0, diff: DIFFS[0], level: LEVELS[0],
 };
 // Mehrspieler: Der Host rechnet die Welt und verteilt Ereignisse und Schnappschüsse, alle anderen zeigen sie an.
 const net = new Net();
@@ -170,10 +172,11 @@ const io = {
 // Beim Mitspieler steht statt der Simulation ein Stellvertreter: Er schickt Zauber an den Host und reicht dessen Schnappschüsse weiter.
 class RemoteSim {
   constructor() { this.time = 0; this.fogStart = 900; this.bossState = 'sleep'; this.kills = 0; this.coins = 0; this.next = null; }
-  push(s, fogStart) { this.next = s; this.time = s.time; this.kills = s.kills; this.coins = s.coins; this.bossState = ['sleep', 'fight', 'dead'][s.bs || 0]; this.fogStart = fogStart; }
+  push(s, fogStart) { this.next = s; this.time = s.time; this.kills = s.kills; this.coins = s.coins; this.bossState = ['sleep', 'fight', 'dead'][s.bs || 0]; this.fogStart = fogStart; erf.gleich(s.xp || 0); }
   onCast(pid, slot, msg) { net.send({ t: 'cast', m: msg }); }
   onOffer(pid, msg) { net.send({ t: 'offer', m: msg }); }
   onDrop(pid, msg) { net.send({ t: 'drop', m: msg }); }
+  onStoss(pid, msg) { net.send({ t: 'stoss', m: msg }); }
   start() {} update(dt) { this.time += dt; }
   snapshot() { const s = this.next; this.next = null; return s; }
 }
@@ -182,7 +185,7 @@ G.equipped = () => [
   { id: G.char.base[0], rarity: 0, key: 'b0' }, { id: G.char.base[1], rarity: 0, key: 'b1' },
   ...G.slots.map((s, i) => s ? { ...s, key: 's' + i } : null),
 ];
-G.canCast = () => G.state === 'play' && LP.alive && !G.paused && !menu.open && !settings.open && !held && fadeDir <= 0 && !caster.channeling?.();
+G.canCast = () => G.state === 'play' && LP.alive && !G.paused && !menu.open && !settings.open && !erf.tree.hit && !held && fadeDir <= 0 && !caster.channeling?.();
 G.trail = () => currentTrail();
 G.blocked = (e) => caster.blocked(e);
 G.floatText = (text, color = '#ffffff') => texts.add(text, rig.tip.clone().addScaledVector(rig.aimDir, 1.0).add(V(0, 0.22, 0)), color, 0.15, 0.9);
@@ -217,19 +220,23 @@ function handleEvent(ev) {
   if (caster.handle(ev)) return;
   switch (ev.t) {
     case 'hurt':
-      if (LP.dash > 0 && LP.alive) { if (!LP.wich) { LP.wich = 1; sfx('lock'); rig.pulse('right', 0.5, 60); texts.add('Ausgewichen!', rig.headForward(1.3).setY(rig.headPos().y - 0.15), '#9fe8ff', 0.13, 0.8); } return; }
+      if (LP.dash > 0 && LP.alive) { if (!LP.wich) { LP.wich = 1; sfx('lock'); erf.gewichen(); rig.pulse('right', 0.5, 60); texts.add('Ausgewichen!', rig.headForward(1.3).setY(rig.headPos().y - 0.15), '#9fe8ff', 0.13, 0.8); } return; }
       if (!LP.alive || LP.invuln > 0) return;
-      LP.hpPause = G.diff.heilPause;   // nach einem Treffer setzt die Regeneration kurz aus
-      LP.hp -= ev.a; LP.invuln = 0.3; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow);
+      { const a = erf.erlitten(ev); if (a <= 0) { LP.invuln = 0.4; texts.add('Abgewehrt!', rig.headForward(1.3).setY(rig.headPos().y - 0.15), '#d9c2ff', 0.13, 0.8); G.view?.fxEvent({ k: 'boom', x: me.head.x, y: me.head.y - 0.6, z: me.head.z, r: 0.9, el: 'arkan' }); rig.pulse('left', 0.6, 90); return; }
+        if (SK.welle && !ev.fog && a >= 14 && erf.kampf.welle <= 0) { erf.kampf.welle = 8; G.sim?.onStoss?.(me.id, { a: 'welle' }); } ev = { ...ev, a: Math.round(a) }; }
+      LP.hpPause = Math.max(0.5, G.diff.heilPause - SK.regenP);   // nach einem Treffer setzt die Regeneration kurz aus
+      LP.hp -= ev.a; LP.invuln = 0.3 + SK.luft; LP.hurt = 1; RUN.damaged = true; if (ev.fog && time - fogHintAt > 7) { fogHintAt = time; announce([{ t: 'Du stehst im Nebel!', c: '#d8e0e8' }, { t: 'Lauf zum Boss – dort ist die Luft klar', c: '#ffe2a0' }], 2.6); } if (ev.slow) LP.slowT = Math.max(LP.slowT, ev.slow * (1 - Math.min(0.8, SK.zaeh)));
       sfx('hurt'); rig.pulse('right', 1, 150); rig.pulse('left', 1, 150);
       if (LP.hp <= 0 && caster.rette()) { sfx('portal'); rig.pulse('right', 1, 300); G.view?.fxEvent({ k: 'neu', s: 'zeitumkehr', p: 'rettung', ...me.head, pid: me.id }); announce([{ t: 'Die Zeit dreht sich zurück!', c: '#ffd98a' }], 2.2); break; }
+      if (LP.hp <= 0 && erf.phoenix()) { sfx('sonnenwach'); rig.pulse('right', 1, 300); announce([{ t: 'Das Phönixherz schlägt!', c: '#ffb060' }], 2.2); break; }
       if (LP.hp <= 0) { LP.hp = 0; LP.alive = false; healLeft = manaLeft = 0; held = null; sfx('down'); announce(['Du bist gefallen …', { t: ev.src ? `besiegt von: ${ev.src}` : '', c: '#ffb0a0' }, { t: online() ? 'Ein Mitspieler kann dich wiederbeleben (3 Sekunden bei dir stehen)' : '', c: '#d8cce8' }], 4); }
       break;
     case 'sog': if (!(ev.haken && LP.dash > 0)) SOG.push({ ...ev, t: 0, L: G.layout }); break;   // Treibsand, Schrei, Kettenhaken: zieht oder schiebt sanft
     case 'revive': if (!LP.alive) { LP.alive = true; LP.hp = Math.round(LP.maxHp * (ev.hp || 0.4)); LP.invuln = 1.5; sfx('heal'); announce([{ t: 'Du lebst wieder!', c: '#9aff9a' }], 2); } break;
     case 'heal': { if (!LP.alive) break; const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
+    case 'xp': erf.dazu(ev); break;
     case 'kh': {
-      addStat('kills'); merkeSieg(ev.k); if (ev.k === 'phoenix') merkeSieg('azgor'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
+      erf.sieg(); addStat('kills'); merkeSieg(ev.k); if (ev.k === 'phoenix') merkeSieg('azgor'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
       if (ev.cid) { const n = RUN.cid[ev.cid] = (RUN.cid[ev.cid] || 0) + 1; maxStat('chain', n); }
       statsDirty = true; break;
     }
@@ -244,6 +251,7 @@ function handleEvent(ev) {
       else if (ev.k === 'trank') { if (ev.by && ev.by !== me.id) break; LP.potions = Math.min(3, LP.potions + 1); sfx('potion'); texts.add('Heiltrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#ff8a9a', 0.13, 0.9); }
       else if (ev.k === 'mana') { if (ev.by && ev.by !== me.id) break; LP.manaPotions = Math.min(3, LP.manaPotions + 1); sfx('potion'); texts.add('Manatrank', rig.headForward(1.2).setY(rig.headPos().y - 0.3), '#7ab0ff', 0.13, 0.9); }
       else if (ev.k === 'schluessel') { G.key = true; sfx('rune'); }
+      else if (ev.k === 'rubin') { rubinDazu(); sfx('mythos'); announce([{ t: 'Rubin erhalten!', c: '#ff4a66' }, { t: `Du hast jetzt ${profile.rubine}. Mirko tauscht ihn im Zauberladen gegen einen göttlichen Zauber.`, c: '#ffe2c8' }], 5); }
       else if (ev.k === 'rolle') { if (menu.open && menu.spec.offerId === ev.id && ev.by !== me.id) { menu.hide(); G.sim?.onOffer(me.id, { id: ev.id, take: false }); announce([{ t: 'Ein Mitspieler hat den Zauber genommen', c: '#d8cce8' }], 2.2); }
         if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q >= 3) { addStat('legendFound'); statsDirty = true; } if (sp.mythisch) { addStat('mythFound'); merkeMythos(ev.s); } sfx(sp.mythisch ? 'mythos' : 'rune'); announce([sp.name, { t: `${seltenheit(ev.q).name} · Rune: ${runeName(sp.rune)}`, c: hex(seltenheit(ev.q).color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
@@ -279,10 +287,10 @@ function offerSpell(ev) {
 const bracerPanel = new CanvasPanel(192, 320, 0.058);
 bracerPanel.mesh.rotation.x = -Math.PI / 2; bracerPanel.mesh.position.set(0, 0.0345, 0);
 const schiene = werkDa() ? new Schiene(rig.bracer) : null; if (schiene) { rig.bracerModel.visible = false; rig.bracerDesk = [[-0.27, -0.16, -0.5], [1.15, 0, -0.4]]; if (rig.mode === 'desk') rig.setDesktop(); } else rig.bracer.add(bracerPanel.mesh);   // plastisch mit Glasröhren (anzeigen.js), sonst flache Balken
-const listPanel = new CanvasPanel(1024, 768, 0.85, { onTop: true, werk: true, order: 2150 }); listPanel.mesh.visible = false; if (!listPanel.werk) listPanel.mesh.renderOrder = 2150; scene.add(listPanel.mesh);
 const announcer = new CanvasPanel(1024, 300, 1.7, { onTop: true }); announcer.mesh.visible = false; announcer.mesh.renderOrder = 2100; scene.add(announcer.mesh); const schwingen = werkDa() ? new Ansage(announcer) : null;
 const menu = new Menu3D(1.0); scene.add(menu.mesh);
-let annT = 0, annMax = 1, annYaw = 0, hudSig = '', hudT = 0, listT = 0;
+let annT = 0, annMax = 1, annYaw = 0, hudSig = '', hudT = 0;
+const erf = new Erfahrung({ scene, rig, camera, LP, me, announce, state: () => G.state, cds: () => G.cds, hinweis: (t, c) => G.floatText(t, c), melde: (sk) => { if (MP.role === 'client') net.send({ t: 'sk', s: sk }); } }); G.erf = erf;
 
 function announce(lines, dur = 3) {
   announcer.draw((g, W, H) => drawAnnouncement(g, W, H, lines.filter(l => (typeof l === 'string' ? l : l.t) !== '')));
@@ -293,11 +301,11 @@ function placeFront(mesh, dist, dy, k, yaw = rig.headYaw()) { const h = rig.head
 let folgY = 0;
 function fensterFolgen(dt) {
   const y = rig.dolly.position.y, dy = y - folgY; folgY = y;
-  if (dy) for (const m of [menu.open && menu.mesh, settings.open && settings.mesh, G.listOpen && listPanel.mesh]) if (m) m.position.y += dy;
+  if (dy) for (const m of [menu.open && menu.mesh, settings.open && settings.mesh]) if (m) m.position.y += dy;
   if (menu.open) { const h = rig.headPos(), q = menu.mesh.position; if (Math.hypot(q.x - h.x, q.z - h.z) > 2.3 || Math.abs(q.y - h.y) > 1.1) placeFront(menu.mesh, 1.15, -0.05, Math.min(1, dt * 8)); }
 }
 function openMenu(spec) { casting.cancel(); menu.show(spec); placeFront(menu.mesh, 1.15, -0.05, 1); }
-function toggleList() { if (G.state !== 'play' && G.state !== 'hub') return; G.listOpen = !G.listOpen; if (G.listOpen || !listPanel.werk) listPanel.mesh.visible = G.listOpen; else listPanel.werk.schliesse(); listT = 0; if (G.listOpen) listPanel.werk?.oeffne(); if (G.listOpen) placeFront(listPanel.mesh, 1.0, -0.05, 1, rig.headYaw() + 0.35); sfx('draw'); }
+function toggleTree() { if ((G.state !== 'play' && G.state !== 'hub') || menu.open || settings.open || fadeDir > 0) return; erf.oeffne(); if (erf.offen) casting.cancel(); }
 
 // Ziel der Ebene und Zeit bis zum Nebel
 function goalText() {
@@ -323,21 +331,16 @@ function holoFog() {
 }
 function updateHud(dt) {
   hudT -= dt;
-  if (schiene) { if (rig.bracer.visible) schiene.update(dt, time, { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive }); }
+  if (schiene) { if (rig.bracer.visible) schiene.update(dt, time, { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, maxStamina: LP.maxStamina, low: LP.hp < LP.maxHp * 0.3 && LP.alive }); }
   else if (hudT <= 0 && !(rig.mode === 'vr' && herzblatt.loaded)) {
     hudT = 0.08;
-    const s = { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, low: LP.hp < 30 && LP.alive };
+    const s = { hp: LP.hp, maxHp: LP.maxHp, mana: LP.mana, maxMana: LP.maxMana, stamina: LP.stamina, maxStamina: LP.maxStamina, low: LP.hp < LP.maxHp * 0.3 && LP.alive };
     const sig = `${Math.round(s.hp)}|${Math.round(s.mana)}|${Math.round(s.stamina)}|${s.low}`;
     if (sig !== hudSig) { hudSig = sig; bracerPanel.draw((g, W, H) => drawBracer(g, W, H, s)); }
   }
   // Armschiene: nur noch Ersatz, falls das Buchmodell fehlt; in VR erscheint sie wie das Buch erst auf Knopfdruck
   if (rig.mode === 'vr') { bracerK += ((leftHeld ? 1 : 0) - bracerK) * Math.min(1, dt * 14); bracerPanel.mesh.material.opacity = bracerK; }
   else { bracerK = 1; bracerPanel.mesh.material.opacity = 1; }
-  if (G.listOpen) {
-    listT -= dt;
-    if (listT <= 0) { listT = 0.2; const entries = G.equipped().map(e => e ? { ...e, cd: G.cds[e.key] || 0 } : null); listPanel.draw((g, W, H) => drawSpellList(g, W, H, { entries, potions: LP.potions, mana: LP.manaPotions, coins: G.state === 'hub' ? profile.coins : G.coins, key: G.key, goal: G.state === 'hub' ? 'Am Globus in der Bibliothek wählst du Ebene und Schwierigkeit' : goalText() })); }
-    if (rig.mode !== 'vr') placeFront(listPanel.mesh, 1.0, -0.02, 1);
-  }
 }
 
 const overlayMat = new THREE.ShaderMaterial({
@@ -365,9 +368,9 @@ let held = null; // { p, opened, corkHeld, drink }
 // Leib unter dem Kopf mitführen (Schloss und Ebenen, nicht im Hauptmenü)
 function bewegeLeib(dt) { const an = G.state === 'play' || G.state === 'hub'; if (an) leib.lade(); leib.update(dt, camera, rig.baseY, an && rig.wand.visible, rig.dolly.rotation.y, rig.mode === 'vr' && rig.left.active && rig.right.active ? [rig.rightPos, rig.leftPos] : null); }
 function drink(type = 'trank') {
-  held = null; sfx('potion');
-  if (type === 'mana') { LP.manaPotions--; manaLeft += 60; announce([{ t: 'Manatrank getrunken', c: '#7ab0ff' }], 1.6); }
-  else { LP.potions--; RUN.potions++; healOver(40, 2); announce([{ t: 'Heiltrank getrunken', c: '#9aff9a' }], 1.6); }
+  held = null; sfx('potion'); if (SK.haut) erf.kampf.haut = 6;
+  if (type === 'mana') { LP.manaPotions--; manaLeft += 60 * (1 + SK.manaTrank); announce([{ t: 'Manatrank getrunken', c: '#7ab0ff' }], 1.6); }
+  else { LP.potions--; RUN.potions++; healOver(40 * (1 + SK.trank), 2); announce([{ t: 'Heiltrank getrunken', c: '#9aff9a' }], 1.6); }
 }
 let manaLeft = 0;
 // Trank ablegen, damit ihn ein Mitspieler aufheben kann (VR: mit ausgestrecktem Arm loslassen; Browser: G Heiltrank, B Manatrank)
@@ -384,6 +387,7 @@ function updatePotions(dt) {
   if (manaLeft > 0) { const a = Math.min(manaLeft, 30 * dt); manaLeft -= a; LP.mana = Math.min(LP.maxMana, LP.mana + a); }
   // Grundregeneration: 1,2 Leben pro Sekunde, sobald man 5 s lang nicht getroffen wurde
   LP.hpPause -= dt; if (LP.hpPause <= 0 && LP.alive && LP.hp < LP.maxHp) LP.hp = Math.min(LP.maxHp, LP.hp + G.diff.heil * dt);
+  if (SK.regen && LP.alive) LP.hp = Math.min(LP.maxHp, LP.hp + SK.regen * dt);
   if (healLeft > 0) { const a = Math.min(healLeft, healRate * dt); healLeft -= a; LP.hp = Math.min(LP.maxHp, LP.hp + a); if (Math.random() < dt * 20) fx.emit(rig.headForward(0.4).setY(rig.headPos().y - 0.5 + Math.random() * 0.5), 1, 0x7dff9a, { speed: 0.5, life: 0.8, gravity: -1 }); }
   const vr = rig.mode === 'vr', h = rig.headPos();
   belt.forEach((b, i) => {
@@ -441,6 +445,7 @@ rig.on.trigger = (down) => {
   if (down) zeiger?.tupf();
   if (settings.open) { if (down && settings.click()) rig.pulse('right', 0.4, 30); return; }
   if (menu.open) { if (down) menu.choose(); return; }
+  if (down && erf.tree.klick()) return;
   if (G.state === 'hub') { if (down && fadeDir <= 0 && burg.drueck()) rig.pulse('right', 0.4, 30); else if (uebung.an) uebung.abzug(down); return; }   // im Bannkreis des Übungssaals wird gezaubert wie im Abenteuer
   if (G.state !== 'play') return;
   if (down) casting.begin(); else casting.end();
@@ -452,24 +457,33 @@ let leftHeld = false, bracerK = 0;
 const buchUm = () => { if (settings.open || held || G.state === 'menu') return; leftHeld = !leftHeld; sfx('draw'); };   // mit einer Flasche in der Hand bleibt es, wie es ist
 rig.on.triggerL = (down) => { if (!down) return; if (menu.open) { menu.choose(); return; } buchUm(); };
 rig.on.rad = (v) => { if (leftHeld && !menu.open && !settings.open) herzblatt.blaettern?.(v); };
-rig.on.list = toggleList;      // Y links (Browser: Tab)
+rig.on.list = toggleTree;      // Y links (Browser: Tab): Skilltree
 // Springen: A rechts (Browser: Leertaste). Kostet etwas Ausdauer; in der Luft lässt sich weiter zielen und zaubern
 rig.on.jump = () => {
   if ((G.state !== 'play' && G.state !== 'hub') || burg.ritt || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
-  if (G.state === 'play' && LP.stamina < 8) { sfx('locked'); return; }
-  if (!rig.jump()) return;
-  if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - 8); LP.stamPause = Math.max(LP.stamPause, 0.6); }
+  const kraft = 8 * (1 - Math.min(0.9, SK.sprungK)); if (G.state === 'play' && LP.stamina < kraft) { sfx('locked'); return; }
+  if (!rig.jump(5 * Math.sqrt(1 + SK.sprung), SK.doppelS > 0)) return;
+  if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - kraft); LP.stamPause = Math.max(LP.stamPause, 0.6); }
   sfx('jump'); rig.pulse('left', 0.3, 40); rig.pulse('right', 0.3, 40);
 };
 // Dash: B rechts (Browser: C). Kurzer Satz in Laufrichtung; solange er läuft (und einen Wimpernschlag danach) zählt kein Treffer. Die Treffer kommen bei jedem Spieler selbst an, deshalb gilt das auch im Koop
 const dashbild = new Dashbild(scene, fx); let dashPause = 0, dashFrei = true;
 rig.on.dash = () => {
   if ((G.state !== 'play' && G.state !== 'hub') || burg.ritt || menu.open || settings.open || fadeDir > 0 || !LP.alive || (G.paused && !online())) return;
-  if (dashPause > 0) return; if (G.state === 'play' && LP.stamina < DASH.kraft) { sfx('locked'); return; }
-  if (!rig.dash(DASH.weg * (LP.slowT > 0 ? 0.7 : 1), DASH.dauer)) return;
-  dashPause = DASH.pause; dashFrei = false; LP.dash = DASH.dauer + DASH.schutz; LP.wich = 0; if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - DASH.kraft); LP.stamPause = Math.max(LP.stamPause, 0.6); }
+  const kraft = DASH.kraft * (1 - SK.dashK); if (dashPause > 0) return; if (G.state === 'play' && LP.stamina < kraft) { sfx('locked'); return; }
+  if (!rig.dash(DASH.weg * (LP.slowT > 0 ? 0.7 : 1) * (1 + SK.dashW), DASH.dauer)) return; if (SK.dashB && G.state === 'play') G.sim?.onStoss?.(me.id, { a: 'dash' });
+  dashPause = DASH.pause * (1 - SK.dashP); dashFrei = false; LP.dash = DASH.dauer + DASH.schutz + SK.dashS; LP.wich = 0; if (G.state === 'play') { LP.stamina = Math.max(0, LP.stamina - kraft); LP.stamPause = Math.max(LP.stamPause, 0.6); }
   dashbild.los({ x: rig.lauf.x, z: rig.lauf.z }, rig.wandBase || 0x9fe8ff); sfx('dash'); rig.pulse('left', 0.7, 90); rig.pulse('right', 0.7, 90);
 };
+// Skilltree, Erfahrungsfunken und Aufstieg
+const ERFORT = [];
+function updateErf(dt) {
+  if (erf.offen && (menu.open || settings.open || !LP.alive && G.state === 'play')) erf.zu();
+  if (erf.offen) { const vr = rig.mode === 'vr', ray = vr ? null : rig.mouseRay(), o = vr ? rig.tip : ray.origin, d = vr ? rig.aimDir : ray.direction, hit = erf.tree.zeig(o, d); if (hit) { ptrDot.visible = true; ptrDot.position.copy(hit); if (vr && hit.clone().sub(o).dot(d) > 0.02) { const v = hit.clone().sub(o), len = v.length(); ptrBeam.visible = true; ptrBeam.position.copy(o); ptrBeam.scale.set(1, len, 1); ptrBeam.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize()); } } }
+  ERFORT.length = 0; const h = rig.headPos(); ERFORT.push({ x: h.x, y: rig.baseY, z: h.z }); if (online()) for (const a of avatars.values()) if (a.fig.root.visible) ERFORT.push(a.fig.root.position); erf.update(dt, ERFORT);
+  const vorn = !!(erf.tree.da && erf.tree.G.visible); if (vorn !== baumVorn) { baumVorn = vorn; if (!holoMap.group.visible) { nachVorn(rig.wand, vorn); if (rig.handR) nachVorn(rig.handR, vorn); } }
+}
+let baumVorn = false;
 function updateDash(dt) { LP.dash = Math.max(0, (LP.dash || 0) - dt); if (dashPause > 0 && (dashPause -= dt) <= 0 && !dashFrei) { dashFrei = true; rig.pulse('right', 0.25, 25); } dashbild.update(dt, rig.headPos(), rig.baseY); }
 rig.on.land = () => { sfx('land'); rig.pulse('left', 0.5, 50); rig.pulse('right', 0.5, 50); const h = rig.headPos(); fx.emit(V(h.x, rig.baseY + 0.05, h.z), 10, 0xb8a888, { speed: 1.1, life: 0.45 }); };
 // Das eine Menü: X links (Browser: Esc oder O). Reiter „Spiel“ = Pause, dazu alle Einstellungen
@@ -485,7 +499,7 @@ const settings = makeSettings({
   // auf „Spiel“ klingt die Pausenmusik, bei den Einstellungen wieder die der Ebene (damit man die Lautstärke hört)
   reiter: (tab) => { if (tab === 5) { if (!menueMusik) { menueMusik = true; setMusic('pause'); } } else if (menueMusik) { menueMusik = false; resumeMusic(); } },
   spiel: () => {
-    const play = G.state === 'play', q = play ? buchInfo() : null, frei = { id: 'frei', label: 'Ich stecke fest', fn: befreie }, liste = { id: 'liste', label: 'Zauberliste', fn: () => { if (!G.listOpen) toggleList(); } };
+    const play = G.state === 'play', q = play ? buchInfo() : null, frei = { id: 'frei', label: 'Ich stecke fest', fn: befreie }, liste = { id: 'liste', label: 'Skilltree', fn: () => setTimeout(() => { if (!erf.offen) toggleTree(); }, 60) };
     const lobby = { id: 'lobby', label: 'Lobby verlassen', frage: 'Wirklich verlassen?', farbe: '#ffb0a0', fn: () => leaveLobby('Du hast die Lobby verlassen.') };
     if (!play) return { titel: 'Das Magierschloss', unter: `${G.char.name} · ${G.char.title}`, ziel: MP.role === 'client' ? 'Der Host startet am Globus das Abenteuer.' : 'Am Globus in der Bibliothek startest du ein Abenteuer.', werte: [['Münzen', profile.coins.toLocaleString('de-DE')], ['Ebenen geschafft', profile.stats.wins || 0], ['Lobby', online() ? `${1 + Object.keys(MP.roster).filter(n => +n !== me.slot).length} Spieler` : 'allein']],
       knoepfe: [{ id: 'weiter', label: 'Weiter', farbe: '#9aff9a', fn: () => {} }, frei, liste, { id: 'karte', label: 'Schlosskarte', fn: () => { if (!hub.karte.offen) toggleMap(); } }, ...(online() ? [lobby] : []), { id: 'haupt', label: 'Zum Hauptmenü', frage: 'Wirklich zum Hauptmenü?', farbe: '#ffb0a0', fn: backToMenu }] };
@@ -521,11 +535,11 @@ function toggleMap() {
 rig.on.map = toggleMap;
 rig.on.freed = () => { sfx('portal'); if (G.state === 'play') announce([{ t: 'Du warst eingeklemmt – befreit', c: '#9aff9a' }], 2); };
 // Browser: Maus fangen nur im Spiel und im Schloss, solange kein Menü offen ist; beim Zeichnen steht die Kamera still
-rig.canLock = () => rig.mode === 'desk' && (G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open;
+rig.canLock = () => rig.mode === 'desk' && (G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open && !erf.offen;
 rig.lookBlocked = () => casting.state === 'draw';
-rig.on.unlocked = () => { if ((G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open) rig.on.menu(); };   // Esc gibt die Maus frei -> Pause
+rig.on.unlocked = () => { if ((G.state === 'play' || G.state === 'hub') && !menu.open && !settings.open && !erf.offen) rig.on.menu(); };   // Esc gibt die Maus frei -> Pause
 rig.on.quick = () => { if (uebung.an) { uebung.taste(0); return; } if (!G.canCast() || casting.state !== 'idle') return; const e = G.equipped()[0]; if (e && !G.blocked(e)) G.cast(e, rig.tip.clone(), rig.aimDir.clone()); else if (e) sfx('locked'); };
-rig.on.menu = () => { if (!menu.open) toggleSettings(); };   // Schriftrollen und Truhen schließt man über ihre eigenen Knöpfe
+rig.on.menu = () => { if (erf.offen) erf.zu(); if (!menu.open) toggleSettings(); };   // Schriftrollen und Truhen schließt man über ihre eigenen Knöpfe
 rig.on.key = (code, key) => {
   if (code === 'KeyF' && !menu.open && rig.mode === 'desk') { buchUm(); return; }
   if (code === 'KeyK' && !menu.open) { toggleMap(); return; }
@@ -566,7 +580,7 @@ function applyEquip() {
   const kleid = currentCostume(G.char.id); rig.kleid(kleid.color, kleid.accent);
   sendLook();
   if (G.state !== 'play' && G.state !== 'end') G.slots = [...startSlots(), null, null];
-  listT = 0;
+
 }
 const stations = makeStations(hub, { sfx, startRun: (li, di) => startRun(li, di), onEquip: () => { applyEquip(); statsDirty = true; } });
 // Zeiger auf die Tafeln
@@ -606,7 +620,7 @@ function myPose() {
 // danach die Uhr des Absenders (für runde Bewegungen, siehe Verlauf), Richtung des Stabs und des linken Daumens, Oberseite des Stabs,
 // Zustand des Zauberns (0 Ruhe, 1 Zeichnen, 2 eingerastet) und Farbe des eingerasteten Zaubers
 function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', vr = rig.mode === 'vr', malt = casting.stufe > 0, bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0) | ((vr ? rig.right.active : true) ? 4 : 0) | (vr && rig.left.active ? 8 : 0) | (malt ? 16 : 0) | (LP.dash > 0 ? 32 : 0);
-  return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
+  return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina / LP.maxStamina * 100), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
 const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name, stab: currentWand().id, anh: currentCharm()?.id || '', spur: currentTrail().id });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG, sp: lootPool() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyDir = new LobbyDir();
@@ -683,12 +697,14 @@ net.on('message', (peer, msg) => {
     const r = MP.remotes.get(peer); if (!r) return; r.lastRx = performance.now();
     if (msg.t === 'pose' && Array.isArray(msg.p)) {
       const p = msg.p; for (let i = 1; i < 8; i++) if (!Number.isFinite(p[i])) return;   // Kopf oder Hand ohne Ort: die letzte gute Haltung gilt weiter
-      p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.yaw = p[4]; r.alive = !!p[8];
+      p[0] = r.slot; r.pose = p; r.head.x = p[1]; r.head.y = p[2]; r.head.z = p[3]; r.yaw = p[4]; r.ziel = p[20] ? [+p[29] || 0, +p[30] || 0, +p[31] || 0] : [Math.sin(p[4]) * Math.cos(+p[16] || 0), Math.sin(+p[16] || 0), Math.cos(p[4]) * Math.cos(+p[16] || 0)]; r.alive = !!p[8];
       const frisch = performance.now() < (r.trankT || 0);   // eben erst einen Trank aufgehoben: die Meldung davor kennt ihn noch nicht, sonst hebt er mit vollem Gürtel noch einen auf
       r.potions = Math.max(p[12] || 0, frisch ? r.potions || 0 : 0); r.manaPotions = Math.max(p[15] || 0, frisch ? r.manaPotions || 0 : 0); r.jy = +p[14] || 0;
       const inGame = (G.state === 'play' || G.state === 'end') && p[9] === 1 && p[13] === MP.runId;
       if (inGame && !r.inGame) { const l = [...MP.log.values()]; for (let i = 0; i < l.length; i += 60) net.sendTo(peer, { t: 'evs', l: l.slice(i, i + 60) }); } // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
       r.inGame = inGame;
+    } else if (msg.t === 'sk') { r.sk = ausNetz(msg.s);
+    } else if (msg.t === 'stoss' && r.inGame && G.sim?.onStoss && msg.m) { G.sim.onStoss(r.id, { a: msg.m.a === 'dash' ? 'dash' : 'welle' });
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
     else if (msg.t === 'hub' && (msg.k === 'ding' || msg.k === 'schach' || msg.k === 'uebung')) { net.broadcast({ t: 'hub', k: msg.k, d: msg.d }, peer); burg.empfange(msg); }
@@ -831,7 +847,7 @@ function mpUpdate(dt) {
       if (!helper) { p.revT = 0; continue; }
       if (!p.revT) { io.sendTo(p.id, { t: 'hint', m: 'Ein Mitspieler belebt dich wieder …' }); io.sendTo(helper.id, { t: 'hint', m: 'Bleib 3 Sekunden hier, um wiederzubeleben' }); }
       p.revT = (p.revT || 0) + dt;
-      if (p.revT > 3) { p.revT = 0; p.alive = true; io.sendTo(p.id, { t: 'revive', hp: 0.4 }); io.sendTo(helper.id, { t: 'st', k: 'revive' }); }
+      if (p.revT > 3) { p.revT = 0; p.alive = true; io.sendTo(p.id, { t: 'revive', hp: 0.4 + (helper.sk?.hilfeHp || 0) }); io.sendTo(helper.id, { t: 'st', k: 'revive' }); }
     }
   }
   // Mitspieler: dem Host folgen (Schloss oder Ebene). Gleicht sich laufend ab, damit niemand zurückbleibt.
@@ -844,7 +860,7 @@ function mpUpdate(dt) {
 
 // ================================================================ Schloss: Zeiger, Abzug, Karte, Spiegel, geteilte Dinge
 const burg = verbindeSchloss(hub, { layout: hubLayout, G, rig, camera, renderer, scene, sfx, me, MP, net, online, playerName, avatars, stations, startRun: (li, di) => startRun(li, di), applyEquip, announce, transition, erfolge: () => { statsDirty = true; }, myPose: () => myPose(), myLook: () => myLook() });
-const HINWEIS = { hub: 'Im Schloss: WASD laufen · Maus umsehen · Klick benutzen · K Schlosskarte · F Zauberbuch · Tab Zauberliste · C Dash · Esc Menü', uebung: 'Im Bannkreis: links halten und Rune zeichnen, loslassen zaubert · Rechts oder 1–3: Zauber ohne Rune · Kreis verlassen beendet das Üben' };
+const HINWEIS = { hub: 'Im Schloss: WASD laufen · Maus umsehen · Klick benutzen · K Schlosskarte · F Zauberbuch · Tab Skilltree · C Dash · Esc Menü', uebung: 'Im Bannkreis: links halten und Rune zeichnen, loslassen zaubert · Rechts oder 1–3: Zauber ohne Rune · Kreis verlassen beendet das Üben' };
 const uebung = hub.uebung = macheUebung({ hub, layout: hubLayout, G, rig, camera, scene, fx, texts, beams, me, stations, casting, burg, announce, leicht: lightKits(), wurf: () => rig.wurf(), erfolge: () => { statsDirty = true; }, andere: () => online() ? otherPlayers() : [], frei: () => G.state === 'hub' && !menu.open && !settings.open && fadeDir <= 0 && !(G.paused && !online()),
   shake: (a) => { shakeT = Math.max(shakeT, a * 0.5); rig.pulse('right', 0.5, 90); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hinweis: (an) => { if (G.state === 'hub') $('deskhint').textContent = an ? HINWEIS.uebung : HINWEIS.hub; }, vorwaermen: (more, mit) => warmer.run({ abseits: true, more, mit, ohne: fremdeFx('hub') }) });
 
@@ -895,7 +911,7 @@ function update(dt) {
   } else if (G.state === 'hub') {
     burg.schritt(dt, rig.mode === 'vr' ? 2.9 : 4.2, (G.paused && !online()) || fadeDir > 0); fensterFolgen(dt); bewegeLeib(dt);
     FOLIAGE.value = 0; FROST.value = 0;   // Herbstlaub nur in der Herbst-Wiese, Schnee nur in der Eisebene
-    for (const k of ['hp', 'mana', 'stamina']) LP[k] = Math.min(100, LP[k] + 40 * dt);
+    for (const [k, m] of [['hp', 'maxHp'], ['mana', 'maxMana'], ['stamina', 'maxStamina']]) LP[k] = Math.min(LP[m], LP[k] + 40 * dt);
     const o = rig.mode === 'vr' ? rig.tip : rig.mouseRay().origin, d = rig.mode === 'vr' ? rig.aimDir : rig.mouseRay().direction;
     if (menu.open) menu.point(o, d);
     else if (!settings.open) {
@@ -906,16 +922,16 @@ function update(dt) {
     updateHud(dt);
   } else {
     const frozen = (G.paused && !online()) || G.state === 'end' || fadeDir > 0, simOn = !(G.paused && !online()) && fadeDir <= 0;
-    const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6);
-    if (!frozen) sogen(dt); const sprinting = rig.update(dt, speed, 1.7, LP.stamina > 1 && LP.alive, G.layout, frozen); fensterFolgen(dt); bewegeLeib(dt);
+    const speed = (rig.mode === 'vr' ? 2.9 : 4.2) * (LP.slowT > 0 ? 0.55 : 1) * (LP.alive ? 1 : 0.6) * (1 + SK.lauf);
+    if (!frozen) sogen(dt); const sprinting = erf.sprint = rig.update(dt, speed, 1.7 * (1 + SK.sprintV), LP.stamina > 1 && LP.alive, G.layout, frozen); fensterFolgen(dt); bewegeLeib(dt);
     if (simOn && G.sim) {
       // Ausdauer und Mana
-      if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * dt); LP.stamPause = 1.0; }
-      else { LP.stamPause -= dt; if (LP.stamPause <= 0) LP.stamina = Math.min(100, LP.stamina + 12 * dt); }
-      LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + G.diff.mana * dt);
+      if (sprinting) { LP.stamina = Math.max(0, LP.stamina - 20 * (1 - SK.sprintK) * dt); LP.stamPause = 1.0; }
+      else { LP.stamPause -= dt; if (LP.stamPause <= 0) LP.stamina = Math.min(LP.maxStamina, LP.stamina + 12 * (1 + SK.ausR) * dt); }
+      LP.manaPause -= dt; if (LP.manaPause <= 0 && LP.alive) LP.mana = Math.min(LP.maxMana, LP.mana + G.diff.mana * (1 + SK.manaR + (LP.mana < LP.maxMana * 0.25 ? SK.reserve : 0)) * dt);
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
-      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.yaw = rig.headYaw(); me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = rig.jumpY; me.inGame = G.state === 'play';
+      const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.yaw = rig.headYaw(); { const z = rig.mode === 'vr' ? rig.aimDir : camera.getWorldDirection(ZIELR); me.ziel[0] = z.x; me.ziel[1] = z.y; me.ziel[2] = z.z; } me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = rig.jumpY; me.inGame = G.state === 'play';
       if (G.state === 'play') { casting.update(dt); updatePotions(dt); }
       G.sim.update(dt);
       if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }
@@ -926,7 +942,7 @@ function update(dt) {
     if (menu.open) { if (rig.mode === 'vr') menu.point(rig.tip, rig.aimDir); else { const ray = rig.mouseRay(); menu.point(ray.origin, ray.direction); } }
     birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; sfx('bird'); }
   }
-  updateDash(dt);
+  updateDash(dt); updateErf(dt);
   // Stab, Anhänger und Leuchtspur (nach dem Umsetzen der Hände, damit nichts nachzieht)
   rig.belebe(dt, time, casting.stufe, casting.farbe); rig.belebeHaende(dt, casting.stufe, casting.farbe, held ? 'Flasche' : bookVR ? 'Buch' : greifL ? 'Faust' : 'Ruhe', bookVR && !held && herzblatt.buch ? buchSitz(herzblatt.buch.root) : null); leib.arme(rig.handR, rig.handL); casting.spur.update(dt, time, rig.tip, rig.aimDir);
   if (holoVorn !== holoMap.group.visible) { nachVorn(rig.wand, holoVorn = holoMap.group.visible); if (herzblatt.buch) nachVorn(herzblatt.buch.root, holoVorn); }   // Zauberstab verdeckt die Karte, solange sie offen ist
@@ -938,7 +954,7 @@ function update(dt) {
   }
   if (settings.open) {
     const vr = rig.mode === 'vr', ray = vr ? null : rig.mouseRay(), o = vr ? rig.tip : ray.origin, d = vr ? rig.aimDir : ray.direction, hit = settings.point(o, d);
-    if (hit) { ptrDot.visible = true; ptrDot.position.copy(hit); if (vr) { const v = hit.clone().sub(o), len = v.length(); ptrBeam.visible = true; ptrBeam.position.copy(o); ptrBeam.scale.set(1, len, 1); ptrBeam.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize()); } }
+    if (hit) { ptrDot.visible = true; ptrDot.position.copy(hit); if (vr && hit.clone().sub(o).dot(d) > 0.02) { const v = hit.clone().sub(o), len = v.length(); ptrBeam.visible = true; ptrBeam.position.copy(o); ptrBeam.scale.set(1, len, 1); ptrBeam.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize()); } }
     settings.update(dt);
     if ((G.state !== 'play' && G.state !== 'hub') || settings.mesh.position.distanceTo(rig.headPos()) > 3.2) settings.close();   // weggelaufen oder Ebene vorbei
   }
@@ -955,16 +971,16 @@ function update(dt) {
   if (annT > 0) { annT -= dt; let dy = rig.headYaw() - annYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); annYaw += dy * Math.min(1, dt * 2.5); placeFront(announcer.mesh, 2.4, 0.25, Math.min(1, dt * 2.5), annYaw); if (schwingen) schwingen.update(dt, time, annT); else announcer.mesh.material.opacity = Math.min(1, annT / 0.5, (annMax - annT) / 0.25 + 0.2); if (annT <= 0) announcer.mesh.visible = false; }
   // Schwarzblende
   if (fadeDir !== 0) { fadeV = Math.max(0, Math.min(1, fadeV + fadeDir * dt * 3.2)); if (fadeDir === 1 && fadeV >= 1) { const f = fadeFn; fadeFn = null; fadeDir = 2; Promise.resolve().then(() => f?.()).catch(e => console.error(e)).finally(() => { fadeDir = -1; }); } else if (fadeDir === -1 && fadeV <= 0) fadeDir = 0; }
-  const low = G.state === 'play' && LP.alive && LP.hp < 30 ? 0.35 + Math.sin(time * 5) * 0.1 : 0;
+  const low = G.state === 'play' && LP.alive && LP.hp < LP.maxHp * 0.3 ? 0.35 + Math.sin(time * 5) * 0.1 : 0;
   overlayMat.uniforms.hurt.value = G.state === 'menu' ? 0 : Math.max(LP.hurt * 0.9, low); overlayMat.uniforms.ghost.value = (G.state === 'play' || G.state === 'end') && !LP.alive ? 1 : 0; overlayMat.uniforms.fade.value = fadeV;
   overlay.visible = overlayMat.uniforms.hurt.value > 0.01 || overlayMat.uniforms.ghost.value > 0 || fadeV > 0.005;
   if (shakeT > 0) { shakeT -= dt; if (rig.mode === 'desk') camera.position.set((Math.random() - 0.5) * shakeT * 0.3, 1.6 + (Math.random() - 0.5) * shakeT * 0.3, 0); } else if (rig.mode === 'desk' && G.state !== 'menu') camera.position.set(0, 1.6, 0);
 }
 
 // ================================================================ Schloss betreten, Run starten und beenden
-function resetPlayer(diff = G.diff) { Object.assign(LP, { dash: 0, hp: 100, mana: 100, stamina: 100, potions: diff.traenke, manaPotions: diff.manaTraenke, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; healLeft = manaLeft = 0; }
+function resetPlayer(diff = G.diff) { erf.neu(); Object.assign(LP, { dash: 0, hp: 100, mana: 100, stamina: 100, potions: diff.traenke, manaPotions: diff.manaTraenke, hpPause: 0, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); hudSig = ''; held = null; healLeft = manaLeft = 0; }
 const resumeMusic = () => setMusic(G.state === 'hub' ? 'hub' : G.state === 'end' ? 'ende' : G.sim?.bossState === 'fight' ? 'boss' + G.level.id : 'stage' + G.level.id);
-function clearRun() { if (settings.open) settings.close(); uebung.weg(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; G.listOpen = false; listPanel.mesh.visible = false; menu.hide(); for (const b of belt) b.g.visible = b.da = false; caster.reset(); }
+function clearRun() { if (settings.open) settings.close(); uebung.weg(); G.view?.clear(); G.view = null; G.sim = null; me.inGame = false; G.key = false; G.coins = 0; G.paused = false; erf.zu(true); menu.hide(); for (const b of belt) b.g.visible = b.da = false; caster.reset(); }
 
 function enterHub(mode) {
   initAudio(); setAmbient('kristall'); unlockMusic(); setMusic('hub');
@@ -1004,14 +1020,14 @@ async function beginLevel(lvl, diff, carry, seed) {
   if (MP.role !== 'client') seed = newSeed();
   if (MP.role === 'host') { MP.seed = seed; MP.runId++; MP.carry = !!carry; MP.log.clear(); }
   clearRun();
-  if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: 100, stamina: 100, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer(diff);
+  if (carry) Object.assign(LP, { hp: Math.min(LP.maxHp, Math.max(LP.hp, 1) + 30), mana: LP.maxMana, stamina: LP.maxStamina, alive: true, invuln: 0, hurt: 0, slowT: 0, manaPause: 0, stamPause: 0 }); else resetPlayer(diff);
   hudSig = ''; held = null;
   buildLevel(lvl.id, seed);
   setWorld(lvl.id); setAmbient(LEVEL_MODS[lvl.id].meta.ambient); setMusic('stage' + lvl.id, { restart: true });
   const { layout: L, world: W } = WORLDS[lvl.id]; W.reset?.();
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
-  if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; Object.assign(LP, MP.stash.lp); } MP.stash = null;
-  RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
+  if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; erf.lade(MP.stash.erf); Object.assign(LP, MP.stash.lp); } MP.stash = null;
+  erf.ebene(); RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, ruhe: diff.ruhe, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hell: (k = 1) => { renderer.toneMappingExposure = 1.05 * SET.hell * k; } }, L, W);   // hell(k): Belichtung, z. B. für die Sonnenfinsternis
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
@@ -1021,14 +1037,14 @@ async function beginLevel(lvl, diff, carry, seed) {
   if (tok !== loadTok) return;
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
-  G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: lootPool(), poolOf: (pid) => [...MP.remotes.values()].find(r => r.id === pid)?.sp, fogStart: FOG_START });
+  G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: lootPool(), poolOf: (pid) => [...MP.remotes.values()].find(r => r.id === pid)?.sp, fogStart: FOG_START, xp: erf.xp });
   // Mitspieler starten leicht versetzt (seitlich und nach hinten), damit niemand ineinander steht
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }
   W.group?.userData.wetter?.vorab(renderer, rig.headPos());
   me.inGame = true; me.potions = LP.potions; G.state = 'play'; announcer.mesh.visible = false; annT = 0;
-  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · C Dash · F Buch · K Karte · H/M Trank · Tab · Esc';
-  G.sim.start(); reise.stand('Es geht los!', 1); reise.ende();
+  $('deskhint').textContent = 'Links halten: Rune zeichnen, loslassen: zaubern · Rechts: Basiszauber · 1–6 · C Dash · F Buch · K Karte · H/M Trank · Tab Skilltree · Esc';
+  erf.anwenden(); G.sim.start(); reise.stand('Es geht los!', 1); reise.ende();
   // Ist die Ebene in Gang, kommen die Dateien der nächsten schon in den Zwischenspeicher
   const next = LEVELS.find(l => l.id === lvl.id + 1 && l.built); if (next) setTimeout(() => { if (tok === loadTok && G.state === 'play') vorholen(next.id, lightKits()); }, 15000);
 }
@@ -1064,7 +1080,7 @@ function abortRun() { if (G.state !== 'play') return; const s = G.sim; endRun({ 
 let letzterStand = null, fort = BERGUNG && !BERGUNG.code ? BERGUNG.lauf : null;
 function standJetzt() {
   const s = { slot: activeSlot(), code: MP.role === 'client' ? net.code : null, cid: CID, coins: G.state === 'play' ? G.coins | 0 : 0, lauf: null };
-  if (G.state === 'play' && LP.alive && G.level) s.lauf = { level: G.level.id, diff: DIFFS.indexOf(G.diff), run: MP.myRun, kette: CHAIN, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };
+  if (G.state === 'play' && LP.alive && G.level) s.lauf = { level: G.level.id, diff: DIFFS.indexOf(G.diff), run: MP.myRun, kette: CHAIN, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) }, erf: erf.sichern() };
   return s;
 }
 function bergeStand() {
@@ -1075,7 +1091,7 @@ function bergeStand() {
 function laufFortsetzen() {
   const b = fort, lvl = LEVELS.find(l => l.id === b.level && l.built), diff = DIFFS[b.diff]; fort = null; $('bergtext').hidden = true; if (!lvl || !diff || MP.role === 'client') return;
   loadLevel(lvl.id).catch(() => { /* beim Betreten wird es erneut versucht */ });
-  const los = () => transition(() => { resetPlayer(diff); G.slots = b.slots; Object.assign(LP, b.lp); CHAIN = b.kette || []; return beginLevel(lvl, diff, true); });
+  const los = () => transition(() => { resetPlayer(diff); G.slots = b.slots; erf.lade(b.erf); Object.assign(LP, b.lp); CHAIN = b.kette || []; return beginLevel(lvl, diff, true); });
   const frage = () => { if (G.state !== 'hub') return; if (menu.open || settings.open || fadeDir > 0) { setTimeout(frage, 1000); return; }
     openMenu({ title: 'Dein Abenteuer wartet', color: 0xffe2a0, lines: [{ t: `Du warst mitten in „${lvl.name}“ (${diff.name}).`, c: '#ffffff' }, { t: 'Die Ebene beginnt von vorn, Zauber und Tränke hast du noch.', c: '#b8acc8' }], options: [{ key: '1', label: 'Weiterspielen', c: '#9aff9a', fn: los }, { key: '0', label: 'Im Schloss bleiben', fn: () => {} }] }); };
   setTimeout(frage, 1500);
@@ -1084,7 +1100,7 @@ function laufFortsetzen() {
 function backToMenu() {
   letzterStand = G.state === 'play' ? [performance.now(), standJetzt()] : null; fort = null;
   const s = renderer.xr.getSession(); if (s) s.end().catch(() => {});
-  if (MP.role === 'client' && G.state === 'play') MP.stash = { run: MP.myRun, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) } };   // wer im selben Run wieder einsteigt (VR kurz verlassen), behält seine Zauber
+  if (MP.role === 'client' && G.state === 'play') MP.stash = { run: MP.myRun, slots: G.slots, lp: { potions: LP.potions, manaPotions: LP.manaPotions, hp: Math.max(LP.hp, 1) }, erf: erf.sichern() };   // wer im selben Run wieder einsteigt (VR kurz verlassen), behält seine Zauber
   reise.ende(true); clearRun(); G.state = 'menu'; setWorld('hub'); setMusic('menu'); announcer.mesh.visible = false; annT = 0; achQueue.length = 0; fadeDir = 0; fadeV = 0;
   rig.setDesktop(); camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   $('menu').hidden = false; $('deskhud').hidden = true; refreshMenu(); showPage('pgMain');
@@ -1195,4 +1211,4 @@ if (BERGUNG && playerName() && SLOTS.includes(BERGUNG.slot)) {   // nach einem N
 setTimeout(() => loadLevel(1).then(warmRuneFX).then(() => { uebung.geladen = true; if (G.state === 'menu') uebung.waermen(); }).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { uebung, lib, burg, camera, applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, listPanel, toggleList, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, bracerPanel, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { uebung, lib, burg, camera, applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, erf, toggleTree, bracerPanel, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

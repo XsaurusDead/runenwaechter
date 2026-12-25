@@ -1,7 +1,7 @@
 // Spielstand, Schwierigkeitsgrade, Ebenen, Kosmetik und Erfolge.
 // Alles außer den drei Start-Magiern und ihren Basiszaubern ist am Anfang gesperrt:
 // Zauber kauft man im Laden mit Münzen, alles andere schalten Erfolge frei.
-import { SPELLS, UPGRADES, CHARACTERS } from './spells.js';
+import { SPELLS, UPGRADES, CHARACTERS, GOETTLICH } from './spells.js';
 import { PRUNK } from './prunkdaten.js';
 
 // ================================================================ Schwierigkeit und Ebenen
@@ -232,7 +232,7 @@ function saubern(p) {
   p.sterne = Array.isArray(p.sterne) ? [...new Set(p.sterne.filter(x => typeof x === 'string'))].slice(0, 40) : [];
   for (const id of Object.keys(p.shop)) if (!Object.hasOwn(SPELLS, id) || SPELLS[id].base) delete p.shop[id]; else p.shop[id] = 1;
   for (const [id, u] of Object.entries(p.up)) { const v = UPGRADES.map((g, i) => Math.min(g.max, ganz(u?.[i], 0, 99, 0))); if (p.shop[id] && v.some(n => n)) p.up[id] = v; else delete p.up[id]; }
-  if (!(p.erstattet > 0)) delete p.erstattet;
+  if (!(p.erstattet > 0)) delete p.erstattet; p.rubine = Number.isFinite(p.rubine) ? Math.max(0, Math.round(p.rubine)) : 0;
   for (const k of ['stats', 'ach', 'best']) for (const [id, v] of Object.entries(p[k])) if (typeof v === 'number' ? !Number.isFinite(v) : v == null) delete p[k][id];
   p.coins = Number.isFinite(p.coins) ? Math.max(0, Math.round(p.coins)) : 0; if (!Array.isArray(p.start)) p.start = [null, null]; p.start = [p.start[0], p.start[1]].map(id => SPELLS[id] ? id : null);
   if (!CHARACTERS.some(c => c.id === p.char)) p.char = 'aldren'; for (const k of ['costume', 'skins']) for (const [id, v] of Object.entries(p[k])) if (v == null || typeof v === 'object') delete p[k][id];
@@ -242,7 +242,7 @@ function load(n = slot) {
   let p = {};
   try { p = JSON.parse(read(keyOf(n)) || '{}'); } catch (e) { p = {}; }
   if (!istObj(p)) p = {};
-  const out = { v: 6, coins: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, up: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p }; for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(out[k])) out[k] = {};
+  const out = { v: 6, coins: 0, rubine: 0, char: 'aldren', costume: {}, skins: {}, wand: 'lehrling', charm: null, trail: 'standard', start: [null, null], shop: {}, up: {}, stats: {}, ach: {}, best: {}, diff: 0, level: 1, ...p }; for (const k of ['costume', 'skins', 'shop', 'stats', 'ach', 'best']) if (!istObj(out[k])) out[k] = {};
   // Stand aus der Vorschau von Phase 1 übernehmen
   if (!p.v && Object.keys(p).length) { out.stats = { kills: p.kills || 0, casts: p.casts || 0, runs: p.runs || 0, wins: p.wins || 0, coinsEarned: p.coins || 0 }; for (const k of ['kills', 'casts', 'runs', 'wins']) delete out[k]; }
   // Stand vor den zehn neuen Magiern: alte Namen auf die neuen umziehen, alte Kostüme verfallen
@@ -339,8 +339,16 @@ export const merkeMythos = (id) => { if (!SPELLS[id]?.mythisch) return; addStat(
 export const spellPrice = () => rabatt(150);
 const bezahlt = (price) => { profile.coins -= price; delete profile.erstattet; };
 export function buySpell(id) {
-  const price = spellPrice(); if (spellOwned(id) || profile.coins < price) return false;
-  bezahlt(price); profile.shop[id] = 1; profile.stats.shopSpells = Object.keys(profile.shop).length;
+  const price = spellPrice(); if (spellOwned(id) || SPELLS[id].gross || profile.coins < price) return false;
+  bezahlt(price); profile.shop[id] = 1; profile.stats.shopSpells = normal().length;
+  saveProfile(); return true;
+}
+const normal = () => Object.keys(profile.shop).filter(id => !SPELLS[id].gross);
+// Rubine lassen nur Bosse fallen (sehr selten); jeder göttliche Zauber kostet einen
+export function rubinDazu(n = 1) { profile.rubine = (profile.rubine || 0) + n; addStat('rubineGefunden', n); saveProfile(); }
+export function kaufeGoettlich(id) {
+  const s = SPELLS[id]; if (!s?.goettlich || spellOwned(id) || (profile.rubine || 0) < GOETTLICH.preis) return false;
+  profile.rubine -= GOETTLICH.preis; profile.shop[id] = 1; profile.stats.goettlich = Object.keys(profile.shop).filter(k => SPELLS[k].goettlich).length;
   saveProfile(); return true;
 }
 // Verbesserungen eines Zaubers [Fundchance, Schaden, Zauberzeit]; k = Platz in UPGRADES
@@ -353,9 +361,10 @@ export function buyUpgrade(id, k) {
   saveProfile(); return true;
 }
 // Was aus Truhen fallen kann: { Zauber: Stufe der Fundchance }
-export const lootPool = () => Object.fromEntries(Object.keys(profile.shop).map(id => [id, upOf(id)[0]]));
-// Startzauber aus dem Zimmer: höchstens zwei, gewöhnlich (mit den eigenen Verbesserungen); bessere Seltenheiten gibt es nur als Fund
-export function startSlots() { return profile.start.map(id => (id && SPELLS[id] && spellOwned(id)) ? { id, rarity: 0 } : null); }
+export const lootPool = () => Object.fromEntries(normal().map(id => [id, upOf(id)[0]]));
+// Startzauber aus dem Zimmer: höchstens zwei, gewöhnlich (mit den eigenen Verbesserungen); bessere Seltenheiten gibt es nur als Fund.
+// Göttliche Zauber haben nur eine Stufe und fallen nie aus Truhen: Man trägt sie als Startzauber.
+export function startSlots() { return profile.start.map(id => (id && SPELLS[id] && spellOwned(id)) ? { id, rarity: SPELLS[id].goettlich ? 5 : 0 } : null); }
 
 // ---- Ausrüstung
 // Skins: der Grundlook gehört jedem, die anderen kauft man im Skin-Laden

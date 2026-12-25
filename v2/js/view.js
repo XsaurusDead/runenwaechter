@@ -19,7 +19,7 @@ import { sfx } from './audio.js';
 import { bosswerk, augenfrei } from './bosswerk.js';
 import { werkDa } from './sternenwerk.js';
 import { Balken } from './anzeigen.js';
-import { Beutestueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
+import { Beutestueck, Rubinstueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
 import { hinten, takt, knochenVon } from './scenegraph.js';
 import { beginne, schritt, ruck } from './sterben.js';
 import { Truhen } from './truhen.js';
@@ -398,6 +398,7 @@ export class View {
   samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : []), ...[...VORAB.values()].filter(q => q.ebene === this.ctx.ebene).map(q => q.netz ??= q.fn())]; }
 
   createPick(kind, q, spell) {
+    if (kind === 'rubin') { const mesh = new Rubinstueck(glow(0xff3050, 1, 0.7)); this.scene.add(mesh); return { mesh, kind, col: 0xff4060 }; }
     const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(4, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? Math.min(3, stufe) : ''), neu = fundDa(n);
     const col = { mana: 0x4a8cff, trank: 0xff4a5a, rolle: seltenheit(stufe).color, schluessel: 0xffd040, seele: 0xb8ffd8, muenzen: 0xffc83a }[art], alt = neu ? null : new THREE.Group();   // alt: Modell aus dem Kit, falls das Fundstück noch nicht geladen ist oder fehlt
     if (alt) {
@@ -415,9 +416,9 @@ export class View {
     const { fx, texts, beams } = this.ctx;
     switch (ev.t) {
       case 'dmg':
-        for (const [id, a, c] of ev.l) { const v = this.enemies.get(id); if (!v) continue; if (!v.bossBar || this.time - (v.blitzAt ?? -9) > 0.34) { v.flashT = 0.12; v.blitzAt = this.time; } v.model.userData.schwung?.stoss((v.def.boss ? 0.45 : v.def.mini ? 0.6 : 0.8) + Math.min(0.6, a / 90) + (c ? 0.5 : 0));   // Bosse blitzen bei Dauerbeschuss im Takt statt durchgehend weiß zu bleiben
+        for (const [id, a, c, krit] of ev.l) { const v = this.enemies.get(id); if (!v) continue; if (!v.bossBar || this.time - (v.blitzAt ?? -9) > 0.34) { v.flashT = 0.12; v.blitzAt = this.time; } v.model.userData.schwung?.stoss((v.def.boss ? 0.45 : v.def.mini ? 0.6 : 0.8) + Math.min(0.6, a / 90) + (c ? 0.5 : 0));   // Bosse blitzen bei Dauerbeschuss im Takt statt durchgehend weiß zu bleiben
           if (v.look.hit && v.st !== 2 && v.st !== 3 && (!v.look.hitPause || this.time - (v.hitAt ?? -99) > v.look.hitPause)) { v.hitT = 0.3; v.hitAt = this.time; }   // hitPause: große Gegner zucken nicht bei jedem Treffer
-          const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(String(a), p, DMG_COLORS[c] || '#fff', v.def.boss ? 0.5 : 0.3); if (v.bar) v.bar.visible = true; this.runeFX.getroffen(v, c); }
+          const p = v.root.position.clone(); p.y += (v.look.bar || 3) + 0.4; p.x += (Math.random() - 0.5) * 0.4; texts.add(krit ? a + '!' : String(a), p, krit ? '#ffd23a' : DMG_COLORS[c] || '#fff', (v.def.boss ? 0.5 : 0.3) * (krit ? 1.45 : 1), krit ? 1.25 : 1); if (v.bar) v.bar.visible = true; this.runeFX.getroffen(v, c); }
         sfx('hit'); break;
       case 'kill': { const v = this.enemies.get(ev.id); if (v) { v.dead = true; v.killEl = ev.el; v.stoss = ev.w == null ? null : [Math.sin(ev.w), Math.cos(ev.w), ev.k]; sfx(v.def.boss ? 'explode' : 'enemyDie'); } break; }
       case 'boss': if (ev.st === 'phase') break; this.bossId = ev.st === 'fight' ? ev.id : null; if (ev.st === 'fight') sfx('slamWarn'); break;

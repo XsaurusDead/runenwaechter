@@ -6,6 +6,7 @@ import { zauberDa,klangVon,TH } from './zauberwerk.js';
 import { stoss,treffer,knall,saeule } from './zauberkunst.js';
 import './zauberkunst2.js';
 import './zauberkunst3.js';
+import './zauberkunst4.js';
 import { NEU_KEYS } from './zauberwesen.js';
 
 const V=(...a)=>new T.Vector3(...a);
@@ -137,6 +138,7 @@ export class RuneBridge extends RunePlayer {
   }
   event(e){
     const view=this.view,remote=e.pid!==view.ctx.myId(),head=view.players?.find(p=>p.id===e.pid)?.head;
+    if(e.k==='rubin'){if(zauberDa()){const w=this.zw,p=V(e.x,e.y+1.2,e.z),b=this.ground(e.x,e.z,0);knall(w,p,1.2,TH.blut,{rauch:.6,funken:2.4,licht:false});saeule(w,b,.8,24,TH.blut,2,.4);saeule(w,b,.3,24,TH.gott,2,.5);w.boden({x:e.x,z:e.z,r:3,art:0,th:TH.gott,feld:TH.blut,d:6,kraft:.9});w.funk(p,60,{th:TH.gott,v:7,leben:1.6,gr:.1,g:3});w.beben(p,16,.6)}sfx('sternauf');return true}
     if(e.k==='mythos'){if(zauberDa()){const w=this.zw,p=V(e.x,e.y,e.z),b=this.ground(e.x,e.z,0);knall(w,p,2.4,TH.mythos,{rauch:1.4,funken:2});saeule(w,b,1.1,16,TH.mythos,2.4,1.4);w.boden({x:e.x,z:e.z,r:3.4,art:0,th:TH.mythos,feld:TH.auge,d:4,kraft:1.6});w.boden({x:e.x,z:e.z,r:3,art:3,th:TH.mythos,d:4});w.beben(p,12,.6)}sfx('mythos');return true}
     // Einmalige Bilder der eigenständigen Zauber: Phase e.p am Ort, Größe e.r, Blickwinkel e.a, ohne eigene Dauer läuft sie e.d Sekunden
     if(e.k==='neu'){

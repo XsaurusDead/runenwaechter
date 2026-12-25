@@ -1,7 +1,7 @@
 // Prüft alle Runen gegen menschlich krumme Zeichnungen, mit den Schwellen des Spiels.  node tools/runen/pruef.mjs [Zeichnungen je Rune] [Stufe 0..2]
 import { zeichne, kritzel, zufall } from './hand.mjs';
 const J = new URL('../../v2/js/', import.meta.url), { RUNES, matchRunes, annahme } = await import(new URL('runes.js', J)), { SPELLS, CHARACTERS, FINDABLE } = await import(new URL('spells.js', J));
-const N = +process.argv[2] || 150, nur = process.argv[3], r = zufall(11), MYTH = Object.values(SPELLS).filter(s => s.mythisch).map(s => s.id), alle = [...FINDABLE, ...MYTH];
+const N = +process.argv[2] || 150, nur = process.argv[3], r = zufall(11), MYTH = Object.values(SPELLS).filter(s => s.mythisch || s.goettlich).map(s => s.id), alle = [...FINDABLE, ...MYTH];
 const nimm = annahme || ((res, basis) => { const e = Math.min(0.07, Math.max(0, res.margin - 0.2) * 0.35); return !!res.id && res.score >= (basis ? 0.7 : 0.83) - e && res.margin >= (basis ? 0.025 : 0.045); });
 for (const stufe of nur ? [+nur] : [0, 1, 2]) {
   const je = {}, falsch = {}; let ok = 0, weg = 0, fa = 0, n = 0, ms = 0;

@@ -3,21 +3,25 @@
 import * as THREE from 'three';
 import { SPELLS, spellStats, boltVels } from './spells.js';
 import { upOf } from './progress.js';
+import { SK } from './faehigkeiten.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const SOUND = { feuer: 'missile', eis: 'frost', sturm: 'lightning', natur: 'heal', schatten: 'missile', arkan: 'missile' };
 
+const DOPPELT = new Set(['bolt', 'cone', 'chain', 'nova', 'strike', 'curse']);
 export class Caster {
   // ctx: { G, LP, me, rig, fx } – G.sim, G.view, G.layout und G.cds werden zur Laufzeit gelesen
   constructor(ctx) { this.c = ctx; this.ch = null; this.fastT = 0; this.leben = []; this.zeit = 0; this.merkT = 0; }
 
+  // Kosten nach Sparsamkeit
+  preis(id) { return SPELLS[id].mana * (1 - Math.min(0.6, SK.kosten)); }
   // Grund, warum ein Zauber gerade nicht geht (oder null)
   blocked(entry) {
     const { G, LP } = this.c, cd = G.cds[entry.key] || 0;
     if (cd > 0.05) return `${SPELLS[entry.id].name} lädt noch ${cd.toFixed(1)} s`;
-    if (LP.mana < SPELLS[entry.id].mana) return 'Zu wenig Mana';
+    const fehlt = this.preis(entry.id) - LP.mana; if (fehlt > 0 && !(SK.tausch && LP.stamina >= fehlt)) return 'Zu wenig Mana';
     return null;
   }
 
@@ -45,7 +49,9 @@ export class Caster {
     const up = upOf(entry.id), S = spellStats(entry.id, entry.rarity, up);
     let to = null;
     if (S.kind === 'teleport' || S.schritt) { to = this.stepTarget(S.range, dir); if (!to) { G.floatText('Kein Platz zum Springen', '#ffb060'); sfx('locked'); return false; } }
-    LP.mana -= S.mana; LP.manaPause = 1.0; G.cds[entry.key] = S.cd;
+    // Fähigkeiten: günstiger, manchmal umsonst, fehlendes Mana zahlt die Ausdauer, kürzere Pause
+    if (SK.frei && S.mana > 0 && Math.random() < SK.frei) G.floatText('Ohne Mana!', '#9fd0ff'); else { const p = this.preis(entry.id), rest = Math.max(0, p - LP.mana); LP.mana = Math.max(0, LP.mana - p); if (rest) LP.stamina = Math.max(0, LP.stamina - rest); }
+    LP.manaPause = 1.0; G.cds[entry.key] = S.cd * (1 - Math.min(0.5, SK.cd)); const mehr = this.mehr = G.erf?.zuschlag() || 0;
     this.ch = null;
     const cid = `${me.id}-${++LP.castN}`;
     if (S.kind === 'bolt') boltVels(S, dir.x, dir.y, dir.z).forEach(([vx, vy, vz], i) => G.view.predict(cid + '_' + i, S.proj, origin, V(vx, vy, vz)));
@@ -55,7 +61,7 @@ export class Caster {
     let o = origin;
     const h = rig.headPos();
     if (S.kind === 'nova' || S.self || to) o = V(h.x, G.layout.heightAt(h.x, h.z) + 1, h.z);
-    const msg = { s: entry.id, r: entry.rarity, u: up[1], o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(dir.x), r3(dir.y), r3(dir.z)], cid };
+    const msg = { s: entry.id, r: entry.rarity, u: up[1], o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(dir.x), r3(dir.y), r3(dir.z)], cid, ...(mehr ? { k: mehr } : {}) };
     if (to) {
       // Der Spieler versetzt sich selbst; die Simulation erfährt Start und Ziel
       msg.to = [r2(to.x), r2(to.z)];
@@ -66,6 +72,8 @@ export class Caster {
     if (S.fast) this.fastT = S.dur;
     if (S.sekunden) this.zurueck(S, entry);
     G.sim.onCast(me.id, 0, msg);
+    // Doppelzauber: derselbe Zauber noch einmal, einen Wimpernschlag später
+    if (SK.doppel && !to && !S.mythisch && DOPPELT.has(S.kind) && Math.random() < SK.doppel) { G.floatText('Doppelzauber!', '#ffc070'); const sim = G.sim, zwei = `${me.id}-${++LP.castN}`, start = V(o.x, o.y, o.z); setTimeout(() => { if (G.sim !== sim || !LP.alive) return; if (S.kind === 'bolt') boltVels(S, dir.x, dir.y, dir.z).forEach(([vx, vy, vz], i) => G.view.predict(zwei + '_' + i, S.proj, start, V(vx, vy, vz))); sim.onCast(me.id, 0, { ...msg, cid: zwei }); rig.pulse('right', 0.6, 60); }, 240); }
     return true;
   }
 
@@ -93,7 +101,7 @@ export class Caster {
     if (ch.next <= 0) {
       ch.next += ch.S.iv;
       const o = rig.tip, d = rig.aimDir;
-      G.sim.onCast(me.id, 0, { s: ch.entry.id, r: ch.entry.rarity, u: upOf(ch.entry.id)[1], o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(d.x), r3(d.y), r3(d.z)], cid: ch.cid, ch: ch.n++ });
+      G.sim.onCast(me.id, 0, { s: ch.entry.id, r: ch.entry.rarity, u: upOf(ch.entry.id)[1], o: [r2(o.x), r2(o.y), r2(o.z)], d: [r3(d.x), r3(d.y), r3(d.z)], cid: ch.cid, ch: ch.n++, ...(this.mehr ? { k: this.mehr } : {}) });
       rig.pulse('right', 0.35, 50);
     }
   }

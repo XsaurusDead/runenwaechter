@@ -290,6 +290,72 @@ const WIRKEN = {
     wesen(sim, S.id, { x: k.o[0], z: k.o[2], y: sim.H(k.o[0], k.o[2]), t: S.dur, by: pid, r: S.radius, stau, halt: true, schritt(w) { w.v = Math.min(200, stau.size); },
       ende(w) { let i = 0; bild(sim, S.id, 'ende', w.x, w.y, w.z, { r: S.radius }); for (const e of [...sim.enemies]) { if (!feind(e) || Math.hypot(e.x - w.x, e.z - w.z) > S.radius) continue; const a = (stau.get(e.id) || 0) * S.nachhall + S.dmg; sim.later(0.12 + i++ * 0.06, () => { if (!lebt(e)) return; bild(sim, S.id, 'impact', e.x, e.y + e.def.hc, e.z, { r: r2(e.def.radius + 0.6) }); sim.damage(e, a * (zaeh(e) ? 0.8 : 1), pid, 3, k.o1); }); } } });
   },
+  // ================================================================ Göttlich (je ein Rubin)
+  // Urknall: 1,8 s steht alles still und stürzt zusammen, dann der Knall; danach kreist ein Sternennebel und wirft Sterne auf jeden, der noch steht
+  urknall(sim, pid, S, k) {
+    const [x, z] = sim.aimPoint(...k.o, ...k.d, S.range, 0.25), y0 = sim.H(x, z), y = y0 + 3.4, T = 1.8;
+    wesen(sim, S.id, { x, z, y, t: T + S.dur, by: pid, r: S.radius, halt: true, tick: 0,
+      schritt(w, dt) {
+        if (!w.st) {
+          for (const e of sim.enemies) { if (!lebt(e) || zaeh(e)) continue; const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) || 0.01; if (l > S.radius) continue; const v = 3 + 7 * w.age / T; e.kx = l > 1.5 ? dx / l * v : 0; e.kz = l > 1.5 ? dz / l * v : 0; e.hub = Math.min(1.8, (e.hub || 0) + dt * 1.6); e.stunT = Math.max(e.stunT, 0.4); } geschosseWeg(sim, x, z, S.radius);
+          if (w.age < T) return; w.st = 1; w.halt = false; w.tick = 0.7; bild(sim, S.id, 'knall', x, y, z, { r: S.radius }); sim.hitChests(x, z, S.radius * 0.7, pid);
+          for (const e of [...sim.enemies]) { if (!lebt(e)) continue; const l = Math.hypot(e.x - x, e.z - z); if (l > S.radius + e.def.radius) continue; sim.damage(e, S.dmg * (1 - 0.45 * l / S.radius) * mk(e), pid, 0, { ...k.o1, stun: 1.2 }); stoss(e, x, z, 15, 2.2); } return;
+        }
+        w.tick -= dt; if (w.tick > 0 || w.t < 0.6) return; w.tick = S.iv; const L = naechste(sim, x, z, S.radius + 6, 8); if (!L.length) return; const e = L[Math.floor(sim.rng() * L.length)], d = 0.34; w.v++; bild(sim, S.id, 'stern', x, y + 3.6, z, { b: [r2(e.x), r2(e.y + e.def.hc), r2(e.z)], d, n: w.v });
+        sim.later(d, () => { if (lebt(e)) sim.damage(e, S.stern * mk(e), pid, 0, k.o1); for (const q of kreis(sim, e.x, e.z, 1.6, S.stern * 0.4, pid, 0, k.o1, { nur: q => q !== e })) void q; });
+      },
+      ende() { bild(sim, S.id, 'ende', x, y + 3.6, z, {}); } });
+  },
+  // Weltenbaum: Wurzeln stechen durch die Gegner, das Licht heilt die Gruppe und belebt Gefallene, am Ende fällt der Blütensturm
+  weltenbaum(sim, pid, S, k) {
+    for (const w of sim.wesen) if (w.s === S.id && w.by === pid) w.t = Math.min(w.t, 0.01); const [ax, az] = sim.aimPoint(...k.o, ...k.d, S.range, 0.2), pos = { x: ax, z: az }; sim.col.resolve(pos, 0.9); const { x, z } = pos, y = sim.H(x, z);
+    wesen(sim, S.id, { x, z, y, rot: sim.rng() * TAU, t: S.dur + 1.2, tick: 1.1, by: pid, heilT: 1,
+      schritt(w, dt) {
+        if (!w.auf && w.age > 0.35) { w.auf = true; for (const e of kreis(sim, x, z, 5, S.dmg * 1.5, pid, k.c, k.o1)) stoss(e, x, z, 9, 1.4); }
+        w.heilT -= dt; if (w.heilT <= 0) { w.heilT = 1; for (const p of sim.io.players()) if (p.inGame && Math.hypot(p.head.x - x, p.head.z - z) < S.radius + 3) { if (p.alive) { sim.io.sendTo(p.id, { t: 'heal', a: S.labsal, quiet: 1 }); sim.io.sendTo(p.id, { t: 'mana', a: 3, still: 1 }); } else sim.io.sendTo(p.id, { t: 'revive', hp: 0.6 }); } }
+        w.tick -= dt; if (w.tick > 0 || w.t < 0.8) return; w.tick = S.iv; const L = naechste(sim, x, z, S.radius, 14); for (let i = 0; i < S.count && L.length; i++) { const e = L.splice(Math.floor(sim.rng() * Math.min(5, L.length)), 1)[0], a = Math.atan2(e.x - x, e.z - z); w.v++; bild(sim, S.id, 'wurzel', e.x, sim.H(e.x, e.z), e.z, { a: r2(a), r: r2(Math.max(1, e.def.radius * 1.3)) }); sim.later(0.14, () => { if (!lebt(e)) return; sim.damage(e, S.dmg * mk(e), pid, 4, { ...k.o1, stun: 0.5 }); if (!zaeh(e)) e.hub = Math.max(e.hub || 0, 0.9); }); }
+        sim.hitChests(x, z, S.radius * 0.6, pid);
+      },
+      ende() { bild(sim, S.id, 'bluete', x, y, z, { r: S.radius }); for (const p of sim.alive()) if (Math.hypot(p.head.x - x, p.head.z - z) < S.radius + 3) heile(sim, p.id, 25); for (const e of kreis(sim, x, z, S.radius, 0, pid, 4)) { sim.damage(e, S.finale * mk(e), pid, 4, k.o1); stoss(e, x, z, 8, 1); } } });
+  },
+  // Auge der Götter: der Strahl folgt dem Stab (p.ziel = Richtung des Stabs aus der Haltung des Spielers)
+  himmelsauge(sim, pid, S, k) {
+    ersetze(sim, S.id, pid); const [x0, z0] = sim.aimPoint(...k.o, ...k.d, S.range, 0.2), T = 1.0;
+    wesen(sim, S.id, { x: x0, z: z0, y: sim.H(x0, z0), rot: Math.atan2(k.flach[0], k.flach[1]), t: S.dur + T, by: pid, tick: 0,
+      schritt(w, dt) {
+        const p = spieler(sim, pid); if (!p?.alive) { w.t = Math.min(w.t, 0.3); return; } const d = p.ziel; if (d && (d[0] || d[1] || d[2])) { const [tx, tz] = sim.aimPoint(p.head.x, p.head.y - 0.25, p.head.z, d[0], d[1], d[2], S.range, 0.12), dx = tx - w.x, dz = tz - w.z, l = Math.hypot(dx, dz), v = Math.min(1, dt * 26 / Math.max(0.01, l), dt * 7); w.x += dx * v; w.z += dz * v; } w.y = sim.H(w.x, w.z);
+        if (w.age < T || w.t < 0.25) return; w.st = 1; w.tick -= dt; if (w.tick > 0) return; w.tick += S.iv; for (const e of [...sim.enemies]) { if (!lebt(e)) continue; const l = Math.hypot(e.x - w.x, e.z - w.z); if (l > S.radius + e.def.radius) continue; sim.damage(e, S.dmg * (l < 1.4 + e.def.radius ? 1.2 : 0.75) * mk(e), pid, 1, { ...k.o1, dot: { dps: 12, t: 3 } }); } sim.hitChests(w.x, w.z, S.radius, pid); geschosseWeg(sim, w.x, w.z, S.radius * 1.4);
+      },
+      ende(w) { bild(sim, S.id, 'ende', w.x, w.y, w.z, {}); for (const e of kreis(sim, w.x, w.z, S.radius * 1.8, 0, pid, 1)) { sim.damage(e, S.dmg * 4 * mk(e), pid, 1, k.o1); stoss(e, w.x, w.z, 10, 1.2); } } });
+  },
+  // Leviathan: springt von Ort zu Ort, immer dahin, wo die meisten Lebenspunkte beisammenstehen; zuletzt ein Strudel
+  leviathan(sim, pid, S, k) {
+    ersetze(sim, S.id, pid); const [x0, z0] = sim.aimPoint(...k.o, ...k.d, S.range * 0.6, 0.25), D = 1.15; let n = 0, ort = [k.o[0] + k.flach[0] * 4 - k.flach[1] * 5, k.o[2] + k.flach[1] * 4 + k.flach[0] * 5];
+    const ziel = (w) => { let best = null, bw = 0; const L = naechste(sim, w.x, w.z, S.range, 24); for (const e of L) { let g = 0; for (const q of L) if (Math.hypot(q.x - e.x, q.z - e.z) < S.radius) g += Math.min(q.hp, S.dmg * 1.5) * (q.traf === n - 1 ? 0.5 : 1); if (Math.hypot(e.x - ort[0], e.z - ort[1]) < 3) g *= 0.7; if (g > bw) { bw = g; best = e; } } if (best) return [best.x, best.z]; const a = n * 2.4 + 0.6, q = { x: w.x + Math.sin(a) * 9, z: w.z + Math.cos(a) * 9 }; sim.col.resolve(q, 0.8); return [q.x, q.z]; };
+    wesen(sim, S.id, { x: x0, z: z0, y: sim.H(x0, z0), t: S.dur, by: pid, tick: 0.55,
+      schritt(w, dt) {
+        for (const e of sim.enemies) if (feind(e) && Math.hypot(e.x - x0, e.z - z0) < 17) e.slowT = Math.max(e.slowT, 0.5); w.tick -= dt; if (w.tick > 0 || n >= S.count) return; w.tick = D + 0.08; n++; w.v = n; const a = ort, b = ziel(w), ya = sim.H(a[0], a[1]), yb = sim.H(b[0], b[1]), h = Math.min(9, 4 + Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.28); ort = b; bild(sim, S.id, 'sprung', a[0], ya, a[1], { b: [r2(b[0]), r2(yb), r2(b[1])], d: D, h: r2(h), n, r: S.radius });
+        for (const e of kreis(sim, a[0], a[1], S.radius * 0.6, 0, pid, 3)) { sim.damage(e, S.dmg * 0.45 * mk(e), pid, 3, k.o1); stoss(e, a[0], a[1], 6, 1.4); }
+        sim.later(D, () => { for (const e of kreis(sim, b[0], b[1], S.radius, 0, pid, 3)) { sim.damage(e, S.dmg * (1 - 0.35 * Math.hypot(e.x - b[0], e.z - b[1]) / S.radius) * mk(e), pid, 3, { ...k.o1, slow: 3 }); stoss(e, b[0], b[1], 8, 1.8); } });
+      },
+      ende(w) { if (w.stumm) return; bild(sim, S.id, 'flut', x0, sim.H(x0, z0), z0, { r: 17 }); for (const e of kreis(sim, x0, z0, 17, 0, pid, 3)) { sim.damage(e, S.finale * mk(e), pid, 3, { ...k.o1, slow: 4 }); stoss(e, x0, z0, 12, 1.4); } } });
+  },
+  // Walhall: das Tor (st 0) und sieben Walküren (st 1 + Nummer), jede jagt eigene Ziele im Sturzflug
+  walhall(sim, pid, S, k) {
+    ersetze(sim, S.id, pid); const [fx, fz] = k.flach, a = Math.atan2(fx, fz), P = { x: k.o[0] + fx * 6.5, z: k.o[2] + fz * 6.5 }; sim.col.resolve(P, 0.6); const y = Math.max(sim.H(P.x, P.z), sim.H(k.o[0], k.o[2])) + 0.6;
+    wesen(sim, S.id, { x: P.x, z: P.z, y, rot: a, t: S.dur, by: pid, st: 0, schritt() {}, ende(w) { bild(sim, S.id, 'schluss', w.x, w.y, w.z, { a: r2(a) }); } });
+    for (let i = 0; i < S.count; i++) {
+      let ziel = null, ruhe = 0, los = 1.0 + i * 0.22; wesen(sim, S.id, { x: P.x, z: P.z, y: y + 2.2, rot: a, t: S.dur - 0.4 + i * 0.1, by: pid, st: 1 + i, vx: 0, vy: 0, vz: 0,
+        schritt(w, dt) {
+          if (w.age < los) return; if (!w.auf) { w.auf = true; const s = (i % 2 ? 1 : -1) * (0.25 + 0.14 * i); w.vx = Math.sin(a + s) * 15; w.vz = Math.cos(a + s) * 15; w.vy = 2.5 + (i % 3) * 1.4; w.v = 1; ruhe = 0.35; }
+          ruhe -= dt; if (ziel && (!lebt(ziel) || Math.hypot(ziel.x - w.x, ziel.z - w.z) > S.range)) ziel = null; if (!ziel && ruhe <= 0) { const vergeben = new Set(sim.wesen.filter(q => q !== w && q.s === S.id && q.zielId).map(q => q.zielId)), L = naechste(sim, w.x, w.z, S.range * 0.7, 9); ziel = L.find(e => !vergeben.has(e.id)) || L[0] || null; w.zielId = ziel?.id || 0; }
+          let tx, ty, tz, tempo = 18, wende = 5; if (ziel && ruhe <= 0) { tx = ziel.x; ty = ziel.y + ziel.def.hc; tz = ziel.z; const l = Math.hypot(tx - w.x, tz - w.z); if (l > 6) ty += 2.4; else wende = 14; } else if (ruhe > 0) { tx = w.x + w.vx; ty = w.y + 3.5; tz = w.z + w.vz; wende = 2.5; } else { const p = spieler(sim, pid)?.head || P, b = w.age * 1.5 + i / S.count * TAU; tx = p.x + Math.sin(b) * 6; tz = p.z + Math.cos(b) * 6; ty = p.y + 1.9; tempo = 11; }
+          const dx = tx - w.x, dy = ty - w.y, dz = tz - w.z, l = Math.hypot(dx, dy, dz) || 0.01, q = Math.min(1, dt * wende); w.vx += (dx / l * tempo - w.vx) * q; w.vy += (dy / l * tempo - w.vy) * q; w.vz += (dz / l * tempo - w.vz) * q; w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt; const bo = sim.H(w.x, w.z) + 0.8; if (w.y < bo) { w.y = bo; w.vy = Math.max(0, w.vy); } const de = sim.L.ceilAt?.(w.x, w.z) ?? sim.L.ceil; if (de != null && w.y > de - 1) { w.y = de - 1; w.vy = Math.min(0, w.vy); } w.rot = Math.atan2(w.vx, w.vz);
+          if (ziel && ruhe <= 0 && Math.hypot(ziel.x - w.x, ziel.y + ziel.def.hc - w.y, ziel.z - w.z) < 1.1 + ziel.def.radius) { const e = ziel; bild(sim, S.id, 'impact', e.x, e.y + e.def.hc, e.z, { r: r2(Math.max(0.9, e.def.radius)), a: r2(w.rot) }); sim.damage(e, S.dmg * mk(e), pid, 2, k.o1); stoss(e, w.x - w.vx, w.z - w.vz, 5, 0.5); for (const o of kreis(sim, e.x, e.z, S.radius, S.dmg * 0.35, pid, 2, k.o1, { nur: o => o !== e })) void o; ruhe = 0.42; w.vy = Math.max(w.vy, 4); if (sim.rng() < 0.4) ziel = null; w.v++; }
+        },
+        ende(w) { bild(sim, S.id, 'aufstieg', w.x, w.y, w.z, { a: r2(w.rot) }); } });
+    }
+  },
 };
 const feind0 = (e) => e.def.ai !== 'critter';
 // Ein zweites Wirken löst das erste ab (Dinge, die am Spieler hängen, gibt es nur einmal)

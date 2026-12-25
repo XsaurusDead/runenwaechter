@@ -15,7 +15,7 @@ export class Schiene {
     const m = this.mesh = this.W.mesh; m.rotation.x = -Math.PI / 2; m.position.y = 0.0345; this.W.U.uStand.value.w = 0.064 / 0.0132; arm.add(m);
   }
   update(dt, t, s) {
-    if (!this.mesh.parent.visible) { this.alt.set(0, 0, 0); return; } dt = Math.min(dt, 0.04); const U = this.W.U, w = [s.hp / s.maxHp, s.stamina / 100, s.mana / s.maxMana];
+    if (!this.mesh.parent.visible) { this.alt.set(0, 0, 0); return; } dt = Math.min(dt, 0.04); const U = this.W.U, w = [s.hp / s.maxHp, s.stamina / (s.maxStamina || 100), s.mana / s.maxMana];
     if (this.hp != null && s.hp < this.hp - 0.5) this.stoss = 1; this.hp = s.hp; this.stoss = Math.max(0, this.stoss - dt * 2.6);
     this.f.forEach((f, i) => { const vor = f.x; feder(f, klemm(w[i]), 90, 13, dt); this.unruhe = Math.min(0.5, this.unruhe + Math.abs(f.x - vor) * 2.4); this.voll[i] = Math.max(0, this.voll[i] - dt * 2.2); if (vor < 0.985 && f.x >= 0.985 && w[i] >= 1) this.voll[i] = 1; });
     U.uStand.value.set(klemm(this.f[0].x), klemm(this.f[1].x), klemm(this.f[2].x), U.uStand.value.w);

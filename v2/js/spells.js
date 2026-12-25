@@ -10,7 +10,9 @@ export const RARITY = [
 ];
 // Mythisch (Stufe 4): eigene Zauber, die nur aus Truhen fallen. Nicht zu kaufen, nicht zu verbessern; ihre Grundwerte sind schon die eines voll ausgebauten Zaubers.
 export const MYTHISCH = { id: 4, name: 'Mythisch', color: 0xd4001c, dmg: 1, cd: 1, chance: 0.005 };
-export const seltenheit = (q) => q >= 4 ? MYTHISCH : RARITY[Math.max(0, q | 0)];
+// Göttlich (Stufe 5): nur bei Mirko gegen Rubine zu haben, die allein Bosse fallen lassen (rubin = Chance je Boss). Danach sind sie als Startzauber wählbar und fallen selten aus Truhen.
+export const GOETTLICH = { id: 5, name: 'Göttlich', color: 0xfff0c4, dmg: 1, cd: 1, preis: 1, rubin: 0.01, chance: 0.01 };
+export const seltenheit = (q) => q >= 5 ? GOETTLICH : q >= 4 ? MYTHISCH : RARITY[Math.max(0, q | 0)];
 // Verbesserungen im Zauberladen, je Zauber einzeln. Reihenfolge = Platz im Spielstand (profile.up[id] = [Fundchance, Schaden, Zauberzeit]).
 // step je Stufe: +20 % der Grundchance, +5 % Schaden, -6 % Zauberzeit. Preis der nächsten Stufe: p0 + Stufe * p1
 export const UPGRADES = [
@@ -114,9 +116,15 @@ export const SPELLS = {
   drachenzorn: { name: 'Zorn des Urdrachen', el: 'feuer', rune: 'klauen', kind: 'eigen', mythisch: true, mana: 45, cd: 32, dmg: 110, iv: 0.25, dur: 6, laenge: 46, breite: 4.5, desc: 'Der Urdrache fliegt über das Schlachtfeld und brennt eine Schneise hinein' },
   klingenthron: { name: 'Thron der tausend Klingen', el: 'sturm', rune: 'schwert', kind: 'eigen', mythisch: true, mana: 42, cd: 30, dmg: 74, count: 28, dur: 5, range: 34, finale: 380, radius: 7, self: true, desc: 'Schwerter erheben sich hinter dir und regnen auf alle Gegner, zuletzt fällt das Königsschwert' },
   weltenstille: { name: 'Weltenstille', el: 'eis', rune: 'ewig', kind: 'eigen', mythisch: true, mana: 45, cd: 36, dmg: 260, dur: 5, radius: 60, nachhall: 1, self: true, desc: 'Die Zeit steht 5 s still. Danach trifft aller Schaden noch einmal' },
+  // ---- Fünf göttliche Zauber (je ein Rubin im Zauberladen)
+  urknall: { name: 'Urknall', el: 'arkan', rune: 'saturn', kind: 'eigen', goettlich: true, mana: 50, cd: 45, dmg: 980, radius: 26, range: 24, dur: 7, iv: 0.22, stern: 62, kurz: 'Ein neues Universum entsteht', desc: 'Alles Licht erlischt, dann entsteht ein neues Universum: Der Knall zerreißt alles, seine Sterne jagen den Rest' },
+  weltenbaum: { name: 'Weltenbaum', el: 'natur', rune: 'weltesche', kind: 'eigen', goettlich: true, mana: 50, cd: 48, dmg: 92, iv: 0.65, count: 4, dur: 12, radius: 19, range: 15, labsal: 6, finale: 300, kurz: 'Goldener Baum, der heilt und tötet', desc: 'Ein goldener Baum wächst bis in den Himmel: Wurzeln durchbohren Gegner, sein Licht heilt euch und ruft Gefallene zurück' },
+  himmelsauge: { name: 'Auge der Götter', el: 'feuer', rune: 'sonnenauge', kind: 'eigen', goettlich: true, mana: 50, cd: 42, dmg: 60, iv: 0.15, dur: 8, radius: 3, range: 48, kurz: 'Himmelsstrahl folgt deinem Stab', desc: 'Ein Auge öffnet sich am Himmel. Sein Strahl brennt acht Sekunden lang dort, wohin dein Stab zeigt' },
+  leviathan: { name: 'Ruf des Leviathan', el: 'eis', rune: 'dreizack', kind: 'eigen', goettlich: true, mana: 50, cd: 42, dmg: 330, count: 6, dur: 8.6, radius: 6, range: 34, finale: 420, kurz: 'Seeschlange springt durch die Reihen', desc: 'Der Boden wird zum Meer, und die große Seeschlange springt sechsmal durch die Reihen der Gegner' },
+  walhall: { name: 'Tor nach Walhall', el: 'sturm', rune: 'ahnenkrone', kind: 'eigen', goettlich: true, mana: 50, cd: 45, dmg: 64, count: 7, dur: 12, radius: 1.8, range: 42, kurz: 'Sieben Walküren kämpfen für dich', desc: 'Das goldene Tor öffnet sich, und sieben Walküren fegen über das Schlachtfeld' },
 };
-for (const [id, s] of Object.entries(SPELLS)) { s.id = id; s.color = s.mythisch ? MYTHISCH.color : ELEMENT[s.el].color; }
-export const FINDABLE = Object.values(SPELLS).filter(s => !s.base && !s.mythisch).map(s => s.id), MYTHEN = Object.values(SPELLS).filter(s => s.mythisch).map(s => s.id);
+for (const [id, s] of Object.entries(SPELLS)) { s.id = id; s.gross = !!(s.mythisch || s.goettlich); s.color = s.goettlich ? GOETTLICH.color : s.mythisch ? MYTHISCH.color : ELEMENT[s.el].color; }
+export const FINDABLE = Object.values(SPELLS).filter(s => !s.base && !s.gross).map(s => s.id), MYTHEN = Object.values(SPELLS).filter(s => s.mythisch).map(s => s.id), GOETTER = Object.values(SPELLS).filter(s => s.goettlich).map(s => s.id);
 
 // Die zehn Magier: je zwei eigene Basiszauber. model = Ordner und Dateipräfix der Figur (assets/mages/<model>/<model>_<Skin>.glb)
 export const CHARACTERS = [
@@ -136,7 +144,7 @@ for (const c of CHARACTERS) c.model = c.name;
 // Werte eines Zaubers in einer Seltenheit (Legendär überschreibt einzelne Parameter) mit den Verbesserungen up = [Fundchance, Schaden, Zauberzeit]
 // aus dem Laden. Zauber ohne Schaden bekommen für „Schaden“ ihre eigene Wirkung stärker: Heilung, Schutz (Steinhaut), Bremsen (Zeitblase).
 export function spellStats(id, rarity = 0, up = null) {
-  const s = SPELLS[id]; if (s.mythisch) return { ...s, rarity: 4, heal: 0, mythisch: true };
+  const s = SPELLS[id]; if (s.gross) return { ...s, rarity: s.goettlich ? 5 : 4, heal: 0 };
   const R = RARITY[Math.min(3, rarity)], n = up?.[1] || 0, k = 1 + UPGRADES[1].step * n;
   const out = { ...s, rarity, dmg: (s.dmg || 0) * R.dmg * k, heal: (s.heal || 0) * R.dmg * k, cd: s.cd * R.cd * zeitK(up) };
   if (rarity === 3 && s.L) Object.assign(out, s.L, { legendary: true });

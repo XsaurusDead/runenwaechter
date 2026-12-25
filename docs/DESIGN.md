@@ -1,7 +1,7 @@
 # Runenwächter 2 – Spielkonzept
 
 Stand: spielbar unter `v2/` mit Online-Koop für bis zu 4 Spieler: Hub-Schloss mit Globus, Zauberladen, Skin-Laden
-und eigenem Zimmer, 10 Magier mit je 6 Skins, alle 55 findbaren und 5 mythischen Zauber, Münzen, Erfolge und Freischaltungen,
+und eigenem Zimmer, 10 Magier mit je 6 Skins, alle 55 findbaren, 5 mythischen und 5 göttlichen Zauber, XP und Skilltree, Münzen, Erfolge und Freischaltungen,
 4 Schwierigkeitsgrade, alle 3 Ebenen, Nebel-Timer. Abschnitt 4 und Teile von 9, 11 und 12 beschreiben den
 früheren Stand mit 5 Magiern; maßgeblich ist Abschnitt 10a.
 Dieses Dokument ist die verbindliche Vorlage für den weiteren Bau.
@@ -54,8 +54,8 @@ Da nur gegen höchstens 6 Runen verglichen wird, bleibt die Erkennung auch bei 8
 ### Anzeigen
 - **Linke Hand:** Die Armschiene (Holzschild mit Balken für Leben, Ausdauer und Mana) erscheint nur, solange der
   linke Abzug gehalten wird. Sonst ist die Hand leer und das Sichtfeld frei.
-- **Zauberliste:** erscheint nur auf Knopfdruck (Y-Taste links, im Browser Tab) als schwebendes Buch mit Runen,
-  Abklingzeiten und Seltenheit. Sonst ist das Sichtfeld frei.
+- **Skilltree:** erscheint auf Knopfdruck (Y-Taste links, im Browser Tab) als großes Hologramm vor dem Spieler. Runen, Kosten und
+  Abklingzeiten der Zauber stehen im Zauberbuch (linker Abzug).
 - Abklingzeiten der Slots zusätzlich klein am Stab (leuchtende Ringe).
 
 ### Heiltränke
@@ -182,6 +182,18 @@ verbessern und sind sofort so stark wie ein voll ausgebauter legendärer Zauber.
 | M3 | Zorn des Urdrachen | Der Urdrache fliegt über das Schlachtfeld und brennt eine Schneise hinein | Klauen |
 | M4 | Thron der tausend Klingen | Schwerter erheben sich hinter dir und regnen auf alle Gegner, zuletzt fällt das Königsschwert | Schwert |
 | M5 | Weltenstille | Die Zeit steht 5 s still. Danach trifft aller Schaden noch einmal | Zeitknoten |
+
+**Göttliche Zauber** (weißes Gold). Mirko verkauft sie auf der Seite „Göttlich“ für je einen Rubin. Danach trägt man sie als Startzauber; aus Truhen
+fallen sie nie, und sie haben nur eine Stufe. Rubine lassen nur Bosse fallen (1 %, `GOETTLICH.rubin`); ein Rubin zählt für jeden in der Gruppe und fliegt nach
+kurzem Schweben von selbst zum nächsten Spieler. Im Übungssaal darf man alle fünf ohne Rubin ausprobieren.
+
+| # | Zauber | Wirkung | Rune |
+|---|---|---|---|
+| G1 | Urknall | Alles Licht erlischt und stürzt in einen Punkt, dann 980 Schaden im Umkreis von 26 m; eine Galaxie schießt 7 s lang Sterne auf den Rest | Ringplanet |
+| G2 | Weltenbaum | Ein goldener Baum wächst in den Himmel: Wurzeln durchbohren 12 s lang Gegner, sein Licht heilt alle und belebt Gefallene | Weltesche |
+| G3 | Auge der Götter | Am Himmel öffnet sich ein Auge, sein Strahl folgt 8 s lang dem Stab | Sonnenauge |
+| G4 | Ruf des Leviathan | Der Boden wird zum Meer, die Seeschlange springt sechsmal durch die Gegner, zuletzt kommt die Flut | Dreizack |
+| G5 | Tor nach Walhall | Aus dem goldenen Tor stürmen sieben Walküren, die sich ihre Ziele selbst suchen | Ahnenkrone |
 
 Die Runen der Basiszauber sind einfache Striche und Winkel (senkrecht, waagerecht, diagonal, Dach, Winkel),
 damit der Standardangriff schnell geht. Genaue Formen werden beim Bau gegen die Erkennung getestet.
@@ -400,10 +412,10 @@ Karte: rund 1 Mio. und 340). Im Menü lässt sich die Qualität auf „mittel“
 ## 10c. Stand: Einstellungsmenü, Springen, Einrasten in Bewegung, Musik des Projektinhabers
 
 **Belegung (Quest).** Rechter Abzug zaubern · **A springen** · **B Dash** · linker Stick laufen (drücken:
-sprinten) · rechter Stick drehen (drücken: Weltenkarte) · **X Menü** · **Y Zauberliste** · linker Abzug Zauberbuch · linker Griff Trank.
-Im Browser: Leertaste springen, C Dash, Tab Zauberliste, Esc oder O Menü.
+sprinten) · rechter Stick drehen (drücken: Weltenkarte) · **X Menü** · **Y Skilltree** · linker Abzug Zauberbuch · linker Griff Trank.
+Im Browser: Leertaste springen, C Dash, Tab Skilltree, Esc oder O Menü.
 
-**Einstellungsmenü** (Y, im Browser O; auch über das Pausenmenü). Eine schwebende Tafel, die man mit dem Stab bedient.
+**Einstellungsmenü** (X, im Browser O oder Esc; auch über das Pausenmenü). Eine schwebende Tafel, die man mit dem Stab bedient.
 - *Ton:* getrennte Regler für Musik, Effekte und Umgebung, Anzeige des laufenden Stücks, „Nächstes Stück“.
 - *Grafik:* Qualität (gilt ab der nächsten Ebene), Schärfe am Bildrand (Foveation, wirkt sofort), Auflösung in VR
   (gilt beim nächsten Start in VR), Anzeige von Bildrate, Zeichenaufrufen und Dreiecken.
@@ -528,7 +540,7 @@ Meteorregen; bei 66 % und 33 % brechen Kränze aus Lava auf, in der letzten Phas
 
 **Nebel.** 15 Minuten nach Start der Ebene (Warnung eine Minute vorher) zieht ein Nebelring in 4 Minuten auf die
 Boss-Arena zusammen. Außerhalb des Rings sieht man kaum etwas und verliert 6 Leben pro Sekunde. Fällt der Boss,
-löst sich der Nebel auf. Die Zauberliste zeigt die Zeit bis zum Nebel. Zum Testen: `?nebel=30` an die Adresse
+löst sich der Nebel auf. Die Holo-Karte zeigt die Zeit bis zum Nebel. Zum Testen: `?nebel=30` an die Adresse
 hängen, dann kommt er nach 30 Sekunden.
 
 **Weiterlaufen.** Nach einem Sieg bietet das Endmenü die nächste Ebene an. Zauber, Tränke und Leben (+30) bleiben,
@@ -663,7 +675,7 @@ gerade gespielten Ebene ein und wieder aus. Die Karte ist wie die echte Welt aus
 leuchtendes Gitter (Hügel überhöht, in der Mine die Stollen, in der Lavahalle die Dämme), in Ebene 1 dazu Wege, Häuser und
 Türme, das Ziel als violetten Punkt, dich als weißen Pfeil, Mitspieler als blaue Punkte und **jede noch ungeöffnete Truhe
 als goldenen Punkt**; geöffnete Truhen verschwinden. Am linken Controller ist keine Taste mehr frei (Abzug: Handanzeige,
-Griff: Trank, X: Menü, Y: Zauberliste, Stick: Sprint), deshalb liegt die Karte auf dem rechten Stick.
+Griff: Trank, X: Menü, Y: Skilltree, Stick: Sprint), deshalb liegt die Karte auf dem rechten Stick.
 
 ## 10o. Basiszauber: nur noch Strich oder Winkel
 
@@ -1640,3 +1652,13 @@ und beim Wirken fliegt es los. Zustand (0 Ruhe, 1 Zeichnen, 2 eingerastet), Zaub
 Zustand wartet auf die Abspielzeit des Verlaufs, sonst risse die Spur ab, bevor die Hand ankommt. Echt verfolgte Hände (`frei`) gelten immer, auch tief
 unten, ohne Dämpfung und ohne Winkelgrenze des Stabs. Haltungen gehen 30-mal je Sekunde hinaus (Host: `ps` zwischen den Schnappschüssen).
 
+## XP und Skilltree
+
+**XP (`erfahrung.js`).** Jeder Gegner gibt XP nach Leben und Schaden seiner Art (`xpWert`), Minibosse, Bosse und Truhen geben mehr. Die XP eines Runs gehören der
+ganzen Gruppe: Der Host zählt (`gibXP`), jeder steigt im selben Moment auf. Funken fliegen vom Gegner zum Spieler, ein Balken zeigt den Stand kurz an und verschwindet
+wieder. Beim Aufstieg läuft eine Lichtsäule um die Spieler.
+
+**Skilltree (`faehigkeiten.js`, `skilltree.js`).** Jede Stufe gibt einen Punkt. Jeder Spieler verteilt seine Punkte selbst, nur die XP sind geteilt. Der Baum hat 82
+Knoten mit zusammen 220 Punkten in fünf Zweigen: Leben, Schaden, Mana, Ausdauer, Rüstung. Jeder Zweig teilt sich in Äste mit Kernfähigkeiten und endet in
+Meisterschaften; Brücken verbinden benachbarte Zweige. Y öffnet ihn als Hologramm, mit dem Stab zeigt man auf einen Knoten und lernt ihn mit dem Abzug. Der Baum gilt für einen
+Run und bleibt beim Weiterlaufen in die nächste Ebene erhalten, danach beginnt er wieder leer. Mitspieler melden ihre Werte dem Host (`sk`), damit ihr Schaden stimmt.

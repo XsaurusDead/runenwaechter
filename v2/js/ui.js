@@ -4,7 +4,6 @@ import * as ss from '../../sternensiegel/control.js';
 import * as THREE from 'three';
 import { Tafelwerk, werkDa } from './sternenwerk.js';
 import { drawRune } from './runes.js';
-import { SPELLS, seltenheit, spellStats } from './spells.js';
 
 const FONT = '"Cinzel", Georgia, serif';
 const BODY = '"Alegreya Sans", "Segoe UI", sans-serif';
@@ -32,36 +31,6 @@ export function drawBracer(g, W, H, s) {
   ss.bracer(g,W,H,s);
 }
 
-// ---------------------------------------------------------------- Zauberliste
-export function drawSpellList(g, W, H, s) {
-  art.frame(g,W,H,'Zauber');
-  const vals=[['Trank',s.potions+'/3','#ff989b'],['Mana',(s.mana??0)+'/3','#80d7ff'],['Münzen',s.coins,'#ffe091'],['Schluessel',s.key?'Ja':'Nein','#ffdd8a']];
-  vals.forEach(([id,t,c],i)=>{
-    const x=405+i*149;
-    if(i===2)art.coin(g,x,57,15);else art.icon(g,id,x,57,31,c);
-    art.label(g,t,x+25,57,24,c,'left',94);
-  });
-  g.textBaseline='middle';g.textAlign='left';
-  const rowH = (H - 165) / 6;
-  s.entries.forEach((e, i) => {
-    const y = 99 + i * rowH;
-    ss.row(g,32,y+4,W-64,rowH-8,e?hex(SPELLS[e.id].color):'#445e75');
-    g.font = `600 20px ${BODY}`; g.fillStyle = '#adc8db'; g.fillText(i < 2 ? 'Basis' : `Slot ${i - 1}`, 45, y + rowH / 2);
-    if (!e) { g.font = `500 24px ${BODY}`; g.fillStyle = '#9db3c7'; g.fillText('leer – Schriftrollen freigeschalteter Zauber liegen in Truhen', 130 + rowH, y + rowH / 2,715); return; }
-    const sp = SPELLS[e.id], R = seltenheit(e.rarity), st = spellStats(e.id, e.rarity);
-    drawRune(g, sp.rune, 112, y + 8, rowH - 16, hex(sp.color));
-    g.font = `700 30px ${FONT}`; g.fillStyle = e.rarity ? art.ink(hex(R.color)) : '#ffffff'; g.fillText(sp.name, 130 + rowH, y + rowH * 0.36);
-    g.font = `500 21px ${BODY}`; g.fillStyle = '#c6d9e7';
-    g.fillText((i < 2 ? '' : R.name + ' · ') + sp.desc + (st.legendary ? ' · ' + sp.legend : ''), 130 + rowH, y + rowH * 0.7,617);
-    g.textAlign = 'right';
-    if (e.cd > 0.05) { g.font = `700 28px ${BODY}`; g.fillStyle = '#ffb060'; g.fillText(e.cd.toFixed(1) + ' s', W - 44, y + rowH * 0.36); }
-    else { g.font = `700 24px ${BODY}`; g.fillStyle = '#7dff9a'; g.fillText('bereit', W - 44, y + rowH * 0.36); }
-    g.font = `600 22px ${BODY}`; g.fillStyle = '#6aaaff'; g.fillText(`${sp.mana} Mana`, W - 44, y + rowH * 0.7,617);
-    g.textAlign = 'left';
-  });
-  g.font = `500 22px ${BODY}`; g.fillStyle = '#d8cce8'; g.textAlign = 'center';
-  g.fillText(s.goal, W / 2, H - 38,W-100);
-}
 
 export function drawAnnouncement(g, W, H, lines) {
   (werkDa()?ss.bannerFrei:ss.banner)(g,W,H,lines);

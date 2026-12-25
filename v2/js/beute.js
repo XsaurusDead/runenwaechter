@@ -65,3 +65,29 @@ export class Beutestueck extends THREE.Group {
   }
   dispose() { this.removeFromParent(); this.stueck.dispose(); this.strahl?.dispose(); }
 }
+
+// ================================================================ Rubin: fällt ganz selten von Bossen. Geschliffener Stein aus eigener Form, ohne Datei
+const SCHLIFF = () => {
+  const n = 12, R = (r, y, d = 0) => Array.from({ length: n }, (_, i) => { const a = (i + d) / n * Math.PI * 2, k = 1 - 0.10 * Math.cos(a * 4); return new THREE.Vector3(Math.sin(a) * r * k, y, Math.cos(a) * r * k); }), tafel = R(0.30, 0.26), stern = R(0.43, 0.19, 0.5), rand = R(0.56, 0.04), kante = R(0.56, -0.02), unten = R(0.36, -0.28, 0.5), oben = new THREE.Vector3(0, 0.26, 0), spitze = new THREE.Vector3(0, -0.60, 0), P = [], t = (a, b, c) => P.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, h = (i + n - 1) % n; t(oben, tafel[i], tafel[j]); t(tafel[i], stern[i], tafel[j]); t(tafel[i], stern[h], stern[i]); t(stern[h], rand[i], stern[i]); t(stern[i], rand[i], rand[j]); t(rand[i], kante[i], kante[j]); t(rand[i], kante[j], rand[j]); t(kante[i], unten[i], kante[j]); t(kante[i], unten[h], unten[i]); t(unten[i], spitze, unten[j]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.userData.shared = true; return g;
+};
+let STEIN = null;
+export const rubinnetz = () => {
+  STEIN ||= [SCHLIFF(), new THREE.ShaderMaterial({ uniforms: { t: ZEIT }, vertexShader: 'varying vec3 vN, vE, vO; void main() { vO = position; vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    // jede Facette wirft ihr eigenes Licht: gespiegelte und zweimal gebrochene Richtung lesen ein gemaltes Funkelmuster aus
+    fragmentShader: `uniform float t; varying vec3 vN, vE, vO; float fu(vec3 d) { vec3 q = floor(d * 4.5 + 0.5); return fract(sin(dot(q, vec3(12.98, 78.23, 37.72))) * 43758.5453); }
+      void main() { vec3 n = normalize(vN), e = normalize(vE); float f = pow(1.0 - max(dot(n, e), 0.0), 3.0); vec3 r = reflect(-e, n), i1 = refract(-e, n, 0.57), i2 = reflect(i1, normalize(vec3(-vO.x, 0.7, -vO.z))); float a = fu(r), b = fu(i1 * 1.6 + 0.3), c = fu(i2 * 1.9), g = 0.5 + 0.5 * n.y; float tief = smoothstep(0.62, 0.0, length(vO.xz)) * 0.6 + 0.4;
+        vec3 C = mix(vec3(0.16, 0.0, 0.02), vec3(0.95, 0.03, 0.10), b * 0.55 + c * 0.45) * (0.45 + 0.75 * tief) + vec3(1.0, 0.18, 0.22) * pow(c, 5.0) * 0.9 + vec3(1.0, 0.80, 0.78) * pow(a, 9.0) * 1.3 + vec3(1.0, 0.45, 0.50) * f * (0.4 + 0.5 * g); C += vec3(1.0, 0.7, 0.7) * pow(max(0.0, sin(dot(r, vec3(3.1, 5.3, 4.1)) * 3.0 + t * 1.7)), 40.0) * 1.2; C *= vec3(0.86, 0.52, 0.56);
+        gl_FragColor = vec4(C, 1.0);
+        #include <colorspace_fragment>
+      }` })]; STEIN[1].userData.shared = true; const m = new THREE.Mesh(STEIN[0], STEIN[1]); m.castShadow = !LEICHT; return m;
+};
+export class Rubinstueck extends THREE.Group {
+  constructor(schein) {
+    super(); this.kind = 'rubin'; this.t = 0; this.ph = 0; this.dreh = new THREE.Group(); this.add(this.dreh); const m = rubinnetz(); m.scale.setScalar(0.55); m.rotation.z = 0.16; this.dreh.add(m); this.stueck = { update() {}, dispose() {} };
+    this.strahl = new Fundstueck('Strahl', { farbe: 0xff2a48 }); this.strahl.position.y = -0.5; this.breit = 2.6; this.strahl.scale.set(2.6, 16, 2.6); this.add(this.strahl); if (schein) { schein.scale.setScalar(1.5); schein.material.opacity = 0.35; this.dreh.add(schein); }
+  }
+  update(dt, auge) { this.t += dt; const auf = Math.min(1, this.t / 0.7); this.dreh.scale.setScalar(Math.max(0.01, auf < 1 ? 1 + 2.7 * (auf - 1) ** 3 + 1.7 * (auf - 1) ** 2 : 1)); this.dreh.rotation.y += dt * (1.3 + (1 - auf) * 16); this.dreh.position.y = 0.45 + 0.10 * Math.sin(this.t * 1.9); const w = auge ? THREE.MathUtils.smoothstep(Math.hypot(auge.x - this.position.x, auge.z - this.position.z), 0.5, 2.2) : 1; this.strahl.visible = w > 0.03; this.strahl.scale.x = this.strahl.scale.z = this.breit * w; this.strahl.update(dt); }
+}
+Rubinstueck.prototype.fliege = Beutestueck.prototype.fliege; Rubinstueck.prototype.dispose = Beutestueck.prototype.dispose;

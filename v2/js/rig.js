@@ -201,7 +201,7 @@ export class Rig {
           if (Math.hypot(ax, ay) > 0.15) { mx += ax; mz += ay; }
           if (gp.buttons[3]?.pressed) sprint = true;
           const y = !!gp.buttons[5]?.pressed, x = !!gp.buttons[4]?.pressed;
-          if (y && !this._btn.y) this.on.list?.(); this._btn.y = y;       // Y: Zauberliste
+          if (y && !this._btn.y) this.on.list?.(); this._btn.y = y;       // Y: Skilltree
           if (x && !this._btn.x) this.on.menu?.(); this._btn.x = x;       // X: Menü (Pause und Einstellungen)
         } else {
           const a = !!gp.buttons[4]?.pressed, b = !!gp.buttons[5]?.pressed;
@@ -303,7 +303,8 @@ export class Rig {
   }
 
   // Abspringen (nur vom Boden aus). Gibt zurück, ob der Sprung begonnen hat
-  jump(v = 5.0) { if (this.jumpY > 0 || this.jumpV > 0 || this.sturz) return false; this.jumpV = v; return true; }
+  // doppelt: in der Luft darf man einmal nachspringen (Fähigkeit)
+  jump(v = 5.0, doppelt = false) { if (this.sturz) return false; if (this.jumpY > 0 || this.jumpV > 0) { if (!doppelt || this.nachsprung || this.jumpV > 3.5) return false; this.nachsprung = true; this.jumpV = v; return true; } this.jumpV = v; this.nachsprung = false; return true; }
   get baseY() { return this.dolly.position.y - this.jumpY; }
 
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen

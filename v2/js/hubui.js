@@ -3,7 +3,8 @@ import * as ss from '../../sternensiegel/control.js';
 // Tafeln im Schloss: Globus (Ebene, Schwierigkeit), Spiegel im eigenen Zimmer (Magier, Kostüm), Trophäenwand (Erfolge) stehen immer offen;
 // Zauberladen und Startzauber (Mirko), Stabmacherei (Olwin) und Skin-Laden (Fadelia) sind offen, sobald der Laden zu sehen ist (hub.tafeln, schlossleute.js).
 import { Board, hex } from './board.js';
-import { SPELLS, RARITY, UPGRADES, ELEMENT, CHARACTERS, FINDABLE, spellStats, rarityChances, wirkung } from './spells.js';
+import { goettlicheSeite } from './goettlichseite.js';
+import { SPELLS, RARITY, UPGRADES, ELEMENT, CHARACTERS, FINDABLE, GOETTER, GOETTLICH, spellStats, rarityChances, wirkung } from './spells.js';
 import { RUNES } from './runes.js';
 import {
   profile, saveProfile, DIFFS, LEVELS, ACHIEVEMENTS, WANDS, CHARMS, TRAILS, CHAR_NEED,
@@ -55,9 +56,10 @@ export function makeStations(hub, ctx) {
     ui.button(x, y, w, h, dez(price), () => { if (fn()) { ok(); hub.gekauft?.(); ctx.onEquip(); all(); } else { no(); say('laden', `Dafür fehlen dir ${dez(price - profile.coins)} Münzen.`); } }, { color: can ? '#ffe2a0' : '#8a809a', price: true, sub, size: 27 });
   };
   boards.laden.set((ui) => {
+    const gott = S.shopEl === EL.length; ui.frame('Mirkos Zauberladen', gott ? `${profile.rubine || 0} ${profile.rubine === 1 ? 'Rubin' : 'Rubine'}` : `${dez(profile.coins)} Münzen`);
+    ui.tabs([...EL.map(e => ELEMENT[e].name), GOETTLICH.name], S.shopEl, 108, (i) => { S.shopEl = i; S.shopBlatt = 0; S.shopSel = null; S.msg.laden = null; tick(); }, { colors: [...elColors, '#ffe08a'] });
+    if (gott) return goettlicheSeite(ui, { S, tick, ok, no, equip, say: (m, c) => say('laden', m, c), gekauft: () => { ctx.sfx('mythos'); hub.gekauft?.(); ctx.onEquip(); all(); }, meldung: (u, y) => { note(u, 'laden', y); return !!S.msg.laden; } });
     const { W } = ui, disc = discount(), alle = FINDABLE.filter(id => SPELLS[id].el === EL[S.shopEl]), JE = 5, seiten = Math.ceil(alle.length / JE), blatt = Math.min(S.shopBlatt || 0, seiten - 1), ids = alle.slice(blatt * JE, blatt * JE + JE), id = alle.includes(S.shopSel) ? S.shopSel : ids[0];
-    ui.frame('Mirkos Zauberladen', `${dez(profile.coins)} Münzen`);
-    ui.tabs(EL.map(e => ELEMENT[e].name), S.shopEl, 108, (i) => { S.shopEl = i; S.shopBlatt = 0; S.shopSel = null; S.msg.laden = null; tick(); }, { colors: elColors });
     const rowH = seiten > 1 ? 88 : Math.min(100, 512 / ids.length), um = (d) => () => { S.shopBlatt = (blatt + d + seiten) % seiten; S.shopSel = null; S.msg.laden = null; tick(); };
     if (seiten > 1) { ui.button(36, 620, 96, 60, '‹', um(-1), { size: 34 }); ui.text(`${blatt + 1} / ${seiten}`, 186, 650, { size: 25, align: 'center', color: '#b8acc8' }); ui.button(240, 620, 96, 60, '›', um(1), { size: 34 }); }
     ids.forEach((k, i) => {
@@ -176,20 +178,21 @@ export function makeStations(hub, ctx) {
   // ---------------------------------------------------------------- Lesepult: Startzauber
   boards.pult.set((ui) => {
     const { W } = ui; ui.frame('Startzauber', 'Damit brichst du auf');
+    const gott = S.pultEl === EL.length;
     profile.start.forEach((id, i) => {
       const x = 36 + i * 480, sp = id && SPELLS[id] && spellOwned(id) ? SPELLS[id] : null;
-      ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? sp.desc : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? '#ffffff' : '#9a90a8', size: 28 });
+      ui.button(x, 110, 472, 104, sp ? sp.name : 'leer', () => { S.slot = i; tick(); }, { sel: S.slot === i, align: 'left', reserve: 84, sub: sp ? sp.kurz || sp.desc : `Startplatz ${i + 1}: wähle unten einen Zauber`, color: sp ? '#ffffff' : '#9a90a8', size: 28 });
       if (sp) ui.rune(sp.rune, x + 386, 122, 78, hex(sp.color));
     });
-    ui.tabs(EL.map(e => ELEMENT[e].name), S.pultEl, 228, (i) => { S.pultEl = i; S.pultBlatt = 0; tick(); }, { colors: elColors, h: 48 });
-    const alle = FINDABLE.filter(id => SPELLS[id].el === EL[S.pultEl]), JE = 6, seiten = Math.ceil(alle.length / JE), blatt = Math.min(S.pultBlatt || 0, seiten - 1), ids = alle.slice(blatt * JE, blatt * JE + JE);
+    ui.tabs([...EL.map(e => ELEMENT[e].name), GOETTLICH.name], S.pultEl, 228, (i) => { S.pultEl = i; S.pultBlatt = 0; tick(); }, { colors: [...elColors, '#ffe08a'], h: 48 });
+    const alle = gott ? GOETTER : FINDABLE.filter(id => SPELLS[id].el === EL[S.pultEl]), JE = 6, seiten = Math.ceil(alle.length / JE), blatt = Math.min(S.pultBlatt || 0, seiten - 1), ids = alle.slice(blatt * JE, blatt * JE + JE);
     ids.forEach((id, i) => {
       const sp = SPELLS[id], own = spellOwned(id), x = 36 + (i % 2) * 480, y = 290 + Math.floor(i / 2) * 84, inSlot = profile.start.indexOf(id);
       ui.button(x, y, 472, 74, sp.name, () => {
-        if (!own) { no(); say('pult', `${sp.name} musst du erst links bei Mirko freischalten.`); return; }
+        if (!own) { no(); say('pult', `${sp.name} ${gott ? 'gibt es links bei Mirko für einen Rubin.' : 'musst du erst links bei Mirko freischalten.'}`); return; }
         if (inSlot === S.slot) profile.start[S.slot] = null; else { if (inSlot >= 0) profile.start[inSlot] = profile.start[S.slot]; profile.start[S.slot] = id; }
         S.msg.pult = null; ok(); equip();
-      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${wirkung(id, upOf(id)).slice(1).join(' ')} · ${sp.mana} Mana · ${dez(spellStats(id, 0, upOf(id)).cd)} s` : 'links freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
+      }, { sel: inSlot >= 0, lock: !own, align: 'left', reserve: 65, sub: own ? `${wirkung(id, upOf(id)).slice(1).join(' ')} · ${sp.mana} Mana · ${dez(spellStats(id, 0, upOf(id)).cd)} s` : gott ? 'kostet einen Rubin' : 'links freischalten', color: own ? '#ffffff' : '#9a90a8', size: 25 });
       if (own) ui.rune(sp.rune, x + 404, y + 8, 58, hex(sp.color));
     });
     ui.pager(blatt, seiten, (p) => { S.pultBlatt = p; tick(); }, 548);

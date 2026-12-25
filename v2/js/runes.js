@@ -13,6 +13,8 @@ function eight() { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 4
 function moon() { const p = []; for (let i = 0; i <= 24; i++) { const a = Math.PI * 0.25 + i / 24 * Math.PI * 1.5; p.push([0.6 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]); } return p; }
 function loops() { const p = []; for (let i = 0; i <= 54; i++) { const t = -0.35 + i / 54 * (Math.PI * 6 + 0.7) - Math.PI * 0; p.push([0.5 + (t / (Math.PI * 6) - 0.5) * 0.72 - Math.sin(t) * 0.14, 0.5 - Math.cos(t) * 0.38]); } return p; }
 function clover() { const p = []; for (let i = 0; i < 42; i++) { const a = i / 42 * Math.PI, r = 0.56 * Math.sin(3 * a); p.push([0.5 + Math.cos(a) * r, 0.42 + Math.sin(a) * r]); } return p; }
+function ringplanet() { const p = []; for (let i = 0; i <= 30; i++) { const a = Math.PI * 0.25 - i / 30 * Math.PI * 2; p.push([0.5 + Math.cos(a) * 0.36, 0.5 + Math.sin(a) * 0.36]); } p.push([1, 1], [0, 0]); return p; }
+function sonnenauge() { const p = []; for (let i = 0; i <= 12; i++) { const u = i / 12; p.push([u, 0.5 + 0.42 * Math.sin(u * Math.PI)]); } for (let i = 1; i <= 12; i++) { const u = 1 - i / 12; p.push([u, 0.5 - 0.42 * Math.sin(u * Math.PI)]); } for (let i = 0; i <= 14; i++) { const a = Math.PI - i / 14 * Math.PI * 2; p.push([0.5 + Math.cos(a) * 0.17, 0.5 + Math.sin(a) * 0.17]); } return p; }
 function eightV() { return eight().map(([x, y]) => [0.5 + (y - 0.5) * 1.15, x]); }
 function sickle() { const p = []; for (let i = 0; i <= 18; i++) { const a = Math.PI * (0.32 + i / 18 * 1.36); p.push([0.62 + Math.cos(a) * 0.55, 0.5 + Math.sin(a) * 0.52]); } for (let i = 1; i < 12; i++) { const a = Math.PI * (1.62 - i / 12 * 1.24); p.push([0.9 + Math.cos(a) * 0.45, 0.5 + Math.sin(a) * 0.45]); } return p; }
 const loopTop = (() => { const p = [[0.5, 0], [0.5, 0.46]]; for (let i = 1; i <= 18; i++) { const a = -Math.PI / 2 + i / 18 * Math.PI * 2; p.push([0.5 + Math.cos(a) * 0.3, 0.73 + Math.sin(a) * 0.27]); } return p; })();
@@ -94,6 +96,12 @@ export const RUNES = {
   labyrinth: { name: 'Labyrinth', pts: [[0, 0], [0, 1], [1, 1], [1, 0], [0.32, 0], [0.32, 0.66], [0.68, 0.66], [0.68, 0.33]] },
   sichelmond: { name: 'Blutsichel', closed: true, pts: sickle() },
   klauen: { name: 'Klauen', pts: [[0, 1], [0.1, 0.35], [0.33, 1], [0.5, 0], [0.67, 1], [0.9, 0.35], [1, 1]] },
+  // Runen der fünf göttlichen Zauber
+  saturn: { name: 'Ringplanet', pts: ringplanet() },
+  weltesche: { name: 'Weltesche', pts: [[0, 0], [0.5, 0.3], [0.5, 0.62], [0, 1], [1, 1], [0.5, 0.62], [0.5, 0.3], [1, 0]] },
+  sonnenauge: { name: 'Sonnenauge', pts: sonnenauge() },
+  dreizack: { name: 'Dreizack', pts: [[0, 1], [0, 0.55], [1, 0.55], [1, 1], [0.5, 1], [0.5, 0]] },
+  ahnenkrone: { name: 'Ahnenkrone', pts: [[0, 0], [0, 1], [0.27, 0.52], [0.5, 1], [0.73, 0.52], [1, 1], [1, 0]] },
   ewig: { name: 'Zeitknoten', pts: [[0, 1], [1, 0.62], [0.5, 0.38], [0, 0.62], [1, 1], [1, 0.5], [0.5, 0], [0, 0.5]] },
 };
 

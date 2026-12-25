@@ -33,7 +33,7 @@ In wenigen sehr strengen Netzwerken (manche Firmen- oder Mobilfunknetze) klappt 
 | Laufen | linker Stick, eindrücken = Sprint | WASD, Umschalt = Sprint |
 | Drehen / Umsehen | rechter Stick | Maus (Klick fängt den Zeiger, Esc gibt ihn frei) |
 | Springen | A | Leertaste |
-| Zauberliste · Pause · Einstellungen | B · X · Y | Tab · Esc · O |
+| Skilltree · Einstellungen und Pause · Dash | Y · X · B | Tab · Esc oder O · C |
 | Holo-Karte | rechten Stick drücken | K |
 | Leben, Ausdauer, Mana | linken Abzug halten (Armschiene) | – |
 | Tränke | links vom Gürtel greifen, Korken ziehen, zum Mund kippen | H / M, ablegen mit G / B |

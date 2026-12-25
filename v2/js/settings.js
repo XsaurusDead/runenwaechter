@@ -91,8 +91,8 @@ export function makeSettings(ctx) {
       }
       ui.text('Belegung', 52, y0 + 206, { size: 30, bold: true, color: '#ffe2a0' });
       const rows = ctx.vr()
-        ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Dash: ausweichen, unverwundbar'], ['X', 'Menü'], ['Y', 'Zauberliste'], ['Linker Abzug', 'Zauberbuch'], ['Linker Griff', 'Trank greifen'], ['R-Stick drücken', 'Holo-Karte']]
-        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Maus', 'umsehen und zielen'], ['Linke Taste', 'halten: Rune zeichnen'], ['Rechte Taste', 'erster Basiszauber'], ['1 – 6', 'Zauber sofort wirken'], ['Leertaste', 'springen'], ['C', 'Dash: ausweichen'], ['Tab', 'Zauberliste'], ['Esc / O', 'Menü · Maus frei'], ['F', 'Zauberbuch'], ['H / M', 'Heil- / Manatrank'], ['K', 'Holo-Karte']];
+        ? [['Linker Stick', 'laufen · drücken: sprinten'], ['Rechter Stick', 'drehen'], ['Rechter Abzug', 'Rune zeichnen und zaubern'], ['A', 'springen'], ['B', 'Dash: ausweichen, unverwundbar'], ['X', 'Menü'], ['Y', 'Skilltree'], ['Linker Abzug', 'Zauberbuch'], ['Linker Griff', 'Trank greifen'], ['R-Stick drücken', 'Holo-Karte']]
+        : [['W A S D', 'laufen · Umschalt: sprinten'], ['Maus', 'umsehen und zielen'], ['Linke Taste', 'halten: Rune zeichnen'], ['Rechte Taste', 'erster Basiszauber'], ['1 – 6', 'Zauber sofort wirken'], ['Leertaste', 'springen'], ['C', 'Dash: ausweichen'], ['Tab', 'Skilltree'], ['Esc / O', 'Menü · Maus frei'], ['F', 'Zauberbuch'], ['H / M', 'Heil- / Manatrank'], ['K', 'Holo-Karte']];
       rows.forEach(([k, v], i) => { const cx = 52 + (i % 2) * 478, cy = y0 + 248 + Math.floor(i / 2) * 40; ui.text(k, cx, cy, { size: 22, maxW:156, bold: true, color: '#ffffff' }); ui.text(v, cx + 170, cy, { size: 21, color: '#cbbfd8', maxW: 290 }); });
     }
     ui.text(ctx.where() === 'play' ? (ctx.online() ? 'Im Koop läuft das Spiel weiter, während das Menü offen ist.' : 'Das Spiel ist angehalten, solange das Menü offen ist.') : '', 52, H - 56, { size: 21, color: '#8a809a', maxW: 640 });

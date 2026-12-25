@@ -6,6 +6,7 @@ import { Leuchtspur } from './spur.js';
 import { waehle, malEbene } from './runenwahl.js';
 import { SPELLS, zeitK } from './spells.js';
 import { upOf } from './progress.js';
+import { SK } from './faehigkeiten.js';
 import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -65,7 +66,7 @@ export class Casting {
   evaluate(final) {
     const eq = this.g.equipped().filter(e => e), vr = this.rig.mode === 'vr';
     if (this.len < (vr ? 0.14 : 45) || this.pts2.length < 4) return null;
-    const schraeg = vr ? malEbene(this.pts3, this.basis) : null, { res, treffer } = waehle(schraeg ? [this.pts2, schraeg] : [this.pts2], eq, this.still, final, id => zeitK(upOf(id)));
+    const schraeg = vr ? malEbene(this.pts3, this.basis) : null, { res, treffer } = waehle(schraeg ? [this.pts2, schraeg] : [this.pts2], eq, this.still, final, id => zeitK(upOf(id)) * (1 - Math.min(0.5, SK.rune)));
     this.guess = res; return treffer ? { entry: treffer, res } : null;
   }
 

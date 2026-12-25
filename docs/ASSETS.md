@@ -652,3 +652,6 @@ Eigene Modelle, mit `tools/bauten/` erzeugt (Blender als Python-Modul, nur eigen
 
 `v2/assets/schloss/sd.glb`, `sd_mobil.glb` mit `sd_fern.bin`, `sd_mobil_fern.bin` (gehören zusammen): 39 Sammlungsstücke im Schloss, dazu die fünf
 Museumsbühnen als Theater mit Samtvorhang, Schabracke und Rampenlichtern (`v2/js/vorhang.js`, rein gerechnet, ohne Bilddateien).
+
+- **Göttliche Zauber** (`v2/assets/zauberwerk3.glb`, `zauberwerk3_mobil.glb`): eigene Modelle, erzeugt mit `tools/zauber/goettlich.py`. Der Rubin entsteht im Spiel aus einer eigenen Form (`beute.js`).
+- **Flugbesen** (`v2/assets/besen/`): sechs Besen mit Skelett und drei Bewegungen, vom Artist der Gruppe gebaut und vom Projektinhaber bereitgestellt. Darstellung und Schweife: `v2/js/besenbild.js`.
