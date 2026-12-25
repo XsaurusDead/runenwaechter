@@ -405,7 +405,7 @@ export function werte(a) {
   WERTE.set(a, { v: fassung(a), f }); return f;
 }
 // Nach dem Weltbau: die entpackten Kopien wieder freigeben (einige MB je Ebene)
-export const werteWeg = () => { WERTE = new WeakMap(); };
+export const werteWeg = () => { WERTE = new WeakMap(); for (const g of GETEILT.splice(0)) delete g.userData.abschnitte; };
 // Liegen alle Farben zwischen 0 und 1? Dann genügen 16 Bit je Kanal
 const FARBEN = new WeakMap();
 function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { const f = werte(a); let ok = true; for (let i = 0; i < f.length; i++) if (!(f[i] >= 0 && f[i] <= 1)) { ok = false; break; } FARBEN.set(a, w = { v: fassung(a), ok }); } return w.ok; }
@@ -472,6 +472,28 @@ const MITTE = new THREE.Vector3();
 // Fernstufen schalten nach dem Rand der Zelle: In großen Zellen (ein Haus samt Hof, 22-m-Felder) blieb alles fein, solange nur eine Ecke nah war. Netze mit Fernstufen
 // teilen deshalb immer in Felder von höchstens 4 m; Zeichenaufrufe kostet das keine, weil jedes Netz seine Zellen in einem Aufruf zeichnet (cells.js).
 const FEINZELLE = 4;
+// Große Bausteine (Palast, Garten, Kathedrale, Arenator) liegen in einem Stück vor und blieben überall fein, solange nur eine Ecke nah war; auch was hinter dem Rücken lag, wurde mitgezeichnet. Sie werden deshalb
+// beim Weltbau in Abschnitte geteilt, jeder mit eigener Zelle. Geteilt wird nur zwischen losen Stücken: zusammenhängende Flächen bleiben ganz, es entstehen also keine Fugen.
+const GROSS = 8, ABSCHNITT = 4, GETEILT = [];
+function abschnitte(geo) {
+  const u = geo.userData; if (u.abschnitte !== undefined) return u.abschnitte; u.abschnitte = null;
+  const G = geo.attributes, I = geo.index?.array; if (!I || !u.fern || I.length < 3000 || G.rfPiv) return null;
+  if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox; if (Math.max(b.max.x - b.min.x, b.max.z - b.min.z) < GROSS) return null;
+  const P = werte(G.position), ps = G.position.itemSize, n = G.position.count, E = new Int32Array(n), wo = new Map(), wurzel = (i) => { while (E[i] !== i) i = E[i] = E[E[i]]; return i; };
+  for (let i = 0; i < n; i++) { const o = i * ps, k = Math.round((P[o] - b.min.x) * 1000) + Math.round((P[o + 1] - b.min.y) * 1000) * 131072 + Math.round((P[o + 2] - b.min.z) * 1000) * 17179869184, w = wo.get(k); if (w === undefined) { wo.set(k, i); E[i] = i; } else E[i] = w; }   // gleicher Ort: eine Ecke
+  for (let i = 0; i < I.length; i += 3) { const r = wurzel(I[i]), s = wurzel(I[i + 1]); if (s !== r) E[s] = r; const t = wurzel(I[i + 2]); if (t !== r) E[t] = r; }
+  const K = new Map(); for (let i = 0; i < n; i++) { const r = wurzel(i), x = P[i * ps], z = P[i * ps + 2]; let k = K.get(r); if (!k) K.set(r, k = [x, x, z, z]); if (x < k[0]) k[0] = x; if (x > k[1]) k[1] = x; if (z < k[2]) k[2] = z; if (z > k[3]) k[3] = z; }
+  for (const [r, k] of K) k[4] = Math.max(k[1] - k[0], k[3] - k[2]) > ABSCHNITT * 1.6 ? 'g' + r : Math.floor((k[0] + k[1]) / 2 / ABSCHNITT) + ',' + Math.floor((k[2] + k[3]) / 2 / ABSCHNITT);
+  const listen = [I, u.fern[0], u.fern[1], u.weit, u.horizont], T = new Map();
+  listen.forEach((L, s) => { if (L) for (let i = 0; i < L.length; i += 3) { const k = K.get(wurzel(L[i]))[4]; let t = T.get(k); if (!t) T.set(k, t = [[], [], [], [], []]); t[s].push(L[i], L[i + 1], L[i + 2]); } });
+  if (T.size < 2) return null; const neu = new Int32Array(n), aus = [];
+  for (const [k, t] of T) {
+    neu.fill(-1); const alt = []; const L = t.map((l, s) => { if (!listen[s]) return undefined; const a = new Uint32Array(l.length); for (let i = 0; i < l.length; i++) { const v = l[i]; if (neu[v] < 0) { neu[v] = alt.length; alt.push(v); } a[i] = neu[v]; } return a; });
+    const g = new THREE.BufferGeometry(); for (const q in G) { const W = werte(G[q]), s = G[q].itemSize, A = new Float32Array(alt.length * s); for (let i = 0; i < alt.length; i++) for (let e = 0; e < s; e++) A[i * s + e] = W[alt[i] * s + e]; g.setAttribute(q, new THREE.BufferAttribute(A, s)); }
+    g.setIndex(new THREE.BufferAttribute(L[0], 1)); g.userData = { shared: u.shared, fern: [L[1], L[2]], abschnitte: null, eigen: k[0] === 'g' }; if (L[3]) g.userData.weit = L[3]; if (L[4]) g.userData.horizont = L[4]; g.computeBoundingBox(); aus.push(g);
+  }
+  GETEILT.push(geo); return u.abschnitte = aus;   // nach dem Weltbau wieder frei (werteWeg)
+}
 // Schlichte Stoffe, die sich nur in der Farbe unterscheiden (Banner, Beschläge, einfarbige Möbel), teilen sich beim Zusammenfassen einen Stoff mit
 // weißer Grundfarbe; die Farbe wandert in die Ecken. Wer eigene Shader, Leuchten oder userData hat, bleibt für sich (die Welt ändert ihn vielleicht);
 // userData.sippe erlaubt es Stoffen mit demselben Shader-Zusatz.
@@ -494,6 +516,8 @@ export class StaticBatch {
   }
   // stufen: [Netz ab der ersten, Netz ab der zweiten Grenze] (oder drei: erste, zweite, dritte) mit demselben Stoff (null = dort nichts): eigene Fernfassungen eines Bausteins, je Zelle umgeschaltet
   addGeo(geo, mat, matrix, chunk = '', stufen = null) {
+    if (this.opts.stufen && !stufen && mat.map && !this.opts.frei?.test(chunk)) { const T = abschnitte(geo); if (T) { for (const t of T) this.addGeo(t, mat, matrix, chunk); return; } }
+    if (geo.userData.eigen) chunk += '|e' + (this.eigen = (this.eigen || 0) + 1);   // eine große zusammenhängende Fläche hält ihre Nachbarn nicht fein
     const roh = geo; if (!this.opts.roh) [geo, mat] = schlicht(geo, mat); const fern = geo === roh ? geo.userData.fern : null;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
     const frei = this.opts.frei?.test(chunk), g = this.opts.stufen ? Math.min(FEINZELLE, this.opts.cell ?? FEINZELLE) : this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}${this.opts.jeStoff ? '|' + mat.uuid : ''}`; }   // jeStoff: jeder Bausatz mit eigenen Zellen (sonst hält ein großes Wandfeld den Baum daneben sichtbar und fein)
     const key = (frei ? chunk : '') + '|' + mat.uuid;
