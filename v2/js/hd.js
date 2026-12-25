@@ -15,7 +15,7 @@ import { feuerFuer } from './feuer.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOR = /^duenenglanz_mobil/, frueher = async (datei) => { if (VOR.test(datei)) await vorstufen('assets/' + datei + '_vor.bin').catch(e => console.warn('Vorstufe fehlt:', datei, e)); };   // Kits mit einer zusätzlichen Stufe vor der ersten
 const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
-const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1|reifkrone)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
+const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1|reifkrone|glutthron)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
 export const kitHD = (pfx) => KITS[pfx] ||= { geladen: false, an: false, leicht: false };
 export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];

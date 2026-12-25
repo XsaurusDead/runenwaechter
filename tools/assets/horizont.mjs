@@ -2,12 +2,14 @@
 // Rückseiten (rueckseiten.mjs) weiter, also genau auf dem, was das Spiel nach beiden Dateien im Speicher hat. Schreibt eine eigene Datei; <kit>_fern.bin und
 // <kit>_rueck.bin bleiben unberührt. Bausteine über 60 m (Gipfel) dürfen gröber werden: Sie stehen nur am Rand der Welt. Treppen bleiben, wie sie sind: Ohne Stufen wirken sie auch aus 100 m falsch. Geladen von horizont() in mondschloss.js, geschaltet mit der vierten Zahl in StaticBatch({ stufen: [a, b, c, d] }).
 //   MESHOPT=… GU=0.15 GF=0.1 node horizont.mjs ziel_horizont.bin kit.glb kit_fern.bin kit_rueck.bin [Anteil = 0.42] [größter Fehler in m = 0.2]
+//   BILD=auswahl.bin (aus bildstufen.mjs waehle, erste Stufe mit der Horizont-Entfernung gerechnet) tritt je Teil mit an, die sparsamere saubere Fassung gewinnt
 //   nach jeder Änderung am Kit, seinen Fernstufen oder Rückseiten neu ausführen (passen die Zahlen nicht mehr, übergeht das Spiel den Eintrag)
 import { lesen as lesePackung } from './packen.mjs';
+import { dichte, schmier } from './verschmiert.mjs';
 import fs from 'fs'; import { lies, netzteil, vereinfache, klumpen, schuetze } from './glb_lesen.mjs';
 const GU = +(process.env.GU || 0.15), GF = +(process.env.GF || 0.1), [ziel, kit, fern, rueck, a = 0.42, f = 0.2] = process.argv.slice(2).map((x, i) => i > 3 ? +x : x), G = lies(kit), { J } = G, namen = new Set(J.scenes[0].nodes.map(i => J.nodes[i].name));
 const datei = (p) => { const M = new Map(); if (!p || !fs.existsSync(p)) return M; const b = lesePackung(p), n = b.readUInt32LE(0), I = new Uint16Array(new Uint8Array(b.subarray(4 + n)).buffer); for (const [name, i, e, z, ...L] of JSON.parse(b.subarray(4, 4 + n))) M.set(name + '|' + i, { e, z, L: [0, 1, 2, 3].map(k => L[k * 2 + 1] && L[k * 2] >= 0 ? I.subarray(L[k * 2], L[k * 2] + L[k * 2 + 1]) : null) }); return M; };
-const F = datei(fern), R = datei(rueck), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0; const aus = [];
+const F = datei(fern), R = datei(rueck), BILD = datei(process.env.BILD), kopf = [], daten = []; let ab = 0, vor = 0, nach = 0; const aus = [], strich = [];
 // wie anlegen() in rueckseiten.js: Gegenstücke auf eigenen Ecken mit umgedrehter Lichtrichtung
 function samtRueck(T, S) {
   const n = T.n, neu = new Int32Array(n).fill(-1), L = []; for (const l of S) if (l) for (const v of l) if (neu[v] < 0) { neu[v] = n + L.length; L.push(v); } if (n + L.length > 65535) return null;
@@ -25,10 +27,13 @@ for (const top of J.scenes[0].nodes) {
     const I = l[2] ? dazu(l[2], S[3]) : l[1] ? dazu(l[1], S[2]) : dazu(T0.I, S[0]), z = I.length / 3, nahZ = dazu(T0.I, S[0]).length; if (z < 14 || T.n > 65535) return;
     const g = d > 60 ? 0.008 * d : Math.min(f, 0.03 + 0.03 * d), Z = { ...T, I }; let N = vereinfache(Z, z * a, g, 0.01, GU, T.F ? GF : 0);
     if (!T.laub) N = schuetze(Z, N, g, 0.01, GU, T.F ? GF : 0, 0.3, false, 0.09);   // Körper ab 30 cm bleiben stehen
-    if (N.length > I.length * 0.62) { const M = klumpen(T, I, z * a, T.laub ? g * 1.8 : g * 0.7); if (M.length < N.length * 0.85) N = M; }
+    const sauber = (l) => !T.W || schmier(T, l) <= schmier(T, I) + 0.02 * dichte(T).flaeche;   // sonst zöge sich das Farbbild zu Streifen
+    if (!sauber(N)) { N = I; strich.push(name + '|' + i); }
+    if (N.length > I.length * 0.62) { const M = klumpen(T, I, z * a, T.laub || /Kette/.test(name) ? g * 1.8 : g * 0.7); if (M.length < N.length * 0.85 && sauber(M)) N = M; }
+    const b = BILD.get(name + '|' + i), B = passt(b) && b.L[0]; if (B && B.length && B.length < N.length) N = B;
     if (N.length > I.length * 0.8 || !N.length) return; vor += z; nach += N.length / 3; aus.push([name + '|' + i, z, N.length / 3]);
     kopf.push([name, i, T.n, nahZ, ab, N.length]); daten.push(Buffer.from(Uint16Array.from(N).buffer)); ab += N.length;
   });
 }
 const K = Buffer.from(JSON.stringify(kopf)), pad = (4 - K.length % 4) % 4, H = Buffer.alloc(4); H.writeUInt32LE(K.length + pad); fs.writeFileSync(ziel, Buffer.concat([H, K, Buffer.alloc(pad, 32), ...daten]));
-console.log(ziel.split('/').pop(), kopf.length, 'Teile, Dreiecke', Math.round(vor), '→', Math.round(nach), '·', fs.statSync(ziel).size, 'Byte'); if (process.env.LAUT) console.log(aus.sort((p, q) => q[1] - q[2] - p[1] + p[2]).slice(0, 40).map(q => `${q[0]} ${q[1]}→${q[2]}`).join(' · '));
+console.log(ziel.split('/').pop(), kopf.length, 'Teile, Dreiecke', Math.round(vor), '→', Math.round(nach), '·', fs.statSync(ziel).size, 'Byte'); if (strich.length) console.log('  Streifen, nur gröber zusammengefasst oder ausgelassen:', strich.join(' ')); if (process.env.LAUT) console.log(aus.sort((p, q) => q[1] - q[2] - p[1] + p[2]).slice(0, 40).map(q => `${q[0]} ${q[1]}→${q[2]}`).join(' · '));

@@ -22,7 +22,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
 const U = { t: RFT, heat: { value: 1 }, licht: { value: null }, richt: { value: null }, feld: { value: null }, fels: { value: null } };
 // Umschaltgrenzen in Metern: Kleinteile und Ränder, große Bauten, Hallenwand
-const GRENZEN = () => GT.leicht ? { fest: [5, 13, 25], gross: [11, 25, 42], wand: [9, 34, 60] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
+const GRENZEN = () => GT.leicht ? { fest: [5, 13, 25, 64], gross: [11, 25, 42, 80], wand: [9, 34, 60, 90] } : { fest: [7.5, 21], gross: [18, 48], wand: [12, 52] };
 
 export async function ladeGlutthron(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'glutthron', 'GT', leicht) || GT.feld) return;
@@ -334,7 +334,7 @@ export function baueGlutthron(L, scene, Q = 1) {
       fragmentShader: `uniform float t, heat; uniform sampler2D uFeld; varying vec2 vU; varying vec3 vW; ${RAMPE} void main(){ vec3 m = texture2D(uFeld, vW.xz * 0.31).rgb, f = texture2D(uFeld, vW.xz * 0.12 + vec2(t * 0.03, 0.0)).rgb; float px = fwidth(vU.x), x = abs(vU.x) + (m.g - 0.5) * 0.35, welle = 0.55 + 0.45 * sin(vU.y * 0.9 - t * 1.8); float k = 1.0 - smoothstep(0.06, 0.30, x); vec3 c = glutfarbe(k * (0.5 + 0.30 * welle + 0.25 * f.g) * (0.75 + 0.25 * heat)) * 1.1 + vec3(0.8, 0.14, 0.01) * (1.0 - smoothstep(0.2, 0.95, x)) * 0.30 * welle; float rand = (1.0 - smoothstep(0.30, 0.62, x)); gl_FragColor = vec4(mix(c, c + vec3(0.02), 0.5), max(rand * 0.92, (1.0 - smoothstep(0.35, 1.0, abs(vU.x))) * 0.34) / (1.0 + px * px * 2.0)); }` })); m.position.y = 0.03; m.matrixAutoUpdate = false; m.updateMatrix(); m.renderOrder = 1; halle.add(m);
   }
   halle.add(faelle(falls, polar, fein));
-  const krone = KRONE ? baueArena(L, halle, { hoehe: () => 0, verdeckt: nurHalle, grenzen: fein ? [24, 60] : [10, 24, 46], hof: 0, zelle: 15 }) : null; if (krone) { LICHTTON.value.setRGB(1, 1, 1); WELTLICHT.value = 0.25; for (const f of L.arenaBau.feuer) licht.push({ x: f.x, y: f.y + 1, z: f.z, r: f.b > 2 ? 15 : 6, c: WARM.map(c => c * (f.b > 2 ? 0.7 : 0.6)) }); licht.push({ x: 0, y: 7, z: -30, r: 16, c: [1.6, 0.62, 0.16] }); }
+  const krone = KRONE ? baueArena(L, halle, { hoehe: () => 0, verdeckt: nurHalle, grenzen: fein ? [24, 60] : [10, 24, 46, 78], hof: 0, zelle: 15 }) : null; if (krone) { LICHTTON.value.setRGB(1, 1, 1); WELTLICHT.value = 0.25; for (const f of L.arenaBau.feuer) licht.push({ x: f.x, y: f.y + 1, z: f.z, r: f.b > 2 ? 15 : 6, c: WARM.map(c => c * (f.b > 2 ? 0.7 : 0.6)) }); licht.push({ x: 0, y: 7, z: -30, r: 16, c: [1.6, 0.62, 0.16] }); }
 
   // ---- Leuchten, Funken, Asche, Spritzer
   const leuchten = (P, farbe, size, op, wo = halle) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, color: farbe, size, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.frustumCulled = false; m.matrixAutoUpdate = false; wo.add(m); return m; };
