@@ -44,6 +44,10 @@ function decke(uni) {
         c = mix(c, gold * (0.42 + 0.62 * fun * fun), a); c += gold * 0.10 * exp(-dot(f, f) * 9.0) * fun; 
         // Funkeln dazwischen
         vec2 k = floor(vU * 1.9), o = fract(vU * 1.9) - 0.5; float q = h2(k + 91.0); if (q > 0.80) { float d = length(o - (vec2(h2(k + 5.0), h2(k + 8.0)) - 0.5) * 0.6); c += vec3(0.55, 0.80, 1.0) * (1.0 - smoothstep(0.0, 0.05 + w, d)) * (0.4 + 0.6 * abs(sin(uZeit * 1.3 + q * 80.0))) * (1.0 - smoothstep(0.1, 0.40, w)); }
+        // Vier Löcher, aus denen der Sand in die Ecken rieselt (Orte wie in baueSonnenhalle): abgeplatzter Putz, dunkler Bruch, Risse
+        vec2 lo = vec2(abs(vP.z) - 14.78, (vP.y - 6.98) * 1.25); float lr = length(lo); if (lr < 2.6 && abs(vP.x) > abs(vP.z)) { float la = atan(lo.y, lo.x), zack = rau(vec2(la * 2.6 + sign(vP.x) * 7.0, 3.0 + sign(vP.z) * 5.0)) * 0.42 + rau(lo * 5.0 + 9.0) * 0.16, u = lr - zack;
+          float riss = (1.0 - smoothstep(0.02, 0.05 + w, abs(rau(vec2(la * 1.9, lr * 1.6)) - 0.5) * lr * 0.55)) * (1.0 - smoothstep(0.9, 2.4, lr)); c = mix(c, c * 0.18, riss * 0.85);
+          vec3 stein = vec3(0.30, 0.17, 0.07) * (0.55 + 0.75 * rau(lo * 7.0)); c = mix(c, stein, 1.0 - smoothstep(0.52 - w, 0.52 + w, u)); c = mix(c, vec3(0.014, 0.008, 0.004), 1.0 - smoothstep(0.17 - w, 0.24 + w, u)); }
         // Sonnenkranz an der Spitze
         float sp = length(vP.xz); c += mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.25, 0.08), uKampf) * (0.55 * exp(-sp * 0.42) + 0.10 * exp(-sp * 0.10) * (0.6 + 0.4 * sin(atan(vP.x, vP.z) * 16.0)));
         c = mix(c, c * vec3(1.9, 0.42, 0.62) + vec3(0.035, 0.0, 0.006) * (0.6 + 0.4 * sin(uZeit * 2.1 - vU.y * 0.35)), uKampf * 0.85); gl_FragColor = vec4(c * mix(vec3(1.0), uTon, 0.5), 1.0);

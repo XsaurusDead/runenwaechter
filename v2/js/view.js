@@ -119,6 +119,7 @@ export function registerFx(kind, fn) { FX_EXT[kind] = fn; } // fn(view, ev) für
 
 // Weicher Schatten unter den Gegnern (eine Textur für alle, bleibt über alle Runs bestehen)
 const shadowTexture = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+const _gegen = new THREE.Quaternion();
 const _ziel = new THREE.Vector3();
 const SHADOW = { mat: new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }), geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) };
 // Strich im Lebensbalken der Bosse: goldene Raute mit Edelstein, im Shader gezeichnet (scharf in jeder Entfernung)
@@ -542,8 +543,8 @@ export class View {
     this.runeFX.update(dt); this.bw.update(dt * (this.zeitsteht ?? 1));
     this.updateFog(dt);
     this.time += dt; this.frame = (this.frame || 0) + 1;
-    const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(V());
-    for (const c of Object.values(this.chests)) {
+    const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(this.auge ||= V());
+    for (const kiste in this.chests) { const c = this.chests[kiste];
       const d = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z), [a, b] = TRUHE_AB[+!!istLeicht()], q = d > b - (c.stufe > 1) ? 2 : d > a - (c.stufe > 0) ? 1 : 0; c.g.visible = d < 45;
       if (q !== c.stufe) { c.stufe = q; for (const [o, N] of c.netze) o.geometry = N[q]; }
     }
@@ -592,8 +593,8 @@ export class View {
       if (want !== v.tint) { v.tint = want; for (const m of v.mats) { const c = m.userData.dis?.uTon.value; if (want === 2) { if (v.look.treffer) c?.setRGB(...v.look.treffer); else c?.setScalar(v.bossBar ? 0.16 : 0.34); } else if (want === 1) c?.setRGB(0.05, 0.2, 0.42); else c?.setScalar(0); } }
       if (!want && v.glimm) for (const m of v.mats) m.userData.dis?.uTon.value.copy(v.glimm);   // zweite Phase: der Körper glimmt in der Farbe des Bosses (bosswerk.js)
       if (v.bar?.visible || v.bossBar?.visible) v.balken?.update(dt, v.hp / 100);
-      if (v.bar) { if (v.fill) v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
-      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); if (v.bossFill) v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; if (v.bossStrich) this.strich(v, dt); v.bossBar.quaternion.copy(camQuat).premultiply(v.root.quaternion.clone().invert()); }
+      if (v.bar?.visible) { if (v.fill) v.fill.scale.x = Math.max(0.001, v.hp / 100) * v.barW; v.bar.quaternion.copy(camQuat).premultiply(_gegen.copy(v.root.quaternion).invert()); }
+      if (v.bossBar) { v.bossBar.visible = !v.dead && v.st !== 5 && (v.st !== 8 || v.hp < 100); if (v.bossFill) v.bossFill.scale.x = Math.max(0.001, v.hp / 100) * v.bossW; if (v.bossStrich) this.strich(v, dt); v.bossBar.quaternion.copy(camQuat).premultiply(_gegen.copy(v.root.quaternion).invert()); }
       // Zeichen für Fluch (lila) und Markierung (gelb), Partikel für Brand, Gift und Fessel
       const sign = v.dead || this.runeFX.live.has(v.runeMark) ? 0 : v.curse ? 1 : v.mark ? 2 : 0;
       if (sign !== (v.sign || 0)) { v.sign = sign; if (sign && !v.marker) { v.marker = glow(0xffffff, 0.55, 0.95); v.marker.material.map=texture('mark'); v.marker.position.y = (v.look.bar || v.def.hc * 2) + 0.75; v.marker.material.depthTest = false; v.root.add(v.marker); } if (v.marker) { v.marker.visible = !!sign; v.marker.material.color.set(sign === 1 ? 0xb04aff : 0xffe04a); } }

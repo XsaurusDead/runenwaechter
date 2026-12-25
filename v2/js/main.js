@@ -75,6 +75,7 @@ const hex = (c) => '#' + new THREE.Color(c).getHexString();
 // ================================================================ Grundgerüst
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', multiviewStereo: !!globalThis.RW_TURBO });
 wacheGrafik(renderer.domElement, () => bergeStand());
+renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1\])/.test(location.hostname);   // Fehlerprotokolle der Shader nur beim Entwickeln abfragen: jede Abfrage wartet auf den Grafiktreiber
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
