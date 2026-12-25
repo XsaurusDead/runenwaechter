@@ -7,6 +7,7 @@ import { lib } from './assets.js';
 import { GLOW } from './fx.js';
 import { softPoints } from './dunst.js';
 import { hausfenster, hauslaternen, hauskamin, dorflicht } from './dorf.js';
+import { wiesenfenster, wiesenlicht } from './wiesenwerk.js';
 import { MH, hatMH, waescheleinen, kuerbisfeld, schwarm } from './morgenhain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -89,13 +90,13 @@ export function prepareCozy1(L, H, r) {
   const addCol = !colDone.has(L.col); colDone.add(L.col);
   const busy = (x, z, d) => L.pathDist(x, z) < 1.3 || L.statics.some(s => Math.hypot(s.x - x, s.z - z) < (/^Candles/.test(s.n) ? Math.min(d, 0.28) : d)) || L.chests?.some(c => Math.hypot(c.x - x, c.z - z) < d + 0.5);
   const benchBox = lib.Bench?.box, benchLong = benchBox && !benchBox.isEmpty() ? (benchBox.max.x - benchBox.min.x >= benchBox.max.z - benchBox.min.z ? 'x' : 'z') : 'x';
-  warmeScheiben(C.win); dorflicht(C.win);
+  warmeScheiben(C.win); dorflicht(C.win); wiesenlicht(C.win);
   for (const T of L.towers) { const [x, z] = T.toW(-0.55, 2.5); out.lampen.push({ x, y: T.y + 2.3, z }); for (const t of T.pieces) if (t.n === 'NH_Laterne') { const [a, b] = T.toW(t.x, t.z); out.lampen.push({ x: a, y: T.y + t.y - 0.32, z: b }); } }   // Fackeln der Wachtürme
   for (const o of L.statics) { const art = /(^|_)(Pilzhaus|Windmuehle|Ballon)$/.exec(o.n)?.[2]; if (!art) continue;
     const k = o.s || 1, c = Math.cos(o.rot), s = Math.sin(o.rot), wo = (x, z) => [o.x + (x * c + z * s) * k, o.z + (z * c - x * s) * k], y = H(o.x, o.z), lampe = (lx, ly, lz) => { const [x, z] = wo(lx, lz); out.lampen.push({ x, y: y + ly * k, z }); };
     if (art === 'Ballon') { lampe(0, 2.2, 0); continue; }   // Flamme des Brenners
     if (art === 'Pilzhaus') lampe(0.9, 1.52, 1.05);         // Laterne neben der Tür
-    for (const w of windowSpots('MH_' + art).filter((w, i, W) => !W.slice(0, i).some(q => Math.hypot(q.x - w.x, q.y - w.y, q.z - w.z) < 0.9))) { const [x, z] = wo(w.x, w.z); out.windows.push({ x, y: y + w.y * k, z, nx: w.nx * c + w.nz * s, nz: w.nz * c - w.nx * s }); } }
+    for (const w of (wiesenfenster('MH_' + art) || windowSpots('MH_' + art)).filter((w, i, W) => !W.slice(0, i).some(q => Math.hypot(q.x - w.x, q.y - w.y, q.z - w.z) < 0.9))) { const [x, z] = wo(w.x, w.z); out.windows.push({ x, y: y + w.y * k, z, nx: w.nx * c + w.nz * s, nz: w.nz * c - w.nx * s }); } }
   const BS = 0.75, benchLen = (benchBox && !benchBox.isEmpty() ? Math.max(benchBox.max.x - benchBox.min.x, benchBox.max.z - benchBox.min.z) : 2.2) * BS;
   const kinds = ['RW_PoppyGroup', 'RW_StarGroup', 'RW_FlaxGroup'];
   let washN = 0; const benches = [];

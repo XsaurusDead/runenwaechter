@@ -173,6 +173,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `weitstufe.mjs` | ergänzt die `_fern.bin` um die dritte Stufe für die weite Ferne (nach `stufen.mjs` ausführen) |
 | `weitdeckel.mjs` | begrenzt die dritte Stufe von Kleinteilen auf das, was ihre Bildgröße hergibt (nach `weitstufe.mjs`; danach `rueckseiten.mjs`). `mondschloss_mobil` hat seine dritte Stufe nur daraus: Schloss-Möbel stehen auch in den Häusern der Ebene 1 |
 | `horizont.mjs` | rechnet aus Weitstufe und Rückseiten die vierte Stufe „Horizont“ (`<kit>_horizont.bin`, ab 60 m, nur Quest, Ebene 1). Nach jeder Änderung an Kit, `_fern.bin` oder `_rueck.bin` als Letztes neu ausführen |
+| `fern2horizont.mjs` | dasselbe bildgeprüft, für Bausätze ohne `_rueck.bin` (Dorf und Wiesenwerk): `bildstufen.mjs rechne … 60,90`, wählen, dann die erste Stufe als `<kit>_horizont.bin` schreiben |
 | `bildstufen.mjs` | wählt die Fernstufen nach dem Bild: rechnet je Teil viele Fassungen, vergleicht sie aus zwölf Richtungen in der Bildgröße der jeweiligen Entfernung mit dem vollen Modell und nimmt die sparsamste ohne sichtbare Lücken. Die Listen des Schlosses und aller Ebenen-Kits der Quest stammen daraus; `MEHR=a.bin,b.bin` lässt weitere Listen mit antreten (etwa aus `tools/arena/stufen.mjs` mit eigenen `STUFEN`); danach `rueckseiten.mjs` |
 | `figurfern.mjs` | hängt an die GLB-Dateien der Magier und des Händlers kürzere Dreieckslisten für die Ferne (`primitive.extras.fern`), nach jeder Änderung an einer Figur neu ausführen: `node figurfern.mjs .011 …_mobil.glb` (Quest), `node figurfern.mjs .005,.011 ….glb` (PC) |
 | `pflanzenstufen.mjs` | schreibt die Fernlisten nur für die genannten Pflanzen eines Kits neu und lässt alle übrigen stehen: `node pflanzenstufen.mjs <kit>_fern.bin <kit>.glb .35 <Namen>` (PC), `.08` statt `.35` für die Quest; danach `rueckseiten.mjs` |
@@ -308,7 +309,13 @@ node ../../../tools/assets/figurstufe.mjs figuren_fern.bin 0.18 0.02 $(ls *.glb 
 
 **Dorf (Paket 47, vom Projektinhaber bereitgestellt):** `dorf.glb`, `dorf_mobil.glb` (Bausteine `NH_…`) mit `_fern.bin`: fünf Häuser, zwei Wachtürme und
 die Turmruine der Ebene 1 als Baukasten, für PC und Brille getrennt gebacken. Bauplan je Haus in `v2/js/dorf.js`, Quellen in `tools/dorf/`. Fehlt das Kit,
-stehen dort weiter die Häuser aus dem Morgenhain.
+stehen dort weiter die Häuser aus dem Morgenhain. Dachfelder, Eckquader und Turmkränze haben für die Ferne eigene flache Platten mit
+abgezeichnetem Bild (`tools/dorf/platten.py`), damit die Ziegel auch weit weg scharf bleiben.
+
+**Wiesenwerk (Paket 48, vom Projektinhaber bereitgestellt):** `wiesenwerk.glb`, `wiesenwerk_mobil.glb` (Bausteine `WS_…`) mit `_fern.bin`: Windmühle,
+Pilzhaus, Heißluftballon, Blumenwagen, Bienenkörbe, Vogelscheuche, Vogelhaus, Picknick, Kaninchenbau, Feenpilze, Sonnenblumen, Heuhaufen und Heuballen
+der Ebene 1, für PC und Brille getrennt gebacken. Bauplan je Objekt in `v2/js/wiesenwerk.js`, Quellen in `tools/wiesenwerk/`. Fehlt das Kit, bleiben die
+Objekte aus `lebenswelt/w1` stehen. `tools/assets/verschmiert.mjs` sucht Fernstufen, auf denen das Farbbild verschmiert.
 
 ## Reifkrone (Ebene 2)
 
