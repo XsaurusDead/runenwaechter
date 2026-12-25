@@ -27,17 +27,34 @@ function blick(L) {
   };
 }
 
-// Umgekehrt: wer in einem Haus steht, sieht die Landschaft nur durch die Tür. zelle: für StaticBatch und Zellwerk · kugel(cx, cy, cz, x, z, r): für Scatter
+// Umgekehrt: wer in einem Haus oder Wachturm steht, sieht die Landschaft nur durch die Tür (siehe unten). zelle: für StaticBatch und Zellwerk · kugel(cx, cy, cz, x, z, r): für Scatter
 export function draussen(L) {
   const H = L.houses.map(h => ({ x: h.x, y: h.y, z: h.z, c: Math.cos(h.rot), s: Math.sin(h.rot), w: h.w / 2, l: h.l / 2, tuer: h.type === 'C' ? 1 : 0 }));
+  // Wachtürme: Tür und offene Schlitze (nur im alten Bausatz, die neuen Fenster sind verglast und undurchsichtig) je Stockwerk als Strecken in der Wand (lokal), seitlich etwas Luft für beide Augen
+  const T = (L.towers || []).map(t => { const auf = [[[0.1, 2, 1.9, 2]], []]; for (const p of t.pieces || []) { const w = /Window/.test(p.n) ? 0.6 : 0; if (w) auf[p.y > 1 ? 1 : 0].push([p.x - w * Math.cos(p.r), p.z + w * Math.sin(p.r), p.x + w * Math.cos(p.r), p.z - w * Math.sin(p.r)]); } return { x: t.x, y: t.y, z: t.z, c: Math.cos(t.rot), s: Math.sin(t.rot), auf, turm: true, sicht: [] }; });
+  // Trifft der Kreis (x, z, r) den Blickkegel von (X, Z) durch die Strecke a?
+  const kegel = (a, x, z, r) => { let ax = a[0] - X, az = a[1] - Z, bx = a[2] - X, bz = a[3] - Z; if (ax * bz - az * bx < 0) { let q = ax; ax = bx; bx = q; q = az; az = bz; bz = q; } const qx = x - X, qz = z - Z; return ax * qz - az * qx > -r * Math.hypot(ax, az) && qx * bz - qz * bx > -r * Math.hypot(bx, bz) && qx * (ax + bx) + qz * (az + bz) > -r; };
   let vx = 1e9, vy = 0, vz = 0, h = null, X = 0, Z = 0;
   const haus = (cx, cy, cz) => { if (cx === vx && cz === vz && cy === vy) return h; vx = cx; vy = cy; vz = cz; h = null;
-    for (const q of H) { const dx = cx - q.x, dz = cz - q.z; if (dx * dx + dz * dz > 40 || cy < q.y - 0.5 || cy > q.y + 3) continue; const x = dx * q.c - dz * q.s, z = dx * q.s + dz * q.c; if (Math.abs(x) < q.w - 0.05 && z > 0.05 - q.l && z < q.l - 0.4) { h = q; X = x; Z = z; break; } } return h; };
+    for (const q of H) { const dx = cx - q.x, dz = cz - q.z; if (dx * dx + dz * dz > 40 || cy < q.y - 0.5 || cy > q.y + 3) continue; const x = dx * q.c - dz * q.s, z = dx * q.s + dz * q.c; if (Math.abs(x) < q.w - 0.05 && z > 0.05 - q.l && z < q.l - 0.4) { h = q; X = x; Z = z; break; } }
+    if (!h) for (const q of T) { const dx = cx - q.x, dz = cz - q.z, hoch = cy - q.y; if (dx * dx + dz * dz > 8 || hoch < -0.5 || hoch > 6.4) continue; const x = dx * q.c - dz * q.s, z = dx * q.s + dz * q.c; if (Math.abs(x) > 1.8 || Math.abs(z) > 1.8) continue; q.sicht.length = 0; if (hoch < 4.5) q.sicht.push(...q.auf[0]); if (hoch > 2.6) q.sicht.push(...q.auf[1]);
+      if (!q.sicht.some(a => Math.hypot((a[0] + a[2]) / 2 - x, (a[1] + a[3]) / 2 - z) < 0.75)) { h = q; X = x; Z = z; } break; }   // dicht an Tür oder Fenster: alles zeichnen
+    return h; };
   const zu = (x, z, r) => { const dx = x - h.x, dz = z - h.z, lx = dx * h.c - dz * h.s, lz = dx * h.s + dz * h.c;
+    if (h.turm) { if (Math.abs(lx) < 3.4 + r && Math.abs(lz) < 3.4 + r) return false; for (const a of h.sicht) if (kegel(a, lx, lz, r)) return false; return true; }
     if (Math.abs(lx) < h.w + 1.2 + r && lz > -h.l - 1.2 - r && lz < h.l + 1.2 + r) return false;   // das Haus selbst und was daran steht
     if (lz + r < h.l) return true;
     const t = (lz + r - Z) / (h.l - Z), a = X + (h.tuer - 0.8 - X) * t, e = X + (h.tuer + 0.8 - X) * t; return lx + r < Math.min(a, h.tuer - 0.8) || lx - r > Math.max(e, h.tuer + 0.8); };
-  return { zelle: (cx, cy, cz, B, b) => !!haus(cx, cy, cz) && zu((B[b] + B[b + 3]) / 2, (B[b + 2] + B[b + 5]) / 2, Math.hypot(B[b + 3] - B[b], B[b + 5] - B[b + 2]) / 2), kugel: (cx, cy, cz, x, z, r) => !!haus(cx, cy, cz) && zu(x, z, r) };
+  // Zellen genau: der Kasten muss in den Grundriss ragen (der Bau selbst und seine Einrichtung) oder mit einer Ecke in jeden Rand des Blickkegels durch eine Öffnung
+  const EX = new Float64Array(4), EZ = new Float64Array(4), TUER = [[0, 0, 0, 0]];
+  const kasten = (B, b) => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < 4; i++) { const dx = B[b + (i & 1) * 3] - h.x, dz = B[b + 2 + (i >> 1) * 3] - h.z, x = EX[i] = dx * h.c - dz * h.s, z = EZ[i] = dx * h.s + dz * h.c; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const w = h.turm ? 2.3 : h.w + 0.2, l = h.turm ? 2.3 : h.l + 0.2; if (x0 < w && x1 > -w && z0 < l && z1 > -l) return false;
+    let O = h.sicht; if (!h.turm) { O = TUER; const a = TUER[0]; a[0] = h.tuer - 0.95; a[2] = h.tuer + 0.95; a[1] = a[3] = h.l; }
+    for (const a of O) { let ax = a[0] - X, az = a[1] - Z, bx = a[2] - X, bz = a[3] - Z; if (ax * bz - az * bx < 0) { let q = ax; ax = bx; bx = q; q = az; az = bz; bz = q; } let m = 0; for (let i = 0; i < 4; i++) { const qx = EX[i] - X, qz = EZ[i] - Z; if (ax * qz - az * qx >= 0) m |= 1; if (qx * bz - qz * bx >= 0) m |= 2; if (qx * (ax + bx) + qz * (az + bz) >= 0) m |= 4; } if (m === 7) return false; }
+    return true;
+  };
+  return { zelle: (cx, cy, cz, B, b) => !!haus(cx, cy, cz) && kasten(B, b), kugel: (cx, cy, cz, x, z, r) => !!haus(cx, cy, cz) && zu(x, z, r) };
 }
 
 // Verputzter Rauchfang: vom Kaminsims schräg hinauf zum Schornstein, der unter dem Dach endet. u: Schornstein x0, x1, z0, z1 (x von der Wand weg gemessen)

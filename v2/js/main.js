@@ -5,7 +5,7 @@ import { wegmale } from './wegmale.js';
 import './mathe.js';
 import * as THREE from 'three';
 import { still, setView } from './scenegraph.js';
-import { sichten } from './cells.js';
+import { sichten, ZELLEN } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT, lib } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
@@ -45,7 +45,7 @@ import { initAudio, sfx, setAmbient, stumm } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { Dashbild, DASH } from './dash.js';
-import { makeTempo } from './tempo.js';
+import { makeTempo, NAEHER } from './tempo.js';
 import { makeHoloMap, nachVorn } from './holomap.js';
 import { ladeKarte, inhaltWeg, orte } from './karteninhalt.js';
 import { ladeHimmel, bilderFuer } from './himmel.js';
@@ -105,7 +105,7 @@ await new Promise(r => setTimeout(r, 30));
 
 // Schärfe am Bildrand wirkt sofort, die Auflösung beim nächsten Start in VR (beides im Einstellungsmenü)
 const post = makePost(renderer, scene, camera);
-const tempo = makeTempo();   // Bildrate der Brille (auto: 72 Hz, wenn 90 nicht ruhig laufen)
+const tempo = makeTempo((k) => { ZELLEN.naeher = NAEHER[k]; });   // Bildrate der Brille (auto: 72 Hz, wenn 90 nicht ruhig laufen; danach gröbere Ferne)
 const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SET.ton] ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * SET.hell; globalThis.RW_FLASH = SET.blitz ? 1 : 0.35; renderer.xr.setFoveation(SET.rand); tempo.setze(SET.hz); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
 applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Im Speicher liegt immer nur die Welt, in der gerade gespielt wird: Sie wird beim Betreten gebaut
@@ -475,7 +475,7 @@ const STATS = { fps: 0, calls: 0, tris: 0, n: 0, t: 0 };
 const settings = makeSettings({
   quality: () => quality,
   setQuality: (q) => { if (!(q in QUALITY)) return; quality = q; Q = QUALITY[q]; try { localStorage.setItem('runenwaechter2.grafik', q); } catch (e) { /* egal */ } for (const b of document.querySelectorAll('#quality [data-q]')) b.classList.toggle('sel', b.dataset.q === q); applySettings(); },
-  apply: applySettings, hz: () => tempo.hz, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
+  apply: applySettings, hz: () => tempo.hz, stufe: () => tempo.stufe, stats: () => STATS, vr: () => rig.mode === 'vr', where: () => G.state, online: () => online(),
   voices: () => { const v = voiceInfo(); return { mics: v.mics, mikro: v.mikro, pegel: v.pegel, mic: v.mic, list: !online() ? [] : Object.keys(MP.roster).map(Number).filter(n => n !== me.slot).map(n => ({ slot: n, name: MP.roster[n]?.name || `Spieler ${n + 1}`, on: v.on.includes(n) })) }; },
   onClose: () => { if (settingsPaused) { settingsPaused = false; G.paused = false; } if (menueMusik) { menueMusik = false; resumeMusic(); } },
   // auf „Spiel“ klingt die Pausenmusik, bei den Einstellungen wieder die der Ebene (damit man die Lautstärke hört)

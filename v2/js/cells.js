@@ -6,7 +6,7 @@ import { still } from './scenegraph.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const WERKE = new Set(), M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
-export const ZELLEN = { alles: false, grob: 0 };   // alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung)
+export const ZELLEN = { alles: false, grob: 0, naeher: 1 };   // alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
 let ext, extGl = null;
 const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle
 
@@ -61,14 +61,14 @@ export class Zellwerk {
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
   sichten(cx, cz, cy) {
-    const [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range + this.mehr.v) ** 2, A2 = this.ab * this.ab; let n = 0;
+    const [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2; let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
       if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
       if (!da || zu?.(cx, cy, cz, B, b)) continue;
-      if (W) W[i] = d > (W[i] > 3 ? F6 : F7) ? 4 : d > (W[i] > 2 ? F4 : F5) ? 3 : d > (W[i] > 1 ? F2 : F3) ? 2 : d > (W[i] ? F0 : F1) ? 1 : 0;   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
+      if (W) { const f = d * NA; W[i] = f > (W[i] > 3 ? F6 : F7) ? 4 : f > (W[i] > 2 ? F4 : F5) ? 3 : f > (W[i] > 1 ? F2 : F3) ? 2 : f > (W[i] ? F0 : F1) ? 1 : 0; }   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
       // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
       D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
     }

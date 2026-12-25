@@ -1225,6 +1225,9 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   (`skeleton.rast`). Die Schatten aller Gegner sind ein Aufruf (`updateSchatten` in `view.js`), Schadenszahlen kommen aus einem Schriftbogen.
 - **Bildrate der Brille (`v2/js/tempo.js`):** „auto“ misst ausgefallene Bilder und geht von 90 auf 80 oder 72 Hz, wenn 90 nicht ruhig laufen;
   in den Einstellungen lässt sich die Rate festlegen.
+  Reicht das nicht (oder ist die Rate festgelegt), beginnen die gröberen Fassungen der Ferne früher: Faktor 1,5, dann 2,2 auf die Entfernung
+  (`ZELLEN.naeher` in `cells.js`). Nach einer Minute ohne Aussetzer geht es eine Stufe zurück; ruckelt es dann binnen einer halben Minute wieder,
+  bleibt es für diese Sitzung bei der gröberen Stufe. Die Bildraten-Anzeige in den Einstellungen nennt die Stufe („Ferne gröber“).
 - **Mehrspieler, Verbindung (`net.js`, `hostLost` in `main.js`):** Reißt die Leitung zum Host ab, verbindet sich der Mitspieler 50 Sekunden
   lang von selbst neu. Er bleibt in seiner Welt; der Host erkennt ihn an seiner Kennung (`CID`), gibt ihm seinen Platz zurück und reicht den
   Weltstand nach. Der Weltstand (`MP.log`) hält je Ding nur das letzte `obj`-Ereignis, Schlüssel `k` + `i`/`id`: Neue Ereignisse müssen den
@@ -1474,6 +1477,7 @@ h2: Kräuterkunde oder Sternkunde; h4: Hof; h5: Jägerhütte. Die Auswahl hängt
 Kamin und Rauchfang führen zum Schornstein des Hausmodells. Die Fenster zeigen innen eine gemalte Aussicht passend zur Stimmung, bei Sonne oder Mond liegen Lichtflecken auf den Dielen.
 Sichtprüfung in beide Richtungen: von außen wird die Einrichtung nur gezeichnet, soweit die Tür sie freigibt; von innen (`draussen`) die Landschaft nur, soweit sie durch die Tür zu sehen ist
 (Quest im Haus: rund 180.000 bis 290.000 statt 380.000 bis 440.000 Dreiecke).
+Dasselbe gilt in den Wachtürmen (`L.towers`): Sicht nach draußen nur durch die Tür, oben gar nicht (die Fenster sind verglast).
 
 ### Spuren im Boden (`spuren.js`)
 
