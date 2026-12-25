@@ -1557,6 +1557,10 @@ Mitspieler als fünften Wert an `world.update(dt, t, kam, fx, andere)`. Wer `wor
 **Ausbruch der Drachenarena (`ausbruch.js`):** Bei `l3phase` mit Stufe über 0 schießen Lavafontänen rings um die Plattform hoch (Brille 8, PC 12), eine Glutwelle läuft durch die Runen (`WELLE` in `arenen.js`) und in den Augen des Schädels brennt Feuer. `l3phase` 0 und `l3portal` beenden es, `reset()` räumt sofort auf. Nur Bild und Klang, alles außerhalb der begehbaren Fläche.
 
 **Schwarzes Eisen (`grund` in `lichtstimmung`, `bauten.js`):** hebt fast schwarze Farben auf einen gehämmerten Grundton, damit Eisen und verkohltes Holz der Festung in Ebene 5 nicht zu reinen schwarzen Flächen werden.
+
+**Auftritte (`auftritt.js`):** Wer mitten im Spiel dazukommt (Hinterhalt, Schrein- und Siegelwellen, Nest, Streuner), bricht aus Dornenranken (Ebene 1), Eisdornen (Ebene 2) oder Sand (Ebene 4) hervor, Flieger verdichten sich aus Laub, Flocken oder Sand. Unter Mumien, Skorpionen und Skeletten reißt der Boden auf. Wer den Spieler bemerkt, schreckt 0,5 s auf. Nur Bild am Modell unter `v.root`, nach 0,95 s wieder in Ruhelage; Bosse und Minibosse sind ausgenommen. Spielt ab 3 s nach dem Start und bis 24 m Entfernung.
+
+**Wiederbeleben (`wiederkehr.js`):** Runenkreis, Seele, Lichtfäden und Lichtsäule für Gefallene im Koop. `mpUpdate` übergibt die Orte aller Spieler, jeder rechnet den Fortschritt aus denselben Abständen (2,4 m, 3 s) wie der Host. Der Host entscheidet, es gibt keine eigenen Netznachrichten.
 Pendelbeils) und `sternensturz` (Sternenplatte im Sonnentempel, Ebene 4). Die Stücke schneidet `bruch.js` aus den vorhandenen Modellen, und zwar vorher: Bohlen ab 12 m Abstand, die
 Sternenplatte beim Öffnen des Tors. Ausgelöst wird weiter in der Simulation, `zu()` setzt alles zurück. `fallen.js` hat dazu `pfeilfallen` (Ebene 1) und `druckplatten` (Pfeilgang, Ebene 4).
 

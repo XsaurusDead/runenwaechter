@@ -8,6 +8,8 @@ import { RuneBridge } from './rune-bridge.js';
 import { GLOW, makeTextSprite } from './fx.js';
 import { hatMH } from './morgenhain.js';
 import { PROJ_STYLE, spellFx, boomFx } from './spellfx.js';
+import { Auftritte } from './auftritt.js';
+import { Wiederkehr } from './wiederkehr.js';
 import { spawnCreature, instantiate, lib, creatures } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
@@ -143,7 +145,7 @@ export class View {
     // Schatten unter allen Gegnern in einem Aufruf
     const sch = this.schatten = new THREE.InstancedMesh(SHADOW.geo, SHADOW.mat, 160); sch.instanceMatrix.array.fill(0); sch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sch.count = 0; sch.renderOrder = 1; sch.frustumCulled = false; sch.matrixAutoUpdate = false; this.scene.add(sch);
     this.barGeo = BAR; this.rayGeo = RAY;
-    this.buildChests();
+    this.buildChests(); this.auftritte = new Auftritte(this); this.wieder = new Wiederkehr(this);
   }
 
   buildChests() {
@@ -234,7 +236,7 @@ export class View {
     if (def.boss) this.bossId = id;
     if (v.spawnClip) this.play(v, v.spawnClip, 0, true); else this.play(v, look.idle, 0);
     this.scene.add(root);
-    this.enemies.set(id, v);
+    this.enemies.set(id, v); this.auftritte.neu(v);   // wer mitten im Spiel dazukommt, bricht aus dem Boden oder verdichtet sich aus Laub und Schnee (auftritt.js)
     return v;
   }
 
@@ -601,7 +603,7 @@ export class View {
       if (v.marker?.visible) v.marker.scale.setScalar(0.5 + Math.sin(this.time * 6 + id) * 0.08);
       if (!v.dead && (v.burn || v.poison || v.rooted) && Math.random() < dt * 14) { const p = v.root.position.clone(); p.y += v.burn || v.poison ? v.def.hc : 0.2; fx.emit(p, 1, v.burn ? (Math.random() < 0.5 ? 0xff7a20 : 0xffc040) : v.poison ? 0x9aff3a : 0x5fc04a, { speed: 0.6, life: 0.6, gravity: v.burn ? -2.5 : -1, jitter: v.def.radius }); }
     }
-    this.updateSchatten();
+    this.auftritte.update(dt); this.updateSchatten();
     for (const v of [...this.projs.values(), ...this.predicted.values()]) {
       v.vy -= v.g * dt; v.sx += v.vx * dt; v.sy += v.vy * dt; v.sz += v.vz * dt;
       const kk = Math.min(1, dt * 20); v.x += (v.sx - v.x) * kk; v.y += (v.sy - v.y) * kk; v.z += (v.sz - v.z) * kk;

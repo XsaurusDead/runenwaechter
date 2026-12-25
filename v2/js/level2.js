@@ -90,14 +90,14 @@ export const script2 = {
       if (sim.camps[a.id] || sim.bosskampf(a.x, a.z)) continue;
       const pl = players.find(p => Math.hypot(p.head.x - a.x, p.head.z - a.z) < a.r); if (!pl) continue;
       sim.camps[a.id] = 1;
-      sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 6, a.z + Math.sin(ang) * 6, { camp: a.id, home: { x: a.x, z: a.z } }); e.st = 1; e.target = pl; e.tgtT = 4; sim.io.emit({ t: 'fx', k: 'boom', x: r2(e.x), y: r2(L.heightAt(e.x, e.z) + 0.4), z: r2(e.z), r: 1.3, el: 'eis' }); });
+      sim.scaleMobs(a.mobs).forEach((k, i) => { const ang = i * 2.4 + sim.rng() * 1.5, e = sim.spawn(k, a.x + Math.cos(ang) * 6, a.z + Math.sin(ang) * 6, { camp: a.id, home: { x: a.x, z: a.z } }); e.st = 1; e.target = pl; e.tgtT = 4; });
       sim.io.emit({ t: 'fx', k: 'howl', x: r2(a.x), z: r2(a.z) }); sim.io.emit({ t: 'fx', k: 'f3howl', x: r2(a.x), z: r2(a.z) }); sim.io.emit({ t: 'ann', l: ['Aus dem Schnee!'], d: 2 });
     }
     // ---- Frostsiegel: Prüfung im Runenkreis
     L.seals.forEach((s, i) => {
       const q = S.seals[i]; if (q.st === 2) return;
       const inside = players.filter(p => Math.hypot(p.head.x - s.x, p.head.z - s.z) < 5.4);
-      const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, j) => { const a = j / mobs.length * 6.283 + sim.rng(), e = sim.spawn(k, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { camp: s.id, home: { x: s.x, z: s.z } }); e.st = 1; e.target = inside[0] || players[0]; e.tgtT = 4; sim.io.emit({ t: 'fx', k: 'boom', x: r2(e.x), y: r2(L.heightAt(e.x, e.z) + 0.5), z: r2(e.z), r: 1.4, el: 'eis' }); });
+      const wave = (mobs) => sim.scaleMobs(mobs).forEach((k, j) => { const a = j / mobs.length * 6.283 + sim.rng(), e = sim.spawn(k, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { camp: s.id, home: { x: s.x, z: s.z } }); e.st = 1; e.target = inside[0] || players[0]; e.tgtT = 4; });
       if (q.st === 0) {
         const am = players.filter(p => Math.hypot(p.head.x - s.x, p.head.z - s.z) < 4); if (!am.length) return;
         if (sim.bosskampf(s.x, s.z)) { for (const p of am) if ((S.hintT['b' + p.id] || 0) < sim.time) { S.hintT['b' + p.id] = sim.time + 9; sim.io.sendTo(p.id, { t: 'hint', m: 'Das Siegel schweigt, solange der Frostriese kämpft. Besiegt ihn zuerst.' }); } return; }

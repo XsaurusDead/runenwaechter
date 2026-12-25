@@ -805,6 +805,11 @@ const mapSelf = (a, y, yaw) => ({ x: a.x, y, z: a.z, yaw, fx: Math.sin(yaw), fz:
 function mpUpdate(dt) {
   updateAvatars(dt); burg.nach(); updatePracht(dt);
   if (!online()) return;
+  if (G.view?.wieder && (G.state === 'play' || G.state === 'end')) {   // Gefallene: Runenkreis, Seele und Lichtfäden beim Wiederbeleben (wiederkehr.js)
+    const h = rig.headPos(), leute = [{ id: me.slot, x: h.x, y: h.y, z: h.z, lebt: LP.alive, selbst: true }];
+    for (const [slot, a] of avatars) if (a.fig.root.visible) leute.push({ id: slot, x: a.x, y: a.augen, z: a.z, lebt: !a.fall, kx: a.fall?.x, kz: a.fall?.z, kw: a.fall?.yaw });
+    G.view.wieder.update(dt, leute);
+  }
   MP.sendT -= dt; MP.weltT = (MP.weltT || 0) - dt;
   if (MP.sendT <= 0) {
     MP.sendT = Math.max(0, MP.sendT + 1 / 30);   // gleichmäßiger Takt: der Rest des Bildes zählt mit

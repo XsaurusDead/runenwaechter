@@ -7,9 +7,9 @@ import { RFT } from './rfmove.js';
 import { istLeicht } from './himmel.js';
 import { sfx } from './audio.js';
 
-const G = 9.8, PI = Math.PI, PLAETZE = 4, C = (...a) => new THREE.Color(...a);
+const G = 9.8, PI = Math.PI, PLAETZE = 6, C = (...a) => new THREE.Color(...a);
 // art: 0 Erde, 1 Schnee, 2 Fels, 3 Sand, 4 Basalt mit Glut in den Rissen
-const BODEN = {
+export const BODEN = {
   0: { art: 2, grund: C(0.20, 0.19, 0.19), riss: C(0.02, 0.02, 0.022), fels: C(0.34, 0.33, 0.32), staub: C(0.50, 0.47, 0.43), krume: C(0.30, 0.28, 0.26) },
   1: { art: 0, grund: C(0.17, 0.095, 0.045), riss: C(0.030, 0.016, 0.008), fels: C(0.24, 0.20, 0.155), staub: C(0.46, 0.36, 0.24), krume: C(0.15, 0.085, 0.04), zweit: C(0.13, 0.24, 0.04) },
   2: { art: 1, grund: C(0.50, 0.63, 0.80), riss: C(0.10, 0.20, 0.34), fels: C(0.62, 0.76, 0.90), staub: C(0.88, 0.93, 1.0), krume: C(0.90, 0.95, 1.0), zweit: C(0.60, 0.80, 0.95) },
@@ -18,11 +18,11 @@ const BODEN = {
   5: { art: 4, grund: C(0.045, 0.035, 0.04), riss: C(0.012, 0.008, 0.008), fels: C(0.085, 0.07, 0.075), staub: C(0.22, 0.15, 0.13), krume: C(0.10, 0.06, 0.05), zweit: C(1.0, 0.34, 0.06) },
 };
 const STEIN = { art: 2, grund: C(0.17, 0.155, 0.14), riss: C(0.016, 0.014, 0.013), fels: C(0.40, 0.36, 0.31) };   // Pflaster der Boss-Arenen
-const zufall = (n) => { const s = new Float32Array(n * 4); let z = 11; for (let i = 0; i < n * 4; i++) { z = (z * 16807) % 2147483647; s[i] = z / 2147483647; } return s; };
+export const zufall = (n) => { const s = new Float32Array(n * 4); let z = 11; for (let i = 0; i < n * 4; i++) { z = (z * 16807) % 2147483647; s[i] = z / 2147483647; } return s; };
 const teile = (g) => { g.userData.shared = true; return g; };
 let QUAD = null, BROCKEN = null, HAUT = null;
 // Beleuchtetes Material mit eigenem Ort und eigener Farbe. ort: setzt in GLSL transformed und objectNormal; farbe: rechnet diffuseColor (und glut)
-function stoff(name, U, { kopf, normale, ort, bild = null, farbe, glut = '', hart = false }) {
+export function stoff(name, U, { kopf, normale, ort, bild = null, farbe, glut = '', hart = false }) {
   const m = hart ? new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }) : new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false }); m.name = name;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${kopf}`).replace('#include <beginnormal_vertex>', normale).replace('#include <begin_vertex>', ort); if (bild) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', bild);
@@ -66,7 +66,7 @@ class Platz {
     this.krumen = new THREE.Mesh(tafeln(leicht ? 40 : 110), stoff('Einschlagkrumen', U, { kopf: `${KOPF} ${UNI} vec4 lage() { float a = uT - uS, k = sqrt(uR), w = aS.x * 6.28318, v0 = k * (1.4 + 2.9 * aS.y), vh = k * (0.4 + 2.3 * aS.z * aS.z), y = 0.05 + v0 * a - 4.9 * a * a, s = v0 - 9.8 * a; vA = step(0.0, a) * step(0.0, y) * uK; dehn = 1.0 + 0.10 * abs(s); return vec4(cos(w) * (uR * 0.45 * aS.w + vh * a), y, sin(w) * (uR * 0.45 * aS.w + vh * a), (0.012 + 0.028 * fract(aS.w * 7.7)) * (0.7 + 0.3 * uR)); }`, normale: OBEN, ort: 'vU = position.xy; vS = aS; vA = 1.0; vec4 l = lage(); vec3 transformed = l.xyz;', bild: TAFEL,
       farbe: '{ float d = length(vU * (1.0 + 0.35 * sin(atan(vU.y, vU.x) * 3.0 + vS.x * 40.0))); if (d > 1.0) discard; float z = step(0.55, fract(vS.y * 5.3)); vec3 c = mix(uKrume, uZweit, z) * (0.75 + 0.5 * vS.w); if (uArt > 3.5) { glutfarbe = z * vec3(1.0, 0.23, 0.02) * 0.9; c *= 1.0 - 0.8 * z; } diffuseColor = vec4(c, vA * smoothstep(1.0, 0.75, d)); }' }));
     this.staub = new THREE.Mesh(tafeln(leicht ? 16 : 34), stoff('Einschlagstaub', U, { kopf: `${KOPF} ${UNI} vec4 lage() { float a = uT - uS - 0.05 * aS.w, k = clamp(a / (1.5 + 1.1 * aS.z), 0.0, 1.0), w = aS.x * 6.28318, saeule = step(0.74, aS.y), r = saeule > 0.5 ? uR * 0.35 * aS.w + 0.5 * k : uR * (0.35 + (0.85 + 0.55 * aS.w) * (1.0 - exp(-4.2 * a))); vA = step(0.0, a) * smoothstep(0.0, 0.07, k) * pow(1.0 - k, 1.6); return vec4(cos(w) * r + 0.35 * k, 0.12 + (saeule > 0.5 ? uR * (0.3 + 0.9 * aS.z) * sqrt(k) : 0.22 * sqrt(uR) * (1.0 + aS.z) * sqrt(k)), sin(w) * r, (0.16 + 0.50 * sqrt(k) * (0.6 + 0.6 * aS.w)) * (0.55 + 0.42 * uR)); }`, normale: OBEN, ort: 'vU = position.xy; vS = aS; vA = 1.0; vec4 l = lage(); vec3 transformed = l.xyz;', bild: TAFEL,
-      farbe: '{ float d = length(vU), t = uT * 0.35, n = 0.30 + 0.75 * n2(vU * 2.1 + vS.xy * 19.0 + t) + 0.40 * n2(vU * 5.2 - vS.zw * 13.0 - t) - 0.22, a = vA * uK * smoothstep(1.0, 0.12, d) * n * 0.95; if (a < 0.003) discard; diffuseColor = vec4(uStaub * (0.86 + 0.22 * vU.y + 0.12 * n), a); }' })); this.krumen.renderOrder = 4; this.staub.renderOrder = 5;
+      farbe: '{ float d = length(vU), t = uT * 0.35, n = 0.30 + 0.75 * n2(vU * 2.1 + vS.xy * 19.0 + t) + 0.40 * n2(vU * 5.2 - vS.zw * 13.0 - t) - 0.22, a = vA * uK * smoothstep(1.0, 0.12, d) * n * 1.1 * smoothstep(-0.80, 0.10, vU.y); if (a < 0.003) discard; diffuseColor = vec4(uStaub * (0.86 + 0.22 * vU.y + 0.12 * n), a); }' })); this.krumen.renderOrder = 4; this.staub.renderOrder = 5;
     g.add(boden, this.fels, this.krumen, this.staub); for (const m of g.children) { m.castShadow = m.receiveShadow = false; m.onBeforeRender = () => { if (RFT.value > this.bis) this.gruppe.visible = false; }; }
   }
   los(x, z, R, kraft, H, was = {}) {
@@ -85,13 +85,13 @@ function schallwellen(parent, leicht) {
 }
 
 const LAGER = new WeakMap();
-function lager(view) {
+export function lager(view) {
   const W = view.world; let l = LAGER.get(W); if (l) return l; const leicht = istLeicht(), eltern = W.group || view.scene, d = BODEN[view.ctx.ebene] || BODEN[0]; l = { plaetze: Array.from({ length: PLAETZE }, () => new Platz(eltern, leicht, d)), i: 0, ruf: schallwellen(eltern, leicht) }; LAGER.set(W, l); return l;
 }
 // Beim Betreten der Ebene anlegen, damit der Vorwärmer (warm.js) alles übersetzt und der erste Einschlag nicht ruckelt
 export const wuchtVorlegen = (view) => { lager(view); };
 export function einschlag(view, x, z, r, was) {
-  const l = lager(view); let p = l.plaetze.find(q => RFT.value > q.bis || RFT.value < q.U.uS.value); if (!p) { p = l.plaetze[l.i]; l.i = (l.i + 1) % PLAETZE; } const A = view.L.arenaBau; p.los(x, z, Math.min(6.5, Math.max(0.55, r)), was?.kraft ?? 1, view.L.heightAt, { ...was, stein: !!A && A.x != null && Math.hypot(x - A.x, z - A.z) < (A.R || A.r || 20) });
+  const l = lager(view); let p = l.plaetze.find(q => RFT.value > q.bis || RFT.value < q.U.uS.value); if (!p) { if (was?.nurFrei) return; p = l.plaetze[l.i]; l.i = (l.i + 1) % PLAETZE; } const A = view.L.arenaBau; p.los(x, z, Math.min(6.5, Math.max(0.55, r)), was?.kraft ?? 1, view.L.heightAt, { ...was, stein: !!A && A.x != null && Math.hypot(x - A.x, z - A.z) < (A.R || A.r || 20) });
 }
 export function wuchtAnmelden(registerFx) {
   registerFx('thud', (view, ev) => { const R = (ev.r || 1) * 1.15, p = new THREE.Vector3(ev.x, view.L.heightAt(ev.x, ev.z) + 0.2, ev.z); if (view.near(p, 70)) einschlag(view, ev.x, ev.z, R); sfx('slam'); if (view.near(p, (ev.r || 1) + 4)) view.ctx.shake(0.35); });
