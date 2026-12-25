@@ -22,10 +22,18 @@ export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];
 
 // Geschlossenes Laub und Halme sind echte Formen: keine Lochmaske, aber beidseitig sichtbar. Die Rückseite behält die Lichtrichtung der Vorderseite,
 // sonst wären Blätter von unten schwarz.
+// Durchlicht: Die Sonne (erstes Richtungslicht) scheint schwach durch das Laub, am stärksten gegen das Licht gesehen. Ohne das sind Kronen von unten und auf der Schattenseite fast schwarz
+const DURCHLICHT = `#if NUM_DIR_LIGHTS > 0
+    { vec3 sr = directionalLights[0].direction; float gegen = max(0.0, 0.25 - 0.75 * dot(normal, sr)), blick = max(0.0, -dot(geometryViewDir, sr)); reflectedLight.directDiffuse += directionalLights[0].color * vec3(1.05, 1.04, 0.86) * diffuseColor.rgb * RECIPROCAL_PI * gegen * (0.62 + 0.55 * blick * blick * blick); }
+  #endif`;
 export function blattstoff(m) {
   m.alphaTest = 0; m.side = THREE.DoubleSide; if (m.userData.hdBlatt) return; m.userData.hdBlatt = true;
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); };
-  m.customProgramCacheKey = () => 'hdblatt'; m.needsUpdate = true;
+  const laub = /Leaves/.test(m.name);
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+    if (laub) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DURCHLICHT);
+  };
+  m.customProgramCacheKey = () => laub ? 'hdblattd' : 'hdblatt'; m.needsUpdate = true;
 }
 export const bild = (url) => new Promise((ok) => new THREE.TextureLoader().load(url, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; weltbilder.add(t); ok(t); }, undefined, () => ok(null)));
 
