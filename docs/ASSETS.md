@@ -164,7 +164,7 @@ Shader; ein eigenes Kit gibt es nicht.
 | `stage1_manifest.py` + `kit.py` | baut `v2/assets/stage1.glb` (Auswahl, Vereinfachung, WebP-Texturen bis 1024, Normal-Maps für Mauerwerk, Holz, Rinde, Fels; dazu Fernstufen `<Name>_fern` der Bäume und Gräser) |
 | `creature.py` | vereinfacht animierte Kreaturen |
 | `custom.py` | baut die eigenen Modelle |
-| `hub_manifest.py` + `kit.py` | baut `v2/assets/hub.glb` (Möbel des Schlosses, zum Teil vereinfacht) |
+| `hub_manifest.py` + `kit.py` | baute `v2/assets/hub.glb` (Möbel des ersten Schlosses). Davon sind mit `glb_teilen.mjs` nur noch die sieben Kleinteile übrig, die die Ebenen benutzen |
 | `mine_kit.py` | baut den Minen-Bausatz der Ebene 2 |
 | `kit_schonend.mjs` | verkleinert einzelne Bausteine eines GLB schonend und speichert sie als eigenes Kit ohne Bilder |
 | `kit_teilen.py` | teilt die `mondschloss`-Kits in den Teil fürs Schloss und den für die Häuser der Ebene 1 |
