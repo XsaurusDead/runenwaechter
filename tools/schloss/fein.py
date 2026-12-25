@@ -256,7 +256,7 @@ def backe(gruppe, kante=4096, rand=5, proben=(6, 2, 2), je=14):
     for b in BAUTEN:
         o = b.o; o.select_set(True); vl.objects.active = o; me = o.data; W = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['AB'].data.foreach_get('uv', W); eigen[b.name] = W.reshape(-1, 2); me.uv_layers['UVMap'].active = True
         for q_ in me.polygons: q_.select = bool(eigen[b.name][q_.loop_start, 0] < -9000)
-    bpy.context.scene.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0, area_weight=0.6, correct_aspect=True, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT'); print(f'Automatik {time.time() - t0:.0f}s', flush=True); eff = 0; zahl = 0; vorbild, folgt = {}, []; rz = random.Random(5)
+    bpy.context.scene.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0, area_weight=0.6, correct_aspect=True, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT'); print(f'Automatik {time.time() - t0:.0f}s', flush=True); eff = 0; zahl = 0; vorbild, folgt, fremd = {}, [], []; rz = random.Random(5)
     def flaechen(a, me): return np.array([0.5 * sum(a[k][0] * a[k2][1] - a[k2][0] * a[k][1] for k, k2 in zip(r, r[1:] + r[:1])) for r in (list(range(p.loop_start, p.loop_start + p.loop_total)) for p in me.polygons)])
     for b in BAUTEN:   # alle Inseln auf Meter bringen, dann mit der gewünschten Schärfe strecken
         me = b.o.data; l = me.uv_layers['UVMap'].data; a = np.empty(len(l) * 2, np.float32); l.foreach_get('uv', a); a = a.reshape(-1, 2); E = eigen[b.name]; m = E[:, 0] > -9000; a[m] = E[m]; l.foreach_set('uv', a.ravel()); VZ = flaechen(a.tolist(), me); FL = np.abs(VZ); K = b.mehr.get('dichte', 1.0); d = me.attributes['dichte'].data; e0 = eff; bl = me.attributes['blatt'].data; g = {}
@@ -266,17 +266,25 @@ def backe(gruppe, kante=4096, rand=5, proben=(6, 2, 2), je=14):
             if frei: eff += float(FL[insel].sum()) * float(k[1]) ** 2; zahl += 1
         l.foreach_set('uv', a.ravel()); print(f'  {b.name:20s} {eff - e0:6.1f} m² gewichtet', flush=True); [g.setdefault(q_.value, []).append(i) for i, q_ in enumerate(bl) if q_.value >= 0]
         for nr, fl in g.items():
+            if nr in b.mehr.get('folge', ()): fremd.append((b, fl, *b.mehr['folge'][nr])); continue   # Bildteilung nach Lage und Kachelware (tools/ebenen/dorf/teilen.py)
             art = (tuple(b.stoffe[me.polygons[i].material_index] for i in fl[::max(1, len(fl) // 4)]), tuple(me.polygons[i].loop_total for i in fl)); V_ = vorbild.setdefault(art, [])   # Fläche für Fläche gleich viele Ecken, sonst bliebe eine Ecke unverteilt und zöge einen Splitter quer durchs Bild
             if len(V_) < je: V_.append((b, fl)); zahl += 1
             else: folgt.append((b, fl, V_[rz.randrange(je)]))
-    weg_ = collections.defaultdict(set); [weg_[b.name].update(fl) for b, fl, _ in folgt]
-    for b in BAUTEN: [setattr(q_, 'select', i not in weg_[b.name]) for i, q_ in enumerate(b.o.data.polygons)]
-    print(f'{zahl} Inseln, {len(folgt)} geteilte Stücke, {time.time() - t0:.0f}s', flush=True)
+    weg_ = collections.defaultdict(set); [weg_[b.name].update(fl) for b, fl, _ in folgt]; [weg_[z[0].name].update(z[1]) for z in fremd]
+    for b in BAUTEN: [(setattr(q_, 'select', i not in weg_[b.name]), setattr(q_, 'hide', i in weg_[b.name])) for i, q_ in enumerate(b.o.data.polygons)]   # ausblenden: Abwählen allein reicht dem Packer nicht
+    print(f'{zahl} Inseln, {len(folgt) + len(fremd)} geteilte Stücke, {time.time() - t0:.0f}s', flush=True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=rand / kante, margin_method='FRACTION', rotate=True, scale=True, shape_method='CONCAVE' if os.environ.get('GENAU') else 'AABB'); bpy.ops.object.mode_set(mode='OBJECT')
+    for b in BAUTEN: b.o.data.polygons.foreach_set('hide', [False] * len(b.o.data.polygons)); b.o.data.vertices.foreach_set('hide', [False] * len(b.o.data.vertices)); b.o.data.edges.foreach_set('hide', [False] * len(b.o.data.edges))
     for b, fl, (c, fc) in folgt:
         u, w, P, Q = b.o.data.uv_layers['UVMap'].data, c.o.data.uv_layers['UVMap'].data, b.o.data.polygons, c.o.data.polygons
         for i, j in zip(fl, fc):
             for k in range(min(P[i].loop_total, Q[j].loop_total)): u[P[i].loop_start + k].uv = w[Q[j].loop_start + k].uv
+    if fremd:
+        uvs = {b.name: (lambda a, b=b: (b.o.data.uv_layers['UVMap'].data.foreach_get('uv', a), a.reshape(-1, 2))[1])(np.empty(len(b.o.data.loops) * 2, np.float32)) for b in BAUTEN}
+        for b, _, c, von, nach in fremd: uvs[b.name][nach] = uvs[c.name][von]
+        draussen = {n: a.copy() for n, a in uvs.items()}
+        for b, _, c, von, nach in fremd: draussen[b.name][nach] += 4.0   # beim Backen neben dem Bild: nur die Vorbilder malen, sonst mischen sich die Stücke
+        for b in BAUTEN: b.o.data.uv_layers['UVMap'].data.foreach_set('uv', draussen[b.name].ravel())
     b = BAUTEN[0]; me = b.o.data; a = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['UVMap'].data.foreach_get('uv', a); schaerfe = math.sqrt(np.abs(flaechen(a.reshape(-1, 2).tolist(), me)).sum() / sum(p.area for p in me.polygons)) * kante; print(f'Bildlage fertig {time.time() - t0:.0f}s, gewichtet {eff:.0f} m², {schaerfe:.0f} Bildpunkte je Meter ({b.name})', flush=True)
     for i, o in enumerate(O): o.location = (i * 60.0, 0, 0); o.data.uv_layers.remove(o.data.uv_layers['AB']); o.data.uv_layers['UVMap'].active = True
     ST = {s for b in BAUTEN for s in b.stoffe}; B = {}
@@ -294,6 +302,7 @@ def backe(gruppe, kante=4096, rand=5, proben=(6, 2, 2), je=14):
         SC.cycles.samples = p; SC.render.bake.margin = rand; SC.render.bake.margin_type = 'EXTEND'; SC.render.bake.use_clear = True; t1 = time.time()
         bpy.ops.object.bake(type=typ, margin=rand, use_clear=True, normal_space='TANGENT', uv_layer='UVMap'); im.filepath_raw = f'{ZIEL}/{gruppe}_{art}.png'; im.file_format = 'PNG'; im.save(); open(pf + '.lage', 'w').write(kenn); print(f'{art} gebacken {time.time() - t1:.0f}s', flush=True)
     for n in ST: weg(STOFFE[n], 0)
+    if fremd: [b.o.data.uv_layers['UVMap'].data.foreach_set('uv', uvs[b.name].ravel()) for b in BAUTEN]
     for o in O: o.location = (0, 0, 0)
     return B
 import stoffe as _st; _st.backe = backe

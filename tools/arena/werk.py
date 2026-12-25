@@ -301,7 +301,8 @@ class Bau:
     def verdeckt_weg(s, weit=0.22, strahlen=16):
         """Flächen entfernen, die niemand sehen kann: nach unten auf dem Boden oder in jede Richtung sofort verdeckt"""
         from mathutils.bvhtree import BVHTree
-        LAUB = ('efeu', 'farn', 'blatt'); T_ = BVHTree.FromPolygons(s.P, [f for f, m in zip(s.F, s.m) if s.stoffe[m] not in LAUB]); B = []; A = s.augen(); F0 = [list(f) for f in s.F]; s.dop, s.dreh_, s.rett = [], 0, 0; r = random.Random(1); RI = [V((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(strahlen)]
+        LAUB = ('efeu', 'farn', 'blatt'); BL = s.mehr.get('blenden', ()); np_ = len(s.P); weit = s.mehr.get('weit', weit)   # blenden: Flächen, die im fertigen Bau das Nachbarstück schließt (nur für die Sichtprüfung)
+        T_ = BVHTree.FromPolygons(list(s.P) + [V(p) for q in BL for p in q], [f for f, m in zip(s.F, s.m) if s.stoffe[m] not in LAUB] + [[np_ + sum(len(x) for x in BL[:i]) + j for j in range(len(q))] for i, q in enumerate(BL)]); B = []; A = s.augen(); F0 = [list(f) for f in s.F]; s.dop, s.dreh_, s.rett = [], 0, 0; r = random.Random(1); RI = [V((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(strahlen)]
         for i, f in enumerate(s.F):
             p = [s.P[j] for j in f]; m = sum(p, V()) / len(p); n = sum(((p[k] - p[0]).cross(p[k + 1] - p[0]) for k in range(1, len(p) - 1)), V())   # über alle Ecken, sonst kippt die Richtung bei eingebuchteten Umrissen
             if n.length < 1e-12: B.append(True); s.dop.append(0); continue

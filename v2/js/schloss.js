@@ -1,6 +1,7 @@
 // Das Magierschloss (Hub): große Bibliothek unter der Sternenkuppel, zwei Treppen zur Empore, dahinter zwölf eigene Räume auf zwei Stockwerken.
 // Grundriss, Möbel und Kollision stehen in schlossplan.js, Bausätze unter assets/schloss (tools/schloss). Hier wird daraus gebaut, beleuchtet und bewegt.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { feuer, feuerMesh } from './feuer.js';
 import { still } from './scenegraph.js';
 import { lib, creatures, StaticBatch } from './assets.js';
@@ -35,7 +36,7 @@ export const lage = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x,
 const KIT = /^(HB|SB|SM|SD|TP|WI|UE)_/, FEHLT = new Set(), fehlt = (n) => { if (!FEHLT.has(n)) { FEHLT.add(n); console.warn('Baustein fehlt:', n); } };
 
 export async function ladeSchloss(loadKit, leicht) {
-  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', 'ue', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && /^(tp|sm|wi)$/.test(n) ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
+  await Promise.all(['hb', 'sb', 'sm', 'sd', 'tp', 'ue', ...(FEST ? ['wi'] : [])].map(async (n) => { const u = `assets/schloss/${n}`; await loadKit(u + (leicht ? '_mobil' : '') + '.glb').catch(e => console.warn('Bausatz fehlt:', n, e.message)); await fernstufen(u + (leicht && /^(tp|sm|wi|hb|sb)$/.test(n) ? '_mobil' : '') + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', n, e)); }));
   for (const n in lib) if (KIT.test(n) && lib[n + '_fern']) for (const p of lib[n].parts) { const f = lib[n + '_fern'].parts.find(q => q.mat === p.mat)?.geo; if (f) p.stufen = [f, f]; }   // Tanne, Girlande (PC): nah aus einzelnen Nadeln, ab der ersten Grenze aus Wedeln
   const stoffe = new Set(); for (const [n, e] of Object.entries(lib)) if (KIT.test(n)) for (const p of e.parts) stoffe.add(p.mat);   // jeder Stoff einmal: alle Bausteine eines Kits teilen sich ihn
   for (const m of stoffe) { if (!m.emissiveMap) m.emissive.set(0); else m.emissiveIntensity = 1; if (m.normalMap) m.normalScale.set(1.6, 1.6 * Math.sign(m.normalScale.y || 1)); }
@@ -68,7 +69,7 @@ const LEUCHT = { SD_Lampe_Glut: [[0, 0.20, 0.10], 0.85, [1.0, 0.52, 0.22]], SD_L
 export class Raumbau {
   constructor(r, group) {
     this.r = r; this.id = r.id; this.g = still(new THREE.Group()); this.g.name = 'raum_' + r.id; group.add(this.g); this.licht = lichtVon(r.id);
-    this.batch = new StaticBatch({ cell: 1.5, roh: true, verdeckt: hinterWand(r.id), ...(MO.leicht ? { stufen: [6, 10] } : { stufen: [9, 15] }) }); this.lampen = []; this.glanz = []; this.flammen = []; this.funken = []; this.steht = []; this.scheiben = []; this.schilder = []; this.zeit = 0;
+    this.batch = new StaticBatch({ cell: 1.5, roh: true, jeStoff: true, verdeckt: hinterWand(r.id), ...(MO.leicht ? { stufen: [6, 10] } : { stufen: [9, 15] }) }); this.lampen = []; this.glanz = []; this.flammen = []; this.funken = []; this.steht = []; this.scheiben = []; this.schilder = []; this.zeit = 0;
   }
   // Lage im Raummaß → Weltlage
   M(x, y, z, ry = 0, s = 1) { const [wx, wz] = inWelt(this.r, x, z); return lage(wx, this.r.y + y, wz, this.r.ry + ry, s); }
@@ -159,6 +160,18 @@ function glanzstoff() {
   if (GLANZ) return GLANZ; GLANZ = new THREE.PointsMaterial({ map: GLOW, color: 0xffb45c, size: 1, opacity: 0.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); GLANZ.onBeforeCompile = (s) => { s.uniforms.uFlacker = FLACKER; s.vertexShader = s.vertexShader.replace('uniform float size;', 'uniform float size; attribute float gross; uniform float uFlacker;').replace('gl_PointSize = size;', 'gl_PointSize = size * gross * (1.0 + uFlacker * 0.4 * sin(position.x * 9.0 + position.z * 7.0));'); }; GLANZ.customProgramCacheKey = () => 'lampenglanz'; return GLANZ;
 }
 
+// Dunkle Rückwand hinter den Wandfeldern der Halle und eine Anschlagleiste in jedem Türbogen: Haarspalte zwischen Bausteinen (Türsturz und Gesims, Flügel und Bogen, Fugen der Fernstufen)
+// zeigten sonst den Nachthimmel. Ein Netz, ein Aufruf.
+const spitzbogen = (w, unten, k, s, n = 14) => { const h = s - k, R = (w * w + h * h) / (2 * w), P = [[-w, unten]]; for (let i = 0; i < n; i++) { const y = k + h * i / n; P.push([-(Math.sqrt(R * R - (y - k) ** 2) - (R - w)), y]); } P.push([0, s]); for (let i = P.length - 2; i >= 0; i--) P.push([-P[i][0], P[i][1]]); return P.map(([x, y]) => new THREE.Vector2(x, y)); };
+function rueckwand(wand) {
+  const D = 0.37, b = (A + D) * Math.tan(PI / SEG) + 0.01, T = [], fuge = (m, z, umriss, loch) => { const f = new THREE.Shape(umriss); if (loch) f.holes.push(new THREE.Path(loch)); const g = new THREE.ShapeGeometry(f, 1); g.deleteAttribute('uv'); g.deleteAttribute('normal'); T.push(g.translate(0, 0, z).applyMatrix4(m)); };
+  for (let k = 0; k < SEG; k++) for (const [n, y, u, o] of [[FELD_EG[k], 0, -0.05, OG], [FELD_OG[k], OG, 0, KUPPEL - OG]]) {
+    const m = wand(k, y), tuer = n === 'HB_Torwand', loch = tuer ? spitzbogen(0.98, u + 0.001, 2.0, 2.985) : n === 'HB_Portal' ? spitzbogen(1.34, u + 0.001, 2.45, 4.0) : n === 'HB_Fenster' ? spitzbogen(1.08, 0.77, 2.75, 3.90) : null;
+    fuge(m, -D, [[-b, u], [b, u], [b, o], [-b, o]].map(q => new THREE.Vector2(...q)), loch); if (tuer) fuge(m, -0.012, spitzbogen(0.956, 0.02, 2.0, 2.956), spitzbogen(0.926, 0.0201, 2.0, 2.918));
+  }
+  const m = new THREE.Mesh(mergeGeometries(T), new THREE.MeshBasicMaterial({ color: 0x140b06, side: THREE.DoubleSide, name: 'Rueckwand' })); m.name = 'rueckwand'; return m;
+}
+
 // ================================================================ Aufbau
 export function buildHub(L, scene) {
   const r = makeRng(4242), group = still(new THREE.Group()); group.name = 'hub'; scene.add(group); const T0 = performance.now(), B = {};
@@ -173,6 +186,7 @@ export function buildHub(L, scene) {
     if (k % 2 === 0) { H.setz('HB_Rippe', (() => { const m = eck(k, KUPPEL); return m; })()); for (const n of [1, 2, 3]) H.setz('HB_Ring' + n, dreh((k + 1.5) * 15, KUPPEL)); }
   }
   for (const k of [5, 6]) H.setz('HB_Pfosten', eck(k, OG, GEL / Math.cos(PI / SEG)));
+  H.g.add(rueckwand(wand));
   H.setz('HB_Balkon', dreh(90, OG)); H.setz('HB_Auge', lage(0, KUPPEL, 0)); H.setz('HB_Medaillon', lage(0, 0, 0, PI));
   for (let i = 0; i < TR.n; i++) { const w = TR.unten - (TR.unten - TR.oben) / TR.n * (i + 0.5), y = i * OG / TR.n; H.setz('HB_Stufe_L', dreh(90 + w, y)); H.setz('HB_Stufe_R', dreh(90 - w, y)); }
   // Lampen der Halle: Laternen unter der Empore, Wandlampen an den Säulen, der Lichterkranz, Mondlicht durch die Kuppel

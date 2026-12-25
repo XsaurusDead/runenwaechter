@@ -228,6 +228,8 @@ Fernstufen (`_fern.bin`; auch die Türflügel nutzen sie, siehe `mitStufen` in `
 
 Feine Formen (gedrechselte Profile, geheftete Polster, Stoff mit Falten, Flechtwerk, Nieten) stehen in `fein.py`. Dieselben Baupläne ergeben zwei Netze: ohne Angabe die Fassung für
 den PC, mit `MOBIL=1` die für die Brille (weniger Ecken, eigene Bildlage und eigene Bilder, eigene Fernliste `<kit>_mobil_fern.bin`). `packe.sh` nimmt beide Ordner entgegen (`ZIEL`, `ZIEL_MOBIL`).
+Nach `hb` und `sb` gehört `tools/schloss/tuerkern.py` (Kern der Türblätter, damit kein Himmel zwischen den Brettern steht) und auf `hb_fern.bin` `tools/assets/buecherfern.mjs` (jedes Buch
+behält fern seinen Rücken; Aufruf im Kopf der Datei). Hinter den Wandfeldern der Halle steht im Spiel eine dunkle Rückwand (`rueckwand` in `schloss.js`).
 Bricht ein Lauf ab, übernimmt `WEITER=1` die fertigen Bilder, wenn Netz und Bildlage noch genau gleich sind. `tools/schloss/uvsplitter.mjs` findet Dreiecke, deren Ecken in der
 Bildlage weit auseinanderliegen (sie zögen einen Streifen quer durch das Bild); nach jedem Backen muss die Liste für das gebaute Kit leer sein.
 
