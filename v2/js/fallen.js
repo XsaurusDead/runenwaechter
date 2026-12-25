@@ -11,7 +11,7 @@ const _p = V(), _v = V(), _w = V(), _m = new THREE.Matrix4(), _q = new THREE.Qua
 
 // ================================================================ Schwarm: viele kleine Bilder, die ihre Bahn im Grafikchip rechnen (ein Zeichenaufruf). lage: GLSL „vec4 lage()“ liefert Ort und Größe, setzt vA (Deckung) und dehn (Streckung)
 const QUADS = new Map();
-function schwarm(n, name, U, lage, farbe, rang = 5) {
+export function schwarm(n, name, U, lage, farbe, rang = 5) {
   if (!QUADS.has(n)) { const g = new THREE.InstancedBufferGeometry(), s = new Float32Array(n * 4); let z = 7; for (let i = 0; i < n * 4; i++) { z = (z * 16807) % 2147483647; s[i] = z / 2147483647; } g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n; g.userData.shared = true; QUADS.set(n, g); }
   return still(new THREE.Mesh(QUADS.get(n), new THREE.ShaderMaterial({ ...GLUT, name, uniforms: U, vertexShader: `attribute vec4 aS; varying vec2 vU; varying vec4 vS; varying float vA; float dehn = 1.0; ${lage}
 void main() { vU = position.xy; vS = aS; vA = 1.0; vec4 l = lage(); if (vA < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 q = modelViewMatrix * vec4(l.xyz, 1.0); q.xy += position.xy * l.w * vec2(1.0 / sqrt(dehn), dehn); gl_Position = projectionMatrix * q; }`, fragmentShader: `varying vec2 vU; varying vec4 vS; varying float vA; ${RUNENSCHRIFT} ${farbe}` })), rang);

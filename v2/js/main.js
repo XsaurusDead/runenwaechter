@@ -75,6 +75,8 @@ const hex = (c) => '#' + new THREE.Color(c).getHexString();
 // ================================================================ Grundgerüst
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', multiviewStereo: !!globalThis.RW_TURBO });
 wacheGrafik(renderer.domElement, () => bergeStand());
+if (globalThis.RW_TURBO) { const gl = renderer.getContext(), quelle = gl.shaderSource.bind(gl);   // beide Augen in einem Durchgang: cameraPosition wäre für beide gleich, viewMatrix kennt das Auge
+  gl.shaderSource = (s, q) => quelle(s, q.includes('gl_ViewID_OVR') ? q.replace('uniform vec3 cameraPosition;', '#define cameraPosition (-(viewMatrix[3].xyz * mat3(viewMatrix)))') : q); }
 renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1\])/.test(location.hostname);   // Fehlerprotokolle der Shader nur beim Entwickeln abfragen: jede Abfrage wartet auf den Grafiktreiber
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;

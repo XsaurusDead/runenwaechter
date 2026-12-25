@@ -1247,6 +1247,8 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   dieselbe Seite mit [super-three](https://www.npmjs.com/package/super-three) 0.181.0 (three-Abspaltung von A-Frame, MIT) und `multiviewStereo`: Beide Augen entstehen in einem
   Durchgang (`OCULUS_multiview`). `tools/fassung.mjs` erzeugt die Datei aus `index.html`, nie von Hand ändern. Der Schalter steht im Hauptmenü unter „Grafik“ und merkt sich die Wahl.
   Geprüft im Testbrowser: Schloss und alle fünf Ebenen für beide Augen bildgleich mit der normalen Seite. Auf einer echten Quest noch nicht erprobt.
+  `cameraPosition` wäre im Turbo für beide Augen gleich, dann lägen Fensterblicke und Glanzlichter in falscher Tiefe. `main.js` ersetzt sie dort in jedem Shader
+  durch die Augenposition aus `viewMatrix`. Eigene Shader schreiben also wie gewohnt `cameraPosition`.
 - **Punktlichter:** `threefix.js` ergänzt den Shader um eine Abfrage: Lichter, die aus oder weiter weg als ihre Reichweite sind, werden je
   Bildpunkt übersprungen. Neue Punktlichter brauchen darum eine Reichweite (`distance` > 0).
 
@@ -1262,6 +1264,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
 | `uebung.js` | Übungssaal: eigene kleine `Sim` und eigene `View` (entstehen beim ersten Betreten, `weg()` räumt sie beim Verlassen des Schlosses ab), Pendel der Puppen, Schiefertafel. `casting.g` zeigt im Bannkreis auf einen eigenen Spielstand `UG`, danach wieder auf `G` |
 | `festzeit.js`, `winterfest.js` | Zeitraum des Festschmucks, Tanne, Tagesgeschenk, Strümpfe, Schneekugel und Schnee; am PC bestehen Tanne und Girlande nah aus einzelnen Nadeln und wechseln in der Ferne auf ihr Netz aus Wedeln (`WI_…_fern`) |
 | `dinge.js`, `schlossdinge.js`, `schlosstexte.js` | alles zum Anfassen (`neu({ id, raum, p, r, weite, text, tu, geteilt })`) und die Texte dazu |
+| `schlossregung.js` | Gegenstände, die sich beim Anfassen bewegen (`regung.los(id, ort, …)`): Schrank, Truhe, Kessel, Harfe, Standuhr, Grammophon, Tee, Drehbank, Nähmaschine, Alraunen, Himmelsglobus, Aquarium, Gießwolke. `REGT` nimmt ihre beweglichen Teile aus dem Sammelnetz des Raums |
 | `schlossleute.js` | Händler, Schaupuppe, schwebender Schaustab; `tafeln` sagt `hubui.js`, welche Tafel offen ist |
 | `schlosstueren.js`, `globus.js`, `schlossschilder.js`, `schlosskarte.js` | Türen, Weltenglobus, Schilder, Pergamentkarte mit Irrlicht |
 | `spiegel.js` | Spiegelbild: zeichnet den Raum und die Figuren gespiegelt hinter die Glasfläche, ohne zweite Kamera |

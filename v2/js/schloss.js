@@ -23,6 +23,7 @@ import { schilderbogen } from './schlossschilder.js';
 import { museumBau, macheMuseum } from './museum.js';
 import { macheSpiegel } from './spiegel.js';
 import { macheSchlossdinge } from './schlossdinge.js';
+import { REGT } from './schlossregung.js';
 import { macheLeute } from './schlossleute.js';
 import { macheTrophaeen } from './trophaeen.js';
 import { macheKarte } from './schlosskarte.js';
@@ -86,7 +87,7 @@ export class Raumbau {
   moebel(name, x, z, ry = 0, o = {}) {
     const s = o.s ?? 1, e = lib[name]; if (!e) return fehlt(name); let y = o.y ?? 0; const sy = Array.isArray(s) ? s[1] : s, b = e.box;
     if (/Teppich/.test(name)) y += 0.012; else if (y === 0 && b.min.y < -0.008 && b.min.y > -0.08) y -= b.min.y * sy;
-    const hallenboden = this.id === 'halle' && y > 4 ? 0 : 0, m = this.M(x, y + hallenboden, z, ry, s); this.setz(name, m, o.ton ?? null, o.wahl);
+    const hallenboden = this.id === 'halle' && y > 4 ? 0 : 0, m = this.M(x, y + hallenboden, z, ry, s); const regt = REGT[name]; this.setz(name, m, o.ton ?? null, regt ? (p) => (!o.wahl || o.wahl(p)) && regt(p) : o.wahl); if (regt) (this.regt ||= []).push({ name, m });   // bewegliche Teile übernimmt schlossregung.js
     if (!/_T$|Teppich|Kordel|Bannkreis/.test(name) && (y < 0.1 || Math.abs(y - OG) < 0.1 && this.id === 'halle')) this.steht.push([b, m, /Table|Tisch|Theke|Bench|Stool|Chair|Sessel|Workbench|tisch|Podest|Sofa/.test(name), /Pflanze|Candel|CandleStickStand|Rund|Globus|Podest|sockel|Fuss|Orrery|Puppe|Korb|Barrel|Stool/.test(name)]);
     if (name.startsWith('MO_')) { const L = lichter(name.slice(3)); if (L.length) { const mid = V(); for (const l of L) { const q = V(...l).applyMatrix4(m); mid.add(q); this.schein(q, 0.34); } mid.multiplyScalar(1 / L.length); if (name !== 'MO_Kamin') this.lampe(mid.add(V(0, 0.05, 0)), 0.42 * L.length ** 0.7, { r: 0.35, weit: 4.5, feuer: 0.5 }); } }
     const G = LEUCHT[name]; if (G) this.lampe(V(...G[0]).applyMatrix4(m), G[1], { c: G[2], r: 0.3, weit: 4.5, feuer: 0.1 }); if (name === 'SD_Lichterkette') for (let i = 1; i < 36; i += 2) { const s = Math.abs(Math.sin(PI * i / 12)); this.schein(V(-1.15 + 2.3 * i / 36, -0.22 * s ** 0.8 - 0.045, 0.035 + 0.02 * s).applyMatrix4(m), 0.15); }
