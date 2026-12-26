@@ -26,7 +26,7 @@ export class Colliders {
   resolve(pos, radius, y = -1e9) {
     let hit = false;
     const d0 = Math.hypot(pos.x, pos.z);
-    if (d0 > this.R - radius) { const k = (this.R - radius) / d0; pos.x *= k; pos.z *= k; hit = true; }
+    if (d0 > this.R - radius && !this.ausser?.(pos.x, pos.z)) { const k = (this.R - radius) / d0; pos.x *= k; pos.z *= k; hit = true; }
     for (let pass = 0; pass < 2; pass++) {
       const cx0 = Math.floor((pos.x - radius) / this.cell), cx1 = Math.floor((pos.x + radius) / this.cell);
       const cz0 = Math.floor((pos.z - radius) / this.cell), cz1 = Math.floor((pos.z + radius) / this.cell);

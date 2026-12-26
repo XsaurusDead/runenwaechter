@@ -28,6 +28,8 @@ import { Spuren, neigung } from './spuren.js';
 import { GLOW } from './fx.js';
 import { acker, verwischen, fransen, wegenden } from './bodenbild.js';
 import { makeRng } from './rng.js';
+import { grottenGelaende } from './grottenbau.js';
+import { Hoehle, hoehleDa } from './hoehle.js';
 
 const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 const up = new THREE.Vector3(0, 1, 0);
@@ -101,7 +103,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const L = meadowView(source);
   const r = makeRng(L.seed ^ 0x77aa);
   const group = still(new THREE.Group()); scene.add(group);
-  const H = L.heightAt, I = new THREE.Matrix4();
+  const H = L.oberAt || L.heightAt, I = new THREE.Matrix4();   // sichtbares Gelände (heightAt ist in der Moosgrotte deren Boden)
   // Stimmung (Tag, Nacht, Herbst, Gewitter): zusätzliche Kerzen und Lichter kommen vor dem Aufbau dazu
   L.statics = [...L.statics]; L.small = [...L.small];
   const prep = prepareMood1(L, H, makeRng(L.seed ^ 0x5157)), MD = prep.M, PAL = MD.pal;
@@ -183,7 +185,8 @@ export function buildWorld1(source, scene, Q = 1) {
   { const det = DETAIL || (DETAIL = detailTexture(makeRng(4711)));   // Feinstruktur aus der Nähe (einmal erzeugt, bleibt über alle Runs erhalten)
     groundMat.onBeforeCompile = (sh) => { if (HD && MH.boden) { wiesenboden(sh); return; } sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
-  const ausHaus = draussen(L), verdeckt = ausHaus.zelle, ground = kacheln(group, geo, groundMat, 16, verdeckt, { n: NETZ + 1, stufen: MH.leicht ? [26, 60] : [52, 110] });   // im Haus: nur zeichnen, was durch die Tür zu sehen ist
+  const ausHaus = draussen(L), verdeckt = ausHaus.zelle; if (L.grotte && hoehleDa()) grottenGelaende(L.grotte, geo, H, L.oberFein, SIZE, NETZ, groundMat, group, kacheln, verdeckt)();   // Loch im Hang über der Moosgrotte
+  const ground = kacheln(group, geo, groundMat, 16, verdeckt, { n: NETZ + 1, stufen: MH.leicht ? [26, 60] : [52, 110] });   // im Haus: nur zeichnen, was durch die Tür zu sehen ist
   // Wege: Wagenrillen, Stiefel und Hufe im festgetretenen Boden (eigener Zufall)
   { const S = new Spuren({ hoehe: gridHeights(H, SIZE, NETZ), seed: L.seed ^ 0x6ae5, ton: 0xb09a80, kraft: 0.7, rand: 0.3, weit: 20, frei: (x, z) => Math.hypot(x, z) < L.R + 4 && !L.col.resolve({ x, z }, 0.2) && Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 2 && !(SE && Math.hypot(x - SE.x, z - SE.z) < SEE.r + 2) && neigung(H, x, z) < 0.6 });
     for (const p of L.paths) { S.wagen(p); S.wanderer(p, 0.45); S.wanderer(p, 0.3, 'hirsch'); }
@@ -412,11 +415,12 @@ export function buildWorld1(source, scene, Q = 1) {
   const mood = buildMood1(L, prep, { group, scene, Q, H, zelt, sky, clouds, birds: vogel?.gruppe || birdMesh, hemi, sun, ground, groundMat, lanternGlow });
   const cozy = buildCozy1(L, cozyPrep, { group, H, Q });
   const lampK = cozyPrep.C.lamp; lanternGlow.material.opacity = 0.35 + 0.65 * lampK;
+  const hoehle = L.grotte && hoehleDa() ? new Hoehle(L, { group, scene, mood: { sun, hemi }, feuer: fireLight, tor: new THREE.Color(MD.fog).lerp(new THREE.Color(0xffffff), L.variant === 'nacht' ? 0.1 : 0.35) }) : null;
   let gateOpen = 0, gateTarget = 0, emitAcc = 0, shrineState = 0;
   const hain = haintor(gate, { boden: H, leicht: MH.leicht });
   const tmp = new THREE.Vector3();
   return {
-    group, ground, mood, foliage: MD.fol,
+    group, ground, mood, hoehle, nebelBasis: hoehle?.basis || null, foliage: MD.fol,
     sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
     setGateOpen(v) { gateTarget = v ? 1 : 0; if (v) hain.auf(); else hain.zu(); },
     // Ereignisse der Ebene: Schrein (1 = Prüfung läuft, 2 = bestanden)
@@ -424,7 +428,7 @@ export function buildWorld1(source, scene, Q = 1) {
     onObj(ev) { if (ev.k === 'fangeisen') { if (trapM[ev.i] && trapSt[ev.i].zu === 0) eisen.schnapp(ev.i); return; } if (ev.k === 'nest') { const n = nests[ev.i]; if (n && !n.st) { n.st = 1; n.v = 0; if (nester) nester.los(n); else sfx('fizzle'); } return; } if (ev.k === 'schrein') { shrineState = ev.st; geister.stand(ev.st); shrineGlow.material.color.set(ev.st === 1 ? 0xff5a3a : ev.st === 2 ? 0xffd870 : 0x7affc8); } },
     reset() { pfalle.zu(); resetTraps(); gateTarget = 0; gateOpen = 0; hain.zu(); shrineState = 0; geister.zu(); shrineGlow.material.color.set(0x7affc8); },
     update(dt, t, camPos, fx) {
-      RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
+      hoehle?.vor(); RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       arena?.update(dt, t, camPos); mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
       bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); for (const b of belebt) b.update(dt, t, camPos); sumpf?.update(t);
       pfalle.update(dt, camPos, fx);
@@ -451,6 +455,7 @@ export function buildWorld1(source, scene, Q = 1) {
       lanternGlow.material.size = (1.1 + 0.8 * lampK) + Math.sin(t * 9) * 0.06; geister.update(dt, t, camPos, fx); shrineGlow.material.size = 1.3 + Math.sin(t * (shrineState === 1 ? 14 : 5)) * 0.15;
       // Schwebende Pollen und Lichtpunkte nahe beim Spieler
       if (fx && Math.random() < dt * 5) { const a = Math.random() * 6.283, d = 3 + Math.random() * 11; tmp.set(camPos.x + Math.cos(a) * d, 0, camPos.z + Math.sin(a) * d); tmp.y = H(tmp.x, tmp.z) + 0.4 + Math.random() * 1.8; fx.emit(tmp, 1, 0xfff4c0, { speed: 0.18, life: 3.2, gravity: -0.04 }); }
+      hoehle?.nach(dt, t, camPos);
     },
   };
 }

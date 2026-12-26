@@ -1,0 +1,18 @@
+// Zieht das Höhlenkit aus dem Frost-Paket (stage2_neu) in ein eigenes kleines Paket ohne Bilder: v2/assets/hoehle.glb und hoehle_mobil.glb.
+// Grasland und Wüste färben es beim Laden selbst ein (js/hoehle.js). Die gepackten Puffer (EXT_meshopt_compression) wandern Byte für Byte mit.
+//   node tools/assets/hoehlenkit.mjs
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { lesen } from './packen.mjs';
+const A = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../v2/assets'), WAHL = /^RK_(Hoehlen(gang|kurve|rampe|ende|kammer|halle|saeule|kristalle)|Bodenzapfen)(_fern)?$/;
+for (const m of ['', '_mobil']) {
+  const B = lesen(path.join(A, `stage2_neu${m}.glb`)), n = B.readUInt32LE(12), J = JSON.parse(B.subarray(20, 20 + n)), bin = B.subarray(20 + n + 8);
+  const N = [], M = [], AC = [], BV = [], teile = [], vN = new Map(), vM = new Map(), vA = new Map(), vB = new Map(); let ab = 0, ab1 = 0;
+  const view = (i) => { if (vB.has(i)) return vB.get(i); const v = structuredClone(J.bufferViews[i]), x = v.extensions?.EXT_meshopt_compression; const q = x || v, roh = bin.subarray(q.byteOffset || 0, (q.byteOffset || 0) + q.byteLength); while (ab % 4) { teile.push(Buffer.alloc(1)); ab++; }
+    q.byteOffset = ab; q.buffer = 0; teile.push(roh); ab += roh.length; if (x) { while (ab1 % 4) ab1++; v.byteOffset = ab1; v.buffer = 1; ab1 += v.byteLength; } vB.set(i, BV.length); BV.push(v); return BV.length - 1; };
+  const acc = (i) => { if (vA.has(i)) return vA.get(i); const a = structuredClone(J.accessors[i]); if (a.bufferView != null) a.bufferView = view(a.bufferView); vA.set(i, AC.length); AC.push(a); return AC.length - 1; };
+  const netz = (i) => { if (vM.has(i)) return vM.get(i); const g = J.meshes[i], o = { name: g.name, primitives: g.primitives.map(p => ({ attributes: Object.fromEntries(Object.entries(p.attributes).filter(([k]) => /POSITION|NORMAL|COLOR_0/.test(k)).map(([k, v]) => [k, acc(v)])), indices: acc(p.indices), material: p.material, ...(p.mode != null && { mode: p.mode }) })) }; vM.set(i, M.length); M.push(o); return M.length - 1; };
+  const knoten = (i) => { const q = structuredClone(J.nodes[i]); delete q.extras; if (q.name) q.name = q.name.replace(/^RK_/, 'HO_'); if (q.mesh != null) q.mesh = netz(q.mesh); const k = N.length; N.push(q); if (q.children) q.children = q.children.map(knoten); return k; };
+  const wurzel = J.nodes.map((q, i) => WAHL.test(q.name) ? i : -1).filter(i => i >= 0).map(knoten);
+  const O = { asset: { version: '2.0', generator: 'hoehlenkit.mjs' }, extensionsUsed: ['EXT_meshopt_compression'], extensionsRequired: ['EXT_meshopt_compression'], scene: 0, scenes: [{ nodes: wurzel }], nodes: N, meshes: M, accessors: AC, bufferViews: BV, materials: J.materials.map(x => ({ name: x.name.replace('RK_', 'HO_'), pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 1 } })), buffers: [{ byteLength: ab }, { byteLength: ab1, extensions: { EXT_meshopt_compression: { fallback: true } } }] };
+  let js = Buffer.from(JSON.stringify(O)); while (js.length % 4) js = Buffer.concat([js, Buffer.from(' ')]); while (ab % 4) { teile.push(Buffer.alloc(1)); ab++; } const D = Buffer.concat(teile), K = Buffer.alloc(20), D8 = Buffer.alloc(8);
+  K.write('glTF', 0); K.writeUInt32LE(2, 4); K.writeUInt32LE(28 + js.length + D.length, 8); K.writeUInt32LE(js.length, 12); K.write('JSON', 16); D8.writeUInt32LE(D.length, 0); D8.write('BIN\0', 4); fs.writeFileSync(path.join(A, `hoehle${m}.glb`), Buffer.concat([K, js, D8, D])); console.log('hoehle' + m, wurzel.length, 'Bausteine', (28 + js.length + D.length) >> 10, 'KB');
+}

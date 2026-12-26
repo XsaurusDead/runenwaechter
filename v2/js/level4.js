@@ -27,6 +27,8 @@ import { ladeLebenswelt, planeWelt, belebe } from './lebenswelt.js';
 import { buildWorld4 } from './world4.js';
 import { ladeArena, arenaDa } from './arenen.js';
 import { ladeBauten } from './bauten.js';
+import { ladeHoehle } from './hoehle.js';
+import { HOEHLENBOSSE, HOEHLENLOOKS, hoehlenfigur } from './hoehlenbosse.js';
 import { DG, SZ, hatDG, ladeDuenenglanz, kreaturDG } from './duenenglanz.js';   // hochaufgelöste Fassung: Kit, Kreaturen, Boden
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -226,6 +228,7 @@ export function register() {
     schakal: { name: 'Schakal', hp: 58, speed: 4.8, walk: 1.3, radius: 0.55, abst: 1.55, hc: 0.7, dmg: 11, ai: 'lunge', aggro: 19, range: 1.6, windup: 0.42 },
     grabgeist: { name: 'Grabgeist', hp: 44, speed: 2.6, walk: 0.9, radius: 0.45, hc: 1.3, dmg: 11, ai: rangedAI('w4fluch'), aggro: 16, range: 11, windup: 0.75 },
     grabwaechter: { name: 'Grabwächter', hp: 120, speed: 2.8, walk: 1.0, radius: 0.6, hc: 1.3, dmg: 16, ai: 'chaser', aggro: 14, range: 1.9, windup: 0.6 },
+    skorpionkoenigin: HOEHLENBOSSE.skorpionkoenigin,   // Miniboss der Skorpiongruft (hoehlenbosse.js)
     sandgolem: MINI.sandgolem,   // Miniboss am dritten Sonnenstein (minibosse.js)
     skarabaeus_klein: { name: 'Skarabäus', hp: 18, speed: 4.2, walk: 1.2, radius: 0.35, hc: 0.25, dmg: 6, ai: 'chaser', aggro: 20, range: 1.2, windup: 0.3 },
     fennek: { name: 'Fennek', hp: 15, speed: 6.5, walk: 1.2, radius: 0.3, hc: 0.35, ai: 'critter' },
@@ -241,7 +244,7 @@ export function register() {
   const LAUF = { mumie: 2, sandskorpion: 2.4, schakal: 1.55, grabwaechter: 2, sandgolem: 1.7, skarabaeus_klein: 2.6, skarabaeus: 1.8 };
   const LIEGEN = { mumie: 1.95, sandskorpion: 1.65, wuestenkobra: 1.75, schakal: 1.75, grabgeist: 1.7, grabwaechter: 1.85, sandgolem: 2.8, skarabaeus_klein: 1.1, skarabaeus: 2.9, fennek: 1.7 };
   const looks = {}; for (const [k, l] of Object.entries(DESERT_LOOKS)) looks[k] = { ...l, death: 'Death', liegen: LIEGEN[k], ...(LAUF[k] ? { runSpeed: LAUF[k] } : {}), ...LOOK_FX[k] };
-  looks.sandgolem = { ...looks.sandgolem, ...MINI_LOOKS.sandgolem };
+  looks.sandgolem = { ...looks.sandgolem, ...MINI_LOOKS.sandgolem }; looks.skorpionkoenigin = HOEHLENLOOKS.skorpionkoenigin;
   registerLooks(looks);
 
   // Ereignis vom Host: ein Sonnengrab-Effekt an fester Stelle
@@ -307,11 +310,11 @@ export async function load({ loadCreature, loadKit, light }) {
   // Dünenglanz: alle Bausteine, dazu zehn Kreaturen und 20 Angriffseffekte. Die früheren Bausätze („Sonnengrab“, die Zusatzmodelle aus
   // „Sonnenfeuer“ samt Sonnentor mit Clip „Open“) werden nur geholt, wenn das neue Kit fehlt.
   const neu = ladeDuenenglanz(loadKit, light), alt = (da, fn) => neu.then(() => DG.da || da() ? null : fn());
-  await Promise.all([ladeArena(4, loadKit, light), ladeBauten(['b4', 'b4d'], 'B4_', loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, ids => preloadRunes(ids).then(r => { augennah(DESERT_FX_IDS); return r; })),
+  await Promise.all([ladeArena(4, loadKit, light), ladeHoehle(4, loadKit, light), ladeBauten(['b4', 'b4d'], 'B4_', loadKit, light), ladeWasser(light), ladeHimmel(light, bilderFuer(4)), ladeWasserleben(loadKit, light), neu, loadDesert({ loadCreature: kreaturDG(loadCreature, light), loadKit: (u) => alt(() => lib.SG_Pyramide, () => loadKit(u)), light }, ids => preloadRunes(ids).then(r => { augennah(DESERT_FX_IDS); return r; })),
     ...SZ.map(n => alt(() => lib['SZ_' + n], () => loadKit(`assets/sonnenfeuer/SZ_${n}.glb`))), alt(() => animated.SZ_Sonnentor, () => loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb'))]);
   await figurStufen(`assets/duenenglanz/figuren${light ? '_mobil' : ''}_fern.bin`, DESERT_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   await ladeLebenswelt(4, { loadKit, light });
-  gangart('mumie', { weit: 1.6 }); gangart('schakal', { weit: 1.6 }); gangart('grabwaechter', { weit: 1.6 }); gangart('sandgolem', { weit: 1.5, sprung: 0.15 });
+  hoehlenfigur('skorpionkoenigin'); gangart('mumie', { weit: 1.6 }); gangart('schakal', { weit: 1.6 }); gangart('grabwaechter', { weit: 1.6 }); gangart('sandgolem', { weit: 1.5, sprung: 0.15 });
 }
 
 export function build(scene, Q, seed) {

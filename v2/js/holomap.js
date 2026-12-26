@@ -7,7 +7,7 @@
 // Zeigt der Zauberstab auf einen Ort, nennt das Schild Namen und Entfernung. Fehlen die Kits, zeichnet holomap_alt.js die einfache Karte.
 import * as THREE from 'three';
 import { WerkStueck, Satz, gemein, werkDa, werkStueck } from './sternenwerk.js';
-import { RK, karteninhalt, rauschen } from './karteninhalt.js';
+import { RK, karteninhalt, hoehleninhalt, inHoehle, rauschen } from './karteninhalt.js';
 import { makeHoloMap as einfach } from './holomap_alt.js';
 import { wegmale, naechstesMal, Malsatz } from './wegmale.js';
 
@@ -158,16 +158,17 @@ class Karte {
     this.liegt.scale.setScalar(Math.max(0.001, 0.25 + 0.75 * a)); this.kegel.userData.u.uA.value = sm(0.1, 0.5, z) * (1 + 1.6 * Math.exp(-Math.pow((z - 0.5) * 4, 2))); this.blick = self.yaw; { let d = self.yaw + Math.PI - (this.seite ?? self.yaw + Math.PI); d = Math.atan2(Math.sin(d), Math.cos(d)); this.seite = (this.seite ?? self.yaw + Math.PI) + d * Math.min(1, dt * 1.5); }
     // du: Pfeil, Säule, alle 3,2 s ein Radarpuls
     const p = I.P(self.x, self.z, V2), rr = Math.hypot(p.x, p.z), kl = rr > RK ? RK / rr : 1; p.x *= kl; p.z *= kl; const da = sm(0.55, 0.9, z); this.ich.mesh.position.set(p.x, -p.z, p.y + 0.004); this.ich.mesh.scale.setScalar(Math.max(0.001, da)); this.saeule.position.set(p.x, p.y, p.z); this.saeule.scale.set(1, Math.max(0.001, da), 1); this.puls = (this.puls + dt / 3.2) % 1; U.uIch.value.set(p.x, p.z, this.puls * 0.62, (1 - this.puls) * da);
+    if (I.ziele?.length > 1) I.ziel = I.ziele.reduce((a, b) => Math.hypot(b.x - self.x, b.z - self.z) < Math.hypot(a.x - self.x, a.z - self.z) ? b : a);   // in der Höhle: der nächste Ausgang
     const mal = this.M && naechstesMal(this.M, self.x, self.z), Zp = mal || I.ziel || I.boss; if (Zp) { const w = Math.atan2(Zp.x - self.x, Zp.z - self.z); let d = w - this.zielW; d = Math.atan2(Math.sin(d), Math.cos(d)); this.zielW += d * Math.min(1, dt * 8); }
     // Zeichen: springen nacheinander auf
     const zeichen = (s, i, x, zz, f, gr, hoch = 0.004) => { const q = I.P(x, zz, V2), e = Math.hypot(q.x, q.z), k = e > RK ? RK / e : 1, w = Math.max(0.001, schwung((z - 0.75 - i * 0.03) / 0.35)); s.setze(i, [q.x * k, -q.z * k, gr * w, 0], [q.y + hoch + 0.002 * Math.sin(t * 2.4 + i * 1.7), 0, 0, 1], [...f, 0]); };
-    let n = 0; for (const c of chests) if (!c.opened && n < 40) zeichen(this.truhen, n++, c.x, c.z, FARBE.gold, 0.58 + 0.04 * Math.sin(t * 3.2 + n * 1.7)); this.truhen.fertig(n); n = 0; for (const m of others) if (n < 6) zeichen(this.freunde, n++, m.x, m.z, FARBE.mit, 1); this.freunde.fertig(n);
+    let n = 0; for (const c of chests) if (!c.opened && n < 40 && (!I.gilt || I.gilt(c))) zeichen(this.truhen, n++, c.x, c.z, FARBE.gold, 0.58 + 0.04 * Math.sin(t * 3.2 + n * 1.7)); this.truhen.fertig(n); n = 0; for (const m of others) if (n < 6) zeichen(this.freunde, n++, m.x, m.z, FARBE.mit, 1); this.freunde.fertig(n);
     if (I.ziel) { zeichen(this.stern, 0, I.ziel.x, I.ziel.z, FARBE.ziel, 0.95, 0.010); this.stern.fertig(1); } if (I.boss) { zeichen(this.boss, 0, I.boss.x, I.boss.z, FARBE.boss, 1 + 0.04 * Math.sin(t * 2), I.hoch); this.boss.fertig(1); } this.UM.uTon.value.set(1, 1, 1);
     this.male?.stelle((x, zz) => { const q = I.P(x, zz, V2), e = Math.hypot(q.x, q.z); if (e > RK) { q.x *= RK / e; q.z *= RK / e; } return q; }, 0.025, i => schwung((z - 0.95 - i * 0.12) / 0.4), t, I.s);
     // Gewitter: ab und zu ein Blitz über der Karte
     if (I.L.variant === 'gewitter') { this.blitz -= dt; if (this.blitz < 0) this.blitz = 3 + Math.random() * 6; U.uBlitz.value = this.blitz < 0.28 ? (this.blitz > 0.18 || this.blitz < 0.10 ? 1.7 : 0.3) * (globalThis.RW_FLASH ?? 1) : 0; }
     // Nebel-Timer und Schild
-    const an = !!fog && !fog.aus, R = this.ring.U; let oben = I.L.name || 'Karte', gross = '', unten = '', farbe = '#7fe4ff', name = false; this.wand.visible = false; U.uNebel.value.z = 0; const entf = Zp ? Math.round(Math.hypot(Zp.x - self.x, Zp.z - self.z)) : 0, wohin = mal ? `${this.M.name} ${entf} m · ${this.M.liste.filter(q => q.st === 2).length}/${this.M.liste.length}` : I.ziel ? `Ziel ${entf} m` : `Boss ${entf} m`;
+    const an = !!fog && !fog.aus, R = this.ring.U; let oben = I.L.name || 'Karte', gross = '', unten = '', farbe = '#7fe4ff', name = false; this.wand.visible = false; U.uNebel.value.z = 0; const entf = Zp ? Math.round(Math.hypot(Zp.x - self.x, Zp.z - self.z)) : 0, wohin = mal ? `${this.M.name} ${entf} m · ${this.M.liste.filter(q => q.st === 2).length}/${this.M.liste.length}` : I.ziel ? `${I.zielName || 'Ziel'} ${entf} m` : `Boss ${entf} m`;
     if (an && fog.left > 0) { const l = Math.max(0, fog.left); farbe = l <= 60 ? '#ff5a4a' : l <= 300 ? '#ffc45a' : '#7fe4ff'; R.uStand.value.set(l / fog.total, l <= 60 ? 1 : 0, 0, 1); oben = 'NEBEL IN'; gross = `${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`; unten = l <= 60 ? 'Zum Boss – der Nebel kommt!' : l <= 300 ? 'Beeil dich · ' + wohin : wohin; }
     else if (an) { farbe = '#ff5a4a'; R.uStand.value.set(1, 1, 0, 1); oben = 'NEBEL ZIEHT ZUM BOSS'; gross = fog.r > 0 ? `${Math.round(fog.r)} m` : '—'; unten = 'Bleib im roten Ring'; if (fog.r > 0 && fog.x != null) { const x = I.X(fog.x), zz = I.Z(fog.z), r = fog.r * I.s; U.uNebel.value.set(x, zz, r, 0); this.wand.visible = r < RK * 1.6; this.wand.position.set(x, 0.003, zz); this.wand.scale.set(r, 1, r); this.wand.userData.u.uA.value = sm(0.8, 1.3, z) * (0.9 + 0.2 * Math.sin(t * 5)); } }
     else { R.uStand.value.set(1, 0, 0, 1); gross = I.L.variantName || 'Weltenkarte'; name = true; unten = wohin; } R.uFA.value.set(farbe);
@@ -186,23 +187,30 @@ class Karte {
 const kann = () => werkDa() && ['Kartenring', 'Kartenschild', 'Kartenich', 'Kartentruhe', 'Kartenfreund', 'Kartenstern', 'Kartenboss'].every(n => werkStueck(n));
 // Nur die Landschaft, ohne Instrument: klappt im Zauberbuch aus den Seiten auf (kodex.js). Teilt sich die Daten mit der großen Karte.
 export function kleineWelt(L, leicht) {
-  if (!L?.heightAt || !kann()) return null; const I = karteninhalt(L, leicht); if (!I) return null; const { U, UL } = kern(I), G = new THREE.Group(), M = [[I.mini, mini(U, I.leicht), 0], [I.grund, land(UL, I.L, I.leicht), 1], [I.staub, staub(U), 5]].map(([g, m, o]) => { const q = new THREE.Mesh(g, m); q.renderOrder = o; q.frustumCulled = false; q.raycast = () => {}; G.add(q); return m; });
+  if (!L?.heightAt || !kann()) return null; const oben = welt(L, karteninhalt(L, leicht)); if (!oben || !L.grotte || !L.drin) return oben;
+  let tief = null, unten = false; return { group: oben.group, update(t, auf, self) { if (self?.x != null) unten = inHoehle(L, self.x, self.z, unten); if (unten && !tief) { tief = welt(L, hoehleninhalt(L, leicht)); if (tief) oben.group.add(tief.group); else unten = false; } if (tief) for (const c of oben.group.children) if (c === tief.group) c.visible = unten; else if (c.userData.obenAn ??= true) c.visible = !unten; (unten ? tief : oben).update(t, auf, self); }, weg() { tief?.weg(); oben.weg(); } };
+}
+function welt(L, I) {
+  if (!I) return null; const { U, UL } = kern(I), G = new THREE.Group(), M = [[I.mini, mini(U, I.leicht), 0], [I.grund, land(UL, I.L, I.leicht), 1], [I.staub, staub(U), 5]].map(([g, m, o]) => { const q = new THREE.Mesh(g, m); q.renderOrder = o; q.frustumCulled = false; q.raycast = () => {}; G.add(q); return m; });
   const liegt = new THREE.Group(); liegt.rotation.x = -Math.PI / 2; G.add(liegt); const dreh = [0, 0], ich = new WerkStueck('Kartenich', { welt: true, order: 2, karte: true, teil: (i, n, t, o) => { if (n === 'Pfeil') o[5] = dreh[0] + Math.PI; else if (n === 'Kreis') o[6] = 1.2; } }), ziel = I.ziel || I.boss ? new WerkStueck(I.ziel ? 'Kartenstern' : 'Kartenboss', { welt: true, order: 2, karte: true }) : null; liegt.add(ich.mesh); if (ziel) liegt.add(ziel.mesh); const MM = wegmale(I.L), male = MM ? new Malsatz(MM, null, 3) : null; if (male) G.add(male.mesh);
   const an = (w, x, z, k, hoch) => { const p = I.P(x, z, V2), r = Math.hypot(p.x, p.z), q = r > RK ? RK / r : 1; w.mesh.position.set(p.x * q, -p.z * q, p.y + hoch); w.mesh.scale.setScalar(Math.max(0.001, k)); return p; };
   return { group: G, update(t, auf, self) { U.uT.value = t % 3600; U.uB.value = Math.min(3, auf * 1.12); const k = sm(0.9, 1.3, auf); if (self?.x != null) { dreh[0] = self.yaw || 0; const p = an(ich, self.x, self.z, 1.5 * k, 0.004); U.uIch.value.set(p.x, p.z, (t / 3.2 % 1) * 0.62, (1 - t / 3.2 % 1) * k); ich.stelle(t); } if (ziel) { const q = I.ziel || I.boss; an(ziel, q.x, q.z, 1.5 * k, I.ziel ? 0.010 : I.hoch); } male?.stelle((x, z) => { const p = I.P(x, z, V2), r = Math.hypot(p.x, p.z); if (r > RK) { p.x *= RK / r; p.z *= RK / r; } return p; }, 0.030, () => k, t, I.s); },
     weg() { ich.weg(); ziel?.weg(); male?.weg(); M.forEach(m => m.dispose()); G.removeFromParent(); } };
 }
 export function makeHoloMap(leicht) {
-  const group = new THREE.Group(); group.visible = false; let K = null, alt = null, L0 = null;
-  const hole = (L) => { if (L0 === L && (K || alt)) return; aus(); L0 = L; const I = kann() ? karteninhalt(L, typeof leicht === 'function' ? leicht() : !!leicht) : null; if (I) { K = new Karte(I); group.add(K.group); } else { alt = einfach(); group.add(alt.group); } };
-  const aus = () => { K?.weg(); K = null; if (alt) { alt.forget(); alt.group.removeFromParent(); alt = null; } L0 = null; };
+  const group = new THREE.Group(); group.visible = false; let K = null, alt = null, L0 = null, ruht = null, unten = false;   // ruht: die andere Karte (Landschaft oder Höhle), die gerade nicht gilt
+  const kl = () => typeof leicht === 'function' ? leicht() : !!leicht;
+  // In der Höhle zeigt das Instrument die Höhle, draußen die Landschaft
+  const wechsle = (u) => { if (u === unten || !K) return; if (!ruht) { const I = u ? hoehleninhalt(L0, kl()) : null; if (!I) return; ruht = new Karte(I); group.add(ruht.group); } const n = ruht; ruht = K; K = n; unten = u; ruht.group.visible = false; K.group.visible = true; K.zu = ruht.zu; K.zeit = Math.min(ruht.zeit, 0.45); K.erst = false; K.puls = 0; K.group.position.copy(ruht.group.position); ruht.zu = false; ruht.zeit = 0; };
+  const hole = (L) => { if (L0 === L && (K || alt)) return; aus(); L0 = L; const I = kann() ? karteninhalt(L, typeof leicht === 'function' ? leicht() : !!leicht) : null; if (I) { K = new Karte(I); group.add(K.group); if (L.grotte && L.drin) { const U = hoehleninhalt(L, kl()); if (U) { ruht = new Karte(U); ruht.group.visible = false; group.add(ruht.group); } } } else { alt = einfach(); group.add(alt.group); } };
+  const aus = () => { K?.weg(); K = null; ruht?.weg(); ruht = null; unten = false; if (alt) { alt.forget(); alt.group.removeFromParent(); alt = null; } L0 = null; };
   return {
     group, get open() { return K ? group.visible && !K.zu : !!alt?.open; }, get karte() { return K; },
     // hinter der Schwarzblende: Karte schon bauen, damit sie mit vorgewärmt wird
     bereite(L) { if (L?.heightAt) hole(L); },
-    show(L, pos, fwd) { if (!L?.heightAt) return false; hole(L); if (alt) { const r = alt.show(L, pos, fwd); group.visible = alt.group.visible; return r; } K.zeit = Math.max(0, K.zu ? K.zeit : 0); K.zu = false; K.erst = true; K.puls = 0; group.visible = true; K.group.position.set(pos.x + fwd.x * 0.62, pos.y - 0.46, pos.z + fwd.z * 0.62); return true; },
+    show(L, pos, fwd) { if (!L?.heightAt) return false; hole(L); if (alt) { const r = alt.show(L, pos, fwd); group.visible = alt.group.visible; return r; } wechsle(inHoehle(L, pos.x, pos.z, unten)); K.zeit = Math.max(0, K.zu ? K.zeit : 0); K.zu = false; K.erst = true; K.puls = 0; group.visible = true; K.group.position.set(pos.x + fwd.x * 0.62, pos.y - 0.46, pos.z + fwd.z * 0.62); return true; },
     hide(now) { if (alt) { alt.hide(now); group.visible = alt.group.visible; } else if (now) { group.visible = false; if (K) { K.zu = false; K.zeit = 0; } } else if (group.visible && K) K.zu = true; },
     forget() { aus(); group.visible = false; },
-    update(dt, t, self, others, chests, fog = null) { if (!group.visible) return; if (alt) { alt.update(dt, t, self, others, chests, fog); group.visible = alt.group.visible; } else if (!K?.update(dt, t, self, others, chests, fog)) { group.visible = false; if (K) K.zu = false; } },
+    update(dt, t, self, others, chests, fog = null) { if (!group.visible) return; if (alt) { alt.update(dt, t, self, others, chests, fog); group.visible = alt.group.visible; } else if (wechsle(inHoehle(L0, self.x, self.z, unten)), !K?.update(dt, t, self, others, chests, fog)) { group.visible = false; if (K) K.zu = false; } },
   };
 }

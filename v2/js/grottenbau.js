@@ -7,7 +7,7 @@ import { mtxS } from './ice2.js';
 import { LUFT } from './luft.js';
 
 // Profil der Tore (dieselbe Kurve wie im Kit): innen 4,7 m breit, 4,0 m hoch
-const bogen = (n, w, h, y0 = 0) => Array.from({ length: n + 1 }, (_, i) => { const p = Math.PI * (1 - i / n), c = Math.cos(p), s = Math.sin(p); return [Math.sign(c) * Math.abs(c) ** 0.78 * w / 2, Math.max(0, s) ** 0.78 * h + y0]; });
+export const bogen = (n, w, h, y0 = 0) => Array.from({ length: n + 1 }, (_, i) => { const p = Math.PI * (1 - i / n), c = Math.cos(p), s = Math.sin(p); return [Math.sign(c) * Math.abs(c) ** 0.78 * w / 2, Math.max(0, s) ** 0.78 * h + y0]; });
 
 // Gelände mit Löchern: Rund um jeden Eingang ersetzt ein feines Netz die groben Dreiecke; über Tor und Rampe bleibt es offen
 export function grottenGelaende(G, geo, HM, O, size, seg, mat, group, kacheln, verdeckt) {

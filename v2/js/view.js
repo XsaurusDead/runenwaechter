@@ -680,7 +680,7 @@ export class View {
     // draußen: dichter grauer Schleier
     const out = this.fogR > 0 && d > this.fogR ? 1 : 0; this.fogOut += (out - this.fogOut) * Math.min(1, dt * 2.5); SCHLEIER.set(...this.schleier.toArray().map(v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), this.fogOut < 0.004 ? 0 : this.fogOut);
     this.nebelwand?.update(this.time, cam, this.fogOut);
-    if (this.fogBase && scene.fog) { const k = this.fogOut; scene.fog.color.copy(this.fogBase.c).lerp(this.schleier, k); scene.fog.near = this.fogBase.n + (1.5 - this.fogBase.n) * k; const weit = this.fogBase.f + (this.world.mehr?.nebel || 0); scene.fog.far = weit + (16 - weit) * k; if (scene.background?.isColor && this.bgBase === undefined) this.bgBase = scene.background.clone(); if (this.bgBase) scene.background.copy(this.bgBase).lerp(this.schleier, k); }
+    if (this.fogBase && scene.fog) { const k = this.fogOut; scene.fog.color.copy(this.fogBase.c).lerp(this.schleier, k); scene.fog.near = this.fogBase.n + (1.5 - this.fogBase.n) * k; const weit = this.fogBase.f + (this.world.mehr?.nebel || 0); scene.fog.far = weit + (16 - weit) * k; if (scene.background?.isColor && this.bgBase === undefined) this.bgBase = scene.background.clone(); if (this.bgBase) scene.background.copy(this.fogBase.bg || this.bgBase).lerp(this.schleier, k); }
   }
   inFog() { return (this.fogOut || 0) > 0.5; }
 

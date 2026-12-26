@@ -35,6 +35,8 @@ import { sonnensteine } from './ziele.js';
 import { speere, druckplatten } from './fallen.js';
 import { sternensturz } from './einsturz.js';
 import { mineSfx } from './mine_sfx.js';
+import { grottenGelaende } from './grottenbau.js';
+import { Hoehle, hoehleDa } from './hoehle.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg, lichtschaechte, sandwirbel } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -109,7 +111,8 @@ export function buildWorld4(L, scene, Q = 1) {
     const I = geo.index.array, keep = [], hx = G.hole.x, hz = G.hole.z;
     for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(I[t + k]) / 3; cz += p.getZ(I[t + k]) / 3; } if (Math.hypot(cx - hx, cz - hz) > G.hole.r + 1.4 && !(TEMPEL && Math.max(Math.abs(cx - G.x), Math.abs(cz - G.z)) < 25)) keep.push(I[t], I[t + 1], I[t + 2]); }
     geo.setIndex(keep); }
-  const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 16, verdeckt, { n: SEG + 1, stufen: DG.leicht ? [26, 60] : [52, 110] });
+  const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); if (L.grotte && hoehleDa()) grottenGelaende(L.grotte, geo, HM, L.sandAt, SIZE, SEG, gm, group, kacheln, verdeckt)();   // Loch im Hang über der Skorpiongruft
+  kacheln(group, geo, gm, 16, verdeckt, { n: SEG + 1, stufen: DG.leicht ? [26, 60] : [52, 110] });
   // Spuren im Sand: Schlangen, Käfer und Schakale zwischen den Dünen, Stiefel auf den Wegen, nackte Füße rund um die Lager der Mumien (eigener Zufall)
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !(L.quelle && Math.hypot(x - L.quelle.x, z - L.quelle.z) < QUELLE.r + 2) && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3 || p === L.pyramids[0] && Math.abs(a) < 5 && b > 0 && b < p.S / 2 + 17; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
     for (let i = 0, k = 0, n = Q >= 1 ? 30 : 22; i < n && k < 400; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * 130, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!S.frei(x, z)) continue; const P = S.weg(x, z, q() * 6.283, 9 + q() * 8, { schritt: 0.09, schlinger: 0.02, welle: 0.15 + q() * 0.07, laenge: 1.2 }); if (P.length > 40) { S.rille('schlange', P, 0.24, 0.85); i++; } }
@@ -314,8 +317,9 @@ export function buildWorld4(L, scene, Q = 1) {
     portal.visible = false; portalLight.intensity = 0; sonnenAuf.zu(); sonnenGlut.zu(); sunPortal.visible = false; for (const c of G.portal.pfosten) c.off = true;
   };
 
+  const hoehle = L.grotte && hoehleDa() ? new Hoehle(L, { group, scene, mood, feuer: fireLight, tor: new THREE.Color(MD.fog[0]).lerp(new THREE.Color(0xffffff), 0.2) }) : null;
   return {
-    group, fog: scene.fog, background: scene.background, sunDir: null, sunOccluders: [], foliage: 0,
+    group, hoehle, nebelBasis: hoehle?.basis || null, fog: scene.fog, background: scene.background, sunDir: null, sunOccluders: [], foliage: 0,
     dispose() { disposeGroup(group); },
     reset: resetAll,
     trapFx(ev) { tafeln.los(ev.x, ev.z); },
@@ -326,7 +330,7 @@ export function buildWorld4(L, scene, Q = 1) {
       if (ev.k === 'w4einsturz') { holeT = 0; arena?.einsturz(); portal.visible = true; sunPortal.visible = true; return; }
     },
     update(dt, t, camPos, fx, andere) {
-      FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
+      hoehle?.vor(); FROST.value = 0; FOLIAGE.value = 0; WIND.value = t * (MD.storm ? 2.2 : 1); RFT.value = t * (MD.storm ? 1.4 : 1);
       mood.wetter?.lichter(pool); mood.update(dt, t, camPos);
       // Im Tempel gilt das eigene Licht der Halle: Sonne, Himmelsschein und Nebel der Höhle treten am Tor weich zurück
       if (halle) { const m = Math.max(Math.abs(camPos.x - G.x), camPos.z - G.z, G.z - camPos.z), k = Math.max(0, Math.min(1, (28.5 - m) / 4)), w = k * k * (3 - 2 * k); arena.update(dt, t, camPos); arena.sturzlauf(dt, t, fx); halle.update(dt, t, camPos); arena.gruppe.visible = halle.gruppe.visible;
@@ -352,6 +356,7 @@ export function buildWorld4(L, scene, Q = 1) {
         pool.forEach((pl, i) => { const s = near[i]?.[0]; if (!s || near[i][1] > 34 * 34) { pl.userData.s = null; pl.intensity = 0; return; } pl.userData.s = s; pl.color.set(s.c); pl.position.set(s.x, s.y, s.z); }); }
       for (const pl of pool) { const s = pl.userData.s; if (s) pl.intensity = s.k * MD.lights * (0.9 + Math.sin(t * 9 + s.x) * 0.06); }
       if (hand) hand.position.set(camPos.x, camPos.y + 0.4, camPos.z);
+      hoehle?.nach(dt, t, camPos);
     },
   };
 }

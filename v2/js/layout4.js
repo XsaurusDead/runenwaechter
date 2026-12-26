@@ -14,6 +14,7 @@ import { verteileArten, richtePyramide } from './pyramidenbau.js';
 import { passeAn } from './umriss.js';
 import { sonnentempel } from './arenaplan.js';
 import { STADT, stadtrahmen, podest, stadt } from './bauplan4.js';
+import { waehleHoehle, baueHoehle, richteHoehleEin, hoehlenDach } from './hoehlenplan.js';
 import { waehleOrte4, schliesseAn4, baueOrte4, ankunft4, wegrand4, quellHoehe, QUELLE, FUNDE4 } from './weite4.js';
 
 export const R4 = 190;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
@@ -122,16 +123,17 @@ export function makeLayout4(seed = 9101) {
     if (!sand) { const [u, v] = C.uv(x, z); if (Math.abs(u) < 33 && Math.abs(v) < 15) h += podest(u, v); }   // Stufen und Terrasse des Palasts, Pavillon
     // Eingestürzter Boden in der Halle der großen Pyramide (nach dem Sieg): tiefes Loch, unten das Portal
     if (L.holeOpen) { const dh = Math.hypot(x - G.hole.x, z - G.hole.z); if (dh < G.hole.r) h = G.y - 15.5; }
+    if (L.grotte && x * x + z * z > 19600) h = hoehlenDach(L.grotte, x, z, h);
     return h;
   };
-  const heightAt = (x, z) => hoehe(x, z, false);
+  const heightAt = (x, z) => { const u = L.grotte && x * x + z * z > 22500 ? L.grotte.boden(x, z) : null; return u ?? hoehe(x, z, false); };   // in der Skorpiongruft deren Boden
   // Schacht unter der Halle: wer einmal im Loch ist, bleibt darin (sonst hebt einen der Rand wieder in die Halle hinauf)
   L.groundAt = (x, z, y) => L.holeOpen && y < G.y - 0.7 && Math.hypot(x - G.hole.x, z - G.hole.z) < G.hole.r + 3 ? G.y - 15.5 : heightAt(x, z);
   L.schacht = (p, y) => { if (!L.holeOpen || y > G.y - 0.7) return; const dx = p.x - G.hole.x, dz = p.z - G.hole.z, d = Math.hypot(dx, dz), m = G.hole.r - 0.45; if (d > m && d < G.hole.r + 3) { p.x = G.hole.x + dx / d * m; p.z = G.hole.z + dz / d * m; } };
   L.heightAt = heightAt; L.sandAt = (x, z) => hoehe(x, z, true);   // sandAt: Netz des Sandes; unter dem Prozessionsweg läuft er eben weiter, sonst läge er genau auf Höhe des Pflasters
   const pad = L.ebne = (x, z, r2, b = 4) => flats.push({ x, z, r: r2, b, y: baseH(x, z) });   // ebnet den Sand unter einem Bauwerk (auch für Teeplatz und Töpferei, lebensplan.js)
   const lowAt = (x, z, e) => { let y = heightAt(x, z); for (let i = 0; i < 8; i++) y = Math.min(y, heightAt(x + Math.cos(i * 0.7854) * e, z + Math.sin(i * 0.7854) * e)); return y; };   // tiefster Punkt unter einer Grundfläche
-  L.walk = (x, z) => Math.hypot(x, z) < WALK4;
+  L.walk = (x, z) => Math.hypot(x, z) < WALK4 || !!L.grotte?.drin(x, z, 0.1); L.drin = (x, z, m) => !!L.grotte?.drin(x, z, m); L.ceilAt = (x, z) => x * x + z * z > 22500 && L.grotte?.drin(x, z, 1) ? L.grotte.decke(x, z) : ceilAt(x, z);
 
   // ---------------------------------------------------------------- Orte belegen
   const sites = [];
@@ -180,6 +182,11 @@ export function makeLayout4(seed = 9101) {
     for (let i = 0; i < 480 && best; i++) { const q = C.W((i & 1 ? 1 : -1) * rnd(39, 50), (i & 2 ? 1 : -1) * rnd(41, 50)), u = p.toW((i & 4 ? 1 : -1) * (p.S / 2 + rnd(6, 16)), p.S / 2 + rnd(2, 12)), n = blocked(...a, ...q) + blocked(...q, ...u) + blocked(...u, ...f); if (n < best) { best = n; m = [q, u]; } }
     addPath([a, ...m, f, e]); p.vor = f; }
   schliesseAn4({ q: qw, O: L.gross, blocked, addPath, frame, pathDist, knoten: [...main.slice(1, -1).map(([x, z]) => ({ x, z })), ...pyrs.filter(p => p.vor).map(p => ({ x: p.vor[0], z: p.vor[1], pyr: 1 }))] });
+  // Skorpiongruft (hoehlenplan.js): begehbare Höhle in der Felswand, möglichst in der Nähe der großen Pyramide; ein Weg führt bis vor das Tor
+  { const norden = (a) => 9 * Math.max(0, 1 - Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))) / 1.5), M = L.grotte = waehleHoehle(4, { seed: L.seed, R: R4 - 18, nah: norden, orte: [...sites, ...pyrs.map(p => ({ x: p.x, z: p.z, r: p.S * 0.72 })), { x: L.start.x, z: L.start.z, r: 26 }, ...L.gross, ...segs.flatMap(([a, b, c, d]) => [[a, b], [c, d]]).map(([x, z]) => ({ x, z, r: 6 }))] }), e = M.eingaenge[0], V = e.toW(0, 11);
+    let best = null; for (const [x, z] of paths.flat()) { const l = Math.hypot(x - V[0], z - V[1]), n = blocked(x, z, ...V), w = n * 25 + l; if (!best || w < best.w) best = { w, x, z, n }; }
+    for (const m of [null, ...Array.from({ length: best.n ? 60 : 0 }, () => [(best.x + V[0]) / 2 + (qw() - 0.5) * 70, (best.z + V[1]) / 2 + (qw() - 0.5) * 70])]) { const P = m ? [[best.x, best.z], m, V] : [[best.x, best.z], V]; let n = 0; for (let i = 0; i + 1 < P.length; i++) n += blocked(...P[i], ...P[i + 1]); if (best.pn == null || n < best.pn) { best.pn = n; best.P = P; } }
+    addPath([...best.P, e.toW(0, 1.5)]); const [fx, fz] = e.toW(0, 1); M.y0 = baseH(...e.toW(0, 5)); flats.push({ x: fx, z: fz, r: 9.5, b: 8, y: M.y0 }); sites.push({ x: e.x, z: e.z, r: 11 }); }
   // Ankunftsplatz (weite4.js): Prachtstraße vom Durchgang aus, links ein Nomadenlager, rechts ein kleiner Garten mit Wasser
   { const [[ax, az], [bx, bz]] = main, rot = Math.atan2(ax - bx, az - bz), o = L.ankunft = frame({ k: 'ankunft', x: ax, z: az, r: 22, rot }), [mx, mz] = o.toW(0, -10); flats.push({ x: mx, z: mz, r: 21, b: 8, y: 0.4 }); sites.push({ x: mx, z: mz, r: 17 }); }
   L.quelle = L.ort.quelle || null;   // ab hier steht seine Drehung fest: Gelände mit See, Insel und Damm
@@ -196,6 +203,7 @@ export function makeLayout4(seed = 9101) {
   const light = (x, y, z, c, k = 1, o = {}) => L.lights.push({ x, y, z, c, k, ...o });
   const chest = (id, x, z, rot, y) => { L.chests.push({ id, x, z, rot, y }); col.addCircle(x, z, 0.55, 'chest'); if (y == null) F.add(F.rect(x, z, 0.7, 0.55, rot), 'truhe'); };
   const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
+  baueHoehle(L.grotte, L, WALK4 + 4); richteHoehleEin(L.grotte, { L, chest, camp });
   // Baustein in einer Pyramide: lokale Lage, Drehung relativ zur Pyramide
   const inP = (p, n, lx, lz, lrot = 0, s = 1, cr = 0, o = {}) => { const [x, z] = p.toW(lx, lz); return S(n, x, z, p.rot + lrot, s, 0, cr, 'ding', { y: p.y + (o.dy || 0), room: p.id, ...o }); };
   // An der Innenwand der Halle: side n (hinten), o (rechts, +x), w (links), s (Türseite); t = Lage entlang der Wand
@@ -392,13 +400,13 @@ export function makeLayout4(seed = 9101) {
     for (let t = len - 4, k = 0; t > Math.max(6, len - 40) && k < 8; t -= 7, k += 2) for (const sd of [-1, 1]) { const x = ax + ux * t - uz * 4.2 * sd, z = az + uz * t + ux * 4.2 * sd; if (inSquare(G, x, z, 1) || pyrs.some(p => p !== G && inSquare(p, x, z, 2.5)) || L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 2)) continue; if (put(0.3, 'SG_Widdersphinx', x, z, yaw - sd * Math.PI / 2, 1, 0, 0, 'saeule', { seg: [0.3, 1.0] })) pad(x, z, 2); } }
 
   // ---------------------------------------------------------------- Höhle: Felssäulen bis zur Decke, Felsen, Tropfsteine, Sand
-  const clear = (x, z, pad) => pathDist(x, z) > 2.8 + pad && !pyrs.some(p => inSquare(p, x, z, 6 + pad)) && !inStadt(x, z, 1.5 + pad) && Math.hypot(x - L.start.x, z - L.start.z) > 8 + pad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + pad) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1 + pad);
+  const clear = (x, z, pad) => pathDist(x, z) > 2.8 + pad && !L.grotte.weg(x, z, Math.max(0, pad)) && !pyrs.some(p => inSquare(p, x, z, 6 + pad)) && !inStadt(x, z, 1.5 + pad) && Math.hypot(x - L.start.x, z - L.start.z) > 8 + pad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + pad) && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1 + pad);
   const scatter = (n, pad, rmin, rmax, fn) => { for (let i = 0, k = 0; i < n * 40 && k < n; i++) { const a = r() * 6.283, d = rmin + Math.sqrt(r()) * (rmax - rmin), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, pad)) continue; if (fn(x, z, k) !== false) k++; } };
   const SAEULENFUSS = [[0, 0, 4.3], [14, 5.2, 1.4], [66, 5.5, 1.5], [120, 5.9, 1.4], [187, 5.2, 1.4], [241, 5.8, 1.4]];   // Umriss am Boden: Kern und fünf Ausläufer (Winkel in Grad, Abstand, Halbmesser)
   L.columns = [];   // gewaltige Felssäulen vom Boden bis zur Decke (SG_Felssaeule, in der Höhe gestreckt)
   for (let i = 0, n = 0; i < 1200 && n < 13; i++) { const a = r() * 6.283, d = rnd(60, WALK4 - 8), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 8) || L.columns.some(c => Math.hypot(c.x - x, c.z - z) < 40)) continue; const rr = rnd(4.5, 7), y = lowAt(x, z, rr * 0.9) - 0.4, w = r() * 6.283; const fs = put(0.5, 'SG_Felssaeule', x, z, w, rr / 6.4, 0, 0, 'fels', { y, sy: (ceilY(x, z) + 2 - y) / 32.6 / (rr / 6.4) }); if (!fs) continue; L.columns.push({ x, z, r: rr }); for (const [g, d2, q] of SAEULENFUSS) { const e = g * Math.PI / 180, lx = Math.cos(e) * d2, lz = Math.sin(e) * d2, k = rr / 6.4; col.addCircle(x + (lx * Math.cos(w) + lz * Math.sin(w)) * k, z + (lz * Math.cos(w) - lx * Math.sin(w)) * k, q * k, 'fels').of = fs; } n++; }
   // Felswände an der Höhlengrenze (zur Mitte gewandt)
-  for (const [zahl, weg, s0, s1, tief] of [[26, 3, 1.5, 2.0, -0.7], [30, 11, 2.2, 3.0, -1.6]]) for (let i = 0; i < zahl; i++) { const a = (i + (zahl > 26 ? 0.5 : 0)) / zahl * 6.283 + r() * 0.12, d = WALK4 + weg, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.pois.some(o => o.k === 'grabtunnel' && Math.hypot(o.x - x, o.z - z) < 24) || Math.hypot(x - L.start.x, z - L.start.z) < 20) continue; put(0.3, 'SG_Hoehlenwand', x, z, Math.atan2(-x, -z) + (r() - 0.5) * 0.5, s0 + r() * (s1 - s0), tief); }   // zwei Reihen: unten kleinere Bänke, darüber hohe Felsen
+  for (const [zahl, weg, s0, s1, tief] of [[26, 3, 1.5, 2.0, -0.7], [30, 11, 2.2, 3.0, -1.6]]) for (let i = 0; i < zahl; i++) { const a = (i + (zahl > 26 ? 0.5 : 0)) / zahl * 6.283 + r() * 0.12, d = WALK4 + weg, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.pois.some(o => o.k === 'grabtunnel' && Math.hypot(o.x - x, o.z - z) < 24) || Math.hypot(x - L.start.x, z - L.start.z) < 20 || L.grotte.weg(x, z, 6.5)) continue; put(0.3, 'SG_Hoehlenwand', x, z, Math.atan2(-x, -z) + (r() - 0.5) * 0.5, s0 + r() * (s1 - s0), tief); }   // zwei Reihen: unten kleinere Bänke, darüber hohe Felsen
   // Fundstücke am Wegrand (weite4.js), in jeder Karte andere
   L.funde = []; for (const [n, s, cr, l] of qw.shuffle([...FUNDE4]).slice(0, 15)) for (let i = 0; i < 90; i++) { const a = qw() * 6.283, d = 26 + Math.sqrt(qw()) * (WALK4 - 34), x = Math.cos(a) * d, z = Math.sin(a) * d, w = pathDist(x, z); if (w < cr + 2.2 || w > cr + 13 || !clear(x, z, cr) || L.funde.some(q => Math.hypot(q.x - x, q.z - z) < 24)) continue; let nah = segs[0], nd = 1e9; for (const g of segs) { const e = seg(x, z, ...g)[0]; if (e < nd) { nd = e; nah = g; } } const t = seg(x, z, ...nah)[1], rot = Math.atan2(nah[0] + (nah[2] - nah[0]) * t - x, nah[1] + (nah[3] - nah[1]) * t - z); if (!put(0.6, 'SG_' + n, x, z, rot, s, -0.04, cr, 'saeule')) continue; pad(x, z, cr + 0.6, 3); L.funde.push({ x, z }); sites.push({ x, z, r: cr + 1.4 }); if (l) light(x, l[0] * s, z, l[1], l[2], { glanz: 0.5 }); if (L.funde.length % 5 === 0) chest('c_fund' + L.funde.length, x + Math.sin(rot) * (cr + 1.3), z + Math.cos(rot) * (cr + 1.3), rot); break; }
   // Streuung: Großes zuerst, jedes Stück nur auf freiem Platz
@@ -445,6 +453,7 @@ export function makeLayout4(seed = 9101) {
   const have = new Set(L.statics.map(s => s.n));
   for (const n of SG_ALL) { if (SG_LIVE.has(n) || SG_KAMMER.has(n) || !FOOT4['SG_' + n] || have.has('SG_' + n)) continue;
     for (let i = 0; i < 200; i++) { const a = r() * 6.283, d = rnd(WALK4 - 26, WALK4 - 6), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3) || !put(0.3, 'SG_' + n, x, z, Math.atan2(-x, -z), 1, 0, 1.2, 'ding')) continue; pad(x, z, 2.5); sites.push({ x, z, r: 4 }); break; } }
+  L.statics = L.statics.filter(o => o.y != null || !L.grotte.weg(o.x, o.z)); L.small = L.small.filter(o => !L.grotte.weg(o.x, o.z));
   L.sgMissing = SG_ALL.filter(n => !SG_LIVE.has(n) && !L.statics.some(s => s.n === 'SG_' + n));
 
   // ---- Trockenes Dünengras, Dornbüsche und Kiesel (wiese.js, eigener Würfel): am Fuß von Felsen, Säulen und Pyramiden, in Inseln und entlang der Wege

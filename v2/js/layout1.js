@@ -8,6 +8,7 @@ import { Wiese } from './wiese.js';
 import { stube, bewohner } from './stuben.js';
 import { passeAn } from './umriss.js';
 import { ahnenhain } from './arenaplan.js';
+import { waehleHoehle, baueHoehle, richteHoehleEin, hoehlenDach } from './hoehlenplan.js';
 import { waehleOrte, schliesseAn, baueOrte, ankunft1, seeHoehe, SEE } from './weite1.js';
 
 export const R1 = 158; // begehbarer Radius
@@ -180,6 +181,10 @@ export function makeLayout1(seed = 1337) {
   addPath(way(L.grove, toward(L.shrine, L.grove, 4), 0.08));
   for (const T of L.towers) { const near = [L.cross, L.hamlet, L.farm, L.grove, campDoor, ...L.gross.map(o => { const [x, z] = o.toW(0, o.tor); return { x, z }; })].reduce((b, p) => dist(p, T) < dist(b, T) ? p : b); const [dx, dz] = T.toW(1, 4.5); addPath(way(near, { x: dx, z: dz }, 0.08)); }
 
+  // ---- Moosgrotte (hoehlenplan.js): begehbare Höhle im Berg am Kartenrand, wo am meisten Platz ist; ein Weg führt bis vor das Tor
+  const HG = L.grotte = waehleHoehle(1, { seed, R: R1 - 9, orte: [...sites.map(q => ({ x: q.x, z: q.z, r: (q.r || 8) + 3 })), ...segs.flatMap(([ax, az, bx, bz]) => [[ax, az], [bx, bz]]).map(([x, z]) => ({ x, z, r: 6 }))] });
+  { const e = HG.eingaenge[0], [x, z] = e.toW(0, 10), [x1, z1] = e.toW(0, 1.5), V = { x, z }, near = L.paths.flat().map(([a, b]) => ({ x: a, z: b })).reduce((b, p) => dist(p, V) < dist(b, V) ? p : b); addPath([...way(near, V, 0.08), [x1, z1]]); sites.push({ x: e.x, z: e.z, r: 11 }); }
+
   // ---- Gelände: Wellen mit gewürfelter Lage und ein paar Hügel und Senken
   const ph = [r() * 6.283, r() * 6.283, r() * 6.283, r() * 6.283];
   const hills = Array.from({ length: 12 }, () => ({ ...pol(r() * 6.283, R1 * Math.sqrt(rnd(0.03, 0.8))), h: rnd(-1.4, 4.2), w: rnd(14, 28) }));
@@ -237,7 +242,10 @@ export function makeLayout1(seed = 1337) {
   for (const o of L.gross) if (o.eben) pad(o.x, o.z, o.eben);
 
   // ab hier stehen alle ebenen Plätze fest: Höhen ab jetzt genau auf dem sichtbaren Geländenetz (400 m, 2-m-Raster, siehe world1.js)
-  L.heightAt = gridHeights(L.heightAt, FELD1.m, FELD1.n);
+  { const e = HG.eingaenge[0], [x, z] = e.toW(0, 1), P = pad(x, z, 9.5); P.fest = false; HG.y0 = P.h = L.heightAt(...e.toW(0, 4)); }
+  // Boden unter den Füßen: draußen das Gelände, in der Grotte deren Boden. oberAt ist immer das sichtbare Gelände, oberFein dasselbe ohne Raster (feines Netz am Tor)
+  { const ohne = L.heightAt; L.oberFein = (x, z) => hoehlenDach(HG, x, z, ohne(x, z)); const ober = L.oberAt = gridHeights(L.oberFein, FELD1.m, FELD1.n), ab = (HG.abstandMitte - 14) ** 2; L.heightAt = (x, z) => { const u = x * x + z * z > ab ? HG.boden(x, z) : null; return u ?? ober(x, z); }; }
+  L.drin = HG.drin; L.ceilAt = (x, z) => x * x + z * z > 16900 ? HG.decke(x, z) : Infinity; baueHoehle(HG, L, R1);
 
   // ---- Feste Objekte (Name, Position, Drehung, Größe, Höhenversatz); col = Kollisionsradius
   L.statics = []; L.inner = [];
@@ -395,6 +403,7 @@ export function makeLayout1(seed = 1337) {
 
   // ---- Bewuchs
   const free = (x, z, margin) => {
+    if (HG.weg(x, z, Math.max(0, margin * 0.5))) return false;
     for (const p of pads) if (Math.hypot(x - p.x, z - p.z) < p.r + margin) return false;
     if (Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + margin) return false;
     if (SE && Math.hypot(x - SE.x, z - SE.z) < SEE.r + 1.5 + margin) return false;
@@ -412,6 +421,7 @@ export function makeLayout1(seed = 1337) {
   const tg = tgVor, tkey = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
   const tryTree = (n, x, z, s, minD = 3.4) => {
     if (L.ahne && Math.hypot(x - L.ahne.x, z - L.ahne.z) < L.ahne.r) { r(); return false; }   // unter der Ahneneiche wächst nichts
+    if (HG.weg(x, z, 1.2)) { r(); return false; }
     const rad = (STAMM[n.replace(/_rand$/, '')] || 0.44) * s;
     for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++) { const a = tg.get(tkey(x + ix * 4, z + iz * 4)); if (a) for (const t of a) if (Math.hypot(t.x - x, t.z - z) < minD) return false; }
     if (Math.max(Math.abs(x), Math.abs(z)) > FELD1.m / 2 - 3 || (Math.hypot(x, z) < R1 - 3 && !clear(x, z, Math.max(0.5 * s, rad) + 0.35))) { r(); return false; }   // nicht neben das Geländenetz und nicht in Mauern, Zäune oder Dinge
@@ -490,6 +500,7 @@ export function makeLayout1(seed = 1337) {
   // ---- Gegnergruppen (erwachen, wenn ein Spieler nahe kommt), Hinterhalte und friedliches Wild
   L.camps = [];
   const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
+  richteHoehleEin(HG, { L, camp, chest: (id, x, z, rot) => { L.chests.push({ id, x, z, rot }); L.col.addCircle(x, z, 0.45, 'chest'); } });
   camp('hof', L.farm.x + 9, L.farm.z - 6, ['wolf', 'wolf', 'wolf']);
   camp('hain', L.grove.x, L.grove.z, ['wasp', 'wasp', 'wasp', 'wasp'], { fly: true });
   camp('teich', L.pond.x + L.pond.r + 4, L.pond.z - 3, ['snake', 'snake', 'spider']);
@@ -691,7 +702,7 @@ export function makeLayout1(seed = 1337) {
       if (best) { const n = Math.ceil(best.d / 1.2); L.pfade.push({ w: 1.15, p: [A, ...Array.from({ length: n + 1 }, (_, i) => punkt(V0, best.M, best.B, i / n))] }); } }
     const S = L.pfade.flatMap(q => q.p.slice(1).map((b, i) => [...q.p[i], ...b, q.w / 2])), auf = (x, z, d) => S.some(([ax, az, bx, bz, w]) => { const l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l)); return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < w + d; });
     L.grass = L.grass.filter(o => !auf(o.x, o.z, 0.05)); L.flowers = L.flowers.filter(o => !auf(o.x, o.z, 0.05)); L.small = L.small.filter(o => !auf(o.x, o.z, 0)); }
-  L.sites = sites;
+  L.sites = sites; for (const k of ['grass', 'flowers', 'bushes', 'small', 'trees', 'rocks']) L[k] = L[k].filter(o => !HG.weg(o.x, o.z)); L.stones = L.stones.filter(o => HG.abstand(o.x, o.z) > 0.6);
   passeAn(L);   // Hindernisse auf die sichtbare Form bringen (ganz zum Schluss, das Verteilen rechnet mit den einfachen Kreisen)
   return L;
 }

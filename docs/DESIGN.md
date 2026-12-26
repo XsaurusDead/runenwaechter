@@ -1758,3 +1758,10 @@ Der Weg vom Ankunftsraum zur großen Halle ist kein schmaler Gang mehr, sondern 
 ### Vorführmodus
 
 Mit `?vorfuehrung` hinter der Adresse startet das Spiel mit einem eigenen Spielstand, der nur im Arbeitsspeicher liegt: alle sechs Besen, 50.000 Münzen, 5 Rubine, alle Ebenen und Magier offen. Die echten Spielstände werden dabei weder gelesen noch geändert; ohne den Zusatz ist alles wie gewohnt. Beim Neuladen beginnt die Vorführung von vorn (`v2/js/progress.js`, `VORFUEHRUNG`).
+
+### Höhlen im Grasland und in der Wüste
+
+- **Moosgrotte** (Ebene 1) und **Skorpiongruft** (Ebene 4) sind begehbare Höhlen unter dem Hang am Kartenrand. Die Grundrisse stehen in `v2/js/hoehlenplan.js` (`HOEHLEN`), der Platz am Rand wird je Karte gewählt (`waehleHoehle`), Wände und Einrichtung setzen `baueHoehle` und `richteHoehleEin`. Die Form rechnet dieselbe Technik wie bei den Eisgrotten (`grotte2.js`), gezeichnet wird in `v2/js/hoehle.js`: Fels ohne Bildkoordinaten (von drei Seiten projiziert), Licht der Pilze und Feuer fest in die Ecken gerechnet.
+- In jeder Höhle wartet ein **Miniboss** (`v2/js/hoehlenbosse.js`): Morchelbart, der Sporenkönig, und Sereth, die Skorpionkönigin. Beide haben sieben eigene Angriffe, drei davon erst auf höheren Schwierigkeitsgraden. Dazu Truhen in den Kammern und hinter dem Boss.
+- In den Höhlen geht es nur zu Fuß, Besen landen am Eingang. Der Spielrand (`col.R`) gilt in der Höhle nicht (`col.ausser`).
+- **Weltenkarte unter der Erde:** Wer tief genug in einer Höhle steht (`inHoehle` in `karteninhalt.js`, mit etwas Spielraum am Tor), sieht statt der Landschaft den Grundriss dieser Höhle mit Hallen, Truhen, Miniboss und dem nächsten Ausgang. Das gilt für Moosgrotte, Eisgrotten und Skorpiongruft, in der großen Karte und im Zauberbuch.

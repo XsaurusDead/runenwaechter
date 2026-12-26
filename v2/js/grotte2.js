@@ -31,13 +31,14 @@ function abstand(t, x, z) {
 }
 function bodenIn(t, x, z) { if (t.art !== 'rampe') return t.y; const b = (x - t.x) * t.sn + (z - t.z) * t.c, L = t.L ?? 10; return t.y + rampeY(Math.max(0, Math.min(1, 0.5 - b / L))); }
 
-// winkel: Richtung der Höhle vom Tal aus, R: Abstand von z = 0 zur Talmitte
-export function planeGrotte({ winkel, R, r }) {
+// winkel: Richtung der Höhle vom Tal aus, R: Abstand von z = 0 zur Talmitte. plan (hoehlenplan.js): eigene Teile und Eingänge für andere Ebenen
+export function planeGrotte({ winkel, R, r, plan = null }) {
   const X = Math.cos(winkel) * R, Z = Math.sin(winkel) * R, rot = Math.atan2(-Math.cos(winkel), -Math.sin(winkel)), c = Math.cos(rot), s = Math.sin(rot);
-  const T = TEILE.map(t => { const q = { rot: 0, ...t }; q.c = Math.cos(q.rot); q.sn = Math.sin(q.rot); q.um = t.art === 'halle' ? 11.5 * t.s + 1 : t.art === 'kammer' ? 8 : 9; return q; });
+  const T = (plan?.teile || TEILE).map(t => { const q = { rot: 0, ...t }; q.c = Math.cos(q.rot); q.sn = Math.sin(q.rot); q.um = t.art === 'halle' ? 11.5 * t.s + 1 : t.art === 'kammer' ? 8 : 9; return q; });
   const G = { x: X, z: Z, rot, y0: 0, teile: T, toW: (x, z) => [X + x * c + z * s, Z - x * s + z * c], toL: (x, z) => { const dx = x - X, dz = z - Z; return [dx * c - dz * s, dx * s + dz * c]; } };
+  const [x0, x1, z0, z1] = plan ? G.rand = [Math.min(...T.map(t => t.x - t.um)) - 3, Math.max(...T.map(t => t.x + t.um)) + 3, Math.min(...T.map(t => t.z - t.um)) - 3, 13] : [-48, 104, -82, 13];
   let letztX = NaN, letztZ = NaN, letztD = 9, letztT = null;
-  const suche = (x, z) => { if (x === letztX && z === letztZ) return letztD; const dx = x - X, dz = z - Z, a = dx * c - dz * s, b = dx * s + dz * c; letztX = x; letztZ = z; letztD = 9; letztT = null; if (a < -48 || a > 104 || b > 13 || b < -82) return 9; for (const t of T) { if (Math.abs(a - t.x) > t.um || Math.abs(b - t.z) > t.um) continue; const d = abstand(t, a, b); if (d < letztD) { letztD = d; letztT = t; } } return letztD; };
+  const suche = (x, z) => { if (x === letztX && z === letztZ) return letztD; const dx = x - X, dz = z - Z, a = dx * c - dz * s, b = dx * s + dz * c; letztX = x; letztZ = z; letztD = 9; letztT = null; if (a < x0 || a > x1 || b > z1 || b < z0) return 9; for (const t of T) { if (Math.abs(a - t.x) > t.um || Math.abs(b - t.z) > t.um) continue; const d = abstand(t, a, b); if (d < letztD) { letztD = d; letztT = t; } } return letztD; };
   G.abstand = suche; G.drin = (x, z, m = 0) => suche(x, z) < m; G.teil = (x, z) => { suche(x, z); return letztT; };
   // Boden der Höhle (Weltkoordinaten) oder null, wenn dort keine ist
   G.boden = (x, z) => { const d = suche(x, z); if (d > 2.6) return null; const t = letztT; if (d > 0.6 && t.n === null) return null; const [a, b] = G.toL(x, z); return G.y0 + bodenIn(t, a, b); };
@@ -45,7 +46,7 @@ export function planeGrotte({ winkel, R, r }) {
   G.decke = (x, z) => { const d = suche(x, z); if (d > 2.6) return Infinity; const t = letztT, [a, b] = G.toL(x, z), y = G.y0 + bodenIn(t, a, b); if (t.art !== 'halle' && t.art !== 'kammer') return y + 3.7; const k = t.s || 1, h = t.art === 'halle' ? 9 * k : 5.6, q = hyp(a - t.x, b - t.z) / (t.art === 'halle' ? 11.2 * k : 6.3); return y + Math.max(3.7, h * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, q), 2.4)), 0.78) - 0.4); };
   // 0 = Tageslicht, 1 = tief unten
   G.tiefe = (x, z) => { const y = suche(x, z) < 2.6 ? bodenIn(letztT, ...G.toL(x, z)) : 0; return sm(-0.8, -6.6, y); };
-  G.eingaenge = [[-40, 5], [38.25, 8]].map(([x, z], i) => { const [wx, wz] = G.toW(x, z); return { i, x: wx, z: wz, rot, toW: (a, b) => G.toW(x + a, z + b), toL: (a, b) => { const q = G.toL(a, b); return [q[0] - x, q[1] - z]; } }; });
+  G.ein = plan?.ein || [[-40, 5], [38.25, 8]]; G.eingaenge = G.ein.map(([x, z], i) => { const [wx, wz] = G.toW(x, z); return { i, x: wx, z: wz, rot, toW: (a, b) => G.toW(x + a, z + b), toL: (a, b) => { const q = G.toL(a, b); return [q[0] - x, q[1] - z]; } }; });
   // Gelände über der Höhle: Der Berg reicht überall über die Decke, vor den Eingängen bleibt es eben
   G.dach = (x, z, h) => { for (const e of G.eingaenge) { const dx = x - e.x, dz = z - e.z; if (dx * dx + dz * dz > 1600) continue; const [a, b] = e.toL(x, z), k = sm(-1.9, -4.0, b) * sm(-36, -24, b) * sm(13.5, 8.2, Math.abs(a)); if (k > 0) { const z0 = G.y0 + 7.4 + Math.max(0, -b - 4) * 0.25; if (h < z0) h += (z0 - h) * k; } } return h; };
   G.halle = (k) => { const t = T.find(q => q.k === k), [x, z] = G.toW(t.x, t.z); return { x, z, y: G.y0 + t.y, s: t.s || 1, lx: t.x, lz: t.z }; };
@@ -54,7 +55,7 @@ export function planeGrotte({ winkel, R, r }) {
 
 // Wände als Strecken: Umriss der begehbaren Fläche (Marching Squares), zu langen Stücken zusammengefasst
 export function grottenWaende(G, col) {
-  const C = 0.8, x0 = -48, z0 = -80, nx = Math.ceil(152 / C), nz = Math.ceil(90 / C), F = new Float32Array((nx + 1) * (nz + 1)), at = (i, j) => F[j * (nx + 1) + i], f = (x, z) => { let d = 9; for (const t of G.teile) if (Math.abs(x - t.x) <= t.um && Math.abs(z - t.z) <= t.um) d = Math.min(d, abstand(t, x, z)); return d; };
+  const C = 0.8, [x0, xb, z0, zb] = G.rand || [-48, 104, -80, 10], nx = Math.ceil((xb - x0) / C), nz = Math.ceil((zb - z0) / C), F = new Float32Array((nx + 1) * (nz + 1)), at = (i, j) => F[j * (nx + 1) + i], f = (x, z) => { let d = 9; for (const t of G.teile) if (Math.abs(x - t.x) <= t.um && Math.abs(z - t.z) <= t.um) d = Math.min(d, abstand(t, x, z)); return d; };
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = f(x0 + i * C, z0 + j * C) - 0.30;   // die Strecken sind 0,3 m dick
   const K = new Map(), key = (p) => Math.round(p[0] * 200) + ',' + Math.round(p[1] * 200), S = [], add = (p, q) => { if (hyp(p[0] - q[0], p[1] - q[1]) < 1e-4) return; const n = S.length; S.push([p, q, false]); for (const e of [p, q]) { const k = key(e); if (!K.has(k)) K.set(k, []); K.get(k).push(n); } };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -65,7 +66,7 @@ export function grottenWaende(G, col) {
   const n0 = col.all.length, dp = (Q, a, b, aus) => { let m = 0, w = -1; const [ax, az] = Q[a], [bx, bz] = Q[b], l = hyp(bx - ax, bz - az) || 1e-9; for (let i = a + 1; i < b; i++) { const d = Math.abs((Q[i][0] - ax) * (bz - az) - (Q[i][1] - az) * (bx - ax)) / l; if (d > m) { m = d; w = i; } } if (m > 0.06) { dp(Q, a, w, aus); aus.push(Q[w]); dp(Q, w, b, aus); } };
   for (let i = 0; i < S.length; i++) {
     if (S[i][2]) continue; S[i][2] = true; const Q = [S[i][0], S[i][1]]; for (const vorn of [false, true]) for (;;) { const e = vorn ? Q[0] : Q[Q.length - 1], n = K.get(key(e)).find(q => !S[q][2]); if (n === undefined) break; S[n][2] = true; const p = key(S[n][0]) === key(e) ? S[n][1] : S[n][0]; vorn ? Q.unshift(p) : Q.push(p); }
-    const stuecke = Math.max(1, Math.ceil(Q.length / 40)); for (let k = 0; k < stuecke; k++) { const a = Math.floor(k * (Q.length - 1) / stuecke), b = Math.floor((k + 1) * (Q.length - 1) / stuecke), aus = [Q[a]]; dp(Q, a, b, aus); aus.push(Q[b]); for (let m = 0; m + 1 < aus.length; m++) { const vorn = aus[m][0] < 0 ? 5.6 : 8.6; if (aus[m][1] > vorn && aus[m + 1][1] > vorn) continue; const c = col.addSeg(...G.toW(...aus[m]), ...G.toW(...aus[m + 1]), 0.3, 'hoehle'); c.genau = true; } }   // vor den Eingängen bleibt es offen
+    const stuecke = Math.max(1, Math.ceil(Q.length / 40)); for (let k = 0; k < stuecke; k++) { const a = Math.floor(k * (Q.length - 1) / stuecke), b = Math.floor((k + 1) * (Q.length - 1) / stuecke), aus = [Q[a]]; dp(Q, a, b, aus); aus.push(Q[b]); for (let m = 0; m + 1 < aus.length; m++) { const vorn = G.ein.reduce((e, q) => Math.abs(q[0] - aus[m][0]) < Math.abs(e[0] - aus[m][0]) ? q : e)[1] + 0.6; if (aus[m][1] > vorn && aus[m + 1][1] > vorn) continue; const c = col.addSeg(...G.toW(...aus[m]), ...G.toW(...aus[m + 1]), 0.3, 'hoehle'); c.genau = true; } }   // vor den Eingängen bleibt es offen
   }
   return col.all.length - n0;
 }
