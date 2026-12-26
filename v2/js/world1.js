@@ -292,11 +292,12 @@ export function buildWorld1(source, scene, Q = 1) {
   // dahinter derselbe Baum als Fern-Variante ('<Name>_fern', zu wenigen großen Netzen zusammengefasst). Nichts blendet aus.
   const TREE = Math.round(38 + 20 * Q);
   const TN = HD ? GZ.baum : TREE, trees = new Scatter(TN), treesMid = HD ? new Scatter(TREE, TN) : null, treesFar = new StaticBatch({ lod: ['far', TREE], stufen: HD ? GZ.weit : undefined, verdeckt }), rim = fixed;
+  const riesen = HD && MH.leicht ? new StaticBatch({ lod: ['far', TREE], verdeckt }) : null;   // Riesenbäume (Weltenbaum, 2,5-fach) auf der Brille: auch fern das mittlere Modell, die Fernform zerfällt bei dieser Größe in Platten
   const big = (o) => `${cell(o.x, 24)},${cell(o.z, 24)}`;
   for (const t of L.trees) {
     const y = H(t.x, t.z) - 0.32;
     if (!lib[t.n + '_fern']) { rim.add(t.n, mtx(t.x, y, t.z, t.rot, t.s), big(t)); continue; }   // Waldrand: schon stark vereinfacht
-    trees.add(t.n, t.x, y, t.z, t.rot, t.s); treesMid?.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); treesFar.add(t.n + '_fern', mtx(t.x, y, t.z, t.rot, t.s), big(t));
+    trees.add(t.n, t.x, y, t.z, t.rot, t.s); treesMid?.add(lib[t.n + '_mittel'] ? t.n + '_mittel' : t.n, t.x, y, t.z, t.rot, t.s); if (riesen && t.s > 1.8 && lib[t.n + '_mittel']) riesen.add(t.n + '_mittel', mtx(t.x, y, t.z, t.rot, t.s), big(t)); else treesFar.add(t.n + '_fern', mtx(t.x, y, t.z, t.rot, t.s), big(t));
   }
   // Gras ebenso: nah jeder Halm, bis GRASS Meter eine leichtere, ausgedünnte Fernstufe; Blumen und Getreide bis GRASS, Kleinpflanzen bis 44 m
   const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD;   // halme: nahes Gras als Instanzen (als ein Netz wären es 60 MB)
@@ -333,7 +334,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Supply centers to the existing wind shader without fading bushes inside the map.
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
   for (const o of L.rocks) (mass(o.n, o.s) < 9 ? mittel : mid).add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
-  for (const b of [fixed, mittel, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, ...gMitte, gFar, deko, klein, windBushes, ...(HD ? [dekoI, kleinI] : [])]) b.build(group);
+  for (const b of [fixed, mittel, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, ...(riesen ? [riesen] : []), gNear, ...gMitte, gFar, deko, klein, windBushes, ...(HD ? [dekoI, kleinI] : [])]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };
