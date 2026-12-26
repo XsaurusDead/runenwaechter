@@ -105,8 +105,8 @@ export class Fliegen {
     d.position.x += x - x0; d.position.z += z - z0;
     // Höhe: nie unter die Schwebehöhe, nie zu hoch über das Land (draußen ab Geländehöhe 0, sonst sackte der Besen über Schluchten ab), unter Dächern flach
     const g = this.boden(L, x, z), dach = !this.ueber && this.unterDach(L, x, z, this.y); let hi = (L.flugMass ? Math.max(g, 0) : g) + this.oben(L); const De = this.voraus(L, x, z, g); if (De < Infinity) hi = Math.min(hi, Math.max(g + SCHWEBEN, De - RAUM)); const sinkt = this.sturzT > 0; if (sinkt) { this.sturzT -= dt; hi = Math.min(hi, Math.max(g + SCHWEBEN, this.sturz)); } if (dach) hi = Math.min(hi, g + 0.55);
-    if (this.y > hi) { this.y += (hi - this.y) * (1 - Math.exp(-dt * (dach || sinkt ? 9 : 4))); if (this.v.y > 0) this.v.y *= 0.8; } if (this.y < g + SCHWEBEN) { this.y += (g + SCHWEBEN - this.y) * (1 - Math.exp(-dt * 10)); if (this.v.y < 0) this.v.y = 0; }
-    { const D = this.decke(L, x, z); if (D < Infinity) this.y = Math.min(this.y, Math.max(g + SCHWEBEN, D - RAUM + 0.15)); }   // nie in den Fels über dem Kopf
+    if (this.y > hi) { this.y += Math.max(-11 * dt, (hi - this.y) * (1 - Math.exp(-dt * (dach || sinkt ? 9 : 4)))); if (this.v.y > 0) this.v.y *= 0.8; } if (this.y < g + SCHWEBEN) { this.y += (g + SCHWEBEN - this.y) * (1 - Math.exp(-dt * 10)); if (this.v.y < 0) this.v.y = 0; }
+    { const D = this.decke(L, x, z); if (D < Infinity) { const m = Math.max(g + SCHWEBEN, D - RAUM + 0.15); if (this.y > m) this.y = Math.max(m, this.y - 16 * dt); } }   // nie in den Fels über dem Kopf; zügig, aber nie ruckartig hinunter
     const f = this.y - d.position.y; d.position.y += Math.abs(f) > 3 ? f : f * (1 - Math.exp(-dt * 11)); R.jumpY = 0; return Math.hypot(this.v.x, this.v.z);
   }
   // Arena: weich hinausschieben. true, wenn sie im Weg war

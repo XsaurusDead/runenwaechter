@@ -18,10 +18,12 @@ const fort = (m) => !m || !m.visible || m.depthWrite === false || (m.transparent
 export function backeFlugkarte(renderer, scene, group, { R, oben = 40, feld = 0.5 }) {
   const N = Math.min(1024, Math.ceil(2 * R / feld / 4) * 4), cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.1, oben + 80); cam.position.set(0, oben, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(true);
   const rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+  // Ausgeblendet wird über die Ebene (layers), nicht nur über visible: Die Sichtprüfung der Zellen (cells.js) schaltet ihre Netze vor dem Zeichnen selbst wieder an, und dann würde die Farbe von Lichtschein und Glas als Höhe gelesen
+  const weg = (o) => { zurueck.push([o, o.visible, null, o.layers.mask]); o.visible = false; o.layers.mask = 0; };
   const zurueck = [], K = [], sicht = group.visible, neben = scene.children.filter(o => o !== group && o.visible), alles = ZELLEN.alles; group.visible = true; for (const o of neben) o.visible = false;
   group.traverse(o => {
-    if (!o.isMesh || o.isSkinnedMesh || o.userData.keinDach) { if (o.isMesh || o.isPoints || o.isSprite || o.isLine) zurueck.push([o, o.visible, null]), o.visible = false; return; }
-    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (fort(m) || o.geometry.isInstancedBufferGeometry) { zurueck.push([o, o.visible, null]); o.visible = false; return; }
+    if (!o.isMesh || o.isSkinnedMesh || o.userData.keinDach) { if (o.isMesh || o.isPoints || o.isSprite || o.isLine) weg(o); return; }
+    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (fort(m) || o.geometry.isInstancedBufferGeometry) { weg(o); return; }
     zurueck.push([o, o.visible, o.material]); K.push([o, luftig(m) ? FLOR : FEST, o.onBeforeRender]);
   });
   const alt = renderer.getRenderTarget(), xr = renderer.xr.enabled, auto = renderer.autoClear, farbe = renderer.getClearColor(new THREE.Color()), deck = renderer.getClearAlpha(), hg = scene.background, nebel = scene.fog, schatten = renderer.shadowMap.enabled, ton = renderer.toneMapping;
@@ -31,7 +33,7 @@ export function backeFlugkarte(renderer, scene, group, { R, oben = 40, feld = 0.
     for (const [o, m] of K) { o.material = m; o.onBeforeRender = THREE.Object3D.prototype.onBeforeRender; }
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.autoClear = true; renderer.clear(); renderer.render(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, N, N, B);
   } finally {
-    ZELLEN.alles = alles; for (const [o, , f] of K) o.onBeforeRender = f; for (const [o, v, m] of zurueck) { o.visible = v; if (m) o.material = m; } group.visible = sicht; for (const o of neben) o.visible = true;
+    ZELLEN.alles = alles; for (const [o, , f] of K) o.onBeforeRender = f; for (const [o, v, m, l] of zurueck) { o.visible = v; if (m) o.material = m; if (l !== undefined) o.layers.mask = l; } group.visible = sicht; for (const o of neben) o.visible = true;
     scene.background = hg; scene.fog = nebel; renderer.shadowMap.enabled = schatten; renderer.toneMapping = ton; renderer.setClearColor(farbe, deck); renderer.autoClear = auto; renderer.setRenderTarget(alt); renderer.xr.enabled = xr; rt.dispose();
   }
   const H = new Int16Array(N * N), S = new Uint8Array(N * N); let voll = 0;   // Zentimeter; Zeile 0 = Süden (+z)

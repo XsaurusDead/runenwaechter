@@ -229,14 +229,15 @@ export class Wasser {
     if (!this.kamera) { this.kamera = new THREE.CubeCamera(0.25, 420, this.ziel); this.kamera.coordinateSystem = r.coordinateSystem; this.kamera.updateCoordinateSystem(); } this.kamera.position.copy(this.ort); this.kamera.updateMatrixWorld(true);
     const weg = []; sz.traverseVisible(o => { const m = o.material; if (o.userData.himmel || !m || Array.isArray(m) || m.isShaderMaterial && m.side === THREE.BackSide) return; if (o === this.mesh || o.isPoints || o.isSprite || o.isSkinnedMesh || m.isShaderMaterial || m.blending === THREE.AdditiveBlending) weg.push(o); });
     const Z = abzug(N), alt = r.getRenderTarget(), xr = r.xr.enabled, sch = r.shadowMap.autoUpdate, an = this.seiten; r.xr.enabled = false; r.shadowMap.autoUpdate = false; this.ziel.texture.generateMipmaps = an === 5; Z.mat.uniforms.ton.value.set(r.toneMappingExposure / 1.05, r.toneMapping === THREE.ACESFilmicToneMapping ? 1 : 0);
-    for (const o of weg) o.visible = false; ZELLEN.grob = TEX.leicht ? 3 : 2;   // im kleinen Rundumbild genügt die grobe Fassung
-    try { r.setRenderTarget(Z.ziel); r.clear(); r.render(sz, this.kamera.children[an]); r.setRenderTarget(this.ziel, an); r.render(Z.szene, Z.cam); } finally { ZELLEN.grob = 0; r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; for (const o of weg) o.visible = true; }
+    for (const o of weg) o.visible = false; const eng = ZELLEN.enger; ZELLEN.grob = TEX.leicht ? 4 : 2; ZELLEN.enger = 0.5;   // im kleinen Rundumbild genügt die gröbste Fassung ohne fernen Kleinkram
+    try { r.setRenderTarget(Z.ziel); r.clear(); r.render(sz, this.kamera.children[an]); r.setRenderTarget(this.ziel, an); r.render(Z.szene, Z.cam); } finally { ZELLEN.grob = 0; ZELLEN.enger = eng; r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; for (const o of weg) o.visible = true; }
     if (++this.seiten === 6) { this.u.spiegel.value = this.ziel.texture; this.u.spiegelM.value.copy(this.ort); }
   }
   update(dt, t, cam, fx) {
     const U = this.u, f = this.haupt; this.t = U.t.value = t; const d = Math.hypot(cam.x - f.x, cam.z - f.z) - f.r;
     if (this.folgt) { const o = this.u.spiegelM.value; if (this.seiten === 0 && !this.neuOrt) this.neuOrt = new THREE.Vector3(cam.x, f.y + 1.1, cam.z); if (this.seiten === 6 && Math.hypot(cam.x - o.x, cam.z - o.z) > this.folgt) { this.neuOrt.set(cam.x, f.y + 1.1, cam.z); this.seiten = 0; } }
     if ((this.wahl -= dt) < 0) { this.wahl = 0.4; this.waehlen(cam.x, cam.z); }
+    if (this.seiten === 0 && !this.folgt && this.renderer && !ZELLEN.alles) while (this.seiten < 6) this.aufnehmen();   // Seen: alle sechs Seiten im ersten Bild, hinter der Schwarzblende. Später gäbe es beim Näherkommen sechs lange Bilder
     if (this.seiten < 6 && d < this.nah && this.renderer) { if (!TEX.leicht || (this.takt = !this.takt)) this.aufnehmen(); }   // Quest: jedes zweite Bild eine Seite
     else if (this.seiten === 6 && U.spiegelAn.value < 1) U.spiegelAn.value = Math.min(1, U.spiegelAn.value + dt * 3);
     this.beleuchten(); if (d > this.nah || this.eis) return;
