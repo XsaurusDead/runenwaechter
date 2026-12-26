@@ -6,7 +6,7 @@ import { werte } from './beute.js';
 import { lader } from './lader.js';
 
 let LEICHT = false; export const haendeLeicht = (l) => { LEICHT = l; };
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), c52 = Math.cos(52 * Math.PI / 180), s52 = Math.sin(52 * Math.PI / 180), E = new THREE.Euler(), q1 = new THREE.Quaternion(), qz = new THREE.Quaternion(), v1 = V(), v2 = V(), v3 = V(), UNTEN = V(0, -1, 0);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), c52 = Math.cos(52 * Math.PI / 180), s52 = Math.sin(52 * Math.PI / 180), E = new THREE.Euler(), q1 = new THREE.Quaternion(), qz = new THREE.Quaternion(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), UNTEN = V(0, -1, 0);
 const lage = (x, y, z, hand, ort) => { const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); return { q, p: ort.clone().sub(hand.clone().divideScalar(8).applyQuaternion(q)) }; };
 // Lage der Hand am Gegenstand: Achsen des Modells (rechts: Daumen, Finger, Handfläche; links zeigt x vom Daumen weg) und der Punkt der Hand (1/8 m), der auf dem Ort liegt
 export const SITZ = {
@@ -92,8 +92,8 @@ export class Hand extends THREE.Group {
     // Unterarm: zeigt zum Ellbogen. Ab 45 Grad gibt das Handgelenk weich nach und bleibt unter 72; zeigt die Hand zur eigenen Schulter, läuft er gerade durch
     if (ellbogen && K.Arm) { qz.copy(q1).invert(); v2.copy(ellbogen(v1, v3.set(0, 1, 0).applyQuaternion(qz))).sub(v1).applyQuaternion(q1).normalize(); const w = Math.acos(THREE.MathUtils.clamp(-v2.y, -1, 1)), m = (w < 0.785 ? w : 0.785 + 0.47 * (1 - Math.exp((0.785 - w) / 0.47))) * THREE.MathUtils.smoothstep(Math.PI - w, 0, 0.6);
       v2.y = 0; if (v2.lengthSq() > 1e-8) v2.normalize().multiplyScalar(Math.sin(m)); v2.y = -Math.cos(m); K.Arm.quaternion.setFromUnitVectors(UNTEN, v2); }
-    // Der Saum schwingt der Bewegung nach
-    if (this.alt) { v2.copy(v1).sub(this.alt).divideScalar(Math.max(dt, 0.004)).clampLength(0, 5); v3.copy(v2).sub(this.tempo ||= v2.clone()).divideScalar(Math.max(dt, 0.004)).clampLength(0, 28).applyQuaternion(q1); this.tempo.copy(v2); (this.ruck ||= V()).lerp(v3, Math.min(1, dt * 30)); this.traeg.lerp(v2, Math.min(1, dt * 9)); } else { this.alt = V(); this.tempo = null; } this.alt.copy(v1); v2.copy(this.traeg).applyQuaternion(q1);
+    // Der Saum schwingt der Bewegung nach (auch dem Fahrtwind). Die Finger spüren nur, was die Hand selbst tut: Gehen, Dash und Besenflug (traeger, das Gestell des Spielers) zählen nicht
+    if (this.alt) { v2.copy(v1).sub(this.alt).divideScalar(Math.max(dt, 0.004)).clampLength(0, 5); if (this.traeger) { v4.copy(v1).sub(this.traeger.position); v3.copy(v4).sub(this.eigen ||= v4.clone()).divideScalar(Math.max(dt, 0.004)).clampLength(0, 5); this.eigen.copy(v4); v4.copy(v3); } else v4.copy(v2); v3.copy(v4).sub(this.tempo ||= v4.clone()).divideScalar(Math.max(dt, 0.004)).clampLength(0, 28).applyQuaternion(q1); this.tempo.copy(v4); (this.ruck ||= V()).lerp(v3, Math.min(1, dt * 30)); this.traeg.lerp(v2, Math.min(1, dt * 9)); } else { this.alt = V(); this.tempo = this.eigen = null; } this.alt.copy(v1); v2.copy(this.traeg).applyQuaternion(q1);
     if (K.Saum1) { this.saum ||= K.Saum1.position.clone(); v3.copy(UNTEN).applyQuaternion(q1).applyQuaternion(qz.copy(K.Arm.quaternion).invert()); v3.y = 0; K.Saum1.position.copy(this.saum).addScaledVector(v3, 0.05); }
     for (const [n, f] of [['Saum1', 0.10], ['Saum2', 0.07]]) if (K[n]) K[n].quaternion.multiply(qz.setFromEuler(E.set(THREE.MathUtils.clamp(v2.z * f, -0.3, 0.3), 0, THREE.MathUtils.clamp(-v2.x * f, -0.3, 0.3))));
   }

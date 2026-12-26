@@ -92,6 +92,18 @@ function werkzeug(c, o) {
   return w;
 }
 
+// Ankunft (+z zeigt den Weg entlang): im Rücken der alte Torbogen, vorn Lampions über dem Weg, auf der einen Seite ein Picknick, auf der anderen das Lager eines Händlers
+export function ankunft1(c, o) {
+  const { L } = c; L.ankunft = o; o.y = L.heightAt(o.x, o.z); o.eben = 1; const w = werkzeug(c, o), { T, D } = w, frei = (x, z, r) => L.pathDist(...o.toW(x, z)) > r + 1.0;
+  T('MH_Ruine_Bogen', 0, -6.4, 0, Math.PI); for (const s of [-1, 1]) w.seg(s * 1.75, -6.4, s * 2.95, -6.4, 0.42);
+  T('MH_Lampionkette', 0, 7.4, 0); for (const s of [-1, 1]) w.kreis(s * 3, 7.4, 0.14);
+  if (frei(7.0, 2.2, 1.2)) { T('MH_Tafel_gedeckt', 7.0, 2.2, 0, 0.5); w.seg(7.0 - 0.7, 2.2 + 0.38, 7.0 + 0.7, 2.2 - 0.38, 0.75).niedrig = true; }
+  if (frei(-7.4, -2.6, 1.4)) { D('PropWagon', -7.4, -2.6, 0.9, 1, 1.2); w.kreis(-9.3, -4.2, 0.6); } if (frei(-6.6, 3.0, 1)) { T('MH_Lagerfeuer', -6.6, 3.0, 0, 0, 1, 0.75); w.fackel(-6.6, 3.0, 0.7); }
+  for (const [n, x, z, r, s, k] of [['MH_Vogeltraenke', 4.6, 5.9, 0, 1, 0.5], ['Bench', -8.7, 3.6, 1.8, 1, 0.6], ['Bench', -6.0, 5.2, 3.4, 1, 0.6], ['WeaponStand', -4.6, -4.2, 0.5, 1.15, 0.6], ['CrateWooden', -9.6, -0.4, 0.4, 1, 0.5], ['Barrel', -5.4, -1.2, 0, 1.05, 0.42], ['BarrelApples', 4.9, -1.2, 0, 1.1, 0.42], ['FarmCrateApple', 5.0, 0.2, 0.5, 1.3, 0.4], ['Blumenwagen', 7.6, -3.0, -0.9, 1, 1.0], ['BucketWooden_1', 5.9, -1.6, 0, 1.2, 0]]) if (frei(x, z, 0.7)) D(n, x, z, r, s, k);
+  w.blumen(6.8, 1.6, 4.2, 15, ['Flower_1_Single', 'Flower_7_Single', 'Flower_4_Single']); w.blumen(-7.0, 1.0, 4.2, 13, ['Flower_3_Single', 'Flower_4_Single', 'Flower_2_Single']); if (frei(9.4, -0.6, 0.6)) w.truhe(9.6, -0.6, -Math.PI / 2);
+  w.laterne(3.6, -4.8, Math.PI);
+}
+
 const HALB = (s, n) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * s);
 const BAU = {
   // Falkenburg: Ringmauer aus Bruchstein mit vier Ecktürmen, Torhaus zum Weg, Bergfried hinten, Bresche in der Rückwand; im Hof Lagerleben

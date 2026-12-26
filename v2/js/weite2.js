@@ -91,6 +91,23 @@ export function werkzeug(K, o) {
 const saum = (w, n, d0, d1, frei = 0.45) => { const N = ['TanneGross', 'TanneMittel', 'TanneKlein', 'TanneMittel', 'Frostbirke', 'TanneKahl']; for (let i = 0; i < n; i++) { const a = frei + (i + w.q() * 0.8) / n * (6.283 - 2 * frei), d = w.qr(d0, d1); w.baum(N[Math.floor(w.q() * N.length)], ...w.an(a, d), w.qr(0.8, 1.25)); } };
 const halme = (w, n, d0, d1) => { for (let i = 0; i < n; i++) { const a = w.q() * 6.283, d = w.qr(d0, d1); w.klein(w.q() < 0.7 ? 'Schneegras' : w.q() < 0.5 ? 'Schneehaufen' : 'Frostfarn', ...w.an(a, d), w.qr(0.7, 1.2)); } };
 
+// Ankunft: hinter dem Portal führt der Weg durch einen alten Torbogen. Links das Lager der Kundschafter (Zelte, Feuer, Schlittenhunde, Wachturm), rechts eine
+// warme Quelle unter dem Nordlichtbaum und ein Mammut, das seit der Eiszeit im Eis steht. Hier kämpft niemand
+export function ankunft2(K) {
+  const { L } = K, o = L.ankunft; o.y = L.heightAt(o.x, o.z); const w = werkzeug(K, o), { O, qr } = w, weg = (x, z, r) => { const [a, b] = o.toW(x, z); return L.pathDist(a, b) > r + 1.4; }, zu = (x, z, a, b) => Math.atan2(a - x, b - z);
+  w.T('RF_Bogen', 0, -9.0, 0, 1.15); for (const s of [-1, 1]) { w.kreis(s * 2.6, -9.0, 0.6); w.D('RF_Statue', s * 4.4, -5.2, -s * O, 1.15, 0.85, -0.04, { tag: 'wall' }); w.D('RF_Banner', s * 4.6, -9.0, 0, 1.2, 0.15); for (const z of [-2.6, -7.4, -12.6, -17.4]) w.eislicht(s * 3.1, z, 1.15); }
+  // Lager der Kundschafter
+  const fx = -9.4, fz = -8.0; if (weg(fx, fz, 1.6)) { w.feuer(fx, fz, 1.15, true); for (const a of [0.9, 2.6, 5.2]) w.D('RF_Baumstamm', fx + Math.sin(a) * 2.7, fz + Math.cos(a) * 2.7, a, 0.5, 0.5, -0.05); }
+  for (const [x, z] of [[-14.6, -4.6], [-13.0, -13.4]]) if (weg(x, z, 2.6)) { w.D('RF_Zelt', x, z, zu(x, z, fx, fz), 1.05, 1.7, -0.05, { tag: 'zelt' }); w.licht(x + (fx - x) * 0.4, z + (fz - z) * 0.4, 1.6, 'lamp', 0.8); }
+  if (weg(-18.4, -10.0, 2.4)) { w.T('RK_Wachturm', -18.4, -10.0, 1.2, 1, 0, { tag: 'wall' }); w.kreis(-18.4, -10.0, 1.9); w.licht(-18.4, -10.0, 9.4, 'fire', 0.8); }
+  if (weg(-7.6, -2.0, 2.4)) { w.schlitten(-8.0, -2.0, 0.25); w.hunde([[-5.4, -3.4, 1.0], [-6.6, -4.2, 3.0], [-4.9, -1.6, 5.0]]); }
+  for (const [n, x, z, a, s, cr, p] of [['RK_Hundehuette', -11.6, 0.6, 2.6, 1, 1.0], ['RK_Skistaender', -16.6, -0.6, 2.2, 1, 0.5], ['RF_Waffenstaender', -9.2, -14.6, 0.4, 1.1, 0.65], ['RF_Kiste', -17.2, -6.6, 0.4, 1, 0.55], ['RF_Fass', -16.6, -7.8, 0, 1, 0.42], ['RF_Kiste', -10.6, -15.8, 1.0, 0.9, 0.5], ['RF_Holzstapel', -14.6, -9.2, O, 1, 0.8], ['RK_Fahnenreihe', -12.4, -18.4, 0.1, 0.9, 0, { seg: [4.2, 0.15] }], ['RK_Fellrahmen', -6.4, -13.4, 0.6, 1, 0, { seg: [0.8, 0.3] }],
+    ['RF_Nordlichtbaum', 8.4, -4.4, 0.6, 1.7, 0.7, { tag: 'tree' }], ['RF_Schneemann', 6.4, 0.2, -2.2, 1.05, 0.65], ['RF_Eisschwan', 16.6, -3.2, -1.9, 1.6, 1.1], ['RF_Runenstein', 7.0, -14.8, -0.8, 1.3, 0.95, { tag: 'menhir' }], ['RF_Runenstein', 17.4, -16.8, -1.2, 1.4, 1.0, { tag: 'menhir' }]]) if (weg(x, z, 1.2)) w.D(n, x, z, a, s, cr, -0.04, p);
+  if (weg(12.8, -11.6, 4.0)) { w.D('RK_Frostmammut', 12.8, -11.6, zu(12.8, -11.6, 0, -2.0), 1.1, 3.4, -0.08, { tag: 'eis' }); w.licht(10.6, -8.4, 2.6, 'crystal', 1.2); } if (weg(11.6, -3.6, 1.8)) w.quelle(11.6, -3.6, 1.8); w.licht(8.4, -4.4, 6.4, 0x7affc8, 1.0);
+  for (const [x, z, s, c] of [[17.6, -8.0, 1.2, 1], [8.6, -17.6, 1.0, 0], [18.0, -12.6, 0.8, 0]]) if (weg(x, z, 1.4)) w.kristall(x, z, s, true, c);
+  if (weg(-15.8, -2.2, 0.6)) w.truhe(-17.6, -3.0, O); w.lampe(-4.6, -11.4, PI); w.lampe(5.0, -11.6, PI); w.D('RF_Wegweiser', 3.9, -13.8, 0.4, 1, 0.3);
+  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = s * qr(4.6, 18), z = qr(-18, 1), [a, b] = o.toW(x, z); if (L.pathDist(a, b) > 3 && Math.hypot(x - 12.8, z + 11.6) > 4.4) w.klein(['Schneegras', 'Eisblume', 'Frostfarn', 'Leuchtpilze', 'Schneegras', 'Frostbeeren'][i % 6], x, z, qr(0.9, 1.3), i % 6 === 1 || i % 6 === 3); }
+}
 export const BAU = {
   // Frostkloster: Mauern mit vier Ecktürmen, Kapelle, Kreuzgarten mit Brunnen, Friedhof der Mönche und ein Schlafhaus
   kloster(w) {

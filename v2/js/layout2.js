@@ -11,7 +11,7 @@ import { passeAn } from './umriss.js';
 import { winterhof } from './arenaplan.js';
 import { dorf, muehle, warte, burg, klippen, DORF_R, laterne } from './bauplan2.js';
 import { planeGrotte, grottenWaende, richteGrotteEin } from './grotte2.js';
-import { waehleOrte2, schliesseAn2, baueOrte2, FUNDE2 } from './weite2.js';
+import { waehleOrte2, schliesseAn2, baueOrte2, ankunft2, FUNDE2 } from './weite2.js';
 
 export const R3 = 185;                 // Rand des Tals (dahinter steigen die Berge an)
 export const WALK3 = R3 - 9;           // begehbarer Radius
@@ -110,6 +110,9 @@ export function makeLayout2(seed = 4711) {
   if (!crev.bridges.length) crev.bridges.push(0.5);
   crev.bridges.push(crev.bridges[0] < 0.5 ? rnd(0.72, 0.88) : rnd(0.12, 0.28));
   addPath(main);
+  const frame = (o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); o.toW = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; o.toL = (x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * c - dz * s, dx * s + dz * c]; }; return o; };
+  // Ankunftsplatz (weite2.js): ebene Fläche vom Portal aus den Weg entlang
+  { const [[ax, az], [bx, bz]] = main, o = L.ankunft = frame({ k: 'ankunft', x: ax, z: az, r: 20, rot: Math.atan2(ax - bx, az - bz) }), [x, z] = o.toW(0, -9); pad(x, z, 18, 8); }
 
   // ---------------------------------------------------------------- Frostsiegel (drei, weit verteilt)
   const sites = [];   // belegte Orte { x, z, r }
@@ -150,7 +153,6 @@ export function makeLayout2(seed = 4711) {
   const light = (x, y, z, c, k = 1, o = {}) => L.lights.push({ x, y, z, c, k, ...o });
   const chest = (id, x, z, rot) => { L.chests.push({ id, x, z, rot }); col.addCircle(x, z, 0.5, 'chest'); };
   const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
-  const frame = (o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); o.toW = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; o.toL = (x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * c - dz * s, dx * s + dz * c]; }; return o; };
   const BP = { L, col, S, light, chest, camp, r, rnd };
   const POOL = ['dorf', 'muehle', 'warte', 'hoehle', 'ruine', ...r.shuffle(['kristalle', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis'])];   // Eishöhle und Ruine immer (Nordlicht-Tunnel und -Ruine)
   const RAD = { dorf: DORF_R, muehle: 8, warte: 6, hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
@@ -310,6 +312,7 @@ export function makeLayout2(seed = 4711) {
   richteGrotteEin(G, { L, col, chest, camp });
   for (const e of G.eingaenge) { for (const sd of [-1, 1]) laterne(BP, ...e.toW(sd * 5.4, 9.2), G.rot + sd * -1.2); S('RF_Wegweiser', ...e.toW(3.0, 12.6), G.rot + 0.4, 1, -0.05, 0.3); S('RK_Eislaterne', ...e.toW(-2.7, 8.8), G.rot, 1.2, -0.05, 0.35); S('RK_Knochenhaufen', ...e.toW(-6.6, 11.4), 1, 1.1, -0.05, 0.8); }
   baueOrte2({ ...BP, r: makeRng((seed ^ 0x6d13) >>> 0) });
+  { const [x, z] = L.ankunft.toW(0, -9); sites.push({ x, z, r: 17 }); ankunft2({ ...BP, r: makeRng((seed ^ 0x2b9d) >>> 0) }); }
   // ---------------------------------------------------------------- Bewuchs und Felsen (Raureif-Frostwald)
   // Wälder als Flecken (eigene Dichtekarte), dazwischen offene Schneefelder
   const F = []; for (let i = 0; i < 5; i++) F.push([rnd(0.02, 0.05), rnd(0, 6.28), rnd(0.02, 0.05), rnd(0, 6.28)]);

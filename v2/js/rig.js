@@ -38,7 +38,7 @@ export class Rig {
     this.bracer = new THREE.Group(); this.bracer.add(this.bracerModel = instantiate('Armschiene'));
     // Hände im Handschuh: die rechte sitzt fest am Stab, die linke am Griff (VR) oder unter der Armschiene (Browser)
     this.handR = new Hand('R'); this.handR.haltung('Stab'); this.handR.position.copy(SITZ.Stab.p); this.handR.quaternion.copy(SITZ.Stab.q); this.wand.add(this.handR);
-    this.handL = new Hand('L'); this.linksZiel = { p: V(), q: new THREE.Quaternion() }; this.elle = V();
+    this.handL = new Hand('L'); this.handL.traeger = this.handR.traeger = this.dolly; this.linksZiel = { p: V(), q: new THREE.Quaternion() }; this.elle = V();
     this.schwung = { r: V(), l: V(), y: 0, p: 0, vy: 0, vp: 0, lauf: 0, weg: 0, t: 0, malt: 0, mx: 0, my: 0, stoss: -1, st: 0 };
     this.setDesktop();
 

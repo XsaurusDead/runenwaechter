@@ -14,7 +14,7 @@ import { verteileArten, richtePyramide } from './pyramidenbau.js';
 import { passeAn } from './umriss.js';
 import { sonnentempel } from './arenaplan.js';
 import { STADT, stadtrahmen, podest, stadt } from './bauplan4.js';
-import { waehleOrte4, schliesseAn4, baueOrte4, quellHoehe, QUELLE, FUNDE4 } from './weite4.js';
+import { waehleOrte4, schliesseAn4, baueOrte4, ankunft4, quellHoehe, QUELLE, FUNDE4 } from './weite4.js';
 
 export const R4 = 190;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const FELD4 = { m: 440, n: 220 };   // Kantenlänge des Geländes, Felder je Seite (Brille)
@@ -180,6 +180,8 @@ export function makeLayout4(seed = 9101) {
     for (let i = 0; i < 480 && best; i++) { const q = C.W((i & 1 ? 1 : -1) * rnd(39, 50), (i & 2 ? 1 : -1) * rnd(41, 50)), u = p.toW((i & 4 ? 1 : -1) * (p.S / 2 + rnd(6, 16)), p.S / 2 + rnd(2, 12)), n = blocked(...a, ...q) + blocked(...q, ...u) + blocked(...u, ...f); if (n < best) { best = n; m = [q, u]; } }
     addPath([a, ...m, f, e]); p.vor = f; }
   schliesseAn4({ q: qw, O: L.gross, blocked, addPath, frame, pathDist, knoten: [...main.slice(1, -1).map(([x, z]) => ({ x, z })), ...pyrs.filter(p => p.vor).map(p => ({ x: p.vor[0], z: p.vor[1], pyr: 1 }))] });
+  // Ankunftsplatz (weite4.js): Prachtstraße vom Durchgang aus, links ein Nomadenlager, rechts ein kleiner Garten mit Wasser
+  { const [[ax, az], [bx, bz]] = main, rot = Math.atan2(ax - bx, az - bz), o = L.ankunft = frame({ k: 'ankunft', x: ax, z: az, r: 22, rot }), [mx, mz] = o.toW(0, -10); flats.push({ x: mx, z: mz, r: 21, b: 8, y: 0.4 }); sites.push({ x: mx, z: mz, r: 17 }); }
   L.quelle = L.ort.quelle || null;   // ab hier steht seine Drehung fest: Gelände mit See, Insel und Damm
 
   // ---------------------------------------------------------------- Helfer
@@ -284,6 +286,7 @@ export function makeLayout4(seed = 9101) {
   S('SG_Brunnen', ...C.W(-9.6, 27.4), C.blick(0.4), 1, 0, 0.9); S('SG_Handkarren', ...C.W(6.8, 13.9), C.blick(2.2), 1, 0, 0.9);
 
   baueOrte4({ L, q: makeRng((L.seed ^ 0x6d13) >>> 0), S, K: bauer, light, chest, camp });
+  ankunft4({ L, q: makeRng((L.seed ^ 0x2b9d) >>> 0), S, K: bauer, light, chest, camp });
 
   // ---------------------------------------------------------------- Orte im Sand (alle neun; wer keinen Platz findet, rückt enger)
   const POOL = ['saeulenhalle', 'karawane', 'sphinx', 'baustelle', 'gerippe', 'treibsand', 'obelisken', 'kristalle'];

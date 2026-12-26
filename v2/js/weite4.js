@@ -83,6 +83,26 @@ function werkzeug(c, o) {
 }
 
 const PI = Math.PI;
+// Ankunftsplatz vor dem Flammendurchgang: gepflasterte Allee mit Obelisken, Widdersphingen und zwei Kolossen, links ein Nomadenlager mit Feuer (wärmt und heilt),
+// rechts ein Garten um eine Quelle mit einem gestrandeten Wüstenschiff. Der Weg führt entlang −z; was einem anderen Weg im Weg stünde, bleibt weg.
+export function ankunft4(c) {
+  const { L } = c, o = L.ankunft; o.y = L.heightAt(o.x, o.z); const w = werkzeug(c, o), { O, q } = w, weg = (x, z, r) => { const [a, b] = o.toW(x, z); return L.pathDist(a, b) > r + 1.4 && L.walk(a, b); };
+  for (let v = -2.4, i = 0; v > -21; v -= 4, i++) for (const s of [-1, 1]) w.platte(s * 1.52, v, i % 2 ? 0 : PI);
+  for (const s of [-1, 1]) {
+    w.T('SG_Obelisk', s * 6.4, -2.6, 0, 0.95, 1.1); w.licht(s * 6.4, -2.6, 7.4, 'rune', 0.5, { glanz: 0.5 });
+    for (const z of [-8.6, -14.2, -19.8]) w.T('SG_Widdersphinx', s * 4.7, z, -s * O, 1.05, 0, { seg: [0.3, 1.0] }); w.schale(s * 3.9, -5.4, 0.9); w.schale(s * 3.9, -17.0, 0.9);
+    w.T('SG_Kolossstatue', s * 10.8, -24.6, -s * 0.22, 1.05, 0, { seg: [3.4, 2.2] }); w.licht(s * 10.8, -21.6, 1.6, 'fire', 0.6, { glanz: 0.2 });
+  }
+  if (weg(-16.2, -8.4, 3.4)) { const x = -16.2, z = -8.4, r = O - 0.1; w.B('Zelt', x, z, r); const E = Array.from({ length: 8 }, (_, i) => { const a = r + (i + 0.5) / 8 * 6.2832; return [x + Math.sin(a) * 3.45, z + Math.cos(a) * 3.45]; }); for (let i = 0; i < 7; i++) w.seg(...E[i], ...E[i + 1], 0.15); w.licht(x + 1, z, 2.6, 'lamp', 1.2, { glanz: 0.3 }); w.truhe(-17.6, -8.4, O); }
+  if (weg(-10.4, -8.4, 1.6)) { const [a, b] = o.toW(-10.4, -8.4); L.fires.push({ x: a, z: b, r: 3.2 }); w.T('SG_Lagerfeuer', -10.4, -8.4, 0, 1.1, 0.75, { tag: 'feuer' }); c.light(a, 1.1, b, 'fire', 1.5, { fire: 1 }); for (const f of [2.2, 3.6, 5.2]) w.T('SG_Teppich', -10.4 + Math.sin(f) * 2.7, -8.4 + Math.cos(f) * 2.7, f + PI, 1); }
+  for (const [n, x, z, a, s, cr, p] of [['SG_Teeplatz', -11.6, -14.2, 0.6, 1.05, 1.5], ['SG_Kamel', -10.2, -2.4, 1.9, 1, 0, { seg: [0.2, 0.9] }], ['SG_Kamel', -13.2, -1.0, 1.2, 1, 0, { seg: [0.2, 0.9] }], ['SG_Kisten', -15.4, -3.2, 0.5, 1, 0, { seg: [1.2, 0.6] }], ['SG_Amphoren', -13.4, -11.8, 0, 1, 0.9], ['SG_Handkarren', -8.4, -13.4, 2.0, 1, 0.9], ['SG_Marktstand', -16.0, -14.6, 0.9, 1, 0, { seg: [0.9, 0.6] }], ['SG_Windspiel', -8.2, -4.4, 0.3, 1, 0.2],
+    ['SG_PalmeGross', 9.2, -5.0, 0.4, 1.05, 0.4, { tag: 'tree' }], ['SG_Palmengruppe', 16.0, -6.4, 2.0, 1, 1.4, { tag: 'tree' }], ['SG_Drachenbaum', 15.6, -12.6, 1.1, 1.35, 0.6, { tag: 'tree' }], ['SG_Feigenkaktus', 8.4, -12.8, 0.7, 1.15, 0.85], ['SG_Kugelkakteen', 9.0, -1.8, 0.2, 1.2, 0.6], ['SG_Saguaro', 17.6, -9.8, 0.9, 1.3, 0.5], ['SG_Riesenhand', 14.6, -1.4, 3.6, 1.15, 1.7], ['SG_Wuestenschiff', 17.4, -18.6, 0.7, 1.1, 0, { seg: [3.6, 1.7] }]])
+    if (weg(x, z, 1.2)) w.D(n, x, z, a, s, cr, -0.04, p);
+  if (weg(12.2, -9.0, 3.2)) { w.D('SG_Oase', 12.2, -9.0, 0.3, 1, 0); const [a, b] = o.toW(12.2, -9.0); L.springs.push({ x: a, z: b, r: 2.6 }); w.lotus(8.8, -8.8, 0.9); w.lotus(12.4, -5.0, 0.9); w.lotus(12.0, -13.2, 0.9); }
+  w.laterne(-7.0, -10.6, 0); w.laterne(7.2, -10.6, PI);
+  for (let i = 0; i < 26; i++) { const x = w.qr(6.4, 18), z = w.qr(-17, -1), [a, b] = o.toW(x, z); if (Math.hypot(x - 12.2, z + 9) > 4 && L.pathDist(a, b) > 3.4) w.D(i % 3 ? 'SG_Bluetenteppich' : 'SG_Wuestenbusch', x, z, q() * 6.283, w.qr(0.9, 1.3), 0, -0.03, { deko: 1 }); }
+}
+
 const BAU = {
   // Karawanserei: Handelshof hinter Mauern, Tor mit zwei Türmen, Händler, Brunnen, Stall für Kamele
   karawanserei(w) {

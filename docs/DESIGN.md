@@ -1721,6 +1721,14 @@ Alle Maße der Mine hängen an `GS` (Rastermaß 1,25 m) und `WEIT`: Hauptstrecke
 - **Instanzen statt Kopien (`Stufenwerk` in `cells.js`, 26.12.2026):** Häufige Bausteine (`inst` im `StaticBatch`: ab 45.000 bis 60.000 Ecken in Summe) liegen nur noch einmal im Grafikspeicher und behalten ihre Nah- und Fernstufen. Mine 402 → 211 MB, Grasland und Wüste je rund 70 MB weniger, das Bild bleibt gleich. `Weitenwerk` in `assets.js` staffelt die Sichtweite in der Wüste nach Größe.
 - **Oberkanten:** `setz` merkt sich die Höhe des Bauteils (`HOCH3`), seine Kollision hält Besenflieger nur bis zum Dach auf.
 
+## Ankunftsplätze (`ankunft1`, `ankunft2`, `ankunft4`)
+
+Jede Ebene empfängt den Spieler mit einem gestalteten Platz, `L.ankunft` ist sein Koordinatensystem. Hier steht nie ein Lager, der Weg bleibt frei, und alles weicht weiteren Wegen aus (`L.pathDist`).
+- **Ebene 1 (`weite1.js`):** alter Torbogen im Rücken, Lampions über dem Weg, links und rechts Picknick, Blumenwagen und das Lager eines Händlers.
+- **Ebene 2 (`weite2.js`):** Torbogen mit Bannern und Statuen, Lager der Kundschafter mit Wachturm und Schlittenhunden, warme Quelle unter dem Nordlichtbaum, ein Mammut im Eis.
+- **Ebene 3 und 5:** Stadt der Bergleute (`stadt3.js`) und Ankunftsraum (`gang5.js`).
+- **Ebene 4 (`weite4.js`):** Prachtstraße mit Obelisken, Widdersphingen und Kolossstatuen, links Nomadenlager, rechts ein Garten mit Wasser.
+
 ## Bildpacker für die Brille (`packbild.js`)
 
 - **Was:** Nach dem Hochladen rechnet die Grafikkarte jedes große Bild (ab 256 × 256) in ASTC 4×4 um: ein Byte je Bildpunkt statt vier. Der Bildspeicher einer Ebene sinkt auf etwa ein Drittel, und beim Zeichnen liest die Karte viel weniger. Dateien und Downloads bleiben gleich. Gebaut vom Artist der Gruppe (Paket 78).

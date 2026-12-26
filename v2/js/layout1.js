@@ -8,7 +8,7 @@ import { Wiese } from './wiese.js';
 import { stube, bewohner } from './stuben.js';
 import { passeAn } from './umriss.js';
 import { ahnenhain } from './arenaplan.js';
-import { waehleOrte, schliesseAn, baueOrte, seeHoehe, SEE } from './weite1.js';
+import { waehleOrte, schliesseAn, baueOrte, ankunft1, seeHoehe, SEE } from './weite1.js';
 
 export const R1 = 158; // begehbarer Radius
 export const FELD1 = { m: 400, n: 200 }; // Geländenetz: Kantenlänge in Metern, Felder je Seite (2-m-Raster)
@@ -232,7 +232,7 @@ export function makeLayout1(seed = 1337) {
     L.col.addCircle(cx, cz, 0.45, 'chest');
   }
   pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); { const p = pad(L.camp.x, L.camp.z, L.camp.r + 1), dx = campDoor.x - L.camp.x, dz = campDoor.z - L.camp.z, l = Math.hypot(dx, dz), q = pad(L.camp.x - dx / l * (L.camp.r + 3), L.camp.z - dz / l * (L.camp.r + 3), 7); q.h = p.h; }   // hinten auch unter der Ahneneiche eben
-  pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
+  pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 9);
   for (const T of L.towers) { const p = pad(T.x, T.z, 4); p.fest = true; T.y = p.h; } for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
   for (const o of L.gross) if (o.eben) pad(o.x, o.z, o.eben);
 
@@ -366,6 +366,7 @@ export function makeLayout1(seed = 1337) {
 
   L.lanterns = []; L.stones = []; L.flowers = []; L.small = []; L.rocks = []; L.trees = []; L.bushes = []; L.grass = [];
   baueOrte({ L, q: makeRng((seed ^ 0x3e17) >>> 0), S, fence, felsKreis });
+  ankunft1({ L, q: makeRng((seed ^ 0x2b9d) >>> 0), S, fence, felsKreis }, frame({ k: 'ankunft', x: L.start.x, z: L.start.z, rot: face(L.start.x, L.start.z, L.cross.x, L.cross.z) }));
   // Freier Platz: kein Hindernis im Umkreis rad
   const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
   // ---- Laternen entlang der Wege
