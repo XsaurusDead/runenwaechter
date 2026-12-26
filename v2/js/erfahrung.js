@@ -53,7 +53,7 @@ export class Erfahrung {
     this.tree = new Skilltree(c.scene, { baum: () => this.baum, frei: () => this.frei, xp: () => this.xp, lerne: (k) => this.lerne(k), rig: c.rig, vr: () => c.rig.mode === 'vr', imRun: () => c.state() !== 'hub' });
     this.Z = { p: V(), q: new THREE.Quaternion() }; this.brust = V(); this.anwenden();
   }
-  leereWerte() { return { rausch: 0, rauschT: 0, rache: 0, weich: 0, haut: 0, schild: 0, welle: 0, phoenix: true, zahl: 0 }; }
+  leereWerte() { return { rausch: 0, rauschT: 0, rache: 0, weich: 0, haut: 0, schild: 0, welle: 0, luft: 0, phoenix: true, zahl: 0 }; }
   get frei() { return this.c.state() === 'hub' ? 0 : Math.max(0, this.stufe - ausgegeben(this.baum)); }
   // Neuer Run: alles auf Anfang. Neue Ebene im selben Run: nur die Zähler der Ebene
   neu() { this.xp = 0; this.stufe = 1; this.baum = {}; this.kampf = this.leereWerte(); this.gezeigt = 0; this.barT = 0; this.anwenden(); }
@@ -81,14 +81,14 @@ export class Erfahrung {
   erlitten(ev) {   // Schaden nach allen Schutzwirkungen, 0 = abgefangen
     const L = this.c.LP, K = this.kampf; let a = ev.a; if (ev.fog) return a * (1 - SK.nebel);
     if (SK.schild && K.schild <= 0 && a >= 4) { K.schild = SK.schild; this.blase = 0.6; sfx('glas'); return 0; }
-    a *= (1 - SK.schutz) * (1 - (ev.m ? SK.nahS : SK.fernS)); if (SK.letzte && L.hp < L.maxHp * 0.3) a *= 1 - SK.letzte; if (K.haut > 0) a *= 1 - SK.haut; if (this.sprint) a *= 1 - SK.sprintD;
+    a *= (1 - SK.schutz) * (1 - (ev.m ? SK.nahS : SK.fernS)); if (SK.letzte && L.hp < L.maxHp * 0.3) a *= 1 - SK.letzte; if (K.haut > 0) a *= 1 - SK.haut; if (this.sprint) a *= 1 - SK.sprintD; if (this.c.me.flug) a *= 1 - SK.luftS; else if (K.luft > 0) a *= 1 - SK.luftA;
     if (SK.rache) K.rache = 4; return Math.max(1, a);
   }
   phoenix() { const L = this.c.LP, K = this.kampf; if (!SK.rette || !K.phoenix) return false; K.phoenix = false; L.hp = Math.round(L.maxHp * 0.5); L.invuln = 2.5; this.saeule.los(); return true; }
   gewichen() { const L = this.c.LP; if (!SK.weich) return; L.stamina = Math.min(L.maxStamina, L.stamina + 25); this.kampf.weich = 5; }
   sieg() { const L = this.c.LP, K = this.kampf; if (!L.alive) return; if (SK.killHp) L.hp = Math.min(L.maxHp, L.hp + SK.killHp); if (SK.killMana) L.mana = Math.min(L.maxMana, L.mana + SK.killMana); if (SK.rausch) { K.rausch = Math.min(5, K.rausch + 1); K.rauschT = 8; } if (SK.echo && Math.random() < SK.echo) { for (const k in this.c.cds()) this.c.cds()[k] = 0; this.c.hinweis('Alle Zauber bereit!', '#9fe8ff'); sfx('rune'); } }
   // Zuschlag auf den Schaden eines Zaubers, geht mit dem Zauber zum Host
-  zuschlag() { const L = this.c.LP, K = this.kampf; let k = 0; if (L.hp > L.maxHp * 0.8) k += SK.voll; if (L.hp < L.maxHp * 0.4) k += SK.wut; if (L.mana > L.maxMana * 0.8) k += SK.ueber; if (K.rache > 0) k += SK.rache; if (K.rauschT > 0) k += SK.rausch * K.rausch; if (K.weich > 0) k += SK.weich; if (SK.ladung && ++K.zahl % 5 === 0) { k += SK.ladung; this.c.hinweis('Überladen!', '#9fd0ff'); } return Math.round(k * 100) / 100; }
+  zuschlag() { const L = this.c.LP, K = this.kampf; let k = 0; if (L.hp > L.maxHp * 0.8) k += SK.voll; if (L.hp < L.maxHp * 0.4) k += SK.wut; if (L.mana > L.maxMana * 0.8) k += SK.ueber; if (K.rache > 0) k += SK.rache; if (K.rauschT > 0) k += SK.rausch * K.rausch; if (K.weich > 0) k += SK.weich; if (this.c.me.flug) k += SK.luftD; if (SK.ladung && ++K.zahl % 5 === 0) { k += SK.ladung; this.c.hinweis('Überladen!', '#9fd0ff'); } return Math.round(k * 100) / 100; }
 
   oeffne() { if (this.tree.open) { this.tree.verberge(); sfx('draw'); } else this.tree.zeige(); }
   zu(sofort) { this.tree.verberge(sofort); }
@@ -102,7 +102,7 @@ export class Erfahrung {
     M.lookAt(h, Z.p, UP); Z.q.setFromRotationMatrix(M); return Z;
   }
   update(dt, orte) {
-    const K = this.kampf, h = this.c.rig.headPos(), s = this.c.state(); for (const k of ['rauschT', 'rache', 'weich', 'haut', 'schild', 'welle']) if (K[k] > 0) K[k] -= dt; if (K.rauschT <= 0) K.rausch = 0; this.blase = Math.max(0, (this.blase || 0) - dt);
+    const K = this.kampf, h = this.c.rig.headPos(), s = this.c.state(); for (const k of ['rauschT', 'rache', 'weich', 'haut', 'schild', 'welle', 'luft']) if (K[k] > 0) K[k] -= dt; if (K.rauschT <= 0) K.rausch = 0; this.blase = Math.max(0, (this.blase || 0) - dt);
     this.brust.set(h.x, h.y - 0.42, h.z); this.funken.update(dt, this.brust); this.saeule.update(dt, orte);
     if (this.tree.open && (s === 'menu' || s === 'end')) this.zu(true); if (this.tree.da && this.tree.G.visible) this.tree.update(dt, this.lage());
     // Leiste: erscheint nur kurz nach neuer Erfahrung, unten im Blick

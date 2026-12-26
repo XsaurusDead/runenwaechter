@@ -62,5 +62,11 @@ export function kammersicht(L) {
     const dx = cx - p.x, dz = cz - p.z, A = dx * p.c - dz * p.s, C = dx * p.s + dz * p.c; if (C < p.um - 0.6) return true;
     const ex = mx - p.x, ez = mz - p.z, x = ex * p.c - ez * p.s, z = Math.min(p.hi - 0.05, ex * p.s + ez * p.c), t = (C - z) / (C - p.hi); return x + r < Math.min(A + (-p.tor - A) * t, A + (p.tor - A) * t) || x - r > Math.max(A + (p.tor - A) * t, A + (-p.tor - A) * t);
   };
-  return { draussen, drinnen };
+  // figur: Gegner, Tiere und Truhen stehen mal in einer Halle, mal davor. Unter dem Boden der Pyramide (Bosshalle) gilt keine Sperre
+  const figur = (cx, cy, cz, B, b) => {
+    const mx = (B[b] + B[b + 3]) / 2, mz = (B[b + 2] + B[b + 5]) / 2; let drin = false;
+    for (const p of P) { const dx = mx - p.x, dz = mz - p.z; if (dx * dx + dz * dz > p.um * p.um * 2) continue; if (B[b + 4] < p.y || cy < p.y - 0.5) return false; const x = dx * p.c - dz * p.s, z = dx * p.s + dz * p.c; if (Math.abs(x) < p.hi && Math.abs(z) < p.hi) drin = true; break; }
+    return drin ? drinnen(cx, cy, cz, B, b) : draussen(cx, cy, cz, B, b);
+  };
+  return { draussen, drinnen, figur };
 }

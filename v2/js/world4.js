@@ -7,7 +7,7 @@
 // Oasensee und der Deckenschmuck (Tropfsteine, Wurzeln, Sonnenkristall, Sternenhimmel, Glutadern); sie ersetzen die frühere
 // Darstellung am selben Ort, die nur noch einspringt, wenn ein Modell fehlt.
 import * as THREE from 'three';
-import { still } from './scenegraph.js';
+import { still, unterTage } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, Wasser, Fische, treibend, lichtAus } from './wasser.js';
 import { lib, instantiate, eigenesMat, StaticBatch, Scatter, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated, Weitenwerk } from './assets.js';
@@ -319,6 +319,7 @@ export function buildWorld4(L, scene, Q = 1) {
 
   const hoehle = L.grotte && hoehleDa() ? new Hoehle(L, { group, scene, mood, feuer: fireLight, tor: new THREE.Color(MD.fog[0]).lerp(new THREE.Color(0xffffff), 0.2) }) : null;
   return {
+    sperre: (x, y, z, B, b) => unterTage(L.grotte, hoehle, B, b) || sicht.figur(x, y, z, B, b),
     group, hoehle, nebelBasis: hoehle?.basis || null, fog: scene.fog, background: scene.background, sunDir: null, sunOccluders: [], foliage: 0,
     dispose() { disposeGroup(group); },
     reset: resetAll,

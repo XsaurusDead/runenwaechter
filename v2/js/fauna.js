@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { creatures, loadCreature, spawnCreature } from './assets.js';
 import { makeRng } from './rng.js';
 import { GLOW } from './fx.js';
-import { hinten, takt, knochenVon } from './scenegraph.js';
+import { hinten, verborgen, takt, knochenVon } from './scenegraph.js';
 
 export const FAUNA = {
   1: ['ladybug', 'blue_wing', 'sky_swallow', 'glowfly'],
@@ -56,7 +56,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
     reset: respawn,
     update(dt, cam) {
       if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) respawn(); return; }
-      const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near && !hinten(s.x, s.z, 9);
+      const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near && !hinten(s.x, s.z, 9) && !(dc > 3 && verborgen(s.x, s.y, s.z, 0.8, 1));
       if (s.dead) {
         // Flieger stürzen immer schneller und behalten etwas Schwung; liegen, dann versinken sie im Boden
         let gy = H(s.x, s.z); if (k.m !== 'walk' && s.y > gy + 0.01) { s.vy += 7 * dt; s.x += Math.sin(s.yaw) * k.v * 0.5 * dt; s.z += Math.cos(s.yaw) * k.v * 0.5 * dt; gy = H(s.x, s.z); s.y = Math.max(gy, s.y - s.vy * dt); s.dead = Math.max(s.dead, 1.3); }

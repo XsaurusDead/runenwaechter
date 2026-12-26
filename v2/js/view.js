@@ -12,8 +12,6 @@ import { Auftritte } from './auftritt.js';
 import { Wiederkehr } from './wiederkehr.js';
 import { spawnCreature, instantiate, lib, creatures } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Besenstueck } from './besenfund.js';
-import { BESEN } from './besen.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { NEU_KEYS } from './zauberwesen.js';
 import { seltenheit, ELEMENT, SPELLS } from './spells.js';
@@ -22,7 +20,7 @@ import { bosswerk, augenfrei } from './bosswerk.js';
 import { werkDa } from './sternenwerk.js';
 import { Balken } from './anzeigen.js';
 import { Beutestueck, Rubinstueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
-import { hinten, takt, knochenVon } from './scenegraph.js';
+import { hinten, verborgen, takt, knochenVon } from './scenegraph.js';
 import { beginne, schritt, ruck } from './sterben.js';
 import { Truhen } from './truhen.js';
 
@@ -169,7 +167,7 @@ export class View {
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
       const netze = []; for (const w of [body, lid]) w.traverse(o => { if (o.isMesh) { const N = truhenNetze(o.geometry); if (N[2] !== o.geometry) netze.push([o, N]); } });
-      this.chests[c.id] = { g, lid, gl, netze, stufe: 0, opened: false, locked: boss, openT: -1 }; this.truhen.neu(this.chests[c.id], { boss, fest: c.y != null });
+      this.chests[c.id] = { g, lid, gl, netze, drin: !!(c.house || c.tower), stufe: 0, opened: false, locked: boss, openT: -1 }; this.truhen.neu(this.chests[c.id], { boss, fest: c.y != null });
     }
   }
 
@@ -401,7 +399,6 @@ export class View {
   samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : []), ...[...VORAB.values()].filter(q => q.ebene === this.ctx.ebene).map(q => q.netz ??= q.fn())]; }
 
   createPick(kind, q, spell) {
-    if (kind === 'besen') { const col = BESEN[q]?.farbe ?? 0xffffff, mesh = new Besenstueck(q | 0, glow(col, 1, 0.7)); this.scene.add(mesh); return { mesh, kind, col }; }   // Seltenheit des Besens steht in q
     if (kind === 'rubin') { const mesh = new Rubinstueck(glow(0xff3050, 1, 0.7)); this.scene.add(mesh); return { mesh, kind, col: 0xff4060 }; }
     const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(4, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? Math.min(3, stufe) : ''), neu = fundDa(n);
     const col = { mana: 0x4a8cff, trank: 0xff4a5a, rolle: seltenheit(stufe).color, schluessel: 0xffd040, seele: 0xb8ffd8, muenzen: 0xffc83a }[art], alt = neu ? null : new THREE.Group();   // alt: Modell aus dem Kit, falls das Fundstück noch nicht geladen ist oder fehlt
@@ -552,8 +549,9 @@ export class View {
     this.updateFog(dt);
     this.time += dt; this.frame = (this.frame || 0) + 1;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(this.auge ||= V());
+    const weitT = Math.min(80, this.scene.fog?.far ?? 80);   // draußen bis in den Dunst zu sehen, in Haus und Turm nur aus der Nähe
     for (const kiste in this.chests) { const c = this.chests[kiste];
-      const d = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z), [a, b] = TRUHE_AB[+!!istLeicht()], q = d > b - (c.stufe > 1) ? 2 : d > a - (c.stufe > 0) ? 1 : 0; c.g.visible = d < 45;
+      const d = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z), [a, b] = TRUHE_AB[+!!istLeicht()], q = d > b - (c.stufe > 1) ? 2 : d > a - (c.stufe > 0) ? 1 : 0; c.g.visible = d < (c.drin ? 45 : weitT) && !(d > 5 && verborgen(c.g.position.x, c.g.position.y, c.g.position.z, 0.8, 1.6));
       if (q !== c.stufe) { c.stufe = q; for (const [o, N] of c.netze) o.geometry = N[q]; }
     }
     for (const [id, v] of this.enemies) {
@@ -564,7 +562,7 @@ export class View {
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
       { const ry = v.root.rotation.y, T = Math.max(dt, 1e-3), dx = (v.root.position.x - (v.lx ?? v.root.position.x)) / T, dz = (v.root.position.z - (v.lz ?? v.root.position.z)) / T, g = Math.min(1, dt * 9); v.lx = v.root.position.x; v.lz = v.root.position.z; v.wx = (v.wx || 0) + (dx - (v.wx || 0)) * g; v.wz = (v.wz || 0) + (dz - (v.wz || 0)) * g; v.gehT = (v.gehT || 0) + (Math.hypot(dx, dz) - (v.gehT || 0)) * g; v.vorT = (v.vorT || 0) + (dx * Math.sin(ry) + dz * Math.cos(ry) - (v.vorT || 0)) * g; }   // wirkliches Tempo und Anteil nach vorn (für laufe)
       const L = v.look, px = v.root.position.x, pz = v.root.position.z, off = Math.hypot(px - camPos.x, pz - camPos.z), dying = v.dead || v.st === 5;
-      v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14));
+      v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14) && !(off > 5 && !v.def?.boss && !v.def?.mini && verborgen(px, v.root.position.y, pz)));
       if (!v.root.visible && !dying && !L.fx) continue;
       if (px !== v.shx || pz !== v.shz) { v.shx = px; v.shz = pz; v.shy = this.L.heightAt(px, pz); }
       // Animation wählen

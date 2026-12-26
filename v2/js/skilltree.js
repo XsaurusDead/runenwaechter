@@ -1,13 +1,13 @@
-// Skilltree: Hologramm über dem linken Controller (Y, im Browser Tab). 82 Medaillons in fünf Zweigen auf einer flachen Schale, Verbindungen mit fließendem Licht, eine Tafel mit der Beschreibung.
+// Skilltree: Hologramm über dem linken Controller (Y, im Browser Tab). 97 Medaillons in sechs Zweigen auf einer flachen Schale, Verbindungen mit fließendem Licht, eine Tafel mit der Beschreibung.
 // Gezeigt wird mit dem Stab, gelernt mit dem rechten Abzug. Alles zusammen sind sechs Zeichenaufrufe; die Lage der Punkte steht fest, nur ihr Stand wandert in kleine Puffer.
 import * as THREE from 'three';
 import * as art from '../../sternensiegel/atelier.js';
 import { CanvasPanel } from './ui.js';
-import { ZWEIGE, KNOTEN, KANTEN, NACH_ID, RADIUS, erreichbar, kannLernen, ausgegeben, stand } from './faehigkeiten.js';
+import { ZWEIGE, KNOTEN, KANTEN, NACH_ID, RADIUS, RING, erreichbar, kannLernen, ausgegeben, stand } from './faehigkeiten.js';
 import { ZEICHEN, SPALTEN, ZEILEN, maleZeichen, zeichenbogen } from './faehigkeitszeichen.js';
 import { sfx } from './audio.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), N = KNOTEN.length, RAND = RADIUS + 0.95, MASS = 0.047;   // MASS: Meter je Ringabstand
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), N = KNOTEN.length, Z = ZWEIGE.length, RAND = RADIUS + 1.1, MASS = 0.043;   // MASS: Meter je Ringabstand
 const GROESSE = { klein: 0.33, gross: 0.42, krone: 0.52, bruecke: 0.36 }, ECKEN = { klein: 0, gross: 8, krone: 6, bruecke: 4 };
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
 // immer vor der Welt, aber untereinander und zum Stab richtig verdeckt (wie die Weltenkarte)
@@ -19,25 +19,25 @@ float feder(float k) { float q = k - 1.0; return 1.0 + 2.2 * q * q * q + 1.2 * q
 vec3 schale(vec2 p, float z) { float r = length(p), k = feder(reife(r)), w = (1.0 - k) * 1.7, c = cos(w), s = sin(w); p = mat2(c, s, -s, c) * p * max(k, 0.0); return vec3(p, z + dot(p, p) * 0.019 + (1.0 - k) * 1.4); }`;
 const schaleZ = (r) => r * r * 0.019;
 
-// ---- Grundbild: Nachthimmel mit fünf Sektoren, Goldringen, Zweignamen; unten zwei Streifen für die drehenden Runenbänder
+// ---- Grundbild: Nachthimmel mit einem Sektor je Zweig, Goldringen, Zweignamen; unten zwei Streifen für die drehenden Runenbänder
 function grundbild() {
   const n = 1536, c = document.createElement('canvas'); c.width = n; c.height = n + 128; const g = c.getContext('2d'), m = n / 2, u = m / RAND, tau = Math.PI * 2;
   let s = 7; const z = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const f = g.createRadialGradient(m, m, 0, m, m, m); f.addColorStop(0, 'rgba(26,44,84,0.96)'); f.addColorStop(0.55, 'rgba(9,18,42,0.94)'); f.addColorStop(0.93, 'rgba(4,8,22,0.92)'); f.addColorStop(1, 'rgba(4,8,22,0)'); g.fillStyle = f; g.fillRect(0, 0, n, n);
   g.save(); g.beginPath(); g.arc(m, m, m * 0.985, 0, tau); g.clip();
-  ZWEIGE.forEach((zw, i) => { const a = i * tau / 5 - Math.PI / 2, x = m + Math.cos(a) * m * 0.62, y = m + Math.sin(a) * m * 0.62, q = g.createRadialGradient(x, y, 0, x, y, m * 0.56), h = hex(zw.farbe); q.addColorStop(0, h + '4a'); q.addColorStop(0.5, h + '1c'); q.addColorStop(1, h + '00'); g.fillStyle = q; g.fillRect(0, 0, n, n); });
+  ZWEIGE.forEach((zw, i) => { const a = i * tau / Z - Math.PI / 2, x = m + Math.cos(a) * m * 0.62, y = m + Math.sin(a) * m * 0.62, q = g.createRadialGradient(x, y, 0, x, y, m * 0.56), h = hex(zw.farbe); q.addColorStop(0, h + '4a'); q.addColorStop(0.5, h + '1c'); q.addColorStop(1, h + '00'); g.fillStyle = q; g.fillRect(0, 0, n, n); });
   for (let i = 0; i < 520; i++) { const a = z() * tau, r = Math.sqrt(z()) * m, k = z(); g.globalAlpha = 0.12 + 0.5 * k * k; g.fillStyle = k > 0.8 ? '#ffe6b0' : '#bcd8ff'; g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, 0.7 + 1.7 * k * k * k, 0, tau); g.fill(); } g.globalAlpha = 1;
   // große Zeichen der Zweige, ganz zart
-  ZWEIGE.forEach((zw, i) => { const a = i * tau / 5 - Math.PI / 2; g.globalAlpha = 0.075; maleZeichen(g, zw.zeichen, m + Math.cos(a) * u * 4.4, m + Math.sin(a) * u * 4.4, u * 3.5, hex(zw.farbe)); g.globalAlpha = 1; });
+  ZWEIGE.forEach((zw, i) => { const a = i * tau / Z - Math.PI / 2; g.globalAlpha = 0.075; maleZeichen(g, zw.zeichen, m + Math.cos(a) * u * 4.4, m + Math.sin(a) * u * 4.4, u * 3.5, hex(zw.farbe)); g.globalAlpha = 1; });
   // Trennstrahlen zwischen den Zweigen
-  for (let i = 0; i < 5; i++) { const a = (i + 0.5) * tau / 5 - Math.PI / 2, q = g.createLinearGradient(m, m, m + Math.cos(a) * m, m + Math.sin(a) * m); q.addColorStop(0.1, 'rgba(240,205,140,0)'); q.addColorStop(0.5, 'rgba(240,205,140,0.26)'); q.addColorStop(1, 'rgba(240,205,140,0)'); g.strokeStyle = q; g.lineWidth = 2; g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * m, m + Math.sin(a) * m); g.stroke(); }
+  for (let i = 0; i < Z; i++) { const a = (i + 0.5) * tau / Z - Math.PI / 2, q = g.createLinearGradient(m, m, m + Math.cos(a) * m, m + Math.sin(a) * m); q.addColorStop(0.1, 'rgba(240,205,140,0)'); q.addColorStop(0.5, 'rgba(240,205,140,0.26)'); q.addColorStop(1, 'rgba(240,205,140,0)'); g.strokeStyle = q; g.lineWidth = 2; g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * m, m + Math.sin(a) * m); g.stroke(); }
   // Ringe durch die Knotenreihen, mit Teilstrichen
-  for (let r = 1; r <= 6; r++) { const q = (r * 0.93 + 0.35) * u; g.strokeStyle = `rgba(150,190,235,${r % 2 ? 0.13 : 0.2})`; g.lineWidth = r % 2 ? 1.2 : 1.8; g.beginPath(); g.arc(m, m, q, 0, tau); g.stroke(); for (let i = 0; i < 60; i++) { const a = i / 60 * tau, l = i % 5 ? 4 : 9; g.beginPath(); g.moveTo(m + Math.cos(a) * (q - l), m + Math.sin(a) * (q - l)); g.lineTo(m + Math.cos(a) * q, m + Math.sin(a) * q); g.stroke(); } }
+  for (let r = 1; r <= 6; r++) { const q = RING(r) * u; g.strokeStyle = `rgba(150,190,235,${r % 2 ? 0.13 : 0.2})`; g.lineWidth = r % 2 ? 1.2 : 1.8; g.beginPath(); g.arc(m, m, q, 0, tau); g.stroke(); for (let i = 0; i < 60; i++) { const a = i / 60 * tau, l = i % 5 ? 4 : 9; g.beginPath(); g.moveTo(m + Math.cos(a) * (q - l), m + Math.sin(a) * (q - l)); g.lineTo(m + Math.cos(a) * q, m + Math.sin(a) * q); g.stroke(); } }
   // Rand: Goldreif, Namen der Zweige im Bogen
   const gold = g.createLinearGradient(0, 0, n, n); for (const [t, q] of [[0, '#a0743c'], [0.3, '#ffe9a8'], [0.5, '#a87840'], [0.72, '#ffe6a0'], [1, '#9a7038']]) gold.addColorStop(t, q);
   g.strokeStyle = gold; g.lineWidth = 5; g.beginPath(); g.arc(m, m, m * 0.972, 0, tau); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(m, m, m * 0.957, 0, tau); g.stroke();
   g.font = `700 ${u * 0.46}px ${art.serif}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  ZWEIGE.forEach((zw, i) => { const t = [...zw.name.toUpperCase()], a0 = i * tau / 5 - Math.PI / 2, unten = Math.sin(a0) > 0.2, R = (RADIUS + 0.62) * u; let w = t.map(q => g.measureText(q).width + u * 0.05), l = w.reduce((a, b) => a + b, 0), x = -l / 2; for (let k = 0; k < t.length; k++) { const a = a0 + (unten ? -1 : 1) * (x + w[k] / 2) / R; x += w[k]; g.save(); g.translate(m + Math.cos(a) * R, m + Math.sin(a) * R); g.rotate(a + (unten ? -Math.PI / 2 : Math.PI / 2)); g.shadowColor = hex(zw.farbe); g.shadowBlur = 14; g.fillStyle = '#fff3d6'; g.fillText(t[k], 0, 0); g.shadowBlur = 0; g.fillText(t[k], 0, 0); g.restore(); } });
+  ZWEIGE.forEach((zw, i) => { const t = [...zw.name.toUpperCase()], a0 = i * tau / Z - Math.PI / 2, unten = Math.sin(a0) > 0.2, R = (RADIUS + 0.65) * u; let w = t.map(q => g.measureText(q).width + u * 0.05), l = w.reduce((a, b) => a + b, 0), x = -l / 2; g.save(); g.strokeStyle = 'rgba(6,12,30,0.96)'; g.lineWidth = u * 0.66; g.lineCap = 'round'; g.beginPath(); g.arc(m, m, R, a0 - l / 2 / R, a0 + l / 2 / R); g.stroke(); g.restore(); for (let k = 0; k < t.length; k++) { const a = a0 + (unten ? -1 : 1) * (x + w[k] / 2) / R; x += w[k]; g.save(); g.translate(m + Math.cos(a) * R, m + Math.sin(a) * R); g.rotate(a + (unten ? -Math.PI / 2 : Math.PI / 2)); g.shadowColor = hex(zw.farbe); g.shadowBlur = 14; g.fillStyle = '#fff3d6'; g.fillText(t[k], 0, 0); g.shadowBlur = 0; g.fillText(t[k], 0, 0); g.restore(); } });
   g.restore();
   // Streifen: Runenband und Zahnband
   g.save(); g.translate(0, n); g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round';
@@ -160,7 +160,7 @@ void main() { vec3 n = normalize(vN), v = normalize(vV), l = normalize(vec3(-0.4
       }
       const n = b[k.id] || 0, voll = n >= k.max, da = erreichbar(b, k);
       g.save(); g.fillStyle = f + '30'; g.strokeStyle = f; g.lineWidth = 4; g.beginPath(); g.arc(108, H / 2, 74, 0, 7); g.fill(); g.stroke(); g.restore(); maleZeichen(g, k.zeichen, 108, H / 2, 96, '#fff6e0');
-      art.label(g, k.name, 212, 64, 48, '#ffe5ae', 'left', W - 470, true, true); art.label(g, { gross: 'Kernfähigkeit', krone: 'Meisterschaft', bruecke: `${ZWEIGE[k.zweig].name} und ${ZWEIGE[(k.zweig + 1) % 5].name}` }[k.art] || ZWEIGE[k.zweig].name, W - 46, 48, 25, f, 'right', 250);
+      art.label(g, k.name, 212, 64, 48, '#ffe5ae', 'left', W - 470, true, true); art.label(g, { gross: 'Kernfähigkeit', krone: 'Meisterschaft', bruecke: `${ZWEIGE[k.zweig].name} und ${ZWEIGE[(k.zweig + 1) % Z].name}` }[k.art] || ZWEIGE[k.zweig].name, W - 46, 48, 25, f, 'right', 250);
       for (let i = 0; i < k.max; i++) { const x = W - 56 - (k.max - 1 - i) * 32, y = 88; g.fillStyle = i < n ? f : '#0b1530'; g.strokeStyle = i < n ? '#fff3d6' : '#6f86a4'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 11, y); g.lineTo(x, y + 12); g.lineTo(x - 11, y); g.closePath(); g.fill(); g.stroke(); }
       if (n) { art.label(g, 'Jetzt', 212, 134, 25, '#9fb4c9', 'left', 90); art.label(g, k.sagt(n), 300, 134, 31, '#ffffff', 'left', W - 345, false); }
       if (!voll) { const y = n ? 184 : 150; if (n) art.label(g, 'Danach', 212, y, 25, '#9fb4c9', 'left', 90); art.label(g, k.sagt(n + 1), n ? 300 : 212, y, n ? 31 : 33, '#9dffba', 'left', W - (n ? 345 : 257), false); }

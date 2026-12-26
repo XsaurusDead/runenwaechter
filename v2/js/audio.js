@@ -64,6 +64,9 @@ const SFX = {
   dash: () => { noise(0.26, 0.26, 'bandpass', 500, 3600, 0, 0.9); noise(0.22, 0.12, 'highpass', 3800, 1500, 0.07); tone('sine', 190, 420, 0.16, 0.07); },
   besenauf: () => { noise(0.75, 0.22, 'bandpass', 260, 2900, 0, 0.8); tone('sine', 180, 540, 0.6, 0.07); [523, 659, 880, 1175].forEach((f, i) => tone('sine', f, f * 1.01, 0.7, 0.035, 0.18 + i * 0.07)); },
   besenab: () => { noise(0.45, 0.16, 'bandpass', 1800, 240, 0, 0.8); tone('sine', 420, 150, 0.4, 0.06); },
+  besentick: () => { tone('triangle', 980, 940, 0.09, 0.07); tone('sine', 490, 470, 0.12, 0.05); },
+  besenleer: () => { noise(1.1, 0.18, 'bandpass', 2200, 180, 0, 0.8); [784, 587, 440, 330].forEach((f, i) => tone('sine', f, f * 0.94, 0.6, 0.045, i * 0.13)); },
+  besenbereit: () => { noise(0.4, 0.08, 'bandpass', 500, 2600, 0, 0.8); [587, 880, 1175].forEach((f, i) => tone('sine', f, f, 0.5, 0.04, i * 0.08)); },
   besenfund: () => { noise(0.9, 0.14, 'bandpass', 500, 4200, 0, 0.9); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => { tone('sine', f, f, 0.9, 0.05, i * 0.08); tone('triangle', f / 2, f / 2, 0.6, 0.03, i * 0.08); }); },
   land: () => { noise(0.14, 0.16, 'lowpass', 700, 120); tone('sine', 110, 55, 0.12, 0.16); },
   umfall: () => { noise(0.16, 0.22, 'lowpass', 520, 90); tone('sine', 95, 45, 0.14, 0.2); noise(0.1, 0.05, 'bandpass', 1400, 700, 0.09); },   // Körper schlägt auf

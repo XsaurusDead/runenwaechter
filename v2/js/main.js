@@ -4,7 +4,7 @@ import { texture as uiTexture } from '../../sternensiegel/combat.js';
 import { wegmale } from './wegmale.js';
 import './mathe.js';
 import * as THREE from 'three';
-import { still, setView, knochenVorab } from './scenegraph.js';
+import { still, setView, setSperre, knochenVorab } from './scenegraph.js';
 import { sichten, ZELLEN } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT, lib } from './assets.js';
@@ -71,7 +71,7 @@ import { vorholen } from './vorladen.js';
 import { Reise, ladestand, geduldig, atemzug } from './reise.js';
 import { wasserVorbereiten } from './wasser.js';
 import { Fliegen, Mitbesen, gesperrt, flugplan } from './fliegen.js';
-import { BESEN, besenAn, hebeBesen } from './besen.js';
+import { besenAn } from './besen.js';
 import { backeFlugkarte } from './flugkarte.js';
 
 const $ = (id) => document.getElementById(id);
@@ -241,7 +241,7 @@ function handleEvent(ev) {
     case 'heal': { if (!LP.alive) break; const b = LP.hp; LP.hp = Math.min(LP.maxHp, LP.hp + ev.a); const g = Math.round(LP.hp - b); if (g >= 1 && !ev.quiet) texts.add('+' + g, rig.headForward(1.2).setY(rig.headPos().y - 0.25), '#7dff9a', 0.13); break; }
     case 'xp': erf.dazu(ev); break;
     case 'kh': {
-      erf.sieg(); addStat('kills'); merkeSieg(ev.k); if (ev.k === 'phoenix') merkeSieg('azgor'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
+      erf.sieg(); flug.sieg(); addStat('kills'); merkeSieg(ev.k); if (ev.k === 'phoenix') merkeSieg('azgor'); if (ev.boss) addStat('bossKills'); if (ev.el) addStat('el_' + ev.el);
       if (ev.cid) { const n = RUN.cid[ev.cid] = (RUN.cid[ev.cid] || 0) + 1; maxStat('chain', n); }
       statsDirty = true; break;
     }
@@ -261,12 +261,6 @@ function handleEvent(ev) {
         if (ev.by && ev.by !== me.id) break; const sp = SPELLS[ev.s]; G.slots[ev.slot] = { id: ev.s, rarity: ev.q }; G.cds['s' + ev.slot] = 0; if (ev.q >= 3) { addStat('legendFound'); statsDirty = true; } if (sp.mythisch) { addStat('mythFound'); merkeMythos(ev.s); } sfx(sp.mythisch ? 'mythos' : 'rune'); announce([sp.name, { t: `${seltenheit(ev.q).name} · Rune: ${runeName(sp.rune)}`, c: hex(seltenheit(ev.q).color) }, { t: sp.desc, c: '#d8cce8' }], 3.5); }
       break;
     case 'tp': rig.teleport(ev.x, ev.z, ev.yaw ?? null, G.layout, ev.y); break; // die Ebene setzt den Spieler um (z. B. nach einem Sturz)
-    case 'besen': {
-      G.view?.nimm(ev.id); const b = BESEN[ev.nr]; if (!b) break; const farbe = '#' + b.farbe.toString(16).padStart(6, '0'), neu = hebeBesen(b.nr); statsDirty = true; sfx(neu && b.nr > 2 ? 'mythos' : 'besenfund'); rig.pulse('left', 0.7, 160);
-      if (neu) { announce([{ t: b.name, c: farbe }, { t: `Neuer Flugbesen (${b.stufe})! ${rig.mode === 'vr' ? 'Linker Griff' : 'Taste V'}: aufsteigen und absteigen`, c: '#ffe2a0' }], 5.5); flug.vorladen(); sendLook(); }
-      else { profile.coins += b.doppelt; saveProfile(); announce([{ t: b.name, c: farbe }, { t: `Den hast du schon: ${b.doppelt} Münzen dafür`, c: '#ffc83a' }], 3); }
-      break;
-    }
     case 'hint': announce([{ t: ev.m, c: '#ffe2a0' }], 3.2); break;
     case 'ann': announce(ev.l, ev.d); break;
     case 'done': endRun(ev); break;
@@ -428,7 +422,7 @@ function updatePotions(dt) {
   }
 }
 // Flugbesen: linker Griff (Browser: V) steigt auf und am Boden wieder ab. Liegt eine Flasche am Gürtel in Reichweite, greift die Hand die Flasche
-const flug = new Fliegen({ scene, rig, leicht: lightKits(), wahl: besenAn, tempo: () => SK.besen || 0, sfx, wind: fahrtwind, sag: (a, b) => announce([{ t: a, c: '#bfe6ff' }, { t: b, c: '#d8cce8' }], 2.4) });
+const flug = new Fliegen({ scene, rig, leicht: lightKits(), wahl: besenAn, werte: SK, sfx, wind: fahrtwind, sag: (a, b) => announce([{ t: a, c: '#bfe6ff' }, ...(b ? [{ t: b, c: '#d8cce8' }] : [])], b ? 2.4 : 1.6), gelandet: (zeit) => { if (zeit < 3 || G.state !== 'play' || !LP.alive) return; if (SK.luftA) erf.kampf.luft = 6; if (SK.flugL) { G.sim?.onStoss?.(me.id, { a: 'landung' }); rig.pulse('right', 0.7, 160); } } });
 const besenUm = () => { if (G.state !== 'play' || !LP.alive || menu.open || settings.open || erf.tree?.open || fadeDir > 0 || (G.paused && !online())) return; if (!flug.an && imNebelkampf()) { sfx('locked'); announce([{ t: 'Der Boss lässt keinen Besen steigen', c: '#bfe6ff' }], 2.2); return; } if (flug.um(G.layout)) { rig.pulse('left', 0.6, 90); addStat('fluege'); } };
 const imNebelkampf = () => G.sim?.bossState === 'fight' && !!G.layout.fog && G.sim.time > G.sim.fogStart;   // der Boss jagt im Nebel über die ganze Karte: dann wird zu Fuß gekämpft
 let greifL = false;
@@ -436,7 +430,7 @@ rig.on.gripL = (down) => {
   greifL = down;
   if (G.state !== 'play' || rig.mode !== 'vr') return;
   if (down && !held && LP.alive) {
-    let best = null, bd = !besenAn() ? 0.2 : flug.an ? 0.13 : 0.16;   // mit Besen etwas enger, sonst greift man beim Auf- und Absteigen an der Hüfte zum Trank
+    let best = null, bd = flug.an ? 0.13 : 0.16;   // eng, sonst greift man beim Auf- und Absteigen an der Hüfte zum Trank
     belt.forEach(b => { if (!b.da) return; const d = Math.hypot(b.g.position.x - rig.leftPos.x, b.g.position.y + 0.06 - rig.leftPos.y, b.g.position.z - rig.leftPos.z); if (d < bd) { bd = d; best = b; } });
     if (best) { held = { p: best, opened: false, corkHeld: false, drink: 0 }; casting.cancel(); rig.pulse('left', 0.5, 40); sfx('draw'); } else besenUm();
   } else if (!down && held) {
@@ -580,7 +574,7 @@ function setWorld(name) {
   const cur = name === 'hub' ? { layout: hubLayout, world: hub } : buildLevel(name); leftHeld = false; herzblatt.zu?.();
   if (G.worldName === 'hub' && name !== 'hub') { burg.verlassen(); uebung.weg(); } hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
-  scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name;
+  scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name; setSperre(cur.world.sperre);
   if (name === 'hub') { dropWorlds(); loadTok++; reise.ende(); }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
   grafikFrei(scene, runeGroups(fremdeFx(name)), name === 'hub' ? null : hub.group);
   if (name === 'hub') grafikHoch(hub.group, renderer);
@@ -637,7 +631,7 @@ function myPose() {
 // Zustand des Zauberns (0 Ruhe, 1 Zeichnen, 2 eingerastet) und Farbe des eingerasteten Zaubers
 function poseExtra() { const book = rig.mode === 'vr' && herzblatt.loaded && leftHeld && !held && G.state !== 'menu', vr = rig.mode === 'vr', malt = casting.stufe > 0, bits = (book ? 1 : 0) | (holoMap.open ? 2 : 0) | ((vr ? rig.right.active : true) ? 4 : 0) | (vr && rig.left.active ? 8 : 0) | (malt ? 16 : 0) | (LP.dash > 0 ? 32 : 0) | (flug.an ? 64 : 0);
   return [bits, Math.round(LP.hp), Math.round(LP.maxHp), Math.round(LP.mana), Math.round(LP.maxMana), Math.round(LP.stamina / LP.maxStamina * 100), book ? G.equipped().map(e => e?.id || '').join(',') : 0]; }
-const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name, stab: currentWand().id, anh: currentCharm()?.id || '', spur: currentTrail().id, besen: besenAn() ? [besenAn().nr, besenAn().skin] : null });
+const myLook = () => ({ file: currentCostume(G.char.id).file, name: playerName() || G.char.name, stab: currentWand().id, anh: currentCharm()?.id || '', spur: currentTrail().id, besen: Object.values(besenAn()) });
 function sendLook() { if (MP.role === 'client') net.send({ t: 'hello', look: myLook(), f: window.FASSUNG, sp: lootPool() }); else if (MP.role === 'host') { MP.roster[0] = myLook(); net.broadcast({ t: 'roster', r: MP.roster }); } }
 const lobbyDir = new LobbyDir();
 // Fenster „Mehrspieler“: Knöpfe und Kurzstatus auf der Startseite passend zum Zustand
@@ -720,12 +714,12 @@ net.on('message', (peer, msg) => {
       if (inGame && !r.inGame) { const l = [...MP.log.values()]; for (let i = 0; i < l.length; i += 60) net.sendTo(peer, { t: 'evs', l: l.slice(i, i + 60) }); } // Stand der Welt nachreichen (offene Truhen, Tor, Portal)
       r.inGame = inGame;
     } else if (msg.t === 'sk') { r.sk = ausNetz(msg.s);
-    } else if (msg.t === 'stoss' && r.inGame && G.sim?.onStoss && msg.m) { G.sim.onStoss(r.id, { a: msg.m.a === 'dash' ? 'dash' : 'welle' });
+    } else if (msg.t === 'stoss' && r.inGame && G.sim?.onStoss && msg.m) { G.sim.onStoss(r.id, { a: ['dash', 'landung'].includes(msg.m.a) ? msg.m.a : 'welle' });
     } else if (msg.t === 'drop' && r.inGame && G.sim?.onDrop && msg.m) { G.sim.onDrop(r.id, msg.m);
     } else if (msg.t === 'cast' && r.inGame && G.sim?.onCast && msg.m) { try { G.sim.onCast(r.id, r.slot, msg.m); } catch (e) { console.error(e); } }
     else if (msg.t === 'hub' && (msg.k === 'ding' || msg.k === 'schach' || msg.k === 'uebung')) { net.broadcast({ t: 'hub', k: msg.k, d: msg.d }, peer); burg.empfange(msg); }
     else if (msg.t === 'offer' && G.sim?.onOffer && msg.m) G.sim.onOffer(r.id, msg.m);
-    else if (msg.t === 'hello' && msg.look) { r.sp = Object.fromEntries(Object.entries(msg.sp || {}).filter(([id]) => Object.hasOwn(SPELLS, id)).map(([id, n]) => [id, Math.max(0, Math.min(UPGRADES[0].max, n | 0))])); MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20), stab: String(msg.look.stab || '').slice(0, 20), anh: String(msg.look.anh || '').slice(0, 20), spur: String(msg.look.spur || '').slice(0, 20) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); if (msg.f !== window.FASSUNG && r.f !== msg.f) andereFassung(MP.roster[r.slot].name); r.f = msg.f; }
+    else if (msg.t === 'hello' && msg.look) { r.sp = Object.fromEntries(Object.entries(msg.sp || {}).filter(([id]) => Object.hasOwn(SPELLS, id)).map(([id, n]) => [id, Math.max(0, Math.min(UPGRADES[0].max, n | 0))])); MP.roster[r.slot] = { file: String(msg.look.file || ''), name: String(msg.look.name || '').slice(0, 20), stab: String(msg.look.stab || '').slice(0, 20), anh: String(msg.look.anh || '').slice(0, 20), spur: String(msg.look.spur || '').slice(0, 20), besen: [0, 1].map(i => Math.max(0, Math.min(99, msg.look.besen?.[i] | 0))) }; net.broadcast({ t: 'roster', r: MP.roster }); sendVoicePeers(); if (msg.f !== window.FASSUNG && r.f !== msg.f) andereFassung(MP.roster[r.slot].name); r.f = msg.f; }
   } else if (MP.role === 'client') {
     MP.lastRx = performance.now();
     if (msg.t === 'welcome') { me.slot = msg.slot; me.id = 'p' + msg.slot; sendLook(); if (msg.f !== window.FASSUNG) andereFassung(); }
@@ -953,7 +947,7 @@ function update(dt) {
       LP.invuln -= dt; LP.slowT -= dt;
       caster.update(dt);
       const h = rig.headPos(); me.head.x = h.x; me.head.y = h.y; me.head.z = h.z; me.yaw = rig.headYaw(); { const z = rig.mode === 'vr' ? rig.aimDir : camera.getWorldDirection(ZIELR); me.ziel[0] = z.x; me.ziel[1] = z.y; me.ziel[2] = z.z; } me.alive = LP.alive; me.potions = LP.potions; me.manaPotions = LP.manaPotions; me.jy = flug.an ? Math.max(rig.jumpY, 0.5) : rig.jumpY; me.flug = flug.an; me.inGame = G.state === 'play';
-      if (G.state === 'play') { casting.update(dt); updatePotions(dt); }
+      if (G.state === 'play') { casting.update(dt); updatePotions(dt); flug.takt(dt, G.layout); }
       G.sim.update(dt);
       if (G.sim) { const snap = G.sim.snapshot(); if (snap) G.view.applySnapshot(snap); }
     }
@@ -1049,7 +1043,7 @@ async function beginLevel(lvl, diff, carry, seed) { tempo.neueWelt();
   const { layout: L, world: W } = WORLDS[lvl.id]; W.reset?.();
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; erf.lade(MP.stash.erf); Object.assign(LP, MP.stash.lp); } MP.stash = null;
-  erf.ebene(); RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
+  erf.ebene(); flug.frisch(); RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
   G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, ruhe: diff.ruhe, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hell: (k = 1) => { renderer.toneMappingExposure = 1.05 * SET.hell * k; } }, L, W);   // hell(k): Belichtung, z. B. für die Sonnenfinsternis
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt
@@ -1234,4 +1228,4 @@ if (BERGUNG && playerName() && SLOTS.includes(BERGUNG.slot)) {   // nach einem N
 setTimeout(() => loadLevel(1).then(warmRuneFX).then(() => { uebung.geladen = true; if (G.state === 'menu') uebung.waermen(); }).catch(() => { /* beim Betreten wird es erneut versucht */ }), 1200);
 
 // Für automatische Tests
-window.__g = { uebung, lib, burg, camera, applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, erf, toggleTree, bracerPanel, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };
+window.__g = { uebung, flug, lib, burg, camera, applyEquip, dashbild, get pracht() { return pracht; }, leib, belt, buchInfo, schiene, schwingen, zeiger, ptrDot, texts, announce, announcer, erf, toggleTree, bracerPanel, openMenu, get layout() { return (WORLDS[1] || G).layout; }, warmer, enterHub, dropWorlds, herzblatt, holoMap, toggleMap, settings, STATS, toggleSettings, applySettings, SET, post, get seed() { return TEST.seed; }, set seed(v) { TEST.seed = v; }, scene, setMusic, MP, net, avatars, G, LP, me, rig, WORLDS, buildLevel, beginLevel, loadLevel, DIFFS, LEVELS, hubLayout, hub, stations, renderer, profile, casting, menu, V, SPELLS, handleEvent, startRun, backToMenu, quality, saveProfile, checkAchievements, get RUN() { return RUN; } };

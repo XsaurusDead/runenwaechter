@@ -1210,8 +1210,10 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   Grafikkarte, im Spiel ruckelt nichts mehr beim ersten Anblick. Gegnerarten merkt sich `loadLevel` von selbst.
   Lichter dürfen im Spiel nicht aus- und eingeblendet werden (sonst übersetzt die Brille alle Shader neu) – Helligkeit 0 genügt.
 - **Weltmatrizen (`v2/js/scenegraph.js`):** Ausgeblendete Zweige der Szene (das ganze Schloss während eines Runs, ferne Tiere) kosten
-  keine Rechenzeit mehr; feste Gruppen mit `still()` anlegen. `hinten()` sagt, was deutlich hinter dem Rücken liegt: Gegner ab 14 m und
-  Tiere ab 9 m werden dort weder bewegt noch gezeichnet.
+  keine Rechenzeit mehr; feste Gruppen mit `still()` anlegen. `hinten()` sagt, was außerhalb des Blicks liegt (mehr als
+  75° zur Seite, bei steilem Blick 90°): Gegner ab 14 m und Tiere ab 9 m werden dort weder bewegt noch gezeichnet. `verborgen()` fragt dazu
+  `world.sperre`, dieselbe Prüfung, mit der die Ebene ihre Bausteine hinter Mauern, Fels und Hauswänden ausblendet: Auch Gegner, Tiere und
+  Truhen dort ruhen. Bosse bleiben immer wach. Eine neue Ebene gibt ihre Prüfung als `sperre(cx, cy, cz, B, b)` an der Welt mit.
 - **Wegsuche (`v2/js/nav.js`):** In den offenen Ebenen (Layout mit `offen: true`) laufen Gegner um Mauern, Ruinen und Spalten herum
   (Abstandsfeld um jeden Spieler, höchstens rund 0,5 ms je Bild). Schmale Türen stehen in `L.tueren`. In der Mine führt
   `steer()` über die Streckenkreuze, und jede Strecke behält 1,2 m Durchgang. Wer in `sim.move` kaum vorankommt, weicht zur Seite aus.
@@ -1660,16 +1662,20 @@ unten, ohne Dämpfung und ohne Winkelgrenze des Stabs. Haltungen gehen 30-mal je
 ganzen Gruppe: Der Host zählt (`gibXP`), jeder steigt im selben Moment auf. Funken fliegen vom Gegner zum Spieler, ein Balken zeigt den Stand kurz an und verschwindet
 wieder. Beim Aufstieg läuft eine Lichtsäule um die Spieler.
 
-**Skilltree (`faehigkeiten.js`, `skilltree.js`).** Jede Stufe gibt einen Punkt. Jeder Spieler verteilt seine Punkte selbst, nur die XP sind geteilt. Der Baum hat 82
-Knoten mit zusammen 220 Punkten in fünf Zweigen: Leben, Schaden, Mana, Ausdauer, Rüstung. Jeder Zweig teilt sich in Äste mit Kernfähigkeiten und endet in
+**Skilltree (`faehigkeiten.js`, `skilltree.js`).** Jede Stufe gibt einen Punkt. Jeder Spieler verteilt seine Punkte selbst, nur die XP sind geteilt. Der Baum hat 97
+Knoten mit zusammen 261 Punkten in sechs Zweigen: Leben, Schaden, Mana, Ausdauer, Flug, Rüstung. Jeder Zweig teilt sich in Äste mit Kernfähigkeiten und endet in
 Meisterschaften; Brücken verbinden benachbarte Zweige. Y öffnet ihn als Hologramm, mit dem Stab zeigt man auf einen Knoten und lernt ihn mit dem Abzug. Der Baum gilt für einen
 Run und bleibt beim Weiterlaufen in die nächste Ebene erhalten, danach beginnt er wieder leer. Mitspieler melden ihre Werte dem Host (`sk`), damit ihr Schaden stimmt.
 
 ## Flugbesen
 
-**Fund (`besen.js`, `besenfund.js`).** Jede Truhe würfelt einmal: gewöhnlich 10 %, selten 7 %, episch 4 %, legendär 1 %, mythisch 0,5 %, göttlich 0,1 %. Der Besen
-schwebt in einer Lichtsäule in der Farbe seines Rangs; jeder Mitspieler darf ihn einmal aufheben. Damit ist er für immer freigeschaltet (`profile.besen`), ein doppelter
-Fund bringt Münzen. Je seltener, desto schneller: 8, 9,5, 11,5, 14, 17 und 21 m/s.
+**Besen (`besen.js`).** Jeder hat von Anfang an den Reisigbesen, in Truhen liegen keine Besen mehr. Alle Besen fliegen gleich: 11 m/s, 30 Sekunden am Stück. Die Seltenheit
+(gewöhnlich bis göttlich) beschreibt nur die 66 Skins, die es bei Windhild für 80 bis 3.120 Münzen gibt. Früher gefundene Besen bleiben als Skins erhalten.
+
+**Flugkraft (`Fliegen.takt`).** Im Flug läuft die Kraft ab, vorn über dem Stiel schwebt ein Kranz aus 30 Lichtern mit den Sekunden. Bei null sinkt der Besen mit 1,9 m/s und halbem Tempo;
+wer nicht lenkt, treibt zum nächsten festen Platz (`platz`: kein Dach, kein Abgrund, keine Lava). Am Boden steigt man von selbst ab, danach ruht der Besen 30 Sekunden. Wer früher absteigt,
+behält den Rest, er füllt sich am Boden wieder auf. Hängt der Besen über Lava oder Abgrund fest, trägt der Wind zum letzten festen Boden zurück. Der Zweig „Flug“ im Skilltree bringt
+Flugzeit, Tempo, kürzere Rast, Schutz und Schaden im Flug, zweiten Wind und Sturmlandung.
 
 **Fliegen (`fliegen.js`, `flugkarte.js`).** Linker Griff steigt auf, am Boden steigt derselbe Griff wieder ab. Linker Stick fliegt in Blickrichtung, rechter Stick steigt und
 sinkt, gedrückter linker Stick gibt Schub. Draußen rechnet `flugkarte.js` beim Laden eine Höhenkarte (Blick von oben, 0,5 m) aus der fertigen Welt: Man fliegt über
@@ -1679,78 +1685,8 @@ Flug wie am Boden. Wer hoch genug fliegt, wird von Nahkampf und Bodenfallen nich
 **Mitspieler.** Haltung und Besen kommen mit dem Aussehen (`besen: [Rang, Skin]`) und einem Bit in der Haltung; `Mitbesen` zeigt den Besen, `MageFigure.reite` setzt die Figur
 in den Sattel, Robe und Umhang wehen im Fahrtwind.
 
-**Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten (nicht gefundene nur als Umriss), in der Mitte fliegt der eigene Magier den
-gewählten Besen vor. Bei Windhild gibt es je Besen zehn Skins gegen Münzen, aber nur für Besen, die man schon gefunden hat.
-
-## Grasland in doppelter Größe (`weite1.js`)
-
-- **Fläche:** Radius 158 m statt 112 m, rund 71 700 m² begehbar. `layout1.js` leitet alle Halbmesser und Stückzahlen davon ab, das Höhenfeld hat 200 Felder auf 400 m (`FELD1`).
-- **Zehn große Orte:** Falkenburg (Hof, Türme, Palas), Spiegelsee mit Insel und Damm, Lindenau (Dorf mit Kapelle), Säulentempel, Weltenbaum, Altes Aquädukt, Riesenkreis, Alter Friedhof,
-  Karawanenlager, Obstgarten. `waehleOrte()` verteilt sie je Karte neu, `schliesseAn()` legt Wege und Querwege, `baueOrte()` stellt sie auf (fester Boden, genaue Kollision, Truhen, Laternen).
-- **Fünf Orte aus den Morgenbauten (`morgenorte.js`, Bausatz `stage1_neu`):** Mühlenhof (Wassermühle, Schmiede, Gewächshaus, Hühner, Bienen), Wichteldorf (hohler Riesenbaum, Baumhaus mit Treppe, zwei Ausgucke mit Leitern und Hängebrücke), Marktwiese (Maibaum, vier Stände, Pavillon, Spielplatz),
-  Alte Wacht (Turmruine mit Wendeltreppe, Säulentempel, Torbogen), Feengrund (Wasserfall mit Truhe dahinter, Feenring, Stammbrücke). Dazu die Feldkapelle am Friedhof und eine Steinbogenbrücke zur Insel im Spiegelsee.
-- **Mehrere Stockwerke im Freien:** `L.podeste` hält begehbare Böden, Treppen, Leitern und Brücken als Höhenfunktionen in eigenen Koordinaten. `groundAt` nimmt den höchsten Boden, auf den man noch steigen kann; ab 1,6 m über dem Gelände gilt die Kollision des oberen Stocks (`L.colUp`). Prüfen: Wege mit `groundAt`/`colFor` ablaufen.
-- **Leben:** Entenfamilien, Fische, Libellen und Seerosen am zweiten See, mehr Schwalben, Falter, Glühwürmchen, Schafe, Hühner, Ballons und Pilzhäuser; die neuen Häuser sind bewohnt (`stuben.js`).
-- **Zeichnen:** Große Bauten als Fernstufen, mittlere Stücke bis 122 m (Brille), Kleinkram in Mauern bis 70 m. Blumen und Kleinpflanzen sind Instanzen (`Scatter`); als ein Netz lägen sie mit 400 MB im Grafikspeicher.
-- **Holokarte:** Namen der Orte, zweiter See und Häuser. Die Miniaturen des Dorfkits erzeugt `BAUTEN='../dorf' … node tools/arena/karte.mjs 1` (`v2/assets/bauten/b1_karte*.bin`).
-
-## Versunkene Wüste in doppelter Größe (`weite4.js`, `pyramidenbau.js`)
-
-- **Fläche:** Radius 190 m statt 132 m, rund 88 000 m² begehbar. Gelände 440 × 440 m (`FELD4`), Höhlendecke bis 66 m, zwei Reihen Felsen am Höhlenrand.
-- **Sechs Pyramiden:** Stufen, Knick, Ziegel, Obsidian, Schief, Garten. Jede Karte hat alle sechs, gemischt verteilt (`verteileArten`); Halle, Säulen, Wandbilder und Prunkstücke gehören zur Art (`richtePyramide`). Außenmaße, Tor und Halle sind gleich geblieben, `walls(p)` gilt also für alle.
-- **Zwölf große Orte:** Karawanserei, Felsentempel der Kolosse, Versunkenes Viertel, Lotusquellen (zweiter See mit Damm und Insel, heilt), Tal der Gräber, Tempel der Löwin, Versunkene Flotte, Große Sonnenuhr, Bernsteinschlucht, Blühendes Tal, Nomadenlager (Feuer heilt), Sternwarte des Thot. `waehleOrte4()` verteilt sie, `schliesseAn4()` legt Wege und Querwege, `baueOrte4()` stellt sie auf (Truhen, Gegner, Lichter, genaue Kollision). Dazu 15 Fundstücke am Wegrand (`FUNDE4`).
-- **Bausteine der Oasenstadt:** `stuecke(K)` in `bauplan4.js` liefert Tor, Mauer, Turm, Häuser, Stände, Brunnen und Pavillon mit Hindernissen und Licht; Stadt und Orte bauen mit demselben Werkzeug. `L.bauten` kennt Neigung (`rx`, `rz`) für versunkene Häuser.
-- **Tempelteile im Freien:** `aussenstoffe(4, 'WE4_')` in `arenen.js` legt neben jedes `AR4_<Name>` ein `WE4_<Name>` mit denselben Netzen und normalem Tageslicht. Ihr Ursprung liegt teils in der Wand; `VOR` und `AB` in `weite4.js` gleichen das aus.
-- **Zeichnen:** Halme, Büsche, Blüten und Kiesel sind Instanzen (`Scatter`).
-
-**Licht und Staub:** Lichtschächte und Windhosen bestanden im Bausatz aus durchsichtigen Flächen mit harten Kanten. `lichtschaechte()` und `sandwirbel()` in `duenenglanz.js` malen sie weich: Die Helligkeit folgt dem Abstand des Blickstrahls zur Achse, deshalb hat der Kegel aus keiner Richtung einen Rand. Alle Schächte zusammen sind ein Zeichenaufruf, die Farbe passt zur Stimmung. Dieselben Kegel stehen in der schiefen Pyramide und im Garten unter dem Dachloch.
-
-## Ebene 2 auf doppelter Fläche mit unterirdischen Eisgrotten
-
-- `layout2.js`: Talradius 185 m (begehbar rund 92.000 m², vorher etwa die Hälfte), 15 große Orte aus `weite2.js` (Kloster, Grenzfestung, Wintermarkt, Tempel, Fischerdorf, Königsgräber, Wasserfall mit begehbarer Eisbrücke, Mammutfriedhof, Igludorf, Nordlichthain, Thermen, Magierturm, Holzfällerlager, Langschiff, Steinkreis), 11 kleinere Orte, 15 Fundstücke am Weg, 46 Truhen, 45 Lager.
-- **Eisgrotten** (`grotte2.js` Daten, `grottenbau.js` Darstellung): zwei Eingänge am Talrand, Rampen bis 16 m unter das Tal, drei große Hallen, vier Kammern, als Rundweg verbunden. Das dritte Frostsiegel und der Frostriese liegen ganz unten. Die Grotten liegen außerhalb des Talkreises unter dem Berg; `L.heightAt` ist der Boden unter den Füßen, `L.oberAt` das sichtbare Gelände, `L.drin(x, z)` heißt „in der Grotte“.
-- Beim Abstieg blenden Sonne, Nebel und Himmel über; ganz unten wird draußen nichts gezeichnet und umgekehrt. Im Gelände sind über den Toren echte Löcher (feines Netz von 0,45 m).
-- Leistung: Lichtkreise und Spuren am Boden (`lichthof.js`, `spuren.js`) sind in allen Ebenen gekachelt, Kleinteile unter 3,2 m haben eine eigene Sichtweite.
-
-## Ebene 3: große Schächte und sechs Hallen (`saele3.js`, `stadt3.js`, `layout3.js`)
-Alle Maße der Mine hängen an `GS` (Rastermaß 1,25 m) und `WEIT`: Hauptstrecken sind 6,25 m breit und 4,9 m hoch (`FIRST`), Nebenstrecken 5 m, das begehbare Gebiet ist von rund 3200 auf 9300 m² gewachsen. Türstöcke, Verzug, Pendelbeile, Lampen und Fallen wachsen mit.
-- **Hallen:** An den äußeren Spalten liegen sechs Höhlen mit 31 × 31 m und 14 m Höhe, je Run in anderer Reihenfolge: Förderhalle, Geistersiedlung, Kristalldom, Zwergenschmiede, Königsgruft, Pilzsee. `planeSaele` legt sie fest, `richteSaal` richtet sie ein (Bauteile der Bergmannsstadt `B3_` und der Wächterhalle `WE3_`), jede hat eine Truhe, zwei Lager und eigene Wegpunkte für die Gegner. Beim ersten Betreten erscheint ihr Name, auf der Weltenkarte stehen sie als Fundorte.
-- **Fels:** `saalschale` baut die Kuppel nach `SAALPROFIL` mit Kragen zur Strecke, `aufsetzen` rückt Tropfsteine und Drusen per Strahl an den wirklich gebauten Fels. `L.imSaal` (0 Strecke, 1–6 Halle, 255 Stadt) steuert Lichtfeld und Sichtfeld.
-- **Königsstrecken:** Bis zu neun Strecken bekommen statt Holz Steinbögen, Wandpfeiler mit Laternen und Pflaster (`koenigsstrecken`; in der Variante „zerfall“ höchstens fünf).
-- **Kammern und Kreuzungen:** Kräne, Stände, Pochwerk und Straßenlampen der Stadt in freien Ecken.
-- **Tiefenhallen (`stage3_neu`):** Förderturm mit fahrendem Korb, Hochofen mit Zwergengesicht, Zwergentor mit Goldlager, Kristalladern, Quellkopf und der steinerne König im Pilzsee. Pilzsee und Kristalldom haben echte Seen mit Spiegelung (`hallenseen` in `wasser.js`).
-- **Instanzen statt Kopien (`Stufenwerk` in `cells.js`, 26.12.2026):** Häufige Bausteine (`inst` im `StaticBatch`: ab 45.000 bis 60.000 Ecken in Summe) liegen nur noch einmal im Grafikspeicher und behalten ihre Nah- und Fernstufen. Mine 402 → 211 MB, Grasland und Wüste je rund 70 MB weniger, das Bild bleibt gleich. `Weitenwerk` in `assets.js` staffelt die Sichtweite in der Wüste nach Größe.
-- **Oberkanten:** `setz` merkt sich die Höhe des Bauteils (`HOCH3`), seine Kollision hält Besenflieger nur bis zum Dach auf.
-
-## Ankunftsplätze (`ankunft1`, `ankunft2`, `ankunft4`)
-
-Jede Ebene empfängt den Spieler mit einem gestalteten Platz, `L.ankunft` ist sein Koordinatensystem. Hier steht nie ein Lager, der Weg bleibt frei, und alles weicht weiteren Wegen aus (`L.pathDist`).
-- **Ebene 1 (`weite1.js`):** alter Torbogen im Rücken, Lampions über dem Weg, links und rechts Picknick, Blumenwagen und das Lager eines Händlers.
-- **Ebene 2 (`weite2.js`):** Torbogen mit Bannern und Statuen, Lager der Kundschafter mit Wachturm und Schlittenhunden, warme Quelle unter dem Nordlichtbaum, ein Mammut im Eis.
-- **Ebene 3 und 5:** Stadt der Bergleute (`stadt3.js`) und Ankunftsraum (`gang5.js`).
-- **Ebene 4 (`weite4.js`):** Prachtstraße mit Obelisken, Widdersphingen und Kolossstatuen, links Nomadenlager, rechts ein Garten mit Wasser.
-
-**Wegränder (Ebene 2 und 4):** Entlang aller Wege steht alle paar Schritte etwas am Rand, abwechselnd links und rechts: im Eis Beerenbüsche, Eislaternen, Zäune, Kristalle, Steinmänner und Trittsteine (`wegrand2` in `weite2.js`), in der Wüste Kakteen, Laternen, Amphoren, Bernstein, Säulenreste und kleine Schreine (`wegrand4` in `weite4.js`). Orte, Lager, Brücken und Wasser bleiben frei.
-
-**Schlund (Ebene 5):** Zwischen dem Hof der Höllenglocke und dem Schwarzen Tor weitet sich der enge Hals zu einem 8,8 m hohen Raum mit vier Lavafenstern und einem Rippenbogen (`schlund` in `gang5.js`).
-
-## Bildpacker für die Brille (`packbild.js`)
-
-- **Was:** Nach dem Hochladen rechnet die Grafikkarte jedes große Bild (ab 256 × 256) in ASTC 4×4 um: ein Byte je Bildpunkt statt vier. Der Bildspeicher einer Ebene sinkt auf etwa ein Drittel, und beim Zeichnen liest die Karte viel weniger. Dateien und Downloads bleiben gleich. Gebaut vom Artist der Gruppe (Paket 78).
-- **Wann:** Hinter der Schwarzblende in einem Zug, im Spiel in kleinen Happen (`packer.bild` in der Hauptschleife). Tafeln, Spiegel, Schatten und alles, was sich ändert, bleibt unverdichtet. Einzelne Bilder schließt `image.rwRoh = true` aus.
-- **Sicherheit:** Nur bei `lightKits()`. Beim Start packt er vier Probebilder und liest sie zurück; weicht etwas ab, schaltet er sich ab. Verliert das Gerät die Grafik mitten im Packen, startet `bergung.js` das Spiel in diesem Tab ohne ihn. `?astc=0` schaltet ihn von Hand ab.
-- **Feine Bilder (`feinbild.js`, Paket 79):** Weil gepackte Bilder nur ein Viertel kosten, reicht der Packer nach dem Start der Ebene anderthalbfach bis doppelt so feine Fassungen nach. 107 davon holt die Brille als Abschnitt aus den PC-Modellen (HTTP Range), 76 liegen als AVIF in `assets/fein/`. Das Spiel wartet nie darauf; fehlt etwas, bleibt das bisherige Bild. `tools/assets/feinorte.mjs` trägt die Lage der Abschnitte ein, `fassung.mjs` ruft es bei jedem Veröffentlichen auf. Weder `assets/fein/` noch die PC-Modelle gehören in den Vorrat der Brille. `?fein=0` schaltet nur die feinen Bilder ab.
-- **Nah am Boden (Paket 80):** Gras, Schnee und Sand haben auf der Brille Relief bis 13 m und bis 5 m ein feines Korn (`KORN` in `hd.js`). Hände, Ärmel und Stab haben ebenfalls Relief.
-- **Nahbild (`nahbild.js`, Paket 82):** Ein Kachelbild mit Poren und Körnung (`assets/nahkorn.webp`) blendet sich näher als 4,5 m über Mauern, Putz, Stein, Holz und das Buchleder, aufgelegt nach der Lage in der Welt. Auf der Brille überall, am PC nur bei den Bauten der Ebenen 2 bis 5. Kosten: 1,3 MB Bildspeicher, keine zusätzlichen Zeichenaufrufe.
-
-## Ebene 5: die Gänge des Höllenschlunds (`gang5.js`, `gangbau5.js`)
-Der Weg vom Ankunftsraum zur großen Halle ist kein schmaler Gang mehr, sondern eine Folge riesiger Kammern (begehbar 2350 statt 590 m², Decken 9,6 bis 18 m hoch).
-- **`gang5.js`** (reine Rechnung): `TEILE5` nennt alle Teile mit Weg (`hw`, `r`) und Raum (`aw`, `ar`), dazu Decken, Kanten, Kollision und `richteGang` (Einrichtung, Licht, Lager, Truhen). Offene Teile haben links und rechts Lava.
-- **Kammern:** Drachengerippe, Lavakessel mit Dammweg, Kettenbrücke über die Schlucht, Ahnenhalle mit zehn Wächterstatuen, Seelenkammer mit Orgel, Dornengang, Hof der Höllenglocke. `KAMMERN5` trägt die Namen (erscheinen beim ersten Betreten und auf der Weltenkarte).
-- **Große Gangteile** (Bausatz `stage5_neu`, Helfer `neu` und `seele` in `gang5.js`): Zwei Titanen stemmen die Decke des Startraums, man läuft durch einen Drachenschädel in vier Rippenbögen mit Rückgrat, Dämonen hocken im Glutstrom, ein Fallgittertor öffnet die Ahnenhalle (Wandfelder aus Schädelnischen und Lavafenstern), Dornenbögen, Kettenpfeiler mit Hakenvorhang, zwei Höllenwächter vor dem Schwarzen Tor. `BOGEN` nennt die Durchflughöhe je Bogen; `ceilAt` in `layout5.js` senkt den Besen dort von selbst. Die Felsschale bleibt am vorderen Rand (z = 84) offen, damit man aus dem Hals in die große Halle sieht.
-- **`gangbau5.js`** (Bild): Wände und Decke aus Basaltsäulen in Stufen, geschlossene Felsschale dahinter, Türstürze an niedrigeren Durchgängen, Lavaströme aus Drachenmäulern, Riesenketten, blinzelnde Augen im Fels, Grollen mit rieselndem Staub alle 24 bis 46 Sekunden.
-- **Licht:** Die Lichtkarten der Halle (`glutthron.js`) reichen bis z = 210. In den Gängen ist das Grundlicht dunkler, die Lava leuchtet von unten.
-- **Fliegen:** `L.gangFrei` erlaubt den Besen auch über Lava, `voraus()` in `fliegen.js` senkt ihn rechtzeitig vor niedrigeren Decken. `col.resolve(pos, r, y)` beachtet im Flug die Oberkanten.
+**Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten, je Seltenheit eines, in der Mitte fliegt der eigene Magier den gewählten Besen vor.
+Bei Windhild gibt es je Seltenheit elf Skins gegen Münzen.
 
 ### Fernstufen auf geteilten Ecken
 `geteilt()` in `assets.js` legt gleiche Ecken einfarbiger Bausteine zusammen. Alle Fernstufen (`fern`, `weit`, `horizont`, `vor`) werden dabei mit umgeschrieben. Vorher zeigten die ferneren Stufen auf falsche Ecken, und leuchtende Streifen zogen quer durch die Welt.

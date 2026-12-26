@@ -6,7 +6,7 @@
 // von dort, dazu seine Zusatzmodelle: Eishöhlen-Tunnel, Ruinenmauern, See, Gletscherspalte, Gipfel, Schlosshof, Eissperre und
 // Minentor (mit Clips) und die Frost-Minenteile am Mineneingang. Das Polarlicht der Polarnacht ist ein eigener Shader (mood2.js).
 import * as THREE from 'three';
-import { still } from './scenegraph.js';
+import { still, unterTage } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatEis, hatWA, Wasser, Springfisch, treibend, schollen, lichtAus } from './wasser.js';
 import { lib, instantiate, eigenesMat, StaticBatch, Scatter, WIND, FOLIAGE, FROST, disposeGroup, frostMaterial, spawnAnimated } from './assets.js';
@@ -384,6 +384,7 @@ export function buildWorld2(L, scene, Q = 1) {
   };
 
   return {
+    sperre: (x, y, z, B, b) => unterTage(L.grotte, grotte, B, b) || blick.zelle(x, y, z, B, b),
     group, grotte, nebelBasis: grotte?.basis || null, fog: scene.fog, background: scene.background, sunDir: mood.sunDir, sunOccluders: [], foliage: 0,
     dispose() { disposeGroup(group); },
     reset: resetAll,

@@ -1,4 +1,4 @@
-// Erfahrung und Fähigkeiten: Kurve der Stufen, Baum mit fünf Zweigen (Leben, Schaden, Mana, Ausdauer, Rüstung) und die Summe aller Wirkungen.
+// Erfahrung und Fähigkeiten: Kurve der Stufen, Baum mit sechs Zweigen (Leben, Schaden, Mana, Ausdauer, Flug, Rüstung) und die Summe aller Wirkungen.
 // Reine Daten ohne Grafik: main.js, cast.js und casting.js lesen SK (eigene Werte), die Simulation beim Host bekommt je Spieler nur, was fürs Netz nötig ist.
 // Alle Spieler einer Lobby teilen sich die Erfahrung eines Runs: jeder bekommt je Stufe einen Punkt und baut seinen eigenen Baum. Neuer Run, neuer Baum.
 
@@ -6,7 +6,8 @@ export const ZWEIGE = [
   { id: 'leben', name: 'Leben', farbe: 0xff5a6a, zeichen: 'herz', satz: 'Mehr Leben, Heilung und Hilfe für die Gruppe' },
   { id: 'schaden', name: 'Schaden', farbe: 0xffa23a, zeichen: 'flamme', satz: 'Stärkere Zauber, kritische Treffer, Zerstörung' },
   { id: 'mana', name: 'Mana', farbe: 0x5ab4ff, zeichen: 'tropfen', satz: 'Mehr Mana, günstigere und schnellere Zauber' },
-  { id: 'ausdauer', name: 'Ausdauer', farbe: 0x6ae88a, zeichen: 'stiefel', satz: 'Tempo, Dash, Sprünge und Flug' },
+  { id: 'ausdauer', name: 'Ausdauer', farbe: 0x6ae88a, zeichen: 'stiefel', satz: 'Tempo, Dash und Sprünge' },
+  { id: 'flug', name: 'Flug', farbe: 0xffe65a, zeichen: 'besen', satz: 'Länger, schneller und öfter auf dem Besen' },
   { id: 'ruestung', name: 'Rüstung', farbe: 0xc9a2ff, zeichen: 'schild', satz: 'Schutz, Dornen und Standfestigkeit' },
 ];
 
@@ -31,7 +32,7 @@ const BAUM = {
     K('l2', 'Trankmeister', 'trank', 3, 3, -26, 'l1', { trank: 0.2 }, n => `Heiltränke heilen ${20 * n} % mehr`),
     K('l3', 'Erntedank', 'kelch', 3, 4, -20, 'l2', { killHp: 1.5 }, n => `Jeder Sieg heilt ${p(1.5 * n)} Leben`),
     K('l4', 'Blutdurst', 'zahn', 4, 4, -31, 'l2', { saug: 0.01 }, n => `${n} % deines Schadens heilt dich`),
-    K('l5', 'Zweiter Atem', 'wind', 2, 5, -28, ['l3', 'l4'], { regenP: 1.5 }, n => `Heilung setzt nach Treffern ${p(1.5 * n)} s früher ein`),
+    K('l5', 'Zweiter Atem', 'wind', 2, 5, -24, ['l3', 'l4'], { regenP: 1.5 }, n => `Heilung setzt nach Treffern ${p(1.5 * n)} s früher ein`),
     K('l6', 'Phönixherz', 'phoenix', 1, 6.2, -24, 'l5', { rette: 1 }, () => 'Einmal je Ebene überlebst du einen tödlichen Treffer mit halbem Leben', 'krone'),
     K('l7', 'Zähes Fleisch', 'herz', 4, 2, 0, 'l0', { hp: 12 }, n => `+${12 * n} Leben`),
     K('l8', 'Riesenblut', 'berg', 3, 3.2, 0, 'l7', { hpP: 0.05 }, n => `+${5 * n} % Leben`, 'gross'),
@@ -46,8 +47,8 @@ const BAUM = {
   schaden: [
     K('s0', 'Macht', 'flamme', 5, 1, 0, null, { dmg: 0.03 }, n => `+${3 * n} % Schaden`, 'gross'),
     K('s1', 'Glutherz', 'flamme', 3, 2, -22, 's0', { feuer: 0.06 }, n => `Feuer +${6 * n} %`),
-    K('s2', 'Frostseele', 'flocke', 3, 3, -33, 's1', { eis: 0.06 }, n => `Eis +${6 * n} %`),
-    K('s3', 'Gewitterruf', 'blitz', 3, 3, -20, 's1', { sturm: 0.06 }, n => `Sturm +${6 * n} %`),
+    K('s2', 'Frostseele', 'flocke', 3, 3, -31, 's1', { eis: 0.06 }, n => `Eis +${6 * n} %`),
+    K('s3', 'Gewitterruf', 'blitz', 3, 3, -17, 's1', { sturm: 0.06 }, n => `Sturm +${6 * n} %`),
     K('s4', 'Wurzelkraft', 'blatt', 3, 4.1, -31, 's2', { natur: 0.06 }, n => `Natur +${6 * n} %`),
     K('s5', 'Schattengriff', 'mond', 3, 4.1, -20, 's3', { schatten: 0.06 }, n => `Schatten +${6 * n} %`),
     K('s6', 'Sternenwissen', 'stern', 3, 5.1, -26, ['s4', 's5'], { arkan: 0.06 }, n => `Arkan +${6 * n} %`),
@@ -84,7 +85,7 @@ const BAUM = {
     K('a1', 'Leichter Schritt', 'stiefel', 4, 2, -21, 'a0', { lauf: 0.03 }, n => `Du läufst ${3 * n} % schneller`),
     K('a2', 'Marathon', 'weg', 3, 3, -28, 'a1', { sprintK: 0.12 }, n => `Sprinten kostet ${12 * n} % weniger`),
     K('a3', 'Spurt', 'wind', 3, 4.1, -20, 'a2', { sprintV: 0.05 }, n => `Sprint ${5 * n} % schneller`),
-    K('a4', 'Besenreiter', 'besen', 3, 4.1, -32, 'a2', { besen: 0.08 }, n => `Besen fliegen ${8 * n} % schneller`),
+    K('a4', 'Tiefe Reserven', 'lunge', 3, 4.1, -32, 'a2', { aus: 15 }, n => `+${15 * n} Ausdauer`),
     K('a5', 'Windläufer', 'fluegel', 1, 6.2, -26, ['a3', 'a4'], { lauf: 0.08, sprintD: 0.15 }, () => '8 % schneller, und im Sprint erleidest du 15 % weniger Schaden', 'krone'),
     K('a6', 'Kurze Sätze', 'dash', 3, 2, 0, 'a0', { dashK: 0.12 }, n => `Dash kostet ${12 * n} % weniger`),
     K('a7', 'Weiter Satz', 'pfeil', 3, 3.2, 0, 'a6', { dashW: 0.1 }, n => `Dash ${10 * n} % weiter`, 'gross'),
@@ -95,6 +96,22 @@ const BAUM = {
     K('a12', 'Zweite Lunge', 'lunge', 4, 3, 28, 'a11', { ausR: 0.12 }, n => `Ausdauer kommt ${12 * n} % schneller zurück`),
     K('a13', 'Sanfte Landung', 'feder', 2, 4.2, 21, 'a12', { sprungK: 0.35 }, n => `Springen kostet ${35 * n} % weniger`),
     K('a14', 'Doppelsprung', 'fluegel', 1, 6.2, 25, 'a13', { doppelS: 1 }, () => 'Du kannst in der Luft noch einmal springen', 'krone'),
+  ],
+  flug: [
+    K('f0', 'Langer Flug', 'besen', 5, 1, 0, null, { flugZ: 2 }, n => `Der Besen trägt dich ${2 * n} s länger`, 'gross'),
+    K('f1', 'Windschnitt', 'pfeil', 4, 2, -21, 'f0', { besen: 0.05 }, n => `Der Besen fliegt ${5 * n} % schneller`),
+    K('f2', 'Rückenwind', 'wind', 3, 3, -28, 'f1', { flugS: 0.08 }, n => `Der Schub ist ${8 * n} % stärker`),
+    K('f3', 'Kurvenlage', 'spirale', 3, 4.2, -21, 'f2', { flugW: 0.2 }, n => `Der Besen folgt dir ${20 * n} % flinker`),
+    K('f4', 'Sternschnuppe', 'stern', 1, 6.2, -25, 'f3', { besen: 0.15, flugS: 0.15 }, () => 'Der Besen fliegt 15 % schneller, im Schub noch einmal 15 %', 'krone'),
+    K('f5', 'Kurze Rast', 'uhr', 4, 2, 0, 'f0', { flugP: 2 }, n => `Ein leerer Besen ruht ${2 * n} s kürzer`),
+    K('f6', 'Sternenholz', 'baum', 3, 3.2, 0, 'f5', { flugZ: 3 }, n => `Der Besen trägt dich ${3 * n} s länger`, 'gross'),
+    K('f7', 'Siegeswind', 'schwert', 3, 4.4, -7, 'f6', { flugK: 1 }, n => `Jeder Sieg gibt dem Besen ${n} s Flugzeit zurück`),
+    K('f8', 'Gute Pflege', 'haende', 3, 4.4, 7, 'f6', { flugP: 2 }, n => `Ein leerer Besen ruht noch ${2 * n} s kürzer`),
+    K('f9', 'Zweiter Wind', 'fluegel', 1, 6.2, 0, ['f7', 'f8'], { flugX: 10 }, () => 'Geht dem Besen der Wind aus, trägt er dich einmal je Flug 10 s weiter', 'krone'),
+    K('f10', 'Fahrtwind', 'schild', 3, 2, 21, 'f0', { luftS: 0.06 }, n => `Im Flug erleidest du ${6 * n} % weniger Schaden`),
+    K('f11', 'Luftschlag', 'blitz', 3, 3, 28, 'f10', { luftD: 0.04 }, n => `+${4 * n} % Schaden im Flug`),
+    K('f12', 'Ruhige Hand', 'tropfen', 3, 4.2, 21, 'f11', { luftM: 0.06 }, n => `Im Flug kosten Zauber ${6 * n} % weniger Mana`),
+    K('f13', 'Sturmlandung', 'sonne', 1, 6.2, 25, 'f12', { flugL: 34 }, () => 'Beim Absteigen fegt eine Druckwelle die Gegner um dich zurück', 'krone'),
   ],
   ruestung: [
     K('r0', 'Harte Haut', 'schild', 5, 1, 0, null, { schutz: 0.02 }, n => `${2 * n} % weniger Schaden`, 'gross'),
@@ -118,13 +135,15 @@ const BRUECKEN = [
   ['leben', K('b0', 'Blutrausch', 'schwert', 1, 4.8, 36, ['l14', 's2', 's4'], { rausch: 0.03 }, () => 'Jeder Sieg gibt 8 s lang +3 % Schaden, bis zu fünfmal', 'bruecke')],
   ['schaden', K('b1', 'Seelenfeuer', 'phoenix', 1, 4.8, 36, ['s14', 's15', 'm2', 'm4'], { kritM: 4 }, () => 'Kritische Treffer bringen 4 Mana', 'bruecke')],
   ['mana', K('b2', 'Fließender Geist', 'spirale', 1, 4.8, 36, ['m12', 'm13', 'a2', 'a4'], { tausch: 1 }, () => 'Fehlt dir Mana, zahlt deine Ausdauer den Rest', 'bruecke')],
-  ['ausdauer', K('b3', 'Ausweichmeister', 'geist', 1, 4.8, 36, ['a12', 'a13', 'r2', 'r3'], { weich: 0.25 }, () => 'Ausweichen im letzten Moment: +25 Ausdauer und 5 s lang +25 % Schaden', 'bruecke')],
+  ['ausdauer', K('b3', 'Ausweichmeister', 'geist', 1, 4.8, 36, ['a12', 'a13', 'f1', 'f2'], { weich: 0.25 }, () => 'Ausweichen im letzten Moment: +25 Ausdauer und 5 s lang +25 % Schaden', 'bruecke')],
+  ['flug', K('b5', 'Luftschild', 'schild', 1, 4.8, 36, ['f11', 'f12', 'r1', 'r2'], { luftA: 0.3 }, () => 'Nach dem Absteigen 6 s lang 30 % weniger Schaden', 'bruecke')],
   ['ruestung', K('b4', 'Zweite Haut', 'trank', 1, 4.8, 36, ['r11', 'r12', 'l2', 'l4'], { haut: 0.3 }, () => 'Nach jedem Trank 6 s lang 30 % weniger Schaden', 'bruecke')],
 ];
-// Flache Liste mit Lage in der Ebene: x, y in Ringabständen, Zweig 0 zeigt nach oben, es geht im Uhrzeigersinn weiter
+// Flache Liste mit Lage in der Ebene: x, y in Ringabständen, Zweig 0 zeigt nach oben, es geht im Uhrzeigersinn weiter. Die Grade im Baum gelten für fünf Zweige (72°)
+const GRAD = 360 / ZWEIGE.length; export const RING = (r) => r * 1.08 + 0.68;
 export const KNOTEN = [], NACH_ID = {};
-ZWEIGE.forEach((z, i) => { const l = [...BAUM[z.id], ...BRUECKEN.filter(b => b[0] === z.id).map(b => b[1])]; for (const k of l) { const w = (i * 72 + k.w) * Math.PI / 180, R = k.r * 0.93 + 0.35; k.zweig = i; k.x = Math.sin(w) * R; k.y = Math.cos(w) * R; k.nr = KNOTEN.length; KNOTEN.push(k); NACH_ID[k.id] = k; } });
-export const RADIUS = 6.3 * 0.93 + 0.35;
+ZWEIGE.forEach((z, i) => { const l = [...BAUM[z.id], ...BRUECKEN.filter(b => b[0] === z.id).map(b => b[1])]; for (const k of l) { const w = (i + k.w / 72) * GRAD * Math.PI / 180, R = RING(k.r); k.zweig = i; k.x = Math.sin(w) * R; k.y = Math.cos(w) * R; k.nr = KNOTEN.length; KNOTEN.push(k); NACH_ID[k.id] = k; } });
+export const RADIUS = RING(6.3);
 export const KANTEN = []; for (const k of KNOTEN) { if (!k.nach.length) KANTEN.push([null, k]); for (const v of k.nach) KANTEN.push([NACH_ID[v], k]); }
 export const PUNKTE_MAX = KNOTEN.reduce((s, k) => s + k.max, 0);
 
@@ -138,6 +157,6 @@ export const erreichbar = (baum, k) => !k.nach.length || k.nach.some(v => baum[v
 export const kannLernen = (baum, k, frei) => frei > 0 && (baum[k.id] || 0) < k.max && erreichbar(baum, k);
 
 // ---- Was der Host über einen Spieler wissen muss (Schaden entsteht in der Simulation), kurz und geprüft: Werte aus dem Netz werden begrenzt
-const NETZ = { dmg: 0.5, feuer: 0.5, eis: 0.5, sturm: 0.5, natur: 0.5, schatten: 0.5, arkan: 0.5, alle: 0.3, krit: 0.5, kritD: 1.5, weit: 0.4, nah: 0.4, ende: 0.8, boss: 0.5, saug: 0.1, flaeche: 0.5, durch: 4, heil: 0.6, basis: 0.4, hilfeHp: 0.5, aura: 6, dorn: 90, frost: 4, kritM: 8, dashB: 40, welle: 40, zaeh: 1 };
+const NETZ = { dmg: 0.5, feuer: 0.5, eis: 0.5, sturm: 0.5, natur: 0.5, schatten: 0.5, arkan: 0.5, alle: 0.3, krit: 0.5, kritD: 1.5, weit: 0.4, nah: 0.4, ende: 0.8, boss: 0.5, saug: 0.1, flaeche: 0.5, durch: 4, heil: 0.6, basis: 0.4, hilfeHp: 0.5, aura: 6, dorn: 90, frost: 4, kritM: 8, dashB: 40, welle: 40, zaeh: 1, flugL: 40 };
 export const fuerNetz = (s = SK) => { const o = {}; for (const k in NETZ) if (s[k]) o[k] = Math.round(s[k] * 1000) / 1000; return o; };
 export const ausNetz = (o) => { const s = { ...LEER }; for (const k in NETZ) if (k in s) s[k] = Math.max(0, Math.min(NETZ[k], +o?.[k] || 0)); return s; };

@@ -20,7 +20,7 @@ import { ladeGlut } from './glutwerk.js';
 import { ladeFund } from './schlossfund.js';
 import { makeRng } from './rng.js';
 import { raucher } from './dunst.js';
-import { hinten, takt, knochenVon } from './scenegraph.js';
+import { hinten, verborgen, takt, knochenVon } from './scenegraph.js';
 
 const PFX = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 export const LEBENSTIERE = {
@@ -98,7 +98,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
     // Gestreichelt: bleibt stehen, schaut hin, räkelt sich und läuft dem Gast eine Weile nach
     streichel(wem) { s.tx = s.x; s.tz = s.z; s.schreck = s.rennt = 0; s.wem = wem; s.folgt = 40; s.mag = 3.2; s.tun = A.Strecken && rnd() < 0.55 ? 'Strecken' : A.Putzen && rnd() < 0.5 ? 'Putzen' : 'Idle'; s.wait = s.tun === 'Idle' ? 3 : Math.max(2.5, A[s.tun].getClip().duration); return { x: s.x, y: s.y, z: s.z }; },
     reset() { s.x = s.tx = start.x; s.z = s.tz = start.z; s.wait = 1; s.tun = 'Idle'; s.schreck = s.flug = 0; },
-    sichtbar(cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); this.dist = d; return d < k.nah * (LEICHT ? 0.6 : 1) && !hinten(s.x, s.z, 7); },
+    sichtbar(cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); this.dist = d; return d < k.nah && !hinten(s.x, s.z, 7) && !(d > 4 && verborgen(s.x, s.y, s.z)); },
     update(dt, cam, vis) {
       const d = this.dist; s.schreck = Math.max(0, s.schreck - dt); if (s.folgt > 0) { s.folgt -= dt; if (s.wait > 1.6 && s.tun === 'Idle' && !(s.mag > 0)) s.wait = 0.8; s.mag = Math.max(0, (s.mag || 0) - dt); }
       if (k.haengt) {   // hängt kopfüber; kommt jemand zu nah, flattert es ein paar Runden und hängt sich wieder hin
@@ -134,7 +134,7 @@ function makeRoller(t, H, frei, rnd, e) {
   for (const p of e.parts) { const m = new THREE.Mesh(p.geo, p.still || p.mat); m.position.y = -my; m.frustumCulled = true; kern.add(m); }
   const s = { x: t.x, z: t.z, vx: 0, vz: 0, h: 0, vh: 0 }, achse = new THREE.Vector3(), dq = new THREE.Quaternion(), ph = rnd() * 40, gr = 0.8 + rnd() * 0.5; kern.scale.setScalar(gr); kern.quaternion.setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)); let zeit = rnd() * 60;
   return Object.assign(new Lage(s), { root: g, id: t.id, reset() { s.x = t.x; s.z = t.z; s.vx = s.vz = 0; }, schreck(x, z) { const l = Math.hypot(s.x - x, s.z - z) || 1; s.vx += (s.x - x) / l * 4; s.vz += (s.z - z) / l * 4; s.vh = 2.4; },
-    sichtbar(cam) { this.dist = Math.hypot(s.x - cam.x, s.z - cam.z); return this.dist < (LEICHT ? 34 : 60); },
+    sichtbar(cam) { this.dist = Math.hypot(s.x - cam.x, s.z - cam.z); return this.dist < 60 && !hinten(s.x, s.z, 7); },
     update(dt, cam, vis) {
       zeit += dt; const boe = Math.max(0, Math.sin(zeit * 0.31 + ph) + 0.45 * Math.sin(zeit * 0.83 + ph * 2)), wa = 0.7 + Math.sin(zeit * 0.05 + ph) * 0.9 + (Math.hypot(s.x - t.x, s.z - t.z) > t.r ? Math.atan2(t.z - s.z, t.x - s.x) - 0.7 : 0), k = Math.min(1, dt * 1.1);
       s.vx += (Math.cos(wa) * boe * 2.6 - s.vx) * k; s.vz += (Math.sin(wa) * boe * 2.6 - s.vz) * k; if (this.dist < 1.1) { const l = this.dist || 1; s.vx += (s.x - cam.x) / l * dt * 9; s.vz += (s.z - cam.z) / l * dt * 9; }
@@ -164,7 +164,7 @@ export function belebe(ebene, L, world) {
     const c = makeTier(u, H, t.r ? frei(k.platz || 0.28) : () => true, rnd, herde); list.push(c); gruppe.add(c.root);
   }
   if (!list.length) return; world.group.add(gruppe);
-  const hoechst = LEICHT ? 7 : 26, u0 = world.update, r0 = world.reset, d0 = world.dispose, da = [];
+  const hoechst = LEICHT ? 14 : 26, u0 = world.update, r0 = world.reset, d0 = world.dispose, da = [];
   world.update = (dt, t, cam, fx, andere) => { u0.call(world, dt, t, cam, fx, andere); da.length = 0; for (const c of list) if (c.sichtbar(cam)) da.push(c); if (da.length > hoechst) da.sort((a, b) => a.dist - b.dist).length = hoechst; for (const c of list) c.update(dt, cam, da.includes(c)); };
   world.reset = () => { r0?.call(world); for (const c of list) c.reset(); };
   world.dispose = () => { for (const c of list) c.dispose(); gruppe.removeFromParent(); d0?.call(world); };

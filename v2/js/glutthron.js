@@ -397,6 +397,7 @@ export function baueGlutthron(L, scene, Q = 1) {
   const ausbruch = lavaausbruch(group, { R: PLAT_R, y: LAVA_Y, leicht: !fein, frei: (x, z) => !L.walk(x, z, 3) && !imFall(x, z, 4) && !imBau(x, z, 2) && !arenaBau.some(o => Math.hypot(o.x - x, o.z - z) < 3.4), augen: arenaDa(5) ? [-1, 1].map(s => ({ x: s * 6.7, y: 12.7, z: -40.2, r: 1.45 })) : [] });
   let heatT = 1, exitOn = 0, exitTarget = 0, emit = 0; const tmp = V(), zeige = (an) => { exit.visible = an; if (eigen) eigen.visible = an; }, heb = () => { if (!eigen) return; eigen.position.set(exit.position.x - L.exit.x, exit.position.y, exit.position.z - L.exit.z); eigen.updateMatrix(); eigen.updateMatrixWorld(true); };
   const world = {
+    sperre: sicht.verdeckt,
     group, fog: new THREE.Fog(fogColor.getHex(), 38, 205), background: new THREE.Color(0x2a0d07), falls,
     reset() { ausbruch.zu(); heatT = 1; U.heat.value = 1; exitOn = exitTarget = 0; heim.zu(); heimAuf.zu(); zeige(false); },
     dispose() { disposeGroup(group); },

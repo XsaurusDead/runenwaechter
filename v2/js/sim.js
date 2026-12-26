@@ -1,6 +1,5 @@
 // Host-Simulation der Ebene: Gegner, Geschosse, Zonen, Beute, Truhen, Boss, Tor.
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
-import { BESEN, wuerfleBesen } from './besen.js';
 import { schritt as kampfSchritt, kampfAI } from './bosskampf.js';
 import { EICHBART } from './bosse.js';
 import { xpWert } from './faehigkeiten.js';
@@ -41,7 +40,7 @@ export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
 const punkt = (a, n) => { if (!Array.isArray(a) || a.length < n) return false; for (let i = 0; i < n; i++) if (typeof a[i] !== 'number' || !(Math.abs(a[i]) < 1e4)) return false; return true; };
 const castStats = (msg) => spellStats(msg.s, Math.max(0, Math.min(3, msg.r | 0)), [0, Math.max(0, Math.min(UPGRADES[1].max, msg.u | 0)), 0]);
-export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana', 'rubin', 'besen'];
+export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana', 'rubin'];
 // Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
 // deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
 export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs)) { if (!ENEMIES[k]) ENEMY_KEYS.push(k); ENEMIES[k] = d; } gleiche(); }
@@ -194,10 +193,10 @@ export class Sim {
   skill(pid) { return this.spieler(pid)?.sk || null; }   // Fähigkeiten des Spielers (faehigkeiten.js), beim Host auch die der Mitspieler
   // Erfahrung für alle: ein gemeinsamer Topf je Run. p = Ort, von dem die Funken zu den Spielern fliegen
   gibXP(v, x, y, z) { if (!(v > 0) || this.done || this.over) return; this.xp += v; this.io.emit({ t: 'xp', v, s: this.xp, p: [r2(x), r2(y), r2(z)] }); }
-  // Druckwelle eines Spielers (Donnerschritt, Vergeltung): Ort und Stärke bestimmt der Host
+  // Druckwelle eines Spielers (Donnerschritt, Vergeltung, Sturmlandung): Ort und Stärke bestimmt der Host
   onStoss(pid, msg) {
-    const P = this.spieler(pid), sk = P?.sk, dmg = msg?.a === 'dash' ? sk?.dashB : sk?.welle; if (!dmg || !P.alive || (this.stossT[pid] || 0) > this.time) return; this.stossT[pid] = this.time + 0.4;
-    const x = P.head.x, z = P.head.z, r = 3.2; this.io.emit({ t: 'fx', k: 'boom', x: r2(x), y: r2(this.H(x, z) + 0.3), z: r2(z), r, el: 'sturm' });
+    const P = this.spieler(pid), sk = P?.sk, dmg = msg?.a === 'dash' ? sk?.dashB : msg?.a === 'landung' ? sk?.flugL : sk?.welle; if (!dmg || !P.alive || (this.stossT[pid] || 0) > this.time) return; this.stossT[pid] = this.time + 0.4;
+    const x = P.head.x, z = P.head.z, r = msg?.a === 'landung' ? 5 : 3.2; this.io.emit({ t: 'fx', k: 'boom', x: r2(x), y: r2(this.H(x, z) + 0.3), z: r2(z), r, el: 'sturm' });
     for (const e of this.enemies) { if (e.st === 5 || e.def.ai === 'critter') continue; const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1; if (d > r + e.def.radius) continue; this.damage(e, dmg, pid, 2, { el: 'sturm' }); if (!zaeh(e)) { e.kx += dx / d * 7; e.kz += dz / d * 7; } }
   }
   // Schaden über Zeit (Brand, Gift): je Element höchstens einer
@@ -452,8 +451,6 @@ export class Sim {
     const base = boss ? 60 : 8 + Math.floor(this.rng() * 14), bonus = this.vorrat(opener).length ? 0 : boss ? 40 : 10;
     this.spawnPickup('muenzen', c.x, y, c.z, { v: Math.round((base + bonus) * this.diff.coins), dir });
     if (scroll) this.spawnPickup('rolle', c.x, y, c.z, { ...scroll, dir });
-    // Flugbesen: selten, je Rang eine eigene Chance (besen.js). Jeder in der Gruppe darf ihn einmal aufheben
-    { const b = this.besenRang ?? wuerfleBesen(this.rng); if (b >= 0) { this.spawnPickup('besen', c.x, y, c.z, { q: b, dir }); this.io.emit({ t: 'fx', k: 'besenfund', x: r2(c.x), y: r2(c.y ?? this.H(c.x, c.z)), z: r2(c.z), q: b }); if (b > 1) this.io.emit({ t: 'ann', l: [{ t: BESEN[b].name + '!', c: '#' + BESEN[b].farbe.toString(16).padStart(6, '0') }, { t: `In der Truhe lag ein Flugbesen (${BESEN[b].stufe})`, c: '#ffffff' }], d: 4.5 }); } }
     if (boss || this.rng() < 0.5) this.spawnPickup('trank', c.x, y, c.z, { dir });
     if (boss || this.rng() < 0.35) this.spawnPickup('mana', c.x, y, c.z, { dir });
   }
@@ -480,7 +477,6 @@ export class Sim {
         // Münzen, Schlüssel und Tränke (wenn Platz ist) fliegen von selbst heran
         if (d < (p.kind === 'seele' ? 5 : 3.2) && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || p.kind === 'seele' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS) || (p.kind === 'mana' && (pl.manaPotions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
         if (p.kind === 'rubin' && p.age > 3.5 && d > 0.01) { const k = Math.min(d, (4 + p.age) * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.6 - p.y) * Math.min(1, dt * 3); p.rest = true; }   // ein Rubin geht nie verloren: nach kurzem Schweben fliegt er zum ersten Spieler
-        if (p.kind === 'besen') { if (d < 1.5 && Math.abs(pl.head.y - 1 - p.y) < 3 && !(p.hat ||= new Set()).has(pl.id)) { p.hat.add(pl.id); this.io.sendTo(pl.id, { t: 'besen', nr: p.q, id: p.id }); if (this.io.players().every(q => !q.inGame || p.hat.has(q.id))) p.dead = true; } continue; }
         if (p.kind === 'rubin' && d < 1.4) this.rubinNehmen(p, pl.id);
         else if (p.kind === 'seele' && d < 1.5) { p.dead = true; this.io.sendTo(pl.id, { t: 'heal', a: p.v }); this.io.emit({ t: 'pk', k: 'seele', by: pl.id }); }
         else if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }

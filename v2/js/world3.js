@@ -883,6 +883,7 @@ export function buildWorld3(L, scene, Q = 1) {
 
   let dustAcc = 0, dripT = 0, mistAcc = 0, falling = false;
   return {
+    sperre: verdeckt,
     group, fog, background, mehr, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {

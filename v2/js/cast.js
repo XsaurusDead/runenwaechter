@@ -16,7 +16,7 @@ export class Caster {
   constructor(ctx) { this.c = ctx; this.ch = null; this.fastT = 0; this.leben = []; this.zeit = 0; this.merkT = 0; }
 
   // Kosten nach Sparsamkeit
-  preis(id) { return SPELLS[id].mana * (1 - Math.min(0.6, SK.kosten)); }
+  preis(id) { return SPELLS[id].mana * (1 - Math.min(0.6, SK.kosten + (this.c.me.flug ? SK.luftM : 0))); }
   // Grund, warum ein Zauber gerade nicht geht (oder null)
   blocked(entry) {
     const { G, LP } = this.c, cd = G.cds[entry.key] || 0;

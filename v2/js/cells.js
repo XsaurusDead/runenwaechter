@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const WERKE = new Set(), M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
+export const WERKE = new Set();   // alle Werke (Prüfwerkzeuge schalten darüber Reichweite und Verdeckung ab)
+const M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
 export const ZELLEN = { alles: false, grob: 0, naeher: 1, enger: 1 };   // enger: Kleinkram mit begrenzter Sichtweite (opts.enger) verschwindet um diesen Faktor früher (Entlastung in tempo.js); alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
 let ext, extGl = null;
 const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle

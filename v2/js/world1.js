@@ -4,7 +4,7 @@ import { baumpilze } from './baumpilze.js';
 import * as THREE from 'three';
 import { feuer, feuerDa, feuerMesh } from './feuer.js';
 import { baueZelt } from './himmel.js';
-import { still } from './scenegraph.js';
+import { still, unterTage } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatWA, Wasser, Enten, Libellen, Fische, treibend, moor, rasterH } from './wasser.js';
 import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST, merke, GESETZT, ansicht } from './assets.js';
@@ -420,6 +420,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const hain = haintor(gate, { boden: H, leicht: MH.leicht });
   const tmp = new THREE.Vector3();
   return {
+    sperre: (x, y, z, B, b) => unterTage(L.grotte, hoehle, B, b) || verdeckt(x, y, z, B, b),
     group, ground, mood, hoehle, nebelBasis: hoehle?.basis || null, foliage: MD.fol,
     sunDir: L.variant === 'nacht' || L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize(), sunOccluders: [],
     setGateOpen(v) { gateTarget = v ? 1 : 0; if (v) hain.auf(); else hain.zu(); },
