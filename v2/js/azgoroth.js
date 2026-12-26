@@ -313,10 +313,21 @@ export const PHOENIX_LOOK = {
 };
 
 // ================================================================ Ereignisse
-// Sparsamer Glutfleck für die Brille: eine leuchtende Scheibe statt eines bewegten Modells
+// Sparsamer Glutfleck für die Brille: erstarrte Kruste mit glühenden Rissen, eine Scheibe mit einem gemalten Bild statt eines bewegten Modells
+let GLUTBILD = null, GLUTNETZ = null;
+const glutbild = () => {
+  if (GLUTBILD) return GLUTBILD; const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), D = g.createImageData(n, n), P = []; let s = 7; const z = () => (s = s * 16807 % 2147483647) / 2147483647, w = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < 46; i++) P.push([z() * n, z() * n]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let a = 1e9, b = 1e9; const X = x + 2.4 * Math.sin(y * 0.31), Y = y + 2.4 * Math.sin(x * 0.27); for (const [p, q] of P) { const d = Math.hypot(X - p, Y - q); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    const u = x - 63.5, v = y - 63.5, r = Math.hypot(u, v) / 64, f = Math.atan2(v, u), rand = 0.9 + 0.05 * Math.sin(f * 5 + 1) + 0.035 * Math.sin(f * 11), h = Math.min(1, w(5, 0.4, b - a) * (1.05 - 0.55 * r) + w(0.55, 0, r) * 0.42), k = (y * n + x) * 4;
+    D.data[k] = 46 + 209 * w(0, 0.45, h); D.data[k + 1] = 12 + 88 * w(0.15, 0.65, h) + 108 * w(0.6, 1.05, h); D.data[k + 2] = 8 + 12 * w(0.3, 0.7, h) + 60 * w(0.8, 1.05, h); D.data[k + 3] = 255 * w(rand, rand - 0.12, r);
+  }
+  g.putImageData(D, 0, 0); GLUTBILD = new THREE.CanvasTexture(c); GLUTBILD.colorSpace = THREE.SRGBColorSpace; return GLUTBILD;
+};
 function scheibe(view, x, y, z, r, d, farbe, deck) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: deck, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); m.position.set(x, y + 0.02, z); m.renderOrder = 2;
-  view.ctx.beams.mesh(m, d, (o, k) => { o.material.opacity = deck * Math.min(1, (1 - k) * 1.8); });
+  const m = new THREE.Mesh(GLUTNETZ ||= new THREE.CircleGeometry(1.08, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glutbild(), transparent: true, opacity: 0, depthWrite: false, fog: false })); m.position.set(x, y + 0.02 + (x * 7.3 + z * 3.1 & 7) * 0.002, z); m.rotation.y = x * 5 + z * 3; m.scale.setScalar(r); m.renderOrder = 2;
+  view.ctx.beams.mesh(m, d, (o, k) => { o.material.opacity = Math.min(1, k * 14, (1 - k) * 2.6); o.material.color.setScalar((0.98 + 0.12 * Math.sin(k * d * 5)) * (1 - 0.5 * k)); });   // pulst und kühlt aus
 }
 // Schatten des herabstürzenden Drachen: weicher dunkler Fleck, der erst mit ihm über den Boden zieht und dann in der Mitte wächst
 let SCHATTEN = null;
@@ -386,7 +397,7 @@ export function azgorRegister({ registerLooks, registerFx, registerRuneProj, reg
 }
 // Aufruf in load(): await loadAzgor({ loadCreature }, preloadRunes, { light: istBrille });   (istBrille z. B. lightKits() aus main.js)
 export async function loadAzgor({ loadCreature }, preloadRunes, { light = false, base = 'assets' } = {}) {
-  LEICHT = light; boltCap.n = light ? 3 : 10; const files = light ? AZGOR_FILES_LIGHT : AZGOR_FILES;
+  LEICHT = light; if (light) glutbild(); boltCap.n = light ? 3 : 10; const files = light ? AZGOR_FILES_LIGHT : AZGOR_FILES;
   await Promise.all([...Object.entries(files).map(([k, f]) => loadCreature(k, `${base}/creatures/${f}.glb`)), preloadRunes ? preloadRunes(AZGOR_FX_IDS) : null]);
 for (const k in files) if (creatures[k]) creatures[k].stoff = drachenhaut(k, light);   // fließende Lava und Flammen im Gefieder
   schuetzen();
