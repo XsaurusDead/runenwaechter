@@ -1214,6 +1214,7 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   75° zur Seite, bei steilem Blick 90°): Gegner ab 14 m und Tiere ab 9 m werden dort weder bewegt noch gezeichnet. `verborgen()` fragt dazu
   `world.sperre`, dieselbe Prüfung, mit der die Ebene ihre Bausteine hinter Mauern, Fels und Hauswänden ausblendet: Auch Gegner, Tiere und
   Truhen dort ruhen. Bosse bleiben immer wach. Eine neue Ebene gibt ihre Prüfung als `sperre(cx, cy, cz, B, b)` an der Welt mit.
+- **Schritte passen zum Tempo** (`gang.js`): `gangart(key, …)` misst je Modell das Tempo der Sohlen und leitet einen Laufclip ab. Wo Vergrößern nicht reicht (Spinnen, Skorpione, Skarabäen, Mumie), baut `neu: { Lauf: { schritt, dauer, hub, tief } }` den Clip aus berechneten Schritten: Jeder Fuß zieht in der Standphase gleichmäßig nach hinten, Knie werden dazu passend gebeugt, der tiefste Fuß steht immer am Boden. Tempo des Clips = 4 · schritt / dauer.
 - **Wegsuche (`v2/js/nav.js`):** In den offenen Ebenen (Layout mit `offen: true`) laufen Gegner um Mauern, Ruinen und Spalten herum
   (Abstandsfeld um jeden Spieler, höchstens rund 0,5 ms je Bild). Schmale Türen stehen in `L.tueren`. In der Mine führt
   `steer()` über die Streckenkreuze, und jede Strecke behält 1,2 m Durchgang. Wer in `sim.move` kaum vorankommt, weicht zur Seite aus.
