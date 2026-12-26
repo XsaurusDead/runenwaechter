@@ -4,7 +4,7 @@ import { texture as uiTexture } from '../../sternensiegel/combat.js';
 import { wegmale } from './wegmale.js';
 import './mathe.js';
 import * as THREE from 'three';
-import { still, setView } from './scenegraph.js';
+import { still, setView, knochenVorab } from './scenegraph.js';
 import { sichten, ZELLEN } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT, lib } from './assets.js';
@@ -81,7 +81,7 @@ const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
 // ================================================================ Grundgerüst
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', multiviewStereo: !!globalThis.RW_TURBO });
-wacheGrafik(renderer.domElement, () => bergeStand());
+wacheGrafik(renderer.domElement, () => bergeStand()); knochenVorab(renderer);
 if (globalThis.RW_TURBO) { const gl = renderer.getContext(), quelle = gl.shaderSource.bind(gl);   // beide Augen in einem Durchgang: cameraPosition wäre für beide gleich, viewMatrix kennt das Auge
   gl.shaderSource = (s, q) => quelle(s, q.includes('gl_ViewID_OVR') ? q.replace('uniform vec3 cameraPosition;', '#define cameraPosition (-(viewMatrix[3].xyz * mat3(viewMatrix)))') : q); }
 renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1\])/.test(location.hostname);   // Fehlerprotokolle der Shader nur beim Entwickeln abfragen: jede Abfrage wartet auf den Grafiktreiber
