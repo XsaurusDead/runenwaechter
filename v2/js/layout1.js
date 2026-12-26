@@ -8,8 +8,11 @@ import { Wiese } from './wiese.js';
 import { stube, bewohner } from './stuben.js';
 import { passeAn } from './umriss.js';
 import { ahnenhain } from './arenaplan.js';
+import { waehleOrte, schliesseAn, baueOrte, seeHoehe, SEE } from './weite1.js';
 
-export const R1 = 112; // begehbarer Radius
+export const R1 = 158; // begehbarer Radius
+export const FELD1 = { m: 400, n: 200 }; // Geländenetz: Kantenlänge in Metern, Felder je Seite (2-m-Raster)
+const WEIT = R1 / 112; // die Abstände der Hauptorte sind für eine 112-m-Karte gedacht und wachsen mit
 // Grundflächen der Bausteine (lokal x0, x1, z0, z1 in Metern, aus den Modellen gemessen): damit steht nichts ineinander
 const FOOT1 = {
   AnvilLog: [-0.41, 0.52, -0.35, 0.47], AxeBronze: [-0.2, 0.1, -0.45, 0.45], Barrel: [-0.35, 0.35, -0.35, 0.35], BarrelApples: [-0.35, 0.35, -0.35, 0.35], BarrelHolder: [-0.68, 0.68, -0.35, 0.39],
@@ -123,12 +126,12 @@ export function makeLayout1(seed = 1337) {
 
   // ---- Orte würfeln: Start am Rand, Tor ungefähr gegenüber, das Lager des Riesen seitlich davon
   const a0 = r() * Math.PI * 2, side = r() < 0.5 ? 1 : -1;
-  L.start = pol(a0, 96); L.start.yaw = Math.atan2(L.start.x, L.start.z);
+  L.start = pol(a0, R1 - 16); L.start.yaw = Math.atan2(L.start.x, L.start.z);
   const ag = a0 + Math.PI + rnd(-0.45, 0.45);
-  L.gate = frame({ ...pol(ag, 86), rot: 0 }); L.gate.rot = face(L.gate.x, L.gate.z, 0, 0); frame(L.gate);
+  L.gate = frame({ ...pol(ag, R1 - 27), rot: 0 }); L.gate.rot = face(L.gate.x, L.gate.z, 0, 0); frame(L.gate);
   const ac = ag + side * rnd(0.95, 1.3);
-  L.camp = { ...pol(ac, rnd(68, 74)), r: 18.5 };
-  L.cross = pol(r() * 6.283, rnd(0, 12));
+  L.camp = { ...pol(ac, rnd(68, 74) * WEIT + 6), r: 18.5 };
+  L.cross = pol(r() * 6.283, rnd(0, 14));
   const sites = [L.start, L.gate, L.camp, L.cross];
   const place = (aMin, aMax, dMin, dMax, minD) => {
     let p = null;
@@ -136,9 +139,9 @@ export function makeLayout1(seed = 1337) {
     sites.push(p); return p;
   };
   { const t = rnd(0.34, 0.46), o = rnd(-9, 9), nx = -Math.sin(ag), nz = Math.cos(ag); L.grove = { x: L.cross.x + (L.gate.x - L.cross.x) * t + nx * o, z: L.cross.z + (L.gate.z - L.cross.z) * t + nz * o }; sites.push(L.grove); }
-  L.hamlet = place(a0 + side * 0.8, a0 + side * 1.4, 44, 58, 28);
-  L.farm = place(a0 - side * 1.35, a0 - side * 0.75, 46, 58, 28);
-  L.hut = place(ac + Math.PI - 0.8, ac + Math.PI + 0.8, 74, 84, 24);
+  L.hamlet = place(a0 + side * 0.8, a0 + side * 1.4, 54, 74, 34);
+  L.farm = place(a0 - side * 1.35, a0 - side * 0.75, 54, 74, 34);
+  L.hut = place(ac + Math.PI - 0.8, ac + Math.PI + 0.8, 108, 128, 34);
 
   // ---- Wege: geschwungene Linien zwischen den Orten. Erst die Hauptwege, dann die Nebenorte abseits davon.
   const way = (a, b, bend = 0.13) => {
@@ -159,35 +162,45 @@ export function makeLayout1(seed = 1337) {
     }
     return best;
   };
-  for (const p of [way(pol(a0, 105), L.start, 0), way(L.start, L.cross), way(L.cross, L.hamlet), way(L.cross, L.farm), way(L.cross, L.grove), way(L.grove, gateFront), way(L.grove, campDoor), way(L.hamlet, toward(L.hut, L.hamlet, 5))]) addPath(p);
+  for (const p of [way(pol(a0, R1 - 7), L.start, 0), way(L.start, L.cross), way(L.cross, L.hamlet), way(L.cross, L.farm), way(L.cross, L.grove), way(L.grove, gateFront), way(L.grove, campDoor), way(L.hamlet, toward(L.hut, L.hamlet, 5))]) addPath(p);
+  // Die großen Orte (weite1.js): erst die Plätze, dann die Wege dorthin
+  { const bei = (o, rad) => ({ x: o.x, z: o.z, r: rad }), feldMitte = toward(L.farm, L.cross, -17), dahinter = L.gate.toW(0, -8);
+    const feld = [bei(L.start, 11), bei(L.gate, 20), { x: dahinter[0], z: dahinter[1], r: 24 }, bei(L.camp, 27), bei(L.cross, 9), bei(L.grove, 14), bei(L.hamlet, 21), bei(L.farm, 17), bei(feldMitte, 15), bei(L.hut, 13)];
+    L.gross = waehleOrte({ L, r, R: R1, feld, pol, frame });
+    schliesseAn({ L, O: L.gross, knoten: [L.cross, L.grove, campDoor, L.hamlet, L.farm, toward(L.hut, L.hamlet, 5), toward(L.start, L.cross, 12), toward(L.cross, L.start, 40)], feld, addPath, way, face, frame });
+    for (const o of L.gross) sites.push(o); L.ort = Object.fromEntries(L.gross.map(o => [o.k, o])); }
   // Nebenorte: mindestens 11 m neben jedem Hauptweg
-  const placeOff = (aMin, aMax, dMin, dMax, minD) => { let p = null; for (let i = 0; i < 120; i++) { p = pol(rnd(aMin, aMax), rnd(dMin, dMax)); const relax = i > 80 ? 0.7 : 1; if (sites.every(q => dist(q, p) > minD * relax) && L.pathDist(p.x, p.z) > 11 * relax) break; } sites.push(p); return p; };
-  L.pond = { ...placeOff(0, 6.283, 22, 62, 26), r: rnd(7.5, 9.5) };
+  const placeOff = (aMin, aMax, dMin, dMax, minD) => { let p = null; for (let i = 0; i < 120; i++) { p = pol(rnd(aMin, aMax), rnd(dMin, dMax)); const relax = i > 80 ? 0.7 : 1; if (sites.every(q => dist(q, p) > Math.max(minD * relax, (q.tor ? q.r : 0) + 11)) && L.pathDist(p.x, p.z) > 11 * relax) break; } sites.push(p); return p; };
+  L.pond = { ...placeOff(0, 6.283, 24, 96, 27), r: rnd(7.5, 9.5) };
   L.tower = (() => { const [x, z] = L.gate.toW(-13 * side, 5); return frame({ x, z, rot: L.gate.rot + 0.5 }); })(); sites.push(L.tower);   // Turmruine neben dem Tor (Landmarke)
-  L.towers = [0, 1].map(i => { const p = i === 0 ? placeOff(ac - side * 0.9, ac - side * 0.35, 38, 60, 24) : placeOff(0, 6.283, 48, 80, 26); return frame({ id: 'wt' + i, ...p, rot: face(p.x, p.z, L.cross.x, L.cross.z) + rnd(-0.4, 0.4) }); });
-  L.ruins = [0, 1].map(i => { const p = placeOff(0, 6.283, 34, 86, 24); return frame({ id: 'ru' + i, ...p, rot: r() * 6.283 }); });
-  L.shrine = (() => { const p = placeOff(0, 6.283, 30, 72, 26); return frame({ ...p, rot: face(p.x, p.z, L.grove.x, L.grove.z) }); })();
+  L.towers = [0, 1, 2, 3].map(i => { const p = i === 0 ? placeOff(ac - side * 0.9, ac - side * 0.35, 50, 90, 24) : placeOff(0, 6.283, i === 3 ? 110 : 48, i === 3 ? 140 : 124, 26); return frame({ id: 'wt' + i, ...p, rot: face(p.x, p.z, L.cross.x, L.cross.z) + rnd(-0.4, 0.4) }); });
+  L.ruins = [0, 1, 2, 3].map(i => { const p = placeOff(0, 6.283, 34, 134, 24); return frame({ id: 'ru' + i, ...p, rot: r() * 6.283 }); });
+  L.shrine = (() => { const p = placeOff(0, 6.283, 30, 100, 26); return frame({ ...p, rot: face(p.x, p.z, L.grove.x, L.grove.z) }); })();
   // Nebenwege zu Schrein und Wachtürmen
   addPath(way(L.grove, toward(L.shrine, L.grove, 4), 0.08));
-  for (const T of L.towers) { const near = [L.cross, L.hamlet, L.farm, L.grove, campDoor].reduce((b, p) => dist(p, T) < dist(b, T) ? p : b); const [dx, dz] = T.toW(1, 4.5); addPath(way(near, { x: dx, z: dz }, 0.08)); }
+  for (const T of L.towers) { const near = [L.cross, L.hamlet, L.farm, L.grove, campDoor, ...L.gross.map(o => { const [x, z] = o.toW(0, o.tor); return { x, z }; })].reduce((b, p) => dist(p, T) < dist(b, T) ? p : b); const [dx, dz] = T.toW(1, 4.5); addPath(way(near, { x: dx, z: dz }, 0.08)); }
 
   // ---- Gelände: Wellen mit gewürfelter Lage und ein paar Hügel und Senken
   const ph = [r() * 6.283, r() * 6.283, r() * 6.283, r() * 6.283];
-  const hills = Array.from({ length: 6 }, () => ({ ...pol(r() * 6.283, rnd(18, 96)), h: rnd(-1.4, 3.4), w: rnd(14, 26) }));
+  const hills = Array.from({ length: 12 }, () => ({ ...pol(r() * 6.283, R1 * Math.sqrt(rnd(0.03, 0.8))), h: rnd(-1.4, 4.2), w: rnd(14, 28) }));
   const raw = (x, z) => { let h = Math.sin(x * 0.045 + ph[0]) * Math.cos(z * 0.038 + ph[1]) * 1.4 + Math.sin(x * 0.11 + z * 0.07 + ph[2]) * 0.3 + Math.cos(z * 0.09 - x * 0.03 + ph[3]) * 0.45; for (const k of hills) { const d2 = (x - k.x) ** 2 + (z - k.z) ** 2; if (d2 < k.w * k.w * 6) h += k.h * Math.exp(-d2 / (k.w * k.w)); } return h; };
   const pads = [];
   const pad = (x, z, rad) => { const p = { x, z, r: rad, h: raw(x, z) }; pads.push(p); return p; };
+  const SE = L.ort.see || null; if (SE) { SE.h = raw(SE.x, SE.z); SE.wasser = SE.h - 0.45; }
+  const AQ = L.ort.aqua || null; if (AQ) { const [a, b] = [AQ.toW(-15, 0), AQ.toW(15, 0)]; AQ.h = (raw(AQ.x, AQ.z) + raw(...a) + raw(...b)) / 3; }
   const teichH = raw(L.pond.x, L.pond.z), tw = [ph[0], ph[2]];   // rund um den Teich eben, damit das Wasser auf allen Seiten ein Ufer hat
   L.heightAt = (x, z) => {
     let h = raw(x, z); const px = x - L.pond.x, pz = z - L.pond.z; let dp = Math.hypot(px, pz);
     if (dp < L.pond.r + 13) h += (teichH - h) * smooth(L.pond.r + 13, L.pond.r + 3.5, dp);
+    if (AQ) { const [a, b] = AQ.toL(x, z), k = smooth(33, 25, Math.abs(a)) * smooth(10, 4, Math.abs(b)); h += (AQ.h - h) * k; }   // unter dem Aquädukt eben, damit die Bögen fluchten
+    if (SE) h = seeHoehe(SE, h, SE.h, x, z, smooth);
     for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 7) h += (p.h - h) * smooth(p.r + 7, p.r, d); }
     // Unter Häusern und Türmen gilt allein deren Höhe: die Ausläufer der Nachbarplätze hoben sonst den Boden bis zu 60 cm in die Stube
     for (const p of pads) if (p.fest) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 4.6) h += (p.h - h) * smooth(p.r + 4.6, p.r + 1, d); }
     if (dp < L.pond.r + 6 && dp > 2) { const a = Math.atan2(pz, px); dp += 0.75 * Math.sin(a * 2 + tw[0]) + 0.5 * Math.sin(a * 3 + tw[1]) + 0.28 * Math.sin(a * 7 + tw[0] * 2); }   // Buchten statt eines Kreises
     if (dp < L.pond.r + 4) h -= 1.5 * smooth(L.pond.r + 4, L.pond.r - 2, dp);
     const d = Math.hypot(x, z);
-    if (d > 106) h += (d - 106) * 0.3 * (0.75 + 0.25 * Math.sin(x * 0.13 + z * 0.09));
+    if (d > R1 - 6) h += (d - R1 + 6) * 0.3 * (0.75 + 0.25 * Math.sin(x * 0.13 + z * 0.09));
     return h;
   };
 
@@ -198,6 +211,8 @@ export function makeLayout1(seed = 1337) {
     ['A', 'B', 'A'].forEach((type, i) => { let a = 0, best = -9; for (let t = 0; t < 60; t++) { const w = r() * 6.283, frei = Math.min(...used.map((u, j) => adiff(w, u) - (j < 2 ? 0.55 : 1.25))); if (frei > best) { best = frei; a = w; } if (frei > 0) break; } used.push(a); const d = rnd(11.5, 13.5); houseSpecs.push({ id: 'h' + (i + 1), type, x: L.hamlet.x + Math.cos(a) * d, z: L.hamlet.z + Math.sin(a) * d, to: [L.hamlet.x, L.hamlet.z] }); }); }
   { const out = toward(L.farm, L.cross, -1), nx = -(out.z - L.farm.z), nz = out.x - L.farm.x; houseSpecs.push({ id: 'h4', type: 'A', x: L.farm.x + nx * 8 * side, z: L.farm.z + nz * 8 * side, to: [L.farm.x, L.farm.z] }); }
   houseSpecs.push({ id: 'h5', type: 'C', x: L.hut.x, z: L.hut.z, to: [L.hamlet.x, L.hamlet.z] });
+  // Lindenau: drei weitere Häuser um den Platz mit der Linde, eine Seite bleibt zum Weg hin offen (plan = Bauplan in dorf.js)
+  if (L.ort.linde) { const o = L.ort.linde; [['h6', 'A', 'h4', -2.45, 14.0], ['h7', 'B', 'h2', 2.55, 13.4], ['h8', 'A', 'h3', -0.62, 14.4]].forEach(([id, type, plan, a, d]) => { const [x, z] = o.toW(Math.cos(a) * d, Math.sin(a) * d * 0.98); houseSpecs.push({ id, type, plan, x, z, to: [o.x, o.z] }); }); }
   L.col = new Colliders(8, R1); L.colUp = new Colliders(8, R1);
   L.houses = []; L.chests = []; L.tueren = [];   // tueren: schmale Durchgänge für die Wegsuche der Gegner { x, z, ux, uz } mit Achse
   const wer = bewohner(seed);
@@ -219,9 +234,10 @@ export function makeLayout1(seed = 1337) {
   pad(L.hamlet.x, L.hamlet.z, 5); pad(L.grove.x, L.grove.z, 8); { const p = pad(L.camp.x, L.camp.z, L.camp.r + 1), dx = campDoor.x - L.camp.x, dz = campDoor.z - L.camp.z, l = Math.hypot(dx, dz), q = pad(L.camp.x - dx / l * (L.camp.r + 3), L.camp.z - dz / l * (L.camp.r + 3), 7); q.h = p.h; }   // hinten auch unter der Ahneneiche eben
   pad(gateFront.x, gateFront.z, 12); pad(L.tower.x, L.tower.z, 5); pad(L.start.x, L.start.z, 5);
   for (const T of L.towers) { const p = pad(T.x, T.z, 4); p.fest = true; T.y = p.h; } for (const R of L.ruins) pad(R.x, R.z, 6.5); pad(L.shrine.x, L.shrine.z, 6.5);
+  for (const o of L.gross) if (o.eben) pad(o.x, o.z, o.eben);
 
-  // ab hier stehen alle ebenen Plätze fest: Höhen ab jetzt genau auf dem sichtbaren Geländenetz (300 m, 2-m-Raster, siehe world1.js)
-  L.heightAt = gridHeights(L.heightAt, 300, 150);
+  // ab hier stehen alle ebenen Plätze fest: Höhen ab jetzt genau auf dem sichtbaren Geländenetz (400 m, 2-m-Raster, siehe world1.js)
+  L.heightAt = gridHeights(L.heightAt, FELD1.m, FELD1.n);
 
   // ---- Feste Objekte (Name, Position, Drehung, Größe, Höhenversatz); col = Kollisionsradius
   L.statics = []; L.inner = [];
@@ -249,7 +265,7 @@ export function makeLayout1(seed = 1337) {
     S('StallEmpty', h.x + 4.4, h.z - 3.6, r() * 6, 1, 0, 1.0); S('StallCartEmpty', h.x - 1.5, h.z + 5.2, r() * 6, 1, 0, 1.0); S('BarrelHolder', h.x + 2.6, h.z + 5.4, 1.2, 1, 0, 0.6); S('BucketMetal', h.x - 4.2, h.z - 2.6, 0, 1.2); S('FarmCrateCarrot', h.x + 5.4, h.z + 1.2, 0.4, 1.3, 0, 0.4); S('Bench', h.x - 0.5, h.z - 4.6, r() * 0.6, 1, 0, 0.6); }
   // Hof: Feld mit Zaun, Vogelscheuche, Kisten
   const fence = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 2.06), rot = Math.atan2(-(bz - az), bx - ax); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (r() < 0.12) continue; L.statics.push({ n: 'PropWoodenFenceSingle', x: ax + (bx - ax) * t, z: az + (bz - az) * t, rot, s: 1, dy: 0 }); const t0 = i / n, t1 = (i + 1) / n; L.col.addSeg(ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, 0.12, 'fence'); } };   // Kollision nur, wo ein Zaunfeld steht (Lücken sind begehbar)
-  { const c = toward(L.farm, L.cross, -17), k = Math.min(1, 92 / Math.hypot(c.x, c.z)); c.x *= k; c.z *= k;
+  { const c = toward(L.farm, L.cross, -17), k = Math.min(1, (R1 - 20) / Math.hypot(c.x, c.z)); c.x *= k; c.z *= k;
     L.field = { x0: c.x - 8, z0: c.z - 8, x1: c.x + 8, z1: c.z + 8 }; const f = L.field;
     fence(f.x0 - 1, f.z0 - 1, f.x1 + 1, f.z0 - 1); fence(f.x1 + 1, f.z0 - 1, f.x1 + 1, f.z1 + 1); fence(f.x1 + 1, f.z1 + 1, f.x0 + 4, f.z1 + 1); fence(f.x0 - 1, f.z0 - 1, f.x0 - 1, f.z1 - 3);
     S('Dummy', c.x, c.z, r() * 6, 1.1, 0, 0.3); const fh = L.houses[3], [dx, dz] = fh.toW(2.6, fh.l / 2 + 1.6), [ex, ez] = fh.toW(-2.8, fh.l / 2 + 1.2);
@@ -341,10 +357,11 @@ export function makeLayout1(seed = 1337) {
   L.colFor = () => L.upper ? L.colUp : L.col;
   L.floorNear = (x, z, headY) => { for (const T of L.towers) if (inTower(T, x, z)) return T.y + (headY - T.y > 3.7 ? FLOOR2 : 0.02); return L.heightAt(x, z); };
 
+  L.lanterns = []; L.stones = []; L.flowers = []; L.small = []; L.rocks = []; L.trees = []; L.bushes = []; L.grass = [];
+  baueOrte({ L, q: makeRng((seed ^ 0x3e17) >>> 0), S, fence, felsKreis });
   // Freier Platz: kein Hindernis im Umkreis rad
   const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
   // ---- Laternen entlang der Wege
-  L.lanterns = [];
   for (const p of L.paths) {
     let acc = 8, sd = 1;
     for (let i = 0; i < p.length - 1; i++) {
@@ -352,7 +369,7 @@ export function makeLayout1(seed = 1337) {
       let t = acc;
       while (t < len) {
         const x = ax + ux * t - uz * 2.4 * sd, z = az + uz * t + ux * 2.4 * sd;
-        if (Math.hypot(x, z) < R1 - 6 && dist({ x, z }, L.hamlet) > 4 && dist({ x, z }, L.camp) > L.camp.r + 3 && dist({ x, z }, L.gate) > 12 && L.towers.every(T => dist({ x, z }, T) > 5) && L.pathDist(x, z) > 2 && clear(x, z, 0.25)) { L.lanterns.push({ x, z, rot: Math.atan2(-uz * sd, ux * sd) + Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); }
+        if (Math.hypot(x, z) < R1 - 6 && L.gross.every(o => dist({ x, z }, o) > (o.eben || (o.k === 'see' ? SEE.r + 3 : 5))) && dist({ x, z }, L.hamlet) > 4 && dist({ x, z }, L.camp) > L.camp.r + 3 && dist({ x, z }, L.gate) > 12 && L.towers.every(T => dist({ x, z }, T) > 5) && L.pathDist(x, z) > 2 && clear(x, z, 0.25)) { L.lanterns.push({ x, z, rot: Math.atan2(-uz * sd, ux * sd) + Math.PI / 2 }); L.col.addCircle(x, z, 0.22, 'lantern'); }
         sd = -sd; t += 22;
       }
       acc = t - len;
@@ -363,21 +380,24 @@ export function makeLayout1(seed = 1337) {
   const free = (x, z, margin) => {
     for (const p of pads) if (Math.hypot(x - p.x, z - p.z) < p.r + margin) return false;
     if (Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + margin) return false;
+    if (SE && Math.hypot(x - SE.x, z - SE.z) < SEE.r + 1.5 + margin) return false;
+    for (const o of L.gross) if (!o.eben && o.k !== 'see') { const [a, b] = o.toL(x, z); if (Math.abs(a) < (o.k === 'aqua' ? 25 : 12) + margin && Math.abs(b) < (o.k === 'aqua' ? 2.6 : 11) + margin) return false; }
+    if (L.ort.burg) { const [a, b] = L.ort.burg.toL(x, z); if (Math.abs(a) < 6 + margin && b > 0 && b < 34 + margin) return false; }   // freier Blick aufs Burgtor
     const f = L.field; if (x > f.x0 - 1.5 && x < f.x1 + 1.5 && z > f.z0 - 1.5 && z < f.z1 + 1.5) return false;
     return true;
   };
   // Wälder: gewürfelte Flecken, der Wald um die Hütte und der dichte Rand
   const woods = [{ x: L.hut.x, z: L.hut.z, w: 30, k: 1 }];
-  for (let i = 0; i < 9 && woods.length < 7; i++) { const p = pol(r() * 6.283, rnd(28, 94)); if ([L.hamlet, L.farm, L.camp, L.gate, L.start, L.cross].some(q => dist(q, p) < 26)) continue; woods.push({ ...p, w: rnd(15, 27), k: rnd(0.7, 1) }); }
-  const forest = (x, z) => { let f = smooth(100, 112, Math.hypot(x, z)); for (const w of woods) { const d = Math.hypot(x - w.x, z - w.z); if (d < w.w) f = Math.max(f, w.k * smooth(w.w, w.w * 0.4, d)); } return f; };
-  L.forest = forest; L.woods = woods;
-  L.trees = [];
-  const tg = new Map(), tkey = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
+  for (let i = 0; i < 40 && woods.length < 13; i++) { const p = pol(r() * 6.283, R1 * Math.sqrt(rnd(0.05, 0.8))); if ([L.hamlet, L.farm, L.camp, L.gate, L.start, L.cross].some(q => dist(q, p) < 26)) continue; woods.push({ ...p, w: rnd(15, 27), k: rnd(0.7, 1) }); }
+  const forest = (x, z) => { let f = smooth(R1 - 12, R1, Math.hypot(x, z)); for (const w of woods) { const d = Math.hypot(x - w.x, z - w.z); if (d < w.w) f = Math.max(f, w.k * smooth(w.w, w.w * 0.4, d)); } return f; };
+  L.forest = forest; L.woods = woods; const tgVor = new Map();
+  for (const t of L.trees) { const k = Math.floor(t.x / 4) * 4096 + Math.floor(t.z / 4); if (!tgVor.has(k)) tgVor.set(k, []); tgVor.get(k).push(t); }   // Bäume der großen Orte
+  const tg = tgVor, tkey = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
   const tryTree = (n, x, z, s, minD = 3.4) => {
     if (L.ahne && Math.hypot(x - L.ahne.x, z - L.ahne.z) < L.ahne.r) { r(); return false; }   // unter der Ahneneiche wächst nichts
     const rad = (STAMM[n.replace(/_rand$/, '')] || 0.44) * s;
     for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++) { const a = tg.get(tkey(x + ix * 4, z + iz * 4)); if (a) for (const t of a) if (Math.hypot(t.x - x, t.z - z) < minD) return false; }
-    if (Math.max(Math.abs(x), Math.abs(z)) > 147 || (Math.hypot(x, z) < R1 - 3 && !clear(x, z, Math.max(0.5 * s, rad) + 0.35))) { r(); return false; }   // nicht neben das Geländenetz und nicht in Mauern, Zäune oder Dinge
+    if (Math.max(Math.abs(x), Math.abs(z)) > FELD1.m / 2 - 3 || (Math.hypot(x, z) < R1 - 3 && !clear(x, z, Math.max(0.5 * s, rad) + 0.35))) { r(); return false; }   // nicht neben das Geländenetz und nicht in Mauern, Zäune oder Dinge
     const t = { n, x, z, rot: r() * 6.283, s };
     L.trees.push(t);
     const k = tkey(x, z); if (!tg.has(k)) tg.set(k, []); tg.get(k).push(t);
@@ -388,12 +408,12 @@ export function makeLayout1(seed = 1337) {
   tryTree('CherryBlossom_1', L.grove.x + 9.5, L.grove.z + 4.5, 0.75); tryTree('CherryBlossom_2', L.grove.x - 4, L.grove.z - 10.5, 0.7); { const [x, z] = L.shrine.toW(-6.5, -5); tryTree('CherryBlossom_2', x, z, 0.8); } { const [x, z] = L.shrine.toW(6.8, -4); tryTree('CherryBlossom_1', x, z, 0.7); }
   { const [x, z] = G.toW(15 * side, 12); tryTree('TwistedTree_1', x, z, 0.6); } { const [x, z] = G.toW(-11 * side, 15); tryTree('TwistedTree_2', x, z, 0.55); } tryTree('TwistedTree_1', L.camp.x + Math.cos(open) * 24.5 - Math.sin(open) * 9, L.camp.z + Math.sin(open) * 24.5 + Math.cos(open) * 9, 0.55);
   for (let i = 0; i < 18; i++) { const a = r() * 6.28, d = L.camp.r + 2.5 + r() * 9; const x = L.camp.x + Math.cos(a) * d, z = L.camp.z + Math.sin(a) * d; if (L.pathDist(x, z) > 3.5) tryTree(pick(['CommonTree_4', 'Birch_2', 'DeadTree_2']), x, z, 0.62 + r() * 0.3, 4); }
-  for (const w of woods) if (w.k > 0.8 && Math.hypot(w.x, w.z) < 96 && free(w.x + 3, w.z + 3, 3) && L.pathDist(w.x + 3, w.z + 3) > 5) tryTree(r() < 0.5 ? 'GiantPine_1' : 'GiantPine_3', w.x + 3, w.z + 3, 0.6 + r() * 0.15, 6);
+  for (const w of woods) if (w.k > 0.8 && Math.hypot(w.x, w.z) < R1 - 16 && free(w.x + 3, w.z + 3, 3) && L.pathDist(w.x + 3, w.z + 3) > 5) tryTree(r() < 0.5 ? 'GiantPine_1' : 'GiantPine_3', w.x + 3, w.z + 3, 0.6 + r() * 0.15, 6);
   const MEADOW = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_5', 'Birch_1', 'Birch_4', 'CommonTree_4', 'Birch_2', 'TallThick_1', 'CommonTree_3'];
   const WOOD = ['Pine_1', 'Pine_3', 'Pine_5', 'Pine_2', 'CommonTree_3', 'Pine_4', 'Pine_1', 'CommonTree_5', 'TallThick_3', 'Pine_5'];
   const RAND = { CommonTree_1: 1, CommonTree_3: 1, CommonTree_5: 1, Pine_1: 1, Pine_3: 1, Pine_5: 1, Birch_1: 1 };
-  for (let i = 0; i < 5600; i++) {
-    const a = r() * 6.283, d = Math.sqrt(r()) * 152, x = Math.cos(a) * d, z = Math.sin(a) * d;
+  for (let i = 0; i < 10200; i++) {
+    const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 40), x = Math.cos(a) * d, z = Math.sin(a) * d;
     const f = forest(x, z);
     if (r() > 0.035 + f * 0.9) continue;
     if (d > R1 + 8 && r() < 0.62) continue;
@@ -408,22 +428,21 @@ export function makeLayout1(seed = 1337) {
     tryTree(n, x, z, (d > R1 + 8 ? 1.1 : 0.75) + r() * 0.5, f > 0.35 ? 4.2 : 6);
   }
   // Gras, Blumen, Büsche, Felsen, Farne, Pilze, Kiesel
-  L.grass = []; L.flowers = []; L.bushes = []; L.rocks = []; L.small = [];
   const GR = ['Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Common_Short', 'Grass_Wide_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wide_Tall', 'Grass_Wispy_Tall'];
-  for (let i = 0; i < 7600; i++) {
+  for (let i = 0; i < 14400; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (L.pathDist(x, z) < 1.7 || !free(x, z, -0.6)) continue;
     if (forest(x, z) > 0.5 && r() < 0.55) continue;
     L.grass.push({ n: GR[Math.floor(r() * r() * GR.length)], x, z, rot: r() * 6.283, s: 0.5 + r() * 0.55 });
   }
   const FL = [['Flower_3_Single', 'Flower_3_Group'], ['Flower_1_Single', 'Flower_1_Group'], ['Flower_7_Single', 'Flower_7_Group'], ['Flower_2_Single', 'Flower_2_Group'], ['Flower_4_Single', 'Flower_4_Group'], ['Flower_6', 'Flower_6_2']];
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 250; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * R1, cx = Math.cos(a) * d, cz = Math.sin(a) * d;
     if (forest(cx, cz) > 0.4) continue;
     const kind = pick(FL), n = 5 + Math.floor(r() * 8);
     for (let k = 0; k < n; k++) { const x = cx + (r() - 0.5) * 7, z = cz + (r() - 0.5) * 7; if (L.pathDist(x, z) < 1.4 || !free(x, z, 0)) continue; L.flowers.push({ n: k === 0 ? kind[1] : kind[0], x, z, rot: r() * 6.283, s: 0.4 + r() * 0.3 }); }
   }
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 800; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 8), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (L.pathDist(x, z) < 2.6 || !free(x, z, 1.2)) continue;
     const f = forest(x, z), k = i % 7;
@@ -432,14 +451,13 @@ export function makeLayout1(seed = 1337) {
     else if (f > 0.3) L.small.push({ n: pick(['Mushroom_Common', 'Mushroom_RedCap', 'Mushroom_Laetiporus', 'Mushroom_Oyster']), x, z, rot: r() * 6.283, s: 0.7 + r() * 0.8 });
     else L.small.push({ n: pick(['Pebble_Round_2', 'Pebble_Square_1']), x, z, rot: r() * 6.283, s: 1 + r() * 1.5 });
   }
-  for (let i = 0; i < 620; i++) {
+  for (let i = 0; i < 1200; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R1 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (L.pathDist(x, z) < 1.8 || !free(x, z, 0)) continue;
     const f = forest(x, z);
     L.small.push({ n: f > 0.3 ? pick(['Fern_1', 'Fern_2', 'Fern_1', 'Plant_1_Big', 'Plant_5']) : pick(['Clover_1', 'Clover_2', 'Plant_1', 'Plant_7_Big', 'Plant_2', 'Plant_3', 'Plant_6', 'Plant_1']), x, z, rot: r() * 6.283, s: 0.6 + r() * 0.6 });
   }
   // Wegsteine
-  L.stones = [];
   for (const [ax, az, bx, bz] of segs) { const len = Math.hypot(bx - ax, bz - az); for (let t = 3; t < len; t += 3 + r() * 4) { const x = ax + (bx - ax) * t / len + (r() - 0.5) * 2, z = az + (bz - az) * t / len + (r() - 0.5) * 2; L.stones.push({ n: pick(['RockPath_Round_Small_1', 'RockPath_Round_Small_2', 'RockPath_Square_Small_1', 'RockPath_Square_Small_2', 'RockPath_Round_Wide', 'RockPath_Square_Wide']), x, z, rot: r() * 6.283, s: 0.9 + r() * 0.5 }); } }
   // Weizenfeld
   L.wheat = [];
@@ -461,18 +479,19 @@ export function makeLayout1(seed = 1337) {
   camp('weiler', L.houses[1].x, L.houses[1].z, ['rat', 'rat', 'rat', 'rat'], { tight: 2 });
   camp('huette', L.hut.x + 6, L.hut.z + 6, ['rat', 'rat', 'wolf'], { tight: 2 });
   camp('torwache', gateFront.x, gateFront.z + 0.1, ['spider', 'spider', 'snake', 'snake']);
-  L.towers.forEach((T, i) => { const [x, z] = T.toW(-1, 7); camp('turm' + i, x, z, i ? ['snake', 'snake', 'wolf'] : ['snake', 'rat', 'rat']); });
-  L.ruins.forEach((R, i) => camp('ruine' + i, R.x, R.z + 1, i ? ['spider', 'spider', 'spider'] : ['wolf', 'wolf', 'snake'], { tight: 2.5 }));
+  L.towers.forEach((T, i) => { const [x, z] = T.toW(-1, 7); camp('turm' + i, x, z, [['snake', 'rat', 'rat'], ['snake', 'snake', 'wolf'], ['spider', 'spider', 'snake'], ['wolf', 'wolf', 'rat']][i % 4]); });
+  for (const o of L.gross) for (const [i, k] of [o.camp, o.camp2].entries()) if (k) { const [x, z] = o.toW(k[1], k[2]); camp(o.k + (i || ''), x, z, k[0], k[3]); }
+  L.ruins.forEach((R, i) => camp('ruine' + i, R.x, R.z + 1, i % 2 ? ['spider', 'spider', 'spider'] : ['wolf', 'wolf', 'snake'], { tight: 2.5 }));
   { const wild = [['wolf', 'wolf', 'wolf', 'wolf'], ['spider', 'spider', 'wasp'], ['wolf', 'spider', 'spider'], ['wasp', 'wasp', 'wasp'], ['snake', 'rat', 'rat', 'rat'], ['wolf', 'wolf', 'snake']]; const spots = [];
-    for (let i = 0, n = 0; i < 200 && n < 5; i++) { const p = pol(r() * 6.283, rnd(20, 92)); if (dist(p, L.start) < 40 || dist(p, L.camp) < 36 || sites.some(q => dist(q, p) < 20) || spots.some(q => dist(q, p) < 28) || !free(p.x, p.z, 3)) continue; spots.push(p); camp('wild' + n, p.x, p.z, wild[(n + Math.floor(r() * 3)) % wild.length]); n++; } }
+    for (let i = 0, n = 0; i < 300 && n < 7; i++) { const p = pol(r() * 6.283, R1 * Math.sqrt(rnd(0.03, 0.76))); if (dist(p, L.start) < 40 || dist(p, L.camp) < 36 || sites.some(q => dist(q, p) < Math.max(20, (q.tor ? q.r + 6 : 0))) || spots.some(q => dist(q, p) < 28) || !free(p.x, p.z, 3)) continue; spots.push(p); camp('wild' + n, p.x, p.z, wild[(n + Math.floor(r() * 3)) % wild.length]); n++; } }
   // Hinterhalte: Späher und Wölfe brechen aus den Büschen am Weg hervor
   L.ambush = [];
   { const cand = []; L.paths.slice(2).forEach((p) => { for (let i = 1; i < p.length - 1; i++) cand.push({ x: p[i][0], z: p[i][1] }); });
-    for (let i = 0; i < 60 && L.ambush.length < 3; i++) { const c = pick(cand); if (!c || dist(c, L.start) < 45 || sites.some(q => dist(q, c) < 16) || L.ambush.some(q => dist(q, c) < 40)) continue; const n = L.ambush.length; L.ambush.push({ id: 'amb' + n, x: c.x, z: c.z, r: 7.5, mobs: n % 2 ? ['wolf', 'wolf', 'snake'] : ['snake', 'snake', 'rat', 'rat'] });
+    for (let i = 0; i < 120 && L.ambush.length < 5; i++) { const c = pick(cand); if (!c || dist(c, L.start) < 45 || sites.some(q => dist(q, c) < Math.max(16, q.tor ? q.r + 3 : 0)) || L.ambush.some(q => dist(q, c) < 40)) continue; const n = L.ambush.length; L.ambush.push({ id: 'amb' + n, x: c.x, z: c.z, r: 7.5, mobs: n % 2 ? ['wolf', 'wolf', 'snake'] : ['snake', 'snake', 'rat', 'rat'] });
       for (const s of [-1, 1]) { const bx = c.x + s * (3.6 + r()), bz = c.z + (r() - 0.5) * 3; if (L.pathDist(bx, bz) > 2.4) L.bushes.push({ n: 'Bush_Large', x: bx, z: bz, rot: r() * 6.283, s: 1.2 }); } } }
   L.boss = { key: 'orc', x: L.camp.x + 2, z: L.camp.z - 2 };
   L.critters = [];
-  for (let i = 0, n = 0; i < 120 && n < 9; i++) { const p = pol(r() * 6.283, rnd(10, 96)); if (!free(p.x, p.z, 4) || forest(p.x, p.z) > 0.6 || dist(p, L.camp) < 36) continue; L.critters.push({ k: ['deer', 'stag', 'deer', 'fox', 'deer', 'stag', 'fox', 'deer', 'deer'][n], x: p.x, z: p.z }); n++; }
+  for (let i = 0, n = 0; i < 260 && n < 18; i++) { const p = pol(r() * 6.283, R1 * Math.sqrt(rnd(0.01, 0.8))); if (!free(p.x, p.z, 4) || forest(p.x, p.z) > 0.6 || dist(p, L.camp) < 36) continue; L.critters.push({ k: ['deer', 'stag', 'deer', 'fox', 'deer', 'stag', 'fox', 'deer', 'deer'][n % 9], x: p.x, z: p.z }); n++; }
   L.critters.push({ k: 'frog', x: L.pond.x - L.pond.r + 1.2, z: L.pond.z + 2 }, { k: 'frog', x: L.pond.x + 4, z: L.pond.z + L.pond.r - 1.5 });
   // ---- Windhain-Ergänzungen: Ziehbrunnen im Weiler, Sonnenmale als Landmarken, Wegweiser an den Gabelungen, Wurzelstöcke im Wald.
   // Eigener Würfel, damit die übrige Karte je Seed gleich bleibt. Alles bekommt eine Kollision und hält Abstand zu Wegen und Orten.
@@ -484,12 +503,12 @@ export function makeLayout1(seed = 1337) {
     const menhir = (x, z, s) => { S('RW_Menhir', x, z, qr(0, 6.283), s, -0.12, 1.05 * s); L.landmarks.push({ k: 'sonnenmal', x, z });
       for (let i = 0, n = 7 + Math.floor(q() * 4); i < n; i++) { const a = i / n * 6.283 + qr(-0.2, 0.2), d = qr(2.1, 3.3) * s; (q() < 0.3 ? L.small : L.flowers).push({ n: q() < 0.3 ? 'Pebble_Round_2' : ['Flower_1_Group', 'Flower_3_Group', 'Flower_7_Group', 'Flower_3_Single'][Math.floor(q() * 4)], x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, rot: qr(0, 6.283), s: qr(0.8, 1.2) }); } };
     { const a = Math.atan2(L.grove.z - L.cross.z, L.grove.x - L.cross.x) + qr(-0.5, 0.5); const x = L.grove.x + Math.cos(a) * 11.5, z = L.grove.z + Math.sin(a) * 11.5; if (free(x, z, 2) && L.pathDist(x, z) > 3 && clear(x, z, 1.6)) menhir(x, z, 1.15); }
-    for (let i = 0, n = 0, want = 2 + Math.floor(q() * 2); i < 300 && n < want; i++) { const p = pol(qr(0, 6.283), qr(24, 90)); if (!free(p.x, p.z, 4) || L.pathDist(p.x, p.z) < 5 || forest(p.x, p.z) > 0.35 || sites.some(s => dist(s, p) < 18) || L.landmarks.some(s => dist(s, p) < 34) || !clear(p.x, p.z, 2)) continue; menhir(p.x, p.z, qr(0.95, 1.25)); n++; }
+    for (let i = 0, n = 0, want = 4 + Math.floor(q() * 2); i < 400 && n < want; i++) { const p = pol(qr(0, 6.283), R1 * Math.sqrt(qr(0.04, 0.72))); if (!free(p.x, p.z, 4) || L.pathDist(p.x, p.z) < 5 || forest(p.x, p.z) > 0.35 || sites.some(s => dist(s, p) < 18) || L.landmarks.some(s => dist(s, p) < 34) || !clear(p.x, p.z, 2)) continue; menhir(p.x, p.z, qr(0.95, 1.25)); n++; }
     // Wegweiser: an der Kreuzung, am Start und an jeder Gabelung der Hauptwege, neben dem Weg und quer zu ihm
     const sign = (c, to) => { for (let t = 0; t < 12; t++) { const a = qr(0, 6.283), d = qr(2.6, 3.6), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (L.pathDist(x, z) < 1.9 || !free(x, z, 1) || !clear(x, z, 0.6)) continue; S('RW_Sign', x, z, face(x, z, to.x, to.z) + Math.PI / 2, 1, -0.04, 0.24); return; } };
     sign(L.cross, L.grove); sign(toward(L.start, L.cross, 9), L.cross); sign(L.grove, gateFront); sign(toward(L.hamlet, L.cross, 8), L.hamlet); sign(toward(L.farm, L.cross, 9), L.farm);
     // Wurzelstöcke: im Wald verstreut, dazu ein kleiner Holzschlag bei der Jagdhütte
-    for (let i = 0, n = 0; i < 500 && n < 22; i++) { const p = pol(qr(0, 6.283), qr(16, 98)); if (forest(p.x, p.z) < 0.45 || !free(p.x, p.z, 2) || L.pathDist(p.x, p.z) < 2.2 || !clear(p.x, p.z, 1.3)) continue; const s = qr(0.75, 1.25); S('RW_Stump', p.x, p.z, qr(0, 6.283), s, -0.04, 0.6 * s); n++; }
+    for (let i = 0, n = 0; i < 900 && n < 44; i++) { const p = pol(qr(0, 6.283), R1 * Math.sqrt(qr(0.01, 0.8))); if (forest(p.x, p.z) < 0.45 || !free(p.x, p.z, 2) || L.pathDist(p.x, p.z) < 2.2 || !clear(p.x, p.z, 1.3)) continue; const s = qr(0.75, 1.25); S('RW_Stump', p.x, p.z, qr(0, 6.283), s, -0.04, 0.6 * s); n++; }
     for (let i = 0, n = 0; i < 80 && n < 4; i++) { const a = qr(0, 6.283), d = qr(7, 12), x = L.hut.x + Math.cos(a) * d, z = L.hut.z + Math.sin(a) * d; if (!free(x, z, 1.5) || L.pathDist(x, z) < 2 || !clear(x, z, 1.3)) continue; const s = qr(0.8, 1.1); S('RW_Stump', x, z, qr(0, 6.283), s, -0.04, 0.6 * s); n++; }
 
     // ---- Bauten und Gruppen: jede ist eine feste Zusammenstellung von Bausteinen, die der Seed über die Karte verteilt.
@@ -527,13 +546,13 @@ export function makeLayout1(seed = 1337) {
       stein: { r: 5, make: (o) => { rock(o, q() < 0.5 ? 'Rock_Big_1' : 'Rock_Big_2', 0, 0, qr(0.5, 0.75)); for (const [x, z] of [[3.0, 0.8], [-2.6, 1.9], [-1.2, -3.0], [2.2, -2.4]]) rock(o, ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Rock_Medium_4'][Math.floor(q() * 4)], x, z, qr(0.5, 0.9)); for (let i = 0; i < 9; i++) small(o, q() < 0.5 ? 'Pebble_Round_2' : 'Pebble_Square_1', qr(-4, 4), qr(-4, 4), qr(1.2, 2.6)); small(o, 'Fern_1', 1.6, 1.9, 1.1); small(o, 'Mushroom_Oyster', -1.9, -1.2, 1.3); small(o, 'Fern_2', -3.3, 0.2, 1.0); } },
     };
     L.sets = [];
-    const order = ['rast', 'markt', 'quell', 'schrein', 'holz', 'hexen', 'lager', 'saeulen', 'koppel', 'kirsch', 'stein', 'rast', 'schrein', 'hexen', 'stein', 'holz', 'lager', 'kirsch'];
+    const order = ['rast', 'markt', 'quell', 'schrein', 'holz', 'hexen', 'lager', 'saeulen', 'koppel', 'kirsch', 'stein', 'rast', 'schrein', 'hexen', 'stein', 'holz', 'lager', 'kirsch', 'saeulen', 'markt', 'quell', 'koppel', 'hexen', 'rast', 'stein', 'kirsch', 'schrein', 'holz', 'lager', 'rast', 'stein', 'hexen'];
     for (const key of order) {
       const T = SETS[key];
-      for (let i = 0; i < 160; i++) {
-        const p = pol(qr(0, 6.283), qr(18, 94)), pd = L.pathDist(p.x, p.z), f = forest(p.x, p.z);
+      for (let i = 0; i < 200; i++) {
+        const p = pol(qr(0, 6.283), R1 * Math.sqrt(qr(0.02, 0.82))), pd = L.pathDist(p.x, p.z), f = forest(p.x, p.z);
         if (!free(p.x, p.z, T.r) || pd < T.r * 0.75 + 1 || (T.road && pd > T.r + 5) || (T.wood === 1 && f < 0.45) || (T.open && f > 0.2) || (T.wood !== 1 && !clear(p.x, p.z, Math.min(3, T.r * 0.6)))) continue;
-        if (sites.some(s => dist(s, p) < 15 + T.r) || L.landmarks.some(s => dist(s, p) < 10 + T.r) || L.sets.some(s => dist(s, p) < 19 + T.r) || L.towers.some(s => dist(s, p) < 12) || L.ruins.some(s => dist(s, p) < 14) || dist(p, L.camp) < L.camp.r + 10) continue;
+        if (sites.some(s => dist(s, p) < (s.tor ? s.r + 1 : 15) + T.r) || L.landmarks.some(s => dist(s, p) < 10 + T.r) || L.sets.some(s => dist(s, p) < 19 + T.r) || L.towers.some(s => dist(s, p) < 12) || L.ruins.some(s => dist(s, p) < 14) || dist(p, L.camp) < L.camp.r + 10) continue;
         const o = frame({ x: p.x, z: p.z, rot: T.road ? face(p.x, p.z, ...nearPath(p.x, p.z)) : qr(0, 6.283) });
         T.make(o); L.sets.push({ k: key, x: p.x, z: p.z, r: T.r }); break;
       }
@@ -551,8 +570,8 @@ export function makeLayout1(seed = 1337) {
     };
     L.biomes = [];
     const openB = ['mohn', 'flachs', 'stern', 'heide', 'klee', 'hochgras'], woodB = ['farn', 'pilz'];
-    for (let i = 0; i < 400 && L.biomes.length < 16; i++) {
-      const p = pol(qr(0, 6.283), Math.sqrt(q()) * 96), f = forest(p.x, p.z), rad = qr(9, 15);
+    for (let i = 0; i < 700 && L.biomes.length < 30; i++) {
+      const p = pol(qr(0, 6.283), Math.sqrt(q()) * (R1 - 16)), f = forest(p.x, p.z), rad = qr(9, 15);
       if (L.biomes.some(b => dist(b, p) < b.r + rad - 3) || dist(p, L.camp) < L.camp.r + 4) continue;
       const k = f > 0.4 ? woodB[L.biomes.length % 2] : openB[(L.biomes.length + Math.floor(q() * 2)) % openB.length];
       L.biomes.push({ k, x: p.x, z: p.z, r: rad });
@@ -565,17 +584,17 @@ export function makeLayout1(seed = 1337) {
     const trap = (x, z) => { if (L.pathDist(x, z) < 1.6 || !free(x, z, 1) || !clear(x, z, 0.5) || L.traps.some(t => Math.hypot(t.x - x, t.z - z) < 6) || dist({ x, z }, L.start) < 30) return false; L.traps.push({ x, z, rot: qr(0, 6.283) }); return true; };   // Modell (offen/zu) stellt world1 dynamisch auf
     for (const st of L.sets) if (st.k === 'lager' || st.k === 'holz') for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = st.r + qr(1.5, 4); if (trap(st.x + Math.cos(a) * d, st.z + Math.sin(a) * d)) break; }
     for (const am of L.ambush) for (let i = 0; i < 12; i++) { const a = qr(0, 6.283), d = qr(2.4, 5); if (trap(am.x + Math.cos(a) * d, am.z + Math.sin(a) * d)) break; }
-    for (let i = 0, n = 0; i < 400 && n < 7; i++) { const p = pol(qr(0, 6.283), qr(22, 96)); if (forest(p.x, p.z) > 0.45 && trap(p.x, p.z)) n++; }
+    for (let i = 0, n = 0; i < 700 && n < 13; i++) { const p = pol(qr(0, 6.283), R1 * Math.sqrt(qr(0.03, 0.78))); if (forest(p.x, p.z) > 0.45 && trap(p.x, p.z)) n++; }
     // Pfeilfallen: eine Trittplatte mitten im Weg, daneben eine Säule mit Schießscharte; wer auf die Platte tritt, bekommt drei Pfeile
     L.arrows = [];
     { const cand = []; L.paths.forEach(p => { for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 4; t < len - 4; t += 7) cand.push({ x: ax + (bx - ax) * t / len, z: az + (bz - az) * t / len, ux: (bx - ax) / len, uz: (bz - az) / len }); } });
-      for (let i = 0; i < 300 && L.arrows.length < 5; i++) { const c = cand[Math.floor(q() * cand.length)]; if (!c || dist(c, L.start) < 35 || sites.some(s => dist(s, c) < 14) || L.arrows.some(a => dist(a, c) < 30) || (L.ambush || []).some(a => dist(a, c) < 12)) continue;
+      for (let i = 0; i < 500 && L.arrows.length < 8; i++) { const c = cand[Math.floor(q() * cand.length)]; if (!c || dist(c, L.start) < 35 || sites.some(s => dist(s, c) < Math.max(14, s.tor ? s.r + 2 : 0)) || L.arrows.some(a => dist(a, c) < 30) || (L.ambush || []).some(a => dist(a, c) < 12)) continue;
         const sd = q() < 0.5 ? -1 : 1, px = c.x - c.uz * 3.6 * sd, pz = c.z + c.ux * 3.6 * sd; if (!clear(px, pz, 0.6)) continue;
         S('ColumnRoundShort', px, pz, Math.atan2(px - c.x, pz - c.z) + (qr(0, 6) - 3) * 0.2, 1, -0.1, 0.42);   // Efeu nach hinten, sonst hängt er vor der Schießscharte
         L.arrows.push({ id: 'pf' + L.arrows.length, x: c.x, z: c.z, rot: Math.atan2(c.ux, c.uz), sx: px, sz: pz }); } }
     // Wespennester: hängen am Waldrand über dem Weg; wer nahe kommt, scheucht den Schwarm auf (einmalig)
     L.nests = [];
-    for (let i = 0; i < 400 && L.nests.length < 4; i++) { const t = L.trees[Math.floor(q() * L.trees.length)]; if (!t || Math.hypot(t.x, t.z) > R1 - 8 || L.pathDist(t.x, t.z) > 9 || L.pathDist(t.x, t.z) < 2.5 || dist(t, L.start) < 40 || L.nests.some(n => dist(n, t) < 35) || /Pine|Dead/.test(t.n)) continue;
+    for (let i = 0; i < 700 && L.nests.length < 7; i++) { const t = L.trees[Math.floor(q() * L.trees.length)]; if (!t || Math.hypot(t.x, t.z) > R1 - 8 || L.pathDist(t.x, t.z) > 9 || L.pathDist(t.x, t.z) < 2.5 || dist(t, L.start) < 40 || L.nests.some(n => dist(n, t) < 35) || t.fest || /Pine|Dead/.test(t.n)) continue;
       L.nests.push({ id: 'nest' + L.nests.length, x: t.x + 0.9, z: t.z + 0.4, y: 3.2 + q() * 0.8, tree: t }); }
     // Sumpflöcher am Teich: zäher Schlamm bremst und zieht ein wenig Leben
     L.bogs = []; if (L.pond) for (let i = 0; i < 40 && L.bogs.length < 3; i++) { const a = qr(0, 6.283), d = L.pond.r + qr(1.8, 3.4), x = L.pond.x + Math.cos(a) * d, z = L.pond.z + Math.sin(a) * d; if (L.pathDist(x, z) < 2 || L.bogs.some(b => dist(b, { x, z }) < 5)) continue; L.bogs.push({ x, z, r: 1.6 + q() * 0.6 }); }
@@ -584,7 +603,7 @@ export function makeLayout1(seed = 1337) {
   // (eigener Würfel; Bäume und Felsen am Rand bleiben stehen, an ihnen rennt er sich den Schädel an)
   { const q = makeRng((seed ^ 0x6b0a42) >>> 0), qr = (a, b) => a + q() * (b - a); L.miniDeko = []; let best = null;
     for (let i = 0; i < 500; i++) {
-      const p = pol(qr(0, 6.283), qr(26, 90)), w = L.pathDist(p.x, p.z); if (w < 8 || w > 17 || dist(p, L.start) < 42 || dist(p, L.camp) < 45 || sites.some(s => dist(s, p) < 24) || !free(p.x, p.z, 8) || forest(p.x, p.z) > 0.45) continue;
+      const p = pol(qr(0, 6.283), R1 * Math.sqrt(qr(0.05, 0.7))), w = L.pathDist(p.x, p.z); if (w < 8 || w > 17 || dist(p, L.start) < 42 || dist(p, L.camp) < 45 || sites.some(s => dist(s, p) < Math.max(24, s.tor ? s.r + 12 : 0)) || !free(p.x, p.z, 8) || forest(p.x, p.z) > 0.45) continue;
       const h = L.heightAt(p.x, p.z); let steil = 0, voll = 0; for (let k = 0; k < 24; k++) { const a = k * 0.2618, d = [12, 5, 8.5][k % 3], x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; steil = Math.max(steil, Math.abs(L.heightAt(x, z) - h)); if (!clear(x, z, 0.8)) voll += d < 5 ? 2 : 1; }
       if (!clear(p.x, p.z, 2.6)) voll += 4; const nah = Math.min(40, ...L.camps.map(c => dist(c, p))), g = steil * 1.6 + voll * 0.8 + Math.max(0, 24 - nah) * 0.25 + Math.abs(w - 11) * 0.12; if (!best || g < best.g) best = { ...p, g };
     }
@@ -608,7 +627,7 @@ export function makeLayout1(seed = 1337) {
   { const fest = L.col.all.filter(c => !c.off && /^(tree|rock|fence|wall|prop|lantern)$/.test(c.tag) && !(c.t === 1 && c.tag === 'wall' && imHaus(L, (c.ax + c.bx) / 2, (c.az + c.bz) / 2, 0.6)));
     const wand = (o, w, l) => { const e = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, z]) => o.toW(x, z)); return e.map(([ax, az], i) => { const [bx, bz] = e[(i + 1) % 4], nx = -(bz - az), nz = bx - ax; return { ax, az, bx, bz, r: 0.12, seite: nx * ((ax + bx) / 2 - o.x) + nz * ((az + bz) / 2 - o.z) > 0 ? 1 : -1 }; }); };
     const weg = [...L.chests.filter(c => !c.house && !c.tower), ...(L.traps || []), ...(L.arrows || [])], tor = [...L.houses.map(h => h.toW(h.type === 'C' ? 1 : 0, h.l / 2 + 1)), ...L.towers.map(T => T.toW(1, 3.1))];
-    const frei = (x, z, was) => Math.hypot(x, z) < R1 + 6 && L.pathDist(x, z) > 1.55 && !imHaus(L, x, z, 0.1) && !(L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 0.4) && !(x > L.field.x0 - 0.8 && x < L.field.x1 + 0.8 && z > L.field.z0 - 0.8 && z < L.field.z1 + 0.8)
+    const frei = (x, z, was) => Math.hypot(x, z) < R1 + 6 && L.pathDist(x, z) > 1.55 && !imHaus(L, x, z, 0.1) && !(L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 0.4) && !(SE && Math.hypot(x - SE.x, z - SE.z) < SEE.r + 1) && !(x > L.field.x0 - 0.8 && x < L.field.x1 + 0.8 && z > L.field.z0 - 0.8 && z < L.field.z1 + 0.8)
       && (was > 0 || free(x, z, -0.6) || L.houses.some(h => Math.hypot(x - h.x, z - h.z) < h.l / 2 + 1.4)) && !weg.some(q => Math.hypot(q.x - x, q.z - z) < 1) && !tor.some(([a, b]) => Math.hypot(a - x, b - z) < 1.7) && !(L.miniOrt && Math.hypot(L.miniOrt.x - x, L.miniOrt.z - z) < 2.6);
     const saum = segs.flatMap(([ax, az, bx, bz]) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4)); return Array.from({ length: n }, (_, i) => ({ ax: ax + (bx - ax) * i / n, az: az + (bz - az) * i / n, bx: ax + (bx - ax) * (i + 1) / n, bz: az + (bz - az) * (i + 1) / n, r: 1.62 })); });   // Wegränder
     const W = new Wiese(seed, [...fest, ...L.houses.flatMap(h => wand(h, h.w / 2, h.l / 2)), ...L.towers.flatMap(T => wand(T, 2, 2))], frei);

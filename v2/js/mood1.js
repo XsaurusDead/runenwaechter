@@ -81,18 +81,18 @@ export function prepareMood1(L, H, r) {
   for (const t of L.traps || []) own?.add(own.rect(t.x, t.z, 0.85, 0.85));
   const place = (e, reach = 1.2) => { if (T && !T.fit(e, reach, 0.04, (x, z) => L.pathDist(x, z) > 1.5, own)) return null; own?.add(T.of(e.n, e.x, e.z, e.rot, e.s)); L.statics.push(e); return e; };
   // Laternen und Fackeln: Lichtpfützen am Abend, in der Nacht und im Gewitter
-  if (M.pool) { for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 }); for (const t of L.torches || []) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 }); }
+  if (M.pool) { for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 }); for (const t of [...(L.torches || []), ...(L.fackeln || [])]) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 }); }
   if (L.variant === 'herbst') {
     // Erntezeit: Apfelkisten, Fässer und Garbenhaufen an den Häusern, Vogelscheuchen auf der Wiese, mehr Pilze im Wald
     for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); place({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); } }
-    for (let i = 0, n = 0; i < 300 && n < 7; i++) { const a = r() * 6.283, d = 20 + r() * 80, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) > 0.2 || L.pathDist(x, z) < 3) continue;
+    for (let i = 0, n = 0; i < 500 && n < 12; i++) { const a = r() * 6.283, d = 20 + Math.sqrt(r()) * (L.R - 32), x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) > 0.2 || L.pathDist(x, z) < 3) continue;
       place({ n: 'Dummy', x, z, rot: r() * 6, s: 1.1, dy: 0 }); for (let k = 0; k < 5; k++) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, rot: r() * 6, s: 1.2 + r() * 0.4 }); n++; }
-    for (let i = 0, n = 0; i < 1200 && n < 160; i++) { const a = r() * 6.283, d = 10 + Math.sqrt(r()) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.4 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: ['Mushroom_Laetiporus', 'Mushroom_RedCap', 'Mushroom_Oyster', 'Mushroom_Common'][Math.floor(r() * 4)], x, z, rot: r() * 6, s: 0.9 + r() * 0.9 }); n++; }
+    for (let i = 0, n = 0; i < 2400 && n < 300; i++) { const a = r() * 6.283, d = 10 + Math.sqrt(r()) * (L.R - 22), x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.4 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: ['Mushroom_Laetiporus', 'Mushroom_RedCap', 'Mushroom_Oyster', 'Mushroom_Common'][Math.floor(r() * 4)], x, z, rot: r() * 6, s: 0.9 + r() * 0.9 }); n++; }
     // Laub auf dem Boden: unter Bäumen dicht, auf der Wiese verstreut
     const leaves = L.trees.filter(t => Math.hypot(t.x, t.z) < L.R + 4);
     return { M, src, paint(g, px, pm) { const col = ['rgba(214,96,26,0.75)', 'rgba(236,160,40,0.7)', 'rgba(170,52,24,0.7)', 'rgba(120,70,30,0.6)', 'rgba(230,190,70,0.6)'];
       for (const t of leaves) for (let k = 0; k < 26; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * 4.2 * (t.s || 1); g.fillStyle = col[Math.floor(r() * col.length)]; g.beginPath(); g.ellipse(px(t.x + Math.cos(a) * d), px(t.z + Math.sin(a) * d), (0.18 + r() * 0.16) * pm, (0.09 + r() * 0.07) * pm, r() * 3, 0, 6.3); g.fill(); }
-      for (let i = 0; i < 9000; i++) { const x = (r() - 0.5) * 240, z = (r() - 0.5) * 240; g.fillStyle = col[i % col.length]; g.beginPath(); g.ellipse(px(x), px(z), (0.14 + r() * 0.12) * pm, (0.07 + r() * 0.05) * pm, r() * 3, 0, 6.3); g.fill(); } } };
+      for (let i = 0; i < 17000; i++) { const x = (r() - 0.5) * L.R * 2.15, z = (r() - 0.5) * L.R * 2.15; g.fillStyle = col[i % col.length]; g.beginPath(); g.ellipse(px(x), px(z), (0.14 + r() * 0.12) * pm, (0.07 + r() * 0.05) * pm, r() * 3, 0, 6.3); g.fill(); } } };
   }
   if (L.variant === 'gewitter') {
     // Vom Blitz getroffen: zwei Bäume brennen (verkohlt, mit Glut und Rauch); Pfützen auf Wegen und in Senken
@@ -118,8 +118,8 @@ export function prepareMood1(L, H, r) {
     for (let t = 8 + r() * 10; t < len; t += 16 + r() * 12) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd = r() < 0.5 ? -1 : 1, d = 2.0 + r() * 0.6, x = ax + ux * t - uz * d * sd, z = az + uz * t + ux * d * sd;
       if (L.pathDist(x, z) < 1.6 || Math.hypot(x, z) > L.R - 4 || (L.pond && Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.5)) continue; candle(x, z, r() * 6, r() < 0.4); } }
   // Leuchtpilze im Wald (blaugrün)
-  for (let i = 0, n = 0; i < 900 && n < 70; i++) { const a = r() * 6.283, d = 12 + Math.sqrt(r()) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.45 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: 'Mushroom_Common', x, z, rot: r() * 6, s: 1.2 + r() * 0.6 }); src.push({ x, z, y: 0.35, c: 0x48f0d0, k: 0.35, cold: true }); n++; }
-  const wisps = []; for (let i = 0, n = 0; i < 600 && n < 26; i++) { const a = r() * 6.283, d = 15 + Math.sqrt(r()) * 85, x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.35) continue; wisps.push({ x, z, ph: r() * 6.28, rad: 2 + r() * 4 }); n++; }
+  for (let i = 0, n = 0; i < 1800 && n < 130; i++) { const a = r() * 6.283, d = 12 + Math.sqrt(r()) * (L.R - 22), x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.45 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: 'Mushroom_Common', x, z, rot: r() * 6, s: 1.2 + r() * 0.6 }); src.push({ x, z, y: 0.35, c: 0x48f0d0, k: 0.35, cold: true }); n++; }
+  const wisps = []; for (let i = 0, n = 0; i < 900 && n < 44; i++) { const a = r() * 6.283, d = 15 + Math.sqrt(r()) * (L.R - 27), x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.35) continue; wisps.push({ x, z, ph: r() * 6.28, rad: 2 + r() * 4 }); n++; }
   for (const m of L.landmarks || []) if (m.k === 'sonnenmal') src.push({ x: m.x, z: m.z, y: 1.9, c: 0xb890ff, k: 0.8, cold: true });
   if (L.pond) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; src.push({ x: L.pond.x + Math.cos(a) * L.pond.r * 0.6, z: L.pond.z + Math.sin(a) * L.pond.r * 0.6, y: 1.2, c: 0x8ab8ff, k: 0.4, cold: true }); }
   return { M, src, wisps };

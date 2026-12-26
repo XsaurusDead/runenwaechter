@@ -16,7 +16,9 @@ import { sfx } from './audio.js';
 import { haintor } from './tore.js';
 import { waldschrein } from './ziele.js';
 import { fangeisen, wespennester, pfeilfallen } from './fallen.js';
-import { FLOOR2, imHaus } from './layout1.js';
+import { FLOOR2, imHaus, FELD1 } from './layout1.js';
+import { planteile } from './dorf.js';
+import { SEE } from './weite1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm, grobHalm } from './morgenhain.js';
 import { RFT, moveMaterial } from './rfmove.js';
 import { baueStuben, draussen } from './stubenwerk.js';
@@ -124,7 +126,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // ---- Wolken (ein Mesh)
   const GZ = GRENZEN(), HD = MH.an;
   { const parts = []; const base = new THREE.IcosahedronGeometry(1, 1), neu = [];
-    for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 150 + r() * 240, cx = Math.cos(a) * d, cy = 70 + r() * 50, cz = Math.sin(a) * d, sc = 6 + r() * 8, n = 4 + Math.floor(r() * 5);
+    for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 190 + r() * 240, cx = Math.cos(a) * d, cy = 74 + r() * 50, cz = Math.sin(a) * d, sc = 6 + r() * 8, n = 4 + Math.floor(r() * 5);
       if (HD) { neu.push({ x: cx, y: cy, z: cz, s: new THREE.Vector3(1, 1.1, 1.55).multiplyScalar(sc * (1.0 + n * 0.1)), rot: r() * 6.283, art: i }); continue; }
       for (let k = 0; k < n; k++) { const g = base.clone().scale((1.6 + r() * 1.6) * sc, (0.8 + r() * 0.6) * sc, (1.3 + r()) * sc).translate(cx + ((k - n / 2) * 1.5 + r()) * sc, cy + r() * 0.8 * sc, cz + (r() * 2 - 1) * sc); parts.push(colored(g, 0xffffff, 0.22)); } }
     var clouds = zelt ? new THREE.Group() : HD ? wolken(neu, new THREE.Vector3(L.sun.x, L.sun.y, L.sun.z)) : new THREE.Mesh(mergeGeos(parts.map(p => { p.computeVertexNormals(); return p; })), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(clouds); }
@@ -134,12 +136,13 @@ export function buildWorld1(source, scene, Q = 1) {
   const sun = new THREE.DirectionalLight(0xfff0d2, 2.6); sun.position.set(L.sun.x, L.sun.y, L.sun.z).multiplyScalar(100); group.add(sun);
 
   // ---- Bodentextur: Wiese, Wege, Erde, gemalte Schatten
-  const TEX = 2048, SIZE = 300, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
+  const TEX = MH.leicht ? 2560 : 3072, SIZE = FELD1.m, NETZ = FELD1.n, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
+  const SE = L.ort?.see || null;   // Spiegelsee (weite1.js)
   const cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
   g.fillStyle = PAL.base; g.fillRect(0, 0, TEX, TEX);
-  for (let i = 0; i < 24000; i++) { const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 22; g.fillStyle = PAL.blot[i % 4]; g.beginPath(); g.ellipse(x, y, rad, rad * (0.5 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 34000; i++) { const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 22; g.fillStyle = PAL.blot[i % 4]; g.beginPath(); g.ellipse(x, y, rad, rad * (0.5 + r() * 0.5), r() * 3, 0, 6.3); g.fill(); }
   // Waldboden dunkler
-  for (let i = 0; i < 6000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE; const f = L.forest(x, z); if (f < 0.3) continue; g.fillStyle = `rgba(${PAL.forest[0]},${PAL.forest[1]},${PAL.forest[2]},${0.25 * f})`; g.beginPath(); g.arc(px(x), px(z), (3 + r() * 5) * pm, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 10600; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE; const f = L.forest(x, z); if (f < 0.3) continue; g.fillStyle = `rgba(${PAL.forest[0]},${PAL.forest[1]},${PAL.forest[2]},${0.25 * f})`; g.beginPath(); g.arc(px(x), px(z), (3 + r() * 5) * pm, 0, 6.3); g.fill(); }
   // Verwischen: die Farbflecken sollen ineinander laufen, aus der Nähe sah man sonst ihre Ränder als Ringe im Gras
   verwischen(g, 5);
   // Erde um Häuser, Lager, Tor, Türme, Ruinen
@@ -149,6 +152,8 @@ export function buildWorld1(source, scene, Q = 1) {
   dirt(L.hamlet.x, L.hamlet.z, 9); dirt(L.camp.x, L.camp.z, L.camp.r + 4, 'rgba(110,92,70,0.8)'); dirt(gf[0], gf[1], 12, 'rgba(120,118,110,0.6)'); dirt(L.grove.x, L.grove.z, 8, 'rgba(140,150,110,0.5)'); dirt(L.start.x, L.start.z, 5);
   dirt(L.pond.x, L.pond.z, L.pond.r + 3, 'rgba(96,110,70,0.8)'); dirt(L.farm.x, L.farm.z, 6); dirt(L.shrine.x, L.shrine.z, 8, 'rgba(150,150,130,0.6)');
   for (const T of L.towers) dirt(T.x, T.z, 7, 'rgba(130,120,100,0.6)'); for (const R of L.ruins) dirt(R.x, R.z, 8, 'rgba(120,120,104,0.6)'); dirt(L.tower.x, L.tower.z, 6, 'rgba(120,118,110,0.5)');
+  // Boden der großen Orte: Burghof, Tempel und Lager festgetreten, Ufer des Sees schlammig
+  for (const o of L.gross || []) { if (o.k === 'see') { dirt(o.x, o.z, SEE.r + 4, 'rgba(96,110,70,0.8)'); dirt(o.x, o.z, 6, 'rgba(130,140,90,0.6)'); } else dirt(o.x, o.z, { burg: 25, linde: 10, tempel: 15, baum: 12, aqua: 9, riesen: 12, friedhof: 11, karawane: 11, garten: 9 }[o.k] || 9, { burg: 'rgba(128,112,84,0.8)', tempel: 'rgba(140,136,112,0.7)', friedhof: 'rgba(96,92,70,0.7)', baum: 'rgba(110,104,64,0.6)' }[o.k] || 'rgba(146,126,86,0.55)'); if (o.k === 'burg') dirt(...o.toW(0, 6), 17, 'rgba(150,132,98,0.7)'); }
   acker(g, L.field, { px, pm, w: makeRng(L.seed ^ 0x51c3), boden: PAL.blot });
   // Wege
   const drawPaths = (w, col) => { g.strokeStyle = col; g.lineWidth = w * pm; g.lineCap = g.lineJoin = 'round'; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => { if (!i) g.moveTo(px(x), px(z)); else { const [ax, az] = p[i - 1]; g.quadraticCurveTo(px(ax), px(az), px((ax + x) / 2), px((az + z) / 2)); } }); g.lineTo(px(p.at(-1)[0]), px(p.at(-1)[1])); g.stroke(); } };
@@ -161,7 +166,7 @@ export function buildWorld1(source, scene, Q = 1) {
   // Ausgefranste Ränder: Grasbüschel ragen in den Weg, Erde tritt über den Rand (eigener Zufall)
   { const o = { px, pm, w: makeRng(L.seed ^ 0x3f1d), boden: PAL.blot, weg: 'rgba(166,143,96,0.55)' }; for (const p of L.paths) fransen(g, p, { ...o, breit: 3.2 }); for (const q of L.pfade || []) fransen(g, q.p, { ...o, breit: q.w, dicht: 0.4 }); verwischen(g, 1.4); }
   { const c = L.camp, f = L.fire, o = L.campOffen; dirt(c.x, c.z, c.r, 'rgba(134,110,74,0.62)'); if (o != null) for (let k = 0; k < 15; k++) { const s = k / 14, w = Math.sin(s * 5 + c.x) * 0.9; dirt(c.x + Math.cos(o) * (c.r + 1.5) * (1 - s) + (f.x - c.x) * s - Math.sin(o) * w, c.z + Math.sin(o) * (c.r + 1.5) * (1 - s) + (f.z - c.z) * s + Math.cos(o) * w, 3.1 - 0.8 * s, `rgba(158,134,92,${(0.34 - 0.2 * s).toFixed(2)})`); } dirt(f.x, f.z, 2.6, 'rgba(58,48,40,0.75)'); }   // festgetretene Erde im Lager, Asche um das Feuer
-  for (let i = 0; i < 9000; i++) { const x = (r() - 0.5) * 230, z = (r() - 0.5) * 230; if (L.pathDist(x, z) > 1.5) continue; g.fillStyle = r() < 0.5 ? 'rgba(140,118,80,0.5)' : 'rgba(190,170,125,0.5)'; g.beginPath(); g.arc(px(x), px(z), 1 + r() * 2.5, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 18000; i++) { const x = (r() - 0.5) * L.R * 2.05, z = (r() - 0.5) * L.R * 2.05; if (L.pathDist(x, z) > 1.5) continue; g.fillStyle = r() < 0.5 ? 'rgba(140,118,80,0.5)' : 'rgba(190,170,125,0.5)'; g.beginPath(); g.arc(px(x), px(z), 1 + r() * 2.5, 0, 6.3); g.fill(); }
   // Gemalte Schatten (fallen von der Sonne weg)
   const sx = -L.sun.x / L.sun.y, sz = -L.sun.z / L.sun.y;
   const shadow = (x, z, rx, rz, h, a = 0.34) => { const cx = px(x + sx * h * 0.5), cz = px(z + sz * h * 0.5), rad = Math.max(rx, rz) * pm; const gr = g.createRadialGradient(cx, cz, rad * 0.2, cx, cz, rad); gr.addColorStop(0, `rgba(20,40,30,${a})`); gr.addColorStop(1, 'rgba(20,40,30,0)'); g.fillStyle = gr; g.save(); g.translate(cx, cz); g.rotate(Math.atan2(sz, sx)); g.scale(1 + h * 0.12, rz / Math.max(rx, rz)); g.beginPath(); g.arc(0, 0, rad, 0, 6.3); g.fill(); g.restore(); };
@@ -172,22 +177,22 @@ export function buildWorld1(source, scene, Q = 1) {
   shadow(L.tower.x, L.tower.z, 5, 4, 9, 0.42); shadow(L.gate.x, L.gate.z, 12, 5, 4, 0.4); for (const T of L.towers) shadow(T.x, T.z, 4.5, 4, 7, 0.42); for (const R of L.ruins) shadow(R.x, R.z, 6, 5, 2.5, 0.3);
   prep.paint?.(g, px, pm);   // Stimmung: Laub, Pfützen …
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; source.kartengrund = { tex: gt, size: SIZE };
-  const geo = new THREE.PlaneGeometry(SIZE, SIZE, 150, 150).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(SIZE, SIZE, NETZ, NETZ).rotateX(-Math.PI / 2);
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); geo.computeVertexNormals(); }
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
   { const det = DETAIL || (DETAIL = detailTexture(makeRng(4711)));   // Feinstruktur aus der Nähe (einmal erzeugt, bleibt über alle Runs erhalten)
     groundMat.onBeforeCompile = (sh) => { if (HD && MH.boden) { wiesenboden(sh); return; } sh.uniforms.uDetail = { value: det }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.75 + 0.25 * texture2D(uDetail, vMapUv * 11.0).g * 1.9);'); };
     groundMat.userData.det = det; }
-  const ausHaus = draussen(L), verdeckt = ausHaus.zelle, ground = kacheln(group, geo, groundMat, 16, verdeckt, { n: 151, stufen: MH.leicht ? [26, 60] : [52, 110] });   // im Haus: nur zeichnen, was durch die Tür zu sehen ist
+  const ausHaus = draussen(L), verdeckt = ausHaus.zelle, ground = kacheln(group, geo, groundMat, 16, verdeckt, { n: NETZ + 1, stufen: MH.leicht ? [26, 60] : [52, 110] });   // im Haus: nur zeichnen, was durch die Tür zu sehen ist
   // Wege: Wagenrillen, Stiefel und Hufe im festgetretenen Boden (eigener Zufall)
-  { const S = new Spuren({ hoehe: gridHeights(H, SIZE, 150), seed: L.seed ^ 0x6ae5, ton: 0xb09a80, kraft: 0.7, rand: 0.3, weit: 20, frei: (x, z) => Math.hypot(x, z) < 116 && !L.col.resolve({ x, z }, 0.2) && Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 2 && neigung(H, x, z) < 0.6 });
+  { const S = new Spuren({ hoehe: gridHeights(H, SIZE, NETZ), seed: L.seed ^ 0x6ae5, ton: 0xb09a80, kraft: 0.7, rand: 0.3, weit: 20, frei: (x, z) => Math.hypot(x, z) < L.R + 4 && !L.col.resolve({ x, z }, 0.2) && Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 2 && !(SE && Math.hypot(x - SE.x, z - SE.z) < SEE.r + 2) && neigung(H, x, z) < 0.6 });
     for (const p of L.paths) { S.wagen(p); S.wanderer(p, 0.45); S.wanderer(p, 0.3, 'hirsch'); }
     for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.on || o.y != null || Math.abs(o.dy || 0) > 0.3 || imHaus(L, o.x, o.z, 0.1)) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), mx = (B.min.x + B.max.x) / 2 * k, mz = (B.min.z + B.max.z) / 2 * k, hx = (B.max.x - B.min.x) / 2 * k * 0.86, hz = (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < 3.6) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, Math.min(1, 0.3 + 0.7 * B.max.y * k), 0.25 + 0.1 * Math.min(3, hx + hz)); }
     for (const l of L.lanterns) S.schatten(l.x, l.z, l.rot, 0.2, 0.2, 0.9, 0.3);
     for (const p of cozyPrep.pumpkins || []) S.schatten(p.x, p.z, p.rot, 0.24 * p.s, 0.24 * p.s, 0.8, 0.22);
     S.build(group); }
-  const far = new THREE.Mesh(new THREE.RingGeometry(140, 470, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
-  { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = 210 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
+  const far = new THREE.Mesh(new THREE.RingGeometry(SIZE / 2 - 10, 520, 48).rotateX(-Math.PI / 2), lam(PAL.far)); far.position.y = 6; group.add(far);
+  { const parts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * 0.3, d = SIZE / 2 + 60 + r() * 90; const s = 50 + r() * 50; parts.push(colored(new THREE.SphereGeometry(1, 12, 6).scale(s, s * (0.25 + r() * 0.2), s).translate(Math.cos(a) * d, 2, Math.sin(a) * d), new THREE.Color(PAL.hills).lerp(new THREE.Color(0x7aa6c8), 0.3).getHex(), 0.2)); } group.add(new THREE.Mesh(mergeGeos(parts), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
 
   // ---- Teich mit leichtem Wellenspiel
   const WC = cozyPrep.C.water;
@@ -199,8 +204,8 @@ export function buildWorld1(source, scene, Q = 1) {
       if (rain > 0.0) { vec2 g = vU * 22.0, id = floor(g), f = fract(g) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), ph = fract(t * 0.8 + h);
         c += cG * smoothstep(0.05, 0.0, abs(length(f - (vec2(h, fract(h * 7.3)) - 0.5) * 0.4) - ph * 0.42)) * (1.0 - ph) * 0.3 * rain; }
       gl_FragColor = vec4(c, smoothstep(1.0, 0.9, d) * 0.9); }` });
-  const teichY = H(L.pond.x, L.pond.z) + 1.05, gelaendeH = rasterH(H, SIZE, 150);
-  const see = hatWasser() ? new Wasser(group, { flaechen: [{ ...L.pond, y: teichY }], H: gelaendeH, farben: WASSERTON[L.variant] || WASSERTON.tag, licht: { hemi, sonne: sun }, regen: cozyPrep.C.rain || 0, sonnenGlanz: L.variant === 'gewitter' ? 0 : L.variant === 'nacht' ? 0.6 : 1, himmel: WASSERHIMMEL[L.variant],
+  const teichY = H(L.pond.x, L.pond.z) + 1.05, gelaendeH = rasterH(H, SIZE, NETZ);
+  const see = hatWasser() ? new Wasser(group, { flaechen: [{ ...L.pond, y: teichY }, ...(SE ? [{ x: SE.x, z: SE.z, r: SEE.r + 1, y: SE.wasser }] : [])], H: gelaendeH, farben: WASSERTON[L.variant] || WASSERTON.tag, licht: { hemi, sonne: sun }, regen: cozyPrep.C.rain || 0, sonnenGlanz: L.variant === 'gewitter' ? 0 : L.variant === 'nacht' ? 0.6 : 1, himmel: WASSERHIMMEL[L.variant],
     lichter: prep.src.filter(q => !q.cold).map(q => ({ x: q.x, z: q.z, y: H(q.x, q.z) + (q.y || 0.6), c: q.c, k: q.k, d: Math.hypot(q.x - L.pond.x, q.z - L.pond.z) })).filter(q => q.d < 34).sort((q, w) => q.d - w.d) }) : null;
   let fische = null, enten = null, libellen = null; if (see) {   // Seerosen in Gruppen am Rand, Kois in der Mitte, ein Schwarm Kleinfische
     const rs = makeRng(L.seed ^ 0x3ea5), P = L.pond, rosen = []; for (let k = 0; k < 5; k++) { const a = k * 1.257 + rs() * 0.9, d = P.r * (0.48 + rs() * 0.34), zahl = 2 + Math.floor(rs() * 3); for (let i = 0; i < zahl; i++) { const w = rs() * 6.283, e = i ? 0.9 + rs() * 0.7 : 0, x = P.x + Math.cos(a) * d + Math.cos(w) * e, z = P.z + Math.sin(a) * d + Math.sin(w) * e; if (teichY - gelaendeH(x, z) < 0.22) continue; rosen.push({ n: L.variant === 'nacht' ? (rs() < 0.6 ? 'Seerose_Blau' : 'Seerose_3') : ['Seerose_1', 'Seerose_2', 'Seerose_3', 'Lotus_Rosa'][Math.floor(rs() * 4)], x, z, rot: rs() * 6.283, s: 0.75 + rs() * 0.5 }); } }
@@ -208,13 +213,20 @@ export function buildWorld1(source, scene, Q = 1) {
     const fern = rosen.filter(o => o.n === 'Boot' || Math.hypot(o.x - L.steg.x, o.z - L.steg.z) > 2.4 && Math.hypot(o.x - L.steg.boot.x, o.z - L.steg.boot.z) > 2.6); treibend(group, see, fern, teichY);
     if (L.variant !== 'gewitter') { enten = new Enten(group, see, { x: P.x, z: P.z, r: P.r, y: teichY, H: gelaendeH, frei: [{ ...L.steg.boot, r: 1.4 }, { x: L.steg.x, z: L.steg.z, r: 1.3 }] }); if (L.variant !== 'nacht') libellen = new Libellen(group, fern.filter(o => o.n !== 'Boot').map(o => ({ x: o.x, y: teichY + 0.03, z: o.z })), Q > 0.6 ? 5 : 3); }
     fische = new Fische(group, see, [{ n: 'Koi_Rot', zahl: 3, s: 1.25 }, { n: 'Koi_Gold', zahl: 2, s: 1.3 }, { n: 'Koi_Weiss', zahl: 2, s: 1.2 }, { n: 'Fischlein', zahl: Q > 0.6 ? 14 : 8, tempo: 0.7, tiefe: 0.24, schwarm: true }], { x: P.x, z: P.z, r: P.r, y: teichY, H: gelaendeH }); }
+  // Spiegelsee: Seerosen in Gruppen, ein vertäutes Boot, Fische hinter der Insel und zwei Entenfamilien in den Buchten links und rechts des Damms
+  const belebt = []; if (see && SE) { const rs = makeRng(L.seed ^ 0x51ee), rosen = []; for (let k = 0; k < 11; k++) { const a = rs() * 6.283, d = 9.5 + rs() * 6.5; for (let i = 0, n = 2 + Math.floor(rs() * 3); i < n; i++) { const w = rs() * 6.283, e = i ? 0.9 + rs() * 0.8 : 0, lx = Math.cos(a) * d + Math.cos(w) * e, lz = Math.sin(a) * d + Math.sin(w) * e, [x, z] = SE.toW(lx, lz); if (SE.wasser - gelaendeH(x, z) < 0.24) continue; rosen.push({ n: L.variant === 'nacht' ? (rs() < 0.6 ? 'Seerose_Blau' : 'Seerose_3') : ['Seerose_1', 'Seerose_2', 'Seerose_3', 'Lotus_Rosa'][Math.floor(rs() * 4)], x, z, rot: rs() * 6.283, s: 0.85 + rs() * 0.6 }); } }
+    const teppich = new THREE.Group(); group.add(teppich); treibend(teppich, see, rosen, SE.wasser); belebt.push({ update: (dt, t, cam) => { teppich.visible = Math.hypot(cam.x - SE.x, cam.z - SE.z) < 78; } }); const bucht = (lx, lz) => { const [x, z] = SE.toW(lx, lz); return { x, z, r: 5.4, y: SE.wasser, H: gelaendeH }; };
+    if (L.variant !== 'gewitter') { belebt.push(new Enten(group, see, bucht(12.4, -1)), new Enten(group, see, { ...bucht(-12.4, -2), kueken: 4 })); if (L.variant !== 'nacht' && rosen.length) belebt.push(new Libellen(group, rosen.map(o => ({ x: o.x, y: SE.wasser + 0.03, z: o.z })), 4)); }
+    belebt.push(new Fische(group, see, [{ n: 'Koi_Rot', zahl: 2, s: 1.35 }, { n: 'Koi_Gold', zahl: 3, s: 1.4 }, { n: 'Fischlein', zahl: 8, tempo: 0.7, tiefe: 0.24, schwarm: true }], bucht(0, -12.4))); }
   if (!see) { const water = new THREE.Mesh(new THREE.CircleGeometry(L.pond.r + 1.5, 40).rotateX(-Math.PI / 2), waterMat); water.position.set(L.pond.x, teichY, L.pond.z); group.add(water); }
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
   const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: MH.leicht ? 25 : 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
   // Kleines Gerät (Krüge, Bücher, Ware, Kisten, Kerzen, Riesenpilze) und Wegsteine reichen nicht bis zum Horizont: von dort sieht man sie nicht, bezahlt sie aber
-  const kram = new StaticBatch({ range: MH.leicht ? 70 : 115, stufen: HD ? GZ.fest : undefined, verdeckt }), wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() && Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k < 2 ? kram : fixed; };
+  const kram = new StaticBatch({ range: MH.leicht ? 70 : 115, stufen: HD ? GZ.fest : undefined, verdeckt }), mass = (n, k = 1) => { const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() ? Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k : 99; };
+  // Mittelgroßes (Bänke, Karren, Laternen, Säulen, Zäune, Felsen) endet erst hinter gut 120 m: Auf der großen Karte reicht der Blick sonst 300 m weit über alles auf einmal
+  const mittel = new StaticBatch({ range: MH.leicht ? 122 : 190, stufen: HD ? GZ.fest : undefined, verdeckt }), wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const m = mass(n, k); return m < 2 ? kram : m < 5.2 ? mittel : fixed; };
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
@@ -226,14 +238,17 @@ export function buildWorld1(source, scene, Q = 1) {
   const baseY = new Map(), low = (x, z, e) => Math.min(H(x, z), H(x + e, z), H(x - e, z), H(x, z + e), H(x, z - e));   // tiefster Punkt der Grundfläche
   const fest = festAuf(H);   // Felsen
   const windBushes = new StaticBatch({ lod: ['near', 512], stufen: HD ? [GZ.klein[0], GZ.fest[1], GZ.fest[2], GZ.fest[3]] : undefined, verdeckt }), c12 = (o) => HD ? `${cell(o.x, 12)},${cell(o.z, 12)}` : big(o);
+  // Türme und Kapelle der großen Orte: Baupläne aus dem Dorfkit in anderer Größe
+  for (const b of L.grossbau || []) for (const p of planteile(b.plan) || []) { const m = mtx(b.x, b.y, b.z, b.rot, b.s).multiply(mtx(p.x, p.y, p.z, p.r, p.s || 1)); fixed.add(p.n, m, `g${cell(b.x + p.y, 22)},${cell(b.z, 22)}`); }
   for (const s of L.statics) {
+    if (s.y != null) { if (lib[s.n]) (s.nah ? kram : wohin(s.n, s.s)).add(s.n, mtx(s.x, s.y + (s.dy || 0), s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // feste Höhe (weite1.js)
     if (s.on) { wohin(s.n, s.s).add(s.n, mtx(s.x, (baseY.get(s.on) ?? H(s.x, s.z)) + s.dy, s.z, s.rot, s.s), ck(s.x, s.z)); continue; }   // steht auf einem anderen Baustein
     if (s.n === '_pole' && hatMH('Stange')) { fixed.add('MH_Stange', mtx(s.x, H(s.x, s.z) + s.dy, s.z, s.x * 3), ck(s.x, s.z)); continue; }
     if (s.n === '_pole') { fixed.addGeo(poleGeo, poleMat, mtx(s.x, H(s.x, s.z) + s.dy, s.z), ck(s.x, s.z)); continue; }
     // Größe der Grundfläche: flache Dinge folgen dem Hang, stehende Dinge sitzen auf dem tiefsten Punkt ihrer Grundfläche (schweben nie)
     const bx = (lib['RW_' + s.n] || lib[s.n])?.box, rad = bx && !bx.isEmpty() ? Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 * s.s : 0.5;
     if (s.n === 'AxeBronze') { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, 0.4, -0.015).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ck(s.x, s.z)); continue; }   // liegt auf der Seite
-    if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); fixed.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
+    if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); mittel.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
     if (FLAT.test(s.n)) { wohin(s.n, s.s).add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
     const y = low(s.x, s.z, Math.min(rad * 0.7, 2)) + s.dy; baseY.set(s, y);
     if (HD && lib[s.n]?.laubneu) { windBushes.add(s.n, mtx(s.x, y, s.z, s.rot, s.s), c12(s)); continue; }   // Obstbäume und Hecken wiegen sich und färben sich im Herbst wie die übrigen Kronen
@@ -259,12 +274,12 @@ export function buildWorld1(source, scene, Q = 1) {
     { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.24, gz); }
   }
   for (const l of L.lanterns) merke('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), houseParts('RW_Lantern'));
-  for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) fixed.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
+  for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) mittel.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) kram.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
 
   // ---- Laternenlicht, Fackeln und Schreinfeuer als Leuchtpunkte
   for (const l of L.lanterns) glowPts.push(l.x + Math.cos(-l.rot) * 0.82, H(l.x, l.z) + 2.5, l.z + Math.sin(-l.rot) * 0.82);
-  for (const t of L.torches) glowPts.push(t.x, H(t.x, t.z) + t.y, t.z);
+  for (const t of [...L.torches, ...(L.fackeln || [])]) glowPts.push(t.x, H(t.x, t.z) + t.y, t.z);
   if (stegL) glowPts.push(stegL.x, stegL.y, stegL.z);
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPts, 3));
   const lanternGlow = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xffc070, size: 1.5, map: GLOW, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(lanternGlow);
@@ -287,12 +302,13 @@ export function buildWorld1(source, scene, Q = 1) {
   const GRASS = Math.round(40 + 50 * Q), GN = GZ.gras, halme = HD;   // halme: nahes Gras als Instanzen (als ein Netz wären es 60 MB)
   const GM = halme && !MH.leicht ? [9, 19] : null, gMitte = GM ? [new Scatter(GM[1], GM[0]), new Scatter(GN, GM[1], 'auslauf')] : [];   // PC: Halme ab 9 m und ab 19 m aus den bildgeprüften Fernstufen (halb und ein Viertel so viele Dreiecke)
   const gNear = halme ? (GM ? new Scatter(GM[0]) : new Scatter(GN, 0, 'near')) : new StaticBatch({ lod: ['near', GN], range: GN, verdeckt }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS, verdeckt });
-  for (const b of [trees, treesMid, gNear, ...gMitte]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
   const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS, verdeckt }), KW = HD && MH.leicht ? 36 : 44, klein = new StaticBatch({ lod: ['near', KW], range: KW, stufen: KS, verdeckt }), mid = fixed;
-  const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
+  // Blumen und Kleinpflanzen als Instanzen (als ein Netz lägen sie auf der großen Karte mit 400 MB im Speicher der Brille)
+  const dekoI = HD ? new Scatter(MH.leicht ? 58 : GRASS - 15, 0, 'near') : null, kleinI = HD ? new Scatter(KW, 0, 'near') : null; const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
+  for (const b of [trees, treesMid, gNear, dekoI, kleinI, ...gMitte]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
   const JUNG = MH.leicht ? 4 : 5, HALME = [...new Set(L.grass.map(o => o.n))].filter(n => lib[n] && !/Reed|Wheat/.test(n));
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;
-  const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 3.5 && H(o.x, o.z) < wasserY - 0.04;   // im Teich wächst nur Schilf
+  const wasserY = L.pond ? H(L.pond.x, L.pond.z) + 1.05 : -1e9, nass = (o) => Math.hypot(o.x - L.pond.x, o.z - L.pond.z) < L.pond.r + 3.5 && H(o.x, o.z) < wasserY - 0.04 || !!SE && Math.hypot(o.x - SE.x, o.z - SE.z) < SEE.r + 4 && H(o.x, o.z) < SE.wasser - 0.04;   // im Teich wächst nur Schilf
   const halm = (n, ...lage) => { gNear.add(n, ...lage); gMitte.forEach((b, k) => b.add(grobHalm(n, k), ...lage)); };
   const mitschrift = GESETZT.an; GESETZT.an = false;   // Halme kommen nicht auf die Weltenkarte
   for (const o of L.grass) { if (!keep() || (nass(o) && !/Reed/.test(o.n))) continue; const y = H(o.x, o.z) - 0.03; if (halme) halm(o.n, o.x, y, o.z, o.rot, o.s); else gNear.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c24(o));
@@ -303,7 +319,7 @@ export function buildWorld1(source, scene, Q = 1) {
     }
     if ((gFarN++ * 0.618) % 1 < 0.62) gFar.add(lib[o.n + '_fern'] ? o.n + '_fern' : o.n, mtx(o.x, y, o.z, o.rot, o.s * 1.25), c64(o)); }
   GESETZT.an = mitschrift;
-  const blume = (o) => deko.add(o.n, mtx(o.x, (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03, o.z, o.rot, o.s), (HD ? c24 : c64)(o));
+  const blume = (o) => { const y = (/Group/.test(o.n) ? low(o.x, o.z, 0.5 * o.s) : H(o.x, o.z)) - 0.03; if (dekoI) dekoI.add(o.n, o.x, y, o.z, o.rot, o.s); else deko.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c64(o)); };
   for (const list of [L.flowers, L.wheat]) for (const o of list) if (keep() && !nass(o)) { blume(o);
     if (HD && /Single/.test(o.n)) for (let k = 0; k < (MH.leicht ? 1 : 2); k++) {   // Geschwister dicht daneben, kleiner: Blumen stehen in Tuffs statt einzeln
       const w = o.rot * 5.1 + k * 2.6, d = 0.22 + 0.4 * Math.abs(Math.sin(o.x * 5.3 + k)), q = { n: o.n, x: o.x + Math.cos(w) * d, z: o.z + Math.sin(w) * d, rot: w * 3.7, s: o.s * (0.62 + 0.24 * Math.abs(Math.sin(o.z * 7.1 + k))) };
@@ -312,12 +328,12 @@ export function buildWorld1(source, scene, Q = 1) {
   if (see && hatWA('Steg')) { const S = L.steg, rs = makeRng(L.seed ^ 0x5e1f), P = L.pond, am = (n, a, off, y, dreh, sc = 1) => { const d = S.ufer(a) + off, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; fixed.add(n, mtx(x, y, z, Math.atan2(-Math.cos(a), -Math.sin(a)) + dreh, sc), ck(x, z)); };
     fixed.add('WA_Steg', mtx(S.x, teichY, S.z, S.rot), ck(S.x, S.z)); let holz = 0;
     for (let k = 0; k < 13; k++) { const a = S.a + 0.42 + k * 0.42 + rs() * 0.16; if (a > S.a + 5.85) break; const w = rs(); if (w < 0.34) am('WA_Ufersteine_2', a, 0.05, teichY - 0.02, (rs() - 0.5) * 0.3, 0.9 + rs() * 0.4); else if (w < 0.55) am('WA_Ufersteine_1', a, 0.1, teichY - 0.02, rs() * 6.283, 0.9 + rs() * 0.5); else if (w < 0.86) am('WA_Rohrkolben_Gruppe', a, -0.45, teichY - 0.12, rs() * 6.283, 0.75 + rs() * 0.3); else if (!holz) { holz = 1; am('WA_Treibholz', a, -0.1, teichY, 1.2 + rs() * 0.6); } } }
-  for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) klein.add(o.n, mtx(o.x, H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03), o.z, o.rot, o.s), (HD ? c24 : c36)(o));
+  for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) { const y = H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03); if (kleinI) kleinI.add(o.n, o.x, y, o.z, o.rot, o.s); else klein.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c36(o)); }
   for (const o of amStamm) klein.add(o.n, o.m, (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
-  for (const o of L.rocks) mid.add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
-  for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, ...gMitte, gFar, deko, klein, windBushes]) b.build(group);
+  for (const o of L.rocks) (mass(o.n, o.s) < 9 ? mittel : mid).add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
+  for (const b of [fixed, mittel, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, gNear, ...gMitte, gFar, deko, klein, windBushes, ...(HD ? [dekoI, kleinI] : [])]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };
@@ -409,7 +425,7 @@ export function buildWorld1(source, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       RFT.value = t; stuben.update(t); WIND.value = t * mood.windSpeed; FOLIAGE.value = mood.foliage; FROST.value = 0; waterMat.uniforms.t.value = t;
       arena?.update(dt, t, camPos); mood.update(dt, t, camPos, fx); cozy.update(dt, t, camPos, mood.windSpeed);
-      bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); sumpf?.update(t);
+      bogMat.uniforms.t.value = t; see?.update(dt, t, camPos, fx); fische?.update(dt, t, camPos); enten?.update(dt, t, camPos); libellen?.update(dt, t, camPos); for (const b of belebt) b.update(dt, t, camPos); sumpf?.update(t);
       pfalle.update(dt, camPos, fx);
       eisen.update(dt, t, camPos, fx); if (nester) nester.update(dt, t, camPos, fx); else for (const n of nests) { if (n.st === 0) { n.g.rotation.z = Math.sin(t * 1.3 + n.n.x) * 0.06; continue; } if (n.st === 1) { n.v -= 9.8 * dt; n.g.position.y += n.v * dt; n.g.rotation.z += dt * 2; const gy = H(n.g.position.x, n.g.position.z) + 0.3; if (n.g.position.y <= gy) { n.g.position.y = gy; n.st = 2; n.g.rotation.z = 1.4; if (fx) fx.emit(tmp.set(n.g.position.x, gy, n.g.position.z), 18, 0x8a6a3a, { speed: 1.6, life: 0.6, gravity: 4 }); } } }
       if (HD) for (let i = 0; i < trapM.length; i++) { const e = trapM[i].elements; schnapp(i, trapSt[i].zu, (e[12] - camPos.x) ** 2 + (e[14] - camPos.z) ** 2 < 2500); }

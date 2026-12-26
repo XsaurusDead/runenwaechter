@@ -119,9 +119,9 @@ export function grobHalm(n, k) {
 export function wiesenboden(sh) {
   sh.uniforms.uDetail = { value: MH.boden }; if (MH.relief) sh.uniforms.uRelief = { value: MH.relief };
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;' + (MH.relief ? ' uniform sampler2D uRelief;' : ''))
-    .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 85.0).rgb * 1.9 * (0.72 + 0.28 * texture2D(uDetail, vMapUv * 7.3).g * 1.9);');
+    .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 113.0).rgb * 1.9 * (0.72 + 0.28 * texture2D(uDetail, vMapUv * 9.7).g * 1.9);');
   if (MH.relief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { float nah = 1.0 - smoothstep(6.0, 26.0, length(vViewPosition)); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 85.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.55 * nah); } }`);
+  { float nah = 1.0 - smoothstep(6.0, 26.0, length(vViewPosition)); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 113.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.55 * nah); } }`);
 }
 
 // ---- Wolken: ein Netz, Licht und Schatten der Haufen stecken in den Ecken (der Himmel ist unbeleuchtet)

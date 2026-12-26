@@ -49,10 +49,10 @@ void main() { vec3 c = vC; if (vB.y < 3.5) c = zone(c, vP.xz); if (vB.x < 0.995)
   #include <colorspace_fragment>
 }` });
 const land = (U, L, leicht) => new THREE.ShaderMaterial({ name: 'Weltenkarte Land', uniforms: U, side: THREE.DoubleSide, defines: { E: L.level, ...(leicht ? { LEICHT: 1 } : {}) }, fog: false, toneMapped: false,
-  vertexShader: `attribute vec4 aA; varying vec3 vN, vP, vA; ${KOPF} uniform vec4 uSee; uniform float uSeeY;
-void main() { vec3 p = position; vA = vec3(aA.x, aA.yz / 255.0); vN = normal; float d = length(p.xz) / ${RK}; if (uSee.z > 0.0 && distance(p.xz, uSee.xy) < uSee.z) p.y = max(p.y, uSeeY); float a = clamp((uB - 0.10 - d * 0.45) / 0.42, 0.0, 1.0), q = a - 1.0; p.y = mix(-0.004, p.y, clamp(1.0 + 2.2 * q * q * q + 1.2 * q * q, 0.0, 1.2));
+  vertexShader: `attribute vec4 aA; varying vec3 vN, vP, vA; ${KOPF} uniform vec4 uSee, uSee2; uniform float uSeeY;
+void main() { vec3 p = position; vA = vec3(aA.x, aA.yz / 255.0); vN = normal; float d = length(p.xz) / ${RK}; if (uSee.z > 0.0 && distance(p.xz, uSee.xy) < uSee.z) p.y = max(p.y, uSeeY); if (uSee2.z > 0.0 && distance(p.xz, uSee2.xy) < uSee2.z) p.y = max(p.y, uSee2.w); float a = clamp((uB - 0.10 - d * 0.45) / 0.42, 0.0, 1.0), q = a - 1.0; p.y = mix(-0.004, p.y, clamp(1.0 + 2.2 * q * q * q + 1.2 * q * q, 0.0, 1.2));
   if (aA.x > 2.5 && aA.x < 3.5) p.y += 0.0011 * sin(uT * 1.1 + p.x * 40.0) * cos(uT * 0.9 + p.z * 34.0); vP = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-  fragmentShader: `varying vec3 vN, vP, vA; uniform sampler2D uGrund; uniform vec4 uWelt, uSee; uniform float uSeeY; ${KOPF} ${NEBEL}
+  fragmentShader: `varying vec3 vN, vP, vA; uniform sampler2D uGrund; uniform vec4 uWelt, uSee, uSee2; uniform float uSeeY; ${KOPF} ${NEBEL}
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 lava(vec2 q) { vec2 f = vec2(uT * 0.010, uT * 0.006); vec4 a = texture2D(uR, q * 1.5 + f + 0.03 * vec2(sin(uT * 0.3 + q.y * 20.0), cos(uT * 0.26 + q.x * 18.0))), b = texture2D(uR, q * 4.1 - f * 1.7); float r = smoothstep(0.30, 0.02, a.b) + 0.45 * smoothstep(0.22, 0.0, b.b), g = 0.55 + 0.45 * sin(uT * 0.9 + a.r * 14.0); float h = clamp(r * 0.8 + smoothstep(0.50, 0.70, a.r) * 0.6 * g, 0.0, 1.3); return mix(vec3(0.085, 0.014, 0.012), mix(vec3(0.80, 0.115, 0.012), vec3(1.35, 0.66, 0.18), smoothstep(0.55, 1.2, h)), smoothstep(0.05, 0.75, h)); }
 void main() {
@@ -76,9 +76,10 @@ void main() {
         vec3 e1 = vec3(0.80, 0.55, 0.26), e2 = vec3(0.56, 0.31, 0.13), e3 = vec3(0.92, 0.74, 0.44);
       #endif
       vec3 er = mix(e1, e2, smoothstep(0.30, 0.95, tief + (nr - 0.5) * 0.4)); er = mix(er, e3, smoothstep(0.26, 0.16, st) * step(0.35, tief)); c = mix(c * 0.9, er * (0.75 + 0.5 * nr), smoothstep(kante - 0.03, kante + 0.03, tief)) * (1.0 - 0.35 * tief); eigen = c * 0.30; }
-    if (uSee.z > 0.0 && art == 0 && distance(vP.xz, uSee.xy) < uSee.z && vP.y < uSeeY + 0.0004) {   // Wasser oder Eis
-      vec2 q = (vP.xz - uSee.xy) * 9.0; float ti = smoothstep(uSee.z, uSee.z * 0.45, distance(vP.xz, uSee.xy));
-      if (uSee.w > 1.5) { vec4 e = texture2D(uR, q * 0.9); c = mix(vec3(0.42, 0.68, 0.86), vec3(0.16, 0.42, 0.66), ti) + vec3(0.55) * smoothstep(0.10, 0.0, e.b); n = vec3(0.0, 1.0, 0.0); glanz = 0.10 + 0.4 * smoothstep(0.94, 1.0, sin((vP.x + vP.z) * 26.0 + uT * 0.6)); }
+    vec4 wS = uSee; float wY = uSeeY; if (uSee2.z > 0.0 && distance(vP.xz, uSee2.xy) < uSee2.z) { wS = vec4(uSee2.xyz, 1.0); wY = uSee2.w; }   // zweiter See
+    if (wS.z > 0.0 && art == 0 && distance(vP.xz, wS.xy) < wS.z && vP.y < wY + 0.0004) {   // Wasser oder Eis
+      vec2 q = (vP.xz - wS.xy) * 9.0; float ti = smoothstep(wS.z, wS.z * 0.45, distance(vP.xz, wS.xy));
+      if (wS.w > 1.5) { vec4 e = texture2D(uR, q * 0.9); c = mix(vec3(0.42, 0.68, 0.86), vec3(0.16, 0.42, 0.66), ti) + vec3(0.55) * smoothstep(0.10, 0.0, e.b); n = vec3(0.0, 1.0, 0.0); glanz = 0.10 + 0.4 * smoothstep(0.94, 1.0, sin((vP.x + vP.z) * 26.0 + uT * 0.6)); }
       else { float a = texture2D(uR, q + uT * 0.02).b, b = texture2D(uR, q * 1.3 - uT * 0.016 + 0.4).b; c = mix(vec3(0.10, 0.44, 0.46), vec3(0.015, 0.16, 0.30), ti); glanz = pow(smoothstep(0.20, 0.0, abs(a - b)), 2.0) * 0.20 + 0.03; eigen = vec3(0.012, 0.060, 0.080); } }
   #elif E == 3
     if (art == 0) { c = mix(vec3(0.115, 0.088, 0.066), vec3(0.260, 0.205, 0.150), ra.r) * (0.75 + 0.5 * rb.a) * (0.62 + 0.38 * smoothstep(0.02, 0.22, rb.b)); c *= 1.0 - 0.35 * vA.y; }
@@ -123,7 +124,7 @@ class Schrift {
 }
 const FARBE = { ich: [1, 0.05, 0.68], mit: [0.22, 1, 0.10], gold: [1, 0.62, 0.10], ziel: [0.82, 0.93, 1], boss: [1, 1, 1] }, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion();
 
-const kern = (I) => { const st = I.stil, F = (c, k) => new THREE.Color(c).multiplyScalar(k), U = { uT: { value: 0 }, uB: { value: 0 }, uLichtK: { value: st.licht }, uWind: { value: I.L.level === 3 || I.L.level === 5 ? 0 : /sturm|gewitter/.test(I.L.variant) ? 2.2 : 1 }, uBlitz: { value: 0 }, uMond: { value: st.licht > 1 ? 1 : 0 }, uSonne: { value: F(st.sonne, st.k) }, uSDir: { value: new THREE.Vector3(...st.dir).normalize() }, uHimmel: { value: F(st.himmel, st.hk * 1.25) }, uBoden: { value: F(st.boden, st.hk * 0.8) }, uIch: { value: new THREE.Vector4() }, uSchild: { value: new THREE.Vector2(9, 9) }, uNebel: { value: new THREE.Vector4() }, uLicht: { value: I.licht }, uR: { value: rauschen() }, uHell: { value: F(st.himmel, 1.1) } }; const g = I.karte, UL = { ...U, uGrund: { value: g?.tex || null }, uWelt: { value: new THREE.Vector4(...I.mitte, I.s, g?.size || 300) }, uSee: { value: new THREE.Vector4(I.sees[0] || 0, I.sees[1] || 0, I.sees[2] || 0, I.sees[4] || 0) }, uSeeY: { value: I.sees[3] || 0 } }; return { U, UL }; };
+const kern = (I) => { const st = I.stil, F = (c, k) => new THREE.Color(c).multiplyScalar(k), U = { uT: { value: 0 }, uB: { value: 0 }, uLichtK: { value: st.licht }, uWind: { value: I.L.level === 3 || I.L.level === 5 ? 0 : /sturm|gewitter/.test(I.L.variant) ? 2.2 : 1 }, uBlitz: { value: 0 }, uMond: { value: st.licht > 1 ? 1 : 0 }, uSonne: { value: F(st.sonne, st.k) }, uSDir: { value: new THREE.Vector3(...st.dir).normalize() }, uHimmel: { value: F(st.himmel, st.hk * 1.25) }, uBoden: { value: F(st.boden, st.hk * 0.8) }, uIch: { value: new THREE.Vector4() }, uSchild: { value: new THREE.Vector2(9, 9) }, uNebel: { value: new THREE.Vector4() }, uLicht: { value: I.licht }, uR: { value: rauschen() }, uHell: { value: F(st.himmel, 1.1) } }; const g = I.karte, UL = { ...U, uGrund: { value: g?.tex || null }, uWelt: { value: new THREE.Vector4(...I.mitte, I.s, g?.size || 300) }, uSee: { value: new THREE.Vector4(I.sees[0] || 0, I.sees[1] || 0, I.sees[2] || 0, I.sees[4] || 0) }, uSeeY: { value: I.sees[3] || 0 }, uSee2: { value: new THREE.Vector4(...(I.see2 || [0, 0, 0, 0])) } }; return { U, UL }; };
 
 class Karte {
   constructor(I) {

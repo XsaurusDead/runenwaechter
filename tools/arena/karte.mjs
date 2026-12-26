@@ -1,5 +1,6 @@
 // Miniaturen der Arena-Bausteine für die Weltenkarte (karteninhalt.js): wenige Dreiecke, die Farbe aus dem Atlas steckt in den Ecken (Alpha = Glut).
 //   ZIEL=<Ordner aus werk.py> MESHOPT=… node karte.mjs <Nr>   →  v2/assets/arena/a<Nr>_karte.bin und a<Nr>_karte_mobil.bin
+//   BAUTEN='../dorf' JE=150,44 MIN=20 … node karte.mjs 1  (dorf_farbe.png und dorf_glut.png neben dem Ordner ZIEL)   →  Dorfkit: v2/assets/bauten/b1_karte*.bin
 //   BAUTEN='b2 b2d' … node karte.mjs 2   →  Bauten aus tools/bauten: v2/assets/bauten/b2_karte.bin und b2_karte_mobil.bin
 // Aufbau: Länge des Kopfs (u32), Kopf {name: [erste Ecke, Ecken, erster Index, Indizes, Maß, 0]}, Lagen i16×4, Normalen i8×4, Farben u8×4, Dreiecke u16
 import { lesen as lesePackung } from '../assets/packen.mjs';
@@ -36,14 +37,15 @@ function flach(T, I, FA, GL, LP, LN, LF, LI) {
     const h = Math.max(f[3], f[4], f[5], 1e-4), g = Math.min(1, h * 1.6), F4 = [...[0, 1, 2].map(c => Math.min(1, (f[c] * 1.35 + 0.012) * (1 - g) + f[c + 3] / h * g)).map(x => Math.min(255, Math.round(Math.sqrt(x) * 255 / 12) * 12)), Math.min(255, Math.round(g * 255 / 24) * 24)], n = N.map(v => Math.round(v / l * 12) / 12);
     for (const x of X) { const k = [...x.map(v => Math.round(v * 50)), ...n, ...F4].join(); let i = schon.get(k); if (i === undefined) { schon.set(k, i = LP.length / 3); LP.push(...x); LN.push(...n); LF.push(...F4); } LI.push(i); } }
 }
-for (const [zusatz, ziel] of [['', 460], ['_mobil', 130]]) {
+const JE = (process.env.JE || '460,130').split(',').map(Number), MIN = +(process.env.MIN || 40);
+for (const [zusatz, ziel] of [['', JE[0]], ['_mobil', JE[1]]]) {
   const kopf = {}, P = [], Q = [], F = [], I = []; let v0 = 0, i0 = 0, D = 0;
-  for (const { g: kit, G, FA, GL } of KITS) { const FERN = BAU && liste(`${OB}/${kit}_horizont.bin`, 0); for (const top of G.J.scenes[0].nodes) {
+  for (const { g: kit, G, FA, GL } of KITS) { const FERN = BAU && liste([`${OB}/${kit}_horizont.bin`, `${OB}/${kit}_mobil_horizont.bin`].find(f => fs.existsSync(f)), 0); for (const top of G.J.scenes[0].nodes) {
     const { J } = G;
     const q = J.nodes[top]; if (OHNE.test(q.name)) continue; const LP = [], LN = [], LF = [], LI = []; let mass = 0;
     for (const p of J.meshes[q.mesh].primitives) {
       const T = netzteil(G, p); const nah = BAU && NAH.test(q.name) && FERN.get(q.name + '|' + J.meshes[q.mesh].primitives.indexOf(p)); if (nah) { flach(T, nah, FA, GL, LP, LN, LF, LI); for (const x of LP) mass = Math.max(mass, Math.abs(x)); continue; }
-      const n = T.I.length / 3, anteil = Math.max(40, Math.round(ziel * Math.min(2.2, Math.max(0.35, Math.sqrt(n / 900))) * (/Bergfried/.test(q.name) ? 6 : /Schaedel|Ahnenbaum|Thron|Nord|^B\d_(Tor|Turm)/.test(q.name) ? 3 : 1))); let gross = 0; for (const x of T.P) gross = Math.max(gross, Math.abs(x));
+      const n = T.I.length / 3, anteil = Math.max(MIN, Math.round(ziel * Math.min(2.2, Math.max(0.35, Math.sqrt(n / 900))) * (/Bergfried/.test(q.name) ? 6 : /Schaedel|Ahnenbaum|Thron|Nord|^B\d_(Tor|Turm)/.test(q.name) ? 3 : 1))); let gross = 0; for (const x of T.P) gross = Math.max(gross, Math.abs(x));
       let Z = n > anteil ? S.simplify(T.I, T.Q, 3, anteil * 3, 0.35, ['ErrorAbsolute', 'Prune'])[0] : T.I, zelle = gross / 60, R = raster(Z, T.P, 0.004); for (; R.D.length > anteil * 3; zelle *= 1.12) R = raster(Z, T.P, zelle); const M = kanten(R.D, R.E), { L } = M;
       // Farbe: jedes ursprüngliche Dreieck färbt die nächste Ecke, die in dieselbe Richtung schaut (nach Fläche gewichtet)
       const C = new Float64Array(L.length * 7), m = [0, 0, 0];

@@ -35,7 +35,11 @@ export async function ladeDorf(loadKit, leicht) {
 }
 fuerEbene(1, () => tauscheHD('NH', () => null));
 
-const haus = (h) => hatHD('NH', 'Boden') ? TEILE[h.id] : null;
+const haus = (h) => hatHD('NH', 'Boden') ? TEILE[h.plan || h.id] : null;
+// Kapelle des Friedhofs: ein Stockwerk Bruchstein wie der Wachturm t2, darauf gleich der Spitzhelm
+TEILE.kapelle = [...TEILE.t2.filter(t => t.y < 3.12 && !/Banner/.test(t.n)), { n: 'NH_T_Helm_Schuppe', x: 0, y: 3.12, z: 0, r: 0 }, { n: 'NH_Wetterfahne', x: 0, y: 8.58, z: 0, r: 0.7 }];
+// Teile eines Bauplans für die großen Orte (weite1.js), null = Kit fehlt
+export const planteile = (name) => hatHD('NH', 'T_Ruine') ? TEILE[name] || null : null;
 export const hausteile = (h) => haus(h)?.map(t => ({ ...t })) || null;
 // Wachturm i und Turmruine (i = -1): neue Teile statt der alten Mauern und des alten Dachs, alles andere (Fackel) bleibt
 export const turmteile = (i, alt) => hatHD('NH', 'T_Ruine') ? [...TEILE['t' + (i < 0 ? 0 : i % 2 + 1)].map(t => ({ ...t })), ...alt.filter(p => !/^(Wall|DoorFrame|RoofTower)/.test(p.n))] : alt;

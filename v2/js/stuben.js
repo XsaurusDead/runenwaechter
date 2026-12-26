@@ -59,5 +59,6 @@ export function stube(typ, art) {
 export function bewohner(seed) {
   let q = (seed * 2654435761 + 97) >>> 0; const r = () => (q = Math.imul(q ^ (q >>> 15), 2246822519) + 0x9e3779b9 >>> 0) / 4294967296;
   const l = ['gelehrt', 'familie', 'handwerk', 'schneider'], a = l.splice(Math.floor(r() * 4), 1)[0], b = l[Math.floor(r() * 3)];
-  return { h1: a, h2: r() < 0.5 ? 'kraeuter' : 'sterne', h3: b, h4: 'bauer', h5: 'jaeger' };
+  const h2 = r() < 0.5 ? 'kraeuter' : 'sterne', rest = l.filter(x => x !== b);
+  return { h1: a, h2, h3: b, h4: 'bauer', h5: 'jaeger', h6: rest[0], h7: h2 === 'sterne' ? 'kraeuter' : 'sterne', h8: rest[1] };
 }

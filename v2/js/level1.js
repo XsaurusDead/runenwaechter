@@ -132,7 +132,7 @@ export function build(scene, Q, seed) {
   const layout = makeLayout1(seed);
   layout.level = 1; layout.script = script1; layout.reward = 120;
   layout.keyHint = 'Das Portaltor liegt bei der hohen Turmruine';
-  layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 205, r1: 20 };
+  layout.fog = { x: layout.camp.x, z: layout.camp.z, r0: 290, r1: 20 };
   // Zieltext für die Zauberliste. s = { key, boss } (Schlüssel vorhanden, Zustand des Bosses)
   layout.goal = (s) => s.key ? 'Ziel: Öffne das Portaltor bei der hohen Turmruine und tritt durch das Portal zum Frostschloss' : 'Ziel: Hol den Schlüssel vom Waldriesen in seinem Lager (Rauchsäule)';
   planeWelt(1, layout);   // Windmühle, Pilzhäuser, Obstgarten … (lebensplan.js)

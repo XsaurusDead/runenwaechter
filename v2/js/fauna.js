@@ -109,10 +109,11 @@ export function addFauna(level, L, world) {
     const v = L.variant, night = v === 'nacht', dusk = v === 'herbst', storm = v === 'gewitter';
     const dry = (x, z) => !L.pond || Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 0.3;
     const fl = L.flowers || [];
-    if (!night) for (let i = 0; i < 7 && fl.length; i++) { const f = pickOf(fl); add('ladybug', f.x + (rnd() - 0.5) * 0.4, f.z + (rnd() - 0.5) * 0.4, dry); }
-    if (!night && !storm) for (let i = 0; i < 9 && fl.length; i++) { const f = pickOf(fl); add('blue_wing', f.x, f.z, dry); }
-    if (!night) for (const p of [L.hamlet, L.farm, L.hamlet, L.farm].filter(Boolean)) add('sky_swallow', p.x + (rnd() - 0.5) * 6, p.z + (rnd() - 0.5) * 6, () => true, storm ? { r: 9 } : {});
+    if (!night) for (let i = 0; i < 12 && fl.length; i++) { const f = pickOf(fl); add('ladybug', f.x + (rnd() - 0.5) * 0.4, f.z + (rnd() - 0.5) * 0.4, dry); }
+    if (!night && !storm) for (let i = 0; i < 18 && fl.length; i++) { const f = pickOf(fl); add('blue_wing', f.x, f.z, dry); }
+    if (!night) for (const p of [L.hamlet, L.farm, L.hamlet, L.farm, L.ort?.burg, L.ort?.linde, L.ort?.burg, L.ort?.aqua].filter(Boolean)) add('sky_swallow', p.x + (rnd() - 0.5) * 6, p.z + (rnd() - 0.5) * 6, () => true, storm ? { r: 9 } : {});
     if ((night || dusk) && L.pond) for (let i = 0; i < (night ? 14 : 7); i++) { const a = rnd() * 6.283, d = L.pond.r + 0.5 + rnd() * 2.5; add('glowfly', L.pond.x + Math.cos(a) * d, L.pond.z + Math.sin(a) * d, () => true); }
+    if (night || dusk) for (const o of [L.ort?.see, L.ort?.baum, L.ort?.friedhof].filter(Boolean)) for (let i = 0; i < 6; i++) { const a = rnd() * 6.283, d = o.r * (0.6 + rnd() * 0.4); add('glowfly', o.x + Math.cos(a) * d, o.z + Math.sin(a) * d, () => true); }
     if (night) for (let i = 0; i < 8 && fl.length; i++) { const f = pickOf(fl); add('glowfly', f.x, f.z, () => true); }
   } else if (level === 3) {
     const ok = (x, z) => L.walkAt(x, z) && !(L.pitAt && L.pitAt(x, z));

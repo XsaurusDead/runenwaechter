@@ -1679,3 +1679,12 @@ in den Sattel, Robe und Umhang wehen im Fahrtwind.
 
 **Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten (nicht gefundene nur als Umriss), in der Mitte fliegt der eigene Magier den
 gewählten Besen vor. Bei Windhild gibt es je Besen zehn Skins gegen Münzen, aber nur für Besen, die man schon gefunden hat.
+
+## Grasland in doppelter Größe (`weite1.js`)
+
+- **Fläche:** Radius 158 m statt 112 m, rund 71 700 m² begehbar. `layout1.js` leitet alle Halbmesser und Stückzahlen davon ab, das Höhenfeld hat 200 Felder auf 400 m (`FELD1`).
+- **Zehn große Orte:** Falkenburg (Hof, Türme, Palas), Spiegelsee mit Insel und Damm, Lindenau (Dorf mit Kapelle), Säulentempel, Weltenbaum, Altes Aquädukt, Riesenkreis, Alter Friedhof,
+  Karawanenlager, Obstgarten. `waehleOrte()` verteilt sie je Karte neu, `schliesseAn()` legt Wege und Querwege, `baueOrte()` stellt sie auf (fester Boden, genaue Kollision, Truhen, Laternen).
+- **Leben:** Entenfamilien, Fische, Libellen und Seerosen am zweiten See, mehr Schwalben, Falter, Glühwürmchen, Schafe, Hühner, Ballons und Pilzhäuser; die neuen Häuser sind bewohnt (`stuben.js`).
+- **Zeichnen:** Große Bauten als Fernstufen, mittlere Stücke bis 122 m (Brille), Kleinkram in Mauern bis 70 m. Blumen und Kleinpflanzen sind Instanzen (`Scatter`); als ein Netz lägen sie mit 400 MB im Grafikspeicher.
+- **Holokarte:** Namen der Orte, zweiter See und Häuser. Die Miniaturen des Dorfkits erzeugt `BAUTEN='../dorf' … node tools/arena/karte.mjs 1` (`v2/assets/bauten/b1_karte*.bin`).

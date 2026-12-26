@@ -20,7 +20,7 @@ const FREI = {
   trees: (o) => 1.3 * (o.s || 1), rocks: (o) => 1.4 * (o.s || 1), bushes: (o) => 0.9 * (o.s || 1), spires: (o) => 1.8 * (o.s || 1), crystals: (o) => o.rad + 0.3, statics: (o) => o.s ? 0.9 : 0.9, lanterns: 0.8, houses: 5.5, chests: 2.2, tueren: 3,
   camps: 7.5, ambush: (o) => (o.r || 7) * 0.75, traps: 2.4, spores: (o) => o.r + 1, arrows: 3, nests: 2, bogs: (o) => o.r + 0.8, sets: (o) => o.r || 3, landmarks: 3.5, miniDeko: 2.5, sites: 0, stadtfrei: (o) => o.r, towers: 6, ruins: 7,
   seals: (o) => o.r + 1.5, pois: (o) => (o.r || 6) + 2, thin: (o) => o.r + 1, springs: (o) => (o.r || 2) + 1, geysers: 3, drops: 2, tents: 3, fires: 2.4, pyramids: (o) => o.S * 0.72 + 3, relics: (o) => o.r + 1, quick: (o) => o.r + 0.8, plates: 1.6, pillars: (o) => o.r + 0.6,
-  start: 5, arrival: 5, gate: 11, camp: (o) => o.r + 4, cross: 4, grove: 7, hamlet: 5, hut: 6, pond: (o) => o.r + 0.4, tower: 7, shrine: 7.5, altar: 4, fire: 3, bossChest: 3, miniOrt: 8, steg: 4, lake: (o) => o.r + 0.6, oasis: (o) => o.r * 0.92, castle: (o) => o.P + 4, mine: 7, exit: 5, bossSpot: 8,
+  start: 5, arrival: 5, gate: 11, camp: (o) => o.r + 4, cross: 4, grove: 7, hamlet: 5, hut: 6, pond: (o) => o.r + 0.4, tower: 7, gross: (o) => o.r, shrine: 7.5, altar: 4, fire: 3, bossChest: 3, miniOrt: 8, steg: 4, lake: (o) => o.r + 0.6, oasis: (o) => o.r * 0.92, castle: (o) => o.P + 4, mine: 7, exit: 5, bossSpot: 8,
 };
 function aufnehmen(L) {
   const F = new Felder(); for (const [k, w] of Object.entries(FREI)) { const v = L[k]; if (!v) continue; for (const o of Array.isArray(v) ? v : [v]) F.dazu(o.x, o.z, typeof w === 'function' ? w(o) : w); }
@@ -55,24 +55,24 @@ function zumWeg(L, x, z) { const W = L.pathDist; if (!W) return 0; const e = 1.5
 const PLAN = {
   1: (L) => { const hof = L.farm, dorf = L.hamlet, T = L.pond; return [
     { n: 'Windmuehle', zahl: 1, r: 4.8, k: 2.35, um: { x: hof.x, z: hof.z, von: 12, bis: 46 }, weg: [4, 30], hang: 1.6, wald: -1, blick: 1, name: 'muehle' },
-    { n: 'Pilzhaus', zahl: 2, r: 2.7, k: 1.55, weg: [2.5, 16], wald: 0.6, blick: 1, abst: 40, name: 'pilzhaus' },
-    { n: 'Ballon', zahl: 1, r: 3.6, k: 0.95, weg: [5, 24], hang: 1.0, wald: -1, blick: 1 },
+    { n: 'Pilzhaus', zahl: 4, r: 2.7, k: 1.55, weg: [2.5, 16], wald: 0.6, blick: 1, abst: 40, name: 'pilzhaus' },
+    { n: 'Ballon', zahl: 2, abst: 80, r: 3.6, k: 0.95, weg: [5, 24], hang: 1.0, wald: -1, blick: 1 },
     { n: 'Trauerweide', zahl: 2, r: 1.7, k: 0.5, um: { x: T.x, z: T.z, von: T.r + 2, bis: T.r + 7 }, weg: [1.5, 40], abst: 9, hang: 1.4, name: 'weide' },
     { n: 'Apfelbaum', zahl: 6, r: 2.0, k: 0.32, um: { x: hof.x, z: hof.z, von: 7, bis: 30 }, weg: [1.5, 24], abst: 5.6, hang: 1.0, wald: -1 },
     { n: 'Apfelbaum', zahl: 2, r: 2.0, k: 0.32, um: { x: dorf.x, z: dorf.z, von: 8, bis: 26 }, weg: [1.5, 20], abst: 7, hang: 1.0, wald: -1 },
     { n: 'Heuhaufen', zahl: 2, r: 2.0, k: 1.45, um: { x: hof.x, z: hof.z, von: 6, bis: 32 }, weg: [2, 24], abst: 9, wald: -1 },
-    { n: 'Heuballen', zahl: 5, r: 1.3, k: 0.85, um: { x: hof.x, z: hof.z, von: 6, bis: 34 }, weg: [1.5, 24], abst: 4.5, wald: -1, name: 'ballen' },
-    { n: 'Bienenkoerbe', zahl: 2, r: 1.8, k: [[-1.0, 0, 0.5], [0, 0, 0.55], [1.0, 0, 0.5]], weg: [2, 10], wald: -0.5, blick: 1, abst: 40 },
+    { n: 'Heuballen', zahl: 8, r: 1.3, k: 0.85, um: { x: hof.x, z: hof.z, von: 6, bis: 34 }, weg: [1.5, 24], abst: 4.5, wald: -1, name: 'ballen' },
+    { n: 'Bienenkoerbe', zahl: 4, r: 1.8, k: [[-1.0, 0, 0.5], [0, 0, 0.55], [1.0, 0, 0.5]], weg: [2, 10], wald: -0.5, blick: 1, abst: 40 },
     { n: 'Vogelscheuche', zahl: 1, r: 1.4, k: 0.22, feld: L.field, um: { x: (L.field.x0 + L.field.x1) / 2, z: (L.field.z0 + L.field.z1) / 2, von: 0, bis: 6 }, weg: [-9, 90], hang: 1.4, blick: 1 },
     { n: 'Blumenwagen', zahl: 1, r: 2.0, k: [[-0.7, 0, 0.75], [0.6, 0, 0.75]], um: { x: dorf.x, z: dorf.z, von: 5, bis: 20 }, weg: [0.8, 8], blick: 1 },
-    { n: 'Picknick', zahl: 2, r: 1.7, weg: [2, 12], wald: -0.6, blick: 1, abst: 35, hang: 0.45, dy: 0.04 },
-    { n: 'Kaninchenbau', zahl: 3, r: 2.0, k: 1.1, weg: [3, 16], blick: 1, abst: 24, wald: -0.3, name: 'bau' },
-    { n: 'Vogelhaus', zahl: 5, r: 0.7, k: 0.16, weg: [0.5, 4], blick: 1, abst: 22 },
-    { n: 'Feenpilze', zahl: 5, r: 1.3, k: 0.42, weg: [2.5, 20], wald: 1, abst: 14, blick: 1 },
+    { n: 'Picknick', zahl: 5, r: 1.7, weg: [2, 12], wald: -0.6, blick: 1, abst: 35, hang: 0.45, dy: 0.04 },
+    { n: 'Kaninchenbau', zahl: 7, r: 2.0, k: 1.1, weg: [3, 16], blick: 1, abst: 24, wald: -0.3, name: 'bau' },
+    { n: 'Vogelhaus', zahl: 10, r: 0.7, k: 0.16, weg: [0.5, 4], blick: 1, abst: 22 },
+    { n: 'Feenpilze', zahl: 11, r: 1.3, k: 0.42, weg: [2.5, 20], wald: 1, abst: 14, blick: 1 },
     { n: 'Sonnenblumen', zahl: 7, r: 1.1, um: { x: hof.x, z: hof.z, von: 6, bis: 34 }, weg: [0.8, 20], abst: 3.4, wald: -1, blick: 1 },
     { n: 'Sonnenblumen', zahl: 3, r: 1.1, um: { x: dorf.x, z: dorf.z, von: 6, bis: 22 }, weg: [0.8, 12], abst: 5, wald: -1, blick: 1 },
-    { n: 'Lavendel', zahl: 26, r: 0.6, weg: [0.6, 14], abst: 1.5, wald: -0.6, art: 'k', eng: 0.8, versuche: 40, truppe: 5 },
-    { n: 'Pusteblumen', zahl: 22, r: 0.45, weg: [0.6, 12], abst: 1.3, wald: -0.6, art: 'k', eng: 0.6, versuche: 40, truppe: 4 },
+    { n: 'Lavendel', zahl: 55, r: 0.6, weg: [0.6, 14], abst: 1.5, wald: -0.6, art: 'k', eng: 0.8, versuche: 40, truppe: 5 },
+    { n: 'Pusteblumen', zahl: 48, r: 0.45, weg: [0.6, 12], abst: 1.3, wald: -0.6, art: 'k', eng: 0.6, versuche: 40, truppe: 4 },
   ]; },
   2: (L) => { const S = L.lake; return [
     { n: 'Blockhuette', zahl: 1, r: 4.6, k: 3.0, weg: [2.5, 18], hang: 1.2, blick: 1, name: 'huette' },
@@ -137,6 +137,9 @@ const TIERE = {
     const w = such({ r: 3.6, um: { x: L.farm.x, z: L.farm.z, von: 10, bis: 50 }, weg: [1.5, 30], hang: 2.2, wald: -1 }) || such({ r: 3.2, weg: [1.5, 34], hang: 2.4, wald: -1, versuche: 400 }); if (w) rund('schaf', w, 6, 1, 5.5, 5);
     const h = such({ r: 2.6, um: { x: L.farm.x, z: L.farm.z, von: 5, bis: 22 }, weg: [0.6, 18], hang: 1.2, wald: -1 }); if (h) rund('huhn', h, 6, 0.4, 3, 3.2);
     const d = such({ r: 2.2, um: { x: L.hamlet.x, z: L.hamlet.z, von: 5, bis: 20 }, weg: [0.6, 14], hang: 1.2, wald: -1 }); if (d) rund('huhn', d, 3, 0.4, 2.4, 2.6);
+    // Lindenau, Obstgarten und Burghof: Hühner auf dem Platz, eine zweite Herde Schafe auf der Weide daneben
+    const G = L.ort || {}; for (const [o, zahl, bis] of [[G.linde, 4, 16], [G.garten, 3, 18]]) if (o) { const p = such({ r: 2.2, um: { x: o.x, z: o.z, von: 3, bis: bis + o.r }, weg: [0.6, 16], hang: 1.4, wald: -1 }); if (p) rund('huhn', p, zahl, 0.4, 2.4, 2.8); }
+    for (const o of [G.linde, G.see, G.aqua]) if (o) { const p = such({ r: 3.4, um: { x: o.x, z: o.z, von: o.r, bis: o.r + 26 }, weg: [2, 40], hang: 2.4, wald: -1 }); if (p) rund('schaf', p, 4, 1, 5, 5); }
     for (const b of O.bau || []) rund('hase', b, 2, 2, 4, 4.5); for (const p of O.Feenpilze || []) if (r() < 0.6) rund('igel', p, 1, 1.4, 2.4, 2.6); for (const p of (O.Apfelbaum || []).slice(0, 2)) rund('igel', p, 1, 1.2, 2.4, 2.4);
     const dunkel = L.variant === 'nacht' || L.variant === 'herbst'; for (const b of (O.ballen || []).slice(0, dunkel ? 2 : 1)) T.push({ id: 'waldkauz', x: b.x, z: b.z, r: 0, sitz: 'ballen', yaw: r() * TAU });
   },
