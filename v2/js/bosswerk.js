@@ -287,7 +287,7 @@ class Bosswerk {
   // Ab halbem Leben: Splitter kreisen um den Boss, sein Körper glimmt, unter ihm brennt ein Kreis
   zorn(v, dt) {
     const s = v.def.thema; if (!ART[s]) return; const zwei = v.hp <= 50 && v.st !== 8; v.zorn = klemm((v.zorn || 0) + (zwei ? dt * 0.8 : -dt * 2)); if (!v.zorn) { v.glimm = null; return; }
-    const A = ART[s], p = v.root.position, t = ZEIT.value, R = v.def.radius + 0.75, n = LEICHT ? 4 : 9, k = v.zorn, P = this.st[A.brocken]; (v.glimm ||= new THREE.Color()).copy(A.hellC).multiplyScalar(0.05 * k * (0.8 + 0.4 * Math.sin(t * 3.3)));
+    const A = ART[s], p = v.root.position, t = ZEIT.value, R = v.def.radius + 0.75, n = LEICHT ? 4 : 9, k = v.zorn, P = this.st[A.brocken]; (v.glimm ||= new THREE.Color()).copy(A.hellC).multiplyScalar((v.def.glimm ?? 0.05) * k * (0.8 + 0.4 * Math.sin(t * 3.3)));
     if (!v.root.visible) return; if (P) for (let i = 0; i < n; i++) { const a = i * TAU / n + t * (i % 2 ? 0.9 : -0.7), r = R + 0.25 * Math.sin(t * 1.3 + i * 2), y = p.y + v.def.hc * (0.35 + 0.95 * ((i * 0.37) % 1)) + 0.18 * Math.sin(t * 2 + i), q = (0.13 + 0.05 * (i % 3)) * k * (v.bossW ? 1.35 : 1); E1.set(t + i, t * 1.3 + i, 0); P.setze(M1.compose(P1.set(p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r), Q1.setFromEuler(E1), S1.set(q, q, q))); }
     this.h.scheibe.setze(this.matrix(p.x, this.y(p.x, p.z) + 0.06, p.z, 0, R * 1.5, 1, R * 1.5), 0, A.nr, 0.3, 0.8 * k, 1);
     if (Math.random() < dt * (LEICHT ? 7 : 16)) { const a = Math.random() * TAU; this.view.ctx.fx.fine.emit(V(p.x + Math.cos(a) * R * 0.8, p.y + Math.random() * v.def.hc * 1.6, p.z + Math.sin(a) * R * 0.8), 2, A.hell, { speed: 0.5, life: 1.1, gravity: -1.4 }); }
