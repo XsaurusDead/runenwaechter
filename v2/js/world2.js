@@ -26,6 +26,7 @@ import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
 import { baueArena, aussenstoffe } from './arenen.js';
+import { Horizont } from './horizont.js';
 import { hofblick } from './hofblick.js';
 import { lichtstimmung } from './bauten.js';
 import { Grotte, grottenGelaende } from './grottenbau.js';
@@ -143,6 +144,7 @@ export function buildWorld2(L, scene, Q = 1) {
     for (const o of L.statics) if (o.n === 'RF_Schlitten') S.rille('kufe', S.weg(o.x, o.z, o.rot, 16, { schlinger: 0.06 }), 0.85);
     S.build(group, (a, b, c, d, e) => grotte?.zu || blick.zelle(a, b, c, d, e)); }
   // Bergkette rundum (Gelände weiter außen, Fels an steilen Hängen) und ferne Gipfel
+  scene.fog.horizont = new Horizont((x, z) => { const d = Math.hypot(x, z); return d > 425 ? -1e3 : OB(x, z) + Math.max(0, d - 236) * 0.35; }, 860, 192);
   { const ring = new THREE.RingGeometry(204, 430, HD ? 260 : 140, HD ? 28 : 14).rotateX(-Math.PI / 2), P = ring.attributes.position, col = [];
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = OB(x, z) + Math.max(0, Math.hypot(x, z) - 236) * 0.35; P.setY(i, h); }
     ring.computeVertexNormals(); const N = ring.attributes.normal;

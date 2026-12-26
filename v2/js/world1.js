@@ -21,6 +21,7 @@ import { planteile } from './dorf.js';
 import { SEE } from './weite1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm, grobHalm } from './morgenhain.js';
 import { kleinstufen } from './blumenwerk.js';
+import { Horizont } from './horizont.js';
 import { RFT, moveMaterial } from './rfmove.js';
 import { baueStuben, draussen } from './stubenwerk.js';
 import { gridHeights } from './placing.js';
@@ -123,7 +124,7 @@ export function buildWorld1(source, scene, Q = 1) {
   FOLIAGE.value = MD.fol;
   // Weite Sicht: Dunst beginnt erst in der Ferne
   scene.fog = new THREE.Fog(MD.fog, (40 + 50 * Q) * MD.near, (150 + 130 * Q) * MD.far);
-  scene.background = new THREE.Color(MD.fog);
+  scene.background = new THREE.Color(MD.fog); scene.fog.horizont = new Horizont(H, FELD1.m);
   const zelt = baueZelt(L.variant, { group, H, r: L.R }), sky = zelt ? new THREE.Group() : skyDome(MD.sky); sky.renderOrder = -10; group.add(sky);
 
   // ---- Wolken (ein Mesh)

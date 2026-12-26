@@ -1692,6 +1692,14 @@ in den Sattel, Robe und Umhang wehen im Fahrtwind.
 **Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten, je Seltenheit eines, in der Mitte fliegt der eigene Magier den gewählten Besen vor.
 Bei Windhild gibt es je Seltenheit elf Skins gegen Münzen.
 
+### Was ganz im Dunst liegt, wird nicht gezeichnet
+Ab `fog.far` (Tiefe in Blickrichtung, nicht Entfernung) hat alles genau die Farbe des Dunstes. `horizont.js` kennt dazu die Horizontlinie des Geländes rund um das Auge
+(180 Richtungen, neu nach anderthalb Metern Weg). Eine Zelle, die ganz hinter dieser Tiefe liegt und nicht über die Linie in den Himmel ragt, sieht man nicht: `sichten()` in
+`cells.js` lässt sie weg. Türme, Baumkronen und Gipfel bleiben als Umriss vor dem Himmel stehen, das Gelände selbst ebenso (`umriss`). Am meisten bringt es im Schneesturm
+(Ø 187.000 → 124.000 Dreiecke, schwerster Blick 361.000 → 202.000), in Polarnacht, Finsternis, Gewitter und Sandsturm 50.000 bis 75.000 im schwersten Blick; an klaren Tagen
+fast nichts. Alle zwölf Stimmungen der offenen Ebenen sind im Bildvergleich gleich (höchstens 0,04 % der Bildpunkte anders). `ZELLEN.dunst = false` schaltet es ab.
+Einrichtung der Pyramiden (Ebene 4) hat volle Sichtweite: Sie wird ohnehin nur durch das Tor gezeichnet, und ab 60 m klaffte dort sonst ein heller Fleck.
+
 ### Blumen, Kiesel und Pilze wechseln je Pflanze
 Kleinpflanzen (`Scatter` mit `stufen`, gezeichnet vom `Streuwerk` in `cells.js`) wurden bis 46 bzw. 58 m immer mit der vollen Form gezeichnet. Jetzt gilt je Pflanze eine eigene
 Grenze für `_mittel` und `_fern` (`kleinstufen()` in `blumenwerk.js`), festgelegt im Bildvergleich bei 25 Bildpunkten je Grad. Was früh Blüten verliert (Rittersporn, Klee), bleibt lange fein;
