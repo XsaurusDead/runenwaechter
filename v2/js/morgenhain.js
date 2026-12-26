@@ -3,7 +3,7 @@
 // Kollision und alle Aufrufe bleiben, wie sie sind. Fehlt das Kit, bleibt alles beim alten Bausatz.
 //   <Name>          nah · <Name>_mittel  ab der ersten Grenze · <Name>_fern  ab der zweiten. Bausteine ohne eigene Fernfassung bringen gröbere
 //   Dreieckslisten auf denselben Ecken mit (morgenhain_fern.bin, siehe tools/assets/stufen.mjs). StaticBatch wechselt je Zelle, Scatter je Pflanze.
-import { ladeLaub } from './laubwerk.js';
+import { ladeLaub, kronen } from './laubwerk.js';
 import { ladeBlumen } from './blumenwerk.js';
 import * as THREE from 'three';
 import { lib, StaticBatch, werte } from './assets.js';
@@ -48,7 +48,8 @@ export async function ladeMorgenhain(loadKit, leicht) {
   // Bausteine, die näher am vollen Modell gebaut sind (runde Formen, Gesichter, Bemalung), ersetzen gleichnamige aus dem Hauptkit
   await zusatzHD(loadKit, 'morgenhain' + (leicht ? '_mobil_plus' : '_plus'), 'MH').catch(e => console.warn('Zusatz fehlt:', e));
   await ladeLaub(loadKit, leicht).catch(e => console.warn('Laubwerk fehlt:', e)); await ladeBlumen(loadKit, leicht).catch(e => console.warn('Blumenwerk fehlt:', e));
-  hakenlaternen(); laibung();
+  await zusatzHD(loadKit, 'stage1_neu' + (leicht ? '_mobil' : ''), 'MH').catch(e => console.warn('Neue Morgenbauten fehlen:', e));   // Kapelle, Wassermühle, Schmiede, Gewächshaus, Baumhaus, Riesenbaum, Ruinen, Markt, Garten, Stube
+  kronen(); hakenlaternen(); laibung();
   await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }
 // Rinde legt ihren Texturstreifen gefaltet (hin und her) um den Stamm. Bei wenigen Ecken je Ring fielen Faltkanten zwischen zwei Ecken: beide hatten

@@ -3,6 +3,7 @@
 // waehleOrte() sucht die Plätze (vor dem Gelände), baueOrte() stellt sie auf (wenn das Gelände steht). Jeder Ort hat ein eigenes Koordinatensystem:
 // Mitte = 0, +z zeigt zum Weg, der ihn anschließt.
 
+import { MORGENORTE, MORGENBAU, kapelle, stueck } from './morgenorte.js';
 // Name, Halbmesser des ganzen Ortes, ebene Fläche (0 = folgt dem Gelände), Abstand zur Kartenmitte (Anteil des Kartenhalbmessers), Lage des Zugangs vor der Mitte
 export const ORTE1 = [
   { k: 'burg', name: 'Falkenburg', r: 28, eben: 24, von: 0.40, bis: 0.80, tor: 27 },
@@ -15,6 +16,7 @@ export const ORTE1 = [
   { k: 'friedhof', name: 'Alter Friedhof', r: 14, eben: 12, von: 0.40, bis: 0.86, tor: 12 },
   { k: 'karawane', name: 'Karawanenlager', r: 12, eben: 10, von: 0.30, bis: 0.82, tor: 10 },
   { k: 'garten', name: 'Obstgarten', r: 15, eben: 0, von: 0.34, bis: 0.84, tor: 12 },
+  ...MORGENORTE,
 ];
 const hyp = Math.hypot;
 
@@ -62,8 +64,8 @@ export function seeHoehe(o, h, eben, x, z, smooth) {
 
 // ---- Aufbau. c: { L, q (Würfel), S (Baustein mit Ausweichen), tryTree, felsKreis }
 export function baueOrte(c) {
-  const { L } = c; L.grossbau = []; L.fackeln = [];
-  for (const o of L.gross) { o.y = L.heightAt(o.x, o.z); const w = werkzeug(c, o); BAU[o.k](w, o, c); o.camp = w.camp; o.camp2 = w.camp2; o.rast = !!w.rast; }
+  const { L } = c; L.grossbau = []; L.fackeln = []; L.podeste = [];
+  for (const o of L.gross) { o.y = L.heightAt(o.x, o.z); const w = werkzeug(c, o); (BAU[o.k] || MORGENBAU[o.k])(w, o, c); o.camp = w.camp; o.camp2 = w.camp2; o.rast = !!w.rast; }
 }
 function werkzeug(c, o) {
   const { L, q } = c, qr = (a, b) => a + q() * (b - a), w = {
@@ -75,7 +77,7 @@ function werkzeug(c, o) {
     plan(name, lx, lz, ly = 0, rot = 0, s = 1) { const [x, z] = o.toW(lx, lz); L.grossbau.push({ plan: name, x, z, y: o.y + ly, rot: o.rot + rot, s }); },
     kreis(lx, lz, rad, tag = 'wall') { const [x, z] = o.toW(lx, lz), k = L.col.addCircle(x, z, rad, tag); k.genau = true; return k; },
     seg(ax, az, bx, bz, rad, tag = 'wall') { const k = L.col.addSeg(...o.toW(ax, az), ...o.toW(bx, bz), rad, tag); k.genau = true; return k; },
-    truhe(lx, lz, rot = 0, ly = 0.03) { const [x, z] = o.toW(lx, lz); L.chests.push({ id: 'c_' + o.k + (w.n = (w.n || 0) + 1), x, z, y: o.eben ? o.y + ly : undefined, rot: o.rot + rot }); L.col.addCircle(x, z, 0.45, 'chest'); },
+    truhe(lx, lz, rot = 0, ly = 0.03, oben = false) { const [x, z] = o.toW(lx, lz); L.chests.push({ id: 'c_' + o.k + (w.n = (w.n || 0) + 1), x, z, y: o.eben ? o.y + ly : undefined, rot: o.rot + rot, oben }); if (!oben) L.col.addCircle(x, z, 0.45, 'chest'); },
     laterne(lx, lz, rot = 0) { const [x, z] = o.toW(lx, lz); L.lanterns.push({ x, z, rot: o.rot + rot }); L.col.addCircle(x, z, 0.22, 'lantern'); },
     fackel(lx, lz, ly) { const [x, z] = o.toW(lx, lz); L.fackeln.push({ x, z, y: ly }); },
     blumen(lx, lz, rad, n, arten) { for (let i = 0; i < n; i++) { const a = q() * 6.283, d = Math.sqrt(q()) * rad, [x, z] = o.toW(lx + Math.cos(a) * d, lz + Math.sin(a) * d); if (L.pathDist(x, z) > 1.4) L.flowers.push({ n: arten[Math.floor(q() * arten.length)], x, z, rot: q() * 6.283, s: qr(0.42, 0.72) }); } },
@@ -131,7 +133,9 @@ const BAU = {
     const { T, D } = w, { L } = c, R = SEE.r; w.insel = true;
     // Wasser ist Hindernis: Kreise füllen es dicht aus, Damm und Insel bleiben frei
     for (const [rad, n] of [[8.7, 22], [12.3, 32], [15.0, 40]]) w.ring(n, rad, (x, z) => { const breit = rad < 10 ? 1.75 : 1.95; if (z > 0 && Math.abs(x) < breit + 1.35) return; const [a, b] = o.toW(x, z); if (L.heightAt(a, b) < o.wasser - 0.45) L.col.addCircle(a, b, breit, 'water').genau = true; });
-    for (let z = SEE.insel + 0.4, k = 0; z < R + 3.4; z += 1.75, k++) { const [x, zz] = o.toW((k % 2 ? 0.18 : -0.18), z); L.stones.push({ n: k % 2 ? 'RockPath_Square_Wide' : 'RockPath_Round_Wide', x, z: zz, rot: w.q() * 6.283, s: 0.95 }); }
+    { const zb = 11.9, B = stueck(w, c, null, 0, zb, Math.PI / 2, 0), [bx, bz] = o.toW(0, zb), y0 = Math.max(o.wasser + 0.05, L.heightAt(...o.toW(0, zb + 5.6)) - 0.1), e = { n: 'MH_Steinbogenbruecke', x: bx, z: bz, rot: o.rot + Math.PI / 2, s: 1, dy: 0, y: y0 }; L.statics.push(e);   // Steinbogenbrücke zur Insel
+      B.boden(6.2, (a, b) => Math.abs(b) < 1.2 && Math.abs(a) <= 5.9 ? [y0 - w.y + 1.75 * Math.cos(Math.min(1, Math.abs(a) / 5.6) * Math.PI / 2) ** 1.35 + 0.05] : []); for (const s of [-1, 1]) B.wand(-5.4, s * 1.42, 5.4, s * 1.42, 0.12); }
+    for (const z of [SEE.insel - 0.2, R + 0.4, R + 2.1]) { const k = Math.round(z); const [x, zz] = o.toW((k % 2 ? 0.18 : -0.18), z); L.stones.push({ n: k % 2 ? 'RockPath_Square_Wide' : 'RockPath_Round_Wide', x, z: zz, rot: w.q() * 6.283, s: 0.95 }); }
     const yi = (x, z) => L.heightAt(...o.toW(x, z)) - o.y; o.eben = 1; o.y = L.heightAt(o.x, o.z);
     w.ring(6, 3.5, (x, z, a, i) => { T(i === 4 ? 'ColumnRoundShort' : 'ColumnRound', x, z, -0.25, w.q() * 6, 1.05); w.kreis(x, z, 0.42); }, 0.52); T('FloorDiamond', 0, 0, 0.05, 0.4, 1.9); T('StatueFox', 0, -2.3, 0, 0, 1.15); w.kreis(0, -2.3, 0.85); w.truhe(0, -0.4, 0, 0.12); D('Candles_1', 1.5, -1.6, 0, 1.4); D('Candles_2', -1.5, -1.5, 1, 1.3);
     w.baum('CherryBlossom_2', -3.9, 2.6, 0.62, 0.36); w.blumen(0, 0, 5.2, 22, ['Flower_4_Single', 'Flower_4_Group', 'Flower_1_Single']); o.eben = 0;
@@ -184,10 +188,10 @@ const BAU = {
   },
   // Alter Friedhof: Kapelle mit Spitzhelm, Grabsteine in Reihen, tote Bäume, Kerzen
   friedhof(w, o, c) {
-    const { T, D, q, qr } = w, f = w.turm('kapelle', 0, -7.2, 0, 1.35), [tx, tz] = f(-0.9, -1.1); w.truhe(tx, tz, 0, 0.05); for (const x of [-1, 1]) for (const z of [-1, 1]) { const [a, b] = f(x, z); T('FloorSquareLarge', a, b, 0, 0, 1.35); T('NH_Boden', a, b, 4.2, 0, 1.35); } { const [a, b] = f(1.2, -1.3); D('Candles_2', a, b, 0, 1.1); const [e, g] = f(-1.2, 0.6); D('BookStand', e, g, 1.4, 0.9, 0.3); }
+    const { T, D, q, qr } = w; { const B = kapelle(w, c, 0, -7.0, 0); B.truhe(0, -2.55, 0, 0.17); B.licht(0, -3.4, 1.6); }
     const stein = [['WallHalf', 0.55, 0.3], ['RW_Menhir', 0.42, 0.45], ['ColumnRoundShort', 0.62, 0.22], ['WallHalf', 0.48, 0.28], ['WallBroken', 0.42, 0.4]];
     for (const z of [-1.6, 2.0, 5.6]) for (const x of [-8.4, -5.8, -3.2, 3.2, 5.8, 8.4]) { if (q() < 0.12) continue; const [n, s, k] = stein[Math.floor(q() * stein.length)]; T(n, x + qr(-0.25, 0.25), z + qr(-0.2, 0.2), -0.06, qr(-0.16, 0.16), s); w.kreis(x, z, k, 'prop'); const p = q(); if (p < 0.4) { D('Candles_1', x + 0.3, z + 0.85, q() * 6, 0.9); if (p < 0.2) w.fackel(x + 0.3, z + 0.85, 0.5); } else if (p < 0.7) w.blumen(x, z + 0.9, 0.7, 4, ['Flower_3_Single', 'Flower_4_Single']); else if (p < 0.8) D('Skull', x + 0.4, z + 0.9, q() * 6, 0.9); }
-    const P = [[-10.6, -11], [-10.6, 8.6], [10.6, 8.6], [10.6, -11]].map(([x, z]) => o.toW(x, z)); c.fence(...P[0], ...P[1]); c.fence(...P[1], ...o.toW(-2, 8.6)); c.fence(...o.toW(2, 8.6), ...P[2]); c.fence(...P[2], ...P[3]); c.fence(...P[3], ...P[0]);
+    const P = [[-10.6, -12.4], [-10.6, 8.6], [10.6, 8.6], [10.6, -12.4]].map(([x, z]) => o.toW(x, z)); c.fence(...P[0], ...P[1]); c.fence(...P[1], ...o.toW(-2, 8.6)); c.fence(...o.toW(2, 8.6), ...P[2]); c.fence(...P[2], ...P[3]); c.fence(...P[3], ...P[0]);
     for (const k of [-1, 1]) { T('ColumnRoundShort', k * 2.1, 8.7, -0.1, 0, 1.3); w.kreis(k * 2.1, 8.7, 0.4); w.laterne(k * 3.4, 10.2, k > 0 ? 0 : Math.PI); } w.baum('DeadTree_2', -9, -7.6, 0.8); w.baum('DeadTree_3', 9.2, -6.0, 0.75); w.baum('DeadTree_2', 8.6, 11.2, 0.7); T('StatueFox', 0, 0.8, -0.05, 0, 0.9); w.kreis(0, 0.8, 0.7);
     w.camp = [['wasp', 'wasp', 'wasp', 'rat', 'rat'], 0, 4.5, { tight: 4 }];
   },

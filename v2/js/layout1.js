@@ -344,8 +344,15 @@ export function makeLayout1(seed = 1337) {
   // ---- Mehrere Stockwerke in den Wachtürmen
   // groundAt gilt für den eigenen Spieler (merkt sich, ob er gerade die Leiter hoch- oder hinuntersteigt), floorNear für Mitspieler-Figuren
   const inTower = (T, x, z) => { const [lx, lz] = T.toL(x, z); return Math.abs(lx) < 1.82 && Math.abs(lz) < 1.82 ? [lx, lz] : null; };
+  // Böden, Treppen und Plattformen der Morgenbauten (morgenorte.js): der höchste Boden, auf den man noch steigen kann; Leitern wie in den Türmen
+  const podest = (x, z, y) => { let best = null, hoch = false; const g = L.heightAt(x, z);
+    for (const P of L.podeste || []) { const dx = x - P.x, dz = z - P.z; if (dx * dx + dz * dz > P.R * P.R) { P.in = false; continue; } const [a, b] = P.toL(x, z), rel = y - P.y;
+      if (P.leiter) { const [x0, x1, z0, z1, h] = P.leiter; if (a > x0 && a < x1 && b > z0 && b < z1) { if (!P.in) { P.in = true; P.dir = rel < 1.5 ? 1 : -1; } L.upper = rel > h - 0.5; return P.dir > 0 ? P.y + h : g; } P.in = false; }
+      const stufe = rel > 1.6 && L.oben === P ? 2.2 : 0.62; for (const h of P.f(a, b)) { const Y = P.y + h; if (Y > y + stufe || best != null && Y <= best) continue; best = Y; hoch = Y - g > 1.6; L.oben = P; } }
+    if (best == null || best < g - 0.05) return null; L.upper = hoch; return best; };
+  const podestNah = (x, z, headY) => { let best = null; for (const P of L.podeste || []) { const dx = x - P.x, dz = z - P.z; if (dx * dx + dz * dz > P.R * P.R) continue; for (const h of P.f(...P.toL(x, z))) { const Y = P.y + h; if (Y < headY - 0.75 && (best == null || Y > best)) best = Y; } } return best; };
   L.groundAt = (x, z, y) => {
-    L.upper = false;
+    L.upper = false; const pod = podest(x, z, y); if (pod != null) return pod;
     for (const T of L.towers) {
       const p = inTower(T, x, z); if (!p) { T.in = false; continue; }
       const hatch = Math.abs(p[0] + 1.28) < 0.56 && Math.abs(p[1] + 1.28) < 0.56, rel = y - T.y;
@@ -355,7 +362,7 @@ export function makeLayout1(seed = 1337) {
     return L.heightAt(x, z);
   };
   L.colFor = () => L.upper ? L.colUp : L.col;
-  L.floorNear = (x, z, headY) => { for (const T of L.towers) if (inTower(T, x, z)) return T.y + (headY - T.y > 3.7 ? FLOOR2 : 0.02); return L.heightAt(x, z); };
+  L.floorNear = (x, z, headY) => { for (const T of L.towers) if (inTower(T, x, z)) return T.y + (headY - T.y > 3.7 ? FLOOR2 : 0.02); const g = L.heightAt(x, z), p = podestNah(x, z, headY); return p != null && p > g ? p : g; };
 
   L.lanterns = []; L.stones = []; L.flowers = []; L.small = []; L.rocks = []; L.trees = []; L.bushes = []; L.grass = [];
   baueOrte({ L, q: makeRng((seed ^ 0x3e17) >>> 0), S, fence, felsKreis });
