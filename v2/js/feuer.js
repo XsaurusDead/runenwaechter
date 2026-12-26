@@ -13,10 +13,11 @@ import { RFT } from './rfmove.js';
 import './luft.js';
 
 export const KERZE = 0, FACKEL = 1, LAGER = 2, WAND = 3, FUNKE = 4;
+// rwRoh: packbild.js lässt dieses Bild ungepackt. Es trägt in Rot, Grün und Blau drei verschiedene Feuer; ein verdichteter Block kennt nur eine Farbrichtung, die Flammen bekämen Kästchen
 let laden = null, LEICHT = false, DA = false; const BILD = { value: null };
 export const feuerDa = () => DA;
 export function ladeFeuer(leicht) {
-  return laden ||= new Promise((ok) => { LEICHT = leicht; new THREE.TextureLoader().load(`assets/feuer/flammen${leicht ? '_mobil' : ''}.jpg`, (t) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.userData.shared = true; weltbilder.add(t); BILD.value = t; DA = true; ok(true); }, undefined, () => { console.warn('Feuerbild fehlt, es bleibt bei den bisherigen Flammen'); ok(false); }); });
+  return laden ||= new Promise((ok) => { LEICHT = leicht; new THREE.TextureLoader().load('assets/feuer/flammen.jpg', (t) => { t.image.rwRoh = true; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.userData.shared = true; weltbilder.add(t); BILD.value = t; DA = true; ok(true); }, undefined, () => { console.warn('Feuerbild fehlt, es bleibt bei den bisherigen Flammen'); ok(false); }); });
 }
 
 const VERT = `uniform float uRfT; attribute vec3 rfPiv; attribute vec4 rfA, rfB, rfC, rfD; varying vec2 vU; flat varying vec4 vF; flat varying vec3 vT; varying float vK;

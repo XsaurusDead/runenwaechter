@@ -267,7 +267,7 @@ vollständigen Kits (97 Bausteine) und ihre Fernstufen liegen in der Git-Geschic
 
 ## Feuer (alle Ebenen und das Schloss)
 
-`v2/assets/feuer/flammen.jpg` (PC) und `flammen_mobil.jpg` (Quest) sind Bildfolgen aus einer eigenen Strömungssimulation: Fackel, Lagerfeuer und
+`v2/assets/feuer/flammen.jpg` (PC und Quest, auf der Quest bewusst ungepackt, weil jeder Farbkanal ein eigenes Feuer trägt; `flammen_mobil.jpg` ist die alte halbe Fassung und wird nicht mehr geladen) sind Bildfolgen aus einer eigenen Strömungssimulation: Fackel, Lagerfeuer und
 Feuerwand, je 64 Bilder als nahtlose Schleife, eine Sorte je Farbkanal. `v2/js/feuer.js` ersetzt nach dem Laden der Kits alle
 Flammen aus festen Kegeln (Material `*_Flamme`) durch diese Feuer, an derselben Stelle und in derselben Größe. Fehlt eine Datei, bleiben die alten
 Flammen. Erstellt für dieses Spiel; Simulation und Packer liegen im Paket (`23-feuer/Quelle`).
@@ -664,4 +664,5 @@ Museumsbühnen als Theater mit Samtvorhang, Schabracke und Rampenlichtern (`v2/j
 - **Nahkorn** (`v2/assets/nahkorn.webp`): Kachelbild für Stein, Putz und Holz aus der Nähe, vom Artist der Gruppe gerechnet (Paket 82), vom Projektinhaber bereitgestellt.
 - **Felsentor der Wüste** (`DG_Ankunftstor` in `stage4_neu`, Paket 85), **feinere Schlossmöbel für die Brille** (Paket 84) und **genauere Bildkoordinaten** in 13 Bausätzen (Paket 86): vom Artist der Gruppe gebaut und vom Projektinhaber bereitgestellt.
 - **Fernstufen der Wüste für die Brille** (Paket 87, sieben `.bin` zu `duenenglanz_mobil*` und `stage4_neu_mobil`): vom Artist der Gruppe gerechnet und vom Projektinhaber bereitgestellt.
+- **Ferne Bauten der Ebenen 2 bis 5 ohne Streifen** (Paket 88, 21 `.bin`: `bauten/*_fern`, `bauten/*_horizont`, `reifkrone_mobil*_horizont`, `stage2_neu_mobil_fern`): vom Artist der Gruppe gerechnet und vom Projektinhaber bereitgestellt.
 - **Kartenminiaturen** (`v2/assets/bauten/b*_karte*.bin`): Miniaturen der Bauten für die Weltenkarte, seit Paket 83 auch die aus `stage1_neu` bis `stage5_neu`, vom Artist der Gruppe gerechnet und vom Projektinhaber bereitgestellt.

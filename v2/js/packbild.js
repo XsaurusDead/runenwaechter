@@ -69,12 +69,13 @@ export function macheBildpacker(renderer, brille = true) {
   };
   // Eine Textur in Happen: jede Stufe streifenweise in den Zwischenpuffer, am Schluss alles auf einmal zurück
   function* packe(tex, e, ziele = null) {   // ziele: andere Texturen, die das Ergebnis bekommen (feine Bilder), sonst tex selbst
+    // e.kopf gilt nur für feine Bilder: Die liegen ungedreht in der Hilfstextur. Das kleine Bild selbst hat der Browser beim Hochladen schon gedreht
     const L = []; let ges = 0; for (let l = 0, w = e.w, h = e.h; ; l++) { const bw = (w + 3) >> 2, bh = (h + 3) >> 2; L.push({ w, h, bw, bh, ab: ges }); ges += bw * bh * 16; if (w === 1 && h === 1) break; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); }
     const puf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, puf); gl.bufferData(gl.PIXEL_PACK_BUFFER, ges, gl.STREAM_COPY); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const stand = e.n;   // wird das Bild unterdessen ausgetauscht, gilt die Arbeit nichts mehr und es bleibt ungepackt
     let frei = yield 0; try { for (let l = 0; l < L.length; l++) for (let z = 0, n; z < L[l].bh; z += n) {
       const { w, h, bw, bh, ab } = L[l]; n = Math.min(ZEILEN, bh - z, Math.max(1, Math.floor(frei / bw))); gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, bw, n); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2, taf); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, tex);
-      gl.uniform1i(U.bild, 0); gl.uniform1i(U.tafel, 1); gl.uniform4i(U.lage, w, h, l, z); gl.uniform1i(U.srgb, e.f === SRGB ? 1 : 0); gl.uniform1i(U.kopf, e.kopf ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.uniform1i(U.bild, 0); gl.uniform1i(U.tafel, 1); gl.uniform4i(U.lage, w, h, l, z); gl.uniform1i(U.srgb, e.f === SRGB ? 1 : 0); gl.uniform1i(U.kopf, ziele && e.kopf ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, puf); gl.readPixels(0, 0, bw, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, ab + z * bw * 16); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); frei = yield bw * n; if (e.tot || e.n !== stand) return;
     }
     if (frei < 1e5) for (let i = 0; i < 2; i++) { yield 1e9; if (e.tot || e.n !== stand) return; }   // im Spiel zwei Bilder warten: Dann ist die Karte mit dem letzten Streifen fertig, und das Einsetzen hält nichts auf

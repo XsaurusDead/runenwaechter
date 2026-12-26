@@ -17,6 +17,7 @@ const laeuft = {};
 export function ladeHimmel(leicht, namen) {
   LEICHT = leicht; if (leicht) luftLeicht();
   return Promise.all(namen.map(n => laeuft[n] ??= new Promise(ok => new THREE.TextureLoader().load(ORT + n + (leicht ? '_m' : '') + (n === 'loch' ? '.png' : '.jpg'), (t) => {
+    if (/^(mond|kristalle)$/.test(n)) t.image.rwRoh = true;   // je Farbkanal etwas anderes: packbild.js lässt diese kleinen Bilder ungepackt, sonst bekämen sie Kästchen
     t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = leicht ? 2 : 8; const rund = !/^(wolken|tafel|loch|korona|kristalle)/.test(n); t.wrapS = rund ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.wrapT = /^(decke|zirrus|dunst)/.test(n) ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
     t.minFilter = THREE.LinearMipmapLinearFilter; t.userData.shared = true; weltbilder.add(t); T[n] = t; ok(true); }, undefined, () => { laeuft[n] = null; ok(false); }))));
 }
