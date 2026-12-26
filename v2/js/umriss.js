@@ -58,6 +58,7 @@ export const UMRISS = {
   RF_Wegweiser: [2.24, [[.53, .12, -.62, .12, .13]]], RF_Zauberbuch: [1.71, [[.18, -.03, -.18, -.03, .27]]], RF_Zaun: [1.54, [[1.58, .03, -1.58, .03, .1]]], RF_Zelt: [3.31, [[.03, -.03, 1.62]]],
   // Ebene 4
   SG_Amphoren: [1.22, [[-.43, .3, .23, -.36, .47]]], SG_Ankh: [2.41, [[-.12, .06, .11, -.03, .25]]],
+  DG_Ankunftstor: [4.6, [[2.6, -0.4, 2.6, 2.6, 1.0], [-2.6, -0.4, -2.6, 2.6, 1.0], [-1.6, 2.6, 1.6, 2.6, 1.0]]],
   SG_Ankunft: [5.67, [[2.98, .06, 2.02, -2.25, .82], [-2.13, .33, -3.6, -.53, .77], [-1.01, -1.95, 2.81, -2.46, .42], [2.06, .56, 3.93, -.88, .45], [-2.78, 1.33, -1.83, -.32, .44], [3.48, -1.27, -2.32, -2.03, .2], [3.7, 1.57, 3.64, 1.33, .26], [4.33, -.53, -4.33, -.53, .1]]],
   SG_Anubis: [5.09, [[.03, -.03, .72]]], SG_Bastet: [2.06, [[.08, -.03, .44]]],
   SG_Bernstein: [1.79, [[.09, .24, 0, -.11, .52], [-.08, .7, -.74, -.16, .06]]], SG_Brunnen: [2.7, [[.16, .02, -.18, -.08, .8]]],
@@ -110,7 +111,7 @@ export const FASSUNG = { pc: false }, UMRISS_PC = {
   SG_Tropfstein: [.32, [[-.01, -.04, 1.05], [.52, 1.08, -.69, .92, .09]]],
 };
 // Feste Dinge, die beim Verteilen kein Hindernis bekommen; ab Kniehöhe bekommen sie hier eins
-const FEST = /^(Skull|SG_Ankunft)$/, masse = (o) => UMRISS[o.n] || UMRISS['BW_' + o.n];
+const FEST = /^(Skull|DG_Ankunftstor)$/, masse = (o) => UMRISS[o.n] || UMRISS['BW_' + o.n];
 // Formen eines Bausteins in die Karte setzen
 function setze(col, e, h, F, art, niedrig) {
   const s = e.s || 1, sx = s * (e.sx || 1), sz = s * (e.sz || 1), co = Math.cos(e.rot || 0), si = Math.sin(e.rot || 0), W = (a, b) => [e.x + a * sx * co + b * sz * si, e.z - a * sx * si + b * sz * co], kl = Math.min(sx, sz);

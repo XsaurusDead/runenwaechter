@@ -233,7 +233,7 @@ export function buildWorld4(L, scene, Q = 1) {
   if (torHD) for (const m of sunPortal.children.filter(m => m.userData.mov && !/Teil0$|Sonne_1$/.test(m.name) && m.geometry.boundingBox?.max.y < 4.2)) m.visible = false;   // die flache Spirale weicht dem Schlund aus tore.js
   sunPortal.position.y = G.y; const sonnenAuf = aufstieg(sunPortal, { tiefe: 5.4, dauer: 3.4, rucke: 5, breite: 2.7, leicht: DG.leicht }), sonnenGlut = portalauftritt(sunPortal, { ort: new THREE.Vector3(0, 2.32, -0.05), bodenY: 2.32, r: 1.46, vor: 0.4, farben: [0x3a0e02, 0xff8a1c, 0xffe28a], leicht: DG.leicht }); sonnenAuf.zu();
   // Ankunft: rot glühender Durchgang hinter dem Start (aus der Mine kommt man hier heraus)
-  { const A = L.arrival, y = H(A.x, A.z); fixed.add('SG_Ankunft', M4(A.x, y - 0.05, A.z, A.rot), ck(A.x, A.z)); if (!feuerDa()) addGlow(A.x, y + 2.4, A.z, 0xff5a20, 1.2); srcL.push({ x: A.x, y: y + 2.4, z: A.z, c: 0xff5a20, k: 6 }); }
+  { const A = L.arrival, y = H(A.x, A.z); fixed.add(A.n, M4(A.x, y - 0.05, A.z, A.rot), ck(A.x, A.z)); if (!feuerDa()) addGlow(A.x, y + 2.4, A.z, 0xff5a20, 1.2); srcL.push({ x: A.x, y: y + 2.4, z: A.z, c: 0xff5a20, k: 6 }); }
 
   // ================================================================ Sonnensteine: der Lichtkranz wächst beim Aufladen (Ladekreis und Lichtsäule sind Effekte)
   for (const q of L.relics) {

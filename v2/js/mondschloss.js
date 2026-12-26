@@ -61,36 +61,61 @@ export const lichter = (name) => lib['MO_' + name]?.licht || [];
 // Baustein in einen StaticBatch legen
 export const lege = (batch, name, m, chunk, ton = null) => { for (const p of teile(name, ton)) batch.addGeo(p.geo, p.mat, m, chunk, p.stufen); };
 
+// ---- Fernstufen für alles, was nicht im StaticBatch liegt (Weltkugel, Lichterkranz, fliegende Bücher): alle Listen hintereinander in einem Index, vor jedem Zeichnen
+// der passende Abschnitt. Die Listen gelten für Maßstab 1; ein Buch in 0,3-facher Größe ist nach einem Drittel des Wegs so klein im Bild und wechselt entsprechend früher.
+const AUGE = new THREE.Vector3(), ORT = new THREE.Vector3();
+export const FERNAB = () => MO.leicht ? [6, 10, 18] : [9, 15, 30];
+// T: [{ zahl: Ecken des Teils, u: userData mit fern und weit }] in der Reihenfolge, in der die Teile im Netz m liegen
+function mitFerne(m, T) {
+  const G = m.geometry, I0 = G.index?.array; if (!I0 || !T.some(t => t.u.fern) || T.reduce((n, t) => n + t.zahl, 0) !== G.attributes.position.count || T.some(t => !t.voll)) return;
+  const L = [I0]; for (let k = 0; k < 3; k++) { const l = []; let vo = 0; for (const t of T) { const F = t.u.fern, I = F ? (k === 2 ? t.u.weit || F[1] : F[k]) : t.voll; for (let i = 0; i < I.length; i++) l.push(I[i] + vo); vo += t.zahl; } L.push(l); }
+  const von = []; let n = 0; for (const l of L) { von.push([n, l.length]); n += l.length; } const I = new I0.constructor(n); L.forEach((l, i) => I.set(l, von[i][0]));
+  const g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(...von[0]); if (!G.boundingSphere) G.computeBoundingSphere(); g.boundingBox = G.boundingBox; g.boundingSphere = G.boundingSphere; m.geometry = g;
+  const D = FERNAB(), K = G.boundingSphere; let stufe = 0;
+  m.onBeforeRender = (r, s, cam) => {
+    const e = m.matrixWorld, w = e.getMaxScaleOnAxis() || 1, d = AUGE.setFromMatrixPosition(cam.matrixWorld).distanceTo(ORT.copy(K.center).applyMatrix4(e)) / w - K.radius; let k = 0; while (k < 3 && d > D[k] * (stufe > k ? 0.9 : 1)) k++;
+    stufe = k; g.setDrawRange(...von[k]);
+  };
+}
+
 // ---- Baustein als eigene Gruppe, die das Spiel selbst bewegt (fliegendes Buch, Luftschiff, Lichterkranz, Händler).
 // rfmove.js würfelt den Takt sonst aus dem Standort; wandert der Drehpunkt, würde er springen. Ein negativer Maßstab (rfD.w) schaltet das ab.
 // wahl: nur diese Teile nehmen
 export function gruppe(name, { ton = null, takt = 0, wahl = null } = {}) {
-  const g = new THREE.Group(); g.name = 'MO_' + name;
+  const g = new THREE.Group(), je = new Map(); g.name = 'MO_' + name;
   for (const p of teile(name, ton)) {
     if (wahl && !wahl(p)) continue;
     let geo = p.geo;
     if (geo.attributes.rfD) { geo = geo.clone(); const A = geo.attributes.rfD, D = new Float32Array(A.count * 4); for (let i = 0; i < A.count; i++) { D[i * 4] = A.getX(i) + takt; D[i * 4 + 1] = A.getY(i); D[i * 4 + 2] = A.getZ(i); D[i * 4 + 3] = -1; } geo.setAttribute('rfD', new THREE.BufferAttribute(D, 4)); geo.userData = {}; }
     const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = !geo.attributes.rfD; g.add(m);
+    if (!je.has(p.mat)) je.set(p.mat, []); je.get(p.mat).push({ zahl: geo.attributes.position.count, voll: p.geo.index?.array, u: p.geo.userData });
   }
-  buendeln(g); for (const m of g.children) if (m.geometry.attributes.rfD) m.frustumCulled = false;
+  buendeln(g); for (const m of g.children) { if (m.geometry.attributes.rfD) m.frustumCulled = false; mitFerne(m, je.get(m.material)); }
   return g;
 }
 
 // Einzelne Teile eines Bausteins um einen Drehpunkt bewegen (Türflügel)
 function gelenk(name, wahl, x, y, z) { const g = new THREE.Group(), k = gruppe(name, { wahl }); g.position.set(x, y, z); k.position.set(-x, -y, -z); g.add(k); return g; }
 
+// Dieselben Ecken mit einer anderen Dreiecksliste
+export const mitListe = (geo, l) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(new THREE.BufferAttribute(l, 1)); g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere; g.userData = { shared: true }; return g; };
+
 // ---- Rollleitern (Clip „Rollen“): alle zusammen ein Aufruf je Teil. Ab und zu gleitet eine wie von Geisterhand am Regal entlang, nie dicht am Spieler.
 // liste: [{ a, y, m, col }] – Winkel, Stockwerk, Lage in Ruhe, Kreis der Kollision; R: Radius der Laufbahn, F: Radius der Füße
 export function macheLeitern(liste, R, F) {
   const root = new THREE.Group(), rad = 0.053, je = [], weg = liste.map(() => 0), M = new THREE.Matrix4(), D = new THREE.Matrix4(), W = new THREE.Matrix4(), T = new THREE.Matrix4();
-  for (const p of teile('Rollleiter')) { const n = /_RadL$/.test(p.ast) ? 2 : /_RadR$/.test(p.ast) ? 0 : 1; if (!n) continue; const im = new THREE.InstancedMesh(p.geo, instanzMat(p.mat), liste.length * n); im.frustumCulled = false; root.add(im); je.push([im, n]); }
-  const stelle = (i) => {
-    const l = liste[i], w = weg[i]; M.multiplyMatrices(D.makeRotationY(-w / R), l.m); W.makeTranslation(-0.26, rad, 0.75).multiply(T.makeRotationZ(-w / rad)).multiply(T.makeTranslation(0.26, -rad, -0.75));
-    for (const [im, n] of je) { if (n === 1) im.setMatrixAt(i, M); else for (let k = 0; k < 2; k++) im.setMatrixAt(i * 2 + k, D.multiplyMatrices(M, T.makeTranslation(k * 0.52, 0, 0)).multiply(W)); im.instanceMatrix.needsUpdate = true; }
+  for (const p of teile('Rollleiter')) { const n = /_RadL$/.test(p.ast) ? 2 : /_RadR$/.test(p.ast) ? 0 : 1; if (!n) continue; const netz = (geo) => { const im = new THREE.InstancedMesh(geo, instanzMat(p.mat), liste.length * n); im.frustumCulled = false; im.count = 0; im.visible = false; root.add(im); return im; }, F = p.geo.userData.fern; je.push([[netz(p.geo), F ? netz(mitListe(p.geo, F[0])) : null], n]); }
+  // Nahe Leitern fein, ab der ersten Grenze die Fernliste; jede Fassung zeichnet ihre Leitern in einem Rutsch
+  const weitweg = liste.map(() => 0), lege_ = () => { for (const [N, n] of je) for (let s = 0; s < 2; s++) { const im = N[s]; if (!im) continue; let q = 0; for (let i = 0; i < liste.length; i++) { if (N[1] && weitweg[i] !== s) continue; const [m, r] = lagen[i]; if (n === 1) im.setMatrixAt(q++, m); else for (const x of r) im.setMatrixAt(q++, x); } im.count = q; im.visible = q > 0; im.instanceMatrix.needsUpdate = true; } };
+  const lagen = liste.map(() => [new THREE.Matrix4(), [new THREE.Matrix4(), new THREE.Matrix4()]]);
+  const stelle = (i, gleich = true) => {
+    const l = liste[i], w = weg[i], [m, r] = lagen[i]; M.multiplyMatrices(D.makeRotationY(-w / R), l.m); W.makeTranslation(-0.26, rad, 0.75).multiply(T.makeRotationZ(-w / rad)).multiply(T.makeTranslation(0.26, -rad, -0.75));
+    m.copy(M); for (let k = 0; k < 2; k++) r[k].multiplyMatrices(M, T.makeTranslation(k * 0.52, 0, 0)).multiply(W); if (gleich) lege_();
     if (l.col) { l.col.x = Math.cos(l.a + w / R) * F; l.col.z = Math.sin(l.a + w / R) * F; }
   };
-  liste.forEach((_, i) => stelle(i)); let i = -1, von = 0, nach = 0, zeit = 0, dauer = 1, pause = 6;
+  liste.forEach((_, i) => stelle(i, false)); lege_(); let i = -1, von = 0, nach = 0, zeit = 0, dauer = 1, pause = 6;
   return { root, weg, update(dt, cam) {
+    { const ab = FERNAB()[0]; let neu = false; for (let q = 0; q < liste.length; q++) { const e = lagen[q][0].elements, d = Math.hypot(cam.x - e[12], cam.y - e[13] - 1.4, cam.z - e[14]) - 1.2, s = d > ab * (weitweg[q] ? 0.9 : 1) ? 1 : 0; if (s !== weitweg[q]) { weitweg[q] = s; neu = true; } } if (neu) lege_(); }
     if (i < 0) { pause -= dt; if (pause > 0) return; pause = 5 + Math.random() * 7; const j = Math.floor(Math.random() * liste.length), l = liste[j]; if (Math.abs(cam.y - 1.6 - l.y) < 2 && Math.hypot(cam.x - Math.cos(l.a) * F, cam.z - Math.sin(l.a) * F) < 2.4) return; i = j; von = weg[j]; nach = von ? (Math.random() < 0.6 ? 0 : -von) : Math.random() < 0.5 ? 0.52 : -0.52; zeit = 0; dauer = Math.abs(nach - von) * 2.6; }
     zeit += dt; const f = Math.min(1, zeit / dauer); weg[i] = von + (nach - von) * f * f * (3 - 2 * f); stelle(i); if (f === 1) i = -1;
   } };

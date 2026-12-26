@@ -83,7 +83,7 @@ export function makeLayout4(seed = 9101) {
   G.hi = 26;                                            // halbe Breite der Halle innen
   G.hole = { x: gx, z: gz, r: 4.6 };                    // hier bricht der Boden ein: das Medaillon in der Mitte (der Schacht des Modells zieht mit um, sonnenhalle.js)
   L.start = { x: rnd(-14, 14), z: 158 }; L.start.yaw = Math.atan2(L.start.x - gx, L.start.z - gz);
-  L.arrival = { n: 'SG_Ankunft', x: L.start.x + Math.sin(L.start.yaw) * 3.4, z: L.start.z + Math.cos(L.start.yaw) * 3.4, rot: L.start.yaw + Math.PI };   // rot glühender Durchgang aus der Mine (Öffnung zur Höhle)
+  L.arrival = { n: 'DG_Ankunftstor', x: L.start.x + Math.sin(L.start.yaw) * 5.4, z: L.start.z + Math.cos(L.start.yaw) * 5.4, rot: L.start.yaw };   // rot glühendes Felsentor aus der Mine (Vorderseite nach −z, zur Höhle)
   L.boss = { key: 'skarabaeus', x: gx, z: gz - 12 };
   L.exit = { x: G.hole.x, z: G.hole.z };
   L.bossSpot = { x: gx, z: gz };
