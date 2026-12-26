@@ -249,7 +249,7 @@ export async function load({ loadKit, loadCreature, light }) {
   await Promise.all([ladeWasser(light), ladeHimmel(light, bilderFuer(3)), ladeMini(loadCreature, 'witwe', 'erzherz/CrystalWidow', 'skorpion', light).then(f => (witwe = f)), lib.Portalbogen || ganz ? null : loadKit('assets/stage2.glb'), ganz ? null : loadKit('assets/erzlicht.glb'), ganz ? null : loadErzLive(), loadFauna(3, light), ladeErzkampf(light), ladeArena(3, loadKit, light), ladeBauten(['b3', 'b3d', 'b3e'], 'B3_', loadKit, light), ...Object.entries(FILES).map(([k, f]) => hd(k, f))]); witwe(); await ladeLebenswelt(3, { loadKit, light });
   await figurStufen(`assets/erzherz/figuren${light ? '_mobil' : ''}_fern.bin`, { ...FILES, witwe: 'CrystalWidow', ...Object.fromEntries(FAUNA[3].map(id => [id, id])) }, light ? 14 : 20).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   for (const k of [...Object.keys(FILES), 'witwe', ...FAUNA[3], ...LEBENSTIERE[3]]) if (creatures[k]) creatures[k].stoff = figurenlicht;
-  gangart('kumpel', { weit: 1.6 }); gangart('skorpion', { neu: { Lauf: { schritt: 0.26, dauer: 0.42, hub: 0.13 } } }); gangart('waechter', { weit: 1.5, sprung: 0 }); gangart('witwe', { weit: 1.5, sprung: 0 });
+  gangart('kumpel', { neu: { Lauf: { schritt: 0.4, dauer: 0.56, hub: 0.18, tief: 0.02, arm: 1.4 } } }); gangart('skorpion', { neu: { Lauf: { schritt: 0.26, dauer: 0.42, hub: 0.13 } } }); gangart('waechter', { neu: { Lauf: { schritt: 0.66, dauer: 0.92, hub: 0.26, tief: 0.1, arm: 1.4 } } }); gangart('witwe', { weit: 1.5, sprung: 0 });
 }
 
 export function build(scene, Q, seed) {

@@ -314,7 +314,7 @@ export async function load({ loadCreature, loadKit, light }) {
     ...SZ.map(n => alt(() => lib['SZ_' + n], () => loadKit(`assets/sonnenfeuer/SZ_${n}.glb`))), alt(() => animated.SZ_Sonnentor, () => loadAnimated('SZ_Sonnentor', 'assets/sonnenfeuer/SZ_Sonnentor.glb'))]);
   await figurStufen(`assets/duenenglanz/figuren${light ? '_mobil' : ''}_fern.bin`, DESERT_FILES, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
   await ladeLebenswelt(4, { loadKit, light });
-  hoehlenfigur('skorpionkoenigin'); gangart('mumie', { neu: { Move: { schritt: 0.25, dauer: 1.25, hub: 0.07, tief: 0.03 }, Lauf: { schritt: 0.4, dauer: 0.8, hub: 0.16, tief: 0.08 } } }); gangart('schakal', { weit: 1.6 }); gangart('grabwaechter', { weit: 1.6 }); gangart('sandgolem', { weit: 1.5, sprung: 0.15 }); for (const [k, schritt, dauer, hub] of [['sandskorpion', 0.26, 0.42, 0.12], ['skorpionkoenigin', 0.26, 0.5, 0.12], ['skarabaeus_klein', 0.2, 0.3, 0.1], ['skarabaeus', 0.55, 0.8, 0.22]]) gangart(k, { neu: { Lauf: { schritt, dauer, hub } } });
+  hoehlenfigur('skorpionkoenigin'); gangart('mumie', { neu: { Move: { schritt: 0.25, dauer: 1.25, hub: 0.07, tief: 0.03 }, Lauf: { schritt: 0.4, dauer: 0.8, hub: 0.16, tief: 0.08 } } }); gangart('schakal', { weit: 1.6 }); gangart('grabwaechter', { neu: { Lauf: { schritt: 0.5, dauer: 0.8, hub: 0.2, tief: 0.08, arm: 1.4 } } }); gangart('sandgolem', { neu: { Lauf: { schritt: 0.55, dauer: 1.0, hub: 0.24, tief: 0.1, arm: 1.5 } } }); for (const [k, schritt, dauer, hub] of [['sandskorpion', 0.26, 0.42, 0.12], ['skorpionkoenigin', 0.26, 0.5, 0.12], ['skarabaeus_klein', 0.2, 0.3, 0.1], ['skarabaeus', 0.55, 0.8, 0.22]]) gangart(k, { neu: { Lauf: { schritt, dauer, hub } } });
 }
 
 export function build(scene, Q, seed) {

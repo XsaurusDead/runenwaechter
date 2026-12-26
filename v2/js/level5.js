@@ -279,7 +279,7 @@ export async function load({ loadCreature, loadKit, light }) {
   await Promise.all([ladeGlutthron(loadKit, light).then(alt), ladeArena(5, loadKit, light), ladeBauten(['b5', 'b5f'], 'B5_', loadKit, light), ladeHimmel(light, bilderFuer(5)), ladeMini(loadCreature, 'glutritter', 'glutthron/EmberKnight', 'brute', light).then(f => (ritter = f)), loadFauna(5, light), loadAzgor({ loadCreature }, preloadRunes, { light }), ladeGegner({ loadCreature, light }, preloadRunes)]); ritter(); await ladeLebenswelt(5, { loadKit, light });
   if (light) await figurStufen('assets/creatures/azgoroth_mobil_fern.bin', AZGOR_FILES_LIGHT, 24).catch(e => console.warn('Fernstufe des Endbosses fehlt', e));
   await figurStufen(`assets/glutthron/figuren${light ? '_mobil' : ''}_fern.bin`, { ...GT_FILES, glutritter: 'EmberKnight', ...Object.fromEntries(FAUNA[5].map(id => [id, id])) }, light ? 18 : 26).catch(e => console.warn('Fernstufen der Figuren fehlen', e));
-  gangart('imp', { weit: 1.8 }); gangart('hound', { weit: 1.8 }); gangart('brute', { weit: 1.55, sprung: 0.15 }); gangart('glutritter', { weit: 1.5, sprung: 0.1 });
+  gangart('imp', { neu: { Lauf: { schritt: 0.34, dauer: 0.42, hub: 0.16, tief: 0.05, arm: 1.4 } } }); gangart('hound', { weit: 1.8 }); gangart('brute', { neu: { Lauf: { schritt: 0.42, dauer: 0.8, hub: 0.2, tief: 0.03, arm: 1.15 } } }); gangart('glutritter', { weit: 1.5, sprung: 0.1 });
 }
 
 export function build(scene, Q) {

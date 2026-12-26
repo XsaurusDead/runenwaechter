@@ -9,7 +9,7 @@ const BEIN = /^(Leg|Knee|Knie|Foot)/, ARM = /^(Arm|Elbow)/, V = () => new THREE.
 
 // weit: um wie viel die Beine im Lauf weiter ausholen, arm: dasselbe für die Arme, sprung: Anteil der Flugphase (0 = immer ein Fuß am Boden)
 // fest: Das Modell bringt einen eigenen Clip „Lauf“ mit, { Move, Lauf } = Tempo der Sohlen aus dem Bauplan der Clips
-// neu: Clips mit berechneten Schritten statt vergrößerter, { Move, Lauf } = { schritt: halbe Schrittlänge in Metern, dauer: Sekunden je Umlauf, hub: Fußhöhe beim Vorsetzen, tief: so weit geht der Körper in die Knie }.
+// neu: Clips mit berechneten Schritten statt vergrößerter, { Move, Lauf } = { schritt: halbe Schrittlänge in Metern, dauer: Sekunden je Umlauf, hub: Fußhöhe beim Vorsetzen, tief: so weit geht der Körper in die Knie, arm: Armschwung gegenüber dem Gehen }.
 //      Für Beine mit einem Gelenk (Spinne), mit Hüfte und Knie (Sandskorpion, Skarabäus) oder dazu mit Fuß (Mumie): Jeder Fuß zieht in der Standphase gleichmäßig nach hinten, das Tempo stimmt genau.
 export function gangart(key, { weit = 1.7, arm = 1.25, sprung = 0.5, fest = null, neu = null } = {}) {
   const src = creatures[key], move = src?.clips.Move, idle = src?.clips.Idle; if (!move || !idle || src.gang) return; if (fest && src.clips.Lauf) { src.gang = fest; return; }
@@ -33,8 +33,11 @@ export function gangart(key, { weit = 1.7, arm = 1.25, sprung = 0.5, fest = null
     L.sort((a, b) => a - b); return L[L.length >> 1] || 0;
   };
   const gang = { Move: tempo(move) }; if (gang.Move < 0.05) return;
+  // Ausschlag einer Drehspur gegenüber dem Stand vergrößern
+  stelle(idle, 0); const ruhe = Object.fromEntries(bones.map(b => [b.name, b.quaternion.clone()])), q = new THREE.Quaternion(), one = new THREE.Quaternion();
+  const weiter = (T, n, k) => { const inv = ruhe[n].clone().invert(); for (let i = 0; i < T.values.length; i += 4) { q.fromArray(T.values, i).premultiply(inv); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const w = 2 * Math.acos(Math.min(1, q.w)), s = Math.sin(w / 2); if (s > 1e-4) q.set(q.x / s, q.y / s, q.z / s, 0), one.setFromAxisAngle(V().set(q.x, q.y, q.z), w * k); else one.identity(); one.premultiply(ruhe[n]).toArray(T.values, i); } };
+  const teil = (t) => [t.name.slice(0, t.name.lastIndexOf('.')).replace(/^.*[/.]/, ''), t.name.slice(t.name.lastIndexOf('.') + 1)];
   if (neu) {
-    stelle(idle, 0);
     // je Bein: Drehpunkt (oberster Beinknochen), geführter Punkt (Knöchel oder Sohle) und seine Lage im Stand
     const beine = sohlen.map(o => { let k = o.b, m = null; for (let q = o.b.parent; q?.isBone; q = q.parent) if (BEIN.test(q.name)) k = q; const fuss = k !== o.b && /^Foot/.test(o.b.name); if (k !== o.b) m = !fuss ? o.b : o.b.parent !== k ? o.b.parent : null; const P = fuss ? o.b.getWorldPosition(V()) : o.b.localToWorld(o.P[0].clone()); return { ...o, k, m, m0: m?.quaternion.clone(), fuss, R: P, L: P.distanceTo(k.getWorldPosition(V())), W: o.b.getWorldQuaternion(new THREE.Quaternion()), k0: k.quaternion.clone(), b0: o.b.quaternion.clone(), ph: 0 }; });
     const lage = []; for (let i = 0; i < N; i++) { stelle(move, move.duration * i / N); lage.push(beine.map(o => o.b.localToWorld(o.P[0].clone()).z)); }
@@ -59,17 +62,14 @@ export function gangart(key, { weit = 1.7, arm = 1.25, sprung = 0.5, fest = null
         }
         const d = stand - Math.min(...sohlen.map(q => tief(q).y)); M3.setFromMatrix4(wurzel.parent.matrixWorld).invert(); A.set(0, d, 0).applyMatrix3(M3).add(wurzel.position); pos.push(A.x, A.y, A.z);
       }
-      const T = move.tracks.filter(t => !(t.name === wurzel.name + '.position') && ![...dreh.keys()].some(b => t.name === b.name + '.quaternion')).map(t => { const c = t.clone(); c.times = Float32Array.from(c.times, x => x * o.dauer / move.duration); return c; });
+      const T = move.tracks.filter(t => !(t.name === wurzel.name + '.position') && ![...dreh.keys()].some(b => t.name === b.name + '.quaternion')).map(t => { const c = t.clone(); c.times = Float32Array.from(c.times, x => x * o.dauer / move.duration); const [n, art] = teil(t); if (o.arm && art === 'quaternion' && ARM.test(n) && ruhe[n]) weiter(c, n, o.arm); return c; });
       for (const [b, w] of dreh) { for (let i = 4; i < w.length; i += 4) if (w[i] * w[i - 4] + w[i + 1] * w[i - 3] + w[i + 2] * w[i - 2] + w[i + 3] * w[i - 1] < 0) for (let j = 0; j < 4; j++) w[i + j] *= -1; T.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', zeiten, w)); }
       T.push(new THREE.VectorKeyframeTrack(wurzel.name + '.position', zeiten, pos)); fertig[name] = new THREE.AnimationClip(name, o.dauer, T); gangNeu[name] = 4 * o.schritt / o.dauer;
     }
     Object.assign(src.clips, fertig); src.gang = { ...gang, ...gangNeu }; mixer.stopAllAction(); mixer.uncacheRoot(root); return;
   }
   // Clip „Lauf“: Ausschlag gegenüber dem Stand vergrößern, danach die Höhe so nachführen, dass die Sohlen den Boden treffen
-  stelle(idle, 0); const ruhe = Object.fromEntries(bones.map(b => [b.name, b.quaternion.clone()])), q = new THREE.Quaternion(), one = new THREE.Quaternion();
-  const tracks = move.tracks.map(t => { const T = t.clone(), [n, art] = [t.name.slice(0, t.name.lastIndexOf('.')).replace(/^.*[/.]/, ''), t.name.slice(t.name.lastIndexOf('.') + 1)], k = BEIN.test(n) ? weit : ARM.test(n) ? arm : 1;
-    if (art === 'quaternion' && k !== 1 && ruhe[n]) { const inv = ruhe[n].clone().invert(); for (let i = 0; i < T.values.length; i += 4) { q.fromArray(T.values, i).premultiply(inv); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const w = 2 * Math.acos(Math.min(1, q.w)), s = Math.sin(w / 2); if (s > 1e-4) q.set(q.x / s, q.y / s, q.z / s, 0), one.setFromAxisAngle(V().set(q.x, q.y, q.z), w * k); else one.identity(); one.premultiply(ruhe[n]).toArray(T.values, i); } }
-    return T; });
+  const tracks = move.tracks.map(t => { const T = t.clone(), [n, art] = teil(t), k = BEIN.test(n) ? weit : ARM.test(n) ? arm : 1; if (art === 'quaternion' && k !== 1 && ruhe[n]) weiter(T, n, k); return T; });
   const lauf = new THREE.AnimationClip('Lauf', move.duration, tracks), wurzel = bones.find(b => !b.parent.isBone), zeiten = [], werte = [];
   if (wurzel) {
     const M = new THREE.Matrix3(); for (let i = 0; i <= N; i++) { const t = move.duration * i / N; stelle(lauf, t); const lo = Math.min(...sohlen.map(s => tief(s).y)), d = stand - lo, w = V().set(0, d < 0 ? d * (1 - sprung) : d, 0); M.setFromMatrix4(wurzel.parent.matrixWorld).invert(); w.applyMatrix3(M).add(wurzel.position); zeiten.push(t); werte.push(w.x, w.y, w.z); }
