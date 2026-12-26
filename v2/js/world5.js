@@ -263,7 +263,7 @@ export function buildWorld5(L, scene, Q = 1) {
     const C = 0.75, y0 = L.ledge.y, inside = (x, z) => L.walk(x, z, 0.05) && z > 79.6;
     const glowAt = (x, y, z) => { let k = 0; for (const [lx, lz] of gangLights) { const d2 = (x - lx) ** 2 + (y - y0 - 2.2) ** 2 + (z - lz) ** 2; if (d2 < 90) k += 0.42 / (1 + d2 / 3.5); } return Math.min(0.65, k); };
     const gr = makeRng(L.seed ^ 0x6a17);
-    for (let z = 76; z < 150; z += C) for (let x = -15; x < 18; x += C) { const cx = x + C / 2, cz = z + C / 2;
+    for (let z = 76; z < 205; z += C) for (let x = -33; x < 36; x += C) { const cx = x + C / 2, cz = z + C / 2;
       if (inside(cx, cz)) { if (cz > 80.5) { const g = new THREE.BoxGeometry(C * 1.25, 0.6, C * 1.25).translate(cx, y0 + 5.1 + gr() * 0.3 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r ? 1.6 : 0), cz); rock.add(g, BASALT[2], { rng: gr, jitter: 0.25, addFn: glowAt, glow: 0.6 }); } continue; }
       let edge = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (inside(cx + dx * C, cz + dz * C)) { edge = true; break; }
       if (!edge || cz < 80.2) continue; const h = 5.4 + gr() * 0.9 + (Math.hypot(cx - L.room.x, cz - L.room.z) < L.room.r + 1.5 ? 1.6 : 0);
@@ -282,7 +282,7 @@ export function buildWorld5(L, scene, Q = 1) {
       for (let i = 0; i < seg; i++) idx.push(base, base + 1 + (i + 1) % seg, base + 1 + i);
       for (let j = 1; j < rings; j++) for (let i = 0; i < seg; i++) { const a = base + 1 + (j - 1) * seg + i, b = base + 1 + (j - 1) * seg + (i + 1) % seg, c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); } };
     disc(0, 0, PLAT_R + 0.15, 0, 14, 72); disc(L.island.x, L.island.z, L.island.r + 0.15, L.island.y + 0.005, 4, 28); disc(L.ledge.x, L.ledge.z, L.ledge.r + 0.15, L.ledge.y + 0.005, 5, 32);
-    if (L.gang) { const C = 0.75; for (let z = 79.5; z < 148; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 82 ? 0.75 : 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
+    if (L.gang) { const C = 0.75; for (let z = 79.5; z < 204; z += C) for (let x = -31.5; x < 36; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 82 ? 0.75 : 0.2)) continue; const y = L.ledge.y + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); }
       disc(L.room.x, L.room.z, L.room.r + 0.2, L.ledge.y + 0.008, 6, 40); }
     for (const d of L.dams) { const S = 8; const base = n; for (let j = 0; j <= S; j++) { const z = d.z0 - 0.5 + (d.z1 - d.z0 + 1) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) + 0.012; for (const x of [-L.HW - 0.1, 0, L.HW + 0.1]) vert(x, y, z, x ? 1 : 0); } for (let j = 0; j < S; j++) for (let i = 0; i < 2; i++) { const a = base + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -396,8 +396,7 @@ export function buildWorld5(L, scene, Q = 1) {
   for (const [x, z, yaw] of gangLights) { model('Fackel', x, L.ledge.y, z, yaw, 0.9); flames.push(x, L.ledge.y + 2.0, z); }
   if (L.room) { for (const k of [-1, 1]) { model('Becken', L.room.x + k * 4.2, L.ledge.y, L.room.z - 2.5, 0, 1.1); model('Banner', L.room.x + k * 4.4, L.ledge.y, L.room.z + 6.1, Math.atan2(-k * 4.4, -6.1), 1, 0.9); flames.push(L.room.x + k * 4.2, L.ledge.y + 1.4, L.room.z - 2.5); }
     for (const [n, dx, dz, rot, sc] of [['Schaedel', -5.8, 2.5, 0.6, 1.2], ['Urne', 6.2, 1.8, 0.3, 1.1], ['Truemmer', -6.6, -1.4, 1.2, 0.9], ['Helm', 5.0, -4.3, 2, 1.0], ['Klinge', -4.6, -4.4, 0.8, 1]]) model(n, L.room.x + dx, L.ledge.y, L.room.z + dz, rot, sc);
-    for (const [x, z, n, rot, sc] of (L.gangDeco || [])) model(n, x, L.ledge.y, z, rot, sc);
-    for (const o of L.gangSchmuck || []) if (lib['GK_' + o.n] && o.n !== 'Rad') model(o.n, o.x, L.ledge.y + (o.hoch || 0), o.z, o.rot, o.s); }   // an die Wand gerückt, mit Kollision (layout4.js)
+    for (const o of L.gangplan?.schmuck || []) if (lib['GK_' + o.n] && o.n !== 'Rad' && !o.um && !o.tief) model(o.n, o.x, L.ledge.y + (o.hoch || 0), o.z, o.rot, o.s); }   // an die Wand gerückt, mit Kollision (layout4.js)
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
   const flameGlow = new THREE.Points(fg, new THREE.PointsMaterial({ map: GLOW, color: 0xffb050, size: 1.5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); flameGlow.frustumCulled = false; group.add(flameGlow);
   // Knochen und Trümmer als Zeichen früherer Besucher

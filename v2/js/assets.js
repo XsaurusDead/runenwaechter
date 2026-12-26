@@ -380,7 +380,9 @@ function geteilt(geo, ohne) {
     for (;;) { const j = T[h]; if (j < 0) { T[h] = alt.length; neu[i] = alt.length; alt.push(i); break; } const q = alt[j] * w; let gl = true; for (let k = 0; k < w; k++) if (U[o + k] !== U[q + k]) { gl = false; break; } if (gl) { neu[i] = j; break; } h = (h + 1) & (g - 1); } }
   const out = new THREE.BufferGeometry(); for (const k of keys) { const a = G[k], [R, st, of] = roh(a), s = a.itemSize, A = new R.constructor(alt.length * s); for (let i = 0; i < alt.length; i++) for (let e = 0; e < s; e++) A[i * s + e] = R[alt[i] * st + of + e]; out.setAttribute(k, new THREE.BufferAttribute(A, s, a.normalized)); }
   const I = geo.index?.array, m = I ? I.length : n, J = new (alt.length > 65535 ? Uint32Array : Uint16Array)(m); for (let i = 0; i < m; i++) J[i] = neu[I ? I[i] : i]; out.setIndex(new THREE.BufferAttribute(J, 1));
-  out.boundingBox = geo.boundingBox?.clone() || null; out.userData = { ...geo.userData }; delete out.userData.flach; return out;
+  out.boundingBox = geo.boundingBox?.clone() || null; out.userData = { ...geo.userData }; delete out.userData.flach; delete out.userData.abschnitte;
+  const um = (l) => { const N = new J.constructor(l.length); for (let i = 0; i < l.length; i++) N[i] = neu[l[i]]; return N; }, u = out.userData; if (u.fern) u.fern = u.fern.map(l => l && um(l)); for (const k of ['weit', 'horizont', 'vor']) if (u[k]) u[k] = um(u[k]);   // Fernstufen zählen auf den alten Ecken: umschreiben, sonst reißen Dreiecke quer durch die Welt
+  return out;
 }
 // Figuren (Gegner, Tiere, Magier): Jede Ecke wird im Shader über die Knochen bewegt, geteilte Ecken sparen dort am meisten
 export function flacheFigur(root) {
@@ -520,7 +522,7 @@ export class StaticBatch {
   addGeo(geo, mat, matrix, chunk = '', stufen = null) {
     if (this.opts.stufen && !stufen && mat.map && !this.opts.frei?.test(chunk)) { const T = abschnitte(geo); if (T) { for (const t of T) this.addGeo(t, mat, matrix, chunk); return; } }
     if (geo.userData.eigen) chunk += '|e' + (this.eigen = (this.eigen || 0) + 1);   // eine große zusammenhängende Fläche hält ihre Nachbarn nicht fein
-    const roh = geo; if (!this.opts.roh) [geo, mat] = schlicht(geo, mat); const fern = geo === roh ? geo.userData.fern : null;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
+    if (!this.opts.roh) [geo, mat] = schlicht(geo, mat); const fern = geo.userData.fern;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
     const frei = this.opts.frei?.test(chunk), g = this.opts.stufen ? Math.min(FEINZELLE, this.opts.cell ?? FEINZELLE) : this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}${this.opts.jeStoff ? '|' + mat.uuid : ''}`; }   // jeStoff: jeder Bausatz mit eigenen Zellen (sonst hält ein großes Wandfeld den Baum daneben sichtbar und fein)
     const key = (frei ? chunk : '') + '|' + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });

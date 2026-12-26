@@ -214,6 +214,7 @@ const script5 = {
       S.tick = 0.5; S.hot = S.hot.filter(h => h.until > sim.time);
       for (const p of players) {
         const x = p.head.x, z = p.head.z, q = L.festteile?.brunnen;
+        for (const k of L.kammern || []) { const w = p.id + ':' + k.n; if (Math.hypot(x - k.x, z - k.z) > k.r || (S.kammern ||= new Set()).has(w)) continue; S.kammern.add(w); sim.io.sendTo(p.id, { t: 'hint', m: k.n }); }   // beim ersten Betreten erscheint der Name
         // Der Seelenbrunnen auf der Kerkerinsel heilt, wer an seinem Rand steht
         if (q && Math.hypot(x - q.x, z - q.z) < 3.1) { sim.io.sendTo(p.id, { t: 'heal', a: 5, quiet: 1 }); if (!((S.brunnen ||= {})[p.id] > sim.time)) { S.brunnen[p.id] = sim.time + 60; sim.io.sendTo(p.id, { t: 'hint', m: 'Die befreiten Seelen heilen dich' }); } }
         if (!L.walk(x, z, 0.6)) sim.hurtPlayer(p, 16, 'Lava');

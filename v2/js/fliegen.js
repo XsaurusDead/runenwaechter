@@ -21,7 +21,7 @@ export function flugplan(L) {
   else if (L.level === 2) { L.flugRand = { r: L.R - 9 }; L.flugMass = { R: L.R + 6, oben: 90 }; if (L.castle) S.push({ x: L.castle.x, z: L.castle.z, r: L.castle.P + 2 }); }
   else if (L.level === 3) { if (L.arena) S.push({ x: L.arena.x, z: L.arena.z, r: (L.arena.r || 20) + 1.5 }); L.flugCol = L.colP || L.col; }
   else if (L.level === 4) { L.flugRand = { r: L.R - 10 }; L.flugMass = { R: L.R + 2, oben: 27 }; if (L.great) S.push({ x: L.great.x, z: L.great.z, r: L.great.S * 0.62 }); }   // Blick von unterhalb der Höhlendecke: Zapfen, Ketten und Lampen dort oben sind keine Dächer
-  else if (L.level === 5) { L.flugRand = null; L.flugNass = (x, z) => !L.walk(x, z, 0.5); L.flugFrei = (x, z) => L.walk(x, z, 0.4) || Math.hypot(x, z) < 74; }
+  else if (L.level === 5) { L.flugRand = null; L.flugNass = (x, z) => !L.walk(x, z, 0.5); L.flugFrei = (x, z) => L.walk(x, z, 0.4) || Math.hypot(x, z) < 74 || L.gangFrei(x, z); }
 }
 export const gesperrt = (L, x, z) => sperren(L).some(q => Math.hypot(x - q.x, z - q.z) < q.r);
 
@@ -75,9 +75,12 @@ export class Fliegen {
 
   unterDach(L, x, z, y) { const K = L.flugkarte; return !!K && !K.laub(x, z) && K.hoch(x, z) > y + 1.0; }
   decke(L, x, z) { return L.ceilAt ? L.ceilAt(x, z, this.y) : typeof L.ceil === 'number' ? L.ceil : Infinity; }
+  // Die niedrigste Decke bis eine knappe halbe Sekunde voraus: so sinkt der Besen rechtzeitig, bevor ein Raum niedriger wird
+  voraus(L, x, z, g) { let De = this.decke(L, x, z); if (De < Infinity) for (const k of [0.15, 0.3, 0.45]) { const a = x + this.v.x * k, c = z + this.v.z * k; if (L.flugFrei ? !L.flugFrei(a, c) : L.walkAt && !L.walkAt(a, c)) break; const D = this.decke(L, a, c); if (D - RAUM > g + SCHWEBEN) De = Math.min(De, D); } return De; }
   // Darf der Besen von hier nach (x, z)? Setzt dabei Höhe und Lage über oder unter Dächern. false: zu
   frei(L, x, z) {
-    if (L.flugFrei && !L.flugFrei(x, z)) return false; const g = this.boden(L, x, z); if (g > this.y + 1.1) return false; if (g + SCHWEBEN > this.y) this.y = g + SCHWEBEN; const K = L.flugkarte; if (!K || K.laub(x, z)) return true;
+    if (L.flugFrei && !L.flugFrei(x, z)) return false; const g = this.boden(L, x, z); if (g > this.y + 1.1) return false; { const D = this.decke(L, x, z) - RAUM; if (D < 1e6 && D > g + SCHWEBEN && this.y > D + 0.62) { this.sturz = D; this.sturzT = 0.35; return false; } }   // Türsturz: erst sinken, dann hindurch
+    if (g + SCHWEBEN > this.y) this.y = g + SCHWEBEN; const K = L.flugkarte; if (!K || K.laub(x, z)) return true;
     const T = K.hoch(x, z); if (T <= this.y) { this.ueber = true; return true; } if (!this.ueber) return true;
     if (T - this.y < 1.0) { if (T > Math.max(g, 0) + this.oben(L) + 0.6) return false; this.y = T + 0.12; return true; }   // Hang, Dachkante, Felsen: mit hinauf
     if (this.y - g > 3.2) { if (T < Math.max(g, 0) + this.oben(L) + 0.6) this.zug = 7; return false; }                      // weit oben: nicht darunter wegtauchen, der Besen zieht darüber
@@ -97,12 +100,13 @@ export class Fliegen {
     for (let i = 0; i < st; i++) {
       const p = { x: x + wx / st, z: z + wz / st }; col.resolve(p, BREIT, this.y + 0.7); L.schacht?.(p, this.y);
       if (this.sperre(L, p)) { this.sperrT -= dt; if (this.sperrT <= 0) { this.sperrT = 4; this.sfx('locked'); this.sag('Ab hier zu Fuß', 'In Bossarenen fliegt kein Besen. Lande und steig mit dem linken Griff ab'); } }
-      if (this.frei(L, p.x, p.z)) { x = p.x; z = p.z; } else if (this.frei(L, p.x, z)) { x = p.x; this.v.z *= 0.5; } else if (this.frei(L, x, p.z)) { z = p.z; this.v.x *= 0.5; } else { this.v.x *= 0.4; this.v.z *= 0.4; break; }
+      if (this.frei(L, p.x, p.z)) { x = p.x; z = p.z; } else if (this.frei(L, p.x, z)) { x = p.x; this.v.z *= 0.5; } else if (this.frei(L, x, p.z)) { z = p.z; this.v.x *= 0.5; } else { const k = this.sturzT > 0 ? 0.88 : 0.4; this.v.x *= k; this.v.z *= k; break; }
     }
     d.position.x += x - x0; d.position.z += z - z0;
     // Höhe: nie unter die Schwebehöhe, nie zu hoch über das Land (draußen ab Geländehöhe 0, sonst sackte der Besen über Schluchten ab), unter Dächern flach
-    const g = this.boden(L, x, z), dach = !this.ueber && this.unterDach(L, x, z, this.y); let hi = (L.flugMass ? Math.max(g, 0) : g) + this.oben(L); const De = this.decke(L, x, z); if (De < Infinity) hi = Math.min(hi, Math.max(g + SCHWEBEN, De - RAUM)); if (dach) hi = Math.min(hi, g + 0.55);
-    if (this.y > hi) { this.y += (hi - this.y) * (1 - Math.exp(-dt * (dach ? 9 : 4))); if (this.v.y > 0) this.v.y *= 0.8; } if (this.y < g + SCHWEBEN) { this.y += (g + SCHWEBEN - this.y) * (1 - Math.exp(-dt * 10)); if (this.v.y < 0) this.v.y = 0; }
+    const g = this.boden(L, x, z), dach = !this.ueber && this.unterDach(L, x, z, this.y); let hi = (L.flugMass ? Math.max(g, 0) : g) + this.oben(L); const De = this.voraus(L, x, z, g); if (De < Infinity) hi = Math.min(hi, Math.max(g + SCHWEBEN, De - RAUM)); const sinkt = this.sturzT > 0; if (sinkt) { this.sturzT -= dt; hi = Math.min(hi, Math.max(g + SCHWEBEN, this.sturz)); } if (dach) hi = Math.min(hi, g + 0.55);
+    if (this.y > hi) { this.y += (hi - this.y) * (1 - Math.exp(-dt * (dach || sinkt ? 9 : 4))); if (this.v.y > 0) this.v.y *= 0.8; } if (this.y < g + SCHWEBEN) { this.y += (g + SCHWEBEN - this.y) * (1 - Math.exp(-dt * 10)); if (this.v.y < 0) this.v.y = 0; }
+    { const D = this.decke(L, x, z); if (D < Infinity) this.y = Math.min(this.y, Math.max(g + SCHWEBEN, D - RAUM + 0.15)); }   // nie in den Fels über dem Kopf
     const f = this.y - d.position.y; d.position.y += Math.abs(f) > 3 ? f : f * (1 - Math.exp(-dt * 11)); R.jumpY = 0; return Math.hypot(this.v.x, this.v.z);
   }
   // Arena: weich hinausschieben. true, wenn sie im Weg war

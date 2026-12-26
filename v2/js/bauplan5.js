@@ -7,7 +7,7 @@ export const FESTUNG = { r: 9, y: 2.0, x: 27, z: 57, halb: 1.28 };
 // Rahmen einer Insel: W(u, v) mit v zur Mitte der Halle (Schauseite), u quer dazu und auf beiden Inseln nach Norden positiv
 export function inselrahmen(s) { const x = s * FESTUNG.x, z = FESTUNG.z, rot = -s * PI / 2; return { s, x, z, y: FESTUNG.y, r: FESTUNG.r, rot, W: (u, v) => [x - s * v, z - u], blick: (du, dv) => atan2(-s * dv, -du) }; }
 // Steg von Kreis a nach Kreis b: L = Länge des Modells, h = Durchhang
-function steg(n, a, b, L, h) {
+export function steg(n, a, b, L, h) {
   const dx = b.x - a.x, dz = b.z - a.z, l = hypot(dx, dz), ux = dx / l, uz = dz / l, m = (a.r + (l - b.r)) / 2, t0 = m - L / 2;
   return { n, L, h, ux, uz, ax: a.x + ux * t0, az: a.z + uz * t0, bx: a.x + ux * (t0 + L), bz: a.z + uz * (t0 + L), ya: a.y, yb: b.y, x: a.x + ux * m, z: a.z + uz * m, y: (a.y + b.y) / 2, rot: atan2(-uz, ux), kipp: asin((b.y - a.y) / L) };
 }

@@ -19,6 +19,9 @@ import { baueArena, arenaDa, LICHTTON, WELTLICHT } from './arenen.js';
 import { baueStadt5, festungDa } from './stadt5.js';
 import { portalauftritt, aufstieg } from './tore.js';
 import { lavaausbruch } from './ausbruch.js';
+import { TEILE5, imGang, imRaum, imOffen } from './gang5.js';
+import { baueGang } from './gangbau5.js';
+import { sfx } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const GT = { boden: null, relief: null, fels: null, feld: null, get an() { return kitHD('GT').an; }, get da() { return kitHD('GT').geladen; }, get leicht() { return kitHD('GT').leicht; } };
@@ -53,23 +56,23 @@ export function tauscheGlutthron() {
 fuerEbene(5, tauscheGlutthron);
 
 // ================================================================ Licht und Spiegelung
-// Lichtkarten: 256 × 256 Punkte über x −94…94, z −94…150. Erste: rgb = Farbe, a = Höhe der Lichtquelle; zweite: rg = Weg zur Lichtquelle in Metern (±9)
-const KX = -94, KZ = -94, KW = 188, KH = 244;
+// Lichtkarten: 256 × 384 Punkte über x −94…94, z −94…210. Erste: rgb = Farbe, a = Höhe der Lichtquelle; zweite: rg = Weg zur Lichtquelle in Metern (±9)
+const KX = -94, KZ = -94, KW = 188, KH = 304;
 function lichtkarte(quellen) {
-  const N = 256, D = new Uint8Array(N * N * 4), E = new Uint8Array(N * N * 4), F = new Float32Array(N * N * 7);
+  const N = 256, M = 384, D = new Uint8Array(N * M * 4), E = new Uint8Array(N * M * 4), F = new Float32Array(N * M * 7);
   for (const { x, y, z, r, c } of quellen) {
-    const i0 = Math.max(0, Math.floor((x - r - KX) / KW * N)), i1 = Math.min(N - 1, Math.ceil((x + r - KX) / KW * N)), j0 = Math.max(0, Math.floor((z - r - KZ) / KH * N)), j1 = Math.min(N - 1, Math.ceil((z + r - KZ) / KH * N));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = KX + (i + 0.5) / N * KW - x, dz = KZ + (j + 0.5) / N * KH - z, q = Math.max(0, 1 - Math.hypot(dx, dz) / r), k = q * q * (0.45 + 0.55 * q); if (!k) continue; const o = (j * N + i) * 7, w = k * (c[0] + c[1] + c[2]); F[o] += c[0] * k; F[o + 1] += c[1] * k; F[o + 2] += c[2] * k; F[o + 3] += w; F[o + 4] += w * y; F[o + 5] -= w * dx; F[o + 6] -= w * dz; }
+    const i0 = Math.max(0, Math.floor((x - r - KX) / KW * N)), i1 = Math.min(N - 1, Math.ceil((x + r - KX) / KW * N)), j0 = Math.max(0, Math.floor((z - r - KZ) / KH * M)), j1 = Math.min(M - 1, Math.ceil((z + r - KZ) / KH * M));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = KX + (i + 0.5) / N * KW - x, dz = KZ + (j + 0.5) / M * KH - z, q = Math.max(0, 1 - Math.hypot(dx, dz) / r), k = q * q * (0.45 + 0.55 * q); if (!k) continue; const o = (j * N + i) * 7, w = k * (c[0] + c[1] + c[2]); F[o] += c[0] * k; F[o + 1] += c[1] * k; F[o + 2] += c[2] * k; F[o + 3] += w; F[o + 4] += w * y; F[o + 5] -= w * dx; F[o + 6] -= w * dz; }
   }
-  for (let i = 0; i < N * N; i++) { const o = i * 7, w = F[o + 3]; for (let k = 0; k < 3; k++) D[i * 4 + k] = 255 * Math.sqrt(Math.min(1, F[o + k] / 2)); D[i * 4 + 3] = w ? 255 * Math.min(1, Math.max(0, (F[o + 4] / w + 4) / 36)) : 34; for (let k = 0; k < 2; k++) E[i * 4 + k] = 127.5 + 127.5 * Math.max(-1, Math.min(1, w ? F[o + 5 + k] / w / 9 : 0)); }
-  return [D, E].map(a => { const t = new THREE.DataTexture(a, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
+  for (let i = 0; i < N * M; i++) { const o = i * 7, w = F[o + 3]; for (let k = 0; k < 3; k++) D[i * 4 + k] = 255 * Math.sqrt(Math.min(1, F[o + k] / 2)); D[i * 4 + 3] = w ? 255 * Math.min(1, Math.max(0, (F[o + 4] / w + 4) / 36)) : 34; for (let k = 0; k < 2; k++) E[i * 4 + k] = 127.5 + 127.5 * Math.max(-1, Math.min(1, w ? F[o + 5 + k] / w / 9 : 0)); }
+  return [D, E].map(a => { const t = new THREE.DataTexture(a, N, M); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
 }
 const KOPF = `varying vec3 vGW; uniform sampler2D uLicht, uRicht, uFeld, uFels; uniform float uGt, uHeiss;
   vec3 gtLicht(vec3 w, vec3 n){ vec2 kq = vec2((w.x - ${KX}.0) / ${KW}.0, (w.z - ${KZ}.0) / ${KH}.0); vec4 L = texture2D(uLicht, kq); vec2 R = (texture2D(uRicht, kq).xy * 2.0 - 1.0) * 9.0; vec3 c = L.rgb * L.rgb * 2.0; float hy = L.a * 36.0 - 4.0;
     float fl = 0.93 + 0.05 * sin(uGt * 9.0 + w.x * 0.7) + 0.04 * sin(uGt * 23.0 + w.z), nd = dot(n, normalize(vec3(R.x, clamp(hy - w.y, -3.0, 3.0) + 0.35, R.y) + n * 0.4)); c *= exp(-abs(w.y - hy) * mix(0.22, 0.085, smoothstep(80.0, 70.0, w.z))) * fl * (0.16 + 1.25 * max(nd, 0.0) + 0.10 * (1.0 + nd));
-    float tief = exp(-max(w.y + 2.6, 0.0) * 0.21) * smoothstep(92.0, 80.0, w.z); float g = (max(-n.y, 0.0) * 1.15 + (1.0 - abs(n.y)) * (0.34 + 0.24 * sin(atan(n.x, n.z) * 2.0 + 0.6)) + 0.04) * tief;
+    float tief = exp(-max(w.y + 2.6, 0.0) * 0.21) * max(smoothstep(92.0, 80.0, w.z), smoothstep(130.8, 132.4, w.z) * smoothstep(161.6, 160.0, w.z)); float g = (max(-n.y, 0.0) * 1.15 + (1.0 - abs(n.y)) * (0.34 + 0.24 * sin(atan(n.x, n.z) * 2.0 + 0.6)) + 0.04) * tief;
     float halle = smoothstep(82.0, 68.0, w.z), hoch = clamp((w.y + 3.0) / 50.0, 0.0, 1.0);
-    vec3 fuell = mix(mix(vec3(0.62, 0.40, 0.34), vec3(1.70, 0.86, 0.48), halle) * mix(1.0, 0.50, hoch), mix(vec3(0.50, 0.46, 0.60), vec3(0.74, 0.66, 0.80), halle) * mix(1.0, 0.72, hoch), 0.5 + 0.5 * n.y);
+    vec3 fuell = mix(mix(vec3(0.62, 0.40, 0.34), vec3(1.70, 0.86, 0.48), halle) * mix(1.0, 0.50, hoch), mix(vec3(0.50, 0.46, 0.60), vec3(0.74, 0.66, 0.80), halle) * mix(1.0, 0.72, hoch), 0.5 + 0.5 * n.y); fuell *= mix(0.70 - 0.34 * smoothstep(6.0, 15.0, w.y), 1.0, halle);   // in den Gängen dunkler, unter der Decke fast schwarz
     return fuell + c * 1.9 + vec3(1.0, 0.27, 0.05) * g * (1.9 + 0.25 * sin(uGt * 0.9 + w.x * 0.11 + w.z * 0.07)) * (0.55 + 0.45 * uHeiss); }
   vec3 gtUmgebung(vec3 r){ float n = 0.5 + 0.28 * sin(r.x * 2.3 + uGt * 0.31) * cos(r.z * 1.9 - uGt * 0.23) + 0.14 * sin(r.x * 4.1 - r.z * 3.3 + uGt * 0.47); vec3 lava = mix(vec3(1.30, 0.44, 0.10), vec3(0.36, 0.06, 0.018), n); vec3 oben = vec3(0.085, 0.036, 0.034) + vec3(0.10, 0.03, 0.015) * (0.5 + 0.4 * sin(r.x * 3.1 + 1.0) * sin(r.z * 2.7));
     return mix(lava, oben, smoothstep(-0.30, 0.16, r.y)) + vec3(1.5, 0.55, 0.14) * pow(max(0.0, 1.0 - abs(r.y - 0.05) * 1.7), 14.0); }`;
@@ -142,19 +145,20 @@ function blasen(plaetze, r) {
     fragmentShader: `uniform sampler2D uFeld; uniform float t; varying vec3 vN, vP; varying float vK, vS; ${RAMPE} void main(){ vec3 m = texture2D(uFeld, vP.xz * 0.16 + vS).rgb; if (vK > 0.0 && m.b * 0.8 + vP.y * 0.4 < vK * 1.3) discard; float r = abs(normalize(vN).z); vec3 c = glutfarbe(0.42 + 0.55 * (1.0 - r) + (0.4 - m.r) * 0.7); c = mix(c, vec3(0.07, 0.025, 0.02), smoothstep(0.45, 0.8, m.r) * smoothstep(0.25, 0.8, vP.y) * 0.85); gl_FragColor = vec4(c, 1.0); }` })); m.frustumCulled = false; m.matrixAutoUpdate = false; return m;
 }
 const maul = (f) => ({ s: f.w * 0.44, rad: f.rad - f.w * 0.28, y: f.top + 0.53 + f.w * 0.16 });   // Lage und Größe des Drachenkopfs über einem großen Fall
+// mx, mz: Ursprung eines Falls, der nicht zur Hallenmitte zeigt (Gänge)
 function faelle(liste, polar, fein) {
   const nx = fein ? 12 : 6, nl = fein ? 26 : 13, pos = [], uv = [], sd = [], aus = [], idx = []; let n = 0;
   for (const f of liste) {
-    const o = polar(f.a, 1), t = polar(f.a + Math.PI / 2, 1), prof = [[f.rad + 3.2, f.top + 0.9], [f.rad + 1.6, f.top + 0.75], [f.rad + 0.7, f.top + 0.25], [f.rad + 0.2, f.top - 0.8], [f.rad, f.top - 2.4]]; for (let k = 1; k <= nl - 4; k++) prof.push([f.rad - 0.5 * (k / (nl - 4)) ** 2, f.top - 2.4 + (LAVA_Y - 0.4 - f.top + 2.4) * k / (nl - 4)]);
-    let len = 0; const b = n; prof.forEach(([rad, y], k) => { if (k) len += Math.hypot(rad - prof[k - 1][0], y - prof[k - 1][1]); const wk = f.w * (k < 4 ? 0.90 : 1 + 0.12 * k / nl) / 2; for (let i = 0; i <= nx; i++) { const s = i / nx * 2 - 1, bu = (1 - s * s) * f.w * 0.085; pos.push(o.x * (rad - bu) + t.x * wk * s, y, o.z * (rad - bu) + t.z * wk * s); uv.push(s, len); sd.push(f.seed, f.w); aus.push(-o.x, k < 3 ? 0.6 : 0, -o.z); n++; } });
+    if (f.nurMaul && f.w > 4) continue; const mx0 = f.mx || 0, mz0 = f.mz || 0, o = polar(f.a, 1), t = polar(f.a + Math.PI / 2, 1), prof = [[f.rad + 3.2, f.top + 0.9], [f.rad + 1.6, f.top + 0.75], [f.rad + 0.7, f.top + 0.25], [f.rad + 0.2, f.top - 0.8], [f.rad, f.top - 2.4]]; for (let k = 1; k <= nl - 4; k++) prof.push([f.rad - 0.5 * (k / (nl - 4)) ** 2, f.top - 2.4 + (LAVA_Y - 0.4 - f.top + 2.4) * k / (nl - 4)]);
+    let len = 0; const b = n; prof.forEach(([rad, y], k) => { if (k) len += Math.hypot(rad - prof[k - 1][0], y - prof[k - 1][1]); const wk = f.w * (k < 4 ? 0.90 : 1 + 0.12 * k / nl) / 2; for (let i = 0; i <= nx; i++) { const s = i / nx * 2 - 1, bu = (1 - s * s) * f.w * 0.085; pos.push(mx0 + o.x * (rad - bu) + t.x * wk * s, y, mz0 + o.z * (rad - bu) + t.z * wk * s); uv.push(s, len); sd.push(f.seed, f.w); aus.push(-o.x, k < 3 ? 0.6 : 0, -o.z); n++; } });
     for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < nx; i++) { const a = b + k * (nx + 1) + i, c = a + nx + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   }
   // Drachenmäuler: ein eigener Strom quillt aus dem Rachen, läuft über den Unterkiefer und stürzt vor dem Vorhang in den See. ZUNGE: Tiefe, Höhe und halbe Breite im Maß des Kopfs (GT_FallMaul)
   const mx = fein ? 10 : 6, ml = fein ? 20 : 10, ZUNGE = [[-0.10, -0.12, 0.24], [0.12, -0.32, 0.25], [0.36, -0.52, 0.25], [0.60, -0.73, 0.25], [0.78, -0.89, 0.25], [0.90, -1.05, 0.26], [0.97, -1.30, 0.28], [0.99, -1.62, 0.30]];
   for (const f of liste) {
-    if (f.w <= 4) continue; const { s: ms, rad: mr, y: my } = maul(f), o = polar(f.a, 1), t = polar(f.a + Math.PI / 2, 1), prof = ZUNGE.map(([z, y, h]) => [mr - z * ms, my + y * ms, h * ms, 0.12]), [er, ey, eh] = prof.at(-1);
+    if (f.w <= 4) continue; const mx0 = f.mx || 0, mz0 = f.mz || 0, { s: ms, rad: mr, y: my } = maul(f), o = polar(f.a, 1), t = polar(f.a + Math.PI / 2, 1), prof = ZUNGE.map(([z, y, h]) => [mr - z * ms, my + y * ms, h * ms, 0.12]), [er, ey, eh] = prof.at(-1);
     for (let k = 1; k <= ml; k++) { const q = k / ml; prof.push([er - 0.4 * q * q, ey + (LAVA_Y - 0.4 - ey) * q, eh * (1 + 0.55 * Math.sqrt(q)), 0.12 + 0.88 * Math.min(1, q * 3)]); }
-    let len = 0; const b = n; prof.forEach(([rad, y, h, frei], k) => { if (k) len += Math.hypot(rad - prof[k - 1][0], y - prof[k - 1][1]); for (let i = 0; i <= mx; i++) { const x = i / mx * 2 - 1, bu = (1 - x * x) * h * (k < 5 ? 0.30 : 0.42), hoch = k < 5 ? 0.72 : 0; pos.push(o.x * (rad - bu * (1 - hoch * 0.4)) + t.x * h * x, y + bu * hoch, o.z * (rad - bu * (1 - hoch * 0.4)) + t.z * h * x); uv.push(x, len); sd.push(f.seed + 7, -h * 2.6); aus.push(-o.x * frei * 0.8, 0, -o.z * frei * 0.8); n++; } });
+    let len = 0; const b = n; prof.forEach(([rad, y, h, frei], k) => { if (k) len += Math.hypot(rad - prof[k - 1][0], y - prof[k - 1][1]); for (let i = 0; i <= mx; i++) { const x = i / mx * 2 - 1, bu = (1 - x * x) * h * (k < 5 ? 0.30 : 0.42), hoch = k < 5 ? 0.72 : 0; pos.push(mx0 + o.x * (rad - bu * (1 - hoch * 0.4)) + t.x * h * x, y + bu * hoch, mz0 + o.z * (rad - bu * (1 - hoch * 0.4)) + t.z * h * x); uv.push(x, len); sd.push(f.seed + 7, -h * 2.6); aus.push(-o.x * frei * 0.8, 0, -o.z * frei * 0.8); n++; } });
     for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < mx; i++) { const a = b + k * (mx + 1) + i, c = a + mx + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   }
   const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['uv', uv, 2], ['sd', sd, 2], ['aus', aus, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(idx);
@@ -190,8 +194,8 @@ function saeulen(key, M) {
 // für sichtfeld() (erzherz.js). verdeckt: für die Zellen der Bausteine · halle(x, z): ist von hier etwas von der Halle zu sehen?
 function gangsicht(L) {
   if (!L.gang) return { verdeckt: undefined, halle: () => true };
-  const GS = 0.75, X0 = -16.5, Z0 = 73, CW = 50, CH = 104, W = new Uint8Array(CW * CH); for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) W[j * CW + i] = L.walk(X0 + (i + 0.5) * GS, Z0 + (j + 0.5) * GS, 0.15) ? 1 : 0;
-  const feld = sichtfeld({ GS, X0, Z0, CW, CH, walk: (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && W[j * CW + i] === 1 }, 45), MUND = [-2.2, 0, 78.3, 2.2, 0, 80.2];
+  const GS = 0.75, X0 = -33, Z0 = 73, CW = 98, CH = 176, W = new Uint8Array(CW * CH); for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = X0 + (i + 0.5) * GS, z = Z0 + (j + 0.5) * GS; W[j * CW + i] = L.walk(x, z, 0.15) || z > 82 && imRaum(x, z, 0.1) ? 1 : 0; }
+  const feld = sichtfeld({ GS, X0, Z0, CW, CH, walk: (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && W[j * CW + i] === 1 }, 62), MUND = [-2.2, 0, 78.3, 2.2, 0, 80.2];
   const halle = (x, z) => z < 81 || !feld(x, 0, z, MUND, 0);
   return { halle, verdeckt: (x, y, z, B, b) => B[b + 5] < 82 ? !halle(x, z) : z < 76 ? B[b + 2] > 97.5 : feld(x, y, z, B, b) };
 }
@@ -274,32 +278,15 @@ export function baueGlutthron(L, scene, Q = 1) {
   // Neue Stücke aus „Lebendige Welten“ (lebensplan.js)
   for (const o of L.leben || []) if (!imBau(o.x, o.z, 0) || L.walk(o.x, o.z)) (o.n === 'Basaltinsel' || Math.hypot(o.x, o.z) < 52 && o.y < 1 ? gross : fest)(o.n, o.x, o.y, o.z, o.rot, o.s);
 
-  // ---- Spawnraum und Gänge: Säulenwände entlang der Außenlinie, Decke aus hängenden Säulen
-  if (L.gang) {
-    const R = L.room, segs = L.gang.slice(0, -1).map((p, i) => [...p, ...L.gang[i + 1]]), im = (x, z, pad) => L.walk(x, z, pad), w0 = L.CHW + 0.12; let nr = 0;
-    const wand = (x, z, nx, nz, h = 1) => { if (z < 80.0 || im(x, z, -0.12)) return; fest('Wand' + ((nr % 7 === 3) ? 3 : 1 + nr % 2), x, y0 - 0.06, z, Math.atan2(nx, nz), V(1.08, h * (0.98 + 0.08 * z_()), 1), 'gang'); nr++; };
-    for (const [ax, az, bx, bz] of segs) { const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.max(1, Math.round(l / 1.6)); for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const t = (i + 0.5) / n * l; wand(ax + ux * t - uz * w0 * s, az + uz * t + ux * w0 * s, uz * s, -ux * s); } }
-    L.gang.forEach(([x, z], k) => { if (k && k < L.gang.length - 1) for (let i = 0; i < 8; i++) { const w = i / 8 * 6.283 + 0.39; wand(x + Math.sin(w) * w0, z + Math.cos(w) * w0, -Math.sin(w), -Math.cos(w)); } });
-    for (const [x, z, ux, uz] of L.gangEcken || []) wand(x + ux * (w0 + 0.42), z + uz * (w0 + 0.42), -ux, -uz);   // schließt die Fuge in der Außenecke
-    // Gestein hinter den Säulen: füllt Spalten und den Raum über den Wänden
-    { const pos = [], quad = (ax, az, bx, bz, h) => pos.push(ax, y0 - 0.3, az, bx, y0 - 0.3, bz, bx, h, bz, ax, y0 - 0.3, az, bx, h, bz, ax, h, az), o = L.CHW + 1.15;
-      for (const [ax, az, bx, bz] of segs) { const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.ceil(l / 0.8); for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const f = (t) => [ax + ux * t - uz * o * s, az + uz * t + ux * o * s], a = f(i / n * l), b = f((i + 1) / n * l), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (mz > 83 && !im(mx, mz, 0.3) && !im(...a, 0.12) && !im(...b, 0.12)) quad(...a, ...b, y0 + 9.2); } }
-      for (const [x, z] of L.gang.slice(1, -1)) for (let i = 0; i < 16; i++) { const f = (w) => [x + Math.sin(w) * o, z + Math.cos(w) * o], a = f(i / 16 * 6.283), b = f((i + 1) / 16 * 6.283); if (!im((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.3) && !im(...a, 0.12) && !im(...b, 0.12)) quad(...a, ...b, y0 + 9.2); }
-      for (let i = 0; i < 40; i++) { const f = (w) => [R.x + Math.sin(w) * (R.r + 1.15), R.z + Math.cos(w) * (R.r + 1.15)], a = f(i / 40 * 6.283), b = f((i + 1) / 40 * 6.283); if (!im((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.3) && !im(...a, 0.12) && !im(...b, 0.12)) quad(...a, ...b, y0 + 9.2); }
-      for (const [xa, za, xb, zb] of [[-3.1, 83.5, 3.1, 91], [-16, 91, 19, 151]]) pos.push(xa, y0 + 9.1, za, xb, y0 + 9.1, za, xb, y0 + 9.1, zb, xa, y0 + 9.1, za, xb, y0 + 9.1, zb, xa, y0 + 9.1, zb);   // vorn nur über dem Gang, sonst ragt die Platte in die Halle
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, felsstoff(0x8a7e7c, 0.17)); m.matrixAutoUpdate = false; group.add(m); }
-    const nR = 34; for (let i = 0; i < nR; i++) { const w = i / nR * 6.283; wand(R.x + Math.sin(w) * (R.r + 0.12), R.z + Math.cos(w) * (R.r + 0.12), -Math.sin(w), -Math.cos(w), 1.56); }
-    for (let z = 80.8; z < 149; z += 1.5) for (let x = -14; x < 17; x += 1.5) { if (!im(x, z, 1.45)) continue; const dr = Math.hypot(x - R.x, z - R.z), hoch = dr < R.r + 1.3 ? 0.95 + 2.3 * Math.sqrt(1 - Math.min(1, dr / R.r)) : 0; fest(z_() < 0.5 ? 'Decke1' : 'Decke2', x, y0 + 5.55 + hoch + z_() * 0.25, z, Math.floor(z_() * 2) * Math.PI, 1.0, 'gang'); }
-  }
-
   // ---- Begehbarer Boden
   {
     const pos = [], glut = [], uv = [], idx = []; let n = 0;
     const heiss = (x, z) => { let k = 0; for (const p of L.pools) k += Math.max(0, 1 - (Math.hypot(x - p.x, z - p.z) - p.r) / 2.0) ** 2 * 0.8; for (const [gx, gz, gk] of L.gangGlut || []) k += Math.max(0, 1 - Math.hypot(x - gx, z - gz) / 3.4) ** 2 * gk; return Math.min(1, k); };
     const vert = (x, y, z, rand) => { pos.push(x, y, z); uv.push(x / 4.8, z / 4.8); glut.push(Math.min(1, heiss(x, z) + rand * 0.24)); return n++; };
     const scheibe = (cx, cz, rad, y, ringe, seg) => { const b = n; vert(cx, y, cz, 0); for (let j = 1; j <= ringe; j++) for (let i = 0; i < seg; i++) { const a = i / seg * 6.283, rr = rad * j / ringe; vert(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, j === ringe ? 1 : j === ringe - 1 ? 0.3 : 0); } for (let i = 0; i < seg; i++) idx.push(b, b + 1 + (i + 1) % seg, b + 1 + i); for (let j = 1; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = b + 1 + (j - 1) * seg + i, c = b + 1 + (j - 1) * seg + (i + 1) % seg; idx.push(a, c, a + seg, c, c + seg, a + seg); } };
+    const band5 = (ax, az, bx, bz, w) => { const l = Math.hypot(bx - ax, bz - az), qx = (bz - az) / l, qz = -(bx - ax) / l, S = Math.ceil(l / 1.2), b = n; for (let j = 0; j <= S; j++) for (const k of [-1, -0.75, 0, 0.75, 1]) vert(ax + (bx - ax) * j / S + qx * w * k, y0 + 0.012, az + (bz - az) * j / S + qz * w * k, Math.abs(k) === 1 ? 1 : 0); for (let j = 0; j < S; j++) for (let i = 0; i < 4; i++) { const a = b + j * 5 + i; idx.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } };
     if (!KRONE) scheibe(0, 0, PLAT_R + 0.3, 0, 27, 96); scheibe(L.island.x, L.island.z, L.island.r + 0.3, L.island.y + 0.005, 6, 36); scheibe(L.ledge.x, L.ledge.z, L.ledge.r + 0.3, L.ledge.y + 0.005, 7, 40); for (const i of L.festung.inseln) scheibe(i.x, i.z, i.r + 0.3, i.y + 0.005, 6, 36);
-    if (L.gang) { const C = 0.75; for (let z = 79.5; z < 148; z += C) for (let x = -14; x < 17; x += C) { if (!L.walk(x + C / 2, z + C / 2, z > 82 ? 0.75 : 0.2)) continue; const y = y0 + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); } scheibe(L.room.x, L.room.z, L.room.r + 0.3, y0 + 0.008, 7, 44); }
+    if (L.gang) { const C = 0.75, zelle = (x, z) => z < 82 ? L.walk(x, z, 0.2) : imGang(x, z, 0.75) && !imOffen(x, z) && !(z < 90 && Math.abs(x) > 3); for (let z = 79.5; z < 204; z += C) for (let x = -31.5; x < 36; x += C) { if (!zelle(x + C / 2, z + C / 2)) continue; const y = y0 + 0.004, a = vert(x, y, z, 0), b = vert(x + C, y, z, 0), c = vert(x, y, z + C, 0), d = vert(x + C, y, z + C, 0); idx.push(a, c, b, b, c, d); } for (const t of TEILE5) if (t.k === 'k' && (t.offen || t.n === 'wende')) scheibe(t.x, t.z, t.r + 0.3, y0 + 0.008, 6, 40); else if (t.k === 's' && t.offen && t.hw) band5(t.ax, t.az, t.bx, t.bz, t.hw + 0.25); { const t = TEILE5[1]; band5(0, 162, 0, 154, t.hw + 0.25); } }
     for (const d of L.dams) { const S = 12, b = n; for (let j = 0; j <= S; j++) { const z = d.z0 - 0.5 + (d.z1 - d.z0 + 1) * j / S, y = L.pathY(Math.max(d.z0, Math.min(d.z1, z))) + 0.012; for (const x of [-L.HW - 0.25, 0, L.HW + 0.25]) vert(x, y, z, x ? 1 : 0); } for (let j = 0; j < S; j++) for (let i = 0; i < 2; i++) { const a = b + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
     const N = new Float32Array(n * 3); for (let i = 1; i < N.length; i += 3) N[i] = 1; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('glut', new THREE.Float32BufferAttribute(glut, 1)); g.setIndex(idx);
     const m = stoff(new THREE.MeshLambertMaterial({ map: GT.boden, side: THREE.DoubleSide }), 'fels'), vor = m.onBeforeCompile;
@@ -315,10 +302,11 @@ export function baueGlutthron(L, scene, Q = 1) {
   }
 
   // ---- Lavasee, Becken, Blasen
+  const lavastoff = seeStoff(fogColor, fein);
   {
     const ringe = fein ? 26 : 12, seg = fein ? 72 : 40, g = new THREE.CircleGeometry(1, 3), pos = [0, 0, 0], idx = []; g.dispose(); for (let j = 1; j <= ringe; j++) for (let i = 0; i < seg; i++) { const a = i / seg * 6.283, rr = (WALL_R + 14) * j / ringe; pos.push(Math.cos(a) * rr, 0, Math.sin(a) * rr); }
     for (let i = 0; i < seg; i++) idx.push(0, 1 + (i + 1) % seg, 1 + i); for (let j = 1; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = 1 + (j - 1) * seg + i, c = 1 + (j - 1) * seg + (i + 1) % seg; idx.push(a, c, a + seg, c, c + seg, a + seg); }
-    const S = new THREE.BufferGeometry(); S.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); S.setAttribute('ufer', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); S.setIndex(idx); const mat = seeStoff(fogColor, fein), see = new THREE.Mesh(S, mat); see.position.y = LAVA_Y; see.matrixAutoUpdate = false; see.updateMatrix(); see.frustumCulled = false; halle.add(see);
+    const S = new THREE.BufferGeometry(); S.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); S.setAttribute('ufer', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); S.setIndex(idx); const mat = lavastoff, see = new THREE.Mesh(S, mat); see.position.y = LAVA_Y; see.matrixAutoUpdate = false; see.updateMatrix(); see.frustumCulled = false; halle.add(see);
     const pp = [], uf = [], py = 0.035 + BODEN5; for (const p of L.pools) { const n = 28; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283; pp.push(p.x, py, p.z, p.x + Math.cos(b) * p.r, py, p.z + Math.sin(b) * p.r, p.x + Math.cos(a) * p.r, py, p.z + Math.sin(a) * p.r); uf.push(1, 1, 1); } if (!KRONE) fest('Beckenrand', p.x, 0, p.z, p.r * 3, p.r / 2, 'becken' + p.r); }
     const B = new THREE.BufferGeometry(); B.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); B.setAttribute('ufer', new THREE.Float32BufferAttribute(uf, 1)); const bm = new THREE.Mesh(B, mat); bm.matrixAutoUpdate = false; halle.add(bm);
     const O = []; for (const p of L.pools) for (let i = 0; i < 4; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * p.r * 0.72; O.push([p.x + Math.cos(a) * d, 0.02 + BODEN5, p.z + Math.sin(a) * d, 0.14 + r() * 0.26]); }
@@ -346,6 +334,9 @@ export function baueGlutthron(L, scene, Q = 1) {
   halle.add(punkte(Math.round(260 * Q), 0x3a2c2a, 0.16, () => { const a = r() * 6.283, d = Math.sqrt(r()) * 54; return [[Math.sin(a) * d, Math.cos(a) * d + 8, r(), 0.5 + r()], [r(), r(), r(), r()]]; }, 'float k = fract(sa.z + t * 0.022 * sa.w); transformed = vec3(sa.x + sin(t * 0.5 + sb.x * 40.0) * 1.6, 17.0 - k * 19.0, sa.y + cos(t * 0.43 + sb.y * 31.0) * 1.6); gr = 0.5 + sb.z; vA = sin(k * 3.14159) * (0.5 + 0.4 * sin(t * 2.0 + sb.w * 40.0));', true));
   halle.add(punkte(Math.round((fein ? 420 : 200) * Q), 0xff9a34, 0.55, (i) => { const f = falls[i % falls.length], vorn = f.w > 4 && i % 2, p = polar(f.a, vorn ? f.rad - f.w * 0.72 : f.rad - 0.9), t = polar(f.a + Math.PI / 2, (r() - 0.5) * f.w * (vorn ? 0.36 : 0.95)), o = polar(f.a, 1), v = 1.2 + r() * 2.8; return [[p.x + t.x, p.z + t.z, r(), 0.9 + r() * 0.9], [-o.x * v + (r() - 0.5) * 2, 3.5 + r() * (f.w > 4 ? 6.5 : 3), -o.z * v + (r() - 0.5) * 2, r()]]; }, `float k = fract(sa.z + t / (sa.w * 1.9)), s = k * sa.w * 1.5; transformed = vec3(sa.x + sb.x * s, ${LAVA_Y.toFixed(1)} + sb.y * s - 4.6 * s * s, sa.y + sb.z * s); gr = 0.4 + sb.w * 0.9; vA = (1.0 - k * 0.75) * step(${(LAVA_Y - 0.1).toFixed(1)}, transformed.y);`));
 
+  // ---- Weg vom Startraum zum Schwarzen Tor (gang5.js, gangbau5.js)
+  const gangwelt = L.gangplan ? baueGang(L, { F, group, licht, fest: (...a) => fest(...a), felsstoff, lava: lavastoff, faelle, blasen, maul, leuchten, verdeckt: sicht.verdeckt, y0, LAVA_Y, fein, wurf: z_, U, ton: sfx }) : null;
+
   // ---- Portale
   const portal = (c1, c2, c3) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.t, uFeld: U.feld, c1: { value: new THREE.Color(c1) }, c2: { value: new THREE.Color(c2) }, c3: { value: new THREE.Color(c3) }, on: { value: 1 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float t, on; uniform vec3 c1, c2, c3; uniform sampler2D uFeld; varying vec2 vU; void main(){ vec2 p = (vU - 0.5) * 2.0; float d = length(p), w = atan(p.y, p.x); vec2 q = vec2(w * 0.4775 + d * 0.9 - t * 0.06, log(d + 0.06) * 0.42 + t * 0.10); float a = texture2D(uFeld, q * vec2(1.0, 1.0)).g, b = texture2D(uFeld, vec2(w * 0.9549 - d * 1.3 + t * 0.09, log(d + 0.05) * 0.8 + t * 0.21)).b, arm = 0.5 + 0.5 * sin(w * 3.0 + log(d + 0.03) * 5.5 + t * 1.6);
@@ -360,12 +351,8 @@ export function baueGlutthron(L, scene, Q = 1) {
   // Dieselben Helfer für Plätze aus der ersten Fassung (umgerechnet mit L.neu; y = null: auf den Boden)
   const alt = (fn) => (key, x, y, z, ...o) => { const [a, b] = N(x, z); fn(key, a, y ?? L.heightAt(a, b), b, ...o); }, festN = alt(fest), grossN = alt(gross), sockelN = alt(sockel), flammeN = (x, y, z, ...o) => { const [a, b] = N(x, z); flamme(a, y, b, ...o); };
   if (L.room) {
-    const R = L.room; for (const k of [-1, 1]) { fest('Becken', R.x + k * 4.2, y0, R.z - 2.5, 0, 1.1); fest('Banner', R.x + k * 4.4, y0, R.z + 6.1, Math.atan2(-k * 4.4, -6.1), V(1, 0.9, 1)); flamme(R.x + k * 4.2, y0 + 2.0, R.z - 2.5, 9, 1.1); }
-    for (const [n, dx, dz, rot, sc] of [['Schaedel', -5.8, 2.5, 0.6, 1.2], ['Urne', 6.2, 1.8, 0.3, 1.1], ['Truemmer', -6.6, -1.4, 1.2, 0.9], ['Helm', 5.0, -4.3, 2, 1.0], ['Klinge', -4.6, -4.4, 0.8, 1], ['Glutpilz', 7.6, -1.6, 0.4, 0.8], ['Glutpilz', -7.4, 0.6, 2.2, 0.7], ['Aschefarn', -7.2, 3.6, 1, 0.9], ['Aschefarn', 7.3, 3.2, 3, 0.8]]) fest(n, R.x + dx, y0, R.z + dz, rot, sc);
-    for (const [x, z, n, rot, sc] of L.gangDeco || []) fest(n, x, y0, z, rot, sc);
-    // Einrichtung der Gänge (layout5.js): kipp lehnt ein Stück an die Wand, hoch hängt es an die Decke
-    for (const o of L.gangSchmuck || []) { if (o.kipp && lib['GT_' + o.n]) F.add('GT_' + o.n, new THREE.Matrix4().compose(V(o.x, y0 + (o.y || 0) + (o.hoch || 0), o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.kipp, o.rot, 0, 'YXZ')), V(o.s, o.s, o.s))); else fest(o.n, o.x, y0 + (o.hoch || 0), o.z, o.rot, o.s); }
-    for (const [x, y, z, r, c] of L.gangLicht || []) licht.push({ x, y, z, r, c });
+    const R = L.room; for (const k of [-1, 1]) { fest('Becken', R.x + k * 6.0, y0, R.z - 4.2, 0, 1.35); fest('Banner', R.x + k * 5.2, y0, R.z + 10.6, Math.atan2(-k * 5.2, -10.6), 1.2); flamme(R.x + k * 6.0, y0 + 2.3, R.z - 4.2, 12, 1.2); }
+    for (const [n, dx, dz, rot, sc] of [['Schaedel', -8.4, 3.6, 0.6, 1.3], ['Urne', 9.0, 4.4, 0.3, 1.2], ['Truemmer', -9.8, -2.6, 1.2, 1], ['Helm', 7.2, -6.6, 2, 1.0], ['Klinge', -6.8, -7.2, 0.8, 1.1], ['Glutpilz', 11.0, -4.6, 0.4, 0.9], ['Glutpilz', -11.2, 2.2, 2.2, 0.8], ['Aschefarn', -10.4, 5.4, 1, 1], ['Aschefarn', 10.6, 5.6, 3, 0.9]]) fest(n, R.x + dx, y0, R.z + dz, rot, sc);
   }
   for (const [n, x, z, rot, s] of [['Schaedel', -4.5, 63, 0.6, 1.3], ['Schaedel', 2.6, 41.8, 2, 1.2], ['Truemmer', 5.2, 63.9, 0.4, 1], ['Urne', -5.6, 64.8, 0, 1], ['Truemmer', -4.3, 36.8, 2, 1], ['Helm', -4.6, 61, 0.66, 0.97], ['Splitter', -3.7, 62, 0.36, 0.83], ['Klinge', -5.1, 59.9, 0.47, 0.86], ['Lilie', -5.74, 63.74, 0.29, 0.69], ['Splitter', 4.7, 61.5, 0.23, 0.7], ['Schaedel', 4.6, 60.1, 0.62, 0.94], ['Lilie', -2.9, 35.5, 2.11, 0.74], ['Splitter', 3.5, 43, 0.6, 0.75], ['Aschefarn', 5.9, 65.6, 1, 0.8], ['Glutpilz', -6.6, 60.6, 2, 0.7], ['Aschefarn', 5.3, 42.6, 3, 0.75], ...(KRONE ? [] : [['Schaedel', -3, 20.5, 1, 1.4], ['Schaedel', 9, -6, 4, 1], ['Schaedel', -11, 4, 2, 1]])]) festN(n, x, null, z, rot, s);
   if (KRONE) for (const [n, x, z, rot, s] of L.arenaDeko) fest(n, x, BODEN5, z, rot, s);
@@ -395,7 +382,7 @@ export function baueGlutthron(L, scene, Q = 1) {
   {
     const pos = [], idx = [], al = [], schatten = (x, y, z, rx, rz = rx) => { const o = al.length / 4; pos.push(x, y + 0.016, z); al.push(0, 0, 0, 0.72); for (let j = 0; j < 14; j++) { const a = j * Math.PI / 7; pos.push(x + rx * Math.sin(a), y + 0.016, z + rz * Math.cos(a)); al.push(0, 0, 0, 0); idx.push(o, o + j + 1, o + 1 + (j + 1) % 14); } };
     const boden = (x, z) => z > 79 ? y0 + 0.006 : L.heightAt(x, z), mal = (n, x, y, z, yaw, k) => { const B = lib['GT_' + n]?.box; if (!B || Math.abs(y - boden(x, z)) > 0.16) return; const c = Math.cos(yaw), w = Math.sin(yaw), kx = k.x ?? k, kz = k.z ?? k, mx = (B.min.x + B.max.x) / 2 * kx, mz = (B.min.z + B.max.z) / 2 * kz, hx = (B.max.x - B.min.x) / 2 * kx, hz = (B.max.z - B.min.z) / 2 * kz, X = x + mx * c + mz * w, Z = z - mx * w + mz * c, q = /Banner|Fackel|farn|Lilie/.test(n) ? 0.8 : 1.3, m = 0.10; schatten(X, boden(X, Z), Z, q * Math.hypot(hx * c, hz * w) + m, q * Math.hypot(hx * w, hz * c) + m); };
-    for (const [n, x, y, z, yaw = 0, k = 1] of steht) mal(n, x, y, z, yaw, k); for (const o of L.gangSchmuck || []) if (o.kipp) mal(o.n, o.x, y0, o.z, o.rot, o.s);
+    for (const [n, x, y, z, yaw = 0, k = 1] of steht) mal(n, x, y, z, yaw, k); for (const o of L.gangplan?.schmuck || []) if (o.kipp && !o.hoch) mal(o.n, o.x, y0, o.z, o.rot, o.s);
     if (!KRONE) schatten(L.bossChest.x, 0, L.bossChest.z, 1.1); for (const c of L.chests) schatten(c.x, L.heightAt(c.x, c.z), c.z, 1.1);
     const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(al, 4)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.matrixAutoUpdate = false; m.renderOrder = 2; group.add(m);
   }
@@ -417,7 +404,7 @@ export function baueGlutthron(L, scene, Q = 1) {
       nimmLuft(wetter ? { ...LUFT5, glut: 0.16 + (U.heat.value - 1) * 0.14 } : null, t); wetter?.update(dt, t, camPos);
       FROST.value = 0; RFT.value = t; halle.visible = sicht.halle(camPos.x, camPos.z); U.heat.value += (heatT + ausbruch.puls * 0.7 - U.heat.value) * Math.min(1, dt * (ausbruch.puls > 0 ? 2.4 : 0.8)); ausbruch.update(dt, t);
       if (exitTarget) { if (heimAuf.k < 1 || !heim.an || exitOn < 1) { heimAuf.update(dt, t, fx); heb(); } if (heimAuf.k >= 1) heim.auf(); heim.update(dt, t, fx); } exitOn = Math.min(1, heim.offen); exitGlow.material.opacity = exitOn * (0.26 + Math.sin(t * 3) * 0.06);
-      krone?.update(dt, t, camPos); if (burg) { burg.gruppe.visible = halle.visible || camPos.z < 100; burg.update(dt, t, camPos, fx); } glowBig.material.opacity = 0.26 + Math.sin(t * 1.7) * 0.04 + (U.heat.value - 1) * 0.12; flameGlow.material.size = 1.9 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.06; core.intensity = 6 + U.heat.value * 3 + Math.sin(t * 2.3) * 1.2;
+      krone?.update(dt, t, camPos); gangwelt?.update(dt, camPos, fx); if (burg) { burg.gruppe.visible = halle.visible || camPos.z < 100; burg.update(dt, t, camPos, fx); } glowBig.material.opacity = 0.26 + Math.sin(t * 1.7) * 0.04 + (U.heat.value - 1) * 0.12; flameGlow.material.size = 1.9 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.06; core.intensity = 6 + U.heat.value * 3 + Math.sin(t * 2.3) * 1.2;
       if (!fx) return; emit += dt * 14 * Q; let n = Math.floor(emit); emit -= n;
       while (n-- > 0) { const p = L.pools[Math.floor(Math.random() * L.pools.length)]; if (Math.random() < 0.6 && Math.hypot(p.x - camPos.x, p.z - camPos.z) < 28) { const a = Math.random() * 6.283, d = Math.random() * p.r * 0.85; fx.emit(tmp.set(p.x + Math.cos(a) * d, 0.1, p.z + Math.sin(a) * d), 2, Math.random() < 0.5 ? 0xff7a20 : 0xffc050, { speed: 1.1, life: 0.9, gravity: 2.4, spread: 0.6, dir: V(0, 1.4, 0) }); } }
       for (let i = 0; i < 2; i++) if (Math.random() < dt * 9) fx.emit(tmp.set(flames[i * 3], flames[i * 3 + 1] - 0.1, flames[i * 3 + 2]), 1, 0xffa040, { speed: 0.4, life: 0.6, gravity: -2 });

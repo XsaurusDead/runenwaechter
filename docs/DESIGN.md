@@ -1715,3 +1715,14 @@ Alle Maße der Mine hängen an `GS` (Rastermaß 1,25 m) und `WEIT`: Hauptstrecke
 - **Fels:** `saalschale` baut die Kuppel nach `SAALPROFIL` mit Kragen zur Strecke, `aufsetzen` rückt Tropfsteine und Drusen per Strahl an den wirklich gebauten Fels. `L.imSaal` (0 Strecke, 1–6 Halle, 255 Stadt) steuert Lichtfeld und Sichtfeld.
 - **Königsstrecken:** Bis zu neun Strecken bekommen statt Holz Steinbögen, Wandpfeiler mit Laternen und Pflaster (`koenigsstrecken`; in der Variante „zerfall“ höchstens fünf).
 - **Kammern und Kreuzungen:** Kräne, Stände, Pochwerk und Straßenlampen der Stadt in freien Ecken.
+
+## Ebene 5: die Gänge des Höllenschlunds (`gang5.js`, `gangbau5.js`)
+Der Weg vom Ankunftsraum zur großen Halle ist kein schmaler Gang mehr, sondern eine Folge riesiger Kammern (begehbar 2350 statt 590 m², Decken 9,6 bis 18 m hoch).
+- **`gang5.js`** (reine Rechnung): `TEILE5` nennt alle Teile mit Weg (`hw`, `r`) und Raum (`aw`, `ar`), dazu Decken, Kanten, Kollision und `richteGang` (Einrichtung, Licht, Lager, Truhen). Offene Teile haben links und rechts Lava.
+- **Kammern:** Drachengerippe, Lavakessel mit Dammweg, Kettenbrücke über die Schlucht, Ahnenhalle mit zehn Wächterstatuen, Seelenkammer mit Orgel, Dornengang, Hof der Höllenglocke. `KAMMERN5` trägt die Namen (erscheinen beim ersten Betreten und auf der Weltenkarte).
+- **`gangbau5.js`** (Bild): Wände und Decke aus Basaltsäulen in Stufen, geschlossene Felsschale dahinter, Türstürze an niedrigeren Durchgängen, Lavaströme aus Drachenmäulern, Riesenketten, blinzelnde Augen im Fels, Grollen mit rieselndem Staub alle 24 bis 46 Sekunden.
+- **Licht:** Die Lichtkarten der Halle (`glutthron.js`) reichen bis z = 210. In den Gängen ist das Grundlicht dunkler, die Lava leuchtet von unten.
+- **Fliegen:** `L.gangFrei` erlaubt den Besen auch über Lava, `voraus()` in `fliegen.js` senkt ihn rechtzeitig vor niedrigeren Decken. `col.resolve(pos, r, y)` beachtet im Flug die Oberkanten.
+
+### Fernstufen auf geteilten Ecken
+`geteilt()` in `assets.js` legt gleiche Ecken einfarbiger Bausteine zusammen. Alle Fernstufen (`fern`, `weit`, `horizont`, `vor`) werden dabei mit umgeschrieben. Vorher zeigten die ferneren Stufen auf falsche Ecken, und leuchtende Streifen zogen quer durch die Welt.
