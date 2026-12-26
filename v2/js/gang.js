@@ -8,8 +8,9 @@ import { creatures } from './assets.js';
 const BEIN = /^(Leg|Knee|Knie|Foot)/, ARM = /^(Arm|Elbow)/, V = () => new THREE.Vector3();
 
 // weit: um wie viel die Beine im Lauf weiter ausholen, arm: dasselbe für die Arme, sprung: Anteil der Flugphase (0 = immer ein Fuß am Boden)
-export function gangart(key, { weit = 1.7, arm = 1.25, sprung = 0.5 } = {}) {
-  const src = creatures[key], move = src?.clips.Move, idle = src?.clips.Idle; if (!move || !idle || src.gang) return;
+// fest: Das Modell bringt einen eigenen Clip „Lauf“ mit, { Move, Lauf } = Tempo der Sohlen aus dem Bauplan der Clips
+export function gangart(key, { weit = 1.7, arm = 1.25, sprung = 0.5, fest = null } = {}) {
+  const src = creatures[key], move = src?.clips.Move, idle = src?.clips.Idle; if (!move || !idle || src.gang) return; if (fest && src.clips.Lauf) { src.gang = fest; return; }
   const root = SkeletonUtils.clone(src.scene), mixer = new THREE.AnimationMixer(root), bones = [], haut = [];
   root.traverse(o => { if (o.isBone) bones.push(o); if (o.isSkinnedMesh) haut.push(o); });
   const stelle = (clip, t) => { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.play(); mixer.setTime(Math.min(t, clip.duration * 0.9999)); root.updateMatrixWorld(true); };
