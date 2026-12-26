@@ -367,6 +367,12 @@ export function makeLayout1(seed = 1337) {
   L.lanterns = []; L.stones = []; L.flowers = []; L.small = []; L.rocks = []; L.trees = []; L.bushes = []; L.grass = [];
   baueOrte({ L, q: makeRng((seed ^ 0x3e17) >>> 0), S, fence, felsKreis });
   ankunft1({ L, q: makeRng((seed ^ 0x2b9d) >>> 0), S, fence, felsKreis }, frame({ k: 'ankunft', x: L.start.x, z: L.start.z, rot: face(L.start.x, L.start.z, L.cross.x, L.cross.z) }));
+  // Was ein Ort auf einen Weg stellt (Baum, Fels, Laterne), rückt an den Wegrand; ist dort kein Platz, entfällt es
+  const wegfrei = () => { for (const [N, tag] of [['trees', 'tree'], ['rocks', 'rock'], ['lanterns', 'lantern']]) L[N] = L[N].filter(o => {
+    const c = L.col.all.find(c => !c.t && c.tag === tag && Math.hypot(c.x - o.x, c.z - o.z) < (tag === 'rock' ? 1.2 * o.s : 0.01)); if (!c || L.pathDist(c.x, c.z) - c.r >= 0.7) return true;
+    L.col.entferne(new Set([c])); for (let d = 0.4; d < 3.4; d += 0.3) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d, p = { x, z }; if (L.pathDist(x, z) - c.r < 0.95) continue; L.col.resolve(p, c.r + 0.1); if (Math.hypot(p.x - x, p.z - z) > 0.02) continue; o.x += x - c.x; o.z += z - c.z; L.col.addCircle(x, z, c.r, tag); return true; }
+    return false; }); };
+  wegfrei();
   // Freier Platz: kein Hindernis im Umkreis rad
   const clear = (x, z, rad) => { const p = { x, z }; L.col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };
   // ---- Laternen entlang der Wege
@@ -621,6 +627,7 @@ export function makeLayout1(seed = 1337) {
       for (let k = 0, n = 0, a = qr(0, 6.283); k < 14 && n < 3; k++, a += 1.25) { const d = qr(12, 14.5), sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d; if (L.pathDist(sx, sz) < 2.6 || !clear(sx, sz, 1.5)) continue; const rot = qr(0, 6.283); deko('N_Stumpf', sx - x, sz - z, rot, qr(0.85, 1.15)); L.col.addSeg(sx + Math.cos(rot) * 0.7, sz - Math.sin(rot) * 0.7, sx - Math.cos(rot) * 0.7, sz + Math.sin(rot) * 0.7, 0.75, 'prop'); n++; }
       for (const k of ['grass', 'flowers', 'small', 'wheat', 'bushes']) if (L[k]) L[k] = L[k].filter(o => { const d = Math.hypot(o.x - x, o.z - z); return d > (k === 'bushes' ? 4.5 : 2.5) && !L.miniDeko.some(e => e.n !== 'N_Suhle' && Math.hypot(o.x - e.x, o.z - e.z) < (e.n === 'N_Stumpf' ? 1.1 : 0.7)); });
       camp('keiler', x, z, ['keiler'], { tight: 0, wake: 46 }); L.miniOrt = { x, z }; } }
+  wegfrei();   // und noch einmal für alles, was danach dazukam
   // ---- Eingänge frei halten: vor jeder Haustür und jeder Turmtür bleibt eine Gasse (3,2 m breit, 5 m tief) ohne Dinge und ohne Kollision
   { const gates = [...L.houses.map(h => ({ o: h, dx: h.type === 'C' ? 1 : 0, z0: h.l / 2 - 0.3, z1: h.l / 2 + 5 })), ...L.towers.map(T => ({ o: T, dx: 1, z0: 1.7, z1: 6.5 }))];
     const inGate = (x, z, m = 0) => gates.some(g => { const c = Math.cos(g.o.rot), sn = Math.sin(g.o.rot), dx = x - g.o.x, dz = z - g.o.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx - g.dx) < 1.6 + m && lz > g.z0 - m && lz < g.z1 + m; });
