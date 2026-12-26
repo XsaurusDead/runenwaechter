@@ -222,8 +222,12 @@ export const tierLabel = (a, tier) => a.labels ? a.labels[tier - 1] : a.tiers[ti
 // Platz 1 nutzt den bisherigen Schlüssel – wer schon gespielt hat, findet seinen Fortschritt dort wieder.
 export const SLOTS = [1, 2, 3];
 const keyOf = (n) => n === 1 ? 'runenwaechter2.profil' : 'runenwaechter2.profil.' + n;
-const read = (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
-const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* egal */ } };
+// Vorführung (Adresse mit ?vorfuehrung): eigene Spielstände nur im Arbeitsspeicher, mit allen Besen, Münzen, Rubinen und offenen Ebenen. Die echten Spielstände werden weder gelesen noch geändert
+const VORFUEHRUNG = (() => { try { return new URLSearchParams(location.search).has('vorfuehrung'); } catch (e) { return false; } })(), PROBE = {};
+if (VORFUEHRUNG) for (const n of SLOTS) PROBE[keyOf(n)] = JSON.stringify({ v: 6, label: 'Vorführung', coins: 50000, rubine: 5, besen: { da: Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => [i, [0]])), an: 5, skin: {} } });
+const probe = (k) => VORFUEHRUNG && /^runenwaechter2\.(profil|slot)/.test(k);
+const read = (k, d = null) => { if (probe(k)) return PROBE[k] ?? d; try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { if (probe(k)) { if (v == null) delete PROBE[k]; else PROBE[k] = v; return; } try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* egal */ } };
 let slot = SLOTS.includes(+read('runenwaechter2.slot')) ? +read('runenwaechter2.slot') : 1;
 // Beschädigte oder fremde Angaben (abgebrochenes Speichern, umbenannter Zauber) auf gültige Werte bringen, damit kein Spielstand das Spiel blockiert
 const istObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), ganz = (v, von, bis, sonst) => Number.isInteger(v) && v >= von && v <= bis ? v : sonst;
@@ -315,8 +319,8 @@ export const maxStat = (k, v) => { if (v > (profile.stats[k] || 0)) profile.stat
 export function tierOf(a) { const v = stat(a.stat); let t = 0; while (t < a.tiers.length && v >= a.tiers[t]) t++; return t; }
 export const hasTier = (need) => !need || (ACH[need[0]] ? tierOf(ACH[need[0]]) >= need[1] : false);
 export const needText = (need) => { const a = ACH[need[0]]; return a ? `Erfolg „${a.name}“ – Stufe ${need[1]}: ${a.desc} ${a.labels ? '(' + tierLabel(a, need[1]) + ')' : tierLabel(a, need[1])}` : ''; };
-export const charUnlocked = (id) => hasTier(CHAR_NEED[id]);
-export const levelUnlocked = (l) => hasTier(l.need);
+export const charUnlocked = (id) => VORFUEHRUNG || hasTier(CHAR_NEED[id]);
+export const levelUnlocked = (l) => VORFUEHRUNG || hasTier(l.need);
 
 // Neu erreichte Stufen: gibt [{ a, tier, reward }] zurück, zahlt Münzen aus und merkt sich den Stand
 export function collectAchievements() {

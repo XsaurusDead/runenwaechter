@@ -1753,3 +1753,7 @@ Der Weg vom Ankunftsraum zur großen Halle ist kein schmaler Gang mehr, sondern 
 
 ### Fernstufen auf geteilten Ecken
 `geteilt()` in `assets.js` legt gleiche Ecken einfarbiger Bausteine zusammen. Alle Fernstufen (`fern`, `weit`, `horizont`, `vor`) werden dabei mit umgeschrieben. Vorher zeigten die ferneren Stufen auf falsche Ecken, und leuchtende Streifen zogen quer durch die Welt.
+
+### Vorführmodus
+
+Mit `?vorfuehrung` hinter der Adresse startet das Spiel mit einem eigenen Spielstand, der nur im Arbeitsspeicher liegt: alle sechs Besen, 50.000 Münzen, 5 Rubine, alle Ebenen und Magier offen. Die echten Spielstände werden dabei weder gelesen noch geändert; ohne den Zusatz ist alles wie gewohnt. Beim Neuladen beginnt die Vorführung von vorn (`v2/js/progress.js`, `VORFUEHRUNG`).
