@@ -427,7 +427,7 @@ const WEISS = [1, 1, 1];
 // Dreiecksliste eines Teils auf Fernstufe k (0, 1: Fernstufen, 2: Weitstufe, 3: Horizont); nichts = seine gewöhnliche
 // grob: [Rasterweite der Weitstufe, der Horizontstufe] in Metern, siehe grobform.js
 const fernliste = (geo, fern, k, grob) => { const I = k > 1 ? (k > 2 && geo.userData.horizont) || geo.userData.weit || fern?.[1] : fern?.[k], c = k > 1 && grob ? grob[k - 2] : 0; return c && geo.index ? grobform(geo, I || geo.index.array, c) : I; };
-const fernzahl = ({ geo, fern, st = 31 }, k, grob) => st & 2 << k ? (fernliste(geo, fern, k, grob) || geo.index?.array)?.length ?? geo.attributes.position.count : 0;
+const fernzahl = ({ geo, fern, st = 63 }, k, grob) => st & 2 << k ? (fernliste(geo, fern, k, grob) || geo.index?.array)?.length ?? geo.attributes.position.count : 0;
 // list.fern: [erste, letzte + 1] der Fernstufen mit eigener Liste
 function concat(list, mat, withCenter) {
   let nv = 0, ni = 0, hatN = false, hatU = false, okC = true; const withColor = !!mat.vertexColors;
@@ -436,11 +436,11 @@ function concat(list, mat, withCenter) {
   const col = !withColor ? null : okC ? new Uint16Array(nv * 4) : new Float32Array(nv * 3), cen = withCenter ? new Float32Array(nv * 3) : null;
   const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Uint16Array(nv * 4), rfB: new Uint16Array(nv * 4), rfC: new Uint16Array(nv * 4), rfD: new Uint16Array(nv * 4) } : null;
   const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3(), halb = THREE.DataUtils.toHalfFloat;
-  const nf = [0, 0, 0, 0]; if (list.fern) for (const q of list) for (let k = list.fern[0]; k < list.fern[1]; k++) nf[k] += fernzahl(q, k, list.grob);   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
-  const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni + nf[0] + nf[1] + nf[2] + nf[3]);
+  const nf = [0, 0, 0, 0, 0]; if (list.fern) for (const q of list) for (let k = list.fern[0]; k < list.fern[1]; k++) nf[k] += fernzahl(q, k, list.grob);   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
+  const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni + nf[0] + nf[1] + nf[2] + nf[3] + nf[4]);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3(), alle = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
-  let vo = 0, io = 0; const fo = [ni, ni + nf[0], ni + nf[0] + nf[1], ni + nf[0] + nf[1] + nf[2]];
-  for (const { geo, matrix, teil, farbe, ohneFarbe, fern, st = 31 } of list) {
+  let vo = 0, io = 0; const fo = [ni, ni + nf[0], ni + nf[0] + nf[1], ni + nf[0] + nf[1] + nf[2], ni + nf[0] + nf[1] + nf[2] + nf[3]];
+  for (const { geo, matrix, teil, farbe, ohneFarbe, fern, st = 63 } of list) {
     const G = geo.attributes, c = G.position.count, P = werte(G.position), ps = G.position.itemSize, N = nor && G.normal ? werte(G.normal) : null, ns = G.normal?.itemSize, U = uv && G.uv ? werte(G.uv) : null, us = G.uv?.itemSize, C = col && G.color && !ohneFarbe ? werte(G.color) : null, fs = G.color?.itemSize, e = matrix.elements;
     if (mv) {
       // Drehpunkt und Achse in Weltlage, Maßstab für Wege und Höhen. Die Werte sind je Teil gleich: nur bei einem Wechsel neu rechnen
@@ -538,23 +538,23 @@ export class StaticBatch {
     const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
     const M = matrix.clone(); if (!stufen) { z.get(chunk).push({ geo, matrix: M, fern }); return; }
     if (stufen.length > 2) {   // drei Netze: mit Vorstufe (duenenglanz.js), das letzte gilt auch für alle ferneren Stufen
-      const B = [2, 4, 24], je = new Map([[geo, 1]]); stufen.forEach((g, k) => { if (g) je.set(g, (je.get(g) || 0) | B[k]); }); for (const [g, st] of je) z.get(chunk).push(g === geo ? { geo, matrix: M, fern, st } : { geo: g, matrix: M, st }); return;
+      const B = [2, 4, 56], je = new Map([[geo, 1]]); stufen.forEach((g, k) => { if (g) je.set(g, (je.get(g) || 0) | B[k]); }); for (const [g, st] of je) z.get(chunk).push(g === geo ? { geo, matrix: M, fern, st } : { geo: g, matrix: M, st }); return;
     }
-    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, fern, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 28 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 28 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 28 });
+    const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, fern, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 60 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 60 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 60 });
   }
   // Häufige Bausteine (opts.inst: ab so vielen Ecken in Summe) als Instanzen aus den Sammelnetzen herausnehmen. Bewegte Teile (rf…) tragen ihre Lage in den Ecken und bleiben
   auslagern(parent) {
     const W = new Map(), AB = this.opts.inst; for (const b of this.buckets.values()) if (b.frei === null) for (const l of b.zellen.values()) for (const q of l) { if (q.geo.attributes.rfPiv) continue; let w = W.get(q.geo); if (!w) W.set(q.geo, w = []); w.push(q); q.mat = b.mat; }
     let werk = null; const raus = new Set(); for (const [geo, l] of W) {
-      const st = l[0].st ?? 31, mat = l[0].mat; if (l.length < 6 || l.length * geo.attributes.position.count < AB || l.some(q => (q.st ?? 31) !== st || q.mat !== mat)) continue;
+      const st = l[0].st ?? 63, mat = l[0].mat; if (l.length < 6 || l.length * geo.attributes.position.count < AB || l.some(q => (q.st ?? 63) !== st || q.mat !== mat)) continue;
       werk ||= new Stufenwerk(still(new THREE.Group()), this.opts); const F = l[0].fern;
-      werk.art(geo, instanzMat(mat), [0, 1, 2, 3, 4].map(s => !(st & 1 << s) ? null : s ? fernliste(geo, F, s - 1, this.grob) || geo.index?.array : geo.index?.array), l.map(q => q.matrix)); for (const q of l) raus.add(q);
+      werk.art(geo, instanzMat(mat), [0, 1, 2, 3, 4, 5].map(s => !(st & 1 << s) ? null : s ? fernliste(geo, F, s - 1, this.grob) || geo.index?.array : geo.index?.array), l.map(q => q.matrix)); for (const q of l) raus.add(q);
     }
     if (!werk) return; parent.add(werk.parent); for (const [key, b] of this.buckets) { for (const [k, l] of b.zellen) { const r = l.filter(q => !raus.has(q)); if (r.length) b.zellen.set(k, r); else b.zellen.delete(k); } if (!b.zellen.size) this.buckets.delete(key); }
     if (globalThis.RW_BEHALTEN) console.log('Instanzen: ' + werk.arten.length + ' Bausteine, ' + werk.zahl + ' Netze, ' + raus.size + ' Stück');
   }
   build(parent) {
-    const T = this.opts.stufen, G = this.grob = this.opts.grob && !this.opts.lod && T?.[2] ? [T[2], T[3] || 0].map(m => m < 1e3 ? m / 250 : 0) : null;   // ein Bildpunkt der Brille ist auf 60 m rund 4 cm
+    const T = this.opts.stufen, G = this.grob = this.opts.grob && !this.opts.lod && T?.[2] ? [T[2], T[3] || 0, T[4] || 0].map(m => m < 1e3 ? m / 250 : 0) : null;   // ein Bildpunkt der Brille ist auf 60 m rund 4 cm
     this.opts.enger ??= this.opts.range >= 65 && (!this.opts.lod || this.opts.lod[0] === 'band');   // Kleinkram und ferner Grassaum: verschwinden bei Entlastung früher (tempo.js)
     if (this.opts.inst && !this.opts.lod && !this.opts.frost) this.auslagern(parent);
     const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, enger: this.opts.enger, mehr: this.opts.mehr, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
@@ -574,8 +574,8 @@ export class StaticBatch {
       const list = [], teile = []; let start = 0;
       for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); if (!((q.st ?? 7) & 1)) continue; count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
       if (frei === null && (!lod || this.opts.stufen)) {   // Stufen ohne eigene Liste zeigen auf die davor: kostet keinen Speicher
-        const F = list.some(q => q.fern || q.st), anders = (k) => G && list.some(q => fernliste(q.geo, q.fern, k, G) !== fernliste(q.geo, q.fern, k - 1, G)), H = this.opts.stufen?.[3] && (list.some(q => q.geo.userData.horizont) || anders(3)), W = H || (this.opts.stufen?.[2] && (list.some(q => q.geo.userData.weit) || anders(2))); list.grob = G;
-        if (F || W) { list.fern = [F ? 0 : 2, H ? 4 : W ? 3 : 2]; for (const t of teile) t.fern = [...(F ? [0, 0, 0, 0] : [t.start, t.count, t.start, t.count]), 0, 0, ...(H ? [0, 0] : [])]; for (let k = list.fern[0]; k < list.fern[1]; k++) { for (const q of list) q.teil.fern[k * 2 + 1] += fernzahl(q, k, G); for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } } if (!W) for (const t of teile) t.fern.length = 4; }
+        const F = list.some(q => q.fern || q.st), anders = (k) => G && list.some(q => fernliste(q.geo, q.fern, k, G) !== fernliste(q.geo, q.fern, k - 1, G)), X = this.opts.stufen?.[4] && anders(4), H = X || (this.opts.stufen?.[3] && (list.some(q => q.geo.userData.horizont) || anders(3))), W = H || (this.opts.stufen?.[2] && (list.some(q => q.geo.userData.weit) || anders(2))); list.grob = G;
+        if (F || W) { list.fern = [F ? 0 : 2, X ? 5 : H ? 4 : W ? 3 : 2]; for (const t of teile) t.fern = [...(F ? [0, 0, 0, 0] : [t.start, t.count, t.start, t.count]), 0, 0, ...(H ? [0, 0] : []), ...(X ? [0, 0] : [])]; for (let k = list.fern[0]; k < list.fern[1]; k++) { for (const q of list) q.teil.fern[k * 2 + 1] += fernzahl(q, k, G); for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } } if (!W) for (const t of teile) t.fern.length = 4; }
       }
       const fm = mats(mat), geo = concat(list, fm, !!lod);
       if (frei === null) { werk.netz(geo, fm, teile); continue; }
@@ -587,13 +587,13 @@ export class StaticBatch {
   }
 }
 
-// Drei Sammelnetze nach Größe: Kleinkram endet nach weite[0] Metern, Mittelgroßes nach weite[1], Großes bleibt bis zum Horizont. Was niedrig und breit ist (Beete, Pilzringe,
+// Sammelnetze nach Größe: Kleinkram endet nach weite[0] Metern, Mittelgroßes nach weite[1] (undefined: bleibt wie Großes bis zum Horizont). Was niedrig und breit ist (Beete, Pilzringe,
 // Geröll), verschwindet in der Ferne in der Bodenlinie und zählt deshalb vor allem nach seiner Höhe. opts wie StaticBatch
 const ACHSE = new THREE.Vector3();
 export const ansicht = (name, k = 1) => { const B = lib[name]?.box; return B && !B.isEmpty() ? Math.max((B.max.y - B.min.y) * 1.25, 0.55 * Math.max(B.max.x - B.min.x, B.max.z - B.min.z)) * k : 99; };
 export class Weitenwerk {
-  constructor(opts, weite) { this.netze = [weite[0], weite[1], undefined].map(range => new StaticBatch({ ...opts, range })); }
-  add(name, m, chunk) { const a = ansicht(name, ACHSE.setFromMatrixColumn(m, 1).length()); this.netze[a < 1.8 ? 0 : a < 4.4 ? 1 : 2].add(name, m, chunk); }
+  constructor(opts, weite) { this.netze = [weite[0], weite[1], undefined].map(range => new StaticBatch({ ...opts, range })); if (!weite[1]) this.netze.splice(1, 1); }
+  add(name, m, chunk) { const a = ansicht(name, ACHSE.setFromMatrixColumn(m, 1).length()); this.netze[Math.min(this.netze.length - 1, a < 1.8 ? 0 : a < 4.4 ? 1 : 2)].add(name, m, chunk); }
   build(parent) { return this.netze.flatMap(b => b.build(parent)); }
 }
 

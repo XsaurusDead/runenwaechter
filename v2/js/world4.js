@@ -192,7 +192,7 @@ export function buildWorld4(L, scene, Q = 1) {
   // ================================================================ Pyramiden (Sonnengrab): die große mit Portal, Gang, Halle und Schacht, die kleinen mit S/24 skaliert
   const relics = [], glowPos = [], glowCol = [], srcL = [];
   const addGlow = (x, y, z, c, k) => { const q = new THREE.Color(c); glowPos.push(x, y, z); glowCol.push(q.r * k, q.g * k, q.b * k); };
-  const fixed = new Weitenwerk({ stufen: GZ.fest, verdeckt, inst: 60000, grob: DG.leicht }, DG.leicht ? [75, 125] : [120, 200]), deko = new StaticBatch({ lod: ['near', 46], range: 46, stufen: GZ.klein, verdeckt });
+  const fixed = new Weitenwerk({ stufen: GZ.fest, verdeckt, inst: 60000, grob: DG.leicht }, DG.leicht ? [140, undefined] : [200, undefined]), deko = new StaticBatch({ lod: ['near', 46], range: 46, stufen: GZ.klein, verdeckt });
   const rooms = new StaticBatch({ range: 160, enger: false, cell: 8, stufen: GZ.raum, verdeckt: sicht.drinnen }), hall = new StaticBatch({ range: 160, enger: false, cell: 10, stufen: GZ.raum, verdeckt: sicht.drinnen });   // Innenräume: von außen nur durch das Tor zu sehen
   const M4 = (x, y, z, rot = 0, s = 1, sy = 1, rx = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, rot, 0, 'YXZ')), V(s, s * sy, s));
   for (const p of L.pyramids) {
@@ -310,7 +310,7 @@ export function buildWorld4(L, scene, Q = 1) {
   const fires = L.fires.map(f => ({ ...f, y: H(f.x, f.z) }));
   for (const f of fires) addGlow(f.x, f.y + 0.5, f.z, 0xff9a40, 0.7);   // das Lagerfeuer selbst ist ein Baustein
 
-  scene.fog.horizont = new Horizont(HM, FELD4.m);
+  scene.fog.horizont = new Horizont((x, z) => { const h = HM(x, z); return h > ceilY(x, z) - 2 ? -1e3 : h; }, FELD4.m, 128, sicht.innen);   // am Kartenrand taucht der Sand durch die Decke: Dort sieht man ihn nicht mehr
   const nebel0 = [scene.fog.near, scene.fog.far]; let gateK = 0, holeT = -1, bebenT = 0, assignT = 0, emitAcc = 0;
   const tmp = V(), sealY = seal.position.y;
   const resetAll = () => {

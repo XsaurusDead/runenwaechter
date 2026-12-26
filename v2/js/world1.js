@@ -228,10 +228,9 @@ export function buildWorld1(source, scene, Q = 1) {
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
   const INST = HD ? 60000 : 0, fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST, grob: MH.leicht }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: MH.leicht ? 25 : 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
-  // Kleines Gerät (Krüge, Bücher, Ware, Kisten, Kerzen, Riesenpilze) und Wegsteine reichen nicht bis zum Horizont: von dort sieht man sie nicht, bezahlt sie aber
-  const kram = new StaticBatch({ range: MH.leicht ? 70 : 115, stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST, grob: MH.leicht }), mass = (n, k = 1) => { const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() ? Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k : 99; };
-  // Mittelgroßes (Bänke, Karren, Laternen, Säulen, Zäune, Felsen) endet erst hinter gut 120 m: Auf der großen Karte reicht der Blick sonst 300 m weit über alles auf einmal
-  const mittel = new StaticBatch({ range: MH.leicht ? 122 : 190, stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST, grob: MH.leicht }), wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const m = mass(n, k); return m < 2 || (m < 5.2 && ansicht(lib['MH_' + n] ? 'MH_' + n : n, k) < 1.8) ? kram : m < 5.2 ? mittel : fixed; };
+  // Kleines Gerät (Krüge, Bücher, Ware, Kisten, Kerzen) und Wegsteine reichen nicht bis zum Horizont. Die Grenze liegt so weit draußen, dass sie im Dunst und mit wenigen Bildpunkten verschwinden; alles Größere bleibt immer stehen
+  const kram = new StaticBatch({ range: MH.leicht ? 150 : 200, stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST, grob: MH.leicht }), mass = (n, k = 1) => { const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() ? Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k : 99; };
+  const wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const m = mass(n, k); return m < 2 || (m < 5.2 && ansicht(lib['MH_' + n] ? 'MH_' + n : n, k) < 1.8) ? kram : fixed; };
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);
@@ -253,7 +252,7 @@ export function buildWorld1(source, scene, Q = 1) {
     // Größe der Grundfläche: flache Dinge folgen dem Hang, stehende Dinge sitzen auf dem tiefsten Punkt ihrer Grundfläche (schweben nie)
     const bx = (lib['RW_' + s.n] || lib[s.n])?.box, rad = bx && !bx.isEmpty() ? Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 * s.s : 0.5;
     if (s.n === 'AxeBronze') { fixed.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, 0.4, -0.015).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ck(s.x, s.z)); continue; }   // liegt auf der Seite
-    if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); mittel.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
+    if (s.n === 'PropWagon') { const M = onSlope(H, s.x, s.z, s.rot, s.s, 1.2, 0.02); fixed.add(s.n, M, ck(s.x, s.z)); continue; }   // Wagen folgen dem Hang
     if (FLAT.test(s.n)) { wohin(s.n, s.s).add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, rad, 0.03 - s.dy), ck(s.x, s.z)); continue; }
     const y = low(s.x, s.z, Math.min(rad * 0.7, 2)) + s.dy; baseY.set(s, y);
     if (HD && lib[s.n]?.laubneu) { windBushes.add(s.n, mtx(s.x, y, s.z, s.rot, s.s), c12(s)); continue; }   // Obstbäume und Hecken wiegen sich und färben sich im Herbst wie die übrigen Kronen
@@ -279,7 +278,7 @@ export function buildWorld1(source, scene, Q = 1) {
     { const [gx, gz] = T.toW(1.52, -0.2); glowPts.push(gx, T.y + 2.24, gz); }
   }
   for (const l of L.lanterns) merke('RW_Lantern', mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), houseParts('RW_Lantern'));
-  for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) mittel.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
+  for (const l of L.lanterns) for (const q of houseParts('RW_Lantern')) fixed.addGeo(q.geo, q.mat, mtx(l.x, H(l.x, l.z) - 0.05, l.z, l.rot), ck(l.x, l.z), q.stufen);
   for (const s of L.stones) if (!(L.arrows || []).some(a => Math.hypot(a.x - s.x, a.z - s.z) < 1.4)) kram.add(s.n, onSlope(H, s.x, s.z, s.rot, s.s, (lib[s.n]?.box ? Math.max(lib[s.n].box.max.x - lib[s.n].box.min.x, lib[s.n].box.max.z - lib[s.n].box.min.z) / 2 : 0.6) * s.s, 0.035), ck(s.x, s.z));
 
   // ---- Laternenlicht, Fackeln und Schreinfeuer als Leuchtpunkte
@@ -338,8 +337,8 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const o of amStamm) klein.add(o.n, o.m, (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
   for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
-  for (const o of L.rocks) (mass(o.n, o.s) < 9 ? mittel : mid).add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
-  for (const b of [fixed, mittel, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, ...(riesen ? [riesen] : []), gNear, ...gMitte, gFar, deko, klein, windBushes, ...(HD ? [dekoI, kleinI] : [])]) b.build(group);
+  for (const o of L.rocks) fixed.add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
+  for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, ...(riesen ? [riesen] : []), gNear, ...gMitte, gFar, deko, klein, windBushes, ...(HD ? [dekoI, kleinI] : [])]) b.build(group);
 
   // ---- Bewegliche Teile: Tor, Lagerfeuer mit Rauchsäule, Vögel
   const G = L.gate, gp = (lx, lz) => { const [x, z] = G.toW(lx, lz); return [x, H(G.x, G.z), z]; };

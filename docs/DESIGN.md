@@ -1692,13 +1692,20 @@ in den Sattel, Robe und Umhang wehen im Fahrtwind.
 **Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten, je Seltenheit eines, in der Mitte fliegt der eigene Magier den gewählten Besen vor.
 Bei Windhild gibt es je Seltenheit elf Skins gegen Münzen.
 
-### Was ganz im Dunst liegt, wird nicht gezeichnet
-Ab `fog.far` (Tiefe in Blickrichtung, nicht Entfernung) hat alles genau die Farbe des Dunstes. `horizont.js` kennt dazu die Horizontlinie des Geländes rund um das Auge
-(180 Richtungen, neu nach anderthalb Metern Weg). Eine Zelle, die ganz hinter dieser Tiefe liegt und nicht über die Linie in den Himmel ragt, sieht man nicht: `sichten()` in
-`cells.js` lässt sie weg. Türme, Baumkronen und Gipfel bleiben als Umriss vor dem Himmel stehen, das Gelände selbst ebenso (`umriss`). Am meisten bringt es im Schneesturm
-(Ø 187.000 → 124.000 Dreiecke, schwerster Blick 361.000 → 202.000), in Polarnacht, Finsternis, Gewitter und Sandsturm 50.000 bis 75.000 im schwersten Blick; an klaren Tagen
-fast nichts. Alle zwölf Stimmungen der offenen Ebenen sind im Bildvergleich gleich (höchstens 0,04 % der Bildpunkte anders). `ZELLEN.dunst = false` schaltet es ab.
-Einrichtung der Pyramiden (Ebene 4) hat volle Sichtweite: Sie wird ohnehin nur durch das Tor gezeichnet, und ab 60 m klaffte dort sonst ein heller Fleck.
+### Was hinter Hügeln oder ganz im Dunst liegt, wird nicht gezeichnet
+`horizont.js` kennt die Horizontlinie des Geländes rund um das Auge: für 160 Richtungen und jede Entfernung die größte Steigung, bis zu der das Gelände davor reicht (neu nach
+einem halben Meter Weg). `sichten()` in `cells.js` lässt damit zweierlei weg, je Zelle und ohne Unterschied im Bild:
+- **Hinter einem Hügel** (`ZELLEN.huegel`): Die Oberkante der Zelle liegt unter der Linie des Geländes davor. Gilt auch für das Gelände selbst.
+- **Ganz im Dunst** (`ZELLEN.dunst`): Ab `fog.far` (Tiefe in Blickrichtung, nicht Entfernung) hat alles genau die Farbe des Dunstes. Zu sehen ist davon nur, was über die Linie in den
+  Himmel ragt (Türme, Kronen, Gipfel); das bleibt stehen, das Gelände ebenso (`umriss`).
+Gerechnet wird zur sicheren Seite (Gelände 0,4 m tiefer, Auge 0,35 m höher). Steht das Auge unter der Erde oder in einer Pyramide, entfällt nichts. Schwerster Blick im Schneesturm
+429.000 → 228.000 Dreiecke, im Gewitter 473.000 → 379.000, im Sandsturm 348.000 → 305.000, an klaren Tagen 5.000 bis 25.000 weniger.
+
+### Sichtweiten: Es verschwindet nichts mehr sichtbar
+Bänke, Karren, Laternen, Säulen, Felsen und Grabsteine stehen bis zum Horizont, nur Kleinkram unter rund 2 m endet (Ebene 1: 150 m, Ebene 2: 190 m, Ebene 4: 140 m; früher 70 bis
+125 m, da sprangen auf der Brille noch 40 Bildpunkte große Dinge weg). Dafür gibt es ab 110 bis 135 m eine sechste Detailstufe (`stufen[4]`). Die Einrichtung der Pyramiden wird
+ohnehin nur durch das Tor gezeichnet und hat volle Sichtweite. `grobform.js` lässt schmale Flächen nur noch weg, wenn sie an einem Knick liegen (Seite eines Steins oder Bretts):
+Runde, fein geteilte Körper (Statuen, Sockel, Schornsteine) hatten sonst Löcher.
 
 ### Blumen, Kiesel und Pilze wechseln je Pflanze
 Kleinpflanzen (`Scatter` mit `stufen`, gezeichnet vom `Streuwerk` in `cells.js`) wurden bis 46 bzw. 58 m immer mit der vollen Form gezeichnet. Jetzt gilt je Pflanze eine eigene

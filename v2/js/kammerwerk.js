@@ -68,5 +68,5 @@ export function kammersicht(L) {
     for (const p of P) { const dx = mx - p.x, dz = mz - p.z; if (dx * dx + dz * dz > p.um * p.um * 2) continue; if (B[b + 4] < p.y || cy < p.y - 0.5) return false; const x = dx * p.c - dz * p.s, z = dx * p.s + dz * p.c; if (Math.abs(x) < p.hi && Math.abs(z) < p.hi) drin = true; break; }
     return drin ? drinnen(cx, cy, cz, B, b) : draussen(cx, cy, cz, B, b);
   };
-  return { draussen, drinnen, figur };
+  return { draussen, drinnen, figur, innen: halle };
 }

@@ -7,10 +7,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const WERKE = new Set();   // alle Werke (Prüfwerkzeuge schalten darüber Reichweite und Verdeckung ab)
 const M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
-const DUNST = { an: false, linie: null, x: 0, y: 0, z: 0, t: 0 };   // Dunstgrenze dieses Bildes: Blickrichtung (in der Welt), Tiefe, Horizontlinie
-// Liegt der Kasten (gegenüber dem Auge) ganz im Dunst und ragt nicht in den Himmel? Dann hat er überall genau die Farbe dessen, was hinter ihm liegt
-const imDunst = (x0, x1, y0, y1, z0, z1) => (DUNST.x > 0 ? x0 : x1) * DUNST.x + (DUNST.y > 0 ? y0 : y1) * DUNST.y + (DUNST.z > 0 ? z0 : z1) * DUNST.z > DUNST.t && !DUNST.linie?.ragt(x0, x1, y1, z0, z1);
-export const ZELLEN = { alles: false, grob: 0, naeher: 1, enger: 1, dunst: true };   // dunst: was ganz im Dunst verschwindet, wird nicht gezeichnet (siehe sichten); enger: Kleinkram mit begrenzter Sichtweite (opts.enger) verschwindet um diesen Faktor früher (Entlastung in tempo.js); alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
+const DUNST = { an: false, linie: null, nr: 0, x: 0, y: 0, z: 0, t: 0 };   // Dunstgrenze dieses Bildes: Blickrichtung (in der Welt), Tiefe, dazu die Horizontlinie (horizont.js)
+// Liegt der Kasten (gegenüber dem Auge) ganz im Dunst?
+const imDunst = (x0, x1, y0, y1, z0, z1) => (DUNST.x > 0 ? x0 : x1) * DUNST.x + (DUNST.y > 0 ? y0 : y1) * DUNST.y + (DUNST.z > 0 ? z0 : z1) * DUNST.z > DUNST.t;
+// Zelle i eines Werks: steht sie hinter einem Hügel, oder liegt sie im Dunst, ohne in den Himmel zu ragen (dann hat sie überall genau die Farbe dessen, was hinter ihr liegt)?
+// A merkt sich je Zelle die Antwort der Horizontlinie: [Stand, Antwort], neu gefragt wird erst nach einem Stück Weg
+const verborgen = (A, i, umriss, x0, x1, y0, y1, z0, z1) => { const k = i * 2; if (A[k] !== DUNST.nr) { A[k] = DUNST.nr; A[k + 1] = DUNST.linie.frage(x0, x1, y1, z0, z1); } const q = A[k + 1]; return !!(q & 1) || (!!q && !umriss && DUNST.an && imDunst(x0, x1, y0, y1, z0, z1)); };
+export const ZELLEN = { alles: false, grob: 0, naeher: 1, enger: 1, dunst: true, huegel: true };   // huegel: was hinter einem Hügel steht, wird nicht gezeichnet; dunst: was ganz im Dunst verschwindet, ebenso (siehe sichten, horizont.js); enger: Kleinkram mit begrenzter Sichtweite (opts.enger) verschwindet um diesen Faktor früher (Entlastung in tempo.js); alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
 let ext, extGl = null;
 const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle
 
@@ -45,7 +48,7 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 // opts.range: Sichtweite in Metern; opts.mehr = { v }: Zuschlag, den die Welt laufend ändern darf (große Hallen); opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
 // Shader Ecken verschiebt; opts.verdeckt(cx, cy, cz, B, b): true, wenn die Zelle hinter einer Mauer liegt (das Schloss: Blick durch den Türbogen). parent darf verschoben sein (nicht gedreht).
 const KEIN_MEHR = { v: 0 };
-const grenzwerte = (s) => s ? [(s[0] - 1.5) ** 2, s[0] ** 2, (s[1] - 2) ** 2, s[1] ** 2, ((s[2] || 1e9) - 4) ** 2, (s[2] || 1e9) ** 2, ((s[3] || 1e9) - 6) ** 2, (s[3] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity, Infinity, Infinity];
+const grenzwerte = (s) => s ? [(s[0] - 1.5) ** 2, s[0] ** 2, (s[1] - 2) ** 2, s[1] ** 2, ((s[2] || 1e9) - 4) ** 2, (s[2] || 1e9) ** 2, ((s[3] || 1e9) - 6) ** 2, (s[3] || 1e9) ** 2, ((s[4] || 1e9) - 9) ** 2, (s[4] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity];
 export class Zellwerk {
   constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.enger = !!opts.enger; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = grenzwerte(opts.stufen); this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.umriss = !!opts.umriss; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
@@ -53,8 +56,8 @@ export class Zellwerk {
   netz(geo, mat, teile) {
     const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.onAfterRender = rest;
     const I = geo.index?.array, A = geo.attributes.position.array, C = geo.attributes.center?.array, B = this.box, byte = I ? I.BYTES_PER_ELEMENT : 1;
-    const von = [[], [], [], [], []], zahl = [[], [], [], [], []]; let nah = 0; for (const t of teile) {
-      const c = this.zelle(t.key), b = c * 6; for (let k = 0; k < 5; k++) { const f = k && t.fern, o = f ? Math.min(k * 2 - 2, f.length - 2) : 0; von[k][c] = f ? f[o] : t.start; zahl[k][c] = f ? f[o + 1] : t.count; } nah += t.count; if (t.fern) this.weit ??= true;
+    const von = [[], [], [], [], [], []], zahl = [[], [], [], [], [], []]; let nah = 0; for (const t of teile) {
+      const c = this.zelle(t.key), b = c * 6; for (let k = 0; k < 6; k++) { const f = k && t.fern, o = f ? Math.min(k * 2 - 2, f.length - 2) : 0; von[k][c] = f ? f[o] : t.start; zahl[k][c] = f ? f[o + 1] : t.count; } nah += t.count; if (t.fern) this.weit ??= true;
       if (t.box) { for (let q = 0; q < 3; q++) { if (t.box[q] < B[b + q]) B[b + q] = t.box[q]; if (t.box[q + 3] > B[b + 3 + q]) B[b + 3 + q] = t.box[q + 3]; } continue; }
       for (let k = t.start; k < t.start + t.count; k++) { const v = (I ? I[k] : k) * 3; for (let q = 0; q < 3; q++) { const w = A[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; }
         if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
@@ -66,14 +69,14 @@ export class Zellwerk {
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
   sichten(cx, cz, cy) {
-    const [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2, nb = DUNST.an && !this.umriss; let n = 0;
+    const [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2, um = this.umriss, A = DUNST.linie && (this.blick ||= new Uint16Array(this.box.length / 3)); let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
       if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
-      if (!da || (nb && imDunst(x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
-      if (W) { const f = d * NA; W[i] = f > (W[i] > 3 ? F6 : F7) ? 4 : f > (W[i] > 2 ? F4 : F5) ? 3 : f > (W[i] > 1 ? F2 : F3) ? 2 : f > (W[i] ? F0 : F1) ? 1 : 0; }   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
+      if (!da || (A && verborgen(A, i, um, x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
+      if (W) { const f = d * NA; W[i] = f > (W[i] > 4 ? F8 : F9) ? 5 : f > (W[i] > 3 ? F6 : F7) ? 4 : f > (W[i] > 2 ? F4 : F5) ? 3 : f > (W[i] > 1 ? F2 : F3) ? 2 : f > (W[i] ? F0 : F1) ? 1 : 0; }   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
       // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
       D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
     }
@@ -149,7 +152,7 @@ export class Streuwerk {
   }
   fertig() { return this; }
   sichten(cx, cz, cy) {
-    const zu = this.verdeckt, R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0, NA = ZELLEN.naeher ** 2, nb = DUNST.an;
+    const zu = this.verdeckt, R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0, NA = ZELLEN.naeher ** 2;
     for (const a of this.arten) {
       const [E0, E1] = a.stufen || KEINE_STUFEN, S0 = (E0 - 1) ** 2, S1 = E0 * E0, S2 = (E1 - 1.5) ** 2, S3 = E1 * E1, Q = a.mats, wo = a.wo, st = a.st, letzte = st.length - 1; for (const N of st) { N.n = 0; N.neu = false; }
       const G = a.felder, W2 = (this.dist + 0.5 + FELD * 0.7072) ** 2;
@@ -157,7 +160,7 @@ export class Streuwerk {
         const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; if (d2 > R2 || d2 < A2) continue;
         const y = Q[i * 16 + 13] + a.kugel[i * 2], r = a.kugel[i * 2 + 1]; let da = true;
         for (let p = 0; p < 24; p += 4) if (P[p] * x + P[p + 1] * y + P[p + 2] * z + P[p + 3] < -r) { da = false; break; }
-        if (!da || (nb && imDunst(dx - r, dx + r, y - r - cy, y + r - cy, dz - r, dz + r)) || zu?.(cx, cy, cz, x, z, r, y)) continue;
+        if (!da || zu?.(cx, cy, cz, x, z, r, y)) continue;
         let k = 0; if (wo) { const f = d2 * NA, w = wo[i]; k = wo[i] = f > (w > 1 ? S2 : S3) ? 2 : f > (w ? S0 : S1) ? 1 : 0; if (k < ZELLEN.grob) k = ZELLEN.grob; if (k > letzte) k = letzte; }   // mit Spielraum, damit an der Grenze nichts flackert
         const N = st[k], L = N.liste; if (L[N.n] !== i) { L[N.n] = i; N.neu = true; } N.n++;
       } }
@@ -189,14 +192,14 @@ export class Stufenwerk {
   }
   fertig() { return this; }
   sichten(cx, cz, cy) {
-    const zu = this.verdeckt, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, NA = ZELLEN.naeher ** 2, nb = DUNST.an && !this.umriss, [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen;
+    const zu = this.verdeckt, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, NA = ZELLEN.naeher ** 2, um = this.umriss, [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9] = this.grenzen;
     for (const a of this.arten) {
-      const { M, B, netze, fach, stufe } = a; for (const N of netze) { N.n = 0; N.neu = false; }
+      const { M, B, netze, fach, stufe } = a, A = DUNST.linie && (a.blick ||= new Uint16Array(a.n * 2)); for (const N of netze) { N.n = 0; N.neu = false; }
       for (let i = 0, b = 0; i < a.n; i++, b += 6) {
         const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz; if (d > R2) continue;
         let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
-        if (!da || (nb && imDunst(x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
-        const f = d * NA, w = stufe[i], s = stufe[i] = f > (w > 3 ? F6 : F7) ? 4 : f > (w > 2 ? F4 : F5) ? 3 : f > (w > 1 ? F2 : F3) ? 2 : f > (w ? F0 : F1) ? 1 : 0, k = fach[Math.min(4, Math.max(s, ZELLEN.grob))]; if (k < 0) continue;
+        if (!da || (A && verborgen(A, i, um, x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
+        const f = d * NA, w = stufe[i], s = stufe[i] = f > (w > 4 ? F8 : F9) ? 5 : f > (w > 3 ? F6 : F7) ? 4 : f > (w > 2 ? F4 : F5) ? 3 : f > (w > 1 ? F2 : F3) ? 2 : f > (w ? F0 : F1) ? 1 : 0, k = fach[Math.max(s, ZELLEN.grob)]; if (k < 0) continue;
         const N = netze[k]; if (N.liste[N.n] !== i) { N.liste[N.n] = i; N.neu = true; } N.n++;
       }
       for (const N of netze) {
@@ -215,10 +218,11 @@ export function sichten(camera, nebel = null) {
   M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); F.setFromProjectionMatrix(M);
   for (let i = 0; i < 6; i++) { const q = F.planes[i]; P[i * 4] = q.normal.x; P[i * 4 + 1] = q.normal.y; P[i * 4 + 2] = q.normal.z; P[i * 4 + 3] = q.constant; }
   const e = camera.matrixWorld.elements; let ox = 0, oy = 0, oz = 0;
-  DUNST.an = !!nebel?.isFog && nebel.horizont !== undefined && ZELLEN.dunst && !camera.isOrthographicCamera;
-  if (DUNST.an) { const l = -1 / Math.hypot(e[8], e[9], e[10]); DUNST.x = e[8] * l; DUNST.y = e[9] * l; DUNST.z = e[10] * l; DUNST.t = nebel.far * 0.95 + 0.5; DUNST.linie = nebel.horizont; DUNST.linie?.setze(e[12], e[13], e[14]); }   // bei 95 % der Tiefe deckt der Dunst zu 99 %; Zuschlag: In VR liegt die gemeinsame Kamera ein Stück hinter den Augen
+  const l = nebel?.isFog && !camera.isOrthographicCamera && nebel.horizont; DUNST.linie = l && ZELLEN.huegel ? l : null; DUNST.an = !!DUNST.linie && ZELLEN.dunst;
+  if (DUNST.linie) { l.setze(e[12], e[13], e[14]); DUNST.nr = l.nr; const q = -1 / Math.hypot(e[8], e[9], e[10]); DUNST.x = e[8] * q; DUNST.y = e[9] * q; DUNST.z = e[10] * q; DUNST.t = nebel.far * 0.95 + 0.5; }   // bei 95 % der Tiefe deckt der Dunst zu 99 %; Zuschlag: In VR liegt die gemeinsame Kamera ein Stück hinter den Augen
   for (const w of WERKE) { if (!w.dist && !w.arten) w.fertig(); if (!sichtbar(w.parent)) continue; if (ZELLEN.alles) { w.ganz(); continue; }
     const o = w.parent.matrixWorld.elements, x = o[12], y = o[13], z = o[14];   // Ebenen in die Lage der Gruppe umrechnen
     if (x !== ox || y !== oy || z !== oz) { for (let i = 0; i < 24; i += 4) P[i + 3] += P[i] * (x - ox) + P[i + 1] * (y - oy) + P[i + 2] * (z - oz); ox = x; oy = y; oz = z; }
+    if (x !== w.lx || y !== w.ly || z !== w.lz) { w.lx = x; w.ly = y; w.lz = z; w.blick?.fill(0); if (w.arten) for (const a of w.arten) a.blick?.fill(0); }   // verschoben: gemerkte Antworten der Horizontlinie gelten nicht mehr
     w.sichten(e[12] - x, e[14] - z, e[13] - y); }
 }
