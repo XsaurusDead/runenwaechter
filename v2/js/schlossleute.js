@@ -49,6 +49,8 @@ export function macheLeute(h, M, group) {
   person('olwin', 'stab', 0, -5.98, 0, 1.72, ['stab'], () => figur('assets/mages/Aldren/Aldren_Saphir.glb', { mass: 0.9, farbe: { dreh: -112, satt: 0.72, hell: 0.92 } }));
   person('fadelia', 'kostuem', -1.5, -6.12, 0, 1.68, ['skins'], () => figur('assets/mages/Sylva/Sylva_Jade.glb', { mass: 0.9, farbe: { dreh: 178, satt: 1.0, hell: 1.05 } }));
 
+  person('windhild', 'besen', -3.0, -10.7, 0, 1.62, ['besen'], () => figur('assets/mages/Niva/Niva_Smaragd.glb', { mass: 0.9, farbe: { dreh: 52, satt: 0.95, hell: 1.04 } }));
+
   // ---- Puppe auf dem Podest: führt den gewählten Skin vor
   const pb = B.kostuem, puppe = new MageFigure(0.9), PW = pb.r.ry - 0.35; puppe.sockel = 0.64; puppe.kopf = 0.8; puppe.root.position.copy(pb.P(3.2, 0.227, -4.1)); puppe.root.rotation.y = PW; pb.g.add(puppe.root);
   let dreh = 0, pt = 0, geste = 0; const G1 = ['Winken', 'Attack', 'Jubel', 'Nicken', 'Attack', 'Reden'], G2 = ['Pose', 'Attack', 'Jubel', 'Pose', 'Winken', 'Attack'];

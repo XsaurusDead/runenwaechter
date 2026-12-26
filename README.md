@@ -34,6 +34,7 @@ In wenigen sehr strengen Netzwerken (manche Firmen- oder Mobilfunknetze) klappt 
 | Drehen / Umsehen | rechter Stick | Maus (Klick fängt den Zeiger, Esc gibt ihn frei) |
 | Springen | A | Leertaste |
 | Skilltree · Einstellungen und Pause · Dash | Y · X · B | Tab · Esc oder O · C |
+| Flugbesen auf und ab · steigen und sinken · Schub | linker Griff · rechter Stick · linken Stick drücken | V · Leertaste und X · Umschalt |
 | Holo-Karte | rechten Stick drücken | K |
 | Leben, Ausdauer, Mana | linken Abzug halten (Armschiene) | – |
 | Tränke | links vom Gürtel greifen, Korken ziehen, zum Mund kippen | H / M, ablegen mit G / B |

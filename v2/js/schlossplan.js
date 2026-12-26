@@ -124,12 +124,24 @@ raum('uebung', { ...anHalle(180), y: OG, t: 10, name: 'Übungssaal', sinn: 'Zaub
     ['UE_Stabkuebel', 2.05, -3.75, 0.4], ['MO_BookStand', -2.35, -3.9, 1.2], ['MO_Bench', -4.95, -3.0, PI / 2], ['SM_Kissen_T', -4.7, -4.7, 0.4, { ton: 0x2f7a78 }], ['SM_Kissen_T', -4.85, -1.95, 1.1, { ton: 0xb0783a }],
     ['MO_CandleStickStand', -4.85, -9.35, 0], ['MO_CandleStickStand', 4.85, -9.35, 0], ['MO_Barrel', 4.85, -6.9, 0.5], ['MO_CrateWooden', 4.75, -2.6, 0.2], ['MO_CrateWooden', 4.7, -3.6, -0.3], ['MO_BookStack_1', 4.7, -2.6, 0.7, { y: 0.78 }],
   ], haenge: [[-2.9, -5.2], [2.9, -5.2]], wandlicht: [['tuer', -3.55], ['tuer', 3.55], ['hinten', -2.75], ['hinten', 2.75]] });
+// Besensaal: Ständer der sechs Besen (x, z) von gewöhnlich bis göttlich, Podest für den Vorflug. Aufbau und Tafel: besensaal.js
+export const STAENDER = [[-4.55, -2.3], [-4.55, -5.2], [-4.55, -8.1], [4.55, -8.1], [4.55, -5.2], [4.55, -2.3]], PODEST = [0, -5.4];
+const BESENTON = [0x8a8f96, 0x2f6ab0, 0x7a3ab0, 0xc07a1c, 0xa01c2c, 0xd8b050];
+raum('besen', { ...anHalle(-45), y: OG, t: 12, h: 5, name: 'Besensaal', sinn: 'Flugbesen wählen, Skins kaufen', icon: 'besen', farbe: '#8fe0ff', tapete: 0x2f5a78, decke: 'Balkendecke',
+  wand: { tuer: 'TTDTT', hinten: 'TTfTT', links: 'TFTTFT', rechts: 'TFTTFT' },
+  moebel: [
+    ['SM_Podest', PODEST[0], PODEST[1], 0, { s: [1.15, 1.1, 1.15] }], ['TP_Teppich_Sterne', PODEST[0], PODEST[1], 0, { s: 1.55 }], ['TP_Teppich_Kurz', 0, -1.45, 0, { s: 0.7 }],
+    ...STAENDER.map(([x, z]) => ['SD_Saeule', x, z, x < 0 ? PI / 2 : -PI / 2]),
+    ...STAENDER.flatMap(([x, z], i) => { const s = Math.sign(x), n = (name, o = {}) => [name, s * 5.47, z, -s * PI / 2, { y: 3.95, ...o }]; return [n('UE_Banner'), n('UE_Banner_T', { ton: BESENTON[i] })]; }),
+    ['SM_Theke', -3.0, -9.75, 0], ['SM_Podest', -3.0, -10.7, 0, { s: [0.52, 0.97, 0.52] }], ['SM_Kasse', -4.0, -9.8, 0, { y: 1.06 }], ['MO_Holzscheite', -2.2, -9.8, 0.5, { y: 1.06, s: 0.7 }], ['MO_CandleStick', -2.75, -9.7, 0, { y: 1.06 }],
+    ['MO_Workbench', 4.75, -10.6, -PI / 2], ['MO_Holzscheite', 4.65, -10.3, 1.2, { y: 0.92, s: 0.8 }], ['MO_Holzscheite', 4.6, -11.45, 0.3], ['MO_Stool', 3.7, -10.7, 0], ['UE_Stabkuebel', 4.95, -0.75, 0.4], ['MO_Barrel', -4.95, -0.7, 0.6], ['MO_CrateWooden', -4.9, -11.4, 0.2], ['MO_Bench', 0, -10.95, 0], ['SM_Kissen_T', 0.95, -10.3, 0.4, { ton: 0x2f7ab0 }], ['MO_Pflanze_8', 2.3, -11.4, 0], ['MO_Pflanze_7', -1.55, -11.45, 1],
+  ], haenge: [[0, -2.3], [0, -8.8]], wandlicht: [['tuer', -3.55], ['tuer', 3.55], ['links', -3.75], ['links', -6.65], ['rechts', -3.75], ['rechts', -6.65], ['hinten', -2.4], ['hinten', 2.4]] });
 export const RAUM = R, RAUMLISTE = Object.values(R);
 
 // ---------------------------------------------------------------- Türen: Mitte in der Ebene der Türblätter, ry: Vorderseite (+z) zeigt zum ersten Raum
 export const TUEREN = [];
 const halletuer = (id) => { const r = R[id], [x, z] = pol(A + 0.03, r.a); TUEREN.push({ id, von: 'halle', nach: id, art: 'Fluegel', x, z, y: r.y, ry: r.ry, halb: 0.95, h: 2.95, tief: WAND - A }); };
-for (const id of ['laden', 'stab', 'kostuem', 'salon', 'ruhm', 'museum', 'flur', 'sternwarte', 'garten', 'uebung']) halletuer(id);
+for (const id of ['laden', 'stab', 'kostuem', 'salon', 'ruhm', 'museum', 'flur', 'sternwarte', 'garten', 'uebung', 'besen']) halletuer(id);
 for (let i = 0; i < 4; i++) { const f = R.flur, s = i % 2 ? 1 : -1, [x, z] = inWelt(f, s * 2.52, i < 2 ? -3 : -10), r = R['zimmer' + i]; TUEREN.push({ id: r.id, von: 'flur', nach: r.id, art: 'Blatt', x, z, y: OG, ry: r.ry, halb: 0.6, h: 2.45, tief: 0.4, platz: i }); }
 
 // Bühnen im Museum: je Ebene eine Nische mit Vorhang. x, z Mitte der Öffnung, ry Blickrichtung aus der Nische in den Saal
@@ -228,6 +240,7 @@ export function makeHubLayout() {
       stab: tafel(R.stab, -2.5, 1.86, -4.3, 0.42, 2.1), skins: tafel(R.kostuem, 0.72, 1.86, -5.0, 0.0, 2.1),
       spiegel: tafel(R.zimmer0, STANDPLATZ.tafelSpiegel[0] * R.zimmer0.u, 1.72, STANDPLATZ.tafelSpiegel[1], -R.zimmer0.u * PI / 2, 1.75),
       uebung: tafel(R.uebung, 2.72, 1.62, -3.35, -1.44, 1.9),
+      besen: tafel(R.besen, 2.35, 1.86, -9.2, -0.42, 2.25),
       trophaeen: tafel(R.ruhm, -5.36, 1.86, -4.0, PI / 2, 2.2),
     },
     tafelSpiegel: (platz) => { const r = R['zimmer' + platz]; return tafel(r, STANDPLATZ.tafelSpiegel[0] * r.u, 1.72, STANDPLATZ.tafelSpiegel[1], -r.u * PI / 2, 1.75); },

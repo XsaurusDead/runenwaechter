@@ -30,6 +30,7 @@ export function verbindeSchloss(hub, D) {
     muenzen: (n) => { profile.coins += n; addStat('coinsEarned', n); saveProfile(); D.stations.refresh(); }, erfolg: () => D.erfolge(), neu: () => D.stations.refresh(),
     blende: (text) => D.transition(async () => { D.announce([{ t: text, c: '#d8cce8' }], 3.4); await warte(1500); }),
     // Nächstes Kostüm im eigenen Schrank
+    gewandDatei: () => currentCostume(G.char.id).file,
     gewand: () => { const c = G.char.id, E = costumesFor(c).filter(skinOwned); if (E.length < 2) return null; const i = E.findIndex(k => k.id === currentCostume(c).id), k = E[(i + 1) % E.length]; profile.costume[c] = k.name; saveProfile(); D.applyEquip(); D.stations.refresh(); return `„${k.titel}“ steht dir gut!`; },
     aufbruch: () => { const l = LEVELS[hub.level], di = Math.max(0, Math.min(DIFFS.length - 1, profile.diff || 0)); if (!l?.built || !levelUnlocked(l)) { D.sfx('locked'); dinge.sag(l?.need ? `${l.name} ist noch gesperrt. ${needText(l.need)}` : 'Diese Ebene ist noch gesperrt.', V(0, 2.5, -12.4), { dauer: 5, farbe: '#ffb080' }); return; } profile.level = l.id; saveProfile(); D.startRun(hub.level, di); },
   });

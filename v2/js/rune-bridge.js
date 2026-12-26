@@ -139,6 +139,8 @@ export class RuneBridge extends RunePlayer {
   event(e){
     const view=this.view,remote=e.pid!==view.ctx.myId(),head=view.players?.find(p=>p.id===e.pid)?.head;
     if(e.k==='rubin'){if(zauberDa()){const w=this.zw,p=V(e.x,e.y+1.2,e.z),b=this.ground(e.x,e.z,0);knall(w,p,1.2,TH.blut,{rauch:.6,funken:2.4,licht:false});saeule(w,b,.8,24,TH.blut,2,.4);saeule(w,b,.3,24,TH.gott,2,.5);w.boden({x:e.x,z:e.z,r:3,art:0,th:TH.gott,feld:TH.blut,d:6,kraft:.9});w.funk(p,60,{th:TH.gott,v:7,leben:1.6,gr:.1,g:3});w.beben(p,16,.6)}sfx('sternauf');return true}
+    // Flugbesen in der Truhe: Windstoß mit Sternen und Lichtsäule, je seltener, desto höher und kräftiger
+    if(e.k==='besenfund'){if(zauberDa()){const w=this.zw,q=e.q||0,th=[TH.wind,TH.eis,TH.arkan,TH.gott,TH.blut,TH.gott][q]??TH.gott,p=V(e.x,e.y+1.2,e.z),b=this.ground(e.x,e.z,0);knall(w,p,.7+q*.12,th,{rauch:.4,funken:1+q*.35,licht:false});saeule(w,b,.35+q*.09,8+q*4,th,1.8+q*.3,.4);w.boden({x:e.x,z:e.z,r:1.6+q*.35,art:0,th,feld:th,d:3+q*.6,kraft:.8});w.funk(p,24+q*14,{th,v:4+q*.7,leben:1.4,gr:.09,g:1.5});if(q>2)w.beben(p,14,.3+q*.05)}sfx('besenfund');return true}
     if(e.k==='mythos'){if(zauberDa()){const w=this.zw,p=V(e.x,e.y,e.z),b=this.ground(e.x,e.z,0);knall(w,p,2.4,TH.mythos,{rauch:1.4,funken:2});saeule(w,b,1.1,16,TH.mythos,2.4,1.4);w.boden({x:e.x,z:e.z,r:3.4,art:0,th:TH.mythos,feld:TH.auge,d:4,kraft:1.6});w.boden({x:e.x,z:e.z,r:3,art:3,th:TH.mythos,d:4});w.beben(p,12,.6)}sfx('mythos');return true}
     // Einmalige Bilder der eigenständigen Zauber: Phase e.p am Ort, Größe e.r, Blickwinkel e.a, ohne eigene Dauer läuft sie e.d Sekunden
     if(e.k==='neu'){

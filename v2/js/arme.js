@@ -66,7 +66,7 @@ export class Arme {
   // Nach mixer.update() aufrufen. h: { r, l: Hand gegenüber den Augen (Raum des Modells, Meter) oder null, ziel: Richtung des Zauberstabs,
   // daumen: Richtung des linken Daumens, zeichnet: 0…1, haelt: die linke Hand hält etwas hoch (Buch), neigung: Blick nach unten/oben,
   // frei: die Hände sind echt verfolgt – sie gelten immer und unverzögert, der Stab zeigt genau dorthin, wohin der Spieler zeigt }
-  stelle(dt, { r = null, l = null, ziel = null, daumen = null, zeichnet = 0, haelt = false, neigung = 0, frei = false } = {}) {
+  stelle(dt, { r = null, l = null, ziel = null, daumen = null, zeichnet = 0, haelt = false, neigung = 0, beuge = 0, frei = false } = {}) {
     if (!this.gut) return; this.frei = frei; const K = this.K, k = (v) => 1 - Math.exp(-dt * v), m = this.lang / ARM; this.hoch = 0; this.zeigt += (zeichnet - this.zeigt) * k(9);
     this.lage(K.Body, B1, QB); const cy = B1.y + this.arm[0].sitz.y, cz = B1.z + this.arm[0].sitz.z;
     // Ziele der Hände: von den Maßen des Spielers auf die der Figur, weich nachgeführt
@@ -82,7 +82,7 @@ export class Arme {
     const [R, L] = this.arm, wr = R.w, wl = L.w;
     // Oberkörper: geht mit der weiter vorn liegenden Hand mit und beugt sich, wenn man nach unten schaut
     const dreh = klemm(((R.ziel.z - cz) * wr - (L.ziel.z - cz) * wl) * 0.55 + (R.ziel.x * wr + L.ziel.x * wl) * 0.35, -0.38, 0.38); this.dreh += (dreh - this.dreh) * k(6); this.beug += (klemm(-neigung, 0, 0.9) * 0.16 * Math.max(wr, wl) - this.beug) * k(5);
-    K.Body.quaternion.multiply(Q1.setFromEuler(E1.set(this.beug, this.dreh, 0, 'YXZ'))); this.lage(K.Body, B1, QB);
+    K.Body.quaternion.multiply(Q1.setFromEuler(E1.set(this.beug + beuge, this.dreh, 0, 'YXZ'))); this.lage(K.Body, B1, QB);
     for (const a of this.arm) if (a.w > 0.004) this.beuge(a, dt, a.s < 0 ? ziel : daumen);
     // Zauberwurf darüberlegen
     if (this.wurfT >= 0) { this.wurfT += dt; const d = this.clip.duration, t = this.wurfT, g = stufe(t, 0, 0.14) * (1 - stufe(t, d - 0.3, d)); if (t >= d) this.wurfT = -1; else for (const [i, s] of this.spur) { const q = s.evaluate(t); this.halter[i].quaternion.slerp(Q1.set(q[0], q[1], q[2], q[3]).normalize(), g); } }

@@ -1662,3 +1662,20 @@ wieder. Beim Aufstieg läuft eine Lichtsäule um die Spieler.
 Knoten mit zusammen 220 Punkten in fünf Zweigen: Leben, Schaden, Mana, Ausdauer, Rüstung. Jeder Zweig teilt sich in Äste mit Kernfähigkeiten und endet in
 Meisterschaften; Brücken verbinden benachbarte Zweige. Y öffnet ihn als Hologramm, mit dem Stab zeigt man auf einen Knoten und lernt ihn mit dem Abzug. Der Baum gilt für einen
 Run und bleibt beim Weiterlaufen in die nächste Ebene erhalten, danach beginnt er wieder leer. Mitspieler melden ihre Werte dem Host (`sk`), damit ihr Schaden stimmt.
+
+## Flugbesen
+
+**Fund (`besen.js`, `besenfund.js`).** Jede Truhe würfelt einmal: gewöhnlich 10 %, selten 7 %, episch 4 %, legendär 1 %, mythisch 0,5 %, göttlich 0,1 %. Der Besen
+schwebt in einer Lichtsäule in der Farbe seines Rangs; jeder Mitspieler darf ihn einmal aufheben. Damit ist er für immer freigeschaltet (`profile.besen`), ein doppelter
+Fund bringt Münzen. Je seltener, desto schneller: 8, 9,5, 11,5, 14, 17 und 21 m/s.
+
+**Fliegen (`fliegen.js`, `flugkarte.js`).** Linker Griff steigt auf, am Boden steigt derselbe Griff wieder ab. Linker Stick fliegt in Blickrichtung, rechter Stick steigt und
+sinkt, gedrückter linker Stick gibt Schub. Draußen rechnet `flugkarte.js` beim Laden eine Höhenkarte (Blick von oben, 0,5 m) aus der fertigen Welt: Man fliegt über
+Dächer und Bäume, stößt aber nicht hindurch. Unter Tage gelten die Wände bis zur Decke. Bossarenen sind gesperrt (`flugSperren`), im Nebelkampf ebenso. Zaubern geht im
+Flug wie am Boden. Wer hoch genug fliegt, wird von Nahkampf und Bodenfallen nicht getroffen, von Geschossen und vom Nebel schon.
+
+**Mitspieler.** Haltung und Besen kommen mit dem Aussehen (`besen: [Rang, Skin]`) und einem Bit in der Haltung; `Mitbesen` zeigt den Besen, `MageFigure.reite` setzt die Figur
+in den Sattel, Robe und Umhang wehen im Fahrtwind.
+
+**Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten (nicht gefundene nur als Umriss), in der Mitte fliegt der eigene Magier den
+gewählten Besen vor. Bei Windhild gibt es je Besen zehn Skins gegen Münzen, aber nur für Besen, die man schon gefunden hat.

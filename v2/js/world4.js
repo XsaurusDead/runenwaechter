@@ -52,6 +52,8 @@ export function buildWorld4(L, scene, Q = 1) {
   const TEMPEL = L.arenaBau && arenaDa(4) && hohlePyramide();   // eigener Baukasten der Kampfhalle; fehlt er, bleibt die Halle des Modells
   const sicht = kammersicht(L), verdeckt = sicht.draussen; laeufer();   // in einer Pyramide: draußen nur zeichnen, was durch das Tor zu sehen ist
   const ceilB = new StaticBatch({ cell: 24, stufen: GZ.decke, verdeckt });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
+  // Was hier dazukommt, gehört zur Höhlendecke: Es zählt nicht in die Höhenkarte für Flugbesen (flugkarte.js)
+  const alsDecke = (f) => { const vor = new Set(group.children); f(); for (const o of group.children) if (!vor.has(o)) o.traverse(q => { q.userData.keinDach = true; }); };
   // Hängt ein Modell an die Decke: Drehung yaw, Neigung nach dem Gefälle der Decke unter ihm (über die Länge len)
   const hang = (n, x, z, yaw, s, len = 4, dy = 0.2, flip = false) => {
     if (!lib[n]) return false;
@@ -118,7 +120,7 @@ export function buildWorld4(L, scene, Q = 1) {
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z) - BU * deckenbuckel(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg.computeVertexNormals();
     const cm = lam(0xffffff, { vertexColors: true, flatShading: !HD, side: THREE.DoubleSide }); if (HD) feinstruktur(cm, { decke: true });
-    kacheln(group, cg, cm, 34, verdeckt, { n: N + 1, stufen: [60, 130], fehler: [0.25, 0.7] });
+    alsDecke(() => kacheln(group, cg, cm, 34, verdeckt, { n: N + 1, stufen: [60, 130], fehler: [0.25, 0.7] }));
     // Tropfsteine
     // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
     const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;
@@ -272,7 +274,7 @@ export function buildWorld4(L, scene, Q = 1) {
   }
   const stadt = baueStadt4(L, group, { verdeckt, leicht: DG.leicht, nacht: !!MD.night, see: oasenY });   // Oasenstadt (stadt4.js)
   merge.build(group);
-  for (const b of [ceilB, fixed, deko, rooms, hall]) b.build(group);
+  alsDecke(() => ceilB.build(group)); for (const b of [fixed, deko, rooms, hall]) b.build(group);
 
   // ================================================================ Lichtkreise auf dem Sand unter Feuerschalen, Laternen und Lagerfeuern (lichthof.js), Kontaktschatten unter allem, was draußen steht
   lichthoefe(group, L.lights.filter(l => !l.pyr && (!l.abs || l.stadt && l.y < 5.4) && !l.wall && (l.stadt || l.y < 4.6) && !L.pyramids.some(p => { const [a, b] = p.toL(l.x, l.z); return Math.abs(a) < p.S / 2 && Math.abs(b) < p.S / 2; })).map(l => ({ x: l.x, z: l.z, r: l.fire ? 5.5 : 1.6 + 0.9 * (l.stadt ? l.y - L.stadt.y : l.y), c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.fire ? 1.3 : Math.min(1.2, l.k), feuer: l.c === 'fire' || l.c === 'torch' }))

@@ -192,7 +192,7 @@ export class Rig {
 
   // Liest Eingaben, bewegt den Spieler. speed in m/s, canSprint ob Ausdauer da ist. Gibt zurück, ob gesprintet wurde.
   update(dt, speed, sprintMul, canSprint, layout, frozen) {
-    let mx = 0, mz = 0, turn = 0, sprint = false, dash = false;
+    let mx = 0, mz = 0, turn = 0, hoch = 0, sprint = false, dash = false;
     if (this.mode === 'vr') {
       for (const hand of ['left', 'right']) {
         const gp = this[hand].source?.gamepad; if (!gp) continue;
@@ -205,7 +205,8 @@ export class Rig {
           if (x && !this._btn.x) this.on.menu?.(); this._btn.x = x;       // X: Menü (Pause und Einstellungen)
         } else {
           const a = !!gp.buttons[4]?.pressed, b = !!gp.buttons[5]?.pressed;
-          if (a && !this._btn.a) this.on.jump?.(); this._btn.a = a;       // A: Springen
+          if (a && !this._btn.a) this.on.jump?.(); this._btn.a = a;       // A: Springen (auf dem Besen: steigen)
+          if (this.flug) { if (Math.abs(ay) > 0.3 && Math.abs(ay) > Math.abs(ax)) hoch = -Math.sign(ay) * Math.min(1, (Math.abs(ay) - 0.3) / 0.55); else if (a) hoch = 0.85; }
           if (b && !this._btn.b) dash = true; this._btn.b = b;            // B: Dash (nach dem Lesen beider Sticks, damit die Richtung stimmt)
           const st = !!gp.buttons[3]?.pressed; if (st && !this._btn.rs) this.on.map?.(); this._btn.rs = st;   // rechten Stick drücken: Holo-Karte
           if (!this.opt.turn) { if (Math.abs(ax) > 0.2) turn = -ax * 2.2 * dt; }   // weich drehen
@@ -217,7 +218,7 @@ export class Rig {
       const k = this.keys;
       if (k.KeyW || k.ArrowUp) mz -= 1; if (k.KeyS || k.ArrowDown) mz += 1; if (k.KeyA) mx -= 1; if (k.KeyD) mx += 1;
       if (k.KeyQ || k.ArrowLeft) this.dolly.rotation.y += dt * 2; if (k.KeyE || k.ArrowRight) this.dolly.rotation.y -= dt * 2;
-      sprint = !!(k.ShiftLeft || k.ShiftRight);
+      sprint = !!(k.ShiftLeft || k.ShiftRight); if (this.flug) hoch = (k.Space ? 1 : 0) - (k.KeyX ? 1 : 0);
       // Menü oder Einstellungen offen: Zeiger freigeben, damit man normal klicken kann; sonst beim Zeichnen nicht stören
       if (this.locked && !this.canLock()) this.unlock();
       if (this.locked && !this.lookBlocked()) this.center();
@@ -225,7 +226,8 @@ export class Rig {
     if (turn) { const c = this.headPos(); this.dolly.position.sub(c).applyAxisAngle(UP, turn).add(c); this.dolly.rotation.y += turn; }
     const l = Math.hypot(mx, mz); { const f = this.camera.getWorldDirection(DV), n = Math.hypot(f.x, f.z) || 1, fx = f.x / n, fz = f.z / n, q = l > 0.2 ? l : 0; this.lauf.set(q ? (-mz * fx - mx * fz) / q : fx, 0, q ? (-mz * fz + mx * fx) / q : fz); } if (dash) this.on.dash?.();
     let sprinting = false, tempo = 0;
-    if (l > 0 && !frozen) {
+    if (this.flug) { tempo = this.flug.schritt(dt, { mx, mz, hoch, sprint: sprint && canSprint, frozen }, layout); sprinting = this.flug?.schub || false; }
+    else if (l > 0 && !frozen) {
       if (l > 1) { mx /= l; mz /= l; }
       sprinting = sprint && canSprint && mz < -0.3;
       const fwd = V(); this.camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
@@ -233,9 +235,9 @@ export class Rig {
       const sp = speed * (sprinting ? sprintMul : 1); tempo = sp * Math.min(1, l);
       this.dolly.position.addScaledVector(fwd, -mz * sp * dt).addScaledVector(right, mx * sp * dt);
     }
-    const dasht = this.dashT > 0 && !frozen; if (dasht) this.dashSchritt(dt, layout);
-    const want = l > 0.3 && !frozen, before = want ? this.headPos() : null;
-    if (layout) {
+    const dasht = this.dashT > 0 && !frozen && !this.flug; if (dasht) this.dashSchritt(dt, layout);
+    const want = l > 0.3 && !frozen && !this.flug, before = want ? this.headPos() : null;
+    if (layout && !this.flug) {
       const head = this.headPos(), p = { x: head.x, z: head.z };
       // Mehrere Stockwerke: colFor(y) liefert die Kollision des Stockwerks, groundAt(x, z, y) den Boden unter den Füßen
       (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3); layout.schacht?.(p, this.dolly.position.y);
@@ -304,7 +306,7 @@ export class Rig {
 
   // Abspringen (nur vom Boden aus). Gibt zurück, ob der Sprung begonnen hat
   // doppelt: in der Luft darf man einmal nachspringen (Fähigkeit)
-  jump(v = 5.0, doppelt = false) { if (this.sturz) return false; if (this.jumpY > 0 || this.jumpV > 0) { if (!doppelt || this.nachsprung || this.jumpV > 3.5) return false; this.nachsprung = true; this.jumpV = v; return true; } this.jumpV = v; this.nachsprung = false; return true; }
+  jump(v = 5.0, doppelt = false) { if (this.sturz || this.flug) return false; if (this.jumpY > 0 || this.jumpV > 0) { if (!doppelt || this.nachsprung || this.jumpV > 3.5) return false; this.nachsprung = true; this.jumpV = v; return true; } this.jumpV = v; this.nachsprung = false; return true; }
   get baseY() { return this.dolly.position.y - this.jumpY; }
 
   // Kopf (nicht die Spielfläche) auf einen Punkt setzen
@@ -316,6 +318,6 @@ export class Rig {
     this.dolly.rotation.set(0, yaw ?? this.dolly.rotation.y, 0); this.dolly.position.set(x, y ?? (layout ? layout.heightAt(x, z) : 0), z);
     this.dolly.updateMatrixWorld(true);
     const h = this.headPos(); this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;
-    if (this.mode === 'desk') this.camera.rotation.set(0, 0, 0);
+    if (this.mode === 'desk') this.camera.rotation.set(0, 0, 0); this.flug?.umgesetzt();
   }
 }

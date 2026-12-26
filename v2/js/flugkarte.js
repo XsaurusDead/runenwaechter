@@ -45,11 +45,11 @@ export class Flugkarte {
   laub(x, z) { const i = this.i(x, z); return i >= 0 && this.S[i] === 1; }
   // höchster Punkt im Umkreis r (Laub zählt mit)
   spitze(x, z, r = 0.6) { const n = Math.max(1, Math.round(r * this.q)), s = r / n; let m = LEER; for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const h = this.hoch(x + a * s, z + b * s); if (h > m) m = h; } return m; }
-  // Oberkante für jedes Hindernis
-  kanten(col) {
+  // Oberkante für jedes Hindernis; Säulen bis zur Decke haben keine
+  kanten(col, saeulen = []) {
     for (const c of col.all) {
       let m = LEER; if (c.t === 0) m = this.spitze(c.x, c.z, Math.max(0.5, Math.min(3, c.r))); else { const l = Math.hypot(c.bx - c.ax, c.bz - c.az), n = Math.max(1, Math.ceil(l)); for (let i = 0; i <= n; i++) m = Math.max(m, this.spitze(c.ax + (c.bx - c.ax) * i / n, c.az + (c.bz - c.az) * i / n, 0.5)); }
-      c.top = m > LEER ? m + 0.15 : 1e9;
+      c.top = m > LEER ? m + 0.15 : 1e9; if (c.t === 0 && saeulen.some(q => Math.hypot(q.x - c.x, q.z - c.z) < q.r + 0.5)) c.top = 1e9;
     }
   }
 }

@@ -4,6 +4,7 @@ import * as ss from '../../sternensiegel/control.js';
 // Zauberladen und Startzauber (Mirko), Stabmacherei (Olwin) und Skin-Laden (Fadelia) sind offen, sobald der Laden zu sehen ist (hub.tafeln, schlossleute.js).
 import { Board, hex } from './board.js';
 import { goettlicheSeite } from './goettlichseite.js';
+import { besenTafel } from './besensaal.js';
 import { SPELLS, RARITY, UPGRADES, ELEMENT, CHARACTERS, FINDABLE, GOETTER, GOETTLICH, spellStats, rarityChances, wirkung } from './spells.js';
 import { RUNES } from './runes.js';
 import {
@@ -175,6 +176,10 @@ export function makeStations(hub, ctx) {
     ui.pager(S.gearPage, pages, (p) => { S.gearPage = p; tick(); });
   });
 
+  // ---------------------------------------------------------------- Besensaal: Besen wählen, Skins kaufen
+  boards.besen?.set((ui) => besenTafel(ui, { hub, S, tick, ok, no, say: (m, c) => say('besen', m, c), meldung: (u, y) => { note(u, 'besen', y); return !!S.msg.besen; }, neu: () => { boards.besen.dirty = true; }, gewaehlt: () => { hub.besensaal?.gekauft(); ctx.onEquip(); all(); }, gekauft: () => { ctx.sfx('besenfund'); hub.besensaal?.gekauft(); hub.gekauft?.(); ctx.onEquip(); all(); } }));
+  hub.besenWahl = () => { S.msg.besen = null; if (boards.besen) boards.besen.dirty = true; };
+
   // ---------------------------------------------------------------- Lesepult: Startzauber
   boards.pult.set((ui) => {
     const { W } = ui; ui.frame('Startzauber', 'Damit brichst du auf');
@@ -225,7 +230,7 @@ export function makeStations(hub, ctx) {
     boards, state: S,
     refresh: all,
     // Anderer Spielstand: Auswahl an allen Tafeln, Globus und Puppe kommen aus dem neuen Profil
-    neuesProfil() { Object.assign(S, { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopSel: null, skinChar: Math.max(0, CHARACTERS.findIndex(c => c.id === profile.char)), skinSel: null, slot: 0, msg: {} }); hub.setLevel(S.level); showDoll(); all(); },
+    neuesProfil() { Object.assign(S, { level: Math.max(0, LEVELS.findIndex(l => l.id === profile.level)), diff: profile.diff || 0, shopSel: null, skinChar: Math.max(0, CHARACTERS.findIndex(c => c.id === profile.char)), skinSel: null, slot: 0, msg: {} }); hub.setLevel(S.level); showDoll(); hub.besensaal?.neu(); all(); },
     // Zeiger auf die Tafeln: gibt { point, board } zurück, wenn eine getroffen wird
     point(origin, dir) {
       let best = null, bd = 1e9, bb = null;

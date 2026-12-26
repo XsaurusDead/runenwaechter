@@ -1,6 +1,6 @@
 // Kollisionen in der Ebene: Kreise (Bäume, Felsen) und Strecken (Hauswände), in einem Raster abgelegt.
 // Kreise und Strecken haben dieselbe Bauart (gleiche Felder, gleiche Reihenfolge), sonst liest der Browser sie in den Prüfungen langsam und erzeugt dabei Müll
-class Hindernis { constructor(t, x, z, ax, az, bx, bz, r, tag) { this.t = t; this.x = x; this.z = z; this.ax = ax; this.az = az; this.bx = bx; this.bz = bz; this.r = r; this.tag = tag; this.off = false; this.seen = 0; this.niedrig = undefined; this.fern = undefined; this.genau = undefined; this.of = undefined; this.statt = undefined; } }
+class Hindernis { constructor(t, x, z, ax, az, bx, bz, r, tag) { this.t = t; this.x = x; this.z = z; this.ax = ax; this.az = az; this.bx = bx; this.bz = bz; this.r = r; this.tag = tag; this.off = false; this.seen = 0; this.niedrig = undefined; this.fern = undefined; this.genau = undefined; this.of = undefined; this.statt = undefined; this.top = 1e9; } }
 
 export class Colliders {
   constructor(cell = 8, R = 112) { this.cell = cell; this.R = R; this.grid = new Map(); this.all = []; this.stamp = 0; }
@@ -22,7 +22,8 @@ export class Colliders {
   entferne(M) { this.all = this.all.filter(c => !M.has(c)); for (const [k, a] of this.grid) if (a.some(c => M.has(c))) this.grid.set(k, a.filter(c => !M.has(c))); }
 
   // Schiebt pos {x,z} aus allen Hindernissen heraus. Gibt true zurück, wenn etwas berührt wurde.
-  resolve(pos, radius) {
+  // y (nur im Flug): Hindernisse, deren Oberkante darunter liegt, zählen nicht (top aus flugkarte.js)
+  resolve(pos, radius, y = -1e9) {
     let hit = false;
     const d0 = Math.hypot(pos.x, pos.z);
     if (d0 > this.R - radius) { const k = (this.R - radius) / d0; pos.x *= k; pos.z *= k; hit = true; }
@@ -32,7 +33,7 @@ export class Colliders {
       for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) {
         const a = this.grid.get(this._key(cx, cz)); if (!a) continue;
         for (const c of a) {
-          if (c.off || c.fern) continue;
+          if (c.off || c.fern || c.top < y) continue;
           let px, pz;
           if (c.t === 0) { px = c.x; pz = c.z; }
           else {

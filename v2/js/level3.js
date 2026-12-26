@@ -85,7 +85,7 @@ function hazards(sim, dt, players) {
   for (const p of players) {
     const s = hz.pl[p.id] || (hz.pl[p.id] = { x: L.start.x, z: L.start.z, fall: 0 });
     if (s.fall < 0) { s.fall += dt; continue; }        // Schonfrist, bis der Spieler wirklich oben angekommen ist
-    if (L.pitAt(p.head.x, p.head.z, PIT_EDGE)) {
+    if (!p.flug && L.pitAt(p.head.x, p.head.z, PIT_EDGE)) {
       s.fall += dt;
       if (s.fall > FALL_T) {
         s.fall = -1.5; sim.io.sendTo(p.id, { t: 'tp', x: r2(s.x), z: r2(s.z), y: 0 });

@@ -62,6 +62,9 @@ const SFX = {
   draw: () => tone('sine', 520, 700, 0.12, 0.05),
   jump: () => { noise(0.16, 0.1, 'bandpass', 900, 2600); tone('sine', 260, 420, 0.12, 0.05); },
   dash: () => { noise(0.26, 0.26, 'bandpass', 500, 3600, 0, 0.9); noise(0.22, 0.12, 'highpass', 3800, 1500, 0.07); tone('sine', 190, 420, 0.16, 0.07); },
+  besenauf: () => { noise(0.75, 0.22, 'bandpass', 260, 2900, 0, 0.8); tone('sine', 180, 540, 0.6, 0.07); [523, 659, 880, 1175].forEach((f, i) => tone('sine', f, f * 1.01, 0.7, 0.035, 0.18 + i * 0.07)); },
+  besenab: () => { noise(0.45, 0.16, 'bandpass', 1800, 240, 0, 0.8); tone('sine', 420, 150, 0.4, 0.06); },
+  besenfund: () => { noise(0.9, 0.14, 'bandpass', 500, 4200, 0, 0.9); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => { tone('sine', f, f, 0.9, 0.05, i * 0.08); tone('triangle', f / 2, f / 2, 0.6, 0.03, i * 0.08); }); },
   land: () => { noise(0.14, 0.16, 'lowpass', 700, 120); tone('sine', 110, 55, 0.12, 0.16); },
   umfall: () => { noise(0.16, 0.22, 'lowpass', 520, 90); tone('sine', 95, 45, 0.14, 0.2); noise(0.1, 0.05, 'bandpass', 1400, 700, 0.09); },   // Körper schlägt auf
   umfallk: () => { noise(0.1, 0.13, 'lowpass', 900, 160); tone('sine', 150, 70, 0.08, 0.09); },
@@ -222,4 +225,10 @@ export function setAmbient(kind) {
   const ng = ctx.createGain(); ng.gain.value = kind === 'berg' ? 0.07 : kind === 'frost' ? 0.085 : kind === 'wueste' ? 0.06 : 0.04;
   s.connect(f).connect(ng).connect(amb); s.start();
   ambientNodes.push(s);
+}
+// Fahrtwind auf dem Besen: k = Lautstärke 0..1, v = Tempo 0..1 (heller und lauter). 0, 0 schaltet ab
+let wind = null;
+export function fahrtwind(k, v) {
+  if (!ctx) return; if (!wind) { if (!k) return; const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 0.7; g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); wind = { f, g }; }
+  const t = ctx.currentTime; wind.f.frequency.setTargetAtTime(260 + 1500 * v, t, 0.12); wind.g.gain.setTargetAtTime(k * (0.018 + 0.17 * v * v + 0.03 * v), t, 0.15);
 }

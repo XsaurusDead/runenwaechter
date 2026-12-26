@@ -80,7 +80,7 @@ let frei = [];
 const nimm = (q) => { q.n++; frei = frei.filter(f => f !== q); }, gib = (q) => { if (q?.neu && --q.n <= 0) raeume(q); };
 const raeume = (q) => { q.n = 0; frei = frei.filter(f => f !== q); frei.push(q); while (frei.length > 4) { const f = frei.shift(); cache.delete(f.file); if (f.weg) f.weg(); else { f.farbe.dispose(); f.stoff.dispose(); } } };
 
-const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E1 = new THREE.Euler(), P1 = new THREE.Vector3();
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E1 = new THREE.Euler(), P1 = new THREE.Vector3(), R1 = new THREE.Vector3(), R2 = new THREE.Vector3();
 // boden(x, z): Bodenhöhe für Kreis und Spur der Prunk-Skins · sockel: Halbmesser des Bodenkreises (kleiner, wenn die Figur auf einem Sockel steht)
 // Eine Figur, die ihren Skin wechseln kann. Bis das Modell geladen ist, bleibt die Gruppe leer (oder zeigt den alten Skin).
 export class MageFigure {
@@ -125,12 +125,26 @@ export class MageFigure {
   schau(dt, ziel, fest = false) { if (this.blick && this.model) this.blick.nach(dt, this.liegt ? null : ziel, fest); }
   // Kopf und Arme folgen den echten Bewegungen des Spielers (nach update() aufrufen, siehe arme.js).
   // yawRel/pitch: Kopfdrehung gegenüber dem Körper und Neigung (Radiant, hoch = positiv) · h: Hände gegenüber den Augen im Raum der Figur
-  limbs(dt, { yawRel = 0, pitch = 0, ...h }) {
+  limbs(dt, { yawRel = 0, pitch = 0, beuge = 0, ...h }) {
     const A = this.arme; if (!this.model || !A?.gut || this.liegt) return; const H = A.K.Head; A.lage(H, P1, Q1);
-    A.stelle(dt, { ...h, neigung: pitch });
+    A.stelle(dt, { ...h, beuge, neigung: pitch });
     // Kopf zuletzt: seine Drehung zählt gegenüber der ganzen Figur, egal wie sich der Oberkörper dreht
     Q1.premultiply(Q2.setFromEuler(E1.set(-pitch, yawRel, 0, 'YXZ'))); A.lage(H.parent, P1, Q3); H.quaternion.copy(Q3.invert().multiply(Q1));
     const S = A.K.Spell; if (S) { this.kugel = (this.kugel ?? 1) + ((h.haelt || A.hoch > 0.45 ? 0.001 : 1) - (this.kugel ?? 1)) * Math.min(1, dt * 9); S.scale.setScalar(this.kugel); }   // Leuchtkugel weicht dem Buch und der winkenden Hand
+  }
+  // Sitz auf dem Besen (nach limbs() aufrufen): Oberschenkel nach vorn über den Stiel, Unterschenkel nach hinten gezogen. Die Robe legt sich über die Knie, der Umhang weht nach hinten.
+  // k = 0…1 wie weit aufgestiegen, v = 0…1 Fahrt, t = Zeit
+  reite(k, v = 0.5, t = 0) {
+    const A = this.arme; if (!this.model || !A || this.liegt || k <= 0) return; const B = this.knochen();
+    const setz = (o) => { Q3.identity().slerp(Q2, k).multiply(Q1); A.lage(o.parent, P1, Q1); o.quaternion.copy(Q1.invert().multiply(Q3)); };
+    const zeig = (o, c, x, y, z) => { if (!o || !c) return; A.lage(o, P1, Q1); const l = Math.hypot(x, y, z); R1.copy(c.position).normalize().applyQuaternion(Q1); R2.set(x / l, y / l, z / l); Q2.setFromUnitVectors(R1, R2); setz(o); };
+    const kipp = (o, x, z) => { if (!o) return; A.lage(o, P1, Q1); Q2.setFromEuler(E1.set(x, 0, z, 'XYZ')); setz(o); };
+    const w = Math.sin(t * 9) * 0.05 + Math.sin(t * 14.3) * 0.03, weh = 0.25 + 0.75 * v;
+    for (const s of [-1, 1]) {
+      const L = B['Leg' + s]; if (L) { A.lage(L, P1, Q1); const q = Math.sign(P1.x) || s; zeig(L, B['Knee' + s], q * 0.40, -0.62, 0.68); zeig(B['Knee' + s], B['Foot' + s], q * -0.06, -0.72, -0.69); }
+      kipp(B['RockV' + s], -0.92 + w * weh * 0.6, 0); kipp(B['RockH' + s], 0.42 + (0.30 + w * 1.4) * weh, 0); const S = B['RockS' + s]; if (S) { A.lage(S, P1, Q1); kipp(S, 0.12 * weh, (Math.sign(P1.x) || s) * (0.42 + w * weh)); }
+    }
+    kipp(B.Train, 0.30 + 0.62 * weh + w * 1.2 * weh, 0); if (B.Umh2) kipp(B.Umh2, (0.16 + Math.sin(t * 9 - 1.1) * 0.10) * weh, 0); if (B.Umh3) kipp(B.Umh3, (0.10 + Math.sin(t * 9 - 2.2) * 0.14) * weh, 0);
   }
   // Sprung-Pose (die Figuren bringen keine eigene Sprung-Animation mit): h = Höhe über dem Boden.
   // Beim Absprung streckt sich die Figur, in der Luft zieht sie sich leicht zusammen und neigt sich vor, bei der Landung federt sie ein.

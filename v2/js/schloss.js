@@ -17,6 +17,7 @@ import { MO, fernstufen, teile as moTeile, lichter, gruppe, macheLeitern, macheT
 import { zauberbilder } from './zauberbilder.js';
 import { makeTier, oben } from './lebenswelt.js';
 import { macheGlobus } from './globus.js';
+import { macheBesensaal } from './besensaal.js';
 import { raumstoff, istRaumstoff, falteFarbe, gitterAus, belichte, teile, sichtbareRaeume, hinterWand, FLACKER } from './schlossraum.js';
 import { macheTueren } from './schlosstueren.js';
 import { schilderbogen } from './schlossschilder.js';
@@ -52,6 +53,7 @@ const LICHT = {
   ruhm: { oben: [0.32, 0.28, 0.21], unten: [0.30, 0.24, 0.16], lampe: GOLD, k: 1.15 }, museum: { oben: [0.20, 0.22, 0.29], unten: [0.18, 0.17, 0.18], lampe: GOLD, k: 1.0 },
   flur: { oben: [0.25, 0.21, 0.20], unten: [0.25, 0.19, 0.15], lampe: WARM, k: 0.95 }, zimmer: { oben: [0.25, 0.21, 0.20], unten: [0.25, 0.19, 0.15], lampe: WARM, k: 0.95 },
   sternwarte: { oben: [0.20, 0.25, 0.42], unten: [0.17, 0.17, 0.22], lampe: WARM, k: 0.75 }, garten: { oben: [0.27, 0.35, 0.42], unten: [0.21, 0.25, 0.17], lampe: GOLD, k: 0.85 },
+  besen: { oben: [0.25, 0.27, 0.33], unten: [0.24, 0.20, 0.17], lampe: GOLD, k: 1.05 },
   uebung: { oben: [0.26, 0.26, 0.27], unten: [0.26, 0.205, 0.155], lampe: GOLD, k: 1.0 },
 };
 for (const q of Object.values(LICHT)) { q.oben = q.oben.map(x => x * 1.28); q.unten = q.unten.map(x => x * 1.30); q.k *= 1.16; }
@@ -335,6 +337,6 @@ function vollende(M, L, group, B, r, T0, KRANZ) {
       if (fx) { for (const q of S) for (const [p, s] of B[q].funken) if (Math.random() < dt * 5 * s) fx.emit(TMP.copy(p).add(V((Math.random() - 0.5) * 0.9 * s, (Math.random() - 0.3) * 0.4, (Math.random() - 0.5) * 0.2)), 1, Math.random() < 0.5 ? 0xff8a30 : 0xffd060, { speed: 0.35, life: 1.0, gravity: -1.2, jitter: 0.5 }); M.glitzer = (p) => fx.emit(p, 14, 0xffe0a0, { speed: 0.6, life: 0.9, gravity: -0.2 }); }
     },
   }, FA = new THREE.Color();
-  h.dinge = macheSchlossdinge(h, M, group, { leicht: MO.leicht }); h.personen = macheLeute(h, M, group); h.trophaeen = macheTrophaeen(h, M); h.tafeln = h.personen.tafeln; h.karte = macheKarte(h, M, group);
+  h.dinge = macheSchlossdinge(h, M, group, { leicht: MO.leicht }); h.personen = macheLeute(h, M, group); h.trophaeen = macheTrophaeen(h, M); h.tafeln = h.personen.tafeln; h.karte = macheKarte(h, M, group); h.besensaal = macheBesensaal(h, M, { gewand: () => ctx.gewandDatei?.() }); if (h.besensaal) h.extras.push(h.besensaal);
   return h;
 }

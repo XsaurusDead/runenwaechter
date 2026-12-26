@@ -1,5 +1,6 @@
 // Host-Simulation der Ebene: Gegner, Geschosse, Zonen, Beute, Truhen, Boss, Tor.
 // Kennt keine Grafik. Meldet alles über Ereignisse (io.emit / io.sendTo) und Schnappschüsse.
+import { BESEN, wuerfleBesen } from './besen.js';
 import { schritt as kampfSchritt, kampfAI } from './bosskampf.js';
 import { EICHBART } from './bosse.js';
 import { xpWert } from './faehigkeiten.js';
@@ -40,7 +41,7 @@ export const PROJ_KEYS = Object.keys(PROJ);
 // Werte eines gewirkten Zaubers; u = Stufe der Verbesserung „Schaden“ des Zaubernden
 const punkt = (a, n) => { if (!Array.isArray(a) || a.length < n) return false; for (let i = 0; i < n; i++) if (typeof a[i] !== 'number' || !(Math.abs(a[i]) < 1e4)) return false; return true; };
 const castStats = (msg) => spellStats(msg.s, Math.max(0, Math.min(3, msg.r | 0)), [0, Math.max(0, Math.min(UPGRADES[1].max, msg.u | 0)), 0]);
-export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana', 'rubin'];
+export const PICK_KEYS = ['trank', 'rolle', 'schluessel', 'muenzen', 'seele', 'mana', 'rubin', 'besen'];
 // Ebenen bringen eigene Gegner und Geschosse mit. Die Reihenfolge der Anmeldung legt die Nummern im Schnappschuss fest,
 // deshalb melden sich alle Ebenen schon beim Start in fester Reihenfolge an (levels.js).
 export function registerEnemies(defs) { for (const [k, d] of Object.entries(defs)) { if (!ENEMIES[k]) ENEMY_KEYS.push(k); ENEMIES[k] = d; } gleiche(); }
@@ -93,7 +94,9 @@ export class Sim {
   later(t, fn) { this.timers.push({ t, fn, z: this.zaubernd }); }   // z: gehört zu einem Zauber der Spieler (läuft in der Weltenstille weiter)
   zauber(fn) { const v = this.zaubernd; this.zaubernd = true; try { fn(); } finally { this.zaubernd = v; } }
   players() { return this.io.players().filter(p => p.inGame); }
-  alive() { const da = []; for (const p of this.io.players()) if (p.inGame && p.alive) da.push(p); return da; }
+  alive() { const da = []; for (const p of this.io.players()) if (p.inGame && p.alive && !(this.nurBoden && this.luftig(p))) da.push(p); return da; }
+  // Fliegt der Spieler hoch genug, dass ihn Fallen, Pfützen und Hiebe am Boden nicht erreichen? (nurBoden: gilt, während die Ebene ihre Fallen prüft)
+  luftig(p) { return !!p.flug && p.head.y - this.H(p.head.x, p.head.z) > 2.9; }
   hidden(p) { return ((this.buffs[p.id] || {}).schleier || 0) > this.time; }
   // Nächster Spieler, den Gegner sehen können (unter dem Nachtschleier ist man unsichtbar)
   nearest(x, z, maxD = 1e9) { let b = null, bd = maxD; for (const p of this.io.players()) { if (!p.inGame || !p.alive || this.hidden(p)) continue; const d = Math.hypot(p.head.x - x, p.head.z - z); if (d < bd) { bd = d; b = p; } } return b; }
@@ -148,7 +151,7 @@ export class Sim {
 
   hurtPlayer(p, amount, src, o = {}) {
     if (!p || !p.alive) return false;
-    if (o.melee && p.head.y - this.H(p.head.x, p.head.z) > 3.7) return false; // steht ein Stockwerk höher: außer Reichweite
+    if (o.melee && p.head.y - this.H(p.head.x, p.head.z) > 3.7 || !o.schuss && !o.fog && (this.luftig(p) || this.nurBoden && p.flug)) return false; // steht ein Stockwerk höher oder fliegt darüber hinweg: außer Reichweite
     const b = this.buffs[p.id] || {};
     amount *= this.diff.dmg;
     if (o.melee && b.schild > this.time) amount *= 0.5;
@@ -329,7 +332,7 @@ export class Sim {
           if (Math.hypot(pl.head.x - p.x, pl.head.y - 0.25 - p.y, pl.head.z - p.z) < p.def.r + 0.36) {
             const b = this.buffs[pl.id] || {};
             if (b.schild > this.time) this.io.emit({ t: 'fx', k: 'block', x: r2(p.x), y: r2(p.y), z: r2(p.z) });
-            else this.hurtPlayer(pl, p.dmg, p.src, { slow: p.slow });
+            else this.hurtPlayer(pl, p.dmg, p.src, { slow: p.slow, schuss: 1 });
             p.dead = true; if (p.kind === 'fels') this.io.emit({ t: 'fx', k: 'thud', x: r2(p.x), z: r2(p.z), r: 1.5 });
             break;
           }
@@ -449,6 +452,8 @@ export class Sim {
     const base = boss ? 60 : 8 + Math.floor(this.rng() * 14), bonus = this.vorrat(opener).length ? 0 : boss ? 40 : 10;
     this.spawnPickup('muenzen', c.x, y, c.z, { v: Math.round((base + bonus) * this.diff.coins), dir });
     if (scroll) this.spawnPickup('rolle', c.x, y, c.z, { ...scroll, dir });
+    // Flugbesen: selten, je Rang eine eigene Chance (besen.js). Jeder in der Gruppe darf ihn einmal aufheben
+    { const b = this.besenRang ?? wuerfleBesen(this.rng); if (b >= 0) { this.spawnPickup('besen', c.x, y, c.z, { q: b, dir }); this.io.emit({ t: 'fx', k: 'besenfund', x: r2(c.x), y: r2(c.y ?? this.H(c.x, c.z)), z: r2(c.z), q: b }); if (b > 1) this.io.emit({ t: 'ann', l: [{ t: BESEN[b].name + '!', c: '#' + BESEN[b].farbe.toString(16).padStart(6, '0') }, { t: `In der Truhe lag ein Flugbesen (${BESEN[b].stufe})`, c: '#ffffff' }], d: 4.5 }); } }
     if (boss || this.rng() < 0.5) this.spawnPickup('trank', c.x, y, c.z, { dir });
     if (boss || this.rng() < 0.35) this.spawnPickup('mana', c.x, y, c.z, { dir });
   }
@@ -475,6 +480,7 @@ export class Sim {
         // Münzen, Schlüssel und Tränke (wenn Platz ist) fliegen von selbst heran
         if (d < (p.kind === 'seele' ? 5 : 3.2) && d > 0.01 && (p.kind === 'muenzen' || p.kind === 'schluessel' || p.kind === 'seele' || (p.kind === 'trank' && (pl.potions || 0) < MAX_POTIONS) || (p.kind === 'mana' && (pl.manaPotions || 0) < MAX_POTIONS))) { const k = Math.min(d, 6 * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.7 - p.y) * Math.min(1, dt * 5); p.rest = true; }
         if (p.kind === 'rubin' && p.age > 3.5 && d > 0.01) { const k = Math.min(d, (4 + p.age) * dt) / d; p.x += (pl.head.x - p.x) * k; p.z += (pl.head.z - p.z) * k; p.y += (pl.head.y - 0.6 - p.y) * Math.min(1, dt * 3); p.rest = true; }   // ein Rubin geht nie verloren: nach kurzem Schweben fliegt er zum ersten Spieler
+        if (p.kind === 'besen') { if (d < 1.5 && Math.abs(pl.head.y - 1 - p.y) < 3 && !(p.hat ||= new Set()).has(pl.id)) { p.hat.add(pl.id); this.io.sendTo(pl.id, { t: 'besen', nr: p.q, id: p.id }); if (this.io.players().every(q => !q.inGame || p.hat.has(q.id))) p.dead = true; } continue; }
         if (p.kind === 'rubin' && d < 1.4) this.rubinNehmen(p, pl.id);
         else if (p.kind === 'seele' && d < 1.5) { p.dead = true; this.io.sendTo(pl.id, { t: 'heal', a: p.v }); this.io.emit({ t: 'pk', k: 'seele', by: pl.id }); }
         else if (p.kind === 'muenzen' && d < 1.5) { p.dead = true; this.coins += p.v; this.io.emit({ t: 'pk', k: 'muenzen', by: pl.id, v: p.v, total: this.coins }); }
@@ -528,7 +534,7 @@ export class Sim {
       const mobs = this.scaleMobs(c.mobs);
       mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4), [x, z] = this.platz(c, a, d); this.spawn(k, x, z, { camp: c.id, home: { x: c.x, z: c.z } }); });
     }
-    this.S.update?.(this, dt, players);
+    this.nurBoden = true; try { this.S.update?.(this, dt, players.some(p => p.flug) ? players.filter(p => !this.luftig(p)) : players); } finally { this.nurBoden = false; }
     this.updateFog(dt, players);
     if (this.nav && this.enemies.some(e => e.st !== 8 && e.st !== 5)) this.nav.update(dt, players);
     if (this.bw) kampfSchritt(this, dt * steht, players);   // laufende Flächen der Bossangriffe

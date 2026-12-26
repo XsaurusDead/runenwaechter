@@ -12,6 +12,8 @@ import { Auftritte } from './auftritt.js';
 import { Wiederkehr } from './wiederkehr.js';
 import { spawnCreature, instantiate, lib, creatures } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Besenstueck } from './besenfund.js';
+import { BESEN } from './besen.js';
 import { ENEMY_KEYS, ENEMIES, PROJ, PROJ_KEYS, PICK_KEYS } from './sim.js';
 import { NEU_KEYS } from './zauberwesen.js';
 import { seltenheit, ELEMENT, SPELLS } from './spells.js';
@@ -194,7 +196,7 @@ export class View {
     for (const [id, v] of this.projs) if (!pseen.has(id)) { if (v.st) v.st.hit(v.mesh.position.clone(), v, this.ctx.fx, this.ctx.beams, this.L.heightAt); this.scene.remove(v.mesh); this.projs.delete(id); }
     const kseen = new Set();
     for (const a of s.k) {
-      const [id, ki, x, y, z, q, sp] = a; kseen.add(id);
+      const [id, ki, x, y, z, q, sp] = a; if (this.genommen?.has(id)) continue; kseen.add(id);   // genommen: schon selbst aufgehoben, liegt nur noch für die Mitspieler da
       let v = this.picks.get(id);
       if (!v) { v = this.createPick(PICK_KEYS[ki], q, sp); v.mesh.position.set(x, y, z); this.picks.set(id, v); }
       v.tx = x; v.ty = y; v.tz = z;
@@ -398,6 +400,7 @@ export class View {
   samples() { return [...PICK_KEYS.filter(k => k !== 'schluessel' || lib.KeyGold || fundDa('Schluessel')).map(k => { const m = this.createPick(k, 0, 'feuerball').mesh; this.scene.remove(m); return m; }), this.makeBar(1).bar, this.balkenMuster(), ...(this.baueNebelwand() ? [this.nebelwand.wand, this.nebelwand.fetzen] : []), ...(this.ctx.ebene === 3 ? [this.bw.geschoss('bwhacke'), this.bw.geschoss('bwfass')].filter(Boolean) : []), ...[...VORAB.values()].filter(q => q.ebene === this.ctx.ebene).map(q => q.netz ??= q.fn())]; }
 
   createPick(kind, q, spell) {
+    if (kind === 'besen') { const col = BESEN[q]?.farbe ?? 0xffffff, mesh = new Besenstueck(q | 0, glow(col, 1, 0.7)); this.scene.add(mesh); return { mesh, kind, col }; }   // Seltenheit des Besens steht in q
     if (kind === 'rubin') { const mesh = new Rubinstueck(glow(0xff3050, 1, 0.7)); this.scene.add(mesh); return { mesh, kind, col: 0xff4060 }; }
     const art = PICK_ART[kind] ? kind : 'muenzen', stufe = Math.max(0, Math.min(4, q | 0)), n = PICK_ART[art][0] + (art === 'rolle' ? Math.min(3, stufe) : ''), neu = fundDa(n);
     const col = { mana: 0x4a8cff, trank: 0xff4a5a, rolle: seltenheit(stufe).color, schluessel: 0xffd040, seele: 0xb8ffd8, muenzen: 0xffc83a }[art], alt = neu ? null : new THREE.Group();   // alt: Modell aus dem Kit, falls das Fundstück noch nicht geladen ist oder fehlt
@@ -411,6 +414,7 @@ export class View {
     return { mesh, kind, col };
   }
 
+  nimm(id) { (this.genommen ||= new Set()).add(id); }
   // ------------------------------------------------------------ Ereignisse
   handle(ev) {
     const { fx, texts, beams } = this.ctx;
