@@ -663,4 +663,5 @@ Museumsbühnen als Theater mit Samtvorhang, Schabracke und Rampenlichtern (`v2/j
 - **Feine Bilder** (`v2/assets/fein/*.avif`, `zauberstaebe/Relief_mobil.webp`): 76 schärfere Fassungen vorhandener Bilder für die Brille, vom Artist der Gruppe gerechnet (Pakete 79 und 80), vom Projektinhaber bereitgestellt.
 - **Nahkorn** (`v2/assets/nahkorn.webp`): Kachelbild für Stein, Putz und Holz aus der Nähe, vom Artist der Gruppe gerechnet (Paket 82), vom Projektinhaber bereitgestellt.
 - **Felsentor der Wüste** (`DG_Ankunftstor` in `stage4_neu`, Paket 85), **feinere Schlossmöbel für die Brille** (Paket 84) und **genauere Bildkoordinaten** in 13 Bausätzen (Paket 86): vom Artist der Gruppe gebaut und vom Projektinhaber bereitgestellt.
+- **Fernstufen der Wüste für die Brille** (Paket 87, sieben `.bin` zu `duenenglanz_mobil*` und `stage4_neu_mobil`): vom Artist der Gruppe gerechnet und vom Projektinhaber bereitgestellt.
 - **Kartenminiaturen** (`v2/assets/bauten/b*_karte*.bin`): Miniaturen der Bauten für die Weltenkarte, seit Paket 83 auch die aus `stage1_neu` bis `stage5_neu`, vom Artist der Gruppe gerechnet und vom Projektinhaber bereitgestellt.

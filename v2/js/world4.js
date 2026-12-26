@@ -35,7 +35,7 @@ import { sonnensteine } from './ziele.js';
 import { speere, druckplatten } from './fallen.js';
 import { sternensturz } from './einsturz.js';
 import { mineSfx } from './mine_sfx.js';
-import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
+import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg, lichtschaechte, sandwirbel } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -258,6 +258,8 @@ export function buildWorld4(L, scene, Q = 1) {
     if (s2.n === 'SG_Speerfalle' && HD) { spitzen.push({ x: s2.x, z: s2.z, r: 1.1, M: m.clone() }); continue; }   // stoßen einzeln zu (fallen.js)
     if (s2.room === 'gross') hall.add(s2.n, m, 'halle'); else if (s2.room) rooms.add(s2.n, m, 'raum_' + s2.room); else if (s2.deko) deko.add(s2.n, m, `${cell(s2.x, 14)},${cell(s2.z, 14)}`); else fixed.add(s2.n, m, ck(s2.x, s2.z));
   }
+  { const [f, k] = { sonnengrotte: [[1.0, 0.72, 0.34], 0.52], sternenhoehle: [[0.50, 0.68, 1.0], 0.50], sandsturm: [[1.0, 0.72, 0.38], 0.38], glutsand: [[1.0, 0.50, 0.22], 0.44] }[L.variant] || [[1.0, 0.84, 0.54], 0.42], innen = L.pyramids.filter(p => p !== G && DG.hallenlicht[p.art]).map(p => { const M = M4(p.x, p.y, p.z, p.rot, p.sc), [a, b] = DG.hallenlicht[p.art]; return { u: a.c.clone().applyMatrix4(M).toArray(), o: b.c.clone().applyMatrix4(M).toArray(), r: a.r * p.sc, r1: b.r * p.sc, k: 1.15 }; }),
+    m = lichtschaechte([...L.statics.filter(o => o.n === 'SG_Lichtschacht').map(o => ({ u: [o.x, o.y, o.z], o: [o.x, o.y + 14.25 * o.s * o.sy, o.z], r: 2.3 * o.s, r1: 1.22 * o.s })), ...innen], f, k, MD.storm ? 90 : 260), w = sandwirbel(L.statics.filter(o => o.n === 'SG_Sandwirbel').map(o => ({ x: o.x, y: o.y ?? low(o.x, o.z, 0.7) + (o.dy || 0), z: o.z, s: o.s || 1 })), { sonnengrotte: [0.90, 0.62, 0.30], sternenhoehle: [0.62, 0.62, 0.88], sandsturm: [0.80, 0.54, 0.27], glutsand: [0.76, 0.40, 0.20] }[L.variant] || [0.90, 0.62, 0.30]); if (m) group.add(m); if (w) group.add(w); }
   const stoesser = speere(group, spitzen, { leicht: DG.leicht }), tafeln = druckplatten(group, drucktafeln, { leicht: DG.leicht });
   // Hallenböden: Schatten unter Möbeln und am Fuß der Wände, dazu Spuren nackter Füße im Staub (eigener Zufall)
   { const da = (x, z) => L.pyramids.find(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.hi && Math.abs(b) < p.hi; }), S = new Spuren({ hoehe: (x, z) => { const p = da(x, z) || L.pyramids.reduce((a, b) => Math.hypot(a.x - x, a.z - z) - a.S / 2 < Math.hypot(b.x - x, b.z - z) - b.S / 2 ? a : b); return p.y + 0.04 * p.sc + 0.022; }, seed: L.seed ^ 0x2c91, ton: 0x6e4a34, kraft: 0.8, rand: 0, weit: 34, frei: (x, z) => !!da(x, z) && !L.col.resolve({ x, z }, 0.3) }), q = S.r;

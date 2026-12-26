@@ -12,7 +12,7 @@ import { beckenstoff } from './wasser.js';
 import { PYR_ARTEN } from './pyramidenbau.js';
 
 // an: Kit geladen und eingesetzt · leicht: Quest-Fassung · sand, fels: Feinstruktur · sandR, felsR: Relief dazu (nur PC)
-export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
+export const DG = { hallenlicht: {}, sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
 export const hatDG = (name) => hatHD('DG', name);
 // Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke. In der Brille beginnt eine Vorstufe schon bei 12 m (duenenglanz_mobil*_vor.bin)
 export const GRENZEN = () => DG.leicht ? { fest: [10, 23, 56], klein: [12, 17, 36], raum: [12, 19, 42], decke: [12, 30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
@@ -32,6 +32,14 @@ fuerEbene(4, () => {
   const M = new Set(); for (const n in lib) if (n.startsWith('DG_')) for (const p of lib[n].parts) { M.add(p.mat); if (p.still) M.add(p.still); if (DG.leicht) vorn(p); }
   // Lichtschacht: die flache Sandscheibe am Boden weglassen, ihr Rand schnitt hart in den gerippelten Sand (den Schein malt world4.js auf den Boden)
   for (const p of lib.DG_Lichtschacht?.parts || []) { const I = p.geo.index, y = p.geo.attributes.position; if (p.mat.name !== 'DG_Atlas' || !I) continue; const B = []; for (let i = 0; i < I.count; i += 3) if (Math.max(y.getY(I.getX(i)), y.getY(I.getX(i + 1)), y.getY(I.getX(i + 2))) > 0.5) B.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); if (B.length < I.count) p.geo.setIndex(B); }
+  // Der Strahl des Lichtschachts bestand aus durchsichtigen Säulen mit harten Kanten; lichtschaechte() malt ihn weich
+  for (const n of Object.keys(lib)) if (/^(DG|SG)_Lichtschacht(_mittel|_fern)?$/.test(n)) lib[n].parts = lib[n].parts.filter(p => p.mat.name !== 'DG_Strahl'); DG.schacht = true;
+  // Ebenso der Sandwirbel: eckige, durchsichtige Tüten; die kreisenden Steinchen und der Sandring bleiben, den Staub malt sandwirbel()
+  for (const n of Object.keys(lib)) if (/^(DG|SG)_Sandwirbel(_mittel|_fern)?$/.test(n)) lib[n].parts = lib[n].parts.filter(p => p.mat.name !== 'DG_Staub');
+  // Dasselbe in den Pyramiden mit Loch im Dach: Lage und Weite des Strahls aus dem Modell lesen, dann weglassen
+  for (const n of Object.keys(lib)) if (/^(DG|SG)_Pyr\w+_Halle(_mittel|_fern)?$/.test(n)) { const art = n.match(/_Pyr([A-Z][a-z]+)_/)[1], q = lib[n].parts.find(p => p.mat.name === 'DG_Strahl'); if (!q) continue;
+    if (!DG.hallenlicht[art] && !/_(mittel|fern)$/.test(n)) { const A = q.geo.attributes.position; q.geo.computeBoundingBox(); const B = q.geo.boundingBox, ring = (y) => { const c = new THREE.Vector3(), v = new THREE.Vector3(), R = []; for (let i = 0; i < A.count; i++) if (Math.abs(A.getY(i) - y) < 0.4) R.push(v.fromBufferAttribute(A, i).clone()); for (const o of R) c.addScaledVector(o, 1 / R.length); return { c, r: Math.max(...R.map(o => Math.hypot(o.x - c.x, o.z - c.z))) }; }; DG.hallenlicht[art] = [ring(B.min.y), ring(B.max.y)]; }
+    lib[n].parts = lib[n].parts.filter(p => p.mat.name !== 'DG_Strahl'); if (art === 'Schief' && DG.hallenlicht.Schief && lib[n].kuppe !== true) { lib[n].kuppe = true; const k = kuppe(lib[n].parts, DG.hallenlicht.Schief[0].c); if (k) lib[n].parts.push(k); } }
   // Decken der Eingangsgänge: im Modell zeigt ihre Sichtseite nach oben, von innen sah man durch sie in die Höhle
   wende('DG_PyramideKlein', (x, y, z) => Math.abs(x) < 1.6 && y > 2.3 && y < 2.65 && z > 9.2 && z < 13.8); wende('DG_Pyramide', (x, y, z) => Math.abs(x) < 2.6 && y > 3.2 && y < 3.45 && z > 25.8 && z < 34.4);
   sandstreifen(); felsunterseiten(); for (const m of M) if (/^DG_(Atlas|Farbstoff|Inhalt)$/.test(m.name)) sandstoff(m);
@@ -154,3 +162,42 @@ vec2 dgFels() { vec3 a = abs(vWn); return (a.y > 0.72 ? vWo.xz : a.x > a.z ? vWo
 export const deckenbuckel = (x, z) => { const s = Math.sin, a = s(x * 0.23 + 1.7 * s(z * 0.11)) * s(z * 0.19 + 1.3 * s(x * 0.13)), b = s(x * 0.61 + z * 0.27 + 2 * s(z * 0.31)) * s(z * 0.53 - x * 0.21); return 0.5 + 0.34 * a + 0.16 * b; };
 // Weg des Sonnentors beim Öffnen: k 0…1 -> Meter nach unten, erst ein Ruck, dann schneller (derselbe Lauf wie der Clip „Open“)
 export const torweg = (k) => { const q = Math.min(1, Math.max(0, (k * 2.86 - 0.30) / 2.44)); return 5.6 * (0.35 * q + 0.65 * q * q * (3 - 2 * q)); };
+
+// Der Sandhaufen unter dem Lichtloch der schiefen Pyramide war oben offen (nur sein Rand war gebaut): Kuppe mit demselben Sand über den Randecken schließen
+function kuppe(parts, m) {
+  const q = parts.find(p => p.mat.name === 'DG_Atlas'), P = q?.geo.attributes.position; if (!P) return null;
+  const R = [], da = new Set(); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = x.toFixed(2) + z.toFixed(2); if (y > 0.055 && y < 0.6 && Math.hypot(x - m.x, z - m.z) < 1.85 && !da.has(k)) { da.add(k); R.push(i); } }
+  if (R.length < 6) return null; let cx = 0, cz = 0; for (const i of R) { cx += P.getX(i) / R.length; cz += P.getZ(i) / R.length; } R.sort((a, b) => Math.atan2(P.getX(a) - cx, P.getZ(a) - cz) - Math.atan2(P.getX(b) - cx, P.getZ(b) - cz));
+  const n = R.length, g = new THREE.BufferGeometry(), I = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(i, j, n + i, j, n + j, n + i, n + i, n + j, 2 * n); }
+  for (const [name, A] of Object.entries(q.geo.attributes)) { const w = A.itemSize, F = new Float32Array((2 * n + 1) * w), c = new Float32Array(w), get = (i, e) => A.getComponent(i, e); R.forEach((i, k) => { for (let e = 0; e < w; e++) { F[k * w + e] = get(i, e); c[e] += get(i, e) / n; } });
+    if (name === 'position') { let hoch = 0; for (const i of R) hoch = Math.max(hoch, P.getY(i)); c[1] = hoch + 0.10; } if (name === 'normal') c.set([0, 1, 0]);
+    for (let k = 0; k < n; k++) for (let e = 0; e < w; e++) F[(n + k) * w + e] = name === 'position' && e === 1 ? c[1] - 0.05 - (c[1] - 0.05 - F[k * w + 1]) * 0.22 : F[k * w + e] * 0.5 + c[e] * 0.5; F.set(c, 2 * n * w); g.setAttribute(name, new THREE.BufferAttribute(F, w)); }
+  g.setIndex(I); return { geo: g, mat: q.mat };
+}
+
+// Lichtschächte: Kegel aus Licht von der Höhlendecke bis zum Sand, in den Pyramiden auch schräg. Wie hell ein Bildpunkt ist, hängt davon ab, wie nah der Blickstrahl an der
+// Achse vorbeigeht, darum hat der Kegel aus keiner Richtung eine Kante. liste: [{ u: [x, y, z] unten, o: [x, y, z] oben, r: Halbmesser unten, r1: oben, k: Stärke }]
+export function lichtschaechte(liste, farbe, kraft, sicht) {
+  if (!DG.schacht || !liste.length) return null;
+  const g = new THREE.InstancedBufferGeometry().copy(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, 0.5, 0)), O = new Float32Array(liste.length * 4), K = new Float32Array(liste.length * 4), F = new Float32Array(liste.length * 2); liste.forEach((q, i) => { O.set([...q.u, i * 2.399], i * 4); K.set([q.o[0] - q.u[0], q.o[1] - q.u[1], q.o[2] - q.u[2], q.k ?? 1], i * 4); F.set([q.r, q.r1], i * 2); });
+  g.setAttribute('ort', new THREE.InstancedBufferAttribute(O, 4)); g.setAttribute('achse', new THREE.InstancedBufferAttribute(K, 4)); g.setAttribute('mass', new THREE.InstancedBufferAttribute(F, 2)); g.instanceCount = liste.length;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'Lichtschacht', transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: { t: RFT, farbe: { value: new THREE.Vector3(...farbe) }, kraft: { value: kraft }, sicht: { value: sicht } },
+    vertexShader: `attribute vec4 ort, achse; attribute vec2 mass; varying vec3 vP, vA; varying vec4 vO; varying vec4 vH; void main(){ float h = position.y, R = mix(mass.x, mass.y, h); vP = ort.xyz + achse.xyz * h + vec3(position.x, 0.0, position.z) * R * 1.06; vA = normalize(achse.xyz); vO = ort; vH = vec4(h, h * length(achse.xyz), R, achse.w); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
+    fragmentShader: `uniform float t, kraft, sicht; uniform vec3 farbe; varying vec3 vP, vA; varying vec4 vO; varying vec4 vH; void main(){ vec3 c = cross(vP - cameraPosition, vA), a = vO.xyz - cameraPosition; float s = dot(a, c) / max(length(c), 1e-3) / vH.z, k = max(0.0, 1.0 - s * s); if (k < 0.004) discard; float w = vO.w, ab = length(cross(a, vA));
+      float str = 0.62 + 0.24 * sin(s * 7.0 + w + t * 0.21 + 0.5 * sin(vH.y * 0.32 - t * 0.17)) + 0.14 * sin(s * 17.0 - t * 0.34 + w * 3.0) + 0.10 * sin(vH.y * 0.9 - t * 0.5 + s * 3.0 + w);
+      float al = k * sqrt(k) * str * mix(0.42, 1.0, vH.x) * smoothstep(0.0, 1.6, vH.y) * smoothstep(1.0, 0.86, vH.x) * smoothstep(0.4, 4.0, ab) * smoothstep(sicht, sicht * 0.35, ab) * kraft * vH.w; gl_FragColor = vec4(farbe * al, 1.0); }` }));
+  m.name = 'lichtschaechte'; m.frustumCulled = false; m.renderOrder = 5; m.matrixAutoUpdate = false; return m;
+}
+
+// Kleine Windhosen an festen Plätzen: ein Trichter aus treibendem Staub, der sich dreht und oben ausfranst. liste: [{ x, y, z, s }]
+export function sandwirbel(liste, farbe) {
+  if (!DG.schacht || !liste.length) return null;
+  const c = new THREE.CylinderGeometry(1, 1, 1, DG.leicht ? 18 : 30, DG.leicht ? 7 : 14, true).translate(0, 0.5, 0), g = new THREE.InstancedBufferGeometry().copy(c), n = liste.length, O = new Float32Array(n * 8), K = new Float32Array(n * 4); for (let i = 0; i < n * 2; i++) { const q = liste[i >> 1]; O.set([q.x, q.y, q.z, (i >> 1) * 2.399], i * 4); K.set([q.s, i % 2], i * 2); }
+  g.setAttribute('ort', new THREE.InstancedBufferAttribute(O, 4)); g.setAttribute('mass', new THREE.InstancedBufferAttribute(K, 2)); g.instanceCount = n * 2;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'Sandwirbel', transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { t: RFT, farbe: { value: new THREE.Vector3(...farbe) } },
+    vertexShader: `uniform float t; attribute vec4 ort; attribute vec2 mass; varying vec2 vU; varying float vA, vI; void main(){ float h = position.y, i = mass.y, R = (0.10 + 0.95 * pow(h, 1.35) + 0.42 * exp(-h * 16.0)) * mix(1.0, 0.55, i) * mass.x; vec2 bi = vec2(sin(t * 1.1 + h * 3.2 + ort.w), cos(t * 0.9 + h * 2.7 + ort.w)) * h * 0.34 * mass.x; vec3 o = vec3(ort.x + bi.x + position.x * R, ort.y + 0.03 + h * 3.9 * mass.x, ort.z + bi.y + position.z * R), a = o - cameraPosition; float d = length(a);
+      vec3 no = normalize(vec3(position.x, -0.25, position.z)); vA = smoothstep(0.05, 0.75, abs(dot(no, a / d))) * smoothstep(0.8, 2.6, d) * smoothstep(120.0, 70.0, d); vU = vec2(uv.x * 6.28319, h); vI = i; gl_Position = projectionMatrix * viewMatrix * vec4(o, 1.0); }`,
+    fragmentShader: `uniform float t; uniform vec3 farbe; varying vec2 vU; varying float vA, vI; void main(){ float w = vU.x + vU.y * 5.2 - t * mix(3.1, 4.6, vI), a = 0.5 + 0.5 * sin(w * 2.0 + 1.3 * sin(w + vU.y * 4.0) + vU.y * 3.0), b = 0.5 + 0.5 * sin(w * 5.0 - vU.y * 9.0 + 1.7 * sin(w * 2.0 - t * 0.6)), c = 0.5 + 0.5 * sin(w * 3.0 + vU.y * 21.0 + t * 1.1);
+      float al = (0.16 + 0.62 * a * a * (0.45 + 0.55 * b) + 0.22 * b * c) * smoothstep(0.0, 0.05, vU.y) * smoothstep(1.0, 0.35, vU.y + 0.16 * (a - 0.5)) * vA * mix(0.72, 0.60, vI); if (al < 0.005) discard; gl_FragColor = vec4(farbe * (0.80 + 0.34 * a * b), al); }` }));
+  m.name = 'sandwirbel'; m.frustumCulled = false; m.renderOrder = 5; m.matrixAutoUpdate = false; return m;
+}

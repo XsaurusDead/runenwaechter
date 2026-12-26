@@ -1703,6 +1703,7 @@ gewählten Besen vor. Bei Windhild gibt es je Besen zehn Skins gegen Münzen, ab
 - **Tempelteile im Freien:** `aussenstoffe(4, 'WE4_')` in `arenen.js` legt neben jedes `AR4_<Name>` ein `WE4_<Name>` mit denselben Netzen und normalem Tageslicht. Ihr Ursprung liegt teils in der Wand; `VOR` und `AB` in `weite4.js` gleichen das aus.
 - **Zeichnen:** Halme, Büsche, Blüten und Kiesel sind Instanzen (`Scatter`).
 
+**Licht und Staub:** Lichtschächte und Windhosen bestanden im Bausatz aus durchsichtigen Flächen mit harten Kanten. `lichtschaechte()` und `sandwirbel()` in `duenenglanz.js` malen sie weich: Die Helligkeit folgt dem Abstand des Blickstrahls zur Achse, deshalb hat der Kegel aus keiner Richtung einen Rand. Alle Schächte zusammen sind ein Zeichenaufruf, die Farbe passt zur Stimmung. Dieselben Kegel stehen in der schiefen Pyramide und im Garten unter dem Dachloch.
 
 ## Ebene 2 auf doppelter Fläche mit unterirdischen Eisgrotten
 
