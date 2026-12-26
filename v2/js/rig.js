@@ -240,7 +240,7 @@ export class Rig {
     if (layout && !this.flug) {
       const head = this.headPos(), p = { x: head.x, z: head.z };
       // Mehrere Stockwerke: colFor(y) liefert die Kollision des Stockwerks, groundAt(x, z, y) den Boden unter den Füßen
-      (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, 0.3); layout.schacht?.(p, this.dolly.position.y);
+      (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col).resolve(p, layout.koerper || 0.3); layout.schacht?.(p, this.dolly.position.y);
       this.dolly.position.x += p.x - head.x; this.dolly.position.z += p.z - head.z;
       // Fußhöhe ohne Sprung: der Boden wird für sie bestimmt, der Sprung kommt obendrauf
       let by = this.dolly.position.y - this.jumpY;
@@ -281,7 +281,7 @@ export class Rig {
 
   // Ist der Platz frei? (keine Kollision, begehbar, kein Abgrund)
   _free(layout, x, z) {
-    const col = layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col, p = { x, z }; col.resolve(p, 0.3);
+    const col = layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col, p = { x, z }; col.resolve(p, layout.koerper || 0.3);
     return Math.hypot(p.x - x, p.z - z) < 0.06 && (!layout.walkAt || layout.walkAt(x, z)) && !(layout.pitAt && layout.pitAt(x, z));
   }
   // Eingeklemmt? Dann ist von hier aus in (fast) keine Richtung ein halber Meter frei
@@ -300,7 +300,7 @@ export class Rig {
   dashSchritt(dt, layout) {
     const D = this.dashD, t = Math.min(dt, this.dashT), u = 1 - (this.dashT - t / 2) / D.T, s = D.v * (1.5 - u) * t; this.dashT -= dt; const n = Math.max(1, Math.ceil(s / 0.14)), e = s / n;
     this.dolly.updateMatrixWorld(true); const h = this.headPos(), col = layout ? (layout.colFor ? layout.colFor(this.dolly.position.y) : layout.col) : null, by = this.dolly.position.y - this.jumpY, hoch = (x, z) => layout ? (layout.groundAt ? layout.groundAt(x, z, by) : layout.heightAt(x, z)) : 0; let x = h.x, z = h.z, y = hoch(x, z);
-    for (let i = 0; i < n; i++) { const p = { x: x + D.x * e, z: z + D.z * e }; col?.resolve(p, 0.3); layout?.schacht?.(p, by); const ny = hoch(p.x, p.z); if (ny - y > e * 1.6 + 0.12 || (p.x - x) * D.x + (p.z - z) * D.z < e * 0.15) { this.dashT = Math.min(this.dashT, 0.04); break; } x = p.x; z = p.z; y = ny; }
+    for (let i = 0; i < n; i++) { const p = { x: x + D.x * e, z: z + D.z * e }; col?.resolve(p, layout?.koerper || 0.3); layout?.schacht?.(p, by); const ny = hoch(p.x, p.z); if (ny - y > e * 1.6 + 0.12 || (p.x - x) * D.x + (p.z - z) * D.z < e * 0.15) { this.dashT = Math.min(this.dashT, 0.04); break; } x = p.x; z = p.z; y = ny; }
     this.dolly.position.x += x - h.x; this.dolly.position.z += z - h.z;
   }
 
