@@ -69,13 +69,13 @@ export function baueGang(L, c) {
   c.leuchten(faelle.flatMap(f => [f.mx + f.nx * 0.8, LAVA_Y + 1.0, f.mz + f.nz * 0.8, ...(f.w > 4 ? [f.mx + f.nx * 1.4, f.top, f.mz + f.nz * 1.4] : [])]), 0xff5a14, 10, 0.26, g);
 
   // Einrichtung: kipp lehnt an der Wand, hoch hängt an der Decke, um steht auf dem Kopf, tief steht in der Lava
-  const gross = new StaticBatch({ stufen: fein ? [18, 48, 100] : [13, 26, 46, 84], verdeckt: c.verdeckt }), unten = V(0, -1, 0);
+  const gross = new StaticBatch({ stufen: fein ? [18, 48, 100] : [13, 26, 46, 84], verdeckt: c.verdeckt, grob: !fein }), unten = V(0, -1, 0);
   for (const o of G.schmuck) { const y = (o.tief ? LAVA_Y : y0) + (o.y || 0) + (o.hoch || 0); if (o.von) { const a = V(...o.von), d = V(...o.bis).sub(a), l = d.length(); if (lib['GT_' + o.n]) gross.add('GT_' + o.n, new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(unten, d.divideScalar(l)), V(o.s, l / 21.6, o.s)), 'k' + o.von[2]); continue; }
     if (GROSS.test(o.n)) { if (lib['GT_' + o.n]) gross.add('GT_' + o.n, mat(o.x, y, o.z, 0, o.rot, o.um || 0, o.s), o.n + Math.round(o.x) + '_' + Math.round(o.z)); continue; }
     if (o.kipp || Array.isArray(o.s)) { if (lib['GT_' + o.n]) F.add('GT_' + o.n, mat(o.x, y, o.z, o.kipp || 0, o.rot, 0, o.s)); } else c.fest(o.n, o.x, y, o.z, o.rot, o.s); }
   for (const [x, y, z, r, f] of G.licht) licht.push({ x, y, z, r, c: f });
   gross.build(g);
-  const B = new StaticBatch({ stufen: fein ? [17, 44, 90] : [7, 18, 36, 62], verdeckt: c.verdeckt }); G.bauten.forEach((o, i) => { if (lib[o.n]) B.add(o.n, mat(o.x, o.y + (/Medaillon/.test(o.n) ? 0.012 : 0), o.z, 0, o.rot, o.kipp || 0, o.s), o.kipp !== undefined ? 's' + i : 'g' + Math.floor(o.x / 9) + '_' + Math.floor(o.z / 9)); }); B.build(g);
+  const B = new StaticBatch({ stufen: fein ? [17, 44, 90] : [7, 18, 36, 62], verdeckt: c.verdeckt, grob: !fein }); G.bauten.forEach((o, i) => { if (lib[o.n]) B.add(o.n, mat(o.x, o.y + (/Medaillon/.test(o.n) ? 0.012 : 0), o.z, 0, o.rot, o.kipp || 0, o.s), o.kipp !== undefined ? 's' + i : 'g' + Math.floor(o.x / 9) + '_' + Math.floor(o.z / 9)); }); B.build(g);
   const blick = augen(G.augen, U.t); g.add(blick, glutschein(y0, LAVA_Y, U));
 
   // Grollen im Berg: alle halbe Minute bebt es leise, Staub und Steinchen rieseln von der Decke

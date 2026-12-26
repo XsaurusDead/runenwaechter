@@ -6,7 +6,7 @@ import { still } from './scenegraph.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const WERKE = new Set(), M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
-export const ZELLEN = { alles: false, grob: 0, naeher: 1 };   // alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
+export const ZELLEN = { alles: false, grob: 0, naeher: 1, enger: 1 };   // enger: Kleinkram mit begrenzter Sichtweite (opts.enger) verschwindet um diesen Faktor früher (Entlastung in tempo.js); alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
 let ext, extGl = null;
 const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle
 
@@ -43,7 +43,7 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 const KEIN_MEHR = { v: 0 };
 const grenzwerte = (s) => s ? [(s[0] - 1.5) ** 2, s[0] ** 2, (s[1] - 2) ** 2, s[1] ** 2, ((s[2] || 1e9) - 4) ** 2, (s[2] || 1e9) ** 2, ((s[3] || 1e9) - 6) ** 2, (s[3] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity, Infinity, Infinity];
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = grenzwerte(opts.stufen); this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.enger = !!opts.enger; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = grenzwerte(opts.stufen); this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
@@ -62,7 +62,7 @@ export class Zellwerk {
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
   sichten(cx, cz, cy) {
-    const [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2; let n = 0;
+    const [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2; let n = 0;
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
@@ -161,7 +161,7 @@ export class Streuwerk {
 // Häufige gleiche Bausteine als Instanzen mit denselben Nah- und Fernstufen wie ein Zellwerk: Die Ecken liegen nur einmal im Grafikspeicher statt an jeder Stelle neu.
 // opts wie Zellwerk (range, mehr, stufen, verdeckt); art(geo, mat, listen, mats): listen[s] = Dreiecksliste der Stufe s (undefined: ganze Form, null: dort nichts)
 export class Stufenwerk {
-  constructor(parent, opts) { this.parent = parent; this.range = opts.range ?? 1e9; this.mehr = opts.mehr || KEIN_MEHR; this.verdeckt = opts.verdeckt; this.grenzen = grenzwerte(opts.stufen); this.arten = []; this.zahl = 0; WERKE.add(this); }
+  constructor(parent, opts) { this.parent = parent; this.range = opts.range ?? 1e9; this.enger = !!opts.enger; this.mehr = opts.mehr || KEIN_MEHR; this.verdeckt = opts.verdeckt; this.grenzen = grenzwerte(opts.stufen); this.arten = []; this.zahl = 0; WERKE.add(this); }
   art(geo, mat, listen, mats) {
     const n = mats.length, M = new Float32Array(n * 16), B = new Float32Array(n * 6), K = new THREE.Box3(); if (!geo.boundingBox) geo.computeBoundingBox();
     mats.forEach((m, i) => { m.toArray(M, i * 16); K.copy(geo.boundingBox).applyMatrix4(m); B.set([K.min.x, K.min.y, K.min.z, K.max.x, K.max.y, K.max.z], i * 6); });
@@ -176,7 +176,7 @@ export class Stufenwerk {
   }
   fertig() { return this; }
   sichten(cx, cz, cy) {
-    const zu = this.verdeckt, R2 = (this.range + this.mehr.v) ** 2, NA = ZELLEN.naeher ** 2, [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen;
+    const zu = this.verdeckt, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, NA = ZELLEN.naeher ** 2, [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen;
     for (const a of this.arten) {
       const { M, B, netze, fach, stufe } = a; for (const N of netze) { N.n = 0; N.neu = false; }
       for (let i = 0, b = 0; i < a.n; i++, b += 6) {

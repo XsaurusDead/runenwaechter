@@ -47,7 +47,7 @@ import { initAudio, sfx, setAmbient, stumm, fahrtwind } from './audio.js';
 import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { Dashbild, DASH } from './dash.js';
-import { makeTempo, NAEHER } from './tempo.js';
+import { makeTempo, NAEHER, ENGER } from './tempo.js';
 import { macheBildpacker } from './packbild.js';
 import { makeHoloMap, nachVorn } from './holomap.js';
 import { ladeKarte, inhaltWeg, orte } from './karteninhalt.js';
@@ -116,7 +116,7 @@ await new Promise(r => setTimeout(r, 30));
 
 // Schärfe am Bildrand wirkt sofort, die Auflösung beim nächsten Start in VR (beides im Einstellungsmenü)
 const post = makePost(renderer, scene, camera);
-const tempo = makeTempo((k) => { ZELLEN.naeher = NAEHER[k]; });   // Bildrate der Brille (auto: 72 Hz, wenn 90 nicht ruhig laufen; danach gröbere Ferne)
+const tempo = makeTempo((k) => { ZELLEN.naeher = NAEHER[k]; ZELLEN.enger = ENGER[k]; });   // Bildrate der Brille (auto: 72 Hz; ruckelt es trotzdem, gröbere Ferne)
 const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SET.ton] ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * SET.hell; globalThis.RW_FLASH = SET.blitz ? 1 : 0.35; renderer.xr.setFoveation(SET.rand); tempo.setze(SET.hz); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(SET.aufl * (Q < 0.7 ? 0.85 : Q < 1 ? 0.95 : 1)); };
 applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Im Speicher liegt immer nur die Welt, in der gerade gespielt wird: Sie wird beim Betreten gebaut
@@ -1029,7 +1029,7 @@ function startRun(li, di) {
 }
 // Ebene laden (falls nötig), bauen und betreten. carry = true: Zauber, Tränke und Leben aus der vorigen Ebene mitnehmen
 // seed: Karte der Ebene (nur Mitspieler bekommen ihn vom Host; der Host würfelt für jede Ebene neu)
-async function beginLevel(lvl, diff, carry, seed) {
+async function beginLevel(lvl, diff, carry, seed) { tempo.neueWelt();
   const slots = carry ? G.slots : null, tok = ++loadTok;
   announcer.mesh.visible = false; annT = 0; reise.zeige(lvl, diff, online(), renderer.getDrawingBufferSize(new THREE.Vector2()).y);
   // Laden, solange Daten kommen: reißt das Netz ab, geht es zurück ins Schloss statt im Schwarzen zu hängen

@@ -186,7 +186,7 @@ export function tuerstock(w, art, n) {
 export function verzug(w, alt, n) { const breit = w > 3.6, name = reihe(n, alt ? breit ? ['Verzug_AltB'] : ['Verzug_Alt'] : breit ? ['Verzug_B'] : ['Verzug_1', 'Verzug_2']); return name && { name, sx: w / (breit ? 4 : 3.2) }; }
 // Rundholz zwischen zwei Punkten (Baustein 1 m lang, Halbmesser 0,1, längs y)
 export function balken(a, b, r, n) { const d = b.clone().sub(a), l = d.length(); return { name: n % 2 && hatEH('Rundholz_2') ? 'Rundholz_2' : 'Rundholz_1', m: new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), n * 1.7)), V(r * 10, l, r * 10)) }; }
-export const grubenbatch = (range, verdeckt, mehr) => new StaticBatch({ range, mehr, cell: 5.6, stufen: GRENZEN_EH(), verdeckt, inst: 45000 });
+export const grubenbatch = (range, verdeckt, mehr) => new StaticBatch({ range, enger: false, mehr, cell: 5.6, stufen: GRENZEN_EH(), verdeckt, inst: 45000 });
 // Zweitformen: derselbe Platz, aber nicht jedes Stück gleich
 const ZWEIT = { Fels_1: ['Fels_4'], Fels_3: ['Fels_5'], Stalagmit: ['Stalagmit_2'], Stalaktit: ['Stalaktit_2'], Kristall: ['Kristall_2', 'Amethyst'], Leuchtpilz: ['Leuchtpilz_2'], Barrel: ['Barrel_2'], CrateWooden: ['CrateWooden_2'] };
 export function spielart(name, x, z) { const l = ZWEIT[name]; if (!l) return name; const k = Math.abs(Math.round(x * 7.3 + z * 11.7)) % (l.length + 1); return k && hatEH(l[k - 1]) ? l[k - 1] : name; }

@@ -1235,11 +1235,13 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   alle Bausteine mit demselben Stoff.
 - **Ferne Figuren:** `takt()` lässt Gegner und Tiere in der Ferne nur jedes zweite oder dritte Bild rechnen, ihre Skelette ruhen dazwischen
   (`skeleton.rast`). Die Schatten aller Gegner sind ein Aufruf (`updateSchatten` in `view.js`), Schadenszahlen kommen aus einem Schriftbogen.
-- **Bildrate der Brille (`v2/js/tempo.js`):** „auto“ misst ausgefallene Bilder und geht von 90 auf 80 oder 72 Hz, wenn 90 nicht ruhig laufen;
-  in den Einstellungen lässt sich die Rate festlegen.
-  Reicht das nicht (oder ist die Rate festgelegt), beginnen die gröberen Fassungen der Ferne früher: Faktor 1,5, dann 2,2 auf die Entfernung
-  (`ZELLEN.naeher` in `cells.js`). Nach einer Minute ohne Aussetzer geht es eine Stufe zurück; ruckelt es dann binnen einer halben Minute wieder,
-  bleibt es für diese Sitzung bei der gröberen Stufe. Die Bildraten-Anzeige in den Einstellungen nennt die Stufe („Ferne gröber“).
+- **Bildrate der Brille (`v2/js/tempo.js`):** „auto“ läuft mit ruhigen 72 Hz; in den Einstellungen lässt sich die Rate festlegen.
+  Reicht das an einer Stelle nicht, beginnen die gröberen Fassungen der Ferne früher (Faktor 1,5, dann 2,2, `ZELLEN.naeher` in `cells.js`), und
+  Kleinkram mit begrenzter Sichtweite verschwindet eher (`ZELLEN.enger`, Faktor 0,76 und 0,58). Bei starkem Ruckeln greift das nach anderthalb
+  Sekunden, sonst nach zehn. Nach einer Minute ohne Aussetzer geht es eine Stufe zurück; ruckelt es dann binnen einer halben Minute wieder, bleibt es
+  für diese Ebene bei der gröberen Stufe. Die Bildraten-Anzeige in den Einstellungen nennt die Stufe („Ferne gröber“).
+- **Grobformen (`v2/js/grobform.js`, nur Brille, Option `grob` am `StaticBatch`):** Weit- und Horizontstufe lassen beim Laden weg, was dort schmaler als ein
+  Bildpunkt ist (Seitenflächen von Ziegeln, Brettern, Balken), und fassen enge Ecken zusammen. Die schweren Dächer und Mühlen halbieren sich, ohne neue Dateien.
 - **Gleiche Bauart (`spawn` und `gleiche` in `sim.js`, `createEnemy` in `view.js`, `Hindernis` in `collide.js`, `Lage` in `lebenswelt.js`):** Objekte, die
   je Bild zu Dutzenden gelesen werden, haben alle dieselben Felder in derselben Reihenfolge. Sonst liest der Browser sie langsam und legt für jede
   gelesene Kommazahl ein Objekt an. Im Grasland sank der Speichermüll dadurch von 309 auf 163 KB je Bild (weniger Pausen durch das Aufräumen).

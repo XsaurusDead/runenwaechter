@@ -71,7 +71,7 @@ export function makeSettings(ctx) {
       choice(ui, y0 + 96, 'Schärfe am Bildrand', '„schnell“ = flüssiger (nur in VR)', [[0, 'voll'], [0.5, 'mittel'], [1, 'schnell']], SET.rand, (v) => set('rand', v));
       choice(ui, y0 + 192, 'Auflösung in VR', 'gilt beim nächsten Start in VR', [[0.8, '80 %'], [1, '100 %'], [1.2, '120 %']], SET.aufl, (v) => set('aufl', v));
       const hz = ctx.hz(), st = ctx.stats();
-      choice(ui, y0 + 288, 'Bildrate in VR', 'auto: 72 Hz, wenn 90 Hz nicht ruhig laufen', [[0, 'auto'], [72, '72 Hz'], [90, '90 Hz']], SET.hz, (v) => set('hz', v));
+      choice(ui, y0 + 288, 'Bildrate in VR', 'auto: 72 Hz und bei Bedarf gröbere Ferne', [[0, 'auto'], [72, '72 Hz'], [90, '90 Hz']], SET.hz, (v) => set('hz', v));
       choice(ui, y0 + 384, 'Bildrate anzeigen', SET.fps ? `${st.fps}${hz ? ` von ${Math.round(hz)}` : ''} Bilder/s  ·  ${st.calls} Aufrufe  ·  ${Math.round(st.tris / 1000)} Tsd. Dreiecke${ctx.stufe?.() ? `  ·  Ferne gröber (${ctx.stufe()})` : ''}` : 'Ruckelt es? Erst „Bildrand: schnell“, dann Qualität „mittel“', [[true, 'an'], [false, 'aus']], SET.fps, (v) => set('fps', v), { w: 120 });
     } else if (S.tab === 3) {   // Bildeffekte: im Browser echte Nachbearbeitung, in VR leichte Varianten (siehe post.js)
       const vr = ctx.vr();

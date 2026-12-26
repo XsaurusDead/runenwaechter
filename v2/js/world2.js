@@ -200,11 +200,11 @@ export function buildWorld2(L, scene, Q = 1) {
 
   // ================================================================ Feste Bausteine (Raureif; Frost nur auf den eigenen Teilen aus Eis und Stein)
   // Bauten (Schloss, Dorf, Klippen): je Stück eine eigene Zelle, damit jedes Haus für sich gröber wird oder hinter anderem verschwindet
-  const bau = new StaticBatch({ stufen: RK.leicht ? [7, 20, 42, 85] : [16, 46, 95], verdeckt }); let bauNr = 0;
-  const fixed = new StaticBatch(HD ? { stufen: GZ.fest, verdeckt, inst: 60000 } : { frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: !HD, lod: ['near', 48], range: 48, stufen: HD ? GZ.klein : undefined, verdeckt }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12, stufen: HD ? GZ.klein : undefined, verdeckt });
+  const bau = new StaticBatch({ stufen: RK.leicht ? [7, 20, 42, 85] : [16, 46, 95], verdeckt, grob: RK.leicht }); let bauNr = 0;
+  const fixed = new StaticBatch(HD ? { stufen: GZ.fest, verdeckt, inst: 60000, grob: RK.leicht } : { frost: true, frei: /^(fenster|laterne)$/ }), deko = new StaticBatch({ frost: !HD, lod: ['near', 48], range: 48, stufen: HD ? GZ.klein : undefined, verdeckt }), rail = new StaticBatch({ lod: ['near', 90], range: 90, cell: 12, stufen: HD ? GZ.klein : undefined, verdeckt });
   const ice = frostMaterial(iceMaterial(0xa6dcf6)), iceDeep = iceMaterial(0x5aa8e0, { emissive: 0x0a3050, rimK: 1.1, side: THREE.DoubleSide }), merge = new Merger();
   // Kleines (unter 3,2 m) steckt in einem eigenen Netz mit Sichtweite: Auf der weiten Karte wäre es hinten nur noch ein paar Bildpunkte groß
-  const kram = HD ? new StaticBatch({ range: Q >= 1 ? 125 : 78, stufen: GZ.fest, verdeckt, inst: 60000 }) : fixed, wohin = (n, k = 1) => { const B = lib[n]?.box; return B && !B.isEmpty() && Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k < 3.2 ? kram : fixed; };
+  const kram = HD ? new StaticBatch({ range: Q >= 1 ? 125 : 78, stufen: GZ.fest, verdeckt, inst: 60000, grob: RK.leicht }) : fixed, wohin = (n, k = 1) => { const B = lib[n]?.box; return B && !B.isEmpty() && Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k < 3.2 ? kram : fixed; };
   const special = new Set(['RF_Siegel']), addGlowLater = [];
   // Fenster des Schlosses (Runen-Teile von Bergfried, Türmen und Torbau) und die Laternen bekommen eigene Gebiete: dort leuchten sie
   // je nach Stimmung warm (Nacht, Sturm) oder violett (Finsternis); bei Dunkelheit liegt um jedes Fenster ein Lichtschein

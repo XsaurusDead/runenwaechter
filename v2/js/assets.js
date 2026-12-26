@@ -1,4 +1,5 @@
 // Lädt die GLB-Kits und stellt Bausteine bereit: Einzelteile, zusammengefasste Geometrie, Instanzen, Kreaturen.
+import { grobform } from './grobform.js';
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { schwung } from './schwung.js';
@@ -417,8 +418,9 @@ function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { con
 // list: [{ geo, matrix, teil, farbe, ohneFarbe }] – farbe: Faktor auf die Eckfarben, ohneFarbe: Eckfarben des Bausteins nicht benutzen. Schreibt gleich in die schlanke Form (siehe schlank() in cells.js); teil.box wächst um jeden Baustein mit
 const WEISS = [1, 1, 1];
 // Dreiecksliste eines Teils auf Fernstufe k (0, 1: Fernstufen, 2: Weitstufe, 3: Horizont); nichts = seine gewöhnliche
-const fernliste = (geo, fern, k) => k > 1 ? (k > 2 && geo.userData.horizont) || geo.userData.weit || fern?.[1] : fern?.[k];
-const fernzahl = ({ geo, fern, st = 31 }, k) => st & 2 << k ? (fernliste(geo, fern, k) || geo.index?.array)?.length ?? geo.attributes.position.count : 0;
+// grob: [Rasterweite der Weitstufe, der Horizontstufe] in Metern, siehe grobform.js
+const fernliste = (geo, fern, k, grob) => { const I = k > 1 ? (k > 2 && geo.userData.horizont) || geo.userData.weit || fern?.[1] : fern?.[k], c = k > 1 && grob ? grob[k - 2] : 0; return c && geo.index ? grobform(geo, I || geo.index.array, c) : I; };
+const fernzahl = ({ geo, fern, st = 31 }, k, grob) => st & 2 << k ? (fernliste(geo, fern, k, grob) || geo.index?.array)?.length ?? geo.attributes.position.count : 0;
 // list.fern: [erste, letzte + 1] der Fernstufen mit eigener Liste
 function concat(list, mat, withCenter) {
   let nv = 0, ni = 0, hatN = false, hatU = false, okC = true; const withColor = !!mat.vertexColors;
@@ -427,7 +429,7 @@ function concat(list, mat, withCenter) {
   const col = !withColor ? null : okC ? new Uint16Array(nv * 4) : new Float32Array(nv * 3), cen = withCenter ? new Float32Array(nv * 3) : null;
   const mv = list[0]?.geo.attributes.rfPiv ? { rfPiv: new Float32Array(nv * 3), rfA: new Uint16Array(nv * 4), rfB: new Uint16Array(nv * 4), rfC: new Uint16Array(nv * 4), rfD: new Uint16Array(nv * 4) } : null;
   const ms = new THREE.Vector3(), mq = new THREE.Quaternion(), mp = new THREE.Vector3(), halb = THREE.DataUtils.toHalfFloat;
-  const nf = [0, 0, 0, 0]; if (list.fern) for (const q of list) for (let k = list.fern[0]; k < list.fern[1]; k++) nf[k] += fernzahl(q, k);   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
+  const nf = [0, 0, 0, 0]; if (list.fern) for (const q of list) for (let k = list.fern[0]; k < list.fern[1]; k++) nf[k] += fernzahl(q, k, list.grob);   // Fernstufen: dieselben Ecken, weniger Dreiecke, hinter allen nahen
   const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni + nf[0] + nf[1] + nf[2] + nf[3]);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3(), alle = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   let vo = 0, io = 0; const fo = [ni, ni + nf[0], ni + nf[0] + nf[1], ni + nf[0] + nf[1] + nf[2]];
@@ -450,7 +452,7 @@ function concat(list, mat, withCenter) {
     if (col) { const w = okC ? 65535 : 1, r = okC ? 0.5 : 0; const [fr, fg, fb] = farbe || WEISS; if (!C && !farbe) col.fill(w, vo * cs, (vo + c) * cs); else if (!C) { const R = fr * w + r, S = fg * w + r, T = fb * w + r; for (let i = 0, o = vo * cs; i < c; i++, o += cs) { col[o] = R; col[o + 1] = S; col[o + 2] = T; if (cs === 4) col[o + 3] = 65535; } } else for (let i = 0, p = 0, o = vo * cs; i < c; i++, p += fs, o += cs) { col[o] = C[p] * fr * w + r; col[o + 1] = C[p + 1] * fg * w + r; col[o + 2] = C[p + 2] * fb * w + r; if (cs === 4) col[o + 3] = 65535; } }
     if (cen) { for (let i = 0, o = vo * 3; i < c; i++, o += 3) { cen[o] = e[12]; cen[o + 1] = e[13]; cen[o + 2] = e[14]; } x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); }
     if (c) for (const B of [alle, teil?.box]) if (B) { B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], y0); B[2] = Math.min(B[2], z0); B[3] = Math.max(B[3], x1); B[4] = Math.max(B[4], y1); B[5] = Math.max(B[5], z1); }
-    if (list.fern) for (let k = list.fern[0]; k < list.fern[1]; k++) { if (!(st & 2 << k)) continue; const I = fernliste(geo, fern, k) || geo.index?.array, l = I ? I.length : c, o = fo[k]; for (let i = 0; i < l; i++) idx[o + i] = (I ? I[i] : i) + vo; fo[k] += l; }
+    if (list.fern) for (let k = list.fern[0]; k < list.fern[1]; k++) { if (!(st & 2 << k)) continue; const I = fernliste(geo, fern, k, list.grob) || geo.index?.array, l = I ? I.length : c, o = fo[k]; for (let i = 0; i < l; i++) idx[o + i] = (I ? I[i] : i) + vo; fo[k] += l; }
     if (!(st & 1)) { vo += c; continue; }
     if (geo.index) { const I = geo.index.array; for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo; io += I.length; }
     else { for (let i = 0; i < c; i++) idx[io + i] = vo + i; io += c; }
@@ -539,14 +541,16 @@ export class StaticBatch {
     let werk = null; const raus = new Set(); for (const [geo, l] of W) {
       const st = l[0].st ?? 31, mat = l[0].mat; if (l.length < 6 || l.length * geo.attributes.position.count < AB || l.some(q => (q.st ?? 31) !== st || q.mat !== mat)) continue;
       werk ||= new Stufenwerk(still(new THREE.Group()), this.opts); const F = l[0].fern;
-      werk.art(geo, instanzMat(mat), [0, 1, 2, 3, 4].map(s => !(st & 1 << s) ? null : s ? fernliste(geo, F, s - 1) || geo.index?.array : geo.index?.array), l.map(q => q.matrix)); for (const q of l) raus.add(q);
+      werk.art(geo, instanzMat(mat), [0, 1, 2, 3, 4].map(s => !(st & 1 << s) ? null : s ? fernliste(geo, F, s - 1, this.grob) || geo.index?.array : geo.index?.array), l.map(q => q.matrix)); for (const q of l) raus.add(q);
     }
     if (!werk) return; parent.add(werk.parent); for (const [key, b] of this.buckets) { for (const [k, l] of b.zellen) { const r = l.filter(q => !raus.has(q)); if (r.length) b.zellen.set(k, r); else b.zellen.delete(k); } if (!b.zellen.size) this.buckets.delete(key); }
     if (globalThis.RW_BEHALTEN) console.log('Instanzen: ' + werk.arten.length + ' Bausteine, ' + werk.zahl + ' Netze, ' + raus.size + ' Stück');
   }
   build(parent) {
+    const T = this.opts.stufen, G = this.grob = this.opts.grob && !this.opts.lod && T?.[2] ? [T[2], T[3] || 0].map(m => m < 1e3 ? m / 250 : 0) : null;   // ein Bildpunkt der Brille ist auf 60 m rund 4 cm
+    this.opts.enger ??= this.opts.range >= 65 && (!this.opts.lod || this.opts.lod[0] === 'band');   // Kleinkram und ferner Grassaum: verschwinden bei Entlastung früher (tempo.js)
     if (this.opts.inst && !this.opts.lod && !this.opts.frost) this.auslagern(parent);
-    const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, mehr: this.opts.mehr, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
+    const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, enger: this.opts.enger, mehr: this.opts.mehr, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
     const mats = (mat) => lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat;
     parent.add(werk.parent);
     if (!lod && !this.opts.frost) {
@@ -563,8 +567,8 @@ export class StaticBatch {
       const list = [], teile = []; let start = 0;
       for (const [key, l] of zellen) { let count = 0; const teil = { key, start, count, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const q of l) { q.teil = teil; list.push(q); if (!((q.st ?? 7) & 1)) continue; count += q.geo.index ? q.geo.index.count : q.geo.attributes.position.count; } teil.count = count; teile.push(teil); start += count; }
       if (frei === null && (!lod || this.opts.stufen)) {   // Stufen ohne eigene Liste zeigen auf die davor: kostet keinen Speicher
-        const F = list.some(q => q.fern || q.st), H = this.opts.stufen?.[3] && list.some(q => q.geo.userData.horizont), W = H || (this.opts.stufen?.[2] && list.some(q => q.geo.userData.weit));
-        if (F || W) { list.fern = [F ? 0 : 2, H ? 4 : W ? 3 : 2]; for (const t of teile) t.fern = [...(F ? [0, 0, 0, 0] : [t.start, t.count, t.start, t.count]), 0, 0, ...(H ? [0, 0] : [])]; for (let k = list.fern[0]; k < list.fern[1]; k++) { for (const q of list) q.teil.fern[k * 2 + 1] += fernzahl(q, k); for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } } if (!W) for (const t of teile) t.fern.length = 4; }
+        const F = list.some(q => q.fern || q.st), anders = (k) => G && list.some(q => fernliste(q.geo, q.fern, k, G) !== fernliste(q.geo, q.fern, k - 1, G)), H = this.opts.stufen?.[3] && (list.some(q => q.geo.userData.horizont) || anders(3)), W = H || (this.opts.stufen?.[2] && (list.some(q => q.geo.userData.weit) || anders(2))); list.grob = G;
+        if (F || W) { list.fern = [F ? 0 : 2, H ? 4 : W ? 3 : 2]; for (const t of teile) t.fern = [...(F ? [0, 0, 0, 0] : [t.start, t.count, t.start, t.count]), 0, 0, ...(H ? [0, 0] : [])]; for (let k = list.fern[0]; k < list.fern[1]; k++) { for (const q of list) q.teil.fern[k * 2 + 1] += fernzahl(q, k, G); for (const t of teile) { t.fern[k * 2] = start; start += t.fern[k * 2 + 1]; } } if (!W) for (const t of teile) t.fern.length = 4; }
       }
       const fm = mats(mat), geo = concat(list, fm, !!lod);
       if (frei === null) { werk.netz(geo, fm, teile); continue; }
