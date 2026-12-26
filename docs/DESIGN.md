@@ -1719,6 +1719,12 @@ Alle Maße der Mine hängen an `GS` (Rastermaß 1,25 m) und `WEIT`: Hauptstrecke
 - **Instanzen statt Kopien (`Stufenwerk` in `cells.js`, 26.12.2026):** Häufige Bausteine (`inst` im `StaticBatch`: ab 45.000 bis 60.000 Ecken in Summe) liegen nur noch einmal im Grafikspeicher und behalten ihre Nah- und Fernstufen. Mine 402 → 211 MB, Grasland und Wüste je rund 70 MB weniger, das Bild bleibt gleich. `Weitenwerk` in `assets.js` staffelt die Sichtweite in der Wüste nach Größe.
 - **Oberkanten:** `setz` merkt sich die Höhe des Bauteils (`HOCH3`), seine Kollision hält Besenflieger nur bis zum Dach auf.
 
+## Bildpacker für die Brille (`packbild.js`)
+
+- **Was:** Nach dem Hochladen rechnet die Grafikkarte jedes große Bild (ab 256 × 256) in ASTC 4×4 um: ein Byte je Bildpunkt statt vier. Der Bildspeicher einer Ebene sinkt auf etwa ein Drittel, und beim Zeichnen liest die Karte viel weniger. Dateien und Downloads bleiben gleich. Gebaut vom Artist der Gruppe (Paket 78).
+- **Wann:** Hinter der Schwarzblende in einem Zug, im Spiel in kleinen Happen (`packer.bild` in der Hauptschleife). Tafeln, Spiegel, Schatten und alles, was sich ändert, bleibt unverdichtet. Einzelne Bilder schließt `image.rwRoh = true` aus.
+- **Sicherheit:** Nur bei `lightKits()`. Beim Start packt er vier Probebilder und liest sie zurück; weicht etwas ab, schaltet er sich ab. Verliert das Gerät die Grafik mitten im Packen, startet `bergung.js` das Spiel in diesem Tab ohne ihn. `?astc=0` schaltet ihn von Hand ab.
+
 ## Ebene 5: die Gänge des Höllenschlunds (`gang5.js`, `gangbau5.js`)
 Der Weg vom Ankunftsraum zur großen Halle ist kein schmaler Gang mehr, sondern eine Folge riesiger Kammern (begehbar 2350 statt 590 m², Decken 9,6 bis 18 m hoch).
 - **`gang5.js`** (reine Rechnung): `TEILE5` nennt alle Teile mit Weg (`hw`, `r`) und Raum (`aw`, `ar`), dazu Decken, Kanten, Kollision und `richteGang` (Einrichtung, Licht, Lager, Truhen). Offene Teile haben links und rechts Lava.

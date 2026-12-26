@@ -48,6 +48,7 @@ import { setMusic, unlockMusic } from './music.js';
 import { makeSettings, SET } from './settings.js';
 import { Dashbild, DASH } from './dash.js';
 import { makeTempo, NAEHER } from './tempo.js';
+import { macheBildpacker } from './packbild.js';
 import { makeHoloMap, nachVorn } from './holomap.js';
 import { ladeKarte, inhaltWeg, orte } from './karteninhalt.js';
 import { ladeHimmel, bilderFuer } from './himmel.js';
@@ -59,7 +60,7 @@ import { voiceStart, voiceSync, voiceStop, voiceUpdate, voiceInfo, stimme } from
 import { RUNES } from './runes.js';
 import { wuchtVorlegen } from './wucht.js';
 import { Warmer } from './warm.js';
-import { BERGUNG, grafik, wacheGrafik } from './bergung.js';
+import { BERGUNG, grafik, wacheGrafik, ohnePacker } from './bergung.js';
 import { ladeBosswerk } from './bosswerk.js';
 import './bossbild.js';
 import { FASSUNG } from './umriss.js';
@@ -106,6 +107,7 @@ if (!(quality in QUALITY)) quality = 'hoch';
 let Q = QUALITY[quality];
 // light: leichtere Bausätze (z. B. Frost-Kit „Nordlicht“ in der Mobil-Fassung) auf der Quest und bei mittlerer oder niedriger Qualität
 const lightKits = () => quality !== 'hoch' || /OculusBrowser|Quest/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('leicht');
+const packer = macheBildpacker(renderer, lightKits() && !ohnePacker()); grafik.packt = () => packer.offen > 0;   // Bilder auf der Grafikkarte in ein Viertel des Speichers packen (nur Brille)
 magierLeicht(lightKits()); stabLeicht(lightKits()); beuteLeicht(lightKits()); haendeLeicht(lightKits()); spurLeicht(lightKits());
 let loaded = 0; const total = 4; const tick = () => setLoad(`Lade Welt und Kreaturen … ${Math.round(++loaded / total * 100)} %`);
 await Promise.all([ladeSchloss(loadKit, lightKits()).then(tick), loadKit('assets/custom.glb').then(tick), loadKit('assets/items.glb').then(tick), ladeMondschloss(loadKit, lightKits()).then(() => ladeSchlossleben(loadKit, lightKits())).then(tick), ladeZauberbilder(lightKits()), ladeHimmel(lightKits(), bilderFuer(0)), ladeHaendler(), ladeSternenwerk(lightKits()), ...['700 30px Cinzel', '500 24px "Alegreya Sans"', '700 24px "Alegreya Sans"'].map(f => document.fonts?.load(f).catch(() => null))]);   // nur, was Schloss, Stab und Beute brauchen; die Ebenen laden ihr eigenes nach
@@ -892,6 +894,7 @@ renderer.setAnimationLoop(() => {
   if (grafik.weg) return;   // das Gerät hat die Grafik weggenommen, gleich lädt die Seite neu (bergung.js)
   const raw = clock.getDelta(), dt = Math.min(0.05, raw); time += dt; tempo.bild(raw, !warmer.job && fadeDir === 0 && (G.state === 'play' || G.state === 'hub'));
   STATS.n++; STATS.t += raw; if (STATS.t >= 0.5) { STATS.fps = Math.round(STATS.n / STATS.t); STATS.n = 0; STATS.t = 0; STATS.calls = renderer.info.render.calls; STATS.tris = renderer.info.render.triangles; }
+  if (packer.offen) packer.bild(warmer.job || fadeDir !== 0 || G.state === 'menu' ? 3e5 : 12e3);   // hinter der Schwarzblende in einem Zug, im Spiel in kleinen Happen
   try { update(dt); } catch (e) { panne('Spielablauf', e); }
   if (online()) { const inWorld = G.state === 'hub' || G.state === 'play' || G.state === 'end', h = inWorld ? rig.headPos() : null, ph = myPhase(), list = MP.role === 'host' ? [...MP.remotes.values()].map(r => r.pose).filter(Boolean) : MP.poses.filter(p => p[0] !== me.slot);
     voiceUpdate(h ? { x: h.x, z: h.z, yaw: rig.headYaw() } : null, list.filter(p => p[9] !== -1).map(p => ({ slot: p[0], x: p[1], z: p[3], near: p[9] === ph && (ph !== 1 || p[10] === (G.level?.id || 0)) }))); }

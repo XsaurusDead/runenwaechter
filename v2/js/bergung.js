@@ -7,7 +7,9 @@ let alt = null; try { alt = JSON.parse(sessionStorage.getItem(KEY) || 'null'); }
 if (alt && !(Date.now() - alt.zeit < JUNG)) alt = null;
 export const BERGUNG = alt && !alt.benutzt ? { ...alt } : null;   // Stand vor dem Neuladen, gilt einmal
 if (BERGUNG) schreib({ ...alt, benutzt: true });
-export const grafik = { weg: false };   // true: nichts mehr zeichnen, die Seite lädt gleich neu
+export const grafik = { weg: false, packt: () => false };   // weg: nichts mehr zeichnen, die Seite lädt gleich neu; packt: Der Bildpacker arbeitet gerade (packbild.js)
+const OHNE = 'runenwaechter2.ohnepacker';
+export const ohnePacker = () => { try { return !!sessionStorage.getItem(OHNE); } catch (e) { return false; } };   // ging die Grafik mitten im Packen verloren, läuft das Spiel in diesem Tab danach ohne Packer
 
 function tafel(text, knopf) {
   const d = document.createElement('div'); d.id = 'bergung'; d.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:#07101fee;color:#ffe2a0;font:600 21px "Alegreya Sans",system-ui,sans-serif';
@@ -18,6 +20,7 @@ function tafel(text, knopf) {
 export function wacheGrafik(canvas, stand) {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); if (grafik.weg) return; grafik.weg = true; const n = (alt?.n || 0) + 1; let s = {}; try { s = stand() || {}; } catch (x) { /* noch im Laden: ohne Stand neu beginnen */ }
+    if (grafik.packt()) try { sessionStorage.setItem(OHNE, '1'); } catch (x) { /* egal */ }
     schreib({ ...s, n, zeit: Date.now() }); const oft = n > 3;   // höchstens dreimal in 15 Minuten von selbst
     tafel(oft ? 'Dem Gerät geht der Grafikspeicher aus. Schließe andere Tabs und Apps und starte das Spiel dann neu. Dein Spielstand ist gesichert.' : 'Das Gerät hat die Grafik kurz angehalten. Dein Stand ist gesichert, das Spiel startet gleich neu …', oft);
     if (oft) return; let los = false; const neu = () => { if (los) return; if (document.hidden) { document.addEventListener('visibilitychange', neu, { once: true }); return; } los = true; location.reload(); };
