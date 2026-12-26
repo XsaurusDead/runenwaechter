@@ -7,6 +7,7 @@
 // Oasensee und der Deckenschmuck (Tropfsteine, Wurzeln, Sonnenkristall, Sternenhimmel, Glutadern); sie ersetzen die frühere
 // Darstellung am selben Ort, die nur noch einspringt, wenn ein Modell fehlt.
 import * as THREE from 'three';
+import { UMRISS } from './umriss.js';
 import { still, unterTage } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, Wasser, Fische, treibend, lichtAus } from './wasser.js';
@@ -23,7 +24,7 @@ import { lichthoefe } from './lichthof.js';
 import { baueStadt4, stadtgrund } from './stadt4.js';
 import { feuerDa } from './feuer.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
-const WIRFT = /^(SG_(Pyr[A-Z][a-z]+_\w+|Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr)|WE4_(Anubis|Thot|Koloss|Obelisk|Saeule|Schatz|Barke))$/;   // steht im Sand
+const WIRFT = /^(SG_(Pyr[A-Z][a-z]+_\w+|Amphoren|Brunnen|FelsKlein|FelsGross|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr)|WE4_(Anubis|Thot|Koloss|Obelisk|Saeule|Schatz|Barke))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
 import { baueArena, arenaDa, aussenstoffe, WELTLICHT } from './arenen.js';
 import { QUELLE } from './weite4.js';
@@ -294,7 +295,11 @@ export function buildWorld4(L, scene, Q = 1) {
     .concat(L.statics.filter(o => /^SG_(Bernstein|Glutpilze)$/.test(o.n) && o.y == null).map(o => o.n === 'SG_Bernstein' ? { x: o.x, z: o.z, r: 1.1 + 1.4 * (o.s || 1), c: 0xff9a30, k: 0.75 } : { x: o.x, z: o.z, r: 1.5, c: 0xff5a24, k: 0.55 })), { hoehe: HM, kraft: MD.night ? 0.42 : MD.storm ? 0.3 : MD.glow > 1.1 ? 0.34 : 0.2 });
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x99, ton: MD.night ? 0x5a5f92 : 0xa07c52, kraft: 0.85, rand: 0, weit: 45, frei: () => true });
     for (const o of L.statics) if (/Riesengerippe$/.test(o.n)) { const c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fl = (mx, mz, hx, hz, k, rd) => S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, k, rd); fl(1.4, 0, 6.6, 1.5, 0.5, 1.1); fl(-8.8, -0.3, 1.5, 0.75, 0.85, 0.5); }   // Schädel satt, unter den Rippen nur ein Hauch
-    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null && !o.ort || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Saguaro|Drachenbaum/.test(o.n) ? 0.42 : 0, mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Wuestenschiff/.test(o.n) ? 5 : 3.6)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
+    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null && !o.ort || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Saguaro|Drachenbaum/.test(o.n) ? 0.42 : 0, mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Wuestenschiff|FelsGross/.test(o.n) ? 6 : 3.6)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz), B.max.y * k); }
+    // Felswände, Säulen und große Felsen: Schatten entlang ihres Umrisses (umriss.js), sonst scheinen sie über dem Sand zu hängen
+    for (const o of L.statics) { const U = /^SG_(Hoehlenwand|Felssaeule|Felsnadel|Felsbogen)$/.test(o.n) && (o.y == null || o.n === 'SG_Felssaeule') && UMRISS[o.n]; if (!U) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0);
+      for (const q of U[1]) { const r = q.at(-1) * k; if (r < 0.45) continue; const [ax, az, bx, bz] = q.length === 3 ? [q[0], q[1], q[0], q[1]] : q, l = Math.hypot(bx - ax, bz - az) * k, n = l < 0.2 ? 1 : Math.ceil(l / (r * 1.5)) + 1;
+        for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5, lx = (ax + (bx - ax) * t) * k, lz = (az + (bz - az) * t) * k; S.schatten(o.x + lx * c + lz * w, o.z - lx * w + lz * c, 0, r * 1.1, r * 1.1, 0.8, 0.6 + 0.3 * r, U[0] * k * 0.5); } } }
     if (stadt) for (const q of L.stadtfuss) S.schatten(q.x, q.z, q.rot, q.hx, q.hz, 0.9, 0.9);   // Häuser und Mauern der Stadt
     S.build(group); }
 

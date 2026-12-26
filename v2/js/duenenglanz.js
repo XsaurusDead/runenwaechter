@@ -35,7 +35,10 @@ fuerEbene(4, () => {
   // Der Strahl des Lichtschachts bestand aus durchsichtigen Säulen mit harten Kanten; lichtschaechte() malt ihn weich
   for (const n of Object.keys(lib)) if (/^(DG|SG)_Lichtschacht(_mittel|_fern)?$/.test(n)) lib[n].parts = lib[n].parts.filter(p => p.mat.name !== 'DG_Strahl'); DG.schacht = true;
   // Ebenso der Sandwirbel: eckige, durchsichtige Tüten; die kreisenden Steinchen und der Sandring bleiben, den Staub malt sandwirbel()
-  for (const n of Object.keys(lib)) if (/^(DG|SG)_Sandwirbel(_mittel|_fern)?$/.test(n)) lib[n].parts = lib[n].parts.filter(p => p.mat.name !== 'DG_Staub');
+  for (const n of Object.keys(lib)) if (/^(DG|SG)_Sandwirbel(_mittel|_fern)?$/.test(n)) { lib[n].parts = lib[n].parts.filter(p => p.mat.name !== 'DG_Staub');
+    // Die Sandscheibe am Fuß ist kantig, halb offen und heller als der Boden: unter den Sand damit
+    for (const { geo } of lib[n].parts) { const P = geo.attributes.position, I = geo.index?.array; if (!P?.array || !I) continue; const weg = new Set(); for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t], I[t + 1], I[t + 2]]; if (Math.max(P.getY(a), P.getY(b), P.getY(c)) < 0.4 && Math.max(Math.hypot(P.getX(a) - P.getX(b), P.getZ(a) - P.getZ(b)), Math.hypot(P.getX(c) - P.getX(b), P.getZ(c) - P.getZ(b))) > 0.14) weg.add(a).add(b).add(c); }
+      for (const i of weg) P.setY(i, P.getY(i) - 1.6); } }
   // Dasselbe in den Pyramiden mit Loch im Dach: Lage und Weite des Strahls aus dem Modell lesen, dann weglassen
   for (const n of Object.keys(lib)) if (/^(DG|SG)_Pyr\w+_Halle(_mittel|_fern)?$/.test(n)) { const art = n.match(/_Pyr([A-Z][a-z]+)_/)[1], q = lib[n].parts.find(p => p.mat.name === 'DG_Strahl'); if (!q) continue;
     if (!DG.hallenlicht[art] && !/_(mittel|fern)$/.test(n)) { const A = q.geo.attributes.position; q.geo.computeBoundingBox(); const B = q.geo.boundingBox, ring = (y) => { const c = new THREE.Vector3(), v = new THREE.Vector3(), R = []; for (let i = 0; i < A.count; i++) if (Math.abs(A.getY(i) - y) < 0.4) R.push(v.fromBufferAttribute(A, i).clone()); for (const o of R) c.addScaledVector(o, 1 / R.length); return { c, r: Math.max(...R.map(o => Math.hypot(o.x - c.x, o.z - c.z))) }; }; DG.hallenlicht[art] = [ring(B.min.y), ring(B.max.y)]; }

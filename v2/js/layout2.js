@@ -383,6 +383,7 @@ export function makeLayout2(seed = 4711) {
     W.saum(saum, 0.2, halm, { ab: 0, breit: 1.0, was: 2 }); W.saum(fest.filter(c => c.t === 0), 0.3, halm, { ab: 0.2, breit: 0.5 }); }
 
   L.small = L.small.filter(o => steil(o.x, o.z) <= (HANG[o.n] || 1.25));
+  L.small = L.small.filter(o => !steg.some(q => { const dx = o.x - q.x, dz = o.z - q.z; return Math.abs(dx * q.c - dz * q.s) < q.l + 0.7 && Math.abs(dx * q.s + dz * q.c) < q.b + 0.5; }));   // nichts wächst durch eine Brücke
   // Was ganz im Berghang steckt, sieht niemand: weglassen (Höhe des Modells gegen den Hang über seinem tiefsten Punkt)
   { const HI = { RF_Eisnadel: 9.1, RF_Eisnadeln: 5.7, RF_Gletscherfels: 3.8 }, UM = { RF_Eisnadel: 1.3, RF_Eisnadeln: 1.45, RF_Gletscherfels: 2.6 };
     L.spires = L.spires.filter(q => { if (q.skip || q.n === 'RF_Eisklippe' || Math.hypot(q.x, q.z) < WALK3) return true; const e = UM[q.n] * q.s, h = heightAt(q.x, q.z), lo = Math.min(h, heightAt(q.x + e, q.z), heightAt(q.x - e, q.z), heightAt(q.x, q.z + e), heightAt(q.x, q.z - e)); return h - lo < HI[q.n] * q.s * 0.7; }); }

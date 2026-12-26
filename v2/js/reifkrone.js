@@ -33,11 +33,18 @@ function eisstoff(m) {
   };
   m.customProgramCacheKey = () => 'rkeis' + k0; m.needsUpdate = true;
 }
+// Schneegrate auf dem Dach des Wachturms: Die Seitenkanten der Schneerolle zeigen nach unten und sind dunkelblau eingefärbt, von oben (Besen!) sah das Dach dadurch aufgerissen aus
+function glaetteGrate() {
+  for (const { geo } of lib.RK_Wachturm?.parts || []) { const { position: P, normal: N, color: F } = geo.attributes; if (!F || !P?.array) continue;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ny = N.getY(i); if (y < 7.8 || y > 9.7 || ny > 0.35 || F.getZ(i) - F.getX(i) < 0.08 || Math.abs(Math.abs(x) - Math.abs(z)) > 0.6) continue;
+      if (Math.abs(N.getX(i)) > Math.abs(N.getZ(i)) ? Math.abs(x) < 0.02 : Math.abs(z) < 0.02) continue; const quer = Math.abs(x) > Math.abs(z); N.setXYZ(i, quer ? 0.62 * Math.sign(x) : 0, 0.785, quer ? 0 : 0.62 * Math.sign(z)); F.setXYZ(i, 0.95, 0.96, 0.98); } }
+}
 export async function ladeReifkrone(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'reifkrone', 'RK', leicht) || RK.boden) return;
   await zusatzHD(loadKit, 'reifkrone' + (leicht ? '_mobil_plus' : '_plus'), 'RK').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
   await zusatzHD(loadKit, 'stage2_neu' + (leicht ? '_mobil' : ''), 'RK').catch(e => console.warn('Neue Frostbauten fehlen:', e));   // Jagdhütte, Langschiff, Runenkreis, Frostfall, Eisbogenbrücke, Walgerippe, Lager und das Höhlenkit (stages/74-frostbauten)
   await Promise.all([bild('assets/reifkrone/RK_Boden.jpg').then(t => { RK.boden = t; }), bild('assets/reifkrone/RK_Boden_Relief.jpg').then(t => { RK.relief = t; })]);
+  glaetteGrate();
 }
 // Modelle mit eigenen Clips (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“): einzelne Dateien ohne Bilder, sie nehmen die Stoffe des Kits
 export async function ladeBewegt(n, leicht, laden) {
