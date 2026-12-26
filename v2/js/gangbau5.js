@@ -58,7 +58,7 @@ export function baueGang(L, c) {
   for (const t of TEILE5) if (t.k === 'k') { const n = Math.round(2 * Math.PI * t.ar / 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283, nx = Math.sin(a), nz = Math.cos(a), x = t.x + nx * t.ar, z = t.z + nz * t.ar; if (!imRaum(x + nx * 0.6, z + nz * 0.6, 0.3)) continue; const u = deckenhoehe(x + nx * 1.4, z + nz * 1.4, 0.3), o = deckenhoehe(x - nx * 0.8, z - nz * 0.8, 0); if (!u || o - u < 0.9) continue; const l = o - u + 1.6 + wurf() * 0.9; stein('Wand' + (1 + (nr++ % 3)), x + nx * 0.5, y0 + o + 0.6, z + nz * 0.5, Math.atan2(-nx, -nz), [1.0, -l / 5.7, 1.0], 'sturz'); } }
   // Decke: hängende Säulen, in den Kuppeln der Kammern höher
   for (let z = 80.9; z < 203; z += 2.35) for (let x = -31; x < 39; x += 2.35) { const h = deckenhoehe(x, z, 0.5); if (!h) continue; const eng = h < 7, s = eng ? 1.05 : 1.42 + 0.34 * wurf(); if (eng) { for (const a of [-1.55, 0, 1.55]) if (imRaum(a, z, 1.2)) for (const b of [-0.6, 0.6]) stein(wurf() < 0.5 ? 'Decke1' : 'Decke2', a, y0 + h - 0.05 + wurf() * 0.25, z + b, Math.floor(wurf() * 2) * Math.PI, 1, 'gang'); x = 2.6; continue; } stein(wurf() < 0.5 ? 'Decke1' : 'Decke2', x + (wurf() - 0.5) * 0.5, y0 + h + 0.55 + wurf() * 0.9, z + (wurf() - 0.5) * 0.5, wurf() * 6, [s, s * (0.9 + wurf() * 0.5), s], 'decke'); }
-  g.add(schale(y0, LAVA_Y, c.felsstoff(0x7d7170, 0.17)), lavaboden(LAVA_Y, c.lava));
+  g.add(schale(y0, LAVA_Y, c.felsstoff(0xd6bccb, 0.17)), lavaboden(LAVA_Y, c.lava));
 
   // Lavafälle: Auslass, bei den großen ein Drachenkopf, Felsen am Fuß
   const faelle = G.faelle.map(f => ({ a: Math.atan2(-f.nx, -f.nz), rad: -0.25, mx: f.x, mz: f.z, w: f.w, top: f.top, seed: f.seed, nx: f.nx, nz: f.nz, nurMaul: true }));
