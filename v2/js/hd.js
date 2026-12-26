@@ -37,6 +37,9 @@ export function blattstoff(m) {
 }
 export const bild = (url) => new Promise((ok) => new THREE.TextureLoader().load(url, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; weltbilder.add(t); ok(t); }, undefined, () => ok(null)));
 
+// Feines Korn vor den Füßen (nur Brille, bis 5 m): dasselbe Kachelbild noch einmal enger gekachelt, damit der Boden aus der Nähe nicht verschwimmt. weg = Abstand
+export const KORN = (probe) => ` float korn = 1.0 - smoothstep(1.6, 5.0, weg); if (korn > 0.0) diffuseColor.rgb *= 1.0 + (${probe}.g * 1.9 - 1.0) * 0.6 * korn;`;
+
 // Kit laden; false, wenn es fehlt (dann bleibt alles beim alten Bausatz)
 export async function ladeHD(loadKit, datei, pfx, leicht) {
   const k = kitHD(pfx); if (k.geladen) return true; const u = 'assets/' + datei + (leicht ? '_mobil' : '');

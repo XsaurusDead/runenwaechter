@@ -7,7 +7,7 @@
 //   Sichtfeld   Welche Rasterzellen sind vom Standort aus zu sehen? Was hinter dem Fels liegt, wird nicht gezeichnet.
 import * as THREE from 'three';
 import { lib, StaticBatch } from './assets.js';
-import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild, KORN } from './hd.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const EH = { fels: null, felsR: null, boden: null, bodenR: null, get an() { return kitHD('EH').an; }, get leicht() { return kitHD('EH').leicht; } };
@@ -156,7 +156,7 @@ export function felsschale(L, ruhig) {
   const stoffe = {};
   function bau(werk, VC) {
     for (const [art, map, rel, tint, gl] of [['rock', EH.fels, EH.felsR, VC.tint, 0.10], ['floor', EH.boden, EH.bodenR, VC.tintF, 0.22]]) {
-      const m = SCHALE[art] ||= Object.assign(grubenlicht(schalenstoff(new THREE.MeshLambertMaterial({ name: 'EH_' + art, map, normalMap: rel, vertexColors: true, normalScale: new THREE.Vector2(1.1, 1.1) })), gl), {}); m.userData.shared = true; m.color.set(tint).multiplyScalar(art === 'rock' ? 1.0 : 1.5); stoffe[art] = m;
+      const m = SCHALE[art] ||= Object.assign(grubenlicht(schalenstoff(new THREE.MeshLambertMaterial({ name: 'EH_' + art, map, normalMap: rel, vertexColors: true, normalScale: new THREE.Vector2(1.1, 1.1) }), art === 'rock' ? '3.84' : '8.7'), gl), {}); m.userData.shared = true; m.color.set(tint).multiplyScalar(art === 'rock' ? 1.0 : 1.5); stoffe[art] = m;
       let nv = 0, ni = 0; for (const z of zellen.values()) { nv += z[art].pos.length; ni += z[art].idx.length; } if (!ni) continue;
       const P = new Float32Array(nv), N = new Int8Array(nv / 3 * 4), U = new Float32Array(nv / 3 * 2), C = new Float32Array(nv), I = new Uint32Array(ni), teile = []; let o = 0, k = 0;
       for (const [key, z] of zellen) { const b = z[art]; if (!b.idx.length) continue; P.set(b.pos, o * 3); U.set(b.uv, o * 2); C.set(b.col, o * 3); for (let i = 0; i < b.nr.length; i++) { const q = b.nr[i], x = S[q], y = S[q + 1], w = S[q + 2], l = 127 / (Math.hypot(x, y, w) || 1), e = (o + i) * 4; N[e] = x * l; N[e + 1] = y * l; N[e + 2] = w * l; } for (let i = 0; i < b.idx.length; i++) I[k + i] = b.idx[i] + o; teile.push({ key, start: k, count: b.idx.length }); o += b.nr.length; k += b.idx.length; }
@@ -172,9 +172,10 @@ export function felsschale(L, ruhig) {
   return { bucket, quad, bau, stoffe, wand, form(f) { wulst = f; } };
 }
 const SCHALE = {};
-// Dieselbe Textur ein zweites Mal in großem Maßstab darüber: bricht die Wiederholung der Kacheln
-function schalenstoff(m) {
-  if (EH.leicht) return m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.78 + 0.56 * texture2D(map, vMapUv * 0.217 + 0.37).g;'); }; m.customProgramCacheKey = () => 'schale'; return m;
+// Dieselbe Textur ein zweites Mal in großem Maßstab darüber: bricht die Wiederholung der Kacheln. In der Brille stattdessen eng gekachelt, nur aus der Nähe
+function schalenstoff(m, mittel) {
+  if (EH.leicht) { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  { float weg = length(vViewPosition);${KORN(`vec3(min(texture2D(map, vMapUv.yx * 4.3).g * ${mittel}, 1.05))`)} }`); }; m.customProgramCacheKey = () => 'schale' + mittel; return m; }
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.78 + 0.56 * texture2D(map, vMapUv * 0.217 + 0.37).g;'); }; m.customProgramCacheKey = () => 'schale'; return m;
 }
 
 // Türstöcke, Verzug: passender Baustein zu Breite und Art

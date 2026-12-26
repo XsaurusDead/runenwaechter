@@ -9,7 +9,7 @@ import { nimmLuft } from './luft.js';
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { lib, FOLIAGE, FROST, StaticBatch, disposeGroup } from './assets.js';
-import { kitHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild, lage } from './hd.js';
+import { kitHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild, lage, KORN } from './hd.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -293,7 +293,7 @@ export function baueGlutthron(L, scene, Q = 1) {
     const m = stoff(new THREE.MeshLambertMaterial({ map: GT.boden, side: THREE.DoubleSide }), 'fels'), vor = m.onBeforeCompile;
     m.onBeforeCompile = (sh, rr) => { vor.call(m, sh, rr); sh.uniforms.uRel = { value: GT.relief }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glut; varying float vGlut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlut = glut;');
       sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vGW;', 'varying vec3 vGW; varying float vGlut; uniform sampler2D uRel; vec3 gtRel;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  gtRel = texture2D(uRel, vMapUv).rgb; diffuseColor.rgb *= 0.78 + 0.95 * texture2D(uFels, vMapUv * 0.31).g; diffuseColor.rgb += vec3(0.030, 0.021, 0.019) * smoothstep(0.15, 0.9, gtRel.b);')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  gtRel = texture2D(uRel, vMapUv).rgb; diffuseColor.rgb *= 0.78 + 0.95 * texture2D(uFels, vMapUv * 0.31).g; diffuseColor.rgb += vec3(0.030, 0.021, 0.019) * smoothstep(0.15, 0.9, gtRel.b);' + (GT.leicht ? `\n  { float weg = length(vViewPosition);${KORN('vec3(min(texture2D(uFels, vMapUv.yx * 2.3).g * 7.7, 1.05))')} }` : ''))
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  { float nah = 1.0 - smoothstep(14.0, 60.0, length(vViewPosition)); vec2 q = (gtRel.xy * 2.0 - 1.0) * nah; normal = normalize((viewMatrix * vec4(q.x * 1.1, 0.75, q.y * 1.1, 0.0)).xyz); }')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           { vec3 schein = texture2D(uLicht, vec2((vGW.x - ${KX}.0) / ${KW}.0, (vGW.z - ${KZ}.0) / ${KH}.0)).rgb; schein *= schein; totalEmissiveRadiance += schein * (0.030 + diffuseColor.rgb * 1.5) * (0.96 + 0.04 * sin(uGt * 9.0 + vGW.x * 0.7)); }   // Lichthof der Fackeln und Lavafälle auf dem dunklen Basalt

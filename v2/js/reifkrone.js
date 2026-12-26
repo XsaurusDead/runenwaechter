@@ -7,7 +7,7 @@ import { lader } from './lader.js';
 import { moveMaterial } from './rfmove.js';
 import { feuerImModell } from './feuer.js';
 import { registerRune } from './rune-player.js';
-import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage, KORN } from './hd.js';
 
 // boden, relief: Feinstruktur des Schnees · eis: Stärke der Lichtkante (die Stimmung setzt sie)
 export const RK = { boden: null, relief: null, eis: { value: 1 }, get an() { return kitHD('RK').an; }, get leicht() { return kitHD('RK').leicht; } };
@@ -37,7 +37,7 @@ export async function ladeReifkrone(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'reifkrone', 'RK', leicht) || RK.boden) return;
   await zusatzHD(loadKit, 'reifkrone' + (leicht ? '_mobil_plus' : '_plus'), 'RK').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
   await zusatzHD(loadKit, 'stage2_neu' + (leicht ? '_mobil' : ''), 'RK').catch(e => console.warn('Neue Frostbauten fehlen:', e));   // Jagdhütte, Langschiff, Runenkreis, Frostfall, Eisbogenbrücke, Walgerippe, Lager und das Höhlenkit (stages/74-frostbauten)
-  await Promise.all([bild('assets/reifkrone/RK_Boden.jpg').then(t => { RK.boden = t; }), leicht ? null : bild('assets/reifkrone/RK_Boden_Relief.jpg').then(t => { RK.relief = t; })]);
+  await Promise.all([bild('assets/reifkrone/RK_Boden.jpg').then(t => { RK.boden = t; }), bild('assets/reifkrone/RK_Boden_Relief.jpg').then(t => { RK.relief = t; })]);
 }
 // Modelle mit eigenen Clips (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“): einzelne Dateien ohne Bilder, sie nehmen die Stoffe des Kits
 export async function ladeBewegt(n, leicht, laden) {
@@ -85,7 +85,7 @@ export function tauscheReifkrone() {
 }
 fuerEbene(2, tauscheReifkrone);
 
-// ---- Schneeboden: Windrippeln, Harsch und Körner, auf dem PC mit Relief; der Glitzer der Ebene bleibt
+// ---- Schneeboden: Windrippeln, Harsch und Körner mit Relief in der Nähe (in der Brille bis 13 m, dafür vor den Füßen feines Korn); der Glitzer der Ebene bleibt
 export function schneeboden(sh) {
   sh.uniforms.uDetail = { value: RK.boden }; if (RK.relief) sh.uniforms.uRelief = { value: RK.relief };
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;' + (RK.relief ? ' uniform sampler2D uRelief;' : ''))
@@ -94,7 +94,7 @@ export function schneeboden(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('vec3 cell = floor(vSW * 9.0);', 'vec3 cell = vec3(floor(vSW.xz * 9.0), 7.0);').replace('float glint = step(0.993, h)', `vec2 sq = (fract(vSW.xz * 9.0) - 0.5) * 2.2; float sr = length(sq), sw = atan(sq.y, sq.x) * 3.0 + h * 300.0;   // sechsstrahlig
             float glint = step(0.990, h) * (exp(-sr * 8.0) * 1.6 + smoothstep(1.0, 0.1, sr) * pow(abs(cos(sw)), 18.0))`);
   if (RK.relief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { float nah = 1.0 - smoothstep(6.0, 30.0, length(vViewPosition)); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 85.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.60 * nah); } }`);
+  { float weg = length(vViewPosition), nah = 1.0 - smoothstep(${RK.leicht ? '5.0, 13.0' : '6.0, 30.0'}, weg); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 85.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.60 * nah);${RK.leicht ? KORN('texture2D(uDetail, vMapUv.yx * 311.0)') : ''} } }`);
 }
 
 // ---- Ferne Bergkette: geschichtete Grate mit Schneefeldern statt Kegeln. liste: { x, z, w, h } – ein Netz, Licht macht die Sonne

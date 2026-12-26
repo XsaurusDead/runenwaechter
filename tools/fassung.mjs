@@ -2,12 +2,14 @@
 //   node tools/fassung.mjs          (--pruefen: nur nachsehen, ob sie stimmt)
 // GitHub Pages lässt Browser jede Datei zehn Minuten zwischenspeichern. Ohne Prüfsumme an der Adresse bekommt, wer kurz nach einem Update neu
 // lädt, alte und neue Skripte gemischt. Die Import-Karte hängt jedem Skript seine Prüfsumme an; modulepreload holt alle gleichzeitig.
-import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { packeAlle } from './assets/packen.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { packeAlle } from './assets/packen.mjs';
 const wurzel = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), v2 = path.join(wurzel, 'v2'), seite = path.join(v2, 'index.html');
 const summe = (b) => createHash('sha256').update(b).digest('hex').slice(0, 10), DREI = 'https://cdn.jsdelivr.net/npm/three@0.180.0/';
 
 // Neue Modelle und Listen verlustfrei packen (tools/assets/packen.mjs), bevor Größen und Fassung feststehen
 if (!process.argv.includes('--pruefen')) { const r = packeAlle(); if (r.n) console.log('gepackt:', r.n, 'Dateien,', (r.vor / 1e6).toFixed(1), '→', (r.nach / 1e6).toFixed(1), 'MB'); }
+// Lage der feinen Brillen-Bilder in den PC-Modellen (v2/js/feinbild.js)
+if (!process.argv.includes('--pruefen')) console.log(execFileSync(process.execPath, [path.join(wurzel, 'tools/assets/feinorte.mjs')]).toString().trim());
 
 // Dateigrößen (kB) zu den Listen in vorrat.js: Daraus rechnet die Reisetafel den Ladestand
 { const d = path.join(v2, 'js', 'vorrat.js'), alt = fs.readFileSync(d, 'utf8'), kopf = alt.split('export const KB')[0].trimEnd(), KB = {}; for (const m of kopf.matchAll(/'(assets\/[^']+)'/g)) { const f = path.join(v2, m[1]); if (fs.existsSync(f)) KB[m[1]] = Math.max(1, Math.round(fs.statSync(f).size / 1000)); }

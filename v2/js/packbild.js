@@ -4,11 +4,13 @@
 //
 // Wie: three legt Bilder mit texStorage2D an. Hier entstehen sie stattdessen veränderlich (texImage2D). Steht die Verkleinerungsreihe, rechnet ein Shader je Block von
 // 4×4 Punkten 128 Bit aus (Hauptachse der Farben, zwei Endfarben, Gewichte), sie gehen über einen Zwischenpuffer in dieselbe Textur zurück. three merkt davon nichts.
+import { feinZu, holeFein } from './feinbild.js';
+
 const SRGB = 0x8C43, RGBA = 0x8058, ASTC = 0x93B0, ASTC_S = 0x93D0, T2 = 0x0DE1, B = 1024, ZEILEN = 256;
 
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D bild; uniform highp usampler2D tafel; uniform ivec4 lage; uniform bool srgb; out uvec4 aus;   // lage: Breite, Höhe, Stufe, erste Blockzeile
+uniform sampler2D bild; uniform highp usampler2D tafel; uniform ivec4 lage; uniform bool srgb, kopf; out uvec4 aus;   // lage: Breite, Höhe, Stufe, erste Blockzeile; kopf: Bild steht auf dem Kopf
 vec3 kurve(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 void setze(inout uvec4 b, uint v, int ort) { int w = ort >> 5, s = ort & 31; b[w] |= v << s; if (s > 24 && w < 3) b[w + 1] |= v >> (32 - s); }
 uvec2 T(int zeile, uint i) { return texelFetch(tafel, ivec2(int(i), zeile), 0).rg; }
@@ -18,7 +20,7 @@ void folge(inout uvec4 b, uint c[8], int n) { int ort = 17; for (int g = 0; g < 
   for (int i = 0; i < 5 && g + i < n; i++) { setze(b, c[g + i] & 63u, ort); ort += 6; int l = i == 2 || i == 4 ? 1 : 2; setze(b, t & ((1u << l) - 1u), ort); t >>= l; ort += l; } } }
 void main() {
   ivec2 ecke = (ivec2(gl_FragCoord.xy) + ivec2(0, lage.w)) * 4, rand = lage.xy - 1; vec4 p[16], mitte = vec4(0.0), lo = vec4(1.0), hi = vec4(0.0);
-  for (int i = 0; i < 16; i++) { vec4 c = texelFetch(bild, min(ecke + ivec2(i & 3, i >> 2), rand), lage.z); if (srgb) c.rgb = kurve(c.rgb); p[i] = c; mitte += c; lo = min(lo, c); hi = max(hi, c); }
+  for (int i = 0; i < 16; i++) { ivec2 o = min(ecke + ivec2(i & 3, i >> 2), rand); if (kopf) o.y = rand.y - o.y; vec4 c = texelFetch(bild, o, lage.z); if (srgb) c.rgb = kurve(c.rgb); p[i] = c; mitte += c; lo = min(lo, c); hi = max(hi, c); }
   mitte /= 16.0; bool klar = lo.a < 0.998; float stufen = klar ? 7.0 : 15.0; if (!klar) { mitte.a = 1.0; }
   // Hauptachse der Farben im Block (Potenzverfahren auf der Kovarianz)
   mat4 K = mat4(0.0); for (int i = 0; i < 16; i++) { vec4 d = p[i] - mitte; K += outerProduct(d, d); }
@@ -60,31 +62,57 @@ export function macheBildpacker(renderer, brille = true) {
   const BUCH = new WeakMap(), akt = () => gl.getParameter(gl.TEXTURE_BINDING_2D); let schlange = [], prog = null, U, ziel, fb, vao, taf, werk = null;
   const bauen = () => {
     const s = (t, q) => { const o = gl.createShader(t); gl.shaderSource(o, q); gl.compileShader(o); return o; }; prog = gl.createProgram(); gl.attachShader(prog, s(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, s(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Bildpacker: ' + gl.getProgramInfoLog(prog)); U = Object.fromEntries(['bild', 'tafel', 'lage', 'srgb'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Bildpacker: ' + gl.getProgramInfoLog(prog)); U = Object.fromEntries(['bild', 'tafel', 'lage', 'srgb', 'kopf'].map(n => [n, gl.getUniformLocation(prog, n)]));
     taf = gl.createTexture(); gl.bindTexture(T2, taf); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); for (const k of [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL]) gl.pixelStorei(k, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); roh.stor(T2, 1, gl.RG8UI, 256, 2); roh.sub(T2, 0, 0, 0, 256, 2, gl.RG_INTEGER, gl.UNSIGNED_BYTE, tafeln()); gl.texParameteri(T2, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(T2, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     ziel = gl.createTexture(); gl.bindTexture(T2, ziel); roh.stor(T2, 1, gl.RGBA32UI, B, ZEILEN); gl.texParameteri(T2, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(T2, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, ziel, 0); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Bildpacker: kein Ziel'); vao = gl.createVertexArray();
   };
   // Eine Textur in Happen: jede Stufe streifenweise in den Zwischenpuffer, am Schluss alles auf einmal zurück
-  function* packe(tex, e) {
+  function* packe(tex, e, ziele = null) {   // ziele: andere Texturen, die das Ergebnis bekommen (feine Bilder), sonst tex selbst
     const L = []; let ges = 0; for (let l = 0, w = e.w, h = e.h; ; l++) { const bw = (w + 3) >> 2, bh = (h + 3) >> 2; L.push({ w, h, bw, bh, ab: ges }); ges += bw * bh * 16; if (w === 1 && h === 1) break; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); }
     const puf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, puf); gl.bufferData(gl.PIXEL_PACK_BUFFER, ges, gl.STREAM_COPY); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const stand = e.n;   // wird das Bild unterdessen ausgetauscht, gilt die Arbeit nichts mehr und es bleibt ungepackt
     let frei = yield 0; try { for (let l = 0; l < L.length; l++) for (let z = 0, n; z < L[l].bh; z += n) {
       const { w, h, bw, bh, ab } = L[l]; n = Math.min(ZEILEN, bh - z, Math.max(1, Math.floor(frei / bw))); gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, bw, n); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2, taf); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, tex);
-      gl.uniform1i(U.bild, 0); gl.uniform1i(U.tafel, 1); gl.uniform4i(U.lage, w, h, l, z); gl.uniform1i(U.srgb, e.f === SRGB ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, puf); gl.readPixels(0, 0, bw, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, ab + z * bw * 16); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); frei = yield bw * n; if (e.tot) return;
+      gl.uniform1i(U.bild, 0); gl.uniform1i(U.tafel, 1); gl.uniform4i(U.lage, w, h, l, z); gl.uniform1i(U.srgb, e.f === SRGB ? 1 : 0); gl.uniform1i(U.kopf, e.kopf ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, puf); gl.readPixels(0, 0, bw, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, ab + z * bw * 16); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); frei = yield bw * n; if (e.tot || e.n !== stand) return;
     }
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, puf);
-    for (let l = 0; l < L.length; l++) gl.compressedTexImage2D(T2, l, e.f === SRGB ? ASTC_S : ASTC, L[l].w, L[l].h, 0, L[l].bw * L[l].bh * 16, L[l].ab);
+    if (frei < 1e5) for (let i = 0; i < 2; i++) { yield 1e9; if (e.tot || e.n !== stand) return; }   // im Spiel zwei Bilder warten: Dann ist die Karte mit dem letzten Streifen fertig, und das Einsetzen hält nichts auf
+    gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, puf);
+    for (const t of ziele ? ziele() : [tex]) { gl.bindTexture(T2, t); for (let l = 0; l < L.length; l++) gl.compressedTexImage2D(T2, l, e.f === SRGB ? ASTC_S : ASTC, L[l].w, L[l].h, 0, L[l].bw * L[l].bh * 16, L[l].ab); }
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); e.gepackt = true; P.gespart += e.w * e.h * 4;
     } finally { gl.deleteBuffer(puf); }
   }
+  // Feine Fassung eines Bildes, das schon klein auf der Karte liegt: streifenweise in eine Hilfstextur, packen, in alle Texturen mit diesem Bild einsetzen. gibt 0 zurück, solange noch geladen wird
+  function* veredle(d) {
+    const lebt = () => d.t.filter(t => { const e = BUCH.get(t); return e && !e.tot && e.fein === d.datei && e.kopf === d.kopf; }); let hilf = null, b = d.b; d.b = null;
+    try {
+      let frei = yield 0; const W = b.width, H = b.height, e = { w: W, h: H, f: d.f, kopf: d.kopf }; if (!lebt().length) return;
+      hilf = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, hilf); roh.stor(T2, 1 + Math.floor(Math.log2(Math.max(W, H))), d.f, W, H);
+      for (let y = 0, n; y < H; y += n) { n = Math.min(H - y, Math.max(16, Math.floor(frei * 24 / W)));
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, hilf); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); for (const k of [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL]) gl.pixelStorei(k, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+        try { roh.sub(T2, 0, 0, y, W, n, gl.RGBA, gl.UNSIGNED_BYTE, b); } finally { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); } frei = yield Math.ceil(W * n / 24); if (!lebt().length) return; }
+      b.close(); b = null; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, hilf); roh.mip(T2); frei = yield Math.min(frei, 12e3);
+      const w = packe(hilf, e, lebt); let r = w.next(); while (!r.done) { r = w.next(frei); if (r.done) break; frei = yield r.value; if (!lebt().length) { w.return(); return; } }
+      P.fein += lebt().length;
+    } finally { b?.close(); if (hilf) roh.weg(hilf); }
+  }
+  // Nächstes feines Bild vormerken und schon entpacken lassen: die größten zuerst (Bauten), gleiche Bilder zusammen
+  let bald = null; const feine = new Set();
+  const vorhol = () => {
+    if (bald) return; let g = null, gr = 0; for (const t of feine) { const e = BUCH.get(t); if (!e || e.tot || !e.fein) { feine.delete(t); continue; } if (e.w * e.h > gr) { gr = e.w * e.h; g = e; } } if (!g) return;
+    const d = bald = { datei: g.fein, f: g.f, kopf: g.kopf, t: [...feine].filter(t => { const e = BUCH.get(t); return e.fein === g.fein && e.f === g.f && e.kopf === g.kopf; }), b: null, aus: false }; for (const t of d.t) feine.delete(t);
+    holeFein(d.datei).then(b => { d.b = b; }, e => { d.aus = true; console.warn('Feines Bild fehlt, das bisherige bleibt:', d.datei, e.message); });
+  };
   // Der Zeichenzustand gehört three: danach vergisst three seinen Merkstand und stellt alles neu ein
   const rahmen = (f) => { const z = renderer.getRenderTarget(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true);
     try { return f(); } finally { gl.useProgram(null); gl.bindVertexArray(null); renderer.resetState(); renderer.setRenderTarget(z); } };
-  const lauf = (bloecke) => { while (bloecke > 0) { if (!werk) { const t = schlange.shift(); if (!t) return; const e = BUCH.get(t); if (!e || e.tot || e.gepackt || !e.fertig) continue; werk = packe(t, e); } const r = werk.next(bloecke); if (r.done) werk = null; else bloecke -= r.value; } };
-  const P = { an: true, gespart: 0, get offen() { return schlange.length + (werk ? 1 : 0); },
-    bild(bloecke) { if (schlange.length || werk) rahmen(() => lauf(bloecke)); }, alles() { P.bild(Infinity); } };
+  const naechstes = () => {   // zuerst alles Kleine (macht Speicher frei), dann die feinen Bilder
+    while (schlange.length) { const t = schlange.shift(), e = BUCH.get(t); if (e && !e.tot && !e.gepackt && e.fertig) { if (e.fein) feine.add(t); return packe(t, e); } }
+    if (bald?.aus) bald = null; vorhol(); if (!bald?.b) return null; const d = bald; bald = null; const w = veredle(d); w.next(); vorhol(); return w; };
+  const lauf = (bloecke) => { while (bloecke > 0 && (werk ||= naechstes())) { const r = werk.next(bloecke); if (r.done) werk = null; else bloecke -= r.value; } };
+  const P = { an: true, gespart: 0, fein: 0, get offen() { return schlange.length + (werk ? 1 : 0) + feine.size + (bald ? 1 : 0); },
+    bild(bloecke) { if (werk || schlange.length || bald?.b) rahmen(() => lauf(bloecke)); else { if (bald?.aus) bald = null; vorhol(); } }, alles() { P.bild(Infinity); } };
   // Probe: zwei kleine Bilder packen, wieder auslesen und vergleichen
   const probe = () => {
     const n = 32; for (const klar of [false, true]) for (const f of [SRGB, RGBA]) { const D = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const x = i % n, y = i / n | 0; D[i * 4] = 40 + x * 5; D[i * 4 + 1] = 60 + x * 3 + y; D[i * 4 + 2] = 200 - y * 4; D[i * 4 + 3] = klar ? 90 + x * 5 : 255; }
@@ -99,7 +127,7 @@ export function macheBildpacker(renderer, brille = true) {
 
   gl.texStorage2D = (t, l, f, w, h) => { if (t !== T2 || l < 2 || w * h < 65536 || f !== SRGB && f !== RGBA) return roh.stor(t, l, f, w, h); roh.img(t, 0, f, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); BUCH.set(akt(), { w, h, f, n: 0 }); };
   gl.texSubImage2D = (...x) => {
-    const e = x[0] === T2 && BUCH.get(akt()); if (e) { const q = x[x.length - 1]; e.n++; if (e.gepackt) { e.gepackt = false; roh.img(T2, 0, e.f, e.w, e.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); } e.fest = e.n === 1 && (q instanceof HTMLImageElement || q instanceof ImageBitmap || q instanceof HTMLCanvasElement && e.w * e.h > 4e6)   /* die einmal gemalten Bodenkarten; Tafeln sind kleiner und ändern sich */ && !q.rwRoh; }
+    const e = x[0] === T2 && BUCH.get(akt()); if (e) { const q = x[x.length - 1]; e.n++; if (e.gepackt) { e.gepackt = false; roh.img(T2, 0, e.f, e.w, e.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); } e.fein = e.n === 1 ? feinZu(q) : null; if (e.fein) e.kopf = !(q instanceof ImageBitmap) && gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL); e.fest = e.n === 1 && (q instanceof HTMLImageElement || q instanceof ImageBitmap || q instanceof HTMLCanvasElement && e.w * e.h > 4e6)   /* die einmal gemalten Bodenkarten; Tafeln sind kleiner und ändern sich */ && !q.rwRoh; }
     return roh.sub(...x); };
   gl.generateMipmap = (t) => { roh.mip(t); const T = t === T2 && akt(), e = T && BUCH.get(T); if (e) { e.fertig = true; if (e.fest) schlange.push(T); } };
   gl.deleteTexture = (t) => { const e = t && BUCH.get(t); if (e) { e.tot = true; BUCH.delete(t); } return roh.weg(t); };

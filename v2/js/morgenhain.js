@@ -7,7 +7,7 @@ import { ladeLaub, kronen } from './laubwerk.js';
 import { ladeBlumen } from './blumenwerk.js';
 import * as THREE from 'three';
 import { lib, StaticBatch, werte } from './assets.js';
-import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, ersetze, fuerEbene, bild, lage, KORN } from './hd.js';
 export { lage, schwarm } from './hd.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -50,7 +50,7 @@ export async function ladeMorgenhain(loadKit, leicht) {
   await ladeLaub(loadKit, leicht).catch(e => console.warn('Laubwerk fehlt:', e)); await ladeBlumen(loadKit, leicht).catch(e => console.warn('Blumenwerk fehlt:', e));
   await zusatzHD(loadKit, 'stage1_neu' + (leicht ? '_mobil' : ''), 'MH').catch(e => console.warn('Neue Morgenbauten fehlen:', e));   // Kapelle, Wassermühle, Schmiede, Gewächshaus, Baumhaus, Riesenbaum, Ruinen, Markt, Garten, Stube
   kronen(); hakenlaternen(); laibung();
-  await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), leicht ? null : bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
+  await Promise.all([bild('assets/morgenhain/MH_Boden.jpg').then(t => { MH.boden = t; }), bild('assets/morgenhain/MH_Boden_Relief.jpg').then(t => { MH.relief = t; })]);
 }
 // Rinde legt ihren Texturstreifen gefaltet (hin und her) um den Stamm. Bei wenigen Ecken je Ring fielen Faltkanten zwischen zwei Ecken: beide hatten
 // dieselbe Texturzeile, dazwischen verlief die Rinde zu waagerechten Schlieren. Hier bekommt jeder Ring gleich breite Bahnen, die an den Ecken falten.
@@ -116,13 +116,13 @@ export function grobHalm(n, k) {
   lib[name] = { ...e, parts, von: e }; return name;
 }
 
-// ---- Bodenstruktur: Halme, Klee und Kiesel statt gemalter Krümel, auf dem PC mit Relief
+// ---- Bodenstruktur: Halme, Klee und Kiesel statt gemalter Krümel, mit Relief in der Nähe. In der Brille reicht es bis 13 m, dafür kommt vor den Füßen feines Korn dazu
 export function wiesenboden(sh) {
   sh.uniforms.uDetail = { value: MH.boden }; if (MH.relief) sh.uniforms.uRelief = { value: MH.relief };
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;' + (MH.relief ? ' uniform sampler2D uRelief;' : ''))
     .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uDetail, vMapUv * 113.0).rgb * 1.9 * (0.72 + 0.28 * texture2D(uDetail, vMapUv * 9.7).g * 1.9);');
   if (MH.relief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { float nah = 1.0 - smoothstep(6.0, 26.0, length(vViewPosition)); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 113.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.55 * nah); } }`);
+  { float weg = length(vViewPosition), nah = 1.0 - smoothstep(${MH.leicht ? '5.0, 13.0' : '6.0, 26.0'}, weg); if (nah > 0.0) { vec2 rn = texture2D(uRelief, vMapUv * 113.0).xy * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(rn.x, 0.0, -rn.y, 0.0)).xyz * 0.55 * nah);${MH.leicht ? KORN('texture2D(uDetail, vMapUv.yx * 409.0)') : ''} } }`);
 }
 
 // ---- Wolken: ein Netz, Licht und Schatten der Haufen stecken in den Ecken (der Himmel ist unbeleuchtet)

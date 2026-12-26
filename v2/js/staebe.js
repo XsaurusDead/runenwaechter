@@ -11,7 +11,7 @@ const ORT = 'assets/zauberstaebe/', bilder = new THREE.TextureLoader(), modelle 
 export const ZEIT = { value: 0 };   // Uhr aller Leuchtstoffe (auch für beute.js und haende.js)
 let stoffe = null, funkenbild = null;
 const bild = (n, farbe) => bilder.loadAsync(ORT + n + (LEICHT ? '_mobil' : '') + '.webp').then(t => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = LEICHT ? 4 : 8; t.userData.shared = true; return t; });
-export const ladeStoffe = () => stoffe ||= Promise.all([bild('Farbe', true), LEICHT ? null : bild('Relief', false)]).catch(e => { stoffe = null; throw e; });
+export const ladeStoffe = () => stoffe ||= Promise.all([bild('Farbe', true), bild('Relief', false).catch(e => { if (LEICHT) return null; throw e; })]).catch(e => { stoffe = null; throw e; });
 export const ladeFunken = () => funkenbild ||= bilder.loadAsync('assets/zauberwerk_funken.webp').then(t => { t.colorSpace = THREE.NoColorSpace; t.userData.shared = true; return t; }).catch(() => null);
 const ladeModell = (n) => { if (!modelle.has(n)) modelle.set(n, lader.loadAsync(`${ORT}${n}${LEICHT ? '_mobil' : ''}.glb`).catch(e => { modelle.delete(n); throw e; })); return modelle.get(n); };
 

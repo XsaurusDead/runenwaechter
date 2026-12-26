@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { lib } from './assets.js';
 import { makeRng } from './rng.js';
-import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild } from './hd.js';
+import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild, KORN } from './hd.js';
 import { RFT } from './rfmove.js';
 import { beckenstoff } from './wasser.js';
 import { PYR_ARTEN } from './pyramidenbau.js';
@@ -22,7 +22,7 @@ export async function ladeDuenenglanz(loadKit, leicht) {
   await zusatzHD(loadKit, 'duenenglanz' + (leicht ? '_mobil_plus' : '_plus'), 'DG').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
   await zusatzHD(loadKit, 'stage4_neu' + (leicht ? '_mobil' : ''), 'DG').catch(e => console.warn('Neue Pyramiden fehlen:', e));   // sechs verschiedene kleine Pyramiden mit Hallen und Prunkstücken (pyramidenbau.js)
   const b = (n) => bild('assets/duenenglanz/DG_' + n + '.jpg');
-  [DG.sand, DG.fels, DG.sandR, DG.felsR] = await Promise.all([b('Boden'), b('Fels'), leicht ? null : b('Boden_Relief'), leicht ? null : b('Fels_Relief')]);
+  [DG.sand, DG.fels, DG.sandR, DG.felsR] = await Promise.all([b('Boden'), b('Fels'), b('Boden_Relief'), b('Fels_Relief')]);
 }
 // Welcher bisherige Baustein ersetzt wird: gleicher Name mit SZ_ (Teile aus „Sonnenfeuer“) oder SG_, Beute ohne Vorsatz. Der alte Bausatz muss dafür nicht geladen sein
 export const SZ = ['Zwischenwand', 'Oasensee', 'Deckenzapfen', 'Wurzelhang', 'Sternenhimmel', 'Sonnenkristall', 'Glutader', 'Sonnenzeichen', 'Wuestenrose', 'Sonnenuhr', 'Schreiberpult', 'Lotuslaterne', 'Schlangenfackel', 'Glutbecken'];
@@ -131,9 +131,9 @@ function eckenlicht(m, r, g, b, funkeln = false) {
 export const kreaturDG = (loadCreature, leicht) => (k, url) => loadCreature(k, url.replace('assets/creatures/', 'assets/duenenglanz/').replace('.glb', leicht ? '_mobil.glb' : '.glb')).catch(() => loadCreature(k, url));
 
 // ---- Feinstruktur: Lage aus der Weltposition. Flacher Boden bekommt Windrippeln, Körner und Kiesel, Steilhänge und Decke geklüfteten Fels (von den
-// Seiten her aufgetragen, damit nichts verzerrt). Auf dem PC dazu Relief in der Nähe.
+// Seiten her aufgetragen, damit nichts verzerrt). Dazu Relief in der Nähe (in der Brille bis 13 m und nicht an der Decke, dafür vor den Füßen feines Korn).
 export function feinstruktur(mat, { decke = false } = {}) {
-  if (!DG.sand || !DG.fels) return mat; const rel = !!(DG.sandR && DG.felsR);
+  if (!DG.sand || !DG.fels) return mat; const rel = !!(DG.sandR && DG.felsR) && !(decke && DG.leicht), kurz = DG.leicht;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uSand: { value: DG.sand }, uFels: { value: DG.fels } }, rel ? { uSandR: { value: DG.sandR }, uFelsR: { value: DG.felsR } } : {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWo; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWo = position; vWn = normal;');
@@ -145,8 +145,8 @@ vec2 dgFels() { vec3 a = abs(vWn); return (a.y > 0.72 ? vWo.xz : a.x > a.z ? vWo
   { vec3 dgF = texture2D(uFels, dgFels()).rgb * 1.9; dgF *= 0.55 + 0.45 * texture2D(uFels, dgFels() * 0.23 + 0.37).g * 1.9;
     ${decke ? '' : 'vec3 dgS = texture2D(uSand, vWo.xz / 4.0).rgb * 1.9; dgS *= 0.70 + 0.30 * texture2D(uSand, vWo.zx / 23.0).g * 1.9; dgF = mix(dgS, dgF, dgSteil);'} diffuseColor.rgb *= dgF; }`);
     if (rel) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { float nah = 1.0 - smoothstep(${decke ? '40.0, 90.0' : '8.0, 34.0'}, length(vViewPosition)); if (nah > 0.0) { vec2 q = dgFels(), rn = mix(${decke ? 'vec2(0.0)' : 'texture2D(uSandR, vWo.xz / 4.0).xy * 2.0 - 1.0'}, texture2D(uFelsR, q).xy * 2.0 - 1.0, dgSteil);
-    vec3 a = abs(vWn), d = (a.y > 0.72 || dgSteil < 0.5) ? vec3(rn.x, 0.0, rn.y) : a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0); normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz * ${decke ? '0.8' : '0.62'} * nah); } }`);
+  { float weg = length(vViewPosition), nah = 1.0 - smoothstep(${decke ? '40.0, 90.0' : kurz ? '5.0, 13.0' : '8.0, 34.0'}, weg); if (nah > 0.0) { vec2 q = dgFels(), rn = mix(${decke ? 'vec2(0.0)' : 'texture2D(uSandR, vWo.xz / 4.0).xy * 2.0 - 1.0'}, texture2D(uFelsR, q).xy * 2.0 - 1.0, dgSteil);
+    vec3 a = abs(vWn), d = (a.y > 0.72 || dgSteil < 0.5) ? vec3(rn.x, 0.0, rn.y) : a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0); normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz * ${decke ? '0.8' : '0.62'} * nah);${kurz ? KORN('(dgSteil < 0.5 ? texture2D(uSand, vWo.zx * 0.93) : texture2D(uFels, q.yx * 6.1))') : ''} } }`);
   };
   mat.customProgramCacheKey = () => 'duenenglanz' + decke + rel; return mat;
 }
