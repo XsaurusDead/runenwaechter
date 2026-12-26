@@ -606,18 +606,26 @@ export function buendeln(gruppe) {
 // Gleiche Bausteine als Instanzen (volle Bäume) bis zu dist Metern: Der Shader blendet jede Instanz dort hart aus (Wechsel auf eine
 // Fernstufe, die als zusammengefasstes Netz mit lod ['far', dist] danebenliegt). Gezeichnet wird nur, was im Blickfeld steht.
 export class Scatter {
-  constructor(dist, ab = 0, art = ab ? 'zone' : 'cut') { this.dist = dist; this.ab = ab; this.art = art; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras), 'auslauf': mittlere Stufe, die weich ausläuft
+  constructor(dist, ab = 0, art = ab ? 'zone' : 'cut', stufen = null) {   // stufen(name): [ab1, ab2] Entfernungen für die mittlere und die ferne Fassung, je Pflanze umgeschaltet
+    this.dist = dist; this.ab = ab; this.art = art; this.stufen = stufen; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras), 'auslauf': mittlere Stufe, die weich ausläuft
   add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); if (GESETZT.an) merke(name, [x, y, z, rot, scale], lib[name]?.parts, 0); }
   build(parent) {
-    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab, this.verdeckt), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
+    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab, this.verdeckt), stoff = (l) => l.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.ab ? [this.ab, this.dist] : this.dist, true)]; }), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
     for (const [name, l] of this.map) {
       const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); continue; }
       const n = l.length / 5, mats = new Float32Array(n * 16), kugel = new Float32Array(n * 2), B = e.box, h = (B.min.y + B.max.y) / 2, r = Math.hypot(Math.max(-B.min.x, B.max.x), (B.max.y - B.min.y) / 2, Math.max(-B.min.z, B.max.z));
       for (let i = 0; i < n; i++) { const o = i * 5, sc = l[o + 4]; m.compose(p.set(l[o], l[o + 1], l[o + 2]), q.setFromAxisAngle(up, l[o + 3]), s.setScalar(sc)).toArray(mats, i * 16); kugel[i * 2] = h * sc; kugel[i * 2 + 1] = r * sc + 0.5; }
-      werk.art(e.parts.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.ab ? [this.ab, this.dist] : this.dist, true)]; }), mats, kugel);
+      const st = this.stufen?.(name), grob = st ? [groeber(name, 0), groeber(name, 1)].filter((g, k) => st[k] < this.dist) : []; if (grob.every(g => g === e.parts)) grob.length = 0;
+      werk.art(stoff(e.parts), mats, kugel, grob.map(stoff), st, name);
     }
     this.map.clear(); return [];
   }
+}
+// Teile der mittleren (k = 0) oder fernen (k = 1) Fassung eines Bausteins: das eigene Modell <Name>_mittel / _fern, sonst dieselben Ecken mit der gröberen Dreiecksliste, sonst die nächstfeinere Fassung
+function groeber(name, k) {
+  const e = lib[name], g = lib[name + (k ? '_fern' : '_mittel')]; if (g?.parts?.length) return g.parts;
+  if (!e.parts.some(p => p.geo.userData.fern?.[k])) return k ? groeber(name, 0) : e.parts; const G = e['grob' + k] ||= e.parts.map(p => { const L = p.geo.userData.fern?.[k]; if (!L) return p; const n = new THREE.BufferGeometry(); for (const [a, w] of Object.entries(p.geo.attributes)) n.setAttribute(a, w); n.setIndex(new THREE.BufferAttribute(L, 1)); n.boundingBox = p.geo.boundingBox; n.boundingSphere = p.geo.boundingSphere; n.userData.shared = true; return { ...p, geo: n }; });
+  return G;
 }
 
 // Gebiete ein- und ausschalten: sichtbar, wenn die Kamera näher als range + Gebietsradius ist

@@ -131,31 +131,40 @@ function felderSortiert(mats, kugel, n) {
   return G;
 }
 
+const KEINE_STUFEN = [1e9, 1e9];
 // Einzelne Bäume (oder andere Instanzen) bis zu einer Entfernung: ein Aufruf je Baumart und Teil, gefüllt nur mit dem, was zu sehen ist
 export class Streuwerk {
   constructor(parent, dist, ab = 0, verdeckt = null) { this.parent = parent; this.dist = dist; this.ab = ab; this.verdeckt = verdeckt; this.arten = []; WERKE.add(this); }   // ab: nähere Instanzen entfallen (die feinere Stufe zeichnet sie) · verdeckt(cx, cy, cz, x, z, r, y): true, wenn die Instanz hinter einer Mauer liegt
   // mats: Float32Array mit 16 Werten je Instanz, kugel: [Höhe der Mitte, Radius] je Instanz
-  art(teile, mats, kugel) {
-    const n = mats.length / 16, felder = felderSortiert(mats, kugel, n), attr = new THREE.InstancedBufferAttribute(new Float32Array(mats), 16).setUsage(THREE.DynamicDrawUsage), netze = teile.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return im; });
-    netze[0].userData.zellen = { werk: this }; this.arten.push({ n, attr, mats, kugel, netze, felder, liste: new Int32Array(n), z: -1 });
+  // grob: gröbere Fassungen derselben Pflanze (je eine Liste wie teile), gewechselt ab den Entfernungen in stufen [ab1, ab2]
+  art(teile, mats, kugel, grob = [], stufen = null, name = '') {
+    const n = mats.length / 16, felder = felderSortiert(mats, kugel, n), st = [teile, ...grob].map(l => {
+      const attr = new THREE.InstancedBufferAttribute(new Float32Array(mats), 16).setUsage(THREE.DynamicDrawUsage), netze = l.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return im; });
+      return { attr, netze, liste: new Int32Array(n).fill(-1), n: 0, z: -1, neu: false };
+    });
+    st[0].netze[0].userData.zellen = { werk: this }; this.arten.push({ name, stufen, n, mats, kugel, felder, st, wo: st.length > 1 ? new Uint8Array(n) : null });
   }
   fertig() { return this; }
   sichten(cx, cz, cy) {
-    const zu = this.verdeckt, R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0;
+    const zu = this.verdeckt, R2 = (this.dist + 0.5) ** 2, A2 = this.ab > 0.5 ? (this.ab - 0.5) ** 2 : 0, NA = ZELLEN.naeher ** 2;
     for (const a of this.arten) {
-      const Q = a.mats, L = a.liste; let n = 0, neu = false;
+      const [E0, E1] = a.stufen || KEINE_STUFEN, S0 = (E0 - 1) ** 2, S1 = E0 * E0, S2 = (E1 - 1.5) ** 2, S3 = E1 * E1, Q = a.mats, wo = a.wo, st = a.st, letzte = st.length - 1; for (const N of st) { N.n = 0; N.neu = false; }
       const G = a.felder, W2 = (this.dist + 0.5 + FELD * 0.7072) ** 2;
       for (let f = 0; f < G.length; f += 4) { const fx = G[f] - cx, fz = G[f + 1] - cz; if (fx * fx + fz * fz > W2) continue; for (let i = G[f + 2]; i < G[f + 3]; i++) {
         const x = Q[i * 16 + 12], z = Q[i * 16 + 14], dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; if (d2 > R2 || d2 < A2) continue;
         const y = Q[i * 16 + 13] + a.kugel[i * 2], r = a.kugel[i * 2 + 1]; let da = true;
         for (let p = 0; p < 24; p += 4) if (P[p] * x + P[p + 1] * y + P[p + 2] * z + P[p + 3] < -r) { da = false; break; }
-        if (!da || zu?.(cx, cy, cz, x, z, r, y)) continue; if (L[n] !== i) { L[n] = i; neu = true; } n++;
+        if (!da || zu?.(cx, cy, cz, x, z, r, y)) continue;
+        let k = 0; if (wo) { const f = d2 * NA, w = wo[i]; k = wo[i] = f > (w > 1 ? S2 : S3) ? 2 : f > (w ? S0 : S1) ? 1 : 0; if (k < ZELLEN.grob) k = ZELLEN.grob; if (k > letzte) k = letzte; }   // mit Spielraum, damit an der Grenze nichts flackert
+        const N = st[k], L = N.liste; if (L[N.n] !== i) { L[N.n] = i; N.neu = true; } N.n++;
       } }
-      if (neu || n > a.z) { const T = a.attr.array; for (let k = 0; k < n; k++) { const o = L[k] * 16; for (let e = 0; e < 16; e++) T[k * 16 + e] = Q[o + e]; } a.attr.clearUpdateRanges(); a.attr.addUpdateRange(0, n * 16); a.attr.needsUpdate = n > 0; }
-      a.z = n; for (const m of a.netze) { m.count = n; m.visible = n > 0; }
+      for (const N of st) {
+        const n = N.n, L = N.liste; if (N.neu || n > N.z) { const T = N.attr.array; for (let k = 0; k < n; k++) { const o = L[k] * 16; for (let e = 0; e < 16; e++) T[k * 16 + e] = Q[o + e]; } N.attr.clearUpdateRanges(); N.attr.addUpdateRange(0, n * 16); N.attr.needsUpdate = n > 0; }
+        N.z = n; for (const m of N.netze) { m.count = n; m.visible = n > 0; }
+      }
     }
   }
-  ganz() { for (const a of this.arten) { a.attr.array.set(a.mats); a.attr.clearUpdateRanges(); a.attr.needsUpdate = true; a.z = -1; a.liste.fill(-1); for (const m of a.netze) { m.count = a.n; m.visible = true; } } }
+  ganz() { for (const a of this.arten) a.st.forEach((N, k) => { N.z = -1; N.liste.fill(-1); if (!k) { N.attr.array.set(a.mats); N.attr.clearUpdateRanges(); N.attr.needsUpdate = true; } for (const m of N.netze) { m.count = k ? 0 : a.n; m.visible = !k; } }); }
   weg() { WERKE.delete(this); }
 }
 

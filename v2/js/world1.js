@@ -20,6 +20,7 @@ import { FLOOR2, imHaus, FELD1 } from './layout1.js';
 import { planteile } from './dorf.js';
 import { SEE } from './weite1.js';
 import { MH, hatMH, GRENZEN, lage, wiesenboden, wolken, schwarm, grobHalm } from './morgenhain.js';
+import { kleinstufen } from './blumenwerk.js';
 import { RFT, moveMaterial } from './rfmove.js';
 import { baueStuben, draussen } from './stubenwerk.js';
 import { gridHeights } from './placing.js';
@@ -308,7 +309,7 @@ export function buildWorld1(source, scene, Q = 1) {
   const gNear = halme ? (GM ? new Scatter(GM[0]) : new Scatter(GN, 0, 'near')) : new StaticBatch({ lod: ['near', GN], range: GN, verdeckt }), gFar = new StaticBatch({ lod: ['band', [GN, GRASS]], range: GRASS, verdeckt });
   const KS = HD ? GZ.klein : undefined, deko = new StaticBatch({ lod: ['near', GRASS - 15], range: GRASS - 15, stufen: KS, verdeckt }), KW = HD && MH.leicht ? 36 : 44, klein = new StaticBatch({ lod: ['near', KW], range: KW, stufen: KS, verdeckt }), mid = fixed;
   // Blumen und Kleinpflanzen als Instanzen (als ein Netz lägen sie auf der großen Karte mit 400 MB im Speicher der Brille)
-  const dekoI = HD ? new Scatter(MH.leicht ? 58 : GRASS - 15, 0, 'near') : null, kleinI = HD ? new Scatter(KW, 0, 'near') : null; const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
+  const BST = kleinstufen(MH.leicht), dekoI = HD ? new Scatter(MH.leicht ? 58 : GRASS - 15, 0, 'near', BST) : null, kleinI = HD ? new Scatter(KW, 0, 'near', BST) : null; const c24 = o => `${cell(o.x, 9)},${cell(o.z, 9)}`, c36 = o => `${cell(o.x, 14)},${cell(o.z, 14)}`, c64 = o => `${cell(o.x, 18)},${cell(o.z, 18)}`;
   for (const b of [trees, treesMid, gNear, dekoI, kleinI, ...gMitte]) if (b instanceof Scatter) b.verdeckt = ausHaus.kugel;
   const JUNG = MH.leicht ? 4 : 5, HALME = [...new Set(L.grass.map(o => o.n))].filter(n => lib[n] && !/Reed|Wheat/.test(n));
   let gi = 0, gFarN = 0; const keep = () => Q >= 1 || (gi++ * 0.618) % 1 < 0.45 + 0.55 * Q;

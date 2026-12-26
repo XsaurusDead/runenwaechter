@@ -38,6 +38,7 @@ import { mineSfx } from './mine_sfx.js';
 import { grottenGelaende } from './grottenbau.js';
 import { Hoehle, hoehleDa } from './hoehle.js';
 import { DG, SANDTON, hatDG, GRENZEN, feinstruktur, deckenbuckel, torweg, lichtschaechte, sandwirbel } from './duenenglanz.js';   // hochaufgelöste Fassung aller Bausteine (tritt in lib an die Stelle von SG_ und SZ_)
+import { kleinstufen } from './blumenwerk.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -272,7 +273,7 @@ export function buildWorld4(L, scene, Q = 1) {
     for (const p of L.pyramids) { if (p === G && TEMPEL) continue; const h = p.hi - 0.12, E = [[-h, h], [h, h], [h, -h], [-h, -h]].map(e => p.toW(...e)); const b = 1.1 * p.sc ** 0.5, d = p.door / 2 + 0.1; S.kante(...E[0], ...p.toW(-d, h), b, 0.75); S.kante(...p.toW(d, h), ...E[1], b, 0.75); for (let i = 1; i < 4; i++) S.kante(...E[i], ...E[(i + 1) % 4], b, 0.75); for (let i = 0; i < (p === G ? 5 : 3); i++) { const [x, z] = p.toW((q() - 0.5) * p.hi, (q() - 0.3) * p.hi); S.laufe('barfuss', x, z, q() * 6.283, 5 + q() * 6); } }
     S.build(group); }
   // Halme, Büsche, Blüten und Kiesel als Instanzen: Tausende Stück kosten so kaum Grafikspeicher
-  const kleinI = HD ? new Scatter(DG.leicht ? 46 : 60, 0, 'near') : null; const B6 = new Float32Array(6); if (kleinI) kleinI.verdeckt = (cx, cy, cz, x, z, q, y) => { B6[0] = x - q; B6[1] = y - q; B6[2] = z - q; B6[3] = x + q; B6[4] = y + q; B6[5] = z + q; return verdeckt(cx, cy, cz, B6, 0); };
+  const kleinI = HD ? new Scatter(DG.leicht ? 46 : 60, 0, 'near', kleinstufen(DG.leicht)) : null; const B6 = new Float32Array(6); if (kleinI) kleinI.verdeckt = (cx, cy, cz, x, z, q, y) => { B6[0] = x - q; B6[1] = y - q; B6[2] = z - q; B6[3] = x + q; B6[4] = y + q; B6[5] = z + q; return verdeckt(cx, cy, cz, B6, 0); };
   for (const o of L.small) if (lib[o.n]) if (kleinI) kleinI.add(o.n, o.x, low(o.x, o.z, footR(o.n, o.s) * 0.5) - 0.02, o.z, o.rot, o.s); else deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   // Ufer der Oase: Steine und Kies einzeln an der wirklichen Wasserlinie, dazwischen offener Strand; Schilf im flachen Wasser
   if (hatDG('Uferstein1')) {

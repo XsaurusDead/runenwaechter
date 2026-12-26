@@ -13,3 +13,9 @@ export function tauscheBlumen() {   // auch nach dem Zusatzkit der Lebendigen We
   }
 }
 export async function ladeBlumen(loadKit, leicht) { if (await ladeHD(loadKit, 'blumenwerk', 'BL', leicht)) tauscheBlumen(); }
+
+// Ab welcher Entfernung (m) die mittlere und die ferne Fassung einer Kleinpflanze in der Brille aussieht wie die volle: [mittel, fern]. Im Bildvergleich bei 25 Bildpunkten je Grad
+// festgelegt (26.12.2026). Rittersporn (Flower_4) und Klee verlieren früh Blüten, die ferne Form der meisten Blumen ist nur eine Kugel: sie kommt dort nie
+const NIE = 1e9, WEITEN = [[/Flower_2/, 12, NIE], [/Flower_4|Lupin/, 40, NIE], [/Clover/, 28, NIE], [/Flower_6/, 14, NIE], [/Lavendel/, 18, NIE], [/Pusteblumen/, 15, NIE], [/Amanita/, 14, NIE], [/Fern/, 24, 44], [/Poppy/, 12, 28],
+  [/Flax|Star/, 14, NIE], [/Pebble/, 13, 36], [/Mushroom_Common/, 9, 16], [/Mushroom/, 9, NIE], [/Plant_[156]/, 32, NIE], [/Plant_[23]/, 25, 45], [/Plant_7/, 14, 36], [/Kiesel|Wuestenbusch|Bluetenteppich/, 10, NIE], [/Wheat|Halme|Reed/, NIE, NIE]];
+export const kleinstufen = (leicht) => (n) => { const w = WEITEN.find(q => q[0].test(n)) || [0, 18, NIE], k = leicht ? 1 : 1.6; return [w[1] * k, w[2] * k]; };

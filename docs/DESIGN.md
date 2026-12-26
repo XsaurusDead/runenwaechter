@@ -1692,6 +1692,11 @@ in den Sattel, Robe und Umhang wehen im Fahrtwind.
 **Besensaal (`besensaal.js`).** Raum auf der Empore des Schlosses. Sechs Schaustücke an den Seiten, je Seltenheit eines, in der Mitte fliegt der eigene Magier den gewählten Besen vor.
 Bei Windhild gibt es je Seltenheit elf Skins gegen Münzen.
 
+### Blumen, Kiesel und Pilze wechseln je Pflanze
+Kleinpflanzen (`Scatter` mit `stufen`, gezeichnet vom `Streuwerk` in `cells.js`) wurden bis 46 bzw. 58 m immer mit der vollen Form gezeichnet. Jetzt gilt je Pflanze eine eigene
+Grenze für `_mittel` und `_fern` (`kleinstufen()` in `blumenwerk.js`), festgelegt im Bildvergleich bei 25 Bildpunkten je Grad. Was früh Blüten verliert (Rittersporn, Klee), bleibt lange fein;
+die ferne Form der meisten Blumen kommt nie zum Zug. Ein Stoff für alle Stufen: keine neuen Shader.
+
 ### Fernstufen auf geteilten Ecken
 `geteilt()` in `assets.js` legt gleiche Ecken einfarbiger Bausteine zusammen. Alle Fernstufen (`fern`, `weit`, `horizont`, `vor`) werden dabei mit umgeschrieben. Vorher zeigten die ferneren Stufen auf falsche Ecken, und leuchtende Streifen zogen quer durch die Welt.
 
