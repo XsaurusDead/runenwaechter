@@ -17,7 +17,7 @@ export const ENEMIES = {
   wasp: { name: 'Haingeist', hp: 28, speed: 4.2, walk: 1.6, radius: 0.45, hc: 0.85, dmg: 7, ai: 'flyer', aggro: 17, fly: 0.5, windup: 0.4 },
   snake: { name: 'Dornenspäher', hp: 36, speed: 2.2, walk: 0.8, radius: 0.4, hc: 0.8, dmg: 9, ai: 'ranged', aggro: 15, range: 10, windup: 0.75 },
   rat: { name: 'Sporenfechter', hp: 26, speed: 3.6, walk: 1.0, radius: 0.38, hc: 0.6, dmg: 6, ai: 'chaser', aggro: 12, range: 1.2, windup: 0.35 },
-  orc: { name: 'Eichbart, der Waldriese', hp: 1200, speed: 3.2, walk: 1.2, radius: 1.25, abst: 2.15, hc: 2.0, dmg: 22, ai: kampfAI(EICHBART), aggro: 22, boss: true, phasen: 2, thema: 'natur' },
+  orc: { name: 'Eichbart, der Waldriese', hp: 1200, speed: 3.2, walk: 1.2, radius: 1.9, abst: 3.1, hc: 3.0, dmg: 22, ai: kampfAI(EICHBART), aggro: 22, boss: true, phasen: 2, thema: 'natur' },
   deer: { name: 'Reh', hp: 25, speed: 6, walk: 0.9, radius: 0.5, hc: 0.9, ai: 'critter' },
   stag: { name: 'Hirsch', hp: 40, speed: 6, walk: 0.9, radius: 0.6, hc: 1.1, ai: 'critter' },
   fox: { name: 'Fuchs', hp: 15, speed: 6.5, walk: 1.2, radius: 0.35, hc: 0.4, ai: 'critter' },

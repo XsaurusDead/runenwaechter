@@ -6,7 +6,7 @@
 // Aus den Clips gemessen (tools: siehe docs/DESIGN.md, „Sterben“): [Aufschlag im Clip (s), Schwerpunkt am Ende rechts (m), vorn (m), Ausdehnung liegend / stehend]
 export const TOD = {
   wolf: [0.7, 0.31, 0.2, 1.08], keiler: [1.2, -0.5, 0.2, 1.1], spider: [0.8, 0.07, 0.01, 0.65], snake: [0.75, -0.05, -0.98, 1.5], rat: [0.75, -0.01, -0.75, 1.35],
-  wasp: [0.9, -0.07, 0.92, 1.3], deer: [0.6, 0.06, 0.28, 1.15], stag: [0.6, -0.05, 0.6, 1.25], fox: [0.5, 0.05, 0.11, 1], frog: [0.5, 0, 0.02, 1], orc: [2.1, -0.03, 1.8, 1.2],
+  wasp: [0.9, -0.07, 0.92, 1.3], deer: [0.6, 0.06, 0.28, 1.15], stag: [0.6, -0.05, 0.6, 1.25], fox: [0.5, 0.05, 0.11, 1], frog: [0.5, 0, 0.02, 1], orc: [2.2, 0, 1.9, 1.2],
   schneegeist: [1, 0.17, 0.03, 1.4], frostritter: [1, 0.13, 1.36, 1.7], frostwolf: [0.75, 0.35, 0.17, 1.1], frostlaterne: [0.65, 0.71, 0.02, 1.5], eisskorpion: [0.8, -0.03, -0.17, 1.3],
   polarfuchs: [0.3, 0.12, 0.1, 1.05], frostriese: [1.55, 0.35, 3, 1.6], koloss: [2.05, 0.03, 3.59, 1.5],
   witwe: [1.6, -0.08, -0.3, 0.8], kumpel: [1.2, -0.01, 1.08, 1.35], fledermaus: [0.8, 0.36, 0.42, 1.1], geist: [1.2, -0.25, 0.48, 1.2], skorpion: [1, -0.25, -0.18, 1.25], mimic: [0.8, 0.01, -0.24, 1.1],

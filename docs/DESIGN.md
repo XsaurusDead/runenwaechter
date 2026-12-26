@@ -1381,7 +1381,7 @@ Angriffe, auf Experte acht bis zehn. Angriffe, die der Spieler noch nicht gesehe
 
 | Boss | besondere Angriffe |
 |---|---|
-| Eichbart | Wurzelschlag, springende Eicheln, Rammbaum, Heckengasse, Sporenpilze, Lianenpeitsche, Urschrei, stürzende Bäume, Dornenlabyrinth |
+| Eichbart | Prankenhieb mit Rückhand, Hammerfäuste (stecken danach fest), Felswurf, Wurzelhieb, Kopfstoß, Rammbaum, Konter, Dreierschlag, Drehhieb, Wurzeltrunk; selten Stampfer, Eichelhagel, stürzender Baum |
 | Hrimgar | wachsender Schneeball, Eisring mit Lücke, Frostschrift, Schachbrett aus Eis, Eisbahn, Gletscherwand, Whiteout mit sicheren Feuern |
 | Morl | Kettenhaken, Kugelkette, Lunten, Totenhände, Gas, Schichtglocke, Fässer, Laterne, sich gabelnde Erzader, Klopfgeister, Mahlwerk |
 | Kheret | Wühlgang, Treibsand, Sonnenball, Domino-Obelisken, Fluchmal, Säbeltanz, Käferstrom, Spiegelstrahl, Rätselkreise, Sonnenuhr |
@@ -1766,3 +1766,12 @@ Mit `?vorfuehrung` hinter der Adresse startet das Spiel mit einem eigenen Spiels
 - In den Höhlen geht es nur zu Fuß, Besen landen am Eingang. Der Spielrand (`col.R`) gilt in der Höhle nicht (`col.ausser`).
 - **Keine Schlitze ins Leere:** Hinter jeder Fuge zwischen zwei Höhlenteilen liegt eine Manschette (`fugen`, `manschette` in `v2/js/grotte2.js`, auch in den Eisgrotten). Die feinen Hüllen der Räume bleiben 36 bis 44 m weit stehen, weil die groben Fassungen neben den Toren Löcher haben.
 - **Weltenkarte unter der Erde:** Wer tief genug in einer Höhle steht (`inHoehle` in `karteninhalt.js`, mit etwas Spielraum am Tor), sieht statt der Landschaft den Grundriss dieser Höhle mit Hallen, Truhen, Miniboss und dem nächsten Ausgang. Das gilt für Moosgrotte, Eisgrotten und Skorpiongruft, in der großen Karte und im Zauberbuch.
+
+## Eichbart neu (Boss der Ebene 1)
+
+Eichbart ist komplett neu gebaut (Skripte in `tools/eichbart/`): ein rund 7 m hoher Titan aus gedrehten Wurzelsträngen, mit Runenstein auf den Schultern, Armschienen, Geweihkrone, Laubkranz, Laternen
+und leuchtendem Herzholz im Bauch. Er steht jetzt in einer Reihe mit Hrimgar, Morl und Kheret.
+
+Sein Kampf ist ein Zweikampf statt Weglaufen. Die meisten Angriffe zielen auf den Spieler und lassen sich mit einem Schritt, Dash oder Sprung umgehen; nach den großen Schlägen ist er offen
+(Hammerfäuste 1,75 s, Dreierschlag 1,15 s, Wurzeltrunk unterbrochen 3 s) und nimmt mehr Schaden. Flächenangriffe (`fl: 1`: Stampfer, Eichelhagel, stürzender Baum) gibt es erst in Phase 2. Sie teilen sich eine
+Sperrzeit von 18 s (`flaeche` im Plan). Der Wurzeltrunk heilt ihn langsam, bis genug Schaden ihn unterbricht.

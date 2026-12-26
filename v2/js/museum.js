@@ -18,7 +18,7 @@ const lage = (x, y, z, ry = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(V(x
 const MH = 'morgenhain/', RK = 'reifkrone/', EH = 'erzherz/', DG = 'duenenglanz/', GT = 'glutthron/';
 export const SCHAU = [
   { lvl: 1, name: 'Offenes Grasland', samt: 0x1f6a3c, licht: [0.95, 1.0, 0.80], staub: 0xd8ff9a, fern: [MH + 'figuren', 6], wesen: {
-    orc: [MH + 'ForestGiant', 0.35, -3.2, -0.05, 3.3, 0, ['Schrei', 'Attack_Stampf', 'Attack_Wurf', 'Attack_Dreier']], keiler: [MH + 'ThornBoar', -1.55, -2.15, 0.45, 1.35, 0, ['Schrei', 'Attack_Stampf', 'Attack_Wuehlen']],
+    orc: [MH + 'ForestGiant', 0.35, -3.2, -0.05, 3.3, 0, ['Schrei', 'Attack_Faustfall', 'Attack_Wurf', 'Attack_Dreier']], keiler: [MH + 'ThornBoar', -1.55, -2.15, 0.45, 1.35, 0, ['Schrei', 'Attack_Stampf', 'Attack_Wuehlen']],
     wolf: [MH + 'BriarWolf', 1.55, -1.75, -0.5, 0.95, 0, ['Attack', 'Attack2']], spider: [MH + 'BrambleSpider', -0.35, -1.0, 0.15, 0.55, 0, ['Attack']], wasp: [MH + 'GroveSpirit', 1.95, -2.9, -0.4, 0.95, 0.95, ['Attack']], snake: [MH + 'ThornScout', 0.75, -0.95, -0.2, 0.95, 0, ['Attack']], rat: [MH + 'SporeDuelist', -1.75, -0.85, 0.5, 0.8, 0, ['Attack', 'Attack2']],
     stag: [MH + 'stag', -1.95, -3.35, 0.9, 1.45, 0, ['Eating']], fox: [MH + 'fox', 2.0, -0.75, -0.8, 0.42, 0, []], frog: [MH + 'frog', 0.15, -0.45, 0.4, 0.16, 0, ['Jump']] } },
   { lvl: 2, name: 'Das Frostschloss', samt: 0x24508e, licht: [0.80, 0.93, 1.0], staub: 0xffffff, fern: [RK + 'figuren', 6], wesen: {

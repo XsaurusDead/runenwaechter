@@ -668,3 +668,7 @@ Museumsbühnen als Theater mit Samtvorhang, Schabracke und Rampenlichtern (`v2/j
 - **Gezackte Tannen in Ebene 1 auf der Brille** (Paket 89, vom Artist der Gruppe): `laubwerk_mobil.glb` mit `laubwerk_mobil_fern.bin` und `laubwerk_mobil_horizont.bin` (gehören zusammen), dazu sparsamere Fernlisten für Dorf, Morgenhain und die großen Bauten (`dorf_mobil_horizont.bin`, `morgenhain_mobil_horizont.bin`, `stage1_neu_mobil_fern.bin`). Werkzeug: `tools/laubwerk/kronen.py`.
 - **Kartenminiaturen** (`v2/assets/bauten/b*_karte*.bin`): Miniaturen der Bauten für die Weltenkarte, seit Paket 83 auch die aus `stage1_neu` bis `stage5_neu`, vom Artist der Gruppe gerechnet und vom Projektinhaber bereitgestellt.
 - **Höhlenkit für Ebene 1 und 4** (`v2/assets/hoehle.glb`, `hoehle_mobil.glb`, Bausteine `HO_…`): Gänge, Kurven, Rampen, Kammern und Hallen, abgeleitet aus dem Eisgrotten-Baukasten der Frostbauten (vom Artist der Gruppe gebaut, vom Projektinhaber bereitgestellt). `tools/assets/hoehlenkit.mjs` erzeugt beide Dateien neu.
+
+## Eichbart, der Waldriese (Eigenbau, neu)
+
+`morgenhain/ForestGiant.glb` und `ForestGiant_mobil.glb`: Netz, Bilder, Skelett und 20 Clips sind mit den Skripten in `tools/eichbart/` erzeugt, ohne fremde Vorlagen. PC 65 000 Dreiecke, Brille 18 000, je 41 Knochen und ein Material.

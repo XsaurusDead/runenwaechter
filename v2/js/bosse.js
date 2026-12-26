@@ -8,30 +8,27 @@ import { eiche, frost, grube, sonne } from './bossmuster.js';
 const kreisArena = (get, rand) => ({ mitte: (sim) => get(sim.L), frei: (sim, x, z) => { const c = get(sim.L); return Math.hypot(x - c.x, z - c.z) < c.r - rand; } });
 const alle = (K, fn) => K.spieler().forEach(fn);
 
-// ================================================================ Eichbart, der Waldriese (Ebene 1): Wurzeln, Hecken, Bäume
-// Bewegungen: 0 Hieb, 1 Sprung, 2 Wurf, 3 Schrei, 4 Wurzelstoß, 5 Dreierhieb, 6 Stampfen, 7 Wirbel, 8 Sturmlauf, 9 Ranken, 10 Sporen, 11 Erwachen
+// ================================================================ Eichbart, der Waldriese (Ebene 1): Zweikampf mit Pranken, Fäusten und Geweih
+// Bewegungen: 0 Hieb, 1 Rückhand, 2 Hammerfäuste, 3 Wurf, 4 Ranke, 5 Sprung, 6 Kopfstoß, 7 Sturmlauf, 8 Konter, 9 Dreierhieb, 10 Rundschlag, 11 Wurzeltrunk, 12 Stampfen, 13 Taumel, 14 Schrei, 15 Erwachen
+// fl: Flächenangriff – alle zusammen höchstens alle 18 Sekunden einer (flaeche)
 export const EICHBART = {
-  thema: 'natur', farbe: '#c8f0a0', nah: 2.2, ...kreisArena(L => L.camp, 1.6),
-  wende: { atk: 11, w: 1.6, r: 6.5, titel: 'Eichbart verwurzelt sich!', text: 'Der ganze Wald kämpft jetzt mit ihm – achtet auf den Boden', fn: (K) => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + K.rnd(0.5); K.linie(K.e.x + Math.sin(a) * 2, K.e.z + Math.cos(a) * 2, a, 10, 1.7, 0.75, 0.7); } alle(K, p => K.zange(p, 0.6, { d: 1.5, nach: 0.9 })); } },
+  thema: 'natur', farbe: '#c8f0a0', nah: 3.9, flaeche: 18, ...kreisArena(L => L.camp, 2.0),
+  wende: { atk: 14, w: 1.2, r: 4.5, titel: 'Eichbart wird wütend!', text: 'Er schlägt schneller zu – nutzt die Augenblicke, in denen er feststeckt' },
   angriffe: [
-    { id: 'hieb', p: 1, atk: 0, d: [0, 4.2], cd: 1.8, w: 3, fn: eiche.hieb },
-    { id: 'sprung', p: 1, atk: 1, d: [4.5, 16], cd: 9, w: 1.5, dauer: 2, fn: eiche.sprung },
-    { id: 'wurf', p: 1, atk: 2, d: [6, 34], cd: 8, w: 1.4, dauer: 2, fn: eiche.wurf },
-    { id: 'wurzel', p: 1, atk: 4, d: [3, 17], cd: 6.5, w: 1.6, fn: (K) => { const e = K.e, n = K.zwei ? 3 : 1; e.lockFace = true; for (let i = 0; i < n; i++) { const g = e.rot + (i - (n - 1) / 2) * 0.42; K.linie(e.x + Math.sin(g) * 1.8, e.z + Math.cos(g) * 1.8, g, 15, 2, 0.85, 0.9, { slow: 1 }); } K.hol(0.85, () => { e.lockFace = false; }); } },
-    { id: 'eicheln', p: 1, s: 1, atk: 2, d: [4, 30], cd: 11, w: 1.5, dauer: 2, fn: eiche.eicheln },
-    { id: 'rammbaum', p: 1, s: 2, atk: 8, d: [5, 24], cd: 13, w: 1.6, dauer: 2, fn: eiche.rammbaum },
-    { id: 'gasse', p: 1, s: 3, atk: 4, d: [4, 17], cd: 19, w: 1.5, dauer: 4, fn: eiche.gasse },
-    { id: 'dreier', p: 2, atk: 5, d: [0, 6], cd: 7, w: 2, fn: eiche.dreier },
-    { id: 'stampf', p: 2, atk: 6, d: [0, 13], cd: 13, w: 1.4, dauer: 2, fn: (K) => { const e = K.e; e.lockFace = true; K.hol(0.7, () => { K.welle(e.x, e.z, 13, 0.6, { v: 7.5 }); let t = 0, n = 0; K.sim.setActive(e, 1.15, (dt) => { t += dt; if (n < 2 && t > (n + 1) * 0.55) { n++; K.welle(e.x, e.z, 13, 0.6, { v: 7.5 }); } }, () => { e.lockFace = false; }); }); } },
-    { id: 'wirbel', p: 2, atk: 7, d: [0, 13], cd: 15, w: 1.3, dauer: 3, fn: (K) => { const e = K.e; K.fx('kreis', { x: e.x, z: e.z, r: 3.4, i: 0, d: 0.8, w: 'nichts' }); K.hol(0.8, () => { const einmal = new Map(); let t = 0; K.fx('dreh', { l: 2.9, r: 3.4 }); K.sim.setActive(e, 2.9, (dt) => { t += dt; const T = e.target; if (T) { const dx = T.head.x - e.x, dz = T.head.z - e.z, l = Math.hypot(dx, dz) || 1; if (l > 2.1) K.sim.move(e, dx / l, dz / l, 3.4 + t * 0.9, dt, 1); } K.treffe((px, pz) => Math.hypot(px - e.x, pz - e.z) < 3.3, 0.55, { melee: true, einmal, ab: 0.6 }); }); }); } },
-    { id: 'ranken', p: 2, atk: 9, d: [2, 24], cd: 11, w: 1.5, fn: (K) => { alle(K, p => K.zange(p, 0.7, { d: 1.05, nach: 0.9 })); K.hol(0.9, () => {}); } },
-    { id: 'sporen', p: 2, atk: 10, d: [1, 20], cd: 14, w: 1.3, dauer: 2, fn: eiche.sporen },
-    { id: 'hagel', p: 2, atk: 3, d: [4, 40], cd: 14, w: 1.2, fn: (K) => K.hol(1.0, () => K.regen(7, { r: 2.2, d: 1.15, takt: 0.28, streu: 7, k: 0.75, src: 'Eichelhagel' })) },
-    { id: 'liane', p: 2, s: 1, atk: 9, d: [0, 12], cd: 16, w: 1.5, dauer: 3, fn: eiche.liane },
-    { id: 'schrei', p: 2, s: 2, atk: 3, d: [0, 15], cd: 18, w: 1.3, dauer: 2, fn: eiche.schrei },
-    { id: 'baumfall', p: 2, s: 2, atk: 6, d: [0, 40], cd: 21, w: 1.4, dauer: 4, fn: eiche.baumfall },
-    { id: 'spirale', p: 2, s: 3, atk: 4, d: [0, 14], cd: 17, w: 1.4, dauer: 2, fn: eiche.spirale },
-    { id: 'labyrinth', p: 2, s: 3, atk: 11, d: [0, 14], cd: 34, w: 1.6, dauer: 6, pause: 1.6, fn: eiche.labyrinth },
+    { id: 'hieb', p: 1, atk: 0, d: [0, 6.0], cd: 2.2, w: 3, fn: eiche.hieb },
+    { id: 'hammer', p: 1, atk: 2, d: [0, 6.2], cd: 8, w: 2, dauer: 2, pause: 0.4, fn: eiche.hammer },
+    { id: 'wurf', p: 1, atk: 3, d: [8, 36], cd: 7.5, w: 1.6, dauer: 1, fn: eiche.wurf },
+    { id: 'ranke', p: 1, atk: 4, d: [4.5, 14.5], cd: 6.5, w: 1.7, dauer: 1, fn: eiche.ranke },
+    { id: 'sprung', p: 1, atk: 5, d: [9.5, 34], cd: 14, w: 1.5, dauer: 1, fn: eiche.sprung },
+    { id: 'kopfstoss', p: 1, s: 1, atk: 6, d: [3, 8.5], cd: 9, w: 1.6, dauer: 1, fn: eiche.kopfstoss },
+    { id: 'rammbaum', p: 1, s: 2, atk: 7, d: [6, 24], cd: 17, w: 1.4, dauer: 2, fn: eiche.rammbaum },
+    { id: 'konter', p: 1, s: 3, atk: 8, d: [0, 7], cd: 15, w: 1.5, dauer: 2, fn: eiche.konter },
+    { id: 'dreier', p: 2, atk: 9, d: [0, 6.6], cd: 9, w: 2.2, dauer: 3, pause: 0.5, fn: eiche.dreier },
+    { id: 'drehhieb', p: 2, atk: 10, d: [0, 5.6], cd: 11, w: 1.6, dauer: 1, fn: eiche.drehhieb },
+    { id: 'trunk', p: 2, atk: 11, d: [0, 40], cd: 28, w: 1.5, dauer: 5, wenn: (K) => (K.trunkN || 0) < 3 && K.e.hp < K.e.maxHp * 0.42, fn: eiche.trunk },
+    { id: 'stampf', p: 2, fl: 1, atk: 12, d: [0, 13], cd: 20, w: 1.2, dauer: 1, fn: eiche.stampf },
+    { id: 'hagel', p: 2, s: 1, fl: 1, atk: 14, d: [4, 40], cd: 28, w: 1.1, dauer: 2, fn: eiche.hagel },
+    { id: 'baumfall', p: 2, s: 3, fl: 1, atk: 12, d: [0, 40], cd: 40, w: 1.2, dauer: 4, fn: eiche.baumfall },
   ],
 };
 

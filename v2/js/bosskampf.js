@@ -172,7 +172,7 @@ export class Kampf {
     // Auftakt (Schrei) beim ersten Anblick und wieder, wenn er heimgekehrt und geheilt ist
     const neu = sim.time - this.gedacht > 6 && e.hp >= e.maxHp; this.gedacht = sim.time; if (neu && plan.auftakt) { const a = plan.auftakt; this.cd = {}; this.pause = 0.4; e.atk = a.atk; e.rot = Math.atan2(T.head.x - e.x, T.head.z - e.z); return this.hol(a.w, () => a.fn(this)); }
     if (this.starr > sim.time) return;   // benommen
-    if (e.hp >= e.maxHp && this.zwei) { this.zwei = false; this.cd = {}; }   // heimgekehrt und geheilt: der Kampf beginnt von vorn
+    if (e.hp >= e.maxHp && this.zwei) { this.zwei = false; this.cd = {}; this.flaeche = this.trunkN = 0; }   // heimgekehrt und geheilt: der Kampf beginnt von vorn
     e.invul = false; sim.face(e, T.head.x, T.head.z, dt, this.zwei ? 5.5 : 4.5); this.pause -= dt / sim.diff.ruhe; this.weit = d > 13 ? this.weit + dt : 0;
     if (plan.wende && !this.zwei && e.hp <= e.maxHp * 0.5) return this.wende(T);
     const frei = plan.sicht ? plan.sicht(sim, e, T) : true;
@@ -183,7 +183,7 @@ export class Kampf {
     if (this.nur) return this.plan.angriffe.find(a => a.id === this.nur);   // nur zum Prüfen: immer derselbe Angriff
     const t = this.sim.time, stufe = this.sim.diff.stufe ?? 3; let sum = 0; const L = [];
     for (const a of this.plan.angriffe) {
-      if (a.p === 2 && !this.zwei || (a.s || 0) > stufe || (this.cd[a.id] || 0) > t || d < a.d[0] || d > a.d[1] || !frei && !a.blind || a.wenn && !a.wenn(this, T)) continue;
+      if (a.p === 2 && !this.zwei || (a.s || 0) > stufe || (this.cd[a.id] || 0) > t || d < a.d[0] || d > a.d[1] || !frei && !a.blind || a.fl && (this.flaeche || 0) > t || a.wenn && !a.wenn(this, T)) continue;
       // frisch gelernte und lange nicht benutzte Angriffe sind wahrscheinlicher, der letzte fast ausgeschlossen
       const g = (a.w || 1) * (a.id === this.letzt ? 0.06 : 1) * ((a.p === 2 || a.s) && !this.nutz[a.id] ? 2.4 : 1) * (1 + Math.min(1.5, (t - (this.nutz[a.id] || t - 8)) / 16)) * (this.weit > 3 && a.d[1] < 12 ? 0.3 : 1);
       sum += g; L.push([a, g]);
@@ -192,6 +192,7 @@ export class Kampf {
   }
   greife(a, T, d) {
     const t = this.sim.time, plan = this.plan; this.letzt = a.id; this.nutz[a.id] = t; this.cd[a.id] = t + a.cd * (0.85 + this.rnd(0.3)) * (this.zwei && a.p === 1 ? 0.85 : 1) + (a.dauer || 0);
+    if (a.fl) this.flaeche = t + (plan.flaeche ?? 18) + (a.dauer || 0);   // gemeinsame Sperrzeit aller Flächenangriffe
     this.pause = this.zwei ? (this.rnd() < 0.3 ? 0.1 : 0.55) : plan.pause ?? 1.05; if (a.pause != null) this.pause = a.pause * (this.zwei ? 0.8 : 1);
     this.e.atk = a.atk; a.fn(this, T, d); this.sim.bwLog?.(a.id);
   }

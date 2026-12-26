@@ -33,13 +33,14 @@ function glow(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.S
 const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 
 // Waldriese: beim Wurf liegt der Felsbrocken zwischen seinen Händen, bis der Host ihn als Geschoss losschickt
-const FELS = 1.4, HAND = [['Elbow-1', new THREE.Vector3(-0.25, -1.35, 0.36)], ['Elbow1', new THREE.Vector3(0.24, -1.33, 0.38)]];
+const FELS = 2.3, HAND = ['Hand-1', 'Hand1'], H1 = new THREE.Vector3(), H2 = new THREE.Vector3();
 function felsInHand(view, v) {
-  const t = v.st === 2 && v.atk === 2 && v.cur === v.actions.Attack_Wurf ? v.cur.time : -1, an = t > 0.3 && hatMH('Felsbrocken');
+  const t = v.st === 2 && v.cur && v.cur === v.actions.Attack_Wurf ? v.cur.time : -1, an = t > 0.3 && hatMH('Felsbrocken');
   if (v.fels) v.fels.visible = an; if (!an) return;
-  if (!v.fels) { v.fels = instantiate('MH_Felsbrocken'); v.root.add(v.fels); v.haende = HAND.map(([n, p]) => [v.model.getObjectByName(n), p]); }
-  const [a, b] = v.haende.map(([o, p]) => o.localToWorld(p.clone())); v.root.updateWorldMatrix(true, false);
-  v.fels.position.copy(v.root.worldToLocal(a.lerp(b, 0.5))); v.fels.scale.setScalar(Math.min(1, (t - 0.3) / 0.12) * FELS); v.fels.rotation.set(t * 2, 0.6, 0);
+  if (!v.fels) { v.fels = instantiate('MH_Felsbrocken'); v.root.add(v.fels); v.haende = HAND.map(n => v.model.getObjectByName(n)); }
+  if (!v.haende[0] || !v.haende[1]) { v.fels.visible = false; return; }
+  v.haende[0].getWorldPosition(H1); v.haende[1].getWorldPosition(H2); v.root.updateWorldMatrix(true, false);
+  v.fels.position.copy(v.root.worldToLocal(H1.lerp(H2, 0.5))); v.fels.scale.setScalar(Math.min(1, (t - 0.3) / 0.12) * FELS); v.fels.rotation.set(t * 2, 0.6, 0);
 }
 // Größe und Animationen je Kreatur. clips: idle, walk, run, attack, death
 // ausklang: Angriffsclip nach dem Treffer zu Ende spielen; tempo: Clip-Tempo je Angriff (sonst 1.2), so gewählt, dass der Hieb im Clip auf den Schaden im sim fällt;
@@ -50,7 +51,7 @@ export const LOOK = {
   wasp: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.6, ausklang: true, dis0: 1.15, fall: [0.1, 0.75], aufprall: 0.86 },
   snake: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', bar: 1.35, ausklang: true, dis0: 1.15, aufprall: 0.72 },
   rat: { s: 1, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', alt: ['Attack', 'Attack2'], bar: 1.05, runSpeed: 1.5, ausklang: true, tempo: { Attack: 1.49, Attack2: 1.49 }, dis0: 1.15, aufprall: 0.72 },
-  orc: { s: 0.8, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Sprung', 'Attack_Wurf', 'Schrei', 'Attack_Wurzel', 'Attack_Dreier', 'Attack_Stampf', 'Attack_Wirbel', 'Attack_Sturm', 'Attack_Ranken', 'Attack_Sporen', 'Erwachen'], bar: 0, bossBar: 4.3, hitPause: 2.5, ausklang: true, tempo: { Attack: 1.37 }, dis0: 2.7, aufprall: 2.2, tick: felsInHand },
+  orc: { s: 0.9, idle: 'Idle', walk: 'Move', run: 'Move', attack: 'Attack', death: 'Death', hit: 'Hit', attacks: ['Attack', 'Attack_Rueckhand', 'Attack_Faustfall', 'Attack_Wurf', 'Attack_Peitsche', 'Attack_Sprung', 'Attack_Kopfstoss', 'Attack_Sturm', 'Attack_Konter', 'Attack_Dreier', 'Attack_Drehhieb', 'Attack_Trank', 'Attack_Stampf', 'Taumel', 'Schrei', 'Erwachen'], bar: 0, bossBar: 7.6, hitPause: 2.5, ausklang: true, tempo: { Taumel: 1 }, dis0: 2.9, aufprall: 2.2, tick: felsInHand },
   deer: { s: 0.34, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 1.6 },
   stag: { s: 0.44, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack_Headbutt', death: 'Death', graze: 'Eating', bar: 2.0 },
   fox: { s: 0.2, idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death', bar: 0.45, runSpeed: 1.35 },
