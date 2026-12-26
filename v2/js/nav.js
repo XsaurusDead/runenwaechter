@@ -6,14 +6,14 @@ const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
 
 export class Nav {
   constructor(L) {
-    this.L = L; this.col = L.col; this.W = Math.ceil(L.R / C) * 2 + 3; this.mitte = (this.W - 1) / 2;
+    this.L = L; this.col = L.col; this.W = Math.ceil((L.navR || L.R) / C) * 2 + 3; this.mitte = (this.W - 1) / 2;
     this.zu = new Uint8Array(this.W * this.W); this.h = new Float32Array(this.W * this.W); this.felder = new Map(); this.sig = -1; this.sigT = 0; this.stand = 0;
   }
   // 1 = frei, 2 = zu. Höhe steht danach in this.h
   zelle(ix, iz) {
     if (ix < 0 || iz < 0 || ix >= this.W || iz >= this.W) return 2;
     const k = ix + iz * this.W; let z = this.zu[k];
-    if (!z) { const x = (ix - this.mitte) * C, y = (iz - this.mitte) * C; this.arbeit += 4; z = Math.hypot(x, y) > this.L.R - 1 || this.col.nah(x, y, LUFT) && !this.tuer(x, y) ? 2 : 1; if (z === 1) this.h[k] = this.L.heightAt(x, y); this.zu[k] = z; }
+    if (!z) { const x = (ix - this.mitte) * C, y = (iz - this.mitte) * C; this.arbeit += 4; z = Math.hypot(x, y) > this.L.R - 1 && !this.L.drin?.(x, y) || this.col.nah(x, y, LUFT) && !this.tuer(x, y) ? 2 : 1; if (z === 1) this.h[k] = this.L.heightAt(x, y); this.zu[k] = z; }
     return z;
   }
   // Haustüren sind schmaler als das Raster fein ist: Zellen auf der Türachse gelten als frei

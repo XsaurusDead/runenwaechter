@@ -56,6 +56,7 @@ export class Fliegen {
 
   auf(L) {
     const w = this.wahl(), h = this.rig.headPos(); if (!w) { this.sfx('locked'); this.sag('Du hast noch keinen Besen', 'Mit etwas Glück liegt einer in einer Truhe'); return false; }
+    if (L.drin?.(h.x, h.z)) { this.sfx('locked'); this.sag('Hier unten ist es zu eng', 'In den Eisgrotten geht es nur zu Fuß'); return false; }
     if (gesperrt(L, h.x, h.z)) { this.sfx('locked'); this.sag('Hier fliegt kein Besen', 'In Bossarenen kämpft man zu Fuß'); return false; }
     this.nr = w.nr; const key = w.nr + '_' + w.skin; if (this.bildKey !== key) { this.bild?.dispose(); this.bild = macheBesen(BESEN[w.nr].rang, w.skin); this.bildKey = key; this.scene.add(this.bild.root); }
     this.an = true; this.rig.flug = this; this.rig.jumpY = this.rig.jumpV = this.rig.dashT = 0; this.rig.sturz = false; this.y = this.rig.dolly.position.y; this.v.set(0, 0, 0); this.yaw = this.rig.headYaw(); this.ueber = !this.unterDach(L, h.x, h.z, this.y); this.sfx('besenauf'); return true;

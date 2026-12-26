@@ -598,7 +598,7 @@ export class Sim {
         e.qx = e.x = POS.x; e.qz = e.z = POS.z; } else e.bumped = false;
     } else {
       if (!zaeh(e)) for (const p of this.io.players()) { if (!p.inGame || !p.alive || Math.abs(p.head.y - 0.25 - e.y - e.def.hc) > 1.2) continue; const px = e.x - p.head.x, pz = e.z - p.head.z, pd = Math.hypot(px, pz) || 1e-4, min = e.def.radius + FLUGABSTAND; if (pd < min) { e.x = p.head.x + px / pd * min; e.z = p.head.z + pz / pd * min; } }
-      const d = Math.hypot(e.x, e.z); if (d > this.L.R) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
+      const d = Math.hypot(e.x, e.z); if (d > this.L.R && !this.L.drin?.(e.x, e.z, 1.5)) { e.x *= this.L.R / d; e.z *= this.L.R / d; } }
     if (e.x !== e.hx || e.z !== e.hz || rest) { e.hx = e.x; e.hz = e.z; e.hy = this.H(e.x, e.z); }
     // Hochgeschleudert (Faust, Dornen, Wirbel): hub ist die Höhe, die ein Zauber will, hubY die erreichte. Oben kann niemand angreifen
     if (e.hub > 0 || e.hubY > 0) { e.hubY = (e.hubY || 0) + ((e.hub || 0) - (e.hubY || 0)) * Math.min(1, dt * 11); e.hub = Math.max(0, (e.hub || 0) - dt * 4.5); if (e.hubY > 0.35 && !zaeh(e)) e.stunT = Math.max(e.stunT, 0.12); if (e.hub === 0 && e.hubY < 0.02) e.hubY = 0; }

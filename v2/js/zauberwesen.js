@@ -22,7 +22,7 @@ const geschosseWeg = (sim, x, z, r, y = null) => { let n = 0; for (const p of si
 const stoss = (e, x, z, k, hub = 0) => { if (zaeh(e)) return; const dx = e.x - x, dz = e.z - z, l = Math.hypot(dx, dz) || 1; e.kx = dx / l * k; e.kz = dz / l * k; if (hub) { e.hub = Math.max(e.hub || 0, hub); e.stunT = Math.max(e.stunT, 0.45); } };
 // Rollt oder wandert über den Boden, prallt an Wänden, Abgründen und am Kartenrand ab. true = abgeprallt
 function rolle(sim, w, dt, r, boden = true) {
-  const zu = (x, z) => sim.col.pointHit(x, z, r) || sim.geh && !sim.geh(x, z) || Math.hypot(x, z) > (sim.L.R || 112) - 1; let ab = false;
+  const zu = (x, z) => sim.col.pointHit(x, z, r) || sim.geh && !sim.geh(x, z) || Math.hypot(x, z) > (sim.L.R || 112) - 1 && !sim.L.drin?.(x, z); let ab = false;
   if (zu(w.x + w.vx * dt, w.z)) { w.vx = -w.vx; ab = true; } if (zu(w.x, w.z + w.vz * dt)) { w.vz = -w.vz; ab = true; }
   if (!zu(w.x + w.vx * dt, w.z + w.vz * dt)) { w.x += w.vx * dt; w.z += w.vz * dt; } if (boden) { w.y = sim.H(w.x, w.z); w.rot = Math.atan2(w.vx, w.vz); } return ab;
 }

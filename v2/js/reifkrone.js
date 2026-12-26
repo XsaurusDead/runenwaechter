@@ -36,6 +36,7 @@ function eisstoff(m) {
 export async function ladeReifkrone(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'reifkrone', 'RK', leicht) || RK.boden) return;
   await zusatzHD(loadKit, 'reifkrone' + (leicht ? '_mobil_plus' : '_plus'), 'RK').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
+  await zusatzHD(loadKit, 'stage2_neu' + (leicht ? '_mobil' : ''), 'RK').catch(e => console.warn('Neue Frostbauten fehlen:', e));   // Jagdhütte, Langschiff, Runenkreis, Frostfall, Eisbogenbrücke, Walgerippe, Lager und das Höhlenkit (stages/74-frostbauten)
   await Promise.all([bild('assets/reifkrone/RK_Boden.jpg').then(t => { RK.boden = t; }), leicht ? null : bild('assets/reifkrone/RK_Boden_Relief.jpg').then(t => { RK.relief = t; })]);
 }
 // Modelle mit eigenen Clips (Eissperre „Open“, Minentor „Break“, Grubenlampe „Idle“): einzelne Dateien ohne Bilder, sie nehmen die Stoffe des Kits

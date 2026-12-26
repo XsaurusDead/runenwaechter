@@ -671,7 +671,7 @@ export class View {
           vec3 c = mix(farbe * 0.62, mix(farbe, vec3(1.0), 0.45), licht) + farbe * smoothstep(0.55, 0.9, f) * 0.18;   // Kämme fangen Licht
           gl_FragColor = vec4(c, clamp(al, 0.0, 0.96)); }` });
       this.fogMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 40, 72, 1, true).translate(0, 16, 0), mat); this.fogMesh.renderOrder = 900; this.fogMesh.frustumCulled = false; scene.add(this.fogMesh); }
-      this.fogBase = scene.fog ? { c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far } : null; this.fogShow = 0; this.fogOut = 0;
+      this.fogBase = this.world.nebelBasis || (scene.fog ? { c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far } : null); if (this.world.nebelBasis) this.fogBase.fremd = true; this.fogShow = 0; this.fogOut = 0;
     }
     this.fogShow += ((this.fogR || this.fogShow) - this.fogShow) * Math.min(1, dt * 3);
     this.fogMesh.visible = this.fogR > 0; if (!this.fogR) { this.fogShow = 0; }

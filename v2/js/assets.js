@@ -513,7 +513,7 @@ export class StaticBatch {
   add(name, matrix, chunk = '') {
     const e = lib[name];
     if (!e) { console.warn('Baustein fehlt:', name); return; }
-    merke(name, matrix, e.parts, this.opts.range);
+    if (!this.opts.stumm) merke(name, matrix, e.parts, this.opts.range);
     for (const p of e.parts) this.addGeo(p.geo, p.mat, matrix, chunk, p.stufen);
   }
   // stufen: [Netz ab der ersten, Netz ab der zweiten Grenze] (oder drei: erste, zweite, dritte) mit demselben Stoff (null = dort nichts): eigene Fernfassungen eines Bausteins, je Zelle umgeschaltet

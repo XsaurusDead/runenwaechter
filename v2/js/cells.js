@@ -86,7 +86,8 @@ export class Zellwerk {
 // fern = { n, stufen: [ab1, ab2] }: Gitternetz mit n Ecken je Zeile (PlaneGeometry). Ab diesen Entfernungen (m) fasst jede Kachel innen 2×2 bzw. 4×4 Felder zusammen,
 // soweit sich die Höhe dadurch um höchstens 8 bzw. 25 cm ändert (fehler: [m, m]);
 // ihre Randecken bleiben stehen, deshalb schließen Kacheln verschiedener Stufen ohne Ritzen aneinander. Nur zusätzliche Dreieckslisten, dieselben Ecken und Normalen.
-export function kacheln(parent, geo, mat, feld, verdeckt, fern = null) {
+// range: Sichtweite des Netzes in Metern (Lichtkreise und Spuren blenden selbst aus)
+export function kacheln(parent, geo, mat, feld, verdeckt, fern = null, range = undefined) {
   const A = geo.attributes.position.array, I = geo.index?.array || Uint32Array.from({ length: A.length / 3 }, (_, i) => i), n = I.length / 3, K = new Int32Array(n), zahl = new Map(), N = fern?.n;
   const Z = N ? Math.max(4, Math.round(feld / Math.hypot(A[3] - A[0], A[5] - A[2]) / 4) * 4) : 0;   // Felder je Kachel, durch vier teilbar
   for (let t = 0; t < n; t++) {
@@ -113,7 +114,7 @@ export function kacheln(parent, geo, mat, feld, verdeckt, fern = null) {
     }
     L = new I.constructor(L2);
   }
-  geo.setIndex(new THREE.BufferAttribute(L, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g, { verdeckt, stufen: fern?.stufen }), m = w.netz(geo, mat, teile); w.fertig(); return m;
+  geo.setIndex(new THREE.BufferAttribute(L, 1)); const g = still(new THREE.Group()); parent.add(g); const w = new Zellwerk(g, { verdeckt, stufen: fern?.stufen, range }), m = w.netz(geo, mat, teile); w.fertig(); return m;
 }
 
 // Instanzen nach Feldern sortieren (an Ort und Stelle), damit je Bild nur die Felder in Reichweite durchgesehen werden. Je Feld: Mitte x, Mitte z, von, bis

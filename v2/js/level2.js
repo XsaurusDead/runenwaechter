@@ -1,5 +1,5 @@
 // Ebene 2 – Das Frostschloss: Gegner, Boss-KI, Ablauf und Anbindung (Form siehe levels.js).
-// Drei Frostsiegel im Tal halten das Schlosstor versiegelt: Wer in den Runenkreis tritt, startet eine Prüfung (Wellen von
+// Drei Frostsiegel halten das Schlosstor versiegelt: Wer in den Runenkreis tritt, startet eine Prüfung (Wellen von
 // Gegnern, der Kreis füllt sich, solange jemand darin steht). Sind alle drei gebrochen, zerspringt die Eissperre im Tor.
 // Im Schlosshof wartet Hrimgar, der Frostkoloss. Unterwegs: dünnes Eis, Eisgeysire, fallende Eiszapfen, heiße Quellen
 // und Lagerfeuer (heilen), Hinterhalte und streifende Wolfsrudel.
@@ -79,7 +79,7 @@ export const script2 = {
     sim.f3 = { seals: L.seals.map(() => ({ st: 0, p: 0, wave: 0, sendT: 0 })), broken: 0, thin: L.thin.map(() => ({ st: 0, t: 0 })), gey: L.geysers.map(g => ({ t: g.ph, st: 0 })), drops: (L.drops || []).map(() => ({ st: 0, t: 0 })), tick: 0, hintT: {} };
     const first = sim.rollScroll();
     if (first) sim.spawnPickup('rolle', L.start.x - Math.sin(L.start.yaw) * 3, L.heightAt(L.start.x, L.start.z) + 1.1, L.start.z - Math.cos(L.start.yaw) * 3, { ...first, still: true });
-    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Brich die drei Frostsiegel im Tal', c: '#bfe8ff' }, { t: 'Sie halten das Tor des Frostschlosses im Norden versiegelt', c: '#d8cce8' }], d: 7 });
+    sim.io.emit({ t: 'ann', l: [L.name + (L.variantName ? ' · ' + L.variantName : ''), { t: 'Brich die drei Frostsiegel', c: '#bfe8ff' }, { t: 'Zwei stehen im Tal, das dritte tief unter dem Berg in den Eisgrotten', c: '#d8cce8' }], d: 7 });
   },
 
   update(sim, dt, players) {
@@ -122,7 +122,7 @@ export const script2 = {
       }
     });
     // Tor: Hinweis, solange es versiegelt ist
-    for (const pl of players) if (!sim.gateOpen && Math.hypot(pl.head.x - C.gate.x, pl.head.z - C.gate.z) < 6 && (S.hintT[pl.id] || 0) < sim.time) { S.hintT[pl.id] = sim.time + 9; sim.io.sendTo(pl.id, { t: 'hint', m: `Das Tor ist von Eis versiegelt. Brich die drei Frostsiegel im Tal (${S.broken}/${L.seals.length} gebrochen).` }); }
+    for (const pl of players) if (!sim.gateOpen && Math.hypot(pl.head.x - C.gate.x, pl.head.z - C.gate.z) < 6 && (S.hintT[pl.id] || 0) < sim.time) { S.hintT[pl.id] = sim.time + 9; sim.io.sendTo(pl.id, { t: 'hint', m: `Das Tor ist von Eis versiegelt. Brich die drei Frostsiegel (${S.broken}/${L.seals.length} gebrochen).` }); }
     // Boss erscheint, sobald jemand den Hof betritt
     if (sim.gateOpen && !sim.boss && players.some(p => Math.hypot(p.head.x - C.x, p.head.z - C.z) < C.r - 1.5)) {
       sim.boss = sim.spawn(L.boss.key, L.boss.x, L.boss.z, { camp: 'boss', home: { x: C.x, z: C.z } }); sim.boss.rot = 0;
@@ -295,7 +295,7 @@ export function build(scene, Q, seed) {
   layout.keyHint = 'Das Schlosstor ist von drei Frostsiegeln versiegelt';
   layout.sealsBroken = 0;
   // Zieltext für die Zauberliste. s = { key, boss }
-  layout.goal = (s) => s.boss === 'dead' ? `Ziel: Plündere die Truhe am Thron und geh durch den Mineneingang in der ${layout.mineSeite < 0 ? 'West' : 'Ost'}wand des Hofs` : s.boss === 'fight' ? 'Ziel: Besiege Hrimgar, den Frostkoloss' : layout.sealsBroken >= layout.seals.length ? 'Ziel: Das Tor ist offen – betritt den Hof des Frostschlosses im Norden' : `Ziel: Brich die Frostsiegel im Tal (${layout.sealsBroken}/${layout.seals.length}) – folge den Lichtkreisen`;
+  layout.goal = (s) => s.boss === 'dead' ? `Ziel: Plündere die Truhe am Thron und geh durch den Mineneingang in der ${layout.mineSeite < 0 ? 'West' : 'Ost'}wand des Hofs` : s.boss === 'fight' ? 'Ziel: Besiege Hrimgar, den Frostkoloss' : layout.sealsBroken >= layout.seals.length ? 'Ziel: Das Tor ist offen – betritt den Hof des Frostschlosses im Norden' : `Ziel: Brich die Frostsiegel (${layout.sealsBroken}/${layout.seals.length}) – folge den Lichtkreisen`;
   planeWelt(2, layout); const world = buildWorld2(layout, scene, Q);
   const onObj0 = world.onObj; world.onObj = (ev) => { if (ev.k === 'siegel') malEreignis(layout.seals, ev); if (ev.k === 'siegel' && ev.st === 2) layout.sealsBroken = Math.max(layout.sealsBroken, ev.n || 0); if (ev.k === 'frosttor') { layout.sealsBroken = layout.seals.length; layout.seals.forEach((q, i) => malEreignis(layout.seals, { i, st: 2 })); layout.gateCol.off = true; } if (ev.k === 'f3mine' && layout.mineCol) layout.mineCol.off = true; if (ev.k === 'f3portal' && layout.heartCol) layout.heartCol.off = true; onObj0(ev); };   // Kollision auch beim Mitspieler freigeben
   const reset0 = world.reset; world.reset = () => { layout.sealsBroken = 0; maleNeu(layout.seals); layout.gateCol.off = false; if (layout.heartCol) layout.heartCol.off = false; if (layout.mineCol) layout.mineCol.off = false; reset0(); };

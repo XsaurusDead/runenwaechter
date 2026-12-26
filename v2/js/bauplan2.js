@@ -18,8 +18,8 @@ const HAUS = {
   D: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -4.75, 4.75, -3.15, 3.15); kasten(K, x, z, rot, -2.6, 2.6, 2.6, 5.0); kreis(K, W, 0, 5.0, 0.75); for (const [a, b] of [[-3.9, 3.6], [-3.3, 3.65], [3.7, 3.6]]) kreis(K, W, a, b, 0.4); for (const sd of [-1, 1]) K.light(...W(sd * 1.6, 5.4), 2.2, 'lamp', 1.0); return W; },
   Kapelle: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -2.9, 2.9, -3.75, 3.75); kreis(K, W, 0, -3.7, 1.6); kreis(K, W, 0, 3.9, 0.9); for (const sd of [-1, 1]) { kreis(K, W, sd * 1.15, 4.9, 0.2); } K.light(...W(0, 5.4), 2.2, 'candle', 1.1); return W; },
 };
-const haus = (K, art, x, z, rot) => { K.S(art === 'Kapelle' ? 'B2_Kapelle' : 'B2_Haus' + art, x, z, rot, 1, -0.06); return HAUS[art](K, x, z, rot); };
-const laterne = (K, x, z, rot) => { K.S('B2_Laterne', x, z, rot, 1, -0.04, 0.2, 'lantern'); K.light(x + Math.sin(rot) * 0.75, 2.05, z + Math.cos(rot) * 0.75, 'lamp', 0.95); };
+export const haus = (K, art, x, z, rot) => { K.S(art === 'Kapelle' ? 'B2_Kapelle' : 'B2_Haus' + art, x, z, rot, 1, -0.06); return HAUS[art](K, x, z, rot); };
+export const laterne = (K, x, z, rot) => { K.S('B2_Laterne', x, z, rot, 1, -0.04, 0.2, 'lantern'); K.light(x + Math.sin(rot) * 0.75, 2.05, z + Math.cos(rot) * 0.75, 'lamp', 0.95); };
 
 // Bergdorf um einen runden Platz: Gasthof, drei Häuser, Stabkirche; offen zum Weg (+Z). o = Rahmen des Orts (toW), r = 17
 export const DORF_R = 17;

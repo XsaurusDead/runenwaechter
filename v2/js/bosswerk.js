@@ -488,7 +488,7 @@ const TUN = {
       else { B.schwaden.neu({ x: px, y: y + 0.25, z: pz }, { c: Math.random() < 0.5 ? ART[s].hellC : ART[s].tiefC, a: s === 'natur' ? 0.34 : 0.24, d: 0.45, s: 0.4, w: 0.9, vy: 0.45, l: 1.5 }); B.view.ctx.fx.fine.emit(V(px, y + 0.2, pz), 2, ART[s].hell, { speed: 0.4, life: 1.1, gravity: -0.9 }); } }, { vor: d });
   },
   regen(B, ev, s) {
-    const { x, z, r, d } = ev, A = ART[s], [m, gr] = A.fall, y = B.y(x, z), dach = B.L.ceilAt ? Math.min(11, B.L.ceilAt(x, z) - 0.3) : 13, T = Math.min(0.62, d * 0.6), yaw = Math.random() * TAU, dr = wurf(-2, 2); B.boden({ art: 0, x, z, r, d, leben: 1.4, s });
+    const { x, z, r, d } = ev, A = ART[s], [m, gr] = A.fall, y = B.y(x, z), dach = B.L.ceilAt ? Math.min(11, B.L.ceilAt(x, z) - y - 0.3) : 13, T = Math.min(0.62, d * 0.6), yaw = Math.random() * TAU, dr = wurf(-2, 2); B.boden({ art: 0, x, z, r, d, leben: 1.4, s });
     B.lauf(T, (dt, t) => { const k = t / T, h = dach * (1 - k * k); B.v[m]?.setze(B.matrix(x, y + h + gr * 0.55, z, yaw + dr * t, gr * Math.min(1, k * 6), gr * Math.min(1, k * 6), gr * Math.min(1, k * 6))); if (Math.random() < dt * 60) { B.view.ctx.fx.fine.emit(V(x + wurf(-0.4, 0.4), y + h + gr, z + wurf(-0.4, 0.4)), 2, A.hell, { speed: 0.5, life: 0.5 }); if (Math.random() < 0.5) B.staub(s, x, y + h + gr, z, 1, 0.2, { gr: 0.5, a: 0.3, l: 0.6 }); } }, { vor: d - T, id: ev.id });
     B.nach(d, () => { if (s === 'glut') return WUCHT.explosion(B, x, z, r, 0, s); B.stoss1(s, x, y + 0.2, z, r * 1.15, 0.35, 0.9, false, 0.5); B.fuelle(x, z, r * 0.85, 0, LEICHT ? 3 : 6, (px, pz, q, cx, cz, i) => B.dorn(A.stachel[i % 2], px, pz, wurf(0.6, 1.1), { halt: 0.5, nx: cx * 0.6, nz: cz * 0.6 })); B.wucht(s, x, z, r, 1.2); }, ev.id);
   },

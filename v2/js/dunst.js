@@ -7,7 +7,7 @@ import { bild } from './himmel.js';
 
 // Name -> [x, y, z im Baustein, Steighöhe, Größe, Deckkraft, Sichtweite]
 const QUELLEN = {
-  Pilzhaus: [-0.85, 3.8, -0.42, 4.2, 1.3, 0.8, 90], Blockhuette: [1.25, 5.1, -0.75, 6, 1.9, 0.85, 130], Koboldtuer: [-0.42, 1.5, -0.25, 0.9, 0.3, 0.55, 16],
+  Pilzhaus: [-0.85, 3.8, -0.42, 4.2, 1.3, 0.8, 90], Blockhuette: [1.25, 5.1, -0.75, 6, 1.9, 0.85, 130], Jagdhuette: [0, 6.05, -3.39, 6, 1.9, 0.85, 130], Eisfischerhuette: [0.62, 3.25, -0.55, 3, 0.9, 0.75, 80], Frostmammut: [0.05, 0.62, 2.62, 0.9, 0.7, 0.5, 30], Schlafhund: [0.20, 0.20, 0.38, 0.5, 0.35, 0.4, 16], Koboldtuer: [-0.42, 1.5, -0.25, 0.9, 0.3, 0.55, 16],
   Kochtopf: [0, 1.02, 0, 1.3, 0.5, 0.6, 22], Quelle: [0, 0.3, 0, 1.7, 1.6, 0.42, 40], Weihrauch: [0, 1.72, 0, 1.5, 0.34, 0.75, 18], Opfertisch: [0.45, 1.05, 0.2, 0.9, 0.24, 0.6, 14],
   Sandfall: [0, 0.6, 0, 2.4, 3.8, 0.6, 70],
   HausA: [1.5, 9.1, -1.2, 7, 2.1, 0.85, 150], HausB: [2.0, 9.5, -0.9, 7, 2.1, 0.85, 150], HausC: [-1.0, 11.9, -1.0, 7, 1.9, 0.85, 150], HausD: [-1.0, 8.4, -1.0, 8, 2.4, 0.9, 150],
@@ -35,7 +35,7 @@ export function softPoints(n, color, size, blending = THREE.NormalBlending) {
 // Rauch einer Ebene
 export function raucher(ebene, L, world) {
   if (!FARBE[ebene] || !world.group) return; const q = [];
-  for (const o of [...(L.statics || []), ...(L.leben || []), ...(L.props || [])]) {
+  for (const o of [...(L.statics || []), ...(L.leben || []), ...(L.props || []), ...(L.grotte?.statics || [])]) {
     const Q = QUELLEN[(o.n || '').replace(/^[A-Z][A-Z0-9]_/, '')]; if (!Q || q.some(p => p.o.x === o.x && p.o.z === o.z)) continue;
     const k = o.s || 1, c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), y = o.y ?? (L.heightAt ? L.heightAt(o.x, o.z) : 0) + (o.dy || 0);
     q.push({ o, Q, k, x: o.x + (Q[0] * c + Q[2] * s) * k, y: y + Q[1] * k * (o.sy || 1), z: o.z + (Q[2] * c - Q[0] * s) * k, d: 0 });

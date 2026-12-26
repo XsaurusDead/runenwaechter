@@ -1698,3 +1698,10 @@ gewählten Besen vor. Bei Windhild gibt es je Besen zehn Skins gegen Münzen, ab
 - **Tempelteile im Freien:** `aussenstoffe(4, 'WE4_')` in `arenen.js` legt neben jedes `AR4_<Name>` ein `WE4_<Name>` mit denselben Netzen und normalem Tageslicht. Ihr Ursprung liegt teils in der Wand; `VOR` und `AB` in `weite4.js` gleichen das aus.
 - **Zeichnen:** Halme, Büsche, Blüten und Kiesel sind Instanzen (`Scatter`).
 
+
+## Ebene 2 auf doppelter Fläche mit unterirdischen Eisgrotten
+
+- `layout2.js`: Talradius 185 m (begehbar rund 92.000 m², vorher etwa die Hälfte), 15 große Orte aus `weite2.js` (Kloster, Grenzfestung, Wintermarkt, Tempel, Fischerdorf, Königsgräber, Wasserfall mit begehbarer Eisbrücke, Mammutfriedhof, Igludorf, Nordlichthain, Thermen, Magierturm, Holzfällerlager, Langschiff, Steinkreis), 11 kleinere Orte, 15 Fundstücke am Weg, 46 Truhen, 45 Lager.
+- **Eisgrotten** (`grotte2.js` Daten, `grottenbau.js` Darstellung): zwei Eingänge am Talrand, Rampen bis 16 m unter das Tal, drei große Hallen, vier Kammern, als Rundweg verbunden. Das dritte Frostsiegel und der Frostriese liegen ganz unten. Die Grotten liegen außerhalb des Talkreises unter dem Berg; `L.heightAt` ist der Boden unter den Füßen, `L.oberAt` das sichtbare Gelände, `L.drin(x, z)` heißt „in der Grotte“.
+- Beim Abstieg blenden Sonne, Nebel und Himmel über; ganz unten wird draußen nichts gezeichnet und umgekehrt. Im Gelände sind über den Toren echte Löcher (feines Netz von 0,45 m).
+- Leistung: Lichtkreise und Spuren am Boden (`lichthof.js`, `spuren.js`) sind in allen Ebenen gekachelt, Kleinteile unter 3,2 m haben eine eigene Sichtweite.

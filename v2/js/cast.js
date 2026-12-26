@@ -34,7 +34,7 @@ export class Caster {
     let best = 0;
     for (let s = 0.5; s <= range + 0.01; s += 0.5) {
       const x = h.x + dx * s, z = h.z + dz * s;
-      if (L.col.pointHit(x, z, 0.35) || L.col.blocked(h.x, h.z, x, z, 0.3) || Math.hypot(x, z) > (L.R || 112) - 1.5) break;
+      if (L.col.pointHit(x, z, 0.35) || L.col.blocked(h.x, h.z, x, z, 0.3) || Math.hypot(x, z) > (L.R || 112) - 1.5 && !L.drin?.(x, z)) break;
       best = s;
     }
     if (best < 1.5) return null;

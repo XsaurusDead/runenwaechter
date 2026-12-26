@@ -3,6 +3,7 @@
 // heller der aufgeworfene Rand. Dadurch passen die Spuren zu jedem Boden und jeder Beleuchtung.
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
+import { kacheln } from './cells.js';
 
 const FELD = 128, FELDER = 10, F = { pfote: 0, hase: 1, huf: 2, stiefel: 3, kufe: 4, schlange: 5, kaefer: 6, fuss: 7, schatten: 8, kante: 9 };
 let BILD = null;
@@ -91,14 +92,14 @@ export class Spuren {
   kante(ax, az, bx, bz, breite = 0.9, k = 1) { const l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l; this.flaeche(F.kante, (ax + bx) / 2 + dz * breite / 2, (az + bz) / 2 - dx * breite / 2, -dx, -dz, breite / 2, l / 2, 0, 1, k); }
   // n Fährten irgendwo im Umkreis r beginnen lassen; laenge schwankt um 30 %
   streue(n, art, r, laenge) { const q = this.r; for (let i = 0, k = 0; i < n && k < n * 12; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * r, x = Math.cos(a) * d, z = Math.sin(a) * d; if (this.frei(x, z) && this.laufe(art, x, z, q() * 6.283, laenge * (0.7 + q() * 0.6)) > 3) i++; } }
-  build(parent) {
+  build(parent, verdeckt = null) {
     if (!this.I.length) return null;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2)); g.setAttribute('staerke', new THREE.Float32BufferAttribute(this.A, 1)); g.setIndex(this.I); this.P = this.U = this.A = this.I = [];
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { bild: { value: bild() }, ton: { value: new THREE.Color(this.ton) }, weit: { value: this.weit }, kraft: { value: this.kraft }, rand: { value: this.rand } },
+    const m = kacheln(parent, g, new THREE.ShaderMaterial({ uniforms: { bild: { value: bild() }, ton: { value: new THREE.Color(this.ton) }, weit: { value: this.weit }, kraft: { value: this.kraft }, rand: { value: this.rand } },
       vertexShader: 'attribute float staerke; varying vec2 vU; varying float vA; uniform float weit; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); float d = distance(w.xyz, cameraPosition); vA = staerke * (1.0 - smoothstep(weit * 0.6, weit, d)); gl_Position = vA > 0.003 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0); }',
       fragmentShader: 'uniform sampler2D bild; uniform vec3 ton; uniform float kraft; uniform float rand; varying vec2 vU; varying float vA; void main(){ float v = texture2D(bild, vU).r; vec3 c = v < 0.5 ? mix(ton * 0.5, vec3(0.5), clamp(v * 2.4 - 0.2, 0.0, 1.0)) : vec3(0.5 + (v - 0.5) * rand); gl_FragColor = vec4(mix(vec3(0.5), c, vA * kraft), 1.0); }',
-      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, toneMapped: false }));
-    m.name = 'spuren'; m.renderOrder = -1; m.matrixAutoUpdate = false; parent.add(m); return m;
+      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, toneMapped: false }), 16, verdeckt, null, this.weit);
+    m.name = 'spuren'; m.renderOrder = -1; return m;
   }
 }
 // Neigung des Geländes (1 = 45 Grad)

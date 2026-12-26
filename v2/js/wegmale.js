@@ -8,7 +8,7 @@ export function wegmale(L) { const l = L?.seals || L?.relics || L?.wachen; retur
 export function malEreignis(l, ev) { const q = l?.[ev.i]; if (!q || q.st === 2) return; q.st = ev.st; q.p = ev.st === 2 ? 1 : ev.p || 0; }
 export function maleNeu(l) { for (const q of l || []) { q.st = 0; q.p = 0; } }
 // nächstes offenes Mal: dorthin zeigt der weiße Stein auf dem Kartenring, solange das Tor noch zu ist
-export function naechstesMal(M, x, z) { let b = null, d = 1e9; for (const q of M?.liste || []) if (q.st !== 2) { const e = Math.hypot(q.x - x, q.z - z) - (q.st === 1 ? 1e4 : 0); if (e < d) { d = e; b = q; } } return b; }
+export function naechstesMal(M, x, z) { let b = null, d = 1e9; for (const q of M?.liste || []) if (q.st !== 2) { const o = q.karte && !q.karte.drin(x, z) ? q.karte : q, e = Math.hypot(o.x - x, o.z - z) - (q.st === 1 ? 1e4 : 0); if (e < d) { d = e; b = o; } } return b; }   // karte: Stelle auf der Karte, wenn das Mal unter der Erde liegt (Eingang der Eisgrotten)
 
 function form() {
   const P = [], N = [], U = [], A = [], v = (p, n, u, a) => { P.push(...p); N.push(...n); U.push(...u); A.push(a); }, T = Math.PI * 2;
@@ -39,6 +39,6 @@ export class Malsatz {
     this.T = U?.uT || { value: 0 }; this.eigen = !U; this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'Weltenkarte Wegmale', uniforms: { uT: this.T, uC: { value: new THREE.Color(...M.f) } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); this.mesh.name = 'Wegmale'; this.mesh.renderOrder = order; this.mesh.frustumCulled = false; this.mesh.raycast = () => {};
   }
   // ort(x, z) = Punkt auf der Karte (y oben), gr = Halbmesser der Säulenscheibe, k(i) = Aufspringen 0 … 1, s = Kartenmaßstab (um eine Pyramide liegt der Ring außen herum, die Säule steht über der Spitze)
-  stelle(ort, gr, k, t, s = 0) { if (this.eigen) this.T.value = t % 3600; this.M.liste.forEach((q, i) => { const p = ort(q.x, q.z), e = Math.max(0.001, k(i)); this.O.setXYZW(i, p.x, p.y + 0.004, p.z, gr * e * (q.st === 2 ? 0.8 : 1)); this.S.setXYZW(i, q.st || 0, q.p || 0, i * 2.1, Math.min(1, e)); const y = q.um; this.H.setXY(i, y ? Math.max(1, y.r * s / gr) : 1, y ? y.h * s * e : 0); }); this.O.needsUpdate = this.S.needsUpdate = this.H.needsUpdate = true; }
+  stelle(ort, gr, k, t, s = 0) { if (this.eigen) this.T.value = t % 3600; this.M.liste.forEach((q, i) => { const p = ort(q.karte?.x ?? q.x, q.karte?.z ?? q.z), e = Math.max(0.001, k(i)); this.O.setXYZW(i, p.x, p.y + 0.004, p.z, gr * e * (q.st === 2 ? 0.8 : 1)); this.S.setXYZW(i, q.st || 0, q.p || 0, i * 2.1, Math.min(1, e)); const y = q.um; this.H.setXY(i, y ? Math.max(1, y.r * s / gr) : 1, y ? y.h * s * e : 0); }); this.O.needsUpdate = this.S.needsUpdate = this.H.needsUpdate = true; }
   weg() { this.mesh.removeFromParent(); this.geo.dispose(); this.mesh.material.dispose(); }
 }

@@ -9,9 +9,11 @@ import { Colliders } from './collide.js';
 import { Wiese } from './wiese.js';
 import { passeAn } from './umriss.js';
 import { winterhof } from './arenaplan.js';
-import { dorf, muehle, warte, burg, klippen, DORF_R } from './bauplan2.js';
+import { dorf, muehle, warte, burg, klippen, DORF_R, laterne } from './bauplan2.js';
+import { planeGrotte, grottenWaende, richteGrotteEin } from './grotte2.js';
+import { waehleOrte2, schliesseAn2, baueOrte2, FUNDE2 } from './weite2.js';
 
-export const R3 = 131;                 // Rand des Tals (dahinter steigen die Berge an)
+export const R3 = 185;                 // Rand des Tals (dahinter steigen die Berge an)
 export const WALK3 = R3 - 9;           // begehbarer Radius
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -22,11 +24,11 @@ export function makeLayout2(seed = 4711) {
   const r = makeRng((seed ^ 0x1ce3a5) >>> 0), rnd = (a, b) => a + r() * (b - a), pick = (a) => a[Math.floor(r() * a.length)];
   const VAR = pickVariant(2, seed) || { id: 'frosttag', name: 'Frosttag' };
   const L = { name: 'Das Frostschloss', offen: true, level: 2, variant: VAR.id, variantName: VAR.name, seed, R: R3, reward: 160 };
-  const col = L.col = new Colliders(8, R3 + 12);
+  const col = L.col = new Colliders(8, R3 + 130);   // der Talrand ist eine Kette aus Strecken: die Eisgrotten liegen außerhalb
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
   // ---------------------------------------------------------------- Schloss im Norden, Start im Süden
-  const cx = rnd(-12, 12), cz = -84 + rnd(-4, 3);
+  const cx = rnd(-12, 12), cz = -126 + rnd(-4, 3);
   // Maße passend zu den Raureif-Bausteinen: Ringmauer aus 18 Stücken (8,1 m), Torbau mit 3,6 m Durchgang, Bergfried 14,8 × 10,2 m,
   // Prunktreppe 8,4 m breit (Läufe zu 2,5 m Höhe)
   const C = L.castle = { x: cx, z: cz, r: 22, P: 34, h: 7.5 };   // Hofradius, Plateauradius, Plateauhöhe
@@ -35,7 +37,7 @@ export function makeLayout2(seed = 4711) {
   C.gate = { x: cx, z: cz + C.wallR, w: 4.0 };
   C.keep = { x: cx, z: cz - C.wallR + 1.2 - 5.0, w: 14.8, d: 10.2 };   // Vorderseite ragt 1,2 m in den Hof
   C.heart = { x: cx, z: cz };   // Herz des Frostschlosses in der Hofmitte (nach dem Sieg das Portal)
-  L.start = { x: rnd(-16, 16), z: 106 };
+  L.start = { x: rnd(-22, 22), z: 152 };
   L.start.yaw = Math.atan2(L.start.x - cx, L.start.z - cz);
   L.exit = { x: cx, z: cz };                     // Portal nach dem Boss (Hofmitte, wo das Herz des Schlosses schwebte)
   L.boss = { key: 'koloss', x: cx, z: cz - 6 };
@@ -46,10 +48,10 @@ export function makeLayout2(seed = 4711) {
   const ridge = rnd(0, 6.28);
   const hills = (x, z) => { let h = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; h += Math.sin(x * w[0] + w[1]) * Math.cos(z * w[2] + w[3]) * w[4]; } return h * 0.9; };
   // See (zugefroren, eben, etwas tiefer) – irgendwo in der Mitte des Tals
-  const lake = L.lake = (() => { for (let i = 0; i < 80; i++) { const p = { x: rnd(-60, 60), z: rnd(-21, 55), r: rnd(11, 15) }; if (Math.hypot(p.x - L.start.x, p.z - L.start.z) > 40 && Math.abs(p.x - (L.start.x + cx) / 2) > 14) return p; } return { x: -45, z: 20, r: 12 }; })();
+  const lake = L.lake = (() => { for (let i = 0; i < 80; i++) { const p = { x: rnd(-84, 84), z: rnd(-30, 78), r: rnd(14, 18) }; if (Math.hypot(p.x - L.start.x, p.z - L.start.z) > 40 && Math.abs(p.x - (L.start.x + cx) / 2) > 19) return p; } return { x: -64, z: 28, r: 15 }; })();
   lake.y = -0.75;
   // Gletscherspalte: ein langer Riss quer durchs Tal zwischen Start und Schloss, mit Eisbrücken
-  const crev = L.crevasse = (() => { const zc = rnd(-24, -6), a = rnd(-0.35, 0.35), len = rnd(70, 95), x0 = rnd(-25, 25), hx = Math.cos(a) * len / 2, hz = Math.sin(a) * len / 2; return { ax: x0 - hx, az: zc - hz, bx: x0 + hx, bz: zc + hz, w: 3.0, len, bridges: [] }; })();
+  const crev = L.crevasse = (() => { const zc = rnd(-38, -12), a = rnd(-0.35, 0.35), len = rnd(98, 132), x0 = rnd(-34, 34), hx = Math.cos(a) * len / 2, hz = Math.sin(a) * len / 2; return { ax: x0 - hx, az: zc - hz, bx: x0 + hx, bz: zc + hz, w: 3.0, len, bridges: [] }; })();
   const inCrev = (x, z, pad = 0) => { const [d, t] = seg(x, z, crev.ax, crev.az, crev.bx, crev.bz); if (d > crev.w / 2 + pad || t <= 0.001 || t >= 0.999) return false; return !crev.bridges.some(b => Math.abs(t - b) * crev.len < 1.9); };
   const baseH = (x, z) => {
     let h = hills(x, z);
@@ -58,15 +60,19 @@ export function makeLayout2(seed = 4711) {
     const dl = Math.hypot(x - lake.x, z - lake.z); h += (lake.y - h) * sm(lake.r + 7, lake.r - 0.5, dl);
     return h;
   };
+  // Eisgrotten (grotte2.js): tief unter dem Berg rechts oder links vom Tal, zwei Eingänge am Talrand auf gleicher Höhe
+  const rg = makeRng((seed ^ 0x6e21) >>> 0), G = L.grotte = planeGrotte({ winkel: (rg() < 0.5 ? 0 : Math.PI) - 0.24 + rg() * 0.26, R: R3 - 13, r: rg });
+  G.y0 = G.eingaenge.reduce((h, e) => h + baseH(...e.toW(0, 9)) / 2, 0);
   const sBot = baseH(cx, C.stairs.z1 + 1);
   C.stairs.y1 = sBot;
   // Orte mit Aufbauten (Lager, Ruine, Siegel …) liegen auf einer ebenen Fläche: sonst hängen Zelte, Platten und Kreise am Hang in der Luft
-  const pads = [], pad = (x, z, r2) => pads.push({ x, z, r: r2, h: baseH(x, z) });
+  const pads = [], pad = (x, z, r2, b = 6) => pads.push({ x, z, r: r2, b, h: baseH(x, z) });
   // Schneedünen: vom Wind geformte Wellen (Kamm alle ~12 m, zum Lee hin steiler) in Flecken auf den freien Schneefeldern; Wege, Orte, See, Spalte und Rand bleiben glatt
   let duenen = null;
-  const heightAt = (x, z) => {
+  for (const e of G.eingaenge) { const [x, z] = e.toW(0, 6); pads.push({ x, z, r: 9.5, b: 9, h: G.y0 }); }
+  const oberAt = (x, z) => {
     let h = baseH(x, z); if (duenen) h += duenen(x, z);
-    for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 6) h += (p.h - h) * sm(p.r + 6, p.r, d); }
+    for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.b) h += (p.h - h) * sm(p.r + p.b, p.r, d); }
     const dc = Math.hypot(x - cx, z - cz);
     h += (C.h - h) * sm(C.P + 7, C.P + 1.6, dc);   // bis über die Brüstung hinaus eben (das Geländenetz ist nur alle 1,5 m genau)
     const S = C.stairs, ax = Math.abs(x - S.x);
@@ -76,10 +82,17 @@ export function makeLayout2(seed = 4711) {
     // Eisbrücken: gewölbter Steg (Scheitel 0,89 m über dem Boden, an den Enden 0,14 m), quer über die Spalte
     if (cd < 5.6) for (const b of crev.bridges) { const ux = (crev.bx - crev.ax) / crev.len, uz = (crev.bz - crev.az) / crev.len, bx = crev.ax + ux * b * crev.len, bz = crev.az + uz * b * crev.len, q = (x - bx) * ux + (z - bz) * uz, sq = (x - bx) * -uz + (z - bz) * ux;
       if (Math.abs(q) < 1.55 && Math.abs(sq) < 5.2) h = Math.max(h, baseH(bx, bz) - 0.05 + 0.89 - 0.03 * sq * sq); }
-    return h;
+    return x * x + z * z > 14400 ? G.dach(x, z, h) : h;
   };
-  L.heightAt = heightAt;
-  L.walk = (x, z) => Math.hypot(x, z) < WALK3 && !inCrev(x, z);
+  // Boden unter den Füßen: draußen das Gelände, in den Grotten deren Boden. oberAt ist immer das sichtbare Gelände
+  const steg = L.stege = [];   // begehbare Brücken über dem Gelände { x, z, c, s, y, hoch, l, b }
+  const heightAt = (x, z) => { const u = x * x + z * z > 22500 ? G.boden(x, z) : null; if (u != null) return u; let h = oberAt(x, z); for (const q of steg) { const dx = x - q.x, dz = z - q.z, a = dx * q.c - dz * q.s, b = dx * q.s + dz * q.c; if (Math.abs(a) <= q.l && Math.abs(b) <= q.b) h = Math.max(h, q.y + q.hoch * (1 - (a / q.l) ** 2)); } return h; };
+  L.heightAt = heightAt; L.oberAt = oberAt; L.drin = G.drin; L.navR = R3 + 105; L.ceilAt = (x, z) => x * x + z * z > 22500 ? G.decke(x, z) : Infinity;
+  L.walk = (x, z) => Math.hypot(x, z) < WALK3 && !inCrev(x, z) || G.drin(x, z, 0.1);
+  // Talrand: Kette aus Strecken; an den Eingängen der Grotten schließt sie an den Gletscherhügel an
+  { const n = 96, P = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, x = Math.cos(a) * (R3 - 6), z = Math.sin(a) * (R3 - 6); let w = null; for (const e of G.eingaenge) { const [p, q] = e.toL(x, z); if (Math.abs(p) < 11 && Math.abs(q) < 40) w = e; } P.push(w ? { e: w } : { x, z }); }
+    const strecke = (a, b) => { col.addSeg(a.x, a.z, b.x, b.z, 0.6, 'rand').genau = true; }; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; if (!a.e && !b.e) strecke(a, b); else if (a.e && b.e) continue; else { const p = a.e ? b : a, e = a.e || b.e, sd = Math.sign(e.toL(p.x, p.z)[0]), [x, z] = e.toW(sd * 6.4, -3.4); strecke(p, { x, z }); } } }
+  grottenWaende(G, col);
 
   // ---------------------------------------------------------------- Wege
   const segs = [], paths = [];
@@ -87,7 +100,7 @@ export function makeLayout2(seed = 4711) {
   const pathDist = (x, z) => { let b = 1e9; for (const [ax, az, bx, bz] of segs) b = Math.min(b, seg(x, z, ax, az, bx, bz)[0]); return b; };
   L.pathDist = pathDist; L.paths = paths;
   const T = { x: cx, z: C.stairs.z1 + 3 };   // Fuß der Treppe
-  const M1 = { x: L.start.x * 0.6 + rnd(-10, 10), z: rnd(58, 70) }, M2 = { x: (M1.x + cx) / 2 + rnd(-14, 14), z: rnd(8, 22) };
+  const M1 = { x: L.start.x * 0.6 + rnd(-18, 18), z: rnd(82, 98) }, M2 = { x: (M1.x + cx) / 2 + rnd(-20, 20), z: rnd(12, 30) };
   // Der Weg weicht dem See aus
   for (const m of [M1, M2]) { const d = dist(m, lake); if (d < lake.r + 8) { const k = (lake.r + 8) / (d || 1); m.x = lake.x + (m.x - lake.x) * k; m.z = lake.z + (m.z - lake.z) * k; } }
   // Eisbrücke dort, wo der Hauptweg die Spalte kreuzt (und eine zweite weiter außen)
@@ -103,13 +116,19 @@ export function makeLayout2(seed = 4711) {
   const free = (x, z, rad) => Math.hypot(x, z) < WALK3 - rad - 4 && Math.hypot(x - cx, z - cz) > C.P + 14 + rad && Math.hypot(x - lake.x, z - lake.z) > lake.r + 6 + rad && seg(x, z, crev.ax, crev.az, crev.bx, crev.bz)[0] > crev.w / 2 + rad + 3 && dist({ x, z }, L.start) > 26 + rad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + rad + 6);
   const spot = (rad, area) => { for (let i = 0; i < 400; i++) { const p = area(); if (free(p.x, p.z, rad)) return p; } return null; };
   L.seals = [];
-  const sealAreas = [() => ({ x: rnd(-92, -55), z: rnd(-35, 35) }), () => ({ x: rnd(55, 92), z: rnd(-35, 35) }), r() < 0.5 ? () => ({ x: rnd(-75, -35), z: rnd(45, 80) }) : () => ({ x: rnd(35, 75), z: rnd(45, 80) })];
-  for (const area of sealAreas) { const rr = L.seals.length === 2 ? 14 : 9, p = spot(rr, area) || spot(rr, () => ({ x: rnd(-90, 90), z: rnd(-50, 85) })); if (!p) continue; const s = { id: 'siegel' + L.seals.length, x: p.x, z: p.z, r: 9 }; s.rot = Math.atan2(cx - s.x, cz - s.z); L.seals.push(s); sites.push({ x: s.x, z: s.z, r: rr }); pad(s.x, s.z, rr - 2.5);   // am dritten Siegel kämpft der Frostriese: größerer Platz
+  const sealAreas = [() => ({ x: rnd(-132, -80), z: rnd(-50, 50) }), () => ({ x: rnd(80, 132), z: rnd(-50, 50) }), r() < 0.5 ? () => ({ x: rnd(-106, -50), z: rnd(62, 112) }) : () => ({ x: rnd(50, 106), z: rnd(62, 112) })];
+  for (const area of sealAreas) { const rr = L.seals.length === 2 ? 14 : 9, p = L.seals.length === 2 ? G.halle('siegel') : spot(rr, area) || spot(rr, () => ({ x: rnd(-128, 128), z: rnd(-70, 120) })); if (!p) continue; const s = { id: 'siegel' + L.seals.length, x: p.x, z: p.z, r: 9 }; if (L.seals.length === 2) { s.tief = 1; s.rot = G.rot; L.seals.push(s); for (const e of G.eingaenge) { const [x, z] = e.toW(0, 3); sites.push({ x, z, r: 12, grotte: 1 }); } } else { s.rot = Math.atan2(cx - s.x, cz - s.z); L.seals.push(s); sites.push({ x: s.x, z: s.z, r: rr }); pad(s.x, s.z, rr - 2.5); }   // das dritte Siegel liegt unter dem Berg in den Eisgrotten, bewacht vom Frostriesen
     col.addCircle(s.x, s.z, 1.3, 'siegel'); }
   // Wege zu den Siegeln: vom nächsten Punkt des Hauptwegs
   const nearMain = (p) => { let best = main[0], bd = 1e9; for (const q of main.slice(0, 4)) { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; best = q; } } return best; };
   L.sealPaths = [];
-  for (const s of L.seals) { const a = nearMain(s), mx = (a[0] + s.x) / 2 + rnd(-8, 8), mz = (a[1] + s.z) / 2 + rnd(-8, 8), sp = [a, [mx, mz], [s.x + (a[0] - s.x) * 0.12, s.z + (a[1] - s.z) * 0.12]]; L.sealPaths.push(sp); addPath(sp); const u = cross(a[0], a[1], mx, mz) ?? cross(mx, mz, s.x, s.z); if (u != null && !crev.bridges.some(b => Math.abs(b - u) * crev.len < 8)) crev.bridges.push(u); }
+  const wegZu = (p) => {   // zum Eingang der Grotten: um See, Burg und Orte herum
+    const a = nearMain(p); let best = null; for (let i = 0; i < 60; i++) { const t = 0.3 + r() * 0.4, b = (r() - 0.5) * (8 + i), dx = p.x - a[0], dz = p.z - a[1], l = Math.hypot(dx, dz), m = [a[0] + dx * t - dz / l * b, a[1] + dz * t + dx / l * b]; let w = Math.hypot(...m) > WALK3 - 8 ? 200 : Math.abs(b) * 0.2;
+      for (const [u, v] of [[a, m], [m, [p.x, p.z]]]) { w += Math.max(0, lake.r + 4 - seg(lake.x, lake.z, ...u, ...v)[0]) * 3 + Math.max(0, C.P + 9 - seg(cx, cz, ...u, ...v)[0]) * 3; for (const q of sites) if (!q.grotte) w += Math.max(0, q.r + 2 - seg(q.x, q.z, ...u, ...v)[0]) * 2; } if (!best || w < best.w) best = { w, m }; }
+    return [a, best.m, [p.x, p.z]]; };
+  const bruecken = (P) => { for (let i = 0; i + 1 < P.length; i++) { const u = cross(...P[i], ...P[i + 1]); if (u != null && !crev.bridges.some(b => Math.abs(b - u) * crev.len < 8)) crev.bridges.push(u); } };
+  for (const e of G.eingaenge) { const [x, z] = e.toW(0, 13), [x1, z1] = e.toW(0, 8.4), sp = [...wegZu({ x, z }), [x1, z1]]; e.weg = sp; addPath(sp); bruecken(sp); }
+  for (const s of L.seals) { if (s.tief) { L.sealPaths.push(G.eingaenge.map(e => e.weg).sort((a, b) => Math.hypot(a[0][0] - a[2][0], a[0][1] - a[2][1]) - Math.hypot(b[0][0] - b[2][0], b[0][1] - b[2][1]))[0]); const [x, z] = L.sealPaths.at(-1).at(-1); s.karte = { x, z, drin: (a, b) => G.drin(a, b, -1) }; continue; } const a = nearMain(s), mx = (a[0] + s.x) / 2 + rnd(-8, 8), mz = (a[1] + s.z) / 2 + rnd(-8, 8), sp = [a, [mx, mz], [s.x + (a[0] - s.x) * 0.12, s.z + (a[1] - s.z) * 0.12]]; L.sealPaths.push(sp); addPath(sp); const u = cross(a[0], a[1], mx, mz) ?? cross(mx, mz, s.x, s.z); if (u != null && !crev.bridges.some(b => Math.abs(b - u) * crev.len < 8)) crev.bridges.push(u); }
 
   // ---------------------------------------------------------------- Orte (zufällige Auswahl)
   { const w = makeRng((seed ^ 0x51ed27) >>> 0), wind = L.wind = w() * 6.283, wx = Math.cos(wind), wz = Math.sin(wind), P = Array.from({ length: 6 }, () => w() * 6.283);
@@ -137,7 +156,7 @@ export function makeLayout2(seed = 4711) {
   const RAD = { dorf: DORF_R, muehle: 8, warte: 6, hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
   const wegwinkel = (p) => { let b = 1e9, w = 0; for (const [ax, az, bx, bz] of segs) { const [d, t] = seg(p.x, p.z, ax, az, bx, bz); if (d < b) { b = d; w = Math.atan2(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z); } } return w; };   // Blick zum nächsten Wegstück
   for (const k of POOL) {
-    if (L.pois.length >= 9) break;
+    if (L.pois.length >= 11) break;
     const area = () => ({ x: rnd(-WALK3 + 14, WALK3 - 14), z: rnd(-WALK3 + 30, WALK3 - 14) }), abseits = () => { for (let i = 0; i < 30; i++) { const q = area(); if (pathDist(q.x, q.z) > RAD[k] * 0.9) return q; } return area(); };   // neben den Wegen
     // Dorf, Mühle und Warte liegen in Sichtweite des Hauptwegs: man sieht ihre Lichter vom Weg aus
     const amWeg = () => { for (let i = 0; i < 60; i++) { const j = Math.floor(r() * 2), a = main[j], b = main[j + 1], t = r(), l = Math.hypot(b[0] - a[0], b[1] - a[1]), sd = r() < 0.5 ? -1 : 1, d = RAD[k] + 3 + r() * (k === 'dorf' ? 14 : 18), x = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * d * sd, z = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * d * sd; if (pathDist(x, z) > RAD[k] + 1) return { x, z }; } return area(); };
@@ -223,8 +242,14 @@ export function makeLayout2(seed = 4711) {
       camp('l3_kreis', o.x, o.z, ['schneegeist', 'schneegeist', 'schneegeist']);
     }
     // kleiner Pfad vom Hauptweg zum Ort
-    const a = nearMain(o); if (Math.hypot(a[0] - o.x, a[1] - o.z) < 75) { const ex = o.mouth ? o.mouth[0] : o.x + (a[0] - o.x) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2), ez = o.mouth ? o.mouth[1] : o.z + (a[1] - o.z) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2); let m = null, best = 1e9; for (let i = 0; i < 24 && best; i++) { const w = 5 + i, q = [(a[0] + ex) / 2 + rnd(-w, w), (a[1] + ez) / 2 + rnd(-w, w)], n = sites.filter(s => (s !== o || o.mouth) && Math.min(seg(s.x, s.z, ...a, ...q)[0], seg(s.x, s.z, ...q, ex, ez)[0]) < s.r * 0.75).length; if (n < best) { best = n; m = q; } } addPath([a, m, [ex, ez]]); }   // an den anderen Orten vorbei
+    const a = nearMain(o); if (Math.hypot(a[0] - o.x, a[1] - o.z) < 110) { const ex = o.mouth ? o.mouth[0] : o.x + (a[0] - o.x) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2), ez = o.mouth ? o.mouth[1] : o.z + (a[1] - o.z) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2); let m = null, best = 1e9; for (let i = 0; i < 24 && best; i++) { const w = 5 + i, q = [(a[0] + ex) / 2 + rnd(-w, w), (a[1] + ez) / 2 + rnd(-w, w)], n = sites.filter(s => (s !== o || o.mouth) && Math.min(seg(s.x, s.z, ...a, ...q)[0], seg(s.x, s.z, ...q, ex, ez)[0]) < s.r * 0.75).length; if (n < best) { best = n; m = q; } } addPath([a, m, [ex, ez]]); }   // an den anderen Orten vorbei
   }
+  // ---------------------------------------------------------------- Große Orte (weite2.js): eigener Würfel, dazu ein Wegenetz mit Querwegen
+  { const qw = makeRng((seed ^ 0x4c21) >>> 0); L.gross = waehleOrte2({ q: qw, R: WALK3, frame, sites, luft: (x, z, rad) => { let l = Math.min(Math.hypot(x - L.start.x, z - L.start.z) - 24 - rad, WALK3 - 4 - rad - Math.hypot(x, z), Math.hypot(x - cx, z - cz) - C.P - 13 - rad, Math.hypot(x - lake.x, z - lake.z) - lake.r - 5 - rad, seg(x, z, crev.ax, crev.az, crev.bx, crev.bz)[0] - crev.w / 2 - 4 - rad, pathDist(x, z) - rad * 0.86); for (const q of sites) l = Math.min(l, Math.hypot(q.x - x, q.z - z) - q.r - rad - 1); return l; } });
+    L.ort = Object.fromEntries(L.gross.map(o => [o.k, o])); for (const o of L.gross) if (o.eben) pad(o.x, o.z, o.eben, 9);
+    // wie stark eine Strecke durch andere Orte, den See, die Burg oder die Spalte führt (Brücken ausgenommen)
+    const blocked = (ax, az, bx, bz, ohne) => { let n = 0; const len = Math.hypot(bx - ax, bz - az) || 1; for (let t = 0; t <= len; t += 1.5) { const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (Math.hypot(x, z) > WALK3 - 5 || Math.hypot(x - lake.x, z - lake.z) < lake.r + 2.5 || Math.hypot(x - cx, z - cz) < C.P + 9 || inCrev(x, z, 1.2) || crev.bridges.some(b => { const ux = (crev.bx - crev.ax) / crev.len, uz = (crev.bz - crev.az) / crev.len, q = (x - crev.ax) * ux + (z - crev.az) * uz - b * crev.len, s = Math.abs((x - crev.ax) * -uz + (z - crev.az) * ux); return s < 5 && Math.abs(q) > 1.0 && Math.abs(q) < 4; })) n++; for (const o of sites) if (Math.hypot(x - o.x, z - o.z) < o.r * 0.9 && !ohne?.includes(o)) n++; } return n; };
+    schliesseAn2({ q: qw, O: L.gross, blocked, addPath, frame, pathDist, knoten: [...main.slice(1, 4).map(([x, z]) => ({ x, z })), ...[[0, 0.55], [1, 0.5], [2, 0.3], [2, 0.75]].map(([i, t]) => ({ x: main[i][0] + (main[i + 1][0] - main[i][0]) * t, z: main[i][1] + (main[i + 1][1] - main[i][1]) * t })), ...L.sealPaths.map(p => ({ x: p[1][0], z: p[1][1] })), ...G.eingaenge.flatMap(e => [{ x: e.weg[1][0], z: e.weg[1][1] }, { x: e.weg[2][0], z: e.weg[2][1] }])] }); }
   // Dünnes Eis auf dem See: bricht, wer darauf tritt
   for (let i = 0; i < 40 && L.thin.length < 5; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (lake.r - 2.6), x = lake.x + Math.cos(a) * d, z = lake.z + Math.sin(a) * d, rr = 1.2 + r() * 0.7; if (L.thin.some(t => Math.hypot(t.x - x, t.z - z) < t.r + rr + 1.2)) continue; L.thin.push({ id: 'eis' + L.thin.length, x, z, r: rr, rot: r() * 6 }); }
   // Eisschollen, gefrorenes Schilf am Ufer und ein Eisfischer-Loch
@@ -282,19 +307,22 @@ export function makeLayout2(seed = 4711) {
     for (const [px, pz] of [[crev.ax, crev.az], [crev.bx, crev.bz]]) col.addSeg(px - nx * (crev.w / 2 + 0.1), pz - nz * (crev.w / 2 + 0.1), px + nx * (crev.w / 2 + 0.1), pz + nz * (crev.w / 2 + 0.1), 0.25, 'spalte');
     crev.nx = nx; crev.nz = nz; crev.ux = ux; crev.uz = uz; }
 
+  richteGrotteEin(G, { L, col, chest, camp });
+  for (const e of G.eingaenge) { for (const sd of [-1, 1]) laterne(BP, ...e.toW(sd * 5.4, 9.2), G.rot + sd * -1.2); S('RF_Wegweiser', ...e.toW(3.0, 12.6), G.rot + 0.4, 1, -0.05, 0.3); S('RK_Eislaterne', ...e.toW(-2.7, 8.8), G.rot, 1.2, -0.05, 0.35); S('RK_Knochenhaufen', ...e.toW(-6.6, 11.4), 1, 1.1, -0.05, 0.8); }
+  baueOrte2({ ...BP, r: makeRng((seed ^ 0x6d13) >>> 0) });
   // ---------------------------------------------------------------- Bewuchs und Felsen (Raureif-Frostwald)
   // Wälder als Flecken (eigene Dichtekarte), dazwischen offene Schneefelder
   const F = []; for (let i = 0; i < 5; i++) F.push([rnd(0.02, 0.05), rnd(0, 6.28), rnd(0.02, 0.05), rnd(0, 6.28)]);
-  const forest = (x, z) => { let v = 0; for (const [fx, px, fz, pz] of F) v += Math.sin(x * fx + px) * Math.sin(z * fz + pz); return clamp01(v / 2.2 + 0.18 + sm(R3 - 40, R3 - 14, Math.hypot(x, z)) * 0.6); };
+  const forest = (x, z) => { let v = 0; for (const [fx, px, fz, pz] of F) v += Math.sin(x * fx + px) * Math.sin(z * fz + pz); return clamp01(v / 2.2 + 0.18 + sm(R3 - 46, R3 - 14, Math.hypot(x, z)) * 0.6); };
   L.forest = forest;
   const freeAt = (x, z, rad) => { const p = { x, z }; col.resolve(p, rad); return Math.hypot(p.x - x, p.z - z) < 0.02; };   // kein Stamm, Fels oder Bauteil im Umkreis
   const clear = (x, z, pad) => pathDist(x, z) > 2.6 + pad && Math.hypot(x - cx, z - cz) > C.P + 9 + pad && !(Math.abs(x - cx) < C.stairs.w + 2 && z > C.stairs.z0 && z < C.stairs.z1 + 8) && Math.hypot(x - lake.x, z - lake.z) > lake.r + 2 + pad && !inCrev(x, z, 2 + pad) && !crev.bridges.some(b => Math.hypot(crev.ax + (crev.bx - crev.ax) * b - x, crev.az + (crev.bz - crev.az) * b - z) < 7.5 + pad) && Math.hypot(x - L.start.x, z - L.start.z) > 7 + pad && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + pad) && Math.hypot(x, z) < WALK3 + 6;
   // Märchenbäume säumen den letzten Teil des Wegs zur Treppe
   { const [ax, az] = main[main.length - 3], [bx, bz] = main[main.length - 2], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-    for (let t = len - 4, n = 0; t > 6 && n < 5; t -= 11, n++) for (const sd of [-1, 1]) { const x = ax + ux * t - uz * sd * 5.2, z = az + uz * t + ux * sd * 5.2; if (inCrev(x, z, 3) || Math.hypot(x - lake.x, z - lake.z) < lake.r + 4 || !freeAt(x, z, 1.5) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r)) continue; L.trees.push({ n: 'RF_Rankenbaum', x, z, rot: r() * 6.283, s: 0.85 + r() * 0.25 }); col.addCircle(x, z, 0.45, 'tree'); } }
+    for (let t = len - 4, n = 0; t > 6 && n < 7; t -= 12, n++) for (const sd of [-1, 1]) { const x = ax + ux * t - uz * sd * 5.2, z = az + uz * t + ux * sd * 5.2; if (inCrev(x, z, 3) || Math.hypot(x - lake.x, z - lake.z) < lake.r + 4 || !freeAt(x, z, 1.5) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r)) continue; L.trees.push({ n: 'RF_Rankenbaum', x, z, rot: r() * 6.283, s: 0.85 + r() * 0.25 }); col.addCircle(x, z, 0.45, 'tree'); } }
   const TREES = ['RF_TanneGross', 'RF_TanneGross', 'RF_TanneMittel', 'RF_TanneMittel', 'RF_TanneMittel', 'RF_TanneKlein', 'RF_TanneKlein', 'RF_Frostbirke', 'RF_TanneKahl', 'RF_TanneMittel'];
   const TRUNK = { RF_TanneGross: 0.42, RF_TanneMittel: 0.34, RF_TanneKlein: 0.3, RF_Frostbirke: 0.3, RF_TanneKahl: 0.3 };
-  for (let i = 0, n = 0; i < 6000 && n < 300; i++) {
+  for (let i = 0, n = 0; i < 12000 && n < 560; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * (R3 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d, f = forest(x, z);
     if (r() > f * f * 1.4 || !clear(x, z, 0.6)) continue;
     if (L.trees.some(t => Math.abs(t.x - x) < 2.8 && Math.abs(t.z - z) < 2.8)) continue;
@@ -302,30 +330,33 @@ export function makeLayout2(seed = 4711) {
     const T0 = { n: name, x, z, rot: r() * 6.283, s }; L.trees.push(T0); if (d < WALK3 + 1) { col.addCircle(x, z, TRUNK[name] * s, 'tree'); T0.col = 1; } n++;
   }
   const ROCK = [['RF_FelsGross', 1.45], ['RF_FelsKlein', 0.55], ['RF_Eisfels', 1.0], ['RF_FelsKlein', 0.55], ['RF_Gletscherfels', 2.2], ['RF_Eisfels', 1.0]];
-  for (let i = 0, n = 0; i < 2000 && n < 64; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 2), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.4) || L.trees.some(t => Math.hypot(t.x - x, t.z - z) < 2.4)) continue;
+  for (let i = 0, n = 0; i < 4000 && n < 118; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 2), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.4) || L.trees.some(t => Math.hypot(t.x - x, t.z - z) < 2.4)) continue;
     const [n0, cr] = ROCK[Math.floor(r() * ROCK.length)], s = 0.6 + r() * 0.6; if (!freeAt(x, z, cr * s + 0.9)) continue; L.rocks.push({ n: n0, x, z, rot: r() * 6.283, s }); col.addCircle(x, z, cr * s, 'rock'); n++; }
   // Eis am Talrand: Gletscherwände, Eisnadeln und Eisnadel-Gruppen; im Tal vereinzelt, dazu ein, zwei Eisbögen über dem Weg
-  for (let i = 0, n = 0; i < 1500 && n < 46; i++) { const a = r() * 6.283, rim = n < 30, d = rim ? rnd(WALK3 - 4, R3 + 10) : Math.sqrt(r()) * (WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (d < WALK3 - 4 && !clear(x, z, 2)) continue; if (L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
+  for (let i = 0, n = 0; i < 3000 && n < 82; i++) { const a = r() * 6.283, rim = n < 50, d = rim ? rnd(WALK3 - 4, R3 + 10) : Math.sqrt(r()) * (WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (d < WALK3 - 4 && !clear(x, z, 2)) continue; if (L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
     const k = rim ? (r() < 0.35 ? 'RF_Eisklippe' : r() < 0.6 ? 'RF_Eisnadel' : 'RF_Eisnadeln') : (r() < 0.5 ? 'RF_Eisnadel' : r() < 0.7 ? 'RF_Gletscherfels' : 'RF_Eisnadeln');
     const s = rim ? rnd(1.0, 1.7) : rnd(0.6, 1.0), RQ = { RF_Eisnadel: 1.0, RF_Eisnadeln: 1.5, RF_Gletscherfels: 2.4, RF_Eisklippe: 3.5 }[k] * s; if (rim ? L.trees.some(t => t.col && Math.hypot(t.x - x, t.z - z) < RQ + 0.9) : !freeAt(x, z, RQ + 0.8)) continue;
     // Gletscherwände blicken hangabwärts; wo es zu steil ist oder ins Freie abfällt, versänken sie im Schnee
     const gx = heightAt(x - 3, z) - heightAt(x + 3, z), gz = heightAt(x, z - 3) - heightAt(x, z + 3), rot = k === 'RF_Eisklippe' ? Math.atan2(gx, gz) + rnd(-0.1, 0.1) : r() * 6.283;
     if (k === 'RF_Eisklippe' && (gx * x + gz * z > 0 || Math.hypot(gx, gz) > 7)) continue;
     L.spires.push({ n: k, x, z, s, rot }); L.trees = L.trees.filter(t => t.col || Math.hypot(t.x - x, t.z - z) > RQ + 0.8); if (d < WALK3 + 1) col.addCircle(x, z, RQ, 'eis'); n++; }   // außerhalb des Tals weichen die Bäume dem Eis
-  for (let i = 0, n = 0; i < 200 && n < 2; i++) { const sg = pick(segs), t = rnd(0.3, 0.7), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 30 || Math.hypot(x - cx, z - cz) < C.P + 25 || inCrev(x, z, 8) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8) || L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 12)) continue;
+  for (let i = 0, n = 0; i < 400 && n < 4; i++) { const sg = pick(segs), t = rnd(0.3, 0.7), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 30 || Math.hypot(x - cx, z - cz) < C.P + 25 || inCrev(x, z, 8) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8) || L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 12)) continue;
     const rot = Math.atan2(sg[2] - sg[0], sg[3] - sg[1]) + Math.PI / 2; if ([-1, 1].some(sd => { const fx = x + Math.cos(rot) * sd * 4.2, fz = z - Math.sin(rot) * sd * 4.2; return !freeAt(fx, fz, 1.9) || pathDist(fx, fz) < 2.6; })) continue; S('RF_Eisbogen', x, z, rot, 1, -0.15); for (const sd of [-1, 1]) col.addCircle(x + Math.cos(rot) * sd * 4.2, z - Math.sin(rot) * sd * 4.2, 1.3, 'eis'); L.spires.push({ n: 'arch', x, z, s: 1, rot, skip: 1 }); n++; }
   // Neigung des Geländes (1 = 45 Grad). Am Steilhang stünden Schneewehen hochkant und Halme waagerecht aus der Wand
   const steil = (x, z, e = 0.8) => Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e), HANG = { RF_Schneewehe: 0.26, RF_Schneehaufen: 0.36, RF_Busch: 0.9, RF_Eisbrocken: 0.7 };
   // Kleinzeug: bereiftes Gras, Büsche, Farne, Frostbeeren, Schneehaufen und -wehen, Leuchtpilze und Eisblumen (an Kristallen und im Wald)
   const UMK = { RF_Busch: 0.95, RF_Schneewehe: 0.9, RF_Schneehaufen: 0.8, RF_Eisbrocken: 0.8, RF_Frostbeeren: 0.6 };
   const SMALL = ['RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Schneegras', 'RF_Busch', 'RF_Frostfarn', 'RF_Frostbeeren', 'RF_Schneehaufen', 'RF_Schneewehe', 'RF_Eisbrocken', 'RF_Schneehaufen', 'RF_Busch', 'RF_Schneegras', 'RF_Eisbrocken', 'RF_Frostfarn', 'RF_Schneegras', 'RF_Schneewehe', 'RF_Schneegras', 'RF_Busch'];
-  for (let i = 0, n = 0; i < 3000 && n < 230; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 2), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, -0.4)) continue; const nm = SMALL[Math.floor(r() * SMALL.length)]; if (!freeAt(x, z, UMK[nm] || 0.45)) continue; L.small.push({ n: nm, x, z, rot: r() * 6.283, s: (nm === 'RF_Schneewehe' ? 0.8 : 0.7) + r() * 0.5 }); n++; }
+  for (let i = 0, n = 0; i < 6000 && n < 430; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 2), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, -0.4)) continue; const nm = SMALL[Math.floor(r() * SMALL.length)]; if (!freeAt(x, z, UMK[nm] || 0.45)) continue; L.small.push({ n: nm, x, z, rot: r() * 6.283, s: (nm === 'RF_Schneewehe' ? 0.8 : 0.7) + r() * 0.5 }); n++; }
   for (const c of L.crystals) for (let k = 0; k < 3; k++) { const a = r() * 6.283, d = c.rad + 0.6 + r() * 1.2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (!freeAt(x, z, 0.5)) continue; L.small.push({ n: k ? 'RF_Leuchtpilze' : 'RF_Eisblume', x, z, rot: r() * 6, s: 0.8 + r() * 0.5, glow: 1 }); }
-  for (let i = 0, n = 0; i < 600 && n < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 0.3) || forest(x, z) < 0.45 || !freeAt(x, z, 0.5)) continue; L.small.push({ n: r() < 0.5 ? 'RF_Leuchtpilze' : 'RF_Eisblume', x, z, rot: r() * 6, s: 0.8 + r() * 0.5, glow: 1 }); n++; }
-  for (let i = 0, n = 0; i < 900 && n < 16; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.2) || forest(x, z) < 0.3) continue; const log = r() >= 0.55, rot = r() * 6, s = log ? 0.9 + r() * 0.2 : 0.9 + r() * 0.4, ux = Math.cos(rot), uz = -Math.sin(rot);
+  for (let i = 0, n = 0; i < 1200 && n < 46; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 0.3) || forest(x, z) < 0.45 || !freeAt(x, z, 0.5)) continue; L.small.push({ n: r() < 0.5 ? 'RF_Leuchtpilze' : 'RF_Eisblume', x, z, rot: r() * 6, s: 0.8 + r() * 0.5, glow: 1 }); n++; }
+  for (let i = 0, n = 0; i < 1800 && n < 28; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (WALK3 - 4), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.2) || forest(x, z) < 0.3) continue; const log = r() >= 0.55, rot = r() * 6, s = log ? 0.9 + r() * 0.2 : 0.9 + r() * 0.4, ux = Math.cos(rot), uz = -Math.sin(rot);
     if (log ? [-2.2, -1.1, 0, 1.1, 2.2].some(q => !freeAt(x + ux * q * s, z + uz * q * s, 1.6)) : !freeAt(x, z, 1.9)) continue;   // auch die unteren Zweige der Tannen bleiben frei
     if (steil(x, z) > (log ? 0.55 : 0.8)) continue;
     if (log) S('RF_Baumstamm', x, z, rot, s, -0.1, 0, 'ding', { seg: [2.2, 0.45] }); else S('RF_Stumpf', x, z, rot, s, -0.05, 0.6); n++; }
+  // Fundstücke am Wegrand (weite2.js)
+  { const qf = makeRng((seed ^ 0x2f0d) >>> 0); L.funde = []; for (const [n, s, cr, l, tief] of qf.shuffle([...FUNDE2]).slice(0, 15)) for (let i = 0; i < 90; i++) { const a = qf() * 6.283, d = 26 + Math.sqrt(qf()) * (WALK3 - 32), x = Math.cos(a) * d, z = Math.sin(a) * d, w = pathDist(x, z); if (w < cr + 2.2 || w > cr + 13 || !clear(x, z, cr) || !freeAt(x, z, cr + 0.9) || L.funde.some(q => Math.hypot(q.x - x, q.z - z) < 26)) continue;
+      let nah = segs[0], nd = 1e9; for (const g of segs) { const e = seg(x, z, ...g)[0]; if (e < nd) { nd = e; nah = g; } } const t = seg(x, z, ...nah)[1], rot = Math.atan2(nah[0] + (nah[2] - nah[0]) * t - x, nah[1] + (nah[3] - nah[1]) * t - z); pad(x, z, cr + 0.6, 3); S(n, x, z, rot, s, -0.06 - (tief || 0), cr, 'ding'); L.funde.push({ x, z }); sites.push({ x, z, r: cr + 1.4 }); if (l) light(x, l[0], z, l[1], l[2]); if (L.funde.length % 4 === 0) { const c = Math.cos(rot), q = Math.sin(rot); chest('c_fund' + L.funde.length, x + c * (cr + 1.2) + q * 0.6, z - q * (cr + 1.2) + c * 0.6, rot); } break; } }
   // Laternen am Hauptweg (alle ~22 m), warm leuchtend; Trittsteine am Start
   L.lanterns = [];
   for (let i = 0; i < main.length - 2; i++) { const [ax, az] = main[i], [bx, bz] = main[i + 1], len = Math.hypot(bx - ax, bz - az); for (let t = 10; t < len - 6; t += 20 + r() * 6) { const ux = (bx - ax) / len, uz = (bz - az) / len, sd0 = r() < 0.5 ? -1 : 1, ok = (sd) => { const x = ax + ux * t - uz * 2.7 * sd, z = az + uz * t + ux * 2.7 * sd; return !(inCrev(x, z, 1.5) || Math.hypot(x - lake.x, z - lake.z) < lake.r + 1 || !freeAt(x, z, 1.4)); }, sd = ok(sd0) ? sd0 : -sd0, x = ax + ux * t - uz * 2.7 * sd, z = az + uz * t + ux * 2.7 * sd; if (!ok(sd)) continue;
@@ -340,11 +371,11 @@ export function makeLayout2(seed = 4711) {
   { const p = [(M1.x + M2.x) / 2, (M1.z + M2.z) / 2]; camp('l3_weg1', p[0] + 5, p[1], ['frostwolf', 'frostwolf']); camp('l3_weg2', (M2.x + T.x) / 2 - 6, (M2.z + T.z) / 2, ['frostritter', 'schneegeist']); }
   camp('l3_tor', cx, C.stairs.z1 + 6, ['frostritter', 'frostlaterne', 'frostritter'], { wake: 34 });
   // Hinterhalte: Wölfe brechen aus dem Schnee hervor
-  for (let i = 0; i < 80 && L.ambush.length < 3; i++) { const sg = pick(segs), t = r(), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 40 || Math.hypot(x - cx, z - cz) < C.P + 20 || L.ambush.some(q => Math.hypot(q.x - x, q.z - z) < 40) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 10)) continue;
+  for (let i = 0; i < 200 && L.ambush.length < 6; i++) { const sg = pick(segs), t = r(), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 40 || Math.hypot(x - cx, z - cz) < C.P + 20 || L.ambush.some(q => Math.hypot(q.x - x, q.z - z) < 40) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 10)) continue;
     L.ambush.push({ id: 'amb' + L.ambush.length, x, z, r: 7, mobs: r() < 0.6 ? ['frostwolf', 'frostwolf', 'frostwolf'] : ['schneegeist', 'schneegeist', 'frostwolf'] }); }
-  for (let i = 0, n = 0; i < 200 && n < 7; i++) { const a = r() * 6.283, d = rnd(15, WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3)) continue; L.critters.push({ k: n % 3 === 2 ? 'stag' : 'polarfuchs', x, z }); n++; }
-  // Versteckte Truhe im Wald
-  for (let i = 0; i < 300; i++) { const a = r() * 6.283, d = rnd(30, WALK3 - 12), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.5) || forest(x, z) < 0.5) continue; chest('c_wald', x, z, r() * 6); break; }
+  for (let i = 0, n = 0; i < 400 && n < 14; i++) { const a = r() * 6.283, d = rnd(15, WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3)) continue; L.critters.push({ k: n % 3 === 2 ? 'stag' : 'polarfuchs', x, z }); n++; }
+  // Versteckte Truhen im Wald
+  for (let i = 0, n = 0; i < 900 && n < 3; i++) { const a = r() * 6.283, d = rnd(30, WALK3 - 12), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.5) || forest(x, z) < 0.5 || !freeAt(x, z, 1.2)) continue; chest('c_wald' + (n || ''), x, z, r() * 6); n++; }
 
   // ---- Schneefelder beleben (wiese.js, eigener Würfel): Gräser und Farne in Nestern und am Fuß von Stämmen und Felsen, Grasinseln im Windschatten der Dünen, Halme entlang der Wege
   { const fest = col.all.filter(c => !c.off && /^(tree|rock|eis|ding|lantern)$/.test(c.tag)), frei = (x, z, was) => clear(x, z, was === 2 ? -1.15 : was ? -0.9 : -0.5) && freeAt(x, z, was ? 0.12 : 0.35) && !L.chests.some(q => Math.hypot(q.x - x, q.z - z) < 1.4) && !(L.springs || []).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.5) && !L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 2.4 * q.s);
@@ -362,12 +393,12 @@ export function makeLayout2(seed = 4711) {
   { const HI = { RF_Eisnadel: 9.1, RF_Eisnadeln: 5.7, RF_Gletscherfels: 3.8 }, UM = { RF_Eisnadel: 1.3, RF_Eisnadeln: 1.45, RF_Gletscherfels: 2.6 };
     L.spires = L.spires.filter(q => { if (q.skip || q.n === 'RF_Eisklippe' || Math.hypot(q.x, q.z) < WALK3) return true; const e = UM[q.n] * q.s, h = heightAt(q.x, q.z), lo = Math.min(h, heightAt(q.x + e, q.z), heightAt(q.x - e, q.z), heightAt(q.x, q.z + e), heightAt(q.x, q.z - e)); return h - lo < HI[q.n] * q.s * 0.7; }); }
 
-  L.fog = { x: cx, z: cz, r0: 220, r1: C.r - 1 };
+  L.fog = { x: cx, z: cz, r0: 316, r1: C.r - 1 };
   L.bossSpot = { x: cx, z: cz };   // Ziel auf der Holo-Karte
   L.walkAt = undefined;
   L.chestKit = 'RF_Truhe';   // Truhen aus dem Raureif-Paket (Deckel klappt auf)
   // Gipfel (Nordlicht) krönen die Bergkette rundum, zur Talmitte gewandt
-  L.peaks = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r() * 0.35, d = R3 + 27 + r() * 6, x = Math.cos(a) * d, z = Math.sin(a) * d; L.peaks.push({ x, z, rot: Math.atan2(-x, -z) + (r() - 0.5) * 0.3, s: 1.1 + r() * 0.45 }); }
+  L.peaks = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + r() * 0.3, d = R3 + 30 + r() * 8, x = Math.cos(a) * d, z = Math.sin(a) * d; L.peaks.push({ x, z, rot: Math.atan2(-x, -z) + (r() - 0.5) * 0.3, s: 1.2 + r() * 0.5 }); }
   passeAn(L);   // Hindernisse auf die sichtbare Form bringen (ganz zum Schluss, das Verteilen rechnet mit den einfachen Kreisen)
   return L;
 }

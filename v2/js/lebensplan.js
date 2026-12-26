@@ -40,7 +40,7 @@ function sucher(L, F, r) {
       if (hyp(x, z) > R) continue; const w = W(x, z); if (w < w0 + o.r || w > w1 + o.r) continue;
       if (o.feld ? x < o.feld.x0 + o.r || x > o.feld.x1 - o.r || z < o.feld.z0 + o.r || z > o.feld.z1 - o.r : L.field && x > L.field.x0 - o.r && x < L.field.x1 + o.r && z > L.field.z0 - o.r && z < L.field.z1 + o.r) continue;
       if (o.nur && !o.nur(x, z)) continue; if (liste.some(p => hyp(p.x - x, p.z - z) < (o.abst ?? 12))) continue;
-      const l = F.luft(x, z, 8) - o.r; if (l < 0 || col.nah(x, z, o.r * 0.95)) continue;
+      const l = F.luft(x, z, 8) - o.r; if (l < 0 || col.nah(x, z, o.r * 0.95) || L.grotte?.eingaenge.some(e => Math.hypot(x - e.x, z - e.z) < 11 + o.r)) continue;   // die Eingänge der Eisgrotten bleiben frei
       const y = H(x, z); let u0 = y, u1 = y; for (let k = 0; k < 8; k++) { const b = k / 8 * TAU, h = H(x + Math.cos(b) * o.r * 0.8, z + Math.sin(b) * o.r * 0.8); u0 = Math.min(u0, h); u1 = Math.max(u1, h); } if (u1 - u0 > (o.hang ?? 0.35 + o.r * 0.22)) continue;
       const wald = L.forest ? L.forest(x, z) : 0, g = Math.min(l, o.eng ?? 2.5) * 0.7 - (u1 - u0) * 1.5 - Math.abs(w - o.r - (o.nahe ?? (w0 + Math.min(w1, w0 + 9)) / 2)) * 0.09 + wald * (o.wald || 0) * 3 + r() * 1.2;
       if (g > bw) { bw = g; best = { x, z, y }; }
@@ -75,15 +75,15 @@ const PLAN = {
     { n: 'Pusteblumen', zahl: 48, r: 0.45, weg: [0.6, 12], abst: 1.3, wald: -0.6, art: 'k', eng: 0.6, versuche: 40, truppe: 4 },
   ]; },
   2: (L) => { const S = L.lake; return [
-    { n: 'Blockhuette', zahl: 1, r: 4.6, k: 3.0, weg: [2.5, 18], hang: 1.2, blick: 1, name: 'huette' },
-    { n: 'Iglu', zahl: 2, r: 3.6, k: 2.55, weg: [2.5, 18], hang: 1.0, blick: 1, abst: 45, name: 'iglu' },
-    { n: 'Schneeburg', zahl: 1, r: 3.2, k: [[-1.6, 0, 1.1], [0, 0, 1.2], [1.5, 0, 1.1]], weg: [2, 14], hang: 0.9, blick: 1 },
-    { n: 'Schmucktanne', zahl: 3, r: 2.0, k: 0.55, weg: [1, 7], abst: 30 },
-    { n: 'Schneemann', zahl: 4, r: 1.3, k: 0.7, weg: [0.8, 5], abst: 26, blick: 1 },
-    { n: 'Totempfahl', zahl: 2, r: 1.6, k: 0.5, weg: [1.2, 8], abst: 50, blick: 1 },
-    { n: 'Nordlichtbaum', zahl: 4, r: 1.9, k: 0.4, weg: [2.5, 18], abst: 26 },
+    { n: 'Blockhuette', zahl: 2, r: 4.6, k: 3.0, weg: [2.5, 18], hang: 1.2, blick: 1, name: 'huette' },
+    { n: 'Iglu', zahl: 3, r: 3.6, k: 2.55, weg: [2.5, 18], hang: 1.0, blick: 1, abst: 45, name: 'iglu' },
+    { n: 'Schneeburg', zahl: 2, r: 3.2, k: [[-1.6, 0, 1.1], [0, 0, 1.2], [1.5, 0, 1.1]], weg: [2, 14], hang: 0.9, blick: 1 },
+    { n: 'Schmucktanne', zahl: 6, r: 2.0, k: 0.55, weg: [1, 7], abst: 30 },
+    { n: 'Schneemann', zahl: 8, r: 1.3, k: 0.7, weg: [0.8, 5], abst: 26, blick: 1 },
+    { n: 'Totempfahl', zahl: 4, r: 1.6, k: 0.5, weg: [1.2, 8], abst: 50, blick: 1 },
+    { n: 'Nordlichtbaum', zahl: 9, r: 1.9, k: 0.4, weg: [2.5, 18], abst: 26 },
     { n: 'Eisschwan', zahl: 2, r: 1.4, k: 0.75, um: { x: S.x, z: S.z, von: S.r + 1.5, bis: S.r + 10 }, weg: [0.5, 60], abst: 8, hang: 1.0, blick: 1 },
-    { n: 'Schneegloeckchen', zahl: 26, r: 0.5, weg: [0.5, 9], abst: 1.3, art: 'k', eng: 0.6, versuche: 40, truppe: 5 },
+    { n: 'Schneegloeckchen', zahl: 48, r: 0.5, weg: [0.5, 9], abst: 1.3, art: 'k', eng: 0.6, versuche: 40, truppe: 5 },
   ]; },
   4: (L) => { const O = L.oasis; return [
     { n: 'Wuestenschiff', zahl: 2, r: 4.8, k: [[-2.6, 0, 1.3], [-0.6, 0, 1.6], [1.6, 0, 1.4], [3.4, 0, 0.8]], weg: [4, 26], hang: 1.8, blick: 1, abst: 90 },
