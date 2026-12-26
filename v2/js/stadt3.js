@@ -98,12 +98,16 @@ export function saalschale(L, schale, vert, S) {
   // über der Öffnung, oben die Kappe der Kuppel
   const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, ao: a.ao + (b.ao - a.ao) * t }), tor = in_(...S.W(0, 0.6)).rock;
   for (let m = 2; m < STUFEN; m++) for (let q = 0; q < 3; q++) schale.quad(tor, mix(ring[m][K], ring[m][0], q / 3), mix(ring[m][K], ring[m][0], (q + 1) / 3), mix(ring[m + 1][K], ring[m + 1][0], (q + 1) / 3), mix(ring[m + 1][K], ring[m + 1][0], q / 3), m < 6 ? 1 : 0);
-  { const R = ring[STUFEN], n = 8, M = { x: S.x, y: SAALPROFIL[STUFEN][1] + 0.05, z: S.z, ao: 0.7 }, b = in_(S.x, S.z).rock, un = Array.from({ length: n }, (_, i) => R[Math.round(i * K / n) % K]); for (let i = 0; i < n; i += 2) schale.quad(b, un[i], un[i + 1], un[(i + 2) % n], M, 0); }
+  { const R = ring[STUFEN], n = 8, M = { x: S.x, y: SAALPROFIL[STUFEN][1] + 0.05, z: S.z, ao: 0.7 }, b = in_(S.x, S.z).rock, un = Array.from({ length: n }, (_, i) => R[Math.round(i * K / n) % K]); for (let i = 0; i < n; i += 2) schale.quad(b, un[i], un[i + 1], un[(i + 2) % n], M, 0);
+    const W = ring[STUFEN - 1], hin = Array.from({ length: n }, (_, i) => { const p = W[Math.round(i * K / n) % K]; return { x: p.x, y: p.y + 0.16, z: p.z, ao: 0.6 }; }), H = { x: S.x, y: M.y + 0.2, z: S.z, ao: 0.6 }; for (let i = 0; i < n; i += 2) schale.quad(b, hin[i], hin[i + 1], hin[(i + 2) % n], H, 0); }   // zweite Kappe dahinter: der Rand der ersten trifft die Kuppel nicht genau
   schale.form(null);
   // Kragen vom Profil der Strecke bis an den Rand der Öffnung
   { const ip = Math.round((S.px - X0) / GS), j0 = Math.round((S.pz - 2.5 * GS - Z0) / GS), eck = (k, q) => vert(ip, S.dx < 0 ? j0 + k : j0 + 5 - k, q), top = SAALPROFIL[2][1], in1 = [], au = [];
     for (let q = 0; q <= 4; q++) { in1.push(eck(0, q)); au.push(welt(-LOCH, 0, top * q / 4, 0.6)); } for (let k = 1; k < 5; k++) { in1.push(eck(k, 4)); au.push(welt(-LOCH + 2 * LOCH * k / 5, 0, top, 0.6)); } for (let q = 4; q >= 0; q--) { in1.push(eck(5, q)); au.push(welt(LOCH, 0, top * q / 4, 0.6)); }
     for (let q = 0; q + 1 < in1.length; q++) schale.quad(tor, au[q], in1[q], in1[q + 1], au[q + 1], 1); }
+  // Fels dicht hinter dem Torrand: Die Ecken zwischen Kragen, Öffnung und Hallenwand lassen sonst Schlitze ins Leere. Nur dort, wo auf beiden Seiten massiver Fels ist
+  for (let y = 0; y < 9.4; y += 1.9) for (let u = -8.75; u < 8.7; u += 1.75) { const m = u + 0.875; if (Math.abs(m) < 3.4 && y < 5.6) continue; const frei = [-1.4, -0.7, -0.3].some(v => [u, m, u + 1.75].some(q => L.walkAt(...S.W(q, v)))); if (frei && y < 5.6) continue;
+    schale.quad(tor, welt(u, -0.32, y - 0.2, 0.55), welt(u + 1.75, -0.32, y - 0.2, 0.55), welt(u + 1.75, -0.32, y + 1.7, 0.55), welt(u, -0.32, y + 1.7, 0.55), 1); }
   { const W = 2.4, n = Math.ceil((S.A + 1.4) / W), eck = (i, j) => { const r = S.rhoL(i * W, j * W), p = welt(i * W, j * W, 0, j === 0 ? 0.8 : 1 - 0.42 * Math.max(0, Math.min(1, (r - 0.86) / 0.14))); p.r = r; return p; };
     for (let j = 0; j * W < 2 * S.B + 1.2; j++) for (let i = -n; i < n; i++) { const a = eck(i, j), b = eck(i, j + 1), c = eck(i + 1, j + 1), d = eck(i + 1, j); if (Math.min(a.r, b.r, c.r, d.r) > 1.06) continue; schale.quad(in_((a.x + c.x) / 2, (a.z + c.z) / 2).floor, a, b, c, d, 2); } }
   const eimer = new Set(), sitz = []; for (const R of ring.slice(3)) for (const p of R) eimer.add(in_(p.x, p.z).rock); let h = 7 + S.nr; const wurf = () => ((h = Math.imul(h ^ h >>> 15, 2246822519) + 1013904223 | 0) >>> 8) / 16777216;

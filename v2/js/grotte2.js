@@ -19,6 +19,23 @@ const TEILE = [
   { art: 'rampe', x: 38.25, z: -10, rot: 0, y: -4 }, { art: 'rampe', x: 38.25, z: 0, rot: 0, y: 0 }, { art: 'gang', x: 38.25, z: 6.5, L: 4, y: 0, n: null, vorn: 8.5 },
 ];
 const rampeY = (s) => -4 * (0.65 * s + 0.35 * s * s * (3 - 2 * s));
+// Fugen: wo zwei Bausteine aneinanderstoßen. w zeigt aus dem Teil hinaus, rampe: 1 = ins Teil hinein geht es hinauf, -1 = hinab, gross = Tor einer großen Halle, k = Größe
+export function fugen(teile) {
+  const F = new Map(), dazu = (x, z, y, w, rampe = 0, L = 10, gross = false, k = 1) => { const n = Math.round(x * 2) + ',' + Math.round(z * 2), f = F.get(n), q = { rampe, L, gross }; if (!f) F.set(n, { x, z, y, w, k, innen: q, aussen: { rampe: 0, L: 10, gross: false } }); else f.aussen = q; };
+  for (const t of teile) { if (t.n === null) continue; const rot = t.rot || 0, c = Math.cos(rot), s = Math.sin(rot);
+    if (t.art === 'gang') for (const v of [1, -1]) dazu(t.x + v * s * t.L / 2, t.z + v * c * t.L / 2, t.y, v > 0 ? rot : rot + PI);
+    else if (t.art === 'rampe') { const L = t.L || 10; dazu(t.x + s * L / 2, t.z + c * L / 2, t.y, rot, -1, L); dazu(t.x - s * L / 2, t.z - c * L / 2, t.y - 4, rot + PI, 1, L); }
+    else if (t.art === 'kurve') { dazu(t.x + 6 * s, t.z + 6 * c, t.y, rot); dazu(t.x + 6 * c, t.z - 6 * s, t.y, rot + O); }
+    else { const g = t.s || 1, tor = t.art === 'halle' ? 11.5 * g : 7; for (const w of t.aus) dazu(t.x + Math.sin(w) * tor, t.z + Math.cos(w) * tor, t.y, w, 0, 10, g > 1); for (const w of t.zu) dazu(t.x + Math.sin(w) * tor, t.z + Math.cos(w) * tor, t.y, w, 0, 10, false, g); } }
+  return [...F.values()];
+}
+// Manschette um eine Fuge: liegt überall ein paar Zentimeter hinter Wand, Decke und Boden und schließt die Schlitze, durch die man sonst ins Leere sieht.
+// Gibt zwei Bahnen aus Reihen von Punkten [x, y, z] in der Karte der Höhle: Bogen und Schwelle; profil = Bogen des Gangs (Fuß bis Fuß)
+export function manschette(f, profil) {
+  const c = Math.cos(f.w), s = Math.sin(f.w), hoch = (d) => { const q = d < 0 ? f.innen : f.aussen; return f.y - q.rampe * rampeY(Math.abs(d) / q.L); }, reihe = (d, R) => { const h = hoch(d * f.k); return R.map(([a, b]) => [f.x + (a * c + d * s) * f.k, h + b * f.k, f.z + (d * c - a * s) * f.k]); };
+  const bahn = (M) => [...(f.innen.gross ? [] : M.map(([d, o]) => [-d, o])), [0, 0.06], ...(f.aussen.gross ? [] : [...M].reverse())].map(([d, o]) => { const p = profil.map(([a, b]) => [a * (1 + o / 2.31), b * (1 + o / 3.96)]); return reihe(d, [[p[0][0], -0.12], ...p, [p.at(-1)[0], -0.12]]); });
+  return [bahn([[1.0, 0.45], [0.5, 0.08]]), [[-1.9, -0.4], [-1.6, -0.005], [-0.8, -0.005], [0, -0.005], [0.8, -0.005], [1.6, -0.005], [1.9, -0.4]].map(([d, y]) => reihe(d, Array.from({ length: 9 }, (_, i) => [(i / 4 - 1) * 2.42, y])))];
+}
 // Abstand eines Punktes (Raum des Teils) zur begehbaren Fläche, negativ = drin
 const kasten = (x, z, a, b) => { const p = Math.abs(x) - a, q = Math.abs(z) - b; return hyp(Math.max(p, 0), Math.max(q, 0)) + Math.min(Math.max(p, q), 0); };
 function abstand(t, x, z) {

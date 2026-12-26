@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { lib, StaticBatch } from './assets.js';
 import { mtxS } from './ice2.js';
 import { LUFT } from './luft.js';
+import { fugen, manschette } from './grotte2.js';
 
 // Profil der Tore (dieselbe Kurve wie im Kit): innen 4,7 m breit, 4,0 m hoch
 export const bogen = (n, w, h, y0 = 0) => Array.from({ length: n + 1 }, (_, i) => { const p = Math.PI * (1 - i / n), c = Math.cos(p), s = Math.sin(p); return [Math.sign(c) * Math.abs(c) ** 0.78 * w / 2, Math.max(0, s) ** 0.78 * h + y0]; });
@@ -30,13 +31,19 @@ export class Grotte {
   constructor(L, group, { leicht, mood, glanz }) {
     const G = this.G = L.grotte; this.k = 0; this.group = new THREE.Group(); this.group.name = 'grotte'; group.add(this.group); this.mood = mood; this.nurAussen = []; this.nah = false; this.L = L;
     const bau = new StaticBatch({ stufen: leicht ? [9, 24, 48, 90] : [18, 44, 80], stumm: true, verdeckt: () => !this.nah });
-    for (const s of G.statics) if (lib[s.n]) { const k = s.s || 1; bau.add(s.n, mtxS(s.x, s.y, s.z, s.rot, k * (s.sx || 1), k * (s.sy || 1), k * (s.sz || 1)), 'g' + Math.floor(s.x / 24) + ',' + Math.floor(s.z / 24)); }
-    bau.build(this.group);
+    // Gänge, Kammern und Hallen bleiben lange fein: Ihre groben Fassungen haben neben den Toren Schlitze, durch die man ins Leere sieht
+    const huelle = new StaticBatch({ stufen: leicht ? [36, 52, 70, 90] : [44, 60, 80], stumm: true, verdeckt: () => !this.nah });
+    for (const s of G.statics) if (lib[s.n]) { const k = s.s || 1; (/^RK_Hoehlen(gang|rampe|kurve|kammer|halle|ende)$/.test(s.n) ? huelle : bau).add(s.n, mtxS(s.x, s.y, s.z, s.rot, k * (s.sx || 1), k * (s.sy || 1), k * (s.sz || 1)), 'g' + Math.floor(s.x / 24) + ',' + Math.floor(s.z / 24)); }
+    huelle.build(this.group); bau.build(this.group);
     // Ringe zwischen großer Halle und schmalem Gang
     const eis = lib.RK_Hoehlengang?.parts.find(p => /Eis/i.test(p.mat.name) && p.geo.attributes.color)?.mat || new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x7cc4ec, side: THREE.DoubleSide });
     const P = [], C = [], U = [], I = [], NO = []; for (const q of G.ringe) {
       const [X, Z] = G.toW(q.x, q.z), w = G.rot + q.w, c = Math.cos(w), s = Math.sin(w), n = 28, A = bogen(n, 4.62, 3.96), B = bogen(n, 4.7 * q.s + 0.7, 4.0 * q.s + 0.4), b0 = P.length / 3; for (let k = 0; k <= 3; k++) for (let i = 0; i <= n; i++) { const t = k / 3, x = A[i][0] + (B[i][0] - A[i][0]) * t, y = A[i][1] + (B[i][1] - A[i][1]) * t, tief = -0.05 - 0.55 * Math.sin(t * Math.PI) * (0.7 + 0.3 * Math.sin(i * 1.7 + k)); P.push(X + x * c + tief * s, G.y0 + q.y + y, Z - x * s + tief * c); NO.push(-s, 0, -c); U.push(x * 0.3, y * 0.3); const h = 0.35 + 0.5 * t * (0.7 + 0.3 * Math.sin(i * 2.3)); C.push(0.10 + 0.5 * h, 0.36 + 0.5 * h, 0.66 + 0.32 * h); }
       for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { const a = b0 + k * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; I.push(a, d, b, b, d, e, a, b, d, b, e, d); } }
+    // Manschetten hinter jeder Fuge zwischen zwei Bausteinen: kein Schlitz ins Leere
+    for (const f of fugen(G.teile)) for (const R of manschette(f, bogen(28, 4.62, 3.96))) { const n = R[0].length, b0 = P.length / 3, m = R.length;
+      for (const r of R) r.forEach(([x, y, z], i) => { const [a, b] = G.toW(x, z), [ma, mb] = G.toW(f.x, f.z), dx = ma - a, dy = f.y + 1.9 - y, dz = mb - b, l = Math.hypot(dx, dy, dz) || 1; P.push(a, G.y0 + y, b); NO.push(dx / l, dy / l, dz / l); U.push(i * 0.12, (x + z) * 0.3); C.push(0.27, 0.53, 0.77); });
+      for (let k = 0; k + 1 < m; k++) for (let i = 0; i + 1 < n; i++) { const a = b0 + k * n + i, b = a + 1, d = a + n, e = d + 1; I.push(a, d, b, b, d, e, a, b, d, b, e, d); } }
     if (I.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); const m = this.ringe = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: eis.map || null, emissive: 0x0c2c4c })); m.name = 'Eisringe'; this.group.add(m); }
     // Tageslicht in den Toren: von unten gesehen leuchtet der Ausgang, erst oben sieht man wieder hinaus
     this.tag = { k: { value: 0 }, c: { value: new THREE.Color(mood.M.fog[0]).lerp(new THREE.Color(0xffffff), mood.M.night || mood.M.eclipse ? 0.12 : 0.35) } };

@@ -7,6 +7,7 @@ import { lib, StaticBatch } from './assets.js';
 import { bild } from './hd.js';
 import { mtxS } from './ice2.js';
 import { bogen } from './grottenbau.js';
+import { fugen, manschette } from './grotte2.js';
 import { DG } from './duenenglanz.js';
 import { LUFT } from './luft.js';
 
@@ -88,6 +89,9 @@ export class Hoehle {
     const eigen = (g, ziel, l = li) => { const m = new THREE.Mesh(belichte(g, l), fels); m.matrixAutoUpdate = false; ziel.add(m); return m; };
     // Ringe zwischen großer Halle und schmalem Gang
     for (const [x, z, y, w, s] of ringe) { const n = 28, U = bogen(n, 4.62, 3.96), O = bogen(n, 4.7 * s + 0.8, 4.0 * s + 0.5), c = Math.cos(w), d = Math.sin(w), R = []; for (let k = 0; k <= 4; k++) R.push(U.map(([a, b], i) => { const t = k / 4, u = a + (O[i][0] - a) * t, v = b + (O[i][1] - b) * t, tief = -0.05 - 0.6 * Math.sin(t * PI) * (0.7 + 0.3 * Math.sin(i * 1.7 + k)); return [x + u * c + tief * d, y + v - 0.04, z - u * d + tief * c]; })); eigen(reihen(G, R), this.innen); }
+    // Hinter jeder Fuge zwischen zwei Bausteinen liegt eine Manschette aus Fels, damit nirgends ein Schlitz ins Leere bleibt
+    { const P = [], N = [], I = []; for (const f of fugen(G.teile)) for (const R of manschette(f, bogen(28, 4.62, 3.96))) { const g = reihen(G, R), b = P.length / 3; for (const v of g.attributes.position.array) P.push(v); for (const v of g.attributes.normal.array) N.push(v); for (const v of g.index.array) I.push(v + b); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); eigen(g, this.innen).name = 'Fugen'; }
     // Felstor im Hang: innen das Profil des Gangs, nach außen immer gröberer Stein; unten ein Streifen Boden bis zur Schwelle
     { const n = 34, ZE = G.ein[0][1], T = [[4.62, 3.96, -3.05, 0], [4.7, 4.0, -2.2, 0.05], [4.75, 4.05, -1.0, 0.1], [5.0, 4.3, -0.15, 0.18], [6.2, 5.0, 0.25, 0.4], [8.2, 6.0, -0.1, 0.6], [10.4, 7.0, -1.0, 0.8], [12.4, 7.9, -2.3, 0.9], [14.2, 8.5, -4.0, 0.8], [15.4, 8.3, -6.2, 0.4]], h = (a, b, c) => Math.sin(a * 1.7 + b * 2.3) * 0.5 + Math.sin(a * 0.9 - c * 2.9 + 1.3) * 0.35 + Math.sin(b * 3.1 + c * 1.3 + a * 2.6) * 0.3;
       const R = T.map(([w, hh, z, u], j) => bogen(n, w, hh, -0.0).map(([x, y], i) => { const g = h(i * 0.55, j * 0.9, E), rand = Math.min(1, Math.min(i, n - i) / 3), dx = Math.sign(x) * u * 0.5 * g, dy = u * 0.55 * g * rand; return [x + dx, (i === 0 || i === n ? -0.7 : y) + dy, ZE + z + u * 0.6 * h(j * 0.8 + 3, i * 0.42, 2)]; }));
@@ -113,7 +117,7 @@ export class Hoehle {
   nach(dt, t, cam) {
     const G = this.G, e = G.eingaenge[0], ab = Math.hypot(cam.x - e.x, cam.z - e.z), drin = cam.y < G.y0 + 6 && G.abstand(cam.x, cam.z) < 1.5, k = this.k = drin ? G.tiefe(cam.x, cam.z) : 0;
     this.nah = drin || ab < 34; this.innen.visible = this.nah; this.vorn.visible = k < 0.985 && ab < 160; this.tuer.visible = k > 0.3; this.tag.k.value = Math.min(1, Math.max(0, (k - 0.3) / 0.6));
-    if (this.nah) for (const q of this.stufe) { const d = Math.hypot(cam.x - q.x, cam.z - q.z) - q.r, n = d < (B.leicht ? 7 : 24); for (const m of q.nah) m.visible = n; for (const m of q.fern) m.visible = !n; }
+    if (this.nah) for (const q of this.stufe) { const d = Math.hypot(cam.x - q.x, cam.z - q.z) - q.r, n = d < 42; for (const m of q.nah) m.visible = n; for (const m of q.fern) m.visible = !n; }
     const S = this.basis, N = this.scene.fog; this.nebel ||= { c: S.c.clone(), n: S.n, f: S.f };
     if (k <= 0) { S.bg = null; S.c.copy(this.nebel.c); S.n = this.nebel.n; S.f = this.nebel.f; if (!S.fremd && this.war) { N.color.copy(S.c); N.near = S.n; N.far = S.f; } this.war = false; return; }
     this.war = true; for (const i of [3, 10, 19, 23]) LUFT[i] *= 1 - k;   // Sonnenglut, Bodennebel und Wolkenschatten gehören nach draußen
