@@ -79,7 +79,7 @@ export function werkzeug(K, o) {
     feuer: (x, z, s = 1, topf = false) => { const [a, b] = o.toW(x, z); L.fires.push({ x: a, z: b, r: 3.4 }); w.D('RF_Lagerfeuer', x, z, r() * 6, s, 0.75 * s, -0.02, { tag: 'feuer' }); K.light(a, 1.0, b, 'fire', 1.5, { fire: 1 }); if (topf) w.D('RF_Kochtopf', x + 1.7, z + 0.5, 0.4, 1, 0.5); },
     // Feuerbecken der Frosthalle mit kaltem Licht
     becken: (x, z, s = 1.1, c = 'rune') => { w.T('WE2_Becken', x, z, 0, s, 0.85 * s); w.licht(x, z, 1.7 * s, c, 1.0); },
-    quelle: (x, z, rad) => { const [a, b] = o.toW(x, z); L.springs.push({ x: a, z: b, r: rad }); w.D('RF_Quelle', x, z, r() * 6, rad / 1.9, 0, -0.10); },
+    quelle: (x, z, rad) => { const [a, b] = o.toW(x, z); if (!o.eben) L.ebne(a, b, rad + 1.6); L.springs.push({ x: a, z: b, r: rad }); w.D('RF_Quelle', x, z, r() * 6, rad / 1.9, 0, -0.10); },
     kristall: (x, z, s = 1, gross = true, c = 0) => { const [a, b] = o.toW(x, z), rad = (gross ? 1.1 : 0.55) * s; L.crystals.push({ x: a, z: b, s, rad, rot: r() * 6.283, n: gross ? 'RF_KristallGross' : 'RF_KristallMittel', c }); L.col.addCircle(a, b, rad, 'kristall'); },
     klein: (n, x, z, s = 1, glow = 0) => { const [a, b] = o.toW(x, z); L.small.push({ n: 'RF_' + n, x: a, z: b, rot: r() * 6.283, s, ...(glow ? { glow: 1 } : {}) }); },
     baum: (n, x, z, s = 1) => { const [a, b] = o.toW(x, z); L.trees.push({ n: 'RF_' + n, x: a, z: b, rot: r() * 6.283, s, col: 1 }); L.col.addCircle(a, b, 0.4 * s, 'tree'); },

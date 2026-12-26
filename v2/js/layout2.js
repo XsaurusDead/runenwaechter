@@ -66,7 +66,7 @@ export function makeLayout2(seed = 4711) {
   const sBot = baseH(cx, C.stairs.z1 + 1);
   C.stairs.y1 = sBot;
   // Orte mit Aufbauten (Lager, Ruine, Siegel …) liegen auf einer ebenen Fläche: sonst hängen Zelte, Platten und Kreise am Hang in der Luft
-  const pads = [], pad = (x, z, r2, b = 6) => pads.push({ x, z, r: r2, b, h: baseH(x, z) });
+  const pads = [], quellPads = [], pad = (x, z, r2, b = 6) => pads.push({ x, z, r: r2, b, h: baseH(x, z) });
   // Schneedünen: vom Wind geformte Wellen (Kamm alle ~12 m, zum Lee hin steiler) in Flecken auf den freien Schneefeldern; Wege, Orte, See, Spalte und Rand bleiben glatt
   let duenen = null;
   for (const e of G.eingaenge) { const [x, z] = e.toW(0, 6); pads.push({ x, z, r: 9.5, b: 9, h: G.y0 }); }
@@ -82,11 +82,14 @@ export function makeLayout2(seed = 4711) {
     // Eisbrücken: gewölbter Steg (Scheitel 0,89 m über dem Boden, an den Enden 0,14 m), quer über die Spalte
     if (cd < 5.6) for (const b of crev.bridges) { const ux = (crev.bx - crev.ax) / crev.len, uz = (crev.bz - crev.az) / crev.len, bx = crev.ax + ux * b * crev.len, bz = crev.az + uz * b * crev.len, q = (x - bx) * ux + (z - bz) * uz, sq = (x - bx) * -uz + (z - bz) * ux;
       if (Math.abs(q) < 1.55 && Math.abs(sq) < 5.2) h = Math.max(h, baseH(bx, bz) - 0.05 + 0.89 - 0.03 * sq * sq); }
-    return x * x + z * z > 14400 ? G.dach(x, z, h) : h;
+    if (x * x + z * z > 14400) h = G.dach(x, z, h);
+    for (const p of quellPads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.b) h += (p.h - h) * sm(p.r + p.b, p.r, d); }   // zuletzt, damit weder Nachbarplatz noch Gletscherhügel sie wieder schräg stellt
+    return h;
   };
   // Boden unter den Füßen: draußen das Gelände, in den Grotten deren Boden. oberAt ist immer das sichtbare Gelände
   const steg = L.stege = [];   // begehbare Brücken über dem Gelände { x, z, c, s, y, hoch, l, b }
   const heightAt = (x, z) => { const u = x * x + z * z > 22500 ? G.boden(x, z) : null; if (u != null) return u; let h = oberAt(x, z); for (const q of steg) { const dx = x - q.x, dz = z - q.z, a = dx * q.c - dz * q.s, b = dx * q.s + dz * q.c; if (Math.abs(a) <= q.l && Math.abs(b) <= q.b) h = Math.max(h, q.y + q.hoch * (1 - (a / q.l) ** 2)); } return h; };
+  L.ebne = (x, z, r2) => { quellPads.push({ x, z, r: r2, b: 4, h: oberAt(x, z) }); };   // Boden unter einer heißen Quelle eben machen, sonst läuft das Wasser auf einer Seite in den Schnee
   L.heightAt = heightAt; L.oberAt = oberAt; L.drin = G.drin; L.navR = R3 + 105; L.ceilAt = (x, z) => x * x + z * z > 22500 ? G.decke(x, z) : Infinity;
   L.walk = (x, z) => Math.hypot(x, z) < WALK3 && !inCrev(x, z) || G.drin(x, z, 0.1);
   // Talrand: Kette aus Strecken; an den Eingängen der Grotten schließt sie an den Gletscherhügel an
