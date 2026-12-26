@@ -512,5 +512,7 @@ const TUN = {
 };
 export const bwArten = () => Object.keys(TUN);
 // Weitere Bilder anmelden (bossbild.js) und die Werkzeuge dafür
+// Modelle der Ebenen, die ein Boss (auch einer anderen Ebene) als Effekt benutzt: auslagern.js lässt sie geladen
+export const bossmodelle = () => new Set(Object.values(VORRAT).flat().map(q => q[0]).filter(n => !lib['BW_' + n]));
 export const neueBilder = (o) => Object.assign(TUN, o), neueWucht = (o) => Object.assign(WUCHT, o), wuchtVon = (w) => WUCHT[w], neueModelle = (id, L) => { for (const m of L) { const a = VORRAT[id].find(q => q[0] === m[0]); if (a) { a[1] = Math.max(a[1], m[1]); a[2] = Math.max(a[2], m[2]); } else VORRAT[id].push(m); } };
 export const themen = ART, uhrzeit = ZEIT, bodenstoff = (v, f, u, extra) => { const m = stoff(v, KOPF + f + ENDE, extra); Object.assign(m.uniforms, u); return m; }, bwLeicht = () => LEICHT;

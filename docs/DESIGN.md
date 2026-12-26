@@ -1203,6 +1203,9 @@ Alles passiert nur im Bild, die Simulation entfernt den Gegner wie bisher.
   in der `FOOT…`-Tabelle der Ebene.
 - **Nur eine Welt im Speicher:** Eine Ebene wird beim Betreten gebaut und beim Verlassen freigegeben (`dropWorlds` in `main.js`).
   Jede Welt braucht dafür `dispose()`.
+- **Nur die Netze der gespielten Ebene (`v2/js/auslagern.js`, 26.12.2026):** Beim Betreten einer Ebene wandern die Zahlenfelder der anderen Bausätze in je einen
+  Blob außerhalb der Seite und kommen erst zurück, wenn ihre Ebene wieder gebaut wird. Nach allen fünf Ebenen in einer Sitzung: 554 statt 766 MB (Brillen-Fassung,
+  gemessen im Schloss). Setzt eine Ebene Bausteine einer anderen ein, müssen sie in `IMMER` (Geschosse) oder in `bossmodelle()` stehen, sonst bleiben sie unsichtbar.
 - **Schlanker Start:** Vor dem Hauptmenü laden nur Schloss, Stäbe und Beute. Ebene 1 und die Zaubereffekte folgen im Hintergrund, die
   jeweils nächste Ebene lädt schon beim Sieg.
 - **Vorwärmen (`v2/js/warm.js`):** Solange das Bild schwarz ist, werden alle Shader der Ebene übersetzt (Welt, Gegner, Beute,

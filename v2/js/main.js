@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { still, setView, setSperre, knochenVorab } from './scenegraph.js';
 import { sichten, ZELLEN } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
+import { nurEbene } from './auslagern.js';
 import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT, lib } from './assets.js';
 import { LEVEL_MODS } from './levels.js';
 import { mountHerzblatt, remoteBook } from './herzblatt.js';
@@ -121,7 +122,7 @@ const applyGraphics = () => { post.set(SET.post); renderer.toneMapping = TONE[SE
 applyGraphics();
 // Ebenen: Nummer -> { layout, world }. Im Speicher liegt immer nur die Welt, in der gerade gespielt wird: Sie wird beim Betreten gebaut
 // (jeder Run würfelt eine neue Karte) und beim Verlassen wieder freigegeben.
-const WORLDS = {}, levelLoads = {}, levelMobs = {};
+const WORLDS = {}, levelLoads = {}, levelMobs = {}, levelDa = new Set();   // levelDa: Ebenen, deren Bausätze vollständig geladen sind (auslagern.js)
 function dropWorlds() { holoMap?.forget(); herzblatt?.vergiss?.(); for (const a of avatars.values()) a.map?.forget(); inhaltWeg(); for (const id of Object.keys(WORLDS)) { const w = WORLDS[id].world; delete WORLDS[id]; w.dispose(); scene.remove(w.group); } }
 // Jeder Run würfelt eine neue Karte. Zum Testen lässt sich der Seed festlegen: ?seed=123 (oder zur Laufzeit __g.seed = 123)
 const TEST = { seed: +new URLSearchParams(location.search).get('seed') || 0, skip: +new URLSearchParams(location.search).get('skip') || 0, n: 0 };   // skip=N: nur jedes N-te Bild zeichnen (automatische Tests ohne Grafikkarte)
@@ -140,7 +141,7 @@ let rest = null; const KIT = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 const loadRest = () => rest ||= loadKit('assets/stage1.glb').catch(e => { rest = null; throw e; });
 // Kleinteile aus dem ersten Bausatz (Flaschen, Käfige, Holz- und Steinstoffe), die Ebene 1 noch braucht
 let klein = null; const ladeKlein = () => klein ||= Promise.all(['stage1_schloss', 'hub'].map(n => loadKit(`assets/${n}.glb`))).catch(e => { klein = null; throw e; });
-const loadLevel = (id) => levelLoads[id] ||= (FASSUNG.pc = !lightKits(), 0) || Promise.all([ladeKlein(), ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).catch(e => { levelLoads[id] = null; throw e; });
+const loadLevel = (id) => levelLoads[id] ||= (FASSUNG.pc = !lightKits(), 0) || Promise.all([ladeKlein(), ladeBeute(), ladeKarte(id, lightKits()), ladeBosswerk(loadKit, lightKits()), ladeZauberwerk(loadKit, lightKits()), LEVEL_MODS[id].load({ loadKit, loadCreature: (k, url) => { (levelMobs[id] ||= new Set()).add(k); return loadCreature(k, url); }, light: lightKits() })]).then(() => kitHD(KIT[id]).geladen ? null : loadRest()).then(() => { levelDa.add(id); }).catch(e => { levelLoads[id] = null; throw e; });
 for (const l of LEVELS) l.built = LEVEL_MODS[l.id].ready !== false;
 // Zum Testen: ?nebel=30 lässt den Nebel schon nach 30 Sekunden aufziehen
 const FOG_START = +new URLSearchParams(location.search).get('nebel') || 900;
@@ -1028,7 +1029,7 @@ async function beginLevel(lvl, diff, carry, seed) { tempo.neueWelt();
   announcer.mesh.visible = false; annT = 0; reise.zeige(lvl, diff, online(), renderer.getDrawingBufferSize(new THREE.Vector2()).y);
   // Laden, solange Daten kommen: reißt das Netz ab, geht es zurück ins Schloss statt im Schwarzen zu hängen
   const zahl = (x) => x.toLocaleString('de-DE', { maximumFractionDigits: 0 }), schau = () => { const s = ladestand(lvl.id, lightKits()); reise.stand(s.k < 0.995 ? `Die Welt kommt herbei … ${zahl(s.da)} von ${zahl(s.alles)} MB` : 'Die Welt wird ausgepackt …', 0.70 * s.k); }, uhr = setInterval(schau, 200);
-  try { await geduldig(loadLevel(lvl.id)); }
+  try { await Promise.all([geduldig(loadLevel(lvl.id)), nurEbene(lvl.id, levelDa, scene)]); }   // nebenbei: Netze der anderen Ebenen aus dem Arbeitsspeicher (auslagern.js)
   catch (e) { if (tok !== loadTok) return; levelLoads[lvl.id] = null; MP.myRun = null; enterHub(); announce([{ t: 'Die Ebene konnte nicht geladen werden', c: '#ff9a7a' }, { t: 'Prüfe die Internetverbindung und versuche es erneut', c: '#d8cce8' }], 5); return; }
   finally { clearInterval(uhr); }
   if (tok !== loadTok) return;   // inzwischen zurück im Menü oder Schloss
