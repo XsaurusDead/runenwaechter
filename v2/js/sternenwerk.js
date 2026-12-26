@@ -8,6 +8,7 @@
 // nicht aus den Lichtern der Ebene: Eine Tafel ist überall gleich gut zu lesen. Fehlt das Kit, bleibt alles bei den flachen Tafeln.
 import * as THREE from 'three';
 import { lader } from './lader.js';
+import { NAH, ladeNahbild } from './nahbild.js';
 
 const TAU = Math.PI * 2, MAXT = 40, SW = { an: false, leicht: false, st: {}, um: null, himmel: null, uhr: { value: 0 } };
 export const werkDa = () => SW.an, werkStueck = (n) => SW.st[n];
@@ -15,7 +16,7 @@ export const werkDa = () => SW.an, werkStueck = (n) => SW.st[n];
 export async function ladeSternenwerk(leicht) {
   if (SW.an) return;
   try {
-    const g = await lader.loadAsync('assets/sternenwerk' + (leicht ? '_mobil' : '') + '.glb'); SW.leicht = !!leicht;
+    const g = await lader.loadAsync('assets/sternenwerk' + (leicht ? '_mobil' : '') + '.glb'); SW.leicht = !!leicht; if (leicht) await ladeNahbild(true);
     g.scene.traverse(o => { if (o.isMesh && o.userData.mass) { const geo = o.geometry; SW.st[o.name.replace('SW_', '')] = { geo, ...o.userData }; } });
     SW.um = umgebung(); SW.himmel = himmel(leicht ? 256 : 512); SW.an = !!SW.st.Rahmen;
   } catch (e) { console.warn('Sternenwerk fehlt, die Tafeln bleiben flach', e); }
@@ -108,7 +109,7 @@ void main() {
 export const VORN = 'gl_Position.z = gl_Position.w * (0.02 * (gl_Position.z / gl_Position.w + 1.0) - 1.0);';
 
 const FRAG = `
-uniform samplerCube uUm; uniform sampler2D uHimmel, uBlatt; uniform float uT, uAuf, uHell, uWach, uPuls; uniform vec4 uBild, uStand; uniform vec3 uTon, uStein, uFA, uFB, uFC; uniform vec4 uNeig;
+uniform samplerCube uUm; uniform sampler2D uHimmel, uBlatt, uNah; uniform float uT, uAuf, uHell, uWach, uPuls; uniform vec4 uBild, uStand; uniform vec3 uTon, uStein, uFA, uFB, uFC; uniform vec4 uNeig;
 varying vec4 vF; varying vec3 vN, vE, vP; varying vec4 vX; varying float vArt; varying vec4 vI;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 um(vec3 r, float rau) { vec3 c = textureCube(uUm, r, rau).rgb; return c * c; }
@@ -154,6 +155,9 @@ void main() {
 #ifdef SCHEIN
   float l = length(vN.xy), s = exp(-l * l * 4.5) - 0.011; vec2 st = abs(vN.xy); s += 0.55 * exp(-min(st.x, st.y) * 34.0) * max(0.0, 1.0 - l) * max(0.0, 1.0 - l); gl_FragColor = vec4(c * max(0.0, s) * (0.75 + 0.25 * sin(uT * 2.1 + vX.x * 9.0)) * uHell * uAuf * uPuls, 1.0);
 #else
+  #ifdef NARBUNG
+  if (art == 15) { vec3 nk = texture2D(uNah, vP.xy * 9.0 + vP.z * 5.0).rgb, qx = normalize(cross(vec3(0.02, 1.0, 0.03), n)); c *= 0.35 + 1.235 * nk.b; n = normalize(n + (qx * (nk.r - 0.5) + cross(n, qx) * (nk.g - 0.5)) * 1.5); }   // Narbung des Buchleders
+  #endif
   float ne = max(0.0, dot(n, e)); vec3 r = reflect(-e, n);
   if (art == 10 || art == 0) {
     #ifndef PLATTE
@@ -239,7 +243,7 @@ void main() {
 const FARBE = (h) => new THREE.Color(h);
 export const gemein = (bild) => ({ uM: { value: 1 }, uT: SW.uhr, uVorn: { value: 0 }, uWelt: { value: 0 }, uAuf: { value: 1 }, uTief: { value: 0 }, uBild: { value: bild || new THREE.Vector4(0.5, 0.375, 0, 0) }, uUm: { value: SW.um }, uHimmel: { value: SW.himmel }, uBlatt: { value: null }, uHell: { value: 1 }, uWach: { value: 1 }, uPuls: { value: 1 }, uStand: { value: new THREE.Vector4(1, 1, 1, 6) }, uTon: { value: new THREE.Vector3(1, 1, 1) }, uStein: { value: new THREE.Vector3(0.75, 0.95, 1) }, uFA: { value: FARBE(0xff3a52) }, uFB: { value: FARBE(0xffb638) }, uFC: { value: FARBE(0x3aa8ff) }, uNeig: { value: new THREE.Vector4() } });
 function stoff(U, def = {}, schein = false) {
-  const d = { ...def }; if (SW.leicht) d.LEICHT = 1; if (schein) d.SCHEIN = 1; const vorn = !!U.uVorn.value;
+  const d = { ...def }; if (SW.leicht) { d.LEICHT = 1; if (NAH.value && d.KARTE) { d.NARBUNG = 1; U.uNah = NAH; } } if (schein) d.SCHEIN = 1; const vorn = !!U.uVorn.value;
   return new THREE.ShaderMaterial({ name: 'Sternenwerk', uniforms: U, defines: d, vertexShader: VERT, fragmentShader: FRAG, fog: false, toneMapped: false, transparent: schein || vorn, depthWrite: !schein, blending: schein ? THREE.AdditiveBlending : vorn ? THREE.NoBlending : THREE.NormalBlending });
 }
 

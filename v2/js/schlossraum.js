@@ -3,6 +3,7 @@
 // Dazu die Sichtprüfung: Was hinter einer geschlossenen Tür oder außerhalb des Türausschnitts liegt, wird nicht gezeichnet.
 import * as THREE from 'three';
 import { eigenesMat } from './assets.js';
+import { NAH, nahkorn } from './nahbild.js';
 
 const STOFF = new Map(), OHNE = new Map(), HELL = 3.2;   // HELL: hellster Wert, den eine Ecke tragen kann
 export const FLACKER = { value: 0 };
@@ -21,12 +22,13 @@ function schreibe(s) {
         float gold = smoothstep(0.16, 0.40, diffuseColor.r - diffuseColor.b) * smoothstep(0.24, 0.5, diffuseColor.r), h = max(dot(normal, rh), 0.0), fr = pow(1.0 - max(dot(normal, rv), 0.0), 4.0);
         reflectedLight.indirectDiffuse += rL * rk * (gold * vec3(1.0, 0.80, 0.46) * (pow(h, 26.0) * 0.95 + 0.10) + vec3(0.9, 0.85, 0.8) * pow(max(dot(mix(nonPerturbedNormal, normal, 0.6), rh), 0.0), 48.0) * 0.13) + rL * fr * 0.05; }`)
     .replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '');
+  if (NAH.brille) nahkorn(s, '', 0.55);   // Brille: feine Körnung aus der Nähe
 }
 // Stoff eines Bausteins für das Raumlicht (gemeinsam für alle Räume). farbig: mit Eckfarbe, damit das Spiel Tapeten und Tücher einfärben kann
 export function raumstoff(mat, farbig = false) {
   const k = mat.uuid + (farbig ? '|f' : ''); let m = STOFF.get(k); if (m) return m;
-  if (!mat.isMeshLambertMaterial || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) { STOFF.set(k, mat); return mat; }   // bewegte Teile behalten ihren Stoff und bekommen die beweglichen Lichter
-  m = eigenesMat(mat); m.userData = { shared: true, sippe: 'raum' }; if (farbig) m.vertexColors = true; m.onBeforeCompile = schreibe; m.customProgramCacheKey = () => 'raumlicht'; m.name = mat.name + '_raum';
+  if (!mat.isMeshLambertMaterial || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && mat.userData.sippe !== 'nahkorn') { STOFF.set(k, mat); return mat; }   // bewegte Teile behalten ihren Stoff und bekommen die beweglichen Lichter
+  m = eigenesMat(mat); m.userData = { shared: true, sippe: 'raum' }; if (farbig) m.vertexColors = true; m.onBeforeCompile = schreibe; m.customProgramCacheKey = () => 'raumlicht' + NAH.brille; m.name = mat.name + '_raum';
   STOFF.set(k, m); if (farbig) OHNE.set(m, mat); return m;
 }
 export const istRaumstoff = (m) => m.onBeforeCompile === schreibe;

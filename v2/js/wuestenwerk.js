@@ -8,6 +8,7 @@ import { ladeHD, tauscheHD, fuerEbene } from './hd.js';
 import { moveMaterial } from './rfmove.js';
 import { ersetze, starr } from './wiesenwerk.js';
 import { SANDTON } from './duenenglanz.js';
+import { nahkorn } from './nahbild.js';
 
 const WIND = [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0], RAH = [0.14834, 0, 0.98894], REIHE = [0.57346, 0, 0.81923];
 const tuch = (weg, hoch, hz, takt, achse = [0.98894, 0, -0.14834]) => [0, ...achse, 0, hz, 0, 0, 1, 1, hoch, 0, weg, takt];   // hängender Stoff: Weg am Saum, Höhe des Tuchs
@@ -35,12 +36,12 @@ let NEU = false; const glanz = new Map();
 const glanzstoff = (m) => { if (!glanz.has(m)) { const c = m.clone(); c.name = m.name + '_Glanz'; c.userData = { ...m.userData, shared: true }; if (c.emissiveMap) { c.emissive.setRGB(1, 1, 1); c.emissiveIntensity = 1.5; } glanz.set(m, c); } return glanz.get(m); };
 // Sandhügel am Fuß haben die Farbe des Bodens der jeweiligen Stimmung; ihre Ecken liegen in der Bildlage eine Bildhöhe weiter oben (tools/wuestenwerk/sandton.py)
 function sandton(m) {
-  if (m.userData.sippe) return; m.userData.sippe = 'wksand';
-  m.onBeforeCompile = (sh) => { sh.uniforms.uSandTon = SANDTON; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSandTon;').replace('#include <color_fragment>', `#include <color_fragment>
+  const nah = m.userData.sippe === 'nahkorn'; if (m.userData.sippe && !nah) return; m.userData.sippe = 'wksand' + nah;
+  m.onBeforeCompile = (sh) => { if (nah) nahkorn(sh); sh.uniforms.uSandTon = SANDTON; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSandTon;').replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef USE_MAP
   if (vMapUv.y > 1.0) diffuseColor.rgb = uSandTon * vec3(1.0, 0.98, 0.93) * min(0.76, 0.10 + 0.60 * dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) / 0.40);
 #endif`); };
-  m.customProgramCacheKey = () => 'wksand'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'wksand' + nah; m.needsUpdate = true;
 }
 export async function ladeWueste(loadKit, leicht) {
   if (NEU || !lib.DG_Saguaro || !await ladeHD(loadKit, 'wuestenwerk', 'WK', leicht)) return; NEU = true;

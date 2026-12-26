@@ -97,8 +97,8 @@ function felsunterseiten() {
   }
 }
 function sandstoff(m) {
-  if (m.userData.sippe || m.userData.dgSand) return; const vor = m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? m.onBeforeCompile : null, key = vor ? m.customProgramCacheKey.call(m) : '';   // bewegte Teile behalten ihren Shader
-  m.userData[vor ? 'dgSand' : 'sippe'] = 'dgsand';
+  const nah = m.userData.sippe === 'nahkorn'; if ((m.userData.sippe && !nah) || m.userData.dgSand) return; const vor = m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? m.onBeforeCompile : null, key = vor ? m.customProgramCacheKey.call(m) : '';   // bewegte Teile behalten ihren Shader
+  m.userData[vor && !nah ? 'dgSand' : 'sippe'] = nah ? 'dgsandkorn' : 'dgsand';
   m.onBeforeCompile = (sh, r) => { if (vor) vor.call(m, sh, r); sh.uniforms.uSandTon = SANDTON; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSandTon;').replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef USE_MAP
   { float hell = step(0.3425, vMapUv.y) * step(vMapUv.y, 0.3925); diffuseColor.rgb = mix(diffuseColor.rgb, uSandTon * (0.35 + 0.65 * dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) / 0.40), hell); }

@@ -11,6 +11,7 @@ import { fernstufen, horizont, vorstufen } from './mondschloss.js';
 import { rueckseiten } from './rueckseiten.js';
 import { moveMaterial } from './rfmove.js';
 import { feuerFuer } from './feuer.js';
+import { nahkit } from './nahbild.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOR = /^duenenglanz_mobil/, frueher = async (datei) => { if (VOR.test(datei)) await vorstufen('assets/' + datei + '_vor.bin').catch(e => console.warn('Vorstufe fehlt:', datei, e)); };   // Kits mit einer zusätzlichen Stufe vor der ersten
@@ -44,7 +45,7 @@ export const KORN = (probe) => ` float korn = 1.0 - smoothstep(1.6, 5.0, weg); i
 export async function ladeHD(loadKit, datei, pfx, leicht) {
   const k = kitHD(pfx); if (k.geladen) return true; const u = 'assets/' + datei + (leicht ? '_mobil' : '');
   try { await loadKit(u + '.glb'); } catch (e) { console.warn('HD-Kit fehlt, es bleibt beim alten Bausatz:', u, e); return false; }
-  k.geladen = true; k.leicht = leicht; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', u, e)); await frueher(datei + (leicht ? '_mobil' : '')); if (RUECK.test(datei)) await rueckseiten(u + '_rueck.bin').catch(e => console.warn('Rückseiten fehlen:', u, e)); await ferner(datei + (leicht ? '_mobil' : '')); await feuerFuer(pfx, leicht); return true;
+  k.geladen = true; k.leicht = leicht; await fernstufen(u + '_fern.bin').catch(e => console.warn('Fernstufen fehlen, alles bleibt fein:', u, e)); await frueher(datei + (leicht ? '_mobil' : '')); if (RUECK.test(datei)) await rueckseiten(u + '_rueck.bin').catch(e => console.warn('Rückseiten fehlen:', u, e)); await ferner(datei + (leicht ? '_mobil' : '')); await feuerFuer(pfx, leicht); if (leicht) await nahkit(pfx, lib); return true;
 }
 
 // Zusatzkit ohne Bilder (tools/assets/kit_schonend.mjs): seine Bausteine ersetzen die gleichnamigen des Hauptkits und bekommen dessen Stoffe
