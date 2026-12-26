@@ -1,5 +1,5 @@
 // Ebene 5, Weg vom Startraum zum Schwarzen Tor: sechs große Abschnitte im Fels, reine Rechnung ohne Darstellung (glutthron.js zeichnet sie).
-//   Startraum → Drachengerippe → Glutstrom (Damm zwischen Lavaflüssen) → Lavakessel → Kettenbrücke → Kolonnade der Wächter → Seelenkammer → Dornengang → Kettengang → Torhof → enger Hals durch das Tor
+//   Startraum → Drachengerippe → Glutstrom (Damm zwischen Lavaflüssen) → Lavakessel → Kettenbrücke → Kolonnade der Wächter → Seelenkammer → Dornengang → Kettengang → Torhof → glühender Schlund → enger Hals durch das Tor
 // Jeder Teil hat zwei Umrisse: den Boden (hw, r) und den Raum bis zur Felswand (aw, ar). Wo der Raum breiter ist (offen), fließt dazwischen Lava.
 import { makeRng } from './rng.js';
 import { steg, stegort, steghoehe } from './bauplan5.js';
@@ -10,7 +10,7 @@ const seg = (n, a, b, hw, aw, h, offen = 0) => { const l = hyp(b[0] - a[0], b[1]
 export const TEILE5 = [
   kreis('start', RAUM5.x, RAUM5.z, RAUM5.r, RAUM5.r + 0.4, 12.5), seg('rippen', [0, 179], [0, 153], 5.2, 5.6, 10.4), kreis('ecke1', 0, 153, 5.8, 8.2, 12.5, 1), seg('strom', [0, 153], [27, 153], 2.7, 8.2, 12.5, 1),
   kreis('kessel', 27, 153, 6.6, 11.4, 16, 1), seg('schlucht', [27, 153], [27, 129], 0, 8.2, 13, 1), kreis('wende', 27, 124, 7.4, 7.8, 11), seg('kolonnade', [27, 124], [-22, 124], 6.0, 6.4, 12.2), kreis('seelen', -22, 124, 8.8, 9.2, 13),
-  seg('dornen', [-22, 124], [-22, 102], 4.4, 4.8, 9.6), kreis('ecke5', -22, 102, 5.2, 5.6, 10.2), seg('ketten', [-22, 102], [0, 102], 4.4, 4.8, 9.6), kreis('torhof', 0, 102, 7.6, 8.0, 11.5), seg('hals', [0, 102], [0, 77], 1.9, 2.02, 5.6),
+  seg('dornen', [-22, 124], [-22, 102], 4.4, 4.8, 9.6), kreis('ecke5', -22, 102, 5.2, 5.6, 10.2), seg('ketten', [-22, 102], [0, 102], 4.4, 4.8, 9.6), kreis('torhof', 0, 102, 7.6, 8.0, 11.5), seg('hals', [0, 102], [0, 77], 1.9, 2.02, 5.6), seg('schlund', [0, 94], [0, 85.2], 3.3, 3.55, 8.8),
 ];
 const T = Object.fromEntries(TEILE5.map(t => [t.n, t]));
 const ort = (t, x, z) => { const dx = x - t.ax, dz = z - t.az; return [dx * t.ux + dz * t.uz, dx * t.uz - dz * t.ux]; };   // [längs, quer]
@@ -116,6 +116,9 @@ export function richteGang(L, col, y) {
     b5('Galgen', -14.4, 98.7, 0.3, 1.15, 0.8); licht(-14, 2.5, 99.8, 6, VIOLETT); for (const [a, s] of [[7.7, -1], [13.6, 1]]) { const [x, z, r] = wandseite(t, a, s, 0.6); gruppe(x, z, r); } for (const [a, s] of [[13.2, -1]]) { const [x, z, r] = wandseite(t, a, s, 0.5); fackel(x, z, r); } auge(-12.4, 106.8, 0, -1, 3.4); }
   // ---- Torhof: die Höllenglocke vor dem Schwarzen Tor, ein Drachentor fasst den engen Durchgang ein
   { const K = T.torhof; st('DammTor', 0, 94.7, 0, [0.86, 0.80, 0.86]); for (const s of [-1, 1]) col.addCircle(s * 3.1, 94.7, 0.85, 'haus'); licht(0, 5.2, 95.4, 8, [0.9, 0.36, 0.10]); st('Hoellenglocke', K.x + 4.6, K.z + 3.0, -2.2, 1.35, 0); { const w = -2.2, c = Math.cos(w), n = Math.sin(w); for (const s of [-1, 1]) col.addCircle(K.x + 4.6 + s * 1.75 * c, K.z + 3.0 - s * 1.75 * n, 0.75, 'haus'); } licht(K.x + 4.2, 3.2, K.z + 2.6, 9); b5('Medaillon', K.x, K.z, 0, 0.95); for (const s of [-1, 1]) { neu('Hoellenwaechter', K.x + s * 4.5, K.z - 4.5, -s * 0.5, 0.72, [[-1.0, 0, 1.55, 8], [1.0, 0, 1.55, 8]]); fackel(K.x + s * 2.55, K.z - 6.75, -s * 0.36); } seele(K.x - 3.4, K.z + 2.6, 1, 11.9); fackel(K.x - 1.4, K.z + 7.0, PI - 0.2); gruppe(K.x + 1.9, K.z + 6.4, PI + 0.3, 0.9); }
+  // ---- Schlund: letzter Raum vor dem Schwarzen Tor, beidseitig hohe Lavafenster, dazwischen ein Rippenbogen mit Rückgrat
+  { for (const z of [91.65, 87.35]) for (const s of [-1, 1]) { neu('Lavafenster', s * 3.45, z, -s * PI / 2, 0.72); col.addSeg(s * 3.13, z - 2.0, s * 3.13, z + 2.0, 0.43, 'haus').top = y + 6.9; licht(s * 2.3, 3.4, z, 6.5, LAVA); glut(s * 1.9, z, 0.55); }
+    neu('Rippenbogen', 0, 89.5, 0, 0.68, [[-5.2, 0, 0.9], [5.2, 0, 0.9]]); neu('Rueckgrat', 0, 91.3, 0, 0.68); licht(0, 5.0, 89.5, 7, [1.0, 0.42, 0.14]); for (const [x, z, w, s] of [[-2.2, 89.1, 0.9, 1.1], [2.25, 90.0, -1.2, 0.9], [2.0, 86.0, -0.6, 1.0]]) st('Schaedel', x, z, w, s); auge(0.9, 94.0, 0, -1, 7.2); auge(-0.9, 94.0, 0, -1, 7.2); }
   // ---- Riesenketten quer durch Schlucht und Glutstrom: { n, von, bis, s }
   for (const [von, bis, s] of [[[18.6, y + 11.5, 142.4], [35.4, y + 5.6, 136.2], 1.5], [[35.4, y + 11.8, 144.0], [18.6, y + 6.4, 133.0], 1.35], [[8.8, y + 11.2, 144.6], [11.8, y + 6.0, 161.4], 1.35], [[20.6, y + 10.6, 161.4], [17.8, y + 5.2, 144.6], 1.5], [[36.0, y + 13.5, 147.6], [17.2, y + 9.6, 158.6], 1.4]]) S.push({ n: 'Kettenzug', x: (von[0] + bis[0]) / 2, z: (von[2] + bis[2]) / 2, von, bis, s, hoch: 6 });
   const camps = [{ id: 'l5rippen', x: 0, z: 159, mobs: ['imp', 'hound', 'imp'], tight: 2.6, wake: 15 }, { id: 'l3gang', x: 13.5, z: 153, mobs: ['imp', 'imp', 'hound'], tight: 1.6, wake: 16 }, { id: 'l5kolonnade', x: 1.5, z: 124, mobs: ['brute', 'hound', 'hound'], tight: 2.6, wake: 17 }, { id: 'l3gang2', x: -21, z: 124, mobs: ['watcher', 'imp', 'spitter', 'imp'], tight: 2.8, wake: 15 }, { id: 'l5ketten', x: -8, z: 102, mobs: ['imp', 'spitter', 'hound'], tight: 2.4, wake: 14 }];

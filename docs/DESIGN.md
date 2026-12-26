@@ -1731,6 +1731,8 @@ Jede Ebene empfängt den Spieler mit einem gestalteten Platz, `L.ankunft` ist se
 
 **Wegränder (Ebene 2 und 4):** Entlang aller Wege steht alle paar Schritte etwas am Rand, abwechselnd links und rechts: im Eis Beerenbüsche, Eislaternen, Zäune, Kristalle, Steinmänner und Trittsteine (`wegrand2` in `weite2.js`), in der Wüste Kakteen, Laternen, Amphoren, Bernstein, Säulenreste und kleine Schreine (`wegrand4` in `weite4.js`). Orte, Lager, Brücken und Wasser bleiben frei.
 
+**Schlund (Ebene 5):** Zwischen dem Hof der Höllenglocke und dem Schwarzen Tor weitet sich der enge Hals zu einem 8,8 m hohen Raum mit vier Lavafenstern und einem Rippenbogen (`schlund` in `gang5.js`).
+
 ## Bildpacker für die Brille (`packbild.js`)
 
 - **Was:** Nach dem Hochladen rechnet die Grafikkarte jedes große Bild (ab 256 × 256) in ASTC 4×4 um: ein Byte je Bildpunkt statt vier. Der Bildspeicher einer Ebene sinkt auf etwa ein Drittel, und beim Zeichnen liest die Karte viel weniger. Dateien und Downloads bleiben gleich. Gebaut vom Artist der Gruppe (Paket 78).
