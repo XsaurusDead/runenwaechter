@@ -1688,3 +1688,13 @@ gewählten Besen vor. Bei Windhild gibt es je Besen zehn Skins gegen Münzen, ab
 - **Leben:** Entenfamilien, Fische, Libellen und Seerosen am zweiten See, mehr Schwalben, Falter, Glühwürmchen, Schafe, Hühner, Ballons und Pilzhäuser; die neuen Häuser sind bewohnt (`stuben.js`).
 - **Zeichnen:** Große Bauten als Fernstufen, mittlere Stücke bis 122 m (Brille), Kleinkram in Mauern bis 70 m. Blumen und Kleinpflanzen sind Instanzen (`Scatter`); als ein Netz lägen sie mit 400 MB im Grafikspeicher.
 - **Holokarte:** Namen der Orte, zweiter See und Häuser. Die Miniaturen des Dorfkits erzeugt `BAUTEN='../dorf' … node tools/arena/karte.mjs 1` (`v2/assets/bauten/b1_karte*.bin`).
+
+## Versunkene Wüste in doppelter Größe (`weite4.js`, `pyramidenbau.js`)
+
+- **Fläche:** Radius 190 m statt 132 m, rund 88 000 m² begehbar. Gelände 440 × 440 m (`FELD4`), Höhlendecke bis 66 m, zwei Reihen Felsen am Höhlenrand.
+- **Sechs Pyramiden:** Stufen, Knick, Ziegel, Obsidian, Schief, Garten. Jede Karte hat alle sechs, gemischt verteilt (`verteileArten`); Halle, Säulen, Wandbilder und Prunkstücke gehören zur Art (`richtePyramide`). Außenmaße, Tor und Halle sind gleich geblieben, `walls(p)` gilt also für alle.
+- **Zwölf große Orte:** Karawanserei, Felsentempel der Kolosse, Versunkenes Viertel, Lotusquellen (zweiter See mit Damm und Insel, heilt), Tal der Gräber, Tempel der Löwin, Versunkene Flotte, Große Sonnenuhr, Bernsteinschlucht, Blühendes Tal, Nomadenlager (Feuer heilt), Sternwarte des Thot. `waehleOrte4()` verteilt sie, `schliesseAn4()` legt Wege und Querwege, `baueOrte4()` stellt sie auf (Truhen, Gegner, Lichter, genaue Kollision). Dazu 15 Fundstücke am Wegrand (`FUNDE4`).
+- **Bausteine der Oasenstadt:** `stuecke(K)` in `bauplan4.js` liefert Tor, Mauer, Turm, Häuser, Stände, Brunnen und Pavillon mit Hindernissen und Licht; Stadt und Orte bauen mit demselben Werkzeug. `L.bauten` kennt Neigung (`rx`, `rz`) für versunkene Häuser.
+- **Tempelteile im Freien:** `aussenstoffe(4, 'WE4_')` in `arenen.js` legt neben jedes `AR4_<Name>` ein `WE4_<Name>` mit denselben Netzen und normalem Tageslicht. Ihr Ursprung liegt teils in der Wand; `VOR` und `AB` in `weite4.js` gleichen das aus.
+- **Zeichnen:** Halme, Büsche, Blüten und Kiesel sind Instanzen (`Scatter`).
+

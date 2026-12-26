@@ -12,13 +12,13 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // rock: Grundton der Höhlendecke · deco: Leuchten an der Decke (sonne = Sonnenkristall, sterne = Glühwürmchen, glut = Lavaadern)
 // lamp/torch/rune: Leuchtfarben · lights: Stärke der Punktlichter · sand: Ton des Sandes
 export const MOOD4 = {
-  sonnengrotte: { fog: [0xc8a880, 60, 290], hemi: [0xffe6c0, 0xb48c62, 1.45], sun: [0xfff0d0, 2.0, [0.25, 1, 0.18]], dust: [500, 0xffe8c0, 0.05, 0.3], rock: [0.74, 0.58, 0.44], deco: 'sonne',
+  sonnengrotte: { fog: [0xc8a880, 70, 370], hemi: [0xffe6c0, 0xb48c62, 1.45], sun: [0xfff0d0, 2.0, [0.25, 1, 0.18]], dust: [500, 0xffe8c0, 0.05, 0.3], rock: [0.74, 0.58, 0.44], deco: 'sonne',
     lamp: 0xffb060, torch: 0xffa040, rune: 0xffd860, lights: 0.7, sand: [1.0, 0.86, 0.62], glow: 0.9 },
-  sternenhoehle: { fog: [0x222c5c, 50, 250], hemi: [0x9fb2f4, 0x5a5488, 1.75], sun: [0xbcd2ff, 1.25, [-0.3, 1, -0.4]], dust: [300, 0x9ad8ff, 0.04, 0.1], rock: [0.34, 0.36, 0.56], deco: 'sterne', night: true,
+  sternenhoehle: { fog: [0x222c5c, 58, 320], hemi: [0x9fb2f4, 0x5a5488, 1.75], sun: [0xbcd2ff, 1.25, [-0.3, 1, -0.4]], dust: [300, 0x9ad8ff, 0.04, 0.1], rock: [0.34, 0.36, 0.56], deco: 'sterne', night: true,
     lamp: 0xffa850, torch: 0xff9a40, rune: 0x7ae8ff, lights: 1.2, sand: [0.78, 0.75, 0.86], glow: 1.5 },
-  sandsturm: { fog: [0xb08a5c, 8, 85], hemi: [0xe8c89a, 0xa07a50, 1.25], sun: [0xffe0b0, 0.9, [0.4, 1, 0.3]], dust: [2400, 0xd8b080, 0.07, 4.5], rock: [0.62, 0.47, 0.34], deco: 'sonne', storm: true,
+  sandsturm: { fog: [0xb08a5c, 9, 98], hemi: [0xe8c89a, 0xa07a50, 1.25], sun: [0xffe0b0, 0.9, [0.4, 1, 0.3]], dust: [2400, 0xd8b080, 0.07, 4.5], rock: [0.62, 0.47, 0.34], deco: 'sonne', storm: true,
     lamp: 0xffb060, torch: 0xffa040, rune: 0xffd070, lights: 1.0, sand: [0.95, 0.8, 0.58], glow: 1.0 },
-  glutsand: { fog: [0x5a2414, 45, 250], hemi: [0xffd0a8, 0x9a5238, 1.6], sun: [0xffc090, 1.35, [0.2, 1, 0.3]], dust: [700, 0xff8a30, 0.05, 0.4], rock: [0.56, 0.32, 0.23], deco: 'glut', ember: true,
+  glutsand: { fog: [0x5a2414, 52, 315], hemi: [0xffd0a8, 0x9a5238, 1.6], sun: [0xffc090, 1.35, [0.2, 1, 0.3]], dust: [700, 0xff8a30, 0.05, 0.4], rock: [0.56, 0.32, 0.23], deco: 'glut', ember: true,
     lamp: 0xff9040, torch: 0xff7a30, rune: 0xff6a30, lights: 1.1, sand: [0.86, 0.68, 0.55], glow: 1.3 },
 };
 export const moodOf4 = (L) => MOOD4[L.variant] || MOOD4.sonnengrotte;
@@ -49,8 +49,8 @@ export function buildMood4(L, ctx) {
   // Wetter der Höhle (wetter.js), sobald die Bilder da sind; sonst die einfachen Teilchen von früher
   const W = hatHimmel(['dunst']) ? new Wetter(group, { leicht: istLeicht(), oben: 14, wind: M.storm ? [6.2, 2.4] : [0.8, 0.3], sonne: M.sun[2] }) : null;
   if (W) {
-    if (M.storm) W.staub({ n: 1500, farbe: [0.90, 0.72, 0.48], groesse: 0.010, dichte: 0.75, hell: 0.6, zug: 1.0, B: 24, hoehe: 10 }).fegen({ n: 64, farbe: [0.98, 0.83, 0.60], tempo: 7, dichte: 0.85, hoehe: 0.9, laenge: 4.6 }).schwaden({ n: 26, farbe: [0.74, 0.57, 0.37], dichte: 0.55, hoehe: 5.5, breite: 10, zug: 0.9 }).staubteufel({ n: 4, farbe: [0.72, 0.55, 0.36], hoehe: 16, dichte: 0.95 }).decke({ y: 40, sack: 22, R: 150, farbe: [0.66, 0.49, 0.30], hell: [1.0, 0.86, 0.60], glut: 0.18, dichte: 0.86, mass: 0.0044, zug: [0.020, 0.008], licht: [0.30, 6.0], dreht: 0.012 });
-    else if (M.ember) W.glut({ n: 240 }).staub({ n: 260, farbe: [0.42, 0.30, 0.26], hell: 0.5, asche: true, groesse: 0.011, dichte: 0.8 }).fegen({ n: 16, farbe: [0.62, 0.36, 0.24], tempo: 3, dichte: 0.36 }).schwaden({ n: 16, farbe: [0.52, 0.22, 0.12], dichte: 0.30, hoehe: 2.4 }).staubteufel({ n: 1, farbe: [0.62, 0.34, 0.22], dichte: 0.6 }).decke({ y: 47, sack: 20, R: 146, farbe: [0.25, 0.105, 0.075], hell: [1.0, 0.36, 0.10], glut: 0.55, dichte: 0.70, mass: 0.0040, zug: [0.005, 0.0025] });
+    if (M.storm) W.staub({ n: 1500, farbe: [0.90, 0.72, 0.48], groesse: 0.010, dichte: 0.75, hell: 0.6, zug: 1.0, B: 24, hoehe: 10 }).fegen({ n: 64, farbe: [0.98, 0.83, 0.60], tempo: 7, dichte: 0.85, hoehe: 0.9, laenge: 4.6 }).schwaden({ n: 26, farbe: [0.74, 0.57, 0.37], dichte: 0.55, hoehe: 5.5, breite: 10, zug: 0.9 }).staubteufel({ n: 4, farbe: [0.72, 0.55, 0.36], hoehe: 16, dichte: 0.95 }).decke({ y: 42, sack: 22, R: 214, farbe: [0.66, 0.49, 0.30], hell: [1.0, 0.86, 0.60], glut: 0.18, dichte: 0.86, mass: 0.0044, zug: [0.020, 0.008], licht: [0.30, 6.0], dreht: 0.012 });
+    else if (M.ember) W.glut({ n: 240 }).staub({ n: 260, farbe: [0.42, 0.30, 0.26], hell: 0.5, asche: true, groesse: 0.011, dichte: 0.8 }).fegen({ n: 16, farbe: [0.62, 0.36, 0.24], tempo: 3, dichte: 0.36 }).schwaden({ n: 16, farbe: [0.52, 0.22, 0.12], dichte: 0.30, hoehe: 2.4 }).staubteufel({ n: 1, farbe: [0.62, 0.34, 0.22], dichte: 0.6 }).decke({ y: 50, sack: 20, R: 208, farbe: [0.25, 0.105, 0.075], hell: [1.0, 0.36, 0.10], glut: 0.55, dichte: 0.70, mass: 0.0040, zug: [0.005, 0.0025] });
     else if (M.night) W.staub({ n: 260, farbe: [0.50, 0.80, 1.0], hell: 0.6, dichte: 0.5 }).schwaden({ n: 22, farbe: [0.24, 0.30, 0.58], dichte: 0.36, hoehe: 1.7 }).gluehwuermchen({ n: 46, farbe: [0.42, 0.92, 1.0] });
     else W.staub({ n: 360, farbe: [1.0, 0.88, 0.62], hell: 1.4 }).fegen({ n: 20, farbe: [0.95, 0.80, 0.56], tempo: 3, dichte: 0.40, hoehe: 0.35 }).staubteufel({ n: 2, farbe: [0.88, 0.70, 0.48], dichte: 0.62 });
   }

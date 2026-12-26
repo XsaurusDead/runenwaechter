@@ -10,23 +10,25 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, Wasser, Fische, treibend, lichtAus } from './wasser.js';
-import { lib, instantiate, eigenesMat, StaticBatch, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
+import { lib, instantiate, eigenesMat, StaticBatch, Scatter, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
 import { buildMood4 } from './mood4.js';
 import { Merger, stoneBox, mtx } from './ice2.js';
-import { R4, ceilAt, ceilY } from './layout4.js';
+import { R4, FELD4, ceilAt, ceilY } from './layout4.js';
 import { makeGround } from './stand.js';
 import { Spuren, neigung } from './spuren.js';
 import { lichthoefe } from './lichthof.js';
 import { baueStadt4, stadtgrund } from './stadt4.js';
 import { feuerDa } from './feuer.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
-const WIRFT = /^(SG_(Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr))$/;   // steht im Sand
+const WIRFT = /^(SG_(Pyr[A-Z][a-z]+_\w+|Amphoren|Brunnen|FelsKlein|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr)|WE4_(Anubis|Thot|Koloss|Obelisk|Saeule|Schatz|Barke))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
-import { baueArena, arenaDa, WELTLICHT } from './arenen.js';
+import { baueArena, arenaDa, aussenstoffe, WELTLICHT } from './arenen.js';
+import { QUELLE } from './weite4.js';
 import { baueSonnenhalle, hohlePyramide } from './sonnenhalle.js';
+import { pyrAussen } from './pyramidenbau.js';
 import { sfx } from './audio.js';
 import { sonnentor, portalauftritt, aufstieg } from './tore.js';
 import { sonnensteine } from './ziele.js';
@@ -49,6 +51,7 @@ export function buildWorld4(L, scene, Q = 1) {
   SANDTON.value.setRGB(...MD.sand.map(v => v * 0.87), THREE.SRGBColorSpace);   // Verwehungen an den Modellen im Ton des Bodens
   const stoneDark = lam(0xd6bd8c, { flatShading: true });   // Sandstein im Ton der Sonnengrab-Bauten (Tor, Zwischenwand der Gruft)
   const merge = new Merger(), HD = DG.an, GZ = HD ? GRENZEN() : {};
+  aussenstoffe(4, 'WE4_');   // Teile des Tempels im Freien (weite4.js)
   const TEMPEL = L.arenaBau && arenaDa(4) && hohlePyramide();   // eigener Baukasten der Kampfhalle; fehlt er, bleibt die Halle des Modells
   const sicht = kammersicht(L), verdeckt = sicht.draussen; laeufer();   // in einer Pyramide: draußen nur zeichnen, was durch das Tor zu sehen ist
   const ceilB = new StaticBatch({ cell: 24, stufen: GZ.decke, verdeckt });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
@@ -65,16 +68,16 @@ export function buildWorld4(L, scene, Q = 1) {
   };
 
   // ================================================================ Boden: Sandtextur (Rippeln, Fels an steilen Hängen, Wege, Treibsand, Oase)
-  const TEX = 2048, SIZE = 320, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
+  const TEX = DG.leicht ? 2560 : 3072, SIZE = FELD4.m, px = (v) => (v / SIZE + 0.5) * TEX, pm = TEX / SIZE;
   const cv = document.createElement('canvas'); cv.width = cv.height = TEX; const g = cv.getContext('2d');
   const sc = (k, a = 1) => `rgba(${Math.round(SAND.r * 255 * k)},${Math.round(SAND.g * 255 * k)},${Math.round(SAND.b * 255 * k)},${a})`;
   g.fillStyle = sc(0.86); g.fillRect(0, 0, TEX, TEX);
-  for (let i = 0; i < 9000; i++) { const x = r() * TEX, y = r() * TEX, rad = 6 + r() * 40; g.fillStyle = i % 3 ? sc(0.78, 0.2) : sc(1.0, 0.35); g.beginPath(); g.ellipse(x, y, rad, rad * (0.3 + r() * 0.4), r() * 3, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 16000; i++) { const x = r() * TEX, y = r() * TEX, rad = 6 + r() * 40; g.fillStyle = i % 3 ? sc(0.78, 0.2) : sc(1.0, 0.35); g.beginPath(); g.ellipse(x, y, rad, rad * (0.3 + r() * 0.4), r() * 3, 0, 6.3); g.fill(); }
   // Windrippeln
-  g.strokeStyle = sc(0.7, 0.16); g.lineWidth = 2; for (let i = 0; i < 2600; i++) { const x = r() * TEX, y = r() * TEX, l = 10 + r() * 30; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * 0.5, y + 3, x + l, y); g.stroke(); }
+  g.strokeStyle = sc(0.7, 0.16); g.lineWidth = 2; for (let i = 0; i < 4800; i++) { const x = r() * TEX, y = r() * TEX, l = 10 + r() * 30; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * 0.5, y + 3, x + l, y); g.stroke(); }
   // Fels an steilen Hängen (Höhlenwand); mit dem Felsbild des Kits (feinstruktur) nur ein Hauch, sonst stünden dunkle Schlieren am Hang
   g.lineCap = 'round';
-  for (let i = 0; i < 26000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, e = 1.2, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl < 0.6) continue;
+  for (let i = 0; i < 44000; i++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, e = 1.2, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl < 0.6) continue;
     const k = Math.min(1, (sl - 0.6) * 1.4), l = (1.2 + r() * 2.5) * pm, v = 70 + r() * 30 | 0; g.strokeStyle = `rgba(${v + 30},${v + 12},${v - 4},${(HD ? 0.07 : 0.4) * k})`; g.lineWidth = (0.3 + r() * 0.6) * pm; g.beginPath(); g.moveTo(px(x), px(z)); g.lineTo(px(x) + gx / sl * l, px(z) + gz / sl * l); g.stroke(); }
   verwischen(g, 3);
   stadtgrund(g, L, { px, pm, sc, nacht: !!MD.night });   // Grund der Oasenstadt
@@ -99,7 +102,7 @@ export function buildWorld4(L, scene, Q = 1) {
     g.restore(); }
   verwischen(g, 1.2);
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
-  const SEG = Q >= 1 ? 196 : 160, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
+  const SEG = Q >= 1 ? 270 : FELD4.n, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
   const { HM, low, footR, onSlope, fest } = makeGround(L.sandAt || H, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals();
     // Über dem Schacht der großen Pyramide bleibt der Sand offen (der Hallenboden des Modells deckt den Rand ab)
@@ -108,26 +111,26 @@ export function buildWorld4(L, scene, Q = 1) {
     geo.setIndex(keep); }
   const gm = lam(0xffffff, { map: gt }); if (HD) feinstruktur(gm); kacheln(group, geo, gm, 16, verdeckt, { n: SEG + 1, stufen: DG.leicht ? [26, 60] : [52, 110] });
   // Spuren im Sand: Schlangen, Käfer und Schakale zwischen den Dünen, Stiefel auf den Wegen, nackte Füße rund um die Lager der Mumien (eigener Zufall)
-  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3 || p === L.pyramids[0] && Math.abs(a) < 5 && b > 0 && b < p.S / 2 + 17; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
-    for (let i = 0, k = 0, n = Q >= 1 ? 16 : 12; i < n && k < 200; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * 86, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!S.frei(x, z)) continue; const P = S.weg(x, z, q() * 6.283, 9 + q() * 8, { schritt: 0.09, schlinger: 0.02, welle: 0.15 + q() * 0.07, laenge: 1.2 }); if (P.length > 40) { S.rille('schlange', P, 0.24, 0.85); i++; } }
-    S.streue(Q >= 1 ? 22 : 16, 'kaefer', 86, 7); S.streue(Q >= 1 ? 14 : 10, 'fuchs', 86, 22);
+  { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x5a4d, ton: MD.night ? 0x7a80b4 : 0xc4a276, kraft: 0.85, rand: 0.45, frei: (x, z) => L.walk(x, z) && !L.col.resolve({ x, z }, 0.24) && Math.hypot(x - L.oasis.x, z - L.oasis.z) > L.oasis.r + 1.5 && !(L.quelle && Math.hypot(x - L.quelle.x, z - L.quelle.z) < QUELLE.r + 2) && !L.pyramids.some(p => { const [a, b] = p.toL(x, z); return Math.abs(a) < p.S / 2 + 1.5 && Math.abs(b) < p.S / 2 + 3 || p === L.pyramids[0] && Math.abs(a) < 5 && b > 0 && b < p.S / 2 + 17; }) && !(L.quick || []).some(k => Math.hypot(x - k.x, z - k.z) < k.r + 0.6) && neigung(H, x, z) < 0.6 }), q = S.r;
+    for (let i = 0, k = 0, n = Q >= 1 ? 30 : 22; i < n && k < 400; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * 130, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!S.frei(x, z)) continue; const P = S.weg(x, z, q() * 6.283, 9 + q() * 8, { schritt: 0.09, schlinger: 0.02, welle: 0.15 + q() * 0.07, laenge: 1.2 }); if (P.length > 40) { S.rille('schlange', P, 0.24, 0.85); i++; } }
+    S.streue(Q >= 1 ? 42 : 30, 'kaefer', 130, 7); S.streue(Q >= 1 ? 26 : 18, 'fuchs', 130, 22);
     for (const c of L.camps || []) for (let i = 0; i < 2; i++) S.laufe('barfuss', c.x + (q() - 0.5) * 6, c.z + (q() - 0.5) * 6, q() * 6.283, 8 + q() * 8);
     for (const p of L.paths) S.wanderer(p);
     S.build(group); }
 
   // ================================================================ Höhlendecke mit Tropfsteinen, Leuchten je Stimmung
-  { const S2 = 420, N = HD && !DG.leicht ? 170 : Q >= 1 ? 100 : 70, BU = !HD ? 0 : MD.deco === 'sterne' || MD.deco === 'glut' ? 0.2 : 0.9, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];
+  { const S2 = 580, N = HD && !DG.leicht ? 234 : Q >= 1 ? 138 : 96, BU = !HD ? 0 : MD.deco === 'sterne' || MD.deco === 'glut' ? 0.2 : 0.9, cg = new THREE.PlaneGeometry(S2, S2, N, N).rotateX(Math.PI / 2), P = cg.attributes.position, col = [];
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, ceilY(x, z) - BU * deckenbuckel(x, z)); const k = 0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05); col.push(MD.rock[0] * k, MD.rock[1] * k, MD.rock[2] * k); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg.computeVertexNormals();
     const cm = lam(0xffffff, { vertexColors: true, flatShading: !HD, side: THREE.DoubleSide }); if (HD) feinstruktur(cm, { decke: true });
     alsDecke(() => kacheln(group, cg, cm, 34, verdeckt, { n: N + 1, stufen: [60, 130], fehler: [0.25, 0.7] }));
     // Tropfsteine
     // Tropfsteine (SZ_Deckenzapfen, 7 m) und Wurzelhänge am Rand der Höhle
-    const st = []; for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;
+    const st = []; for (let i = 0; i < 130; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r() * 9, w = 0.6 + r() * 1.4;
       if ((L.zapfen || []).some(q => Math.hypot(q[0] - x, q[1] - z) < 3.4) || L.columns.some(q => Math.hypot(q.x - x, q.z - z) < q.r * 1.3 + 1.6)) continue;   // Platz ist belegt
       if (!hang('SZ_Deckenzapfen', x, z, r() * 6.283, h / 7, 1.5, 0.3)) st.push(new THREE.ConeGeometry(w, h, 6).rotateX(Math.PI).translate(x, ceilAt(x, z) - h / 2 + 1.5, z).toNonIndexed()); }
     const stm = lam(0xffffff, { color: new THREE.Color().setRGB(MD.rock[0] * 1.3, MD.rock[1] * 1.3, MD.rock[2] * 1.3), flatShading: true }); for (const c of st) merge.add(c, stm);
-    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * 0.3, d = R4 - 14 + r() * 16; hang('SZ_Wurzelhang', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, 1 + r() * 0.5, 1.5, 0.4); }
+    for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283 + r() * 0.2, d = R4 - 14 + r() * 16; hang('SZ_Wurzelhang', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, 1 + r() * 0.5, 1.5, 0.4); }
   }
   const deco = [];
   if (MD.deco === 'sonne') {
@@ -138,13 +141,13 @@ export function buildWorld4(L, scene, Q = 1) {
   } else if (MD.deco === 'sterne') {
     // Glühwürmchen an der Decke wie ein Sternenhimmel
     // Sternenflecken aus „Sonnenfeuer“ (SZ_Sternenhimmel, umgedreht an der Decke); die Glühwürmchen nur noch dazwischen
-    const patches = []; if (lib.SZ_Sternenhimmel) for (let i = 0, nP = Q >= 1 ? 26 : 16; i < nP * 4 && patches.length < nP; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d, s = 1.2 + r() * 0.6;
+    const patches = []; if (lib.SZ_Sternenhimmel) for (let i = 0, nP = Q >= 1 ? 48 : 30; i < nP * 4 && patches.length < nP; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 4), x = Math.cos(a) * d, z = Math.sin(a) * d, s = 1.2 + r() * 0.6;
       if (patches.some(p => Math.hypot(p.x - x, p.z - z) < (p.s + s) * 8.5)) continue; patches.push({ x, z, s }); hang('SZ_Sternenhimmel', x, z, r() * 6.283, s, 8, -0.4, true); }
     if (mood.wetter) {   // Milchstraße aus Leuchtwürmern: dicht entlang eines Bandes quer über die Höhle, dazwischen Fäden mit Leuchttropfen
-      const W = mood.wetter, N = W.zahl(3600), st = [], fa = [], band = (x, z) => Math.exp(-(((x * 0.62 - z * 0.78 + Math.sin(x * 0.05 + z * 0.03) * 12) / 26) ** 2));
+      const W = mood.wetter, N = W.zahl(6200), st = [], fa = [], band = (x, z) => Math.exp(-(((x * 0.62 - z * 0.78 + Math.sin(x * 0.05 + z * 0.03) * 12) / 36) ** 2));
       for (let i = 0; st.length < N && i < N * 8; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 18), x = Math.cos(a) * d, z = Math.sin(a) * d, b = band(x, z); if (r() > 0.22 + b) continue; st.push([x, ceilY(x, z) - 0.5 - r() * 0.7, z, b]); }
-      for (let i = 0; fa.length < W.zahl(520) && i < 6000; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 - 8), x = Math.cos(a) * d, z = Math.sin(a) * d, k = Math.sin(x * 0.11 + 2) * Math.cos(z * 0.10); if (k < 0.25 || r() > 0.7) continue; fa.push([x, ceilY(x, z) - 0.3, z, 2.5 + r() * r() * 9]); }
-      W.leuchtwuermer(st, fa); const sg = new THREE.PlaneGeometry(300, 300, 40, 40).rotateX(Math.PI / 2), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setY(i, ceilY(sp.getX(i), sp.getZ(i)) - 1.6); W.schimmer(sg, { k: 0.5 });
+      for (let i = 0; fa.length < W.zahl(900) && i < 12000; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 - 8), x = Math.cos(a) * d, z = Math.sin(a) * d, k = Math.sin(x * 0.11 + 2) * Math.cos(z * 0.10); if (k < 0.25 || r() > 0.7) continue; fa.push([x, ceilY(x, z) - 0.3, z, 2.5 + r() * r() * 9]); }
+      W.leuchtwuermer(st, fa); const sg = new THREE.PlaneGeometry(430, 430, 56, 56).rotateX(Math.PI / 2), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setY(i, ceilY(sp.getX(i), sp.getZ(i)) - 1.6); W.schimmer(sg, { k: 0.5 });
     } else {
     const n = Q >= 1 ? 2600 : 1600, pos = new Float32Array(n * 3), cl = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 20), x = Math.cos(a) * d, z = Math.sin(a) * d; if (patches.some(p => Math.hypot(p.x - x, p.z - z) < p.s * 10)) { a += 3.1; x = Math.cos(a) * d; z = Math.sin(a) * d; } pos.set([x, ceilAt(x, z) - 0.6, z], i * 3); const c = new THREE.Color(r() < 0.8 ? 0x7ae8ff : 0xb8ffd8); cl.set([c.r, c.g, c.b], i * 3); }
@@ -154,7 +157,7 @@ export function buildWorld4(L, scene, Q = 1) {
     // Lavaadern in Decke und Wand: glühende Risse
     const lm = new THREE.MeshBasicMaterial({ color: 0xff5a18, fog: false });
     // Glutadern aus „Sonnenfeuer“ (SZ_Glutader, 29 m) an der Decke; ohne das Modell gezogene Röhren
-    const nV = Q >= 1 ? 30 : 20; let placed = 0; if (lib.SZ_Glutader) for (let i = 0; i < nV; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6); if (hang('SZ_Glutader', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, (0.7 + r() * 0.5) * (HD ? 1.5 : 1), 12, HD ? -0.5 : 0.1, HD)) placed++; }
+    const nV = Q >= 1 ? 56 : 36; let placed = 0; if (lib.SZ_Glutader) for (let i = 0; i < nV; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 6); if (hang('SZ_Glutader', Math.cos(a) * d, Math.sin(a) * d, r() * 6.283, (0.7 + r() * 0.5) * (HD ? 1.5 : 1), 12, HD ? -0.5 : 0.1, HD)) placed++; }
     if (!placed) for (let i = 0; i < 40; i++) { let a = r() * 6.283, d = Math.sqrt(r()) * (R4 + 10), x = Math.cos(a) * d, z = Math.sin(a) * d; const pts = []; for (let k = 0; k < 8; k++) { pts.push(V(x, ceilAt(x, z) - 0.4, z)); a += (r() - 0.5) * 0.8; x += Math.cos(a) * 4; z += Math.sin(a) * 4; }
       group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.25 + r() * 0.3, 4), lm)); }
   }
@@ -172,10 +175,11 @@ export function buildWorld4(L, scene, Q = 1) {
         #include <fog_fragment>
       }` });
   // Oasensee aus „Sonnenfeuer“ (10 m Radius, Seerosen treiben im Shader); ohne ihn die gezeichnete Wasserfläche
-  const oasenY = oasis.y + 0.16, see = hatWasser() ? new Wasser(group, { flaechen: [{ x: oasis.x, z: oasis.z, r: oasis.r, y: oasenY }], H: HM, licht: lichtAus(group), sonnenGlanz: MD.night ? 0.5 : 0.16, himmel: [MD.fog[0], new THREE.Color(MD.fog[0]).multiplyScalar(0.55).getHex()],
+  const K = L.quelle, oasenY = oasis.y + 0.16, see = hatWasser() ? new Wasser(group, { flaechen: [{ x: oasis.x, z: oasis.z, r: oasis.r, y: oasenY }, ...(K ? [{ x: K.x, z: K.z, r: QUELLE.r, y: QUELLE.wasser, tiefe: (x, z) => { const t = QUELLE.wasser - HM(x, z); return Math.hypot(x - K.x, z - K.z) < QUELLE.r - 1.6 ? Math.max(t, -0.04) : t; } }] : [])], H: HM, licht: lichtAus(group), sonnenGlanz: MD.night ? 0.5 : 0.16, himmel: [MD.fog[0], new THREE.Color(MD.fog[0]).multiplyScalar(0.55).getHex()],
     farben: MD.night ? { tief: [0.02, 0.30, 0.42], flach: [0.25, 0.78, 0.82], grund: [1.1, 1.05, 1.0], klar: 1.6 } : { tief: [0.02, 0.44, 0.50], flach: [0.40, 0.88, 0.80], grund: [1.3, 1.15, 0.9], klar: 1.6 },
-    lichter: L.lights.filter(l => Math.hypot(l.x - oasis.x, l.z - oasis.z) < 40).map(l => ({ x: l.x, z: l.z, y: l.abs ? l.y : H(l.x, l.z) + l.y, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.k })) }) : null;
+    lichter: L.lights.filter(l => Math.hypot(l.x - oasis.x, l.z - oasis.z) < 40 || K && Math.hypot(l.x - K.x, l.z - K.z) < 26).map(l => ({ x: l.x, z: l.z, y: l.abs ? l.y : H(l.x, l.z) + l.y, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.k })) }) : null;
   let fische = null; if (see) { const rs = makeRng(L.seed ^ 0x77a1), rosen = []; for (let k = 0; k < 6; k++) { const a = k * 1.05 + rs() * 0.8, d = oasis.r * (0.45 + rs() * 0.35), n = 1 + Math.floor(rs() * 3); for (let i = 0; i < n; i++) { const w = rs() * 6.283, e = i ? 0.9 + rs() * 0.6 : 0, x = oasis.x + Math.cos(a) * d + Math.cos(w) * e, z = oasis.z + Math.sin(a) * d + Math.sin(w) * e; if (oasenY - HM(x, z) < 0.2) continue; rosen.push({ n: MD.night ? ['Seerose_Blau', 'Lotus_Rosa'][Math.floor(rs() * 2)] : ['Lotus_Rosa', 'Lotus_Rosa', 'Seerose_1', 'Seerose_Blau'][Math.floor(rs() * 4)], x, z, rot: rs() * 6.283, s: 0.8 + rs() * 0.5 }); } }
+    if (K) for (let i = 0; i < 26; i++) { const w = rs() * 6.283, d = QUELLE.insel + 2.2 + Math.sqrt(rs()) * (QUELLE.r - QUELLE.insel - 3.2), x = K.x + Math.cos(w) * d, z = K.z + Math.sin(w) * d, [lx, lz] = K.toL(x, z); if (QUELLE.wasser - HM(x, z) < 0.2 || lz > 0 && Math.abs(lx) < 3) continue; rosen.push({ n: ['Lotus_Rosa', 'Lotus_Rosa', 'Seerose_1', 'Seerose_Blau'][Math.floor(rs() * 4)], x, y: QUELLE.wasser, z, rot: rs() * 6.283, s: 0.9 + rs() * 0.6 }); }   // Lotusquellen: dicht bewachsen
     treibend(group, see, rosen, oasenY); fische = new Fische(group, see, [{ n: 'Koi_Gold', zahl: 5, s: 1.3, tiefe: 0.3 }, { n: 'Koi_Weiss', zahl: 2, s: 1.2, tiefe: 0.3 }, { n: 'Hoehlenfisch', zahl: 3, s: 2.2, tempo: 0.35, tiefe: 0.35 }, { n: 'Fischlein', zahl: Q >= 1 ? 16 : 8, tempo: 0.7, tiefe: 0.2, schwarm: true }], { x: oasis.x, z: oasis.z, r: oasis.r, y: oasenY, H: HM }); }
   if (see) r(); else if (lib.SZ_Oasensee) { const k = (oasis.r + 0.5) / 10, sea = instantiate('SZ_Oasensee'); sea.position.set(oasis.x, oasis.y + 0.08, oasis.z); sea.scale.set(k, 1, k); sea.rotation.y = r() * 6.283; group.add(sea); }
   else { const m = new THREE.Mesh(new THREE.CircleGeometry(oasis.r + 0.5, 48).rotateX(-Math.PI / 2), waterMat); m.position.set(oasis.x, oasis.y + 0.25, oasis.z); group.add(m); }
@@ -187,10 +191,10 @@ export function buildWorld4(L, scene, Q = 1) {
   const rooms = new StaticBatch({ range: 60, cell: 8, stufen: GZ.raum, verdeckt: sicht.drinnen }), hall = new StaticBatch({ range: 80, cell: 10, stufen: GZ.raum, verdeckt: sicht.drinnen });   // Innenräume: von außen nur durch das Tor zu sehen
   const M4 = (x, y, z, rot = 0, s = 1, sy = 1, rx = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, rot, 0, 'YXZ')), V(s, s * sy, s));
   for (const p of L.pyramids) {
-    fixed.add(p === G ? (TEMPEL ? 'AR4_Pyramide' : 'SG_Pyramide') : 'SG_PyramideKlein', M4(p.x, p.y, p.z, p.rot, p.sc), p === G ? 'gross' : ck(p.x, p.z));
+    fixed.add(p === G ? (TEMPEL ? 'AR4_Pyramide' : 'SG_Pyramide') : pyrAussen(p), M4(p.x, p.y, p.z, p.rot, p.sc), p === G ? 'gross' : ck(p.x, p.z));
     // Bemalte Decke im Eingangsgang (große Pyramide: zwei Felder, die sich über dem Sonnentor treffen, sonst klafft dort bei offenem Tor ein schwarzer Spalt)
-    if (lib.WH_Gangdecke) for (const [z0, z1] of p === G ? [[26.02, 30.12], [30.12, 33.9]] : [[9.42, 13.58]]) { const [x, z] = p.toW(0, (z0 + z1) / 2 * p.sc); fixed.add('WH_Gangdecke', new THREE.Matrix4().compose(V(x, p.y + (p === G ? 3.32 : 2.47) * p.sc, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), p.rot), V((p === G ? 4.24 : 2.98) / 3 * p.sc, 1, (z1 - z0) / 4.2 * p.sc)), p === G ? 'gross' : ck(p.x, p.z)); }
-    for (const l of L.lights) if (l.pyr === p.id) srcL.push({ x: l.x, y: p.y + l.y, z: l.z, c: LC.torch, k: 6 * l.k });
+    if (lib.WH_Gangdecke) for (const [z0, z1] of p === G ? [[26.02, 30.12], [30.12, 33.9]] : /Obsidian|Schief/.test(p.art) ? [] : [[9.42, 13.58]]) { const [x, z] = p.toW(0, (z0 + z1) / 2 * p.sc); fixed.add('WH_Gangdecke', new THREE.Matrix4().compose(V(x, p.y + (p === G ? 3.32 : 2.47) * p.sc, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), p.rot), V((p === G ? 4.24 : 2.98) / 3 * p.sc, 1, (z1 - z0) / 4.2 * p.sc)), p === G ? 'gross' : ck(p.x, p.z)); }
+    for (const l of L.lights) if (l.pyr === p.id) srcL.push({ x: l.x, y: p.y + l.y, z: l.z, c: typeof l.c === 'number' ? l.c : LC[l.c] ?? LC.torch, k: 6 * l.k });
     // Zwischenwand der Grabkammer (Sandstein)
     for (const w of p.inner || []) { const [a0, b0] = w, len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), [cx, cz] = p.toW((a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2);
       if (lib.SZ_Zwischenwand) rooms.add('SZ_Zwischenwand', new THREE.Matrix4().compose(V(cx, p.y, cz), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), p.rot), V(len / 6, 3.3 * p.sc / 3, 1.25)), 'raum_' + p.id);
@@ -262,7 +266,9 @@ export function buildWorld4(L, scene, Q = 1) {
       S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.85, 0.3 + 0.12 * Math.min(2, hx + hz)); }
     for (const p of L.pyramids) { if (p === G && TEMPEL) continue; const h = p.hi - 0.12, E = [[-h, h], [h, h], [h, -h], [-h, -h]].map(e => p.toW(...e)); const b = 1.1 * p.sc ** 0.5, d = p.door / 2 + 0.1; S.kante(...E[0], ...p.toW(-d, h), b, 0.75); S.kante(...p.toW(d, h), ...E[1], b, 0.75); for (let i = 1; i < 4; i++) S.kante(...E[i], ...E[(i + 1) % 4], b, 0.75); for (let i = 0; i < (p === G ? 5 : 3); i++) { const [x, z] = p.toW((q() - 0.5) * p.hi, (q() - 0.3) * p.hi); S.laufe('barfuss', x, z, q() * 6.283, 5 + q() * 6); } }
     S.build(group); }
-  for (const o of L.small) if (lib[o.n]) deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 14)},${cell(o.z, 14)}`);
+  // Halme, Büsche, Blüten und Kiesel als Instanzen: Tausende Stück kosten so kaum Grafikspeicher
+  const kleinI = HD ? new Scatter(DG.leicht ? 46 : 60, 0, 'near') : null; const B6 = new Float32Array(6); if (kleinI) kleinI.verdeckt = (cx, cy, cz, x, z, q, y) => { B6[0] = x - q; B6[1] = y - q; B6[2] = z - q; B6[3] = x + q; B6[4] = y + q; B6[5] = z + q; return verdeckt(cx, cy, cz, B6, 0); };
+  for (const o of L.small) if (lib[o.n]) if (kleinI) kleinI.add(o.n, o.x, low(o.x, o.z, footR(o.n, o.s) * 0.5) - 0.02, o.z, o.rot, o.s); else deko.add(o.n, onSlope(o.x, o.z, o.rot, o.s, footR(o.n, o.s) * 0.7, -0.02), `${cell(o.x, 14)},${cell(o.z, 14)}`);
   // Ufer der Oase: Steine und Kies einzeln an der wirklichen Wasserlinie, dazwischen offener Strand; Schilf im flachen Wasser
   if (hatDG('Uferstein1')) {
     const ru = makeRng((L.seed ^ 0x51a7) >>> 0), linie = (a) => { let d = oasis.r * 0.5; while (d < oasis.r && HM(oasis.x + Math.cos(a) * d, oasis.z + Math.sin(a) * d) < oasenY) d += 0.12; return d; };
@@ -274,14 +280,14 @@ export function buildWorld4(L, scene, Q = 1) {
   }
   const stadt = baueStadt4(L, group, { verdeckt, leicht: DG.leicht, nacht: !!MD.night, see: oasenY });   // Oasenstadt (stadt4.js)
   merge.build(group);
-  alsDecke(() => ceilB.build(group)); for (const b of [fixed, deko, rooms, hall]) b.build(group);
+  alsDecke(() => ceilB.build(group)); for (const b of [fixed, deko, rooms, hall, ...(kleinI ? [kleinI] : [])]) b.build(group);
 
   // ================================================================ Lichtkreise auf dem Sand unter Feuerschalen, Laternen und Lagerfeuern (lichthof.js), Kontaktschatten unter allem, was draußen steht
   lichthoefe(group, L.lights.filter(l => !l.pyr && (!l.abs || l.stadt && l.y < 5.4) && !l.wall && (l.stadt || l.y < 4.6) && !L.pyramids.some(p => { const [a, b] = p.toL(l.x, l.z); return Math.abs(a) < p.S / 2 && Math.abs(b) < p.S / 2; })).map(l => ({ x: l.x, z: l.z, r: l.fire ? 5.5 : 1.6 + 0.9 * (l.stadt ? l.y - L.stadt.y : l.y), c: typeof l.c === 'number' ? l.c : LC[l.c] ?? 0xffffff, k: l.fire ? 1.3 : Math.min(1.2, l.k), feuer: l.c === 'fire' || l.c === 'torch' }))
     .concat(L.statics.filter(o => /^SG_(Bernstein|Glutpilze)$/.test(o.n) && o.y == null).map(o => o.n === 'SG_Bernstein' ? { x: o.x, z: o.z, r: 1.1 + 1.4 * (o.s || 1), c: 0xff9a30, k: 0.75 } : { x: o.x, z: o.z, r: 1.5, c: 0xff5a24, k: 0.55 })), { hoehe: HM, kraft: MD.night ? 0.42 : MD.storm ? 0.3 : MD.glow > 1.1 ? 0.34 : 0.2 });
   { const S = new Spuren({ hoehe: HM, seed: L.seed ^ 0x99, ton: MD.night ? 0x5a5f92 : 0xa07c52, kraft: 0.85, rand: 0, weit: 45, frei: () => true });
     for (const o of L.statics) if (/Riesengerippe$/.test(o.n)) { const c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fl = (mx, mz, hx, hz, k, rd) => S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, k, rd); fl(1.4, 0, 6.6, 1.5, 0.5, 1.1); fl(-8.8, -0.3, 1.5, 0.75, 0.85, 0.5); }   // Schädel satt, unter den Rippen nur ein Hauch
-    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Saguaro|Drachenbaum/.test(o.n) ? 0.42 : 0, mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Wuestenschiff/.test(o.n) ? 5 : 3.6)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
+    for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || o.y != null && !o.ort || o.hang) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Saguaro|Drachenbaum/.test(o.n) ? 0.42 : 0, mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Wuestenschiff/.test(o.n) ? 5 : 3.6)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
     if (stadt) for (const q of L.stadtfuss) S.schatten(q.x, q.z, q.rot, q.hx, q.hz, 0.9, 0.9);   // Häuser und Mauern der Stadt
     S.build(group); }
 

@@ -59,7 +59,7 @@ export function baueStadt4(L, group, { verdeckt, leicht, nacht, see }) {
   if (!stadtDa() || !L.bauten?.length) return null;
   lichtstimmung(SCHEIN[L.variant] || SCHEIN.sonnengrotte);
   const C = L.stadt, g = new THREE.Group(); g.name = 'stadt'; group.add(g);
-  const bau = new StaticBatch({ stufen: leicht ? [8, 21, 42, 75] : [18, 48, 100], verdeckt }), M = (o) => new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), o.rot), V(o.s, o.s, o.s));
+  const bau = new StaticBatch({ stufen: leicht ? [8, 21, 42, 75] : [18, 48, 100], verdeckt }), M = (o) => new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.rot, o.rz || 0, 'YXZ')), V(o.s, o.s, o.s));
   // Häuser und Mauern einzeln, Laternen und Pflaster in Feldern: so wird jedes für sich gröber oder verschwindet hinter anderem
   L.bauten.forEach((o, i) => { if (!lib[o.n]) { console.warn('Baustein fehlt:', o.n); return; } const [u, v] = C.uv(o.x, o.z); bau.add(o.n, M(o), o.flach ? 'f' + Math.floor(v / 13) : /Laterne|Stand/.test(o.n) ? `k${Math.floor(u / 12)},${Math.floor(v / 12)}` : 's' + i); }); bau.build(g);
   let rad = null; if (L.schoepfrad && lib.B4_Rad) { const q = L.schoepfrad, a = new THREE.Group(); rad = instantiate('B4_Rad'); a.position.set(q.x, q.y, q.z); a.rotation.y = q.rot; a.add(rad); g.add(a); }
@@ -69,12 +69,12 @@ export function baueStadt4(L, group, { verdeckt, leicht, nacht, see }) {
   const stoff = wasserstoff(), pos = [], uv = [], idx = [], bogen = (A, B, hoch, breit, qx, qz, n = 9) => { const o = pos.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, x = A[0] + (B[0] - A[0]) * t, z = A[2] + (B[2] - A[2]) * t, y = A[1] + (B[1] - A[1]) * t + hoch * 4 * t * (1 - t), b = breit * (0.7 + 0.5 * t); for (const s of [-1, 1]) { pos.push(x + qx * s * b / 2, y, z + qz * s * b / 2); uv.push(s < 0 ? 0 : 1, 1 - t); } if (i) { const k = o + i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } } };
   stoff.uniforms.hell.value = nacht ? 0.62 : 0.85; const gischt = [];
   if (L.wasserturm) { const [a, b] = L.wasserturm.P, l = Math.hypot(b[0] - a[0], b[1] - a[1]), qx = (b[1] - a[1]) / l, qz = -(b[0] - a[0]) / l; bogen([a[0], C.y + 4.78, a[1]], [b[0], C.y + 0.62, b[1]], 0.62, 0.42, qx, qz, 12); bogen([a[0], C.y + 4.78, a[1]], [b[0], C.y + 0.62, b[1]], 0.66, 0.30, qx * 0.5 + (b[0] - a[0]) / l * 0.5, qz * 0.5 + (b[1] - a[1]) / l * 0.5, 12); gischt.push({ x: b[0], y: C.y + 0.7, z: b[1], k: 1 }); }
-  if (L.brunnen) { const { x, z } = L.brunnen; for (let i = 0; i < 8; i++) { const w = i / 8 * 6.2832 + 0.39, c = Math.cos(w), s = Math.sin(w); bogen([x + c * 0.2, C.y + 2.5, z + s * 0.2], [x + c * 1.75, C.y + 0.5, z + s * 1.75], 0.75, 0.10, -s, c, 8); } gischt.push({ x, y: C.y + 0.6, z, k: 0.6, r: 1.7 }); }
+  for (const { x, z, y } of L.brunnen || []) { for (let i = 0; i < 8; i++) { const w = i / 8 * 6.2832 + 0.39, c = Math.cos(w), s = Math.sin(w); bogen([x + c * 0.2, y + 2.5, z + s * 0.2], [x + c * 1.75, y + 0.5, z + s * 1.75], 0.75, 0.10, -s, c, 8); } gischt.push({ x, y: y + 0.6, z, k: 0.6, r: 1.7 }); }
   let wasser = null; if (pos.length) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(idx); wasser = new THREE.Mesh(G, stoff); wasser.name = 'stadtwasser'; wasser.renderOrder = 2; g.add(wasser); }
   let schwarm = null; if (L.tauben) { const f = { sonnengrotte: [0.96, 0.92, 0.86], sternenhoehle: [0.46, 0.52, 0.74], sandsturm: [0.80, 0.70, 0.58], glutsand: [0.80, 0.56, 0.46] }[L.variant] || [0.9, 0.86, 0.8]; schwarm = tauben(L.tauben.x, C.y + 9.6, L.tauben.z, leicht ? 14 : 26, f); g.add(schwarm); }
   let spritz = 0; const tmp = V(), bootLicht = V();
   return { gruppe: g, update(dt, t, cam, fx) {
-    const d = Math.hypot(cam.x - C.x, cam.z - C.z), nah = d < 58;
+    const d = Math.hypot(cam.x - C.x, cam.z - C.z), nah = d < 58 || (L.brunnen || []).some(q => Math.hypot(q.x - cam.x, q.z - cam.z) < 48);
     if (rad) rad.rotation.x = (rad.rotation.x + dt * 0.32) % 6.2832;
     if (boot) { const w = t * 0.035, u = 1.6 + Math.cos(w) * 3.2, v = -1.4 + Math.sin(w) * 4.0, [x, z] = C.W(u, v), [x2, z2] = C.W(1.6 + Math.cos(w + 0.02) * 3.2, -1.4 + Math.sin(w + 0.02) * 4.0); boot.position.set(x, see + 0.02 + Math.sin(t * 1.1) * 0.03, z); boot.rotation.set(Math.sin(t * 0.9) * 0.03, Math.atan2(x2 - x, z2 - z) - Math.PI / 2, Math.sin(t * 0.7 + 1) * 0.02, 'YXZ'); bootLicht.copy(boot.position); }
     if (wasser) { wasser.visible = nah; wasser.material.uniforms.t.value = t; }

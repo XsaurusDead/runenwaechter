@@ -86,17 +86,17 @@ const PLAN = {
     { n: 'Schneegloeckchen', zahl: 26, r: 0.5, weg: [0.5, 9], abst: 1.3, art: 'k', eng: 0.6, versuche: 40, truppe: 5 },
   ]; },
   4: (L) => { const O = L.oasis; return [
-    { n: 'Wuestenschiff', zahl: 1, r: 4.8, k: [[-2.6, 0, 1.3], [-0.6, 0, 1.6], [1.6, 0, 1.4], [3.4, 0, 0.8]], weg: [4, 26], hang: 1.8, blick: 1 },
-    { n: 'Riesenhand', zahl: 1, r: 2.2, k: 1.15, weg: [4, 24], blick: 1, abst: 20 },
-    { n: 'Teeplatz', zahl: 2, r: 2.2, k: [[-1.35, -1.0, 0.2], [1.35, -1.0, 0.2]], weg: [1.8, 9], blick: 1, abst: 50, hang: 0.7, eben: 2.3, name: 'tee' },
-    { n: 'Toepferei', zahl: 1, r: 2.2, k: 0.85, weg: [1.6, 9], blick: 1, abst: 20, hang: 0.7, eben: 2.0 },
-    { n: 'Windspiel', zahl: 3, r: 1.7, k: [[-1.1, 0, 0.16], [1.1, 0, 0.16]], weg: [1.2, 8], blick: 1, abst: 34 },
-    { n: 'Drachenbaum', zahl: 5, r: 1.8, k: 0.42, weg: [2, 20], abst: 20, hang: 1.2 },
-    { n: 'Saguaro', zahl: 12, r: 1.2, k: 0.38, weg: [1.5, 24], abst: 10, hang: 1.2 },
-    { n: 'Feigenkaktus', zahl: 7, r: 1.4, k: 0.75, weg: [1.5, 20], abst: 13, blick: 1 },
-    { n: 'Kugelkakteen', zahl: 10, r: 0.9, k: 0.5, weg: [1, 14], abst: 9 },
+    { n: 'Wuestenschiff', zahl: 2, r: 4.8, k: [[-2.6, 0, 1.3], [-0.6, 0, 1.6], [1.6, 0, 1.4], [3.4, 0, 0.8]], weg: [4, 26], hang: 1.8, blick: 1, abst: 90 },
+    { n: 'Riesenhand', zahl: 2, r: 2.2, k: 1.15, weg: [4, 24], blick: 1, abst: 90 },
+    { n: 'Teeplatz', zahl: 3, r: 2.2, k: [[-1.35, -1.0, 0.2], [1.35, -1.0, 0.2]], weg: [1.8, 9], blick: 1, abst: 50, hang: 0.7, eben: 2.3, name: 'tee' },
+    { n: 'Toepferei', zahl: 2, r: 2.2, k: 0.85, weg: [1.6, 9], blick: 1, abst: 70, hang: 0.7, eben: 2.0 },
+    { n: 'Windspiel', zahl: 6, r: 1.7, k: [[-1.1, 0, 0.16], [1.1, 0, 0.16]], weg: [1.2, 8], blick: 1, abst: 34 },
+    { n: 'Drachenbaum', zahl: 10, r: 1.8, k: 0.42, weg: [2, 20], abst: 20, hang: 1.2 },
+    { n: 'Saguaro', zahl: 26, r: 1.2, k: 0.38, weg: [1.5, 24], abst: 10, hang: 1.2 },
+    { n: 'Feigenkaktus', zahl: 14, r: 1.4, k: 0.75, weg: [1.5, 20], abst: 13, blick: 1 },
+    { n: 'Kugelkakteen', zahl: 20, r: 0.9, k: 0.5, weg: [1, 14], abst: 9 },
     { n: 'Bluetenteppich', zahl: 14, r: 0.9, um: { x: O.x, z: O.z, von: O.r + 0.5, bis: O.r + 14 }, weg: [0.4, 60], abst: 2.2, art: 'k', eng: 0.8 },
-    { n: 'Bluetenteppich', zahl: 12, r: 0.9, weg: [0.6, 14], abst: 2.0, art: 'k', eng: 0.8, versuche: 50, truppe: 3 },
+    { n: 'Bluetenteppich', zahl: 27, r: 0.9, weg: [0.6, 14], abst: 2.0, art: 'k', eng: 0.8, versuche: 50, truppe: 3 },
   ]; },
 };
 // Vorsatz der Namen in den Listen der jeweiligen Ebene
@@ -154,12 +154,13 @@ const TIERE = {
   },
   4(L, r, O, T, F, such) {
     const rund = (id, p, n, d0, d1, rad) => { for (let i = 0; i < n; i++) { const a = r() * TAU, d = d0 + r() * (d1 - d0); T.push({ id, x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r: rad }); } };
-    for (let i = 0, l = []; i < 2; i++) { const q = such({ r: 1.8, weg: [1.6, 12], hang: 0.9, abst: 40 }, l); if (q) { l.push(q); rund('erdmaennchen', q, 4, 0.4, 1.8, 2.2); } }
+    for (let i = 0, l = []; i < 4; i++) { const q = such({ r: 1.8, weg: [1.6, 12], hang: 0.9, abst: 60 }, l); if (q) { l.push(q); rund('erdmaennchen', q, i < 2 ? 4 : 3, 0.4, 1.8, 2.2); } }
+    if (L.quelle) { const p = L.quelle; for (let i = 0; i < 4; i++) { const a = r() * TAU, d = 8 + r() * 4.4; T.push({ id: 'ibis', x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r: 2.2 }); } }
     for (const p of O.tee || []) { const q = such({ r: 2.2, um: { x: p.x, z: p.z, von: 4, bis: 10 }, weg: [1.2, 20], hang: 1.0 }); if (q) rund('kamel', q, 1, 0, 0.6, 3.2); }
     const o = L.oasis, q = such({ r: 2.2, um: { x: o.x, z: o.z, von: o.r + 1, bis: o.r + 9 }, weg: [1, 60], hang: 1.2 }); if (q) rund('kamel', q, 1, 0, 0.6, 3.4);
     for (let i = 0; i < 4; i++) { const a = r() * TAU, d = o.r * (0.82 + r() * 0.2); T.push({ id: 'ibis', x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d, r: 2.4 }); }
     for (const p of [...(O.Feigenkaktus || []).slice(0, 3), ...(O.Kugelkakteen || []).slice(0, 3)]) rund('gecko', p, 1, 1.2, 2, 2);
-    for (let i = 0, l = []; i < 5; i++) { const w = such({ r: 1.6, weg: [1.5, 18], hang: 1.2, abst: 24 }, l); if (w) { l.push(w); T.push({ id: 'steppenroller', x: w.x, z: w.z, r: 22 }); } }
+    for (let i = 0, l = []; i < 8; i++) { const w = such({ r: 1.6, weg: [1.5, 18], hang: 1.2, abst: 30 }, l); if (w) { l.push(w); T.push({ id: 'steppenroller', x: w.x, z: w.z, r: 22 }); } }
   },
 };
 

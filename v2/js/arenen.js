@@ -101,6 +101,13 @@ export async function ladeArena(nr, loadKit, leicht) {
   const m = new THREE.MeshLambertMaterial({ map: f, normalMap: r, emissiveMap: g }); m.normalScale.set(1.25, 1.25); m.name = `AR${nr}_Boden`; AR[nr] = { boden: runenstoff(m, d, true), stoffe, leicht }; return true;
 }
 
+// Bausteine der Arena im Freien: dieselben Netze mit gewöhnlichem Tageslicht statt des Hallenlichts. lib bekommt <vor><Name> neben AR<nr>_<Name>
+export function aussenstoffe(nr, vor) {
+  if (!AR[nr]) return false; const P = `AR${nr}_`, d = { ...DATEN[nr], licht: null }, je = new Map(), stoff = (m) => { let q = je.get(m); if (!q) { q = m.clone(); q.name = m.name.replace(P, vor); je.set(m, runenstoff(q, d, false)); } return q; };
+  for (const [n, e] of Object.entries(lib)) if (n.startsWith(P) && !lib[vor + n.slice(P.length)]) lib[vor + n.slice(P.length)] = { ...e, parts: e.parts.map(p => ({ ...p, mat: AR[nr].stoffe.has(p.mat) ? stoff(p.mat) : p.mat })) };
+  return true;
+}
+
 // Ritternische (Ebene 2): Zwischen Rückwand und Bogen klaffte ringsum ein Spalt, durch den der helle Himmel schien. Dieser Rand schließt ihn
 const NISCHE = new THREE.MeshLambertMaterial({ color: 0x2a3454 }); NISCHE.name = 'AR2_Nischenrand'; let RAND = null;
 const nischenrand = () => { if (RAND) return RAND; const bogen = (F, w) => { F.moveTo(-w, 0.98); F.lineTo(-w, 4.1); F.absarc(0, 4.1, w, Math.PI, 0, true); F.lineTo(w, 0.98); F.closePath(); return F; }, F = bogen(new THREE.Shape(), 2.45); F.holes.push(bogen(new THREE.Path(), 1.66)); RAND = new THREE.ShapeGeometry(F, 14).translate(0, 0, -0.035); RAND.userData.shared = true; return RAND; };

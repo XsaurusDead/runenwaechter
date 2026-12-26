@@ -322,7 +322,7 @@ export function treibend(parent, see, liste, y) {
   for (const [n, l] of je) for (const p of ruhig(n.parts ? n : lib['WA_' + n] || lib[n])) {
     const m = EIGEN(p.mat); m.side = THREE.DoubleSide; m.onBeforeCompile = (sh) => { sh.uniforms.t = see.u.t; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;\n' + HEBUNG).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 oM = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float gr = length(instanceMatrix[0].xyz), ph = oM.x * 3.1 + oM.z * 1.7; transformed.y += (hebung(oM.xz, t) + transformed.x * gr * (0.012 * sin(t * 1.1 + ph)) + transformed.z * gr * (0.012 * cos(t * 0.93 + ph))) / gr;`); };
-    m.customProgramCacheKey = () => 'wasser-treibend'; const im = new THREE.InstancedMesh(p.geo, m, l.length); l.forEach((o, i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(o.x, y + 0.012, o.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.rot || 0), new THREE.Vector3().setScalar(o.s || 1)))); im.computeBoundingSphere(); im.renderOrder = 2; parent.add(im);
+    m.customProgramCacheKey = () => 'wasser-treibend'; const im = new THREE.InstancedMesh(p.geo, m, l.length); l.forEach((o, i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(o.x, (o.y ?? y) + 0.012, o.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.rot || 0), new THREE.Vector3().setScalar(o.s || 1)))); im.computeBoundingSphere(); im.renderOrder = 2; parent.add(im);
   }
 }
 

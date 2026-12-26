@@ -9,6 +9,7 @@ import { makeRng } from './rng.js';
 import { kitHD, hatHD, ladeHD, zusatzHD, tauscheHD, fuerEbene, bild } from './hd.js';
 import { RFT } from './rfmove.js';
 import { beckenstoff } from './wasser.js';
+import { PYR_ARTEN } from './pyramidenbau.js';
 
 // an: Kit geladen und eingesetzt · leicht: Quest-Fassung · sand, fels: Feinstruktur · sandR, felsR: Relief dazu (nur PC)
 export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
@@ -19,6 +20,7 @@ export const GRENZEN = () => DG.leicht ? { fest: [12, 28, 68], klein: [12, 17, 3
 export async function ladeDuenenglanz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'duenenglanz', 'DG', leicht) || DG.sand) return;
   await zusatzHD(loadKit, 'duenenglanz' + (leicht ? '_mobil_plus' : '_plus'), 'DG').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
+  await zusatzHD(loadKit, 'stage4_neu' + (leicht ? '_mobil' : ''), 'DG').catch(e => console.warn('Neue Pyramiden fehlen:', e));   // sechs verschiedene kleine Pyramiden mit Hallen und Prunkstücken (pyramidenbau.js)
   const b = (n) => bild('assets/duenenglanz/DG_' + n + '.jpg');
   [DG.sand, DG.fels, DG.sandR, DG.felsR] = await Promise.all([b('Boden'), b('Fels'), leicht ? null : b('Boden_Relief'), leicht ? null : b('Fels_Relief')]);
 }
@@ -36,6 +38,8 @@ fuerEbene(4, () => {
   if (!lib.WH_Halme1) { const g = [...M].find(m => m.name === 'DG_Grass'); if (g) { lib.WH_Halme1 = halme(g, 15, 0.98, 0.36, 71); lib.WH_Halme2 = halme(g, 15, 0.52, 0.46, 72); } }
   for (const m of M) if (/^DG_(Flamme|Sonne|Glut)$/.test(m.name)) glutstoff(m); else if (m.name === 'DG_Wasser') beckenstoff(m, RFT); else if (m.name === 'DG_Himmel') eckenlicht(m, 0.30, 0.27, 0.30); else if (m.name === 'DG_Stern') eckenlicht(m, 1.25, 1.0, 0.62, true);
 });
+// Rückfall: Ist der Bausatz der neuen Pyramiden (stage4_neu) nicht angekommen, stehen überall wieder die bisherigen kleinen Pyramiden mit ihrer Halle
+fuerEbene(4, () => { for (const a of PYR_ARTEN) if (!lib['SG_Pyr' + a] && lib.SG_PyramideKlein) lib['SG_Pyr' + a] = lib.SG_PyramideKlein; });
 // Brille: die Listen rücken eine Stufe weiter, davor kommt die Vorstufe. Teile mit drei fertigen Listen (wuestenwerk.js) tragen den Vermerk schon
 function vorn(p) {
   const u = p.geo.userData; if (!p.vorn) { p.vorn = true; if (p.stufen) p.stufen = [p.geo, ...p.stufen]; }
