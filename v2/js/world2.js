@@ -148,6 +148,8 @@ export function buildWorld2(L, scene, Q = 1) {
     ring.computeVertexNormals(); const N = ring.attributes.normal;
     for (let i = 0; i < P.count; i++) { const k = Math.max(0, Math.min(1, (N.getY(i) - 0.55) / 0.25)), rock = [0.5, 0.56, 0.66], snow = [0.93, 0.95, 0.99]; col.push(...rock.map((v, j) => v + (snow[j] - v) * k)); }
     ring.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    // Unter dem Geländenetz (Quadrat, halbe Seite SIZE / 2) läge der Ring fast in derselben Ebene und flimmerte: dort taucht er ab, knapp davor nur etwas
+    for (let i = 0; i < P.count; i++) { const m = Math.max(Math.abs(P.getX(i)), Math.abs(P.getZ(i))) - SIZE / 2; if (m < 12) P.setY(i, P.getY(i) - (m < 0 ? 5 : 1.6)); }
     kacheln(group, ring, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !HD }), 90, verdeckt);
     if (HD) { const l = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + r() * 0.2, d = 372 + r() * 84; l.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: 84 + r() * 104, w: 54 + r() * 52 }); } group.add(new THREE.Mesh(bergkette(l, r, RK.leicht ? 0.6 : 1), new THREE.MeshLambertMaterial({ vertexColors: true }))); }
     else {
