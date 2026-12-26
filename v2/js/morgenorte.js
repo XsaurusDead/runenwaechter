@@ -27,7 +27,7 @@ export function kapelle(w, c, x, z, rot = 0) {
   B.boden(5.2, (a, b) => Math.abs(a) < 2.4 && Math.abs(b) < 4.5 ? [0.14] : []); return B;
 }
 function muehle(w, c, x, z, rot) {
-  const B = stueck(w, c, 'Wassermuehle', x, z, rot); for (const s of [-1, 1]) B.wand(s * 2.39, -2.89, s * 2.39, 2.89); B.wand(-2.39, -2.89, 2.39, -2.89); B.wand(-2.39, 2.89, -1.76, 2.89); B.wand(-0.04, 2.89, 2.39, 2.89); B.wand(3.7, -1.9, 3.7, 1.9, 1.0); B.kreis(3.6, -4.6, 1.5); B.kreis(3.4, -6.6, 1.3); B.kreis(3.4, 2.6, 0.8);
+  const B = stueck(w, c, 'Wassermuehle', x, z, rot); for (const s of [-1, 1]) B.wand(s * 2.39, -2.89, s * 2.39, 2.89); B.wand(-2.39, -2.89, 2.39, -2.89); B.wand(-2.39, 2.89, -1.76, 2.89); B.wand(-0.04, 2.89, 2.39, 2.89); B.wand(3.7, -1.9, 3.7, 1.9, 1.0); B.kreis(3.6, -4.6, 0.6); B.kreis(3.4, -6.6, 1.3); B.kreis(3.4, 2.6, 0.8);
   B.kreis(0.55, -1.65, 0.95, 'prop'); B.kreis(-1.6, -2.1, 0.5, 'prop'); B.kreis(-1.85, 0.1, 0.3, 'prop'); B.boden(4.4, (a, b) => Math.abs(a) < 2.4 && Math.abs(b) < 3.2 ? [0.12] : []); B.truhe(-1.5, -1.0 + 0.0, PI / 2, 0.14); return B;
 }
 function schmiede(w, c, x, z, rot) {
@@ -88,7 +88,7 @@ export const MORGENBAU = {
   markt(w, o, c) {
     const { D, T } = w; T('MH_Maibaum', 0, 0.6, 0, 0.2, 1, 0.45); for (const [n, x, z] of [['Obst', -7.2, 4.4], ['Brot', -8.0, -1.4], ['Stoffe', 7.2, 4.4], ['Traenke', 8.0, -1.4]]) { const B = stueck(w, c, 'Marktstand_' + n, x, z, zu(x, z - 0.6)); B.wand(-0.95, 0, 0.95, 0, 0.5); }
     { const B = stueck(w, c, 'Rosenpavillon', 0, -8.8, 0); bogen(B, 2.2, 0.42, 2 * PI - 0.42, 12, 0.1); B.boden(3.6, (a, b) => hyp(a, b) < 2.35 ? [0.3] : Math.abs(a) < 0.9 && b > 0 && b < 3.0 ? [0.15] : []); }
-    { const B = stueck(w, c, 'Spielplatz', -8.0, -8.2, 0.75); B.kreis(-2.6, -1.6, 1.0); B.flach(0.4, -1.2, 3.4, -1.2, 0.5); B.flach(-0.5, 1.6, 2.2, 1.6, 0.8); }
+    { const B = stueck(w, c, 'Spielplatz', -8.0, -8.2, 0.75); B.kreis(-2.6, -1.6, 1.0); B.flach(0.4, -1.55, 3.4, -1.55, 0.3); B.flach(-0.5, 1.3, 2.2, 1.3, 0.5); }
     for (const [x, z, r] of [[6.6, -7.4, 0.5], [9.6, -9.0 + 1.6, -0.5]]) { const B = stueck(w, c, 'Tafel_gedeckt', x, z, r); B.flach(-0.8, 0, 0.8, 0, 0.75); } for (const [x, z, r] of [[7.9, -5.0, 0], [-4.4, 9.4, 0.5], [4.4, 9.4, -0.5]]) { const B = stueck(w, c, 'Lampionkette', x, z, r); for (const s of [-1, 1]) B.kreis(s * 3, 0, 0.14); }
     for (const [n, x, z, r, s, k] of [['Barrel', -9.6, 1.6, 0, 1.1, 0.42], ['BarrelApples', -9.0, 6.6, 0, 1.1, 0.42], ['FarmCrateApple', -5.2, 6.4, 0.4, 1.3, 0.4], ['CrateWooden', 9.8, 1.6, 0.3, 1, 0.5], ['Blumenwagen', 9.0, 7.8, 2.4, 1, 1.0], ['Bench', -3.6, -3.2, 0.9, 1, 0.6], ['Bench', 3.6, -3.2, -0.9, 1, 0.6], ['Bench', -4.2, 2.6, 1.8, 1, 0.6], ['Bench', 4.2, 2.6, -1.8, 1, 0.6], ['Heuballen', -11.2, 3.4, 0.4, 1, 0.85]]) D(n, x, z, r, s, k);
     for (const [x, z] of [[-1.9, 11.6], [1.9, 11.6], [-3.2, -6.2], [3.2, -6.2]]) w.laterne(x, z, w.q() * 6); w.blumen(0, 0, 13, 26, ['Flower_1_Single', 'Flower_2_Single', 'Flower_7_Single', 'Flower_4_Single']); w.truhe(0, -9.6, 0, 0.32); w.rast = true;
