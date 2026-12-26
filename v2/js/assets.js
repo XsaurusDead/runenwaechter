@@ -119,8 +119,15 @@ function dreiFarben(geo) {
   geo.setAttribute('color', new THREE.InterleavedBufferAttribute(C.isInterleavedBufferAttribute ? C.data : new THREE.InterleavedBuffer(A, 4), 3, of, C.normalized));
 }
 const KUGELDAMPF = /_(Picknick|Mug|Teppich|Teeplatz|Teeservice|Pilzhaus|Blockhuette|Koboldtuer|Kohleofen|Kochtopf|Quelle|Weihrauch|Opfertisch|SarkophagOffen|Sandfall|Lagerfeuer)$/;   // ohne die festen Dampfkügelchen (dunst.js zeichnet weichen Rauch)
+// Zwei Schichten eines Bausteins in derselben Ebene flimmern (Zelte, Borten auf Mauern, Bodenplatten): assets/entflimmern.bin (tools/assets/entflimmern.mjs) nennt je Teil
+// die Ecken, die ein paar Millimeter nach außen rücken. Fernstufen und Rückseiten bauen auf denselben Ecken auf. Passt die Eckenzahl nicht mehr, bleibt das Teil, wie es ist.
+let ENTFLIMMERN = null; const entflimmerListe = () => ENTFLIMMERN ||= hole('assets/entflimmern.bin').then(b => { const n = new DataView(b).getUint32(0, true), D = new Uint16Array(b, 4 + n), M = new Map(); for (const [k, name, i, e, ab, z] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) M.set(k + '|' + name + '|' + i, [e, D.subarray(ab, ab + z), D.subarray(ab + z, ab + z * 4)]); return M; }).catch(e => { console.warn('Liste gegen Flimmern fehlt', e); return new Map(); });
+function entflimmere(L, geo) {
+  const P = geo.attributes.position; if (!L || P.count !== L[0] || !((P.data || P).array instanceof Float32Array)) return; const [, I, V] = L, mm = (k) => (V[k] << 16 >> 16) / 1e5;
+  for (let k = 0; k < I.length; k++) P.setXYZ(I[k], P.getX(I[k]) + mm(k * 3), P.getY(I[k]) + mm(k * 3 + 1), P.getZ(I[k]) + mm(k * 3 + 2));
+}
 export async function loadKit(url) {
-  const gltf = await loader.loadAsync(url); gleicheBilder(gltf.scene);
+  const [gltf, ruhig] = await Promise.all([loader.loadAsync(url), entflimmerListe()]), kitName = url.replace(/^assets\//, '').replace(/\.glb.*$/, ''); gleicheBilder(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
   for (const top of gltf.scene.children) {
     const parts = [], luecken = [];   // luecken: Nummern weggelassener Teile, damit die Fernstufen weiter zum richtigen Teil finden
@@ -131,7 +138,7 @@ export async function loadKit(url) {
     top.traverse(o => {
       if (!o.isMesh) return;
       const geo = o.geometry.clone();
-      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true; dreiFarben(geo);
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); geo.userData.shared = true; dreiFarben(geo); entflimmere(ruhig.get(kitName + '|' + top.name + '|' + (parts.length + luecken.length)), geo);
       const still = toLambert(o.material, geo), mv = moverOf(o);
       let ast = o; while (ast !== stamm && ast !== top && ast.parent !== stamm) ast = ast.parent;   // Name des Zweigs unter dem Baustein (Türflügel, Räder, …)
       if (mv && (mv.userData.bewegung === 'dampf' && KUGELDAMPF.test(top.name) || mv.name === 'DG_Sandfall_Teil10')) { luecken.push(parts.length + luecken.length); return; }
