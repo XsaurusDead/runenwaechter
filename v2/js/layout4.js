@@ -14,7 +14,7 @@ import { verteileArten, richtePyramide } from './pyramidenbau.js';
 import { passeAn } from './umriss.js';
 import { sonnentempel } from './arenaplan.js';
 import { STADT, stadtrahmen, podest, stadt } from './bauplan4.js';
-import { waehleOrte4, schliesseAn4, baueOrte4, ankunft4, quellHoehe, QUELLE, FUNDE4 } from './weite4.js';
+import { waehleOrte4, schliesseAn4, baueOrte4, ankunft4, wegrand4, quellHoehe, QUELLE, FUNDE4 } from './weite4.js';
 
 export const R4 = 190;                 // Rand der Höhle (dahinter steigt die Felswand bis zur Decke)
 export const FELD4 = { m: 440, n: 220 };   // Kantenlänge des Geländes, Felder je Seite (Brille)
@@ -435,6 +435,11 @@ export function makeLayout4(seed = 9101) {
   for (let i = 0; i < 200 && L.ambush.length < 6; i++) { const sg = pick(segs), t = r(), x = sg[0] + (sg[2] - sg[0]) * t, z = sg[1] + (sg[3] - sg[1]) * t; if (dist({ x, z }, L.start) < 40 || dist({ x, z }, G) < G.S + 10 || L.ambush.some(q => Math.hypot(q.x - x, q.z - z) < 40) || sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 8)) continue;
     L.ambush.push({ id: 'amb' + L.ambush.length, x, z, r: 7, mobs: r() < 0.6 ? ['sandskorpion', 'sandskorpion', 'schakal'] : ['mumie', 'mumie', 'grabgeist'] }); }
   for (let i = 0, n = 0; i < 300 && n < 11; i++) { const a = r() * 6.283, d = rnd(15, WALK4 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3)) continue; L.critters.push({ k: 'fennek', x, z }); n++; }
+
+  // Wegränder beleben (weite4.js, eigener Würfel): nicht in Orten, Lagern, Stadt, Wasser oder Treibsand
+  { const lager = [...L.camps, ...L.ambush, ...L.chests].map(c => [c.x, c.z]), leer = (x, z, d) => Math.hypot(x, z) < WALK4 - 3 && !pyrs.some(p => inSquare(p, x, z, 2 + d)) && !inStadt(x, z, 1 + d) && !L.pflaster(x, z) && Math.hypot(x - oasis.x, z - oasis.z) > oasis.r + 2 + d && !L.quick.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.2 + d) && !L.springs.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1 + d);
+    wegrand4({ L, S, light, r: makeRng((seed ^ 0x51c7) >>> 0), ok: (n, x, z, rot, s) => { const f = F.of(n, x, z, rot, s); return leer(x, z, 0) && pathDist(x, z) > 2.2 && !F.hit(f, 0.35) && lager.every(q => Math.hypot(q[0] - x, q[1] - z) > 3.4) && Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) < 0.8; },
+      weg: (x, z) => leer(x, z, 0.5) && Math.hypot(x - L.start.x, z - L.start.z) > 26 && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + 1) }); }
 
   // ---------------------------------------------------------------- Jeder Baustein mindestens einmal: was fehlt, kommt an den Rand
   const have = new Set(L.statics.map(s => s.n));

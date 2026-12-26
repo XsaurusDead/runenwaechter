@@ -1,5 +1,5 @@
 // Lichthöfe: weiche Lichtkreise auf dem Boden unter Laternen, Fackeln, Feuern und Kristallen. Alle Kreise einer Ebene sind ein Netz mit einem Stoff;
-// sie folgen dem Gelände und flackern leise. Echte Lampen beleuchten nur die nächste Umgebung des Spielers, die Lichthöfe sieht man schon von weitem.
+// sie folgen dem Gelände (ein kleines Stück zur Kamera gerückt, damit keine Bodenwelle durchstößt) und flackern leise. Echte Lampen beleuchten nur die nächste Umgebung des Spielers, die Lichthöfe sieht man schon von weitem.
 import * as THREE from 'three';
 import { RFT } from './rfmove.js';
 import { kacheln } from './cells.js';
@@ -16,7 +16,7 @@ export function lichthoefe(parent, quellen, { hoehe, kraft = 0.3, weit = 70, ver
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('farbe', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('hof', new THREE.Float32BufferAttribute(U, 4)); g.setIndex(I);
   const m = kacheln(parent, g, new THREE.ShaderMaterial({ uniforms: { t: RFT, kraft: { value: kraft }, weit: { value: weit } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    vertexShader: 'attribute vec3 farbe; attribute vec4 hof; varying vec3 vF; varying vec2 vU; uniform float t, weit; void main(){ vU = hof.xy; vec4 w = modelMatrix * vec4(position, 1.0); float d = distance(w.xyz, cameraPosition); vF = farbe * (1.0 - smoothstep(weit * 0.6, weit, d)) * (1.0 + hof.w * (0.07 * sin(t * 9.0 + hof.z * 3.0) + 0.05 * sin(t * 21.0 + hof.z * 7.0))); gl_Position = d < weit ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0); }',
+    vertexShader: 'attribute vec3 farbe; attribute vec4 hof; varying vec3 vF; varying vec2 vU; uniform float t, weit; void main(){ vU = hof.xy; vec4 w = modelMatrix * vec4(position, 1.0); float d = distance(w.xyz, cameraPosition); w.xyz += (cameraPosition - w.xyz) / d * min(0.25, d * 0.025); vF = farbe * (1.0 - smoothstep(weit * 0.6, weit, d)) * (1.0 + hof.w * (0.07 * sin(t * 9.0 + hof.z * 3.0) + 0.05 * sin(t * 21.0 + hof.z * 7.0))); gl_Position = d < weit ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0); }',
     fragmentShader: 'varying vec3 vF; varying vec2 vU; uniform float kraft; void main(){ float d = min(1.0, length(vU)), a = (1.0 - d * d) * (1.0 - d) * (0.55 + 0.45 * (1.0 - d)); gl_FragColor = vec4(vF * a * kraft, 1.0); }' }), 20, verdeckt, null, weit);
   m.name = 'lichthoefe'; m.renderOrder = -1; return m;
 }

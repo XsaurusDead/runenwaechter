@@ -59,6 +59,38 @@ export function quellHoehe(o, h, x, z) {
 // Teile des Sonnentempels, deren Ursprung in der Wand oder am Boden der Halle liegt statt unter ihnen: so weit vor (z) und so weit herunter (y)
 const VOR = { WE4_Anubis: 3.2, WE4_Thot: 3.13, WE4_Koloss: 2.76 }, AB = { WE4_Anubis: 7.33, WE4_Thot: 7.33, WE4_Koloss: 1.42, WE4_Gebaelk: 11 };
 // ---- Aufbau. c: { L, q, S, K(C) = Handwerkszeug der Stadt, light, chest, camp }
+// Wegränder: alle paar Schritte etwas zu sehen. ok(n, x, z, rot, s): Platz neben dem Weg frei · weg(x, z): Wegstück ohne Pflaster, Wasser oder Ort
+const RAND4 = ['kaktus', 'kaktus', 'kugeln', 'kugeln', 'busch', 'busch', 'laterne', 'laterne', 'amphoren', 'amphoren', 'bruch', 'bloecke', 'bernstein', 'bernstein', 'rose', 'pilze', 'knochen', 'karren', 'kisten', 'palme', 'palme', 'obelisk', 'blueten', 'blueten', 'schale', 'rar', 'rar'];
+const RAR4 = [['SG_HorusAuge', 1, 0.7], ['SZ_Sonnenuhr', 1, 0.8], ['SG_Bastet', 1, 0.6], ['SG_Kamel', 1, 0.9], ['SG_Windspiel', 1, 0.6], ['SG_Ankh', 1, 0.5], ['SG_Schrein', 0.9, 0.7], ['SG_Skarabaeus', 0.7, 0.9]];
+export function wegrand4({ L, S, light, r, ok, weg }) {
+  const qr = (a, b) => a + r() * (b - a); let stapel = [], sd = 1, rar = Math.floor(r() * RAR4.length);
+  for (const P of L.paths) for (let i = 0, rest = 6; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; let t = rest;
+    for (; t < len; t += qr(7, 10)) { const mx = ax + ux * t, mz = az + uz * t; if (!weg(mx, mz)) continue;
+      if (!stapel.length) stapel = RAND4.map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]); const k = stapel[stapel.length - 1]; sd = -sd;
+      for (const g of [sd, -sd]) { const zu = Math.atan2(uz * g, -ux * g), W = (a, b) => [mx - uz * g * b + ux * a, mz + ux * g * b + uz * a], frei = r() * 6.283; let da = false;
+        // setze: Stück an der Stelle a entlang des Weges, b Meter neben seiner Mitte
+        const setze = (n, a, b, rot, s = 1, cr = 0, dy = -0.03, o = {}) => { const [x, z] = W(a, b); if (!ok(n, x, z, rot, s)) return null; da = true; return S(n, x, z, rot, s, dy, cr, 'ding', o); }, klein = (n, a, b, s) => setze(n, a, b, r() * 6.283, s, 0, -0.03, { deko: 1 });
+        if (k === 'kaktus') { if (setze(r() < 0.5 ? 'SG_Saguaro' : 'SG_Feigenkaktus', 0, qr(3.4, 3.9), frei, qr(0.75, 1), 0.6)) klein('SG_Wuestenbusch', 1.6, 3.2, 0.8); }
+        else if (k === 'kugeln') { if (setze('SG_Kugelkakteen', 0, 3.2, frei, qr(0.8, 1.1), 0.7)) klein('SG_Wuestenbusch', -1.6, 3.4, 0.7); }
+        else if (k === 'busch') for (const [a, b] of [[0, 3], [1.3, 3.5], [-1.1, 3.8]]) klein('SG_Wuestenbusch', a, b, qr(0.8, 1.3));
+        else if (k === 'laterne') { const rot = Math.atan2(uz * g, -ux * g) - Math.PI / 2, q = setze('SG_Laterne', 0, 2.7, rot, 1, 0.25); if (q) { light(q.x + Math.cos(rot) * 0.59, 2.23, q.z - Math.sin(rot) * 0.59, 'lamp', 0.8); klein('SG_Wuestenbusch', 0.9, 3.2, 0.7); } }
+        else if (k === 'amphoren') { if (setze('SG_Amphoren', 0, 3.2, zu, qr(0.8, 1), 0.8)) setze('SG_Teppich', 2.1, 3.1, zu + 0.3, 0.8, 0, -0.02); }
+        else if (k === 'bruch') setze('SG_SaeuleBruch', 0, 4.2, frei, qr(0.55, 0.75), 0.8, -0.1);
+        else if (k === 'bloecke') setze('SG_Steinbloecke', 0, 3.6, zu + qr(-0.4, 0.4), qr(0.6, 0.85), 0, -0.2, { seg: [1.3, 0.6] });
+        else if (k === 'bernstein') { const q = setze('SG_Bernstein', 0, 3.1, frei, qr(0.6, 0.95), 0.5, -0.08); if (q) light(q.x, 0.8, q.z, 'lamp', 0.5, { glanz: 0.4 }); }
+        else if (k === 'rose') { setze('SZ_Wuestenrose', 0, 3.1, frei, qr(0.7, 1), 0.5, -0.05); klein('SG_Wuestenbusch', 1.4, 3.5, 0.8); }
+        else if (k === 'pilze') for (const [a, b] of [[0, 2.9], [1.1, 3.4]]) setze('SG_Glutpilze', a, b, r() * 6.283, qr(0.8, 1.2), 0.3, 0);
+        else if (k === 'knochen') { klein('SG_Knochen', 0, 3.0, qr(0.8, 1.1)); klein('SG_Wuestenbusch', 1.5, 3.4, 0.7); }
+        else if (k === 'karren') setze('SG_Handkarren', 0, 3.2, zu + Math.PI / 2 + qr(-0.4, 0.4), 1, 0.8);
+        else if (k === 'kisten') setze('SG_Kisten', 0, 3.2, zu, 0.85, 0, -0.03, { seg: [1.0, 0.5] });
+        else if (k === 'palme') { if (setze('SG_PalmeKlein', 0, 3.8, frei, qr(0.8, 1.1), 0.35, -0.08)) for (const a of [-1.2, 1.1]) klein('SG_Wuestenbusch', a, 3.4, qr(0.7, 1)); }
+        else if (k === 'obelisk') setze('SG_Obelisk', 0, 3.6, zu, qr(0.38, 0.5), 0.55, -0.1);
+        else if (k === 'blueten') { klein('SG_Bluetenteppich', 0, 3.0, qr(0.8, 1.1)); klein('SG_Bluetenteppich', 1.9, 3.7, 0.8); }
+        else if (k === 'schale') { const q = setze('SG_Feuerschale', 0, 3.1, zu, 0.75, 0.55, 0); if (q) light(q.x, 1.75, q.z, 'fire', 0.8); }
+        else { const [n, s, cr] = RAR4[rar % RAR4.length]; if (setze(n, 0, 3.3, zu, s, cr)) rar++; }
+        if (da) { stapel.pop(); break; } } }
+    rest = Math.max(1, t - len); }
+}
 export function baueOrte4(c) { for (const o of c.L.gross) { o.y = c.L.heightAt(o.x, o.z); BAU[o.k](werkzeug(c, o), o, c); } }
 function werkzeug(c, o) {
   const { L, q } = c, C = { x: o.x, z: o.z, y: o.y, rot: o.rot, s: 1, W: (u, v) => o.toW(u, v), blick: (f) => o.rot + f, laengs: (f) => o.rot + f }, K = c.K(C), w = {

@@ -11,7 +11,7 @@ import { passeAn } from './umriss.js';
 import { winterhof } from './arenaplan.js';
 import { dorf, muehle, warte, burg, klippen, DORF_R, laterne } from './bauplan2.js';
 import { planeGrotte, grottenWaende, richteGrotteEin } from './grotte2.js';
-import { waehleOrte2, schliesseAn2, baueOrte2, ankunft2, FUNDE2 } from './weite2.js';
+import { waehleOrte2, schliesseAn2, baueOrte2, ankunft2, wegrand2, FUNDE2 } from './weite2.js';
 
 export const R3 = 185;                 // Rand des Tals (dahinter steigen die Berge an)
 export const WALK3 = R3 - 9;           // begehbarer Radius
@@ -379,6 +379,11 @@ export function makeLayout2(seed = 4711) {
   for (let i = 0, n = 0; i < 400 && n < 14; i++) { const a = r() * 6.283, d = rnd(15, WALK3 - 10), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 3)) continue; L.critters.push({ k: n % 3 === 2 ? 'stag' : 'polarfuchs', x, z }); n++; }
   // Versteckte Truhen im Wald
   for (let i = 0, n = 0; i < 900 && n < 3; i++) { const a = r() * 6.283, d = rnd(30, WALK3 - 12), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!clear(x, z, 1.5) || forest(x, z) < 0.5 || !freeAt(x, z, 1.2)) continue; chest('c_wald' + (n || ''), x, z, r() * 6); n++; }
+
+  // Wegränder beleben (weite2.js, eigener Würfel): nicht in Orten, Lagern, auf Brücken oder Eis
+  { const lager = [...L.camps, ...L.ambush, ...L.chests].map(c => [c.x, c.z]), nass = (x, z, d) => Math.hypot(x - lake.x, z - lake.z) < lake.r + d || inCrev(x, z, d) || crev.bridges.some(b => Math.hypot(crev.ax + (crev.bx - crev.ax) * b - x, crev.az + (crev.bz - crev.az) * b - z) < 6 + d);
+    wegrand2({ L, S, light, r: makeRng((seed ^ 0x77e1) >>> 0), ok: (x, z, rad) => clear(x, z, rad - 0.9) && freeAt(x, z, rad + 0.45) && steil(x, z) < 0.5 && lager.every(q => Math.hypot(q[0] - x, q[1] - z) > 2.6 + rad),
+      weg: (x, z) => Math.hypot(x, z) < WALK3 - 4 && !nass(x, z, 1.5) && Math.hypot(x - cx, z - cz) > C.P + 9 && Math.hypot(x - L.start.x, z - L.start.z) > 21 && sites.every(s => Math.hypot(x - s.x, z - s.z) > s.r + 1) && steil(x, z) < 0.45 }); }
 
   // ---- Schneefelder beleben (wiese.js, eigener Würfel): Gräser und Farne in Nestern und am Fuß von Stämmen und Felsen, Grasinseln im Windschatten der Dünen, Halme entlang der Wege
   { const fest = col.all.filter(c => !c.off && /^(tree|rock|eis|ding|lantern)$/.test(c.tag)), frei = (x, z, was) => clear(x, z, was === 2 ? -1.15 : was ? -0.9 : -0.5) && freeAt(x, z, was ? 0.12 : 0.35) && !L.chests.some(q => Math.hypot(q.x - x, q.z - z) < 1.4) && !(L.springs || []).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 0.5) && !L.spires.some(q => Math.hypot(q.x - x, q.z - z) < 2.4 * q.s);

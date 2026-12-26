@@ -95,7 +95,7 @@ function werkzeug(c, o) {
 // Ankunft (+z zeigt den Weg entlang): im Rücken der alte Torbogen, vorn Lampions über dem Weg, auf der einen Seite ein Picknick, auf der anderen das Lager eines Händlers
 export function ankunft1(c, o) {
   const { L } = c; L.ankunft = o; o.y = L.heightAt(o.x, o.z); o.eben = 1; const w = werkzeug(c, o), { T, D } = w, frei = (x, z, r) => L.pathDist(...o.toW(x, z)) > r + 1.0;
-  T('MH_Ruine_Bogen', 0, -6.4, 0, Math.PI); for (const s of [-1, 1]) w.seg(s * 1.75, -6.4, s * 2.95, -6.4, 0.42);
+  for (const a of [0, Math.PI]) T('MH_Ruine_Bogen', 0, -6.4, 0, a); for (const s of [-1, 1]) w.seg(s * 1.75, -6.4, s * 2.95, -6.4, 0.42);
   T('MH_Lampionkette', 0, 7.4, 0); for (const s of [-1, 1]) w.kreis(s * 3, 7.4, 0.14);
   if (frei(7.0, 2.2, 1.2)) { T('MH_Tafel_gedeckt', 7.0, 2.2, 0, 0.5); w.seg(7.0 - 0.7, 2.2 + 0.38, 7.0 + 0.7, 2.2 - 0.38, 0.75).niedrig = true; }
   if (frei(-7.4, -2.6, 1.4)) { D('PropWagon', -7.4, -2.6, 0.9, 1, 1.2); w.kreis(-9.3, -4.2, 0.6); } if (frei(-6.6, 3.0, 1)) { T('MH_Lagerfeuer', -6.6, 3.0, 0, 0, 1, 0.75); w.fackel(-6.6, 3.0, 0.7); }

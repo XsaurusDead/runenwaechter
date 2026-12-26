@@ -12,12 +12,14 @@ const kreis = (K, W, a, b, r, tag = 'wall') => K.col.addCircle(...W(a, b), r, ta
 
 // Haus: Baustein mit Mauern, Vorbauten, Licht an der Tür
 const HAUS = {
-  A: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -3.15, 3.15, -3.55, 3.55); kreis(K, W, -1.35, 3.95, 0.85); kreis(K, W, 3.6, 2.2, 0.6); kreis(K, W, 3.6, 1.6, 0.5); K.light(...W(-0.4, 4.4), 2.3, 'lamp', 1.0); return W; },
-  B: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -4.2, 4.2, -2.8, 2.8); kreis(K, W, 4.0, 2.95, 1.35); kreis(K, W, -1.7, 2.9, 0.8); K.light(...W(-0.7, 3.8), 2.2, 'lamp', 1.0); return W; },
-  C: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -2.0, 2.0, -2.3, 2.3); kreis(K, W, -0.75, 2.4, 0.75); K.light(...W(0.2, 3.3), 2.2, 'lamp', 0.9); return W; },
-  D: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -4.75, 4.75, -3.15, 3.15); kasten(K, x, z, rot, -2.6, 2.6, 2.6, 5.0); kreis(K, W, 0, 5.0, 0.75); for (const [a, b] of [[-3.9, 3.6], [-3.3, 3.65], [3.7, 3.6]]) kreis(K, W, a, b, 0.4); for (const sd of [-1, 1]) K.light(...W(sd * 1.6, 5.4), 2.2, 'lamp', 1.0); return W; },
-  Kapelle: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -2.9, 2.9, -3.75, 3.75); kreis(K, W, 0, -3.7, 1.6); kreis(K, W, 0, 3.9, 0.9); for (const sd of [-1, 1]) { kreis(K, W, sd * 1.15, 4.9, 0.2); } K.light(...W(0, 5.4), 2.2, 'candle', 1.1); return W; },
+  A: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -3.15, 3.15, -3.55, 3.55); kreis(K, W, -1.35, 3.95, 0.85); kreis(K, W, 3.6, 2.2, 0.6); kreis(K, W, 3.6, 1.6, 0.5); licht(K, W(-0.4, 4.4), 2.3, 'lamp', 1.0); return W; },
+  B: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -4.2, 4.2, -2.8, 2.8); kreis(K, W, 4.0, 2.95, 1.35); kreis(K, W, -1.7, 2.9, 0.8); licht(K, W(-0.7, 3.8), 2.2, 'lamp', 1.0); return W; },
+  C: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -2.0, 2.0, -2.3, 2.3); kreis(K, W, -0.75, 2.4, 0.75); licht(K, W(0.2, 3.3), 2.2, 'lamp', 0.9); return W; },
+  D: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -4.75, 4.75, -3.15, 3.15); kasten(K, x, z, rot, -2.6, 2.6, 2.6, 5.0); kreis(K, W, 0, 5.0, 0.75); for (const [a, b] of [[-3.9, 3.6], [-3.3, 3.65], [3.7, 3.6]]) kreis(K, W, a, b, 0.4); for (const sd of [-1, 1]) licht(K, W(sd * 1.6, 5.4), 2.2, 'lamp', 1.0); return W; },
+  Kapelle: (K, x, z, rot) => { const W = kasten(K, x, z, rot, -2.9, 2.9, -3.75, 3.75); kreis(K, W, 0, -3.7, 1.6); kreis(K, W, 0, 3.9, 0.9); for (const sd of [-1, 1]) { kreis(K, W, sd * 1.15, 4.9, 0.2); } licht(K, W(0, 5.4), 2.2, 'candle', 1.1); return W; },
 };
+// Licht am Haus: [x, z] des Grundrisses, Höhe y
+function licht(K, [x, z], y, c, k) { K.light(x, y, z, c, k); }
 export const haus = (K, art, x, z, rot) => { K.S(art === 'Kapelle' ? 'B2_Kapelle' : 'B2_Haus' + art, x, z, rot, 1, -0.06); return HAUS[art](K, x, z, rot); };
 export const laterne = (K, x, z, rot) => { K.S('B2_Laterne', x, z, rot, 1, -0.04, 0.2, 'lantern'); K.light(x + Math.sin(rot) * 0.75, 2.05, z + Math.cos(rot) * 0.75, 'lamp', 0.95); };
 
@@ -39,7 +41,7 @@ export function dorf(K, o) {
 // Windmühle: die Flügel dreht world2.js (L.muehlen)
 export function muehle(K, o) {
   const { S, r } = K; S('B2_Muehle', o.x, o.z, o.rot, 1, -0.08); K.col.addCircle(o.x, o.z, 2.75, 'wall'); { const [x, z] = o.toW(0, 3.0); K.col.addCircle(x, z, 0.8, 'wall'); }
-  K.light(...o.toW(0.9, 3.5), 2.1, 'lamp', 1.0); (K.L.muehlen ||= []).push({ x: o.x, z: o.z, rot: o.rot, dy: -0.08, ph: r() * 6 });
+  licht(K, o.toW(0.9, 3.5), 2.1, 'lamp', 1.0); (K.L.muehlen ||= []).push({ x: o.x, z: o.z, rot: o.rot, dy: -0.08, ph: r() * 6 });
   laterne(K, ...o.toW(-3.0, 5.6), o.rot + Math.PI / 2); S('RF_Kiste', ...o.toW(-3.6, 1.8), o.rot + 0.4, 1, 0, 0.55); S('RF_Fass', ...o.toW(-3.4, 0.7), 0, 1, 0, 0.42); S('RF_Schlitten', ...o.toW(4.6, 2.8), o.rot - 0.5, 1, 0, 1.0); S('RF_Holzstapel', ...o.toW(3.9, -1.2), o.rot + 1.4, 1, 0, 0.8);
   for (const [lx, lz, q] of [[-6.0, -1.6, 1.45], [-5.4, -4.4, 0.9], [6.2, -2.0, -1.4]]) S('RF_Zaun', ...o.toW(lx, lz), o.rot + q, 1, 0, 0, 'ding', { seg: [1.5, 0.15] });
   K.chest('c_muehle', ...o.toW(0, -4.2), o.rot + Math.PI); K.camp('l3_muehle', ...o.toW(0, 5.5), ['schneegeist', 'frostwolf']);
@@ -47,7 +49,7 @@ export function muehle(K, o) {
 // Feuerwarte: Turm mit Signalfeuer auf der Plattform (weithin sichtbar)
 export function warte(K, o, i) {
   const { S } = K; S('B2_Warte', o.x, o.z, o.rot, 1, -0.08); K.col.addCircle(o.x, o.z, 2.4, 'wall'); { const [x, z] = o.toW(0, 2.6); K.col.addCircle(x, z, 0.75, 'wall'); }
-  (K.L.warten ||= []).push({ x: o.x, z: o.z }); K.light(...o.toW(0.8, 3.1), 2.0, 'lamp', 0.9); S('RF_Kiste', ...o.toW(3.0, 0.6), o.rot + 0.3, 1, 0, 0.55); S('RF_Fass', ...o.toW(3.0, -0.6), 1, 1, 0, 0.42); S('RF_Waffenstaender', ...o.toW(-3.2, 0.8), o.rot + Math.PI / 2, 1, 0, 0.6);
+  (K.L.warten ||= []).push({ x: o.x, z: o.z }); licht(K, o.toW(0.8, 3.1), 2.0, 'lamp', 0.9); S('RF_Kiste', ...o.toW(3.0, 0.6), o.rot + 0.3, 1, 0, 0.55); S('RF_Fass', ...o.toW(3.0, -0.6), 1, 1, 0, 0.42); S('RF_Waffenstaender', ...o.toW(-3.2, 0.8), o.rot + Math.PI / 2, 1, 0, 0.6);
   K.camp('l3_warte' + i, ...o.toW(0, 4.6), ['frostritter']);
 }
 

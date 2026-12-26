@@ -108,6 +108,32 @@ export function ankunft2(K) {
   if (weg(-15.8, -2.2, 0.6)) w.truhe(-17.6, -3.0, O); w.lampe(-4.6, -11.4, PI); w.lampe(5.0, -11.6, PI); w.D('RF_Wegweiser', 3.9, -13.8, 0.4, 1, 0.3);
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = s * qr(4.6, 18), z = qr(-18, 1), [a, b] = o.toW(x, z); if (L.pathDist(a, b) > 3 && Math.hypot(x - 12.8, z + 11.6) > 4.4) w.klein(['Schneegras', 'Eisblume', 'Frostfarn', 'Leuchtpilze', 'Schneegras', 'Frostbeeren'][i % 6], x, z, qr(0.9, 1.3), i % 6 === 1 || i % 6 === 3); }
 }
+// Wegränder: alle paar Schritte etwas zu sehen (Beerenbüsche, Eislaternen, Zäune, Steinmänner, Holz, junge Tannen …), dazu Trittsteine auf dem Weg.
+// ok(x, z, r): Platz neben dem Weg frei · weg(x, z): Wegstück ohne Brücke, Eis oder Ort
+const RAND2 = ['busch', 'busch', 'licht', 'licht', 'licht', 'zaun', 'zaun', 'fels', 'fels', 'pilze', 'pilze', 'kristall', 'kristall', 'steinmann', 'holz', 'stamm', 'tannen', 'tannen', 'wehe', 'wehe', 'blumen', 'fahne', 'rar'], RAR2 = ['RF_Schneemann', 'RK_Knochenhaufen', 'RK_Eisskulptur_Wolf', 'RF_Runenstein', 'RK_Hundeschlitten'];
+export function wegrand2({ L, S, light, r, ok, weg }) {
+  const klein = (n, x, z, s, glow) => ok(x, z, 0.1) && L.small.push({ n: 'RF_' + n, x, z, rot: r() * 6.283, s, ...(glow ? { glow: 1 } : {}) }), qr = (a, b) => a + r() * (b - a); let stapel = [], sd = 1, rar = 0;
+  for (const P of L.paths) for (let i = 0, rest = 6; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], len = hyp(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; let t = rest;
+    for (; t < len; t += qr(6.5, 9.5)) { const mx = ax + ux * t, mz = az + uz * t; if (!weg(mx, mz)) continue; if (r() < 0.62) { const q = qr(-0.4, 0.4); S('RF_Trittsteine', mx - uz * q, mz + ux * q, r() * 6.283, qr(0.8, 1.05), -0.02); }
+      if (!stapel.length) stapel = RAND2.map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]); const k = stapel[stapel.length - 1], u = { zaun: 0.5, fels: 0.8, stamm: 1.3, holz: 0.9, rar: 1.2, tannen: 0.8 }[k] || 0.6; sd = -sd;
+      for (const g of [sd, -sd]) { const d = u + qr(1.9, 2.6), x = mx - uz * g * d, z = mz + ux * g * d, zu = Math.atan2(uz * g, -ux * g), W = (a, b) => [x + ux * a - uz * g * b, z + uz * a + ux * g * b]; if (!ok(x, z, u)) continue; stapel.pop();
+        if (k === 'busch') { klein('Busch', x, z, qr(0.75, 1.05)); klein('Frostbeeren', ...W(1.2, 0.3), qr(0.8, 1.1)); klein('Frostbeeren', ...W(-1.1, 0.5), qr(0.7, 1)); klein('Schneehaufen', ...W(0.3, 1.3), 0.8); }
+        else if (k === 'licht') { S('RK_Eislaterne', x, z, r() * 6, qr(1.1, 1.4), -0.05, 0.4, 'lantern'); light(x, 0.7, z, 'crystal', 0.6); for (const a of [-0.7, 0.8]) klein('Eisblume', ...W(a, 0.3), qr(0.8, 1.1), 1); }
+        else if (k === 'zaun') { for (const a of [-1.6, 1.6]) { const [e, f] = W(a, 0); if (ok(e, f, 0.3)) S('RF_Zaun', e, f, Math.atan2(-uz, ux), 1, -0.06, 0, 'ding', { seg: [1.45, 0.15] }); } klein('Schneegras', ...W(0.4, 0.4), 1); klein('Schneehaufen', ...W(-1.2, 0.7), 0.7); }
+        else if (k === 'fels') { const s = qr(0.9, 1.35); S('RF_FelsKlein', x, z, r() * 6.283, s, -0.12, 0.55 * s, 'rock'); klein('Frostfarn', ...W(0.9, -0.2), 0.9); klein('Schneehaufen', ...W(-0.9, 0.5), 0.8); }
+        else if (k === 'pilze') { S('RF_Stumpf', x, z, r() * 6.283, qr(0.7, 1), -0.06, 0.5); for (const a of [-0.9, 0.7, 1.3]) klein('Leuchtpilze', ...W(a, qr(-0.3, 0.7)), qr(0.7, 1.1), 1); }
+        else if (k === 'kristall') { const s = qr(0.8, 1.2); S('RF_KristallMittel', x, z, r() * 6.283, s, -0.1, 0.5 * s, 'kristall'); light(x, 0.8, z, 'crystal', 0.5); klein('Eisbrocken', ...W(0.9, 0.3), 0.5); klein('Eisblume', ...W(-0.8, 0.2), 0.9, 1); }
+        else if (k === 'steinmann') { S('RF_Steinmann', x, z, r() * 6, qr(0.9, 1.2), -0.05, 0.4); klein('Schneegras', ...W(0.6, 0.1), 1.1); }
+        else if (k === 'holz') S('RF_Holzstapel', x, z, Math.atan2(-uz, ux), qr(0.8, 1), -0.06, 0.8);
+        else if (k === 'stamm') S('RF_Baumstamm', x, z, Math.atan2(-uz, ux) + qr(-0.3, 0.3), 0.75, -0.08, 0, 'ding', { seg: [2.2, 0.36] });
+        else if (k === 'tannen') for (const [a, b, n] of [[0, 0.2, 'TanneKlein'], [1.9, 0.9, 'TanneKlein'], [-2.0, 1.3, 'Frostbirke']]) { const [e, f] = W(a, b); if (!ok(e, f, 0.7)) continue; const s = n === 'TanneKlein' ? qr(0.7, 1.1) : 0.75; L.trees.push({ n: 'RF_' + n, x: e, z: f, rot: r() * 6.283, s, col: 1 }); L.col.addCircle(e, f, 0.3 * s, 'tree'); }
+        else if (k === 'wehe') { klein('Schneewehe', ...W(0, 0.6), 0.8); for (const a of [-1.2, 0, 1.1]) klein('Schneegras', ...W(a, qr(-0.3, 0.3)), qr(0.8, 1.2)); }
+        else if (k === 'blumen') for (let j = 0; j < 6; j++) klein(j % 3 ? 'Eisblume' : 'Schneegloeckchen', ...W(qr(-1.4, 1.4), qr(-0.3, 1.2)), qr(0.7, 1.1), j % 3 === 1);
+        else if (k === 'fahne') { S('RF_Pfosten', x, z, zu, 0.95, -0.06, 0.4); klein('Schneehaufen', ...W(0.8, 0.3), 0.7); }
+        else { const n = RAR2[rar++ % RAR2.length]; S(n, x, z, n === 'RK_Hundeschlitten' ? Math.atan2(-uz, ux) : zu, n === 'RK_Eisskulptur_Wolf' ? 1.2 : 1, -0.05, n === 'RK_Hundeschlitten' ? 0 : 0.8, 'ding', n === 'RK_Hundeschlitten' ? { seg: [2.2, 0.5] } : {}); }
+        break; } }
+    rest = Math.max(1, t - len); }
+}
 export const BAU = {
   // Frostkloster: Mauern mit vier Ecktürmen, Kapelle, Kreuzgarten mit Brunnen, Friedhof der Mönche und ein Schlafhaus
   kloster(w) {
