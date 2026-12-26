@@ -41,8 +41,9 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 // opts.range: Sichtweite in Metern; opts.mehr = { v }: Zuschlag, den die Welt laufend ändern darf (große Hallen); opts.ab: Zellen, die ganz näher liegen, entfallen (Fernstufen); opts.rand: Zuschlag in Metern, wenn der
 // Shader Ecken verschiebt; opts.verdeckt(cx, cy, cz, B, b): true, wenn die Zelle hinter einer Mauer liegt (das Schloss: Blick durch den Türbogen). parent darf verschoben sein (nicht gedreht).
 const KEIN_MEHR = { v: 0 };
+const grenzwerte = (s) => s ? [(s[0] - 1.5) ** 2, s[0] ** 2, (s[1] - 2) ** 2, s[1] ** 2, ((s[2] || 1e9) - 4) ** 2, (s[2] || 1e9) ** 2, ((s[3] || 1e9) - 6) ** 2, (s[3] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity, Infinity, Infinity];
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = opts.stufen ? [(opts.stufen[0] - 1.5) ** 2, opts.stufen[0] ** 2, (opts.stufen[1] - 2) ** 2, opts.stufen[1] ** 2, ((opts.stufen[2] || 1e9) - 4) ** 2, (opts.stufen[2] || 1e9) ** 2, ((opts.stufen[3] || 1e9) - 6) ** 2, (opts.stufen[3] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity, Infinity, Infinity]; this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = grenzwerte(opts.stufen); this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
@@ -154,6 +155,44 @@ export class Streuwerk {
     }
   }
   ganz() { for (const a of this.arten) { a.attr.array.set(a.mats); a.attr.clearUpdateRanges(); a.attr.needsUpdate = true; a.z = -1; a.liste.fill(-1); for (const m of a.netze) { m.count = a.n; m.visible = true; } } }
+  weg() { WERKE.delete(this); }
+}
+
+// Häufige gleiche Bausteine als Instanzen mit denselben Nah- und Fernstufen wie ein Zellwerk: Die Ecken liegen nur einmal im Grafikspeicher statt an jeder Stelle neu.
+// opts wie Zellwerk (range, mehr, stufen, verdeckt); art(geo, mat, listen, mats): listen[s] = Dreiecksliste der Stufe s (undefined: ganze Form, null: dort nichts)
+export class Stufenwerk {
+  constructor(parent, opts) { this.parent = parent; this.range = opts.range ?? 1e9; this.mehr = opts.mehr || KEIN_MEHR; this.verdeckt = opts.verdeckt; this.grenzen = grenzwerte(opts.stufen); this.arten = []; this.zahl = 0; WERKE.add(this); }
+  art(geo, mat, listen, mats) {
+    const n = mats.length, M = new Float32Array(n * 16), B = new Float32Array(n * 6), K = new THREE.Box3(); if (!geo.boundingBox) geo.computeBoundingBox();
+    mats.forEach((m, i) => { m.toArray(M, i * 16); K.copy(geo.boundingBox).applyMatrix4(m); B.set([K.min.x, K.min.y, K.min.z, K.max.x, K.max.y, K.max.z], i * 6); });
+    // eigene Merkmale über denselben Feldern: Werden die Vorlagen von der Karte genommen (grafikFrei), bleiben diese hier heil
+    const G = {}, roh = new Map(); for (const [k, a] of Object.entries(geo.attributes)) if (a.isInterleavedBufferAttribute) { if (!roh.has(a.data)) roh.set(a.data, new THREE.InterleavedBuffer(a.data.array, a.data.stride)); G[k] = new THREE.InterleavedBufferAttribute(roh.get(a.data), a.itemSize, a.offset, a.normalized); } else { G[k] = new a.constructor(a.array, a.itemSize, a.normalized); if (a.gpuType) G[k].gpuType = a.gpuType; }
+    const netze = [], fach = []; for (const l of listen) { const v = listen.indexOf(l); fach.push(l === null ? -1 : v < fach.length ? fach[v] : netze.push(this.netz(G, l || geo.index?.array, geo, mat, n)) - 1); }
+    netze[0].im.userData.zellen = { werk: this }; this.arten.push({ n, M, B, netze, fach, stufe: new Uint8Array(n) }); this.zahl += netze.length;
+  }
+  netz(G, I, geo, mat, n) {
+    const g = new THREE.BufferGeometry(); for (const k in G) g.setAttribute(k, G[k]); if (I) g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere || geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return { im, liste: new Int32Array(n).fill(-1), n: 0, z: 0, neu: false };
+  }
+  fertig() { return this; }
+  sichten(cx, cz, cy) {
+    const zu = this.verdeckt, R2 = (this.range + this.mehr.v) ** 2, NA = ZELLEN.naeher ** 2, [F0, F1, F2, F3, F4, F5, F6, F7] = this.grenzen;
+    for (const a of this.arten) {
+      const { M, B, netze, fach, stufe } = a; for (const N of netze) { N.n = 0; N.neu = false; }
+      for (let i = 0, b = 0; i < a.n; i++, b += 6) {
+        const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz; if (d > R2) continue;
+        let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
+        if (!da || zu?.(cx, cy, cz, B, b)) continue;
+        const f = d * NA, w = stufe[i], s = stufe[i] = f > (w > 3 ? F6 : F7) ? 4 : f > (w > 2 ? F4 : F5) ? 3 : f > (w > 1 ? F2 : F3) ? 2 : f > (w ? F0 : F1) ? 1 : 0, k = fach[Math.min(4, Math.max(s, ZELLEN.grob))]; if (k < 0) continue;
+        const N = netze[k]; if (N.liste[N.n] !== i) { N.liste[N.n] = i; N.neu = true; } N.n++;
+      }
+      for (const N of netze) {
+        if (N.neu || N.n > N.z) { const A = N.im.instanceMatrix, T = A.array; for (let k = 0; k < N.n; k++) { const o = N.liste[k] * 16; for (let e = 0; e < 16; e++) T[k * 16 + e] = M[o + e]; } A.clearUpdateRanges(); A.addUpdateRange(0, N.n * 16); A.needsUpdate = N.n > 0; }
+        N.z = N.n; N.im.count = N.n; N.im.visible = N.n > 0;
+      }
+    }
+  }
+  ganz() { for (const a of this.arten) a.netze.forEach((N, k) => { N.liste.fill(-1); N.z = 0; N.im.visible = k === a.fach[0]; if (N.im.visible) { N.im.instanceMatrix.array.set(a.M); N.im.instanceMatrix.clearUpdateRanges(); N.im.instanceMatrix.needsUpdate = true; N.im.count = a.n; } }); }
   weg() { WERKE.delete(this); }
 }
 

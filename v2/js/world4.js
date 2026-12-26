@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, Wasser, Fische, treibend, lichtAus } from './wasser.js';
-import { lib, instantiate, eigenesMat, StaticBatch, Scatter, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated } from './assets.js';
+import { lib, instantiate, eigenesMat, StaticBatch, Scatter, WIND, FOLIAGE, FROST, disposeGroup, spawnAnimated, Weitenwerk } from './assets.js';
 import { RFT } from './rfmove.js';
 import { GLOW } from './fx.js';
 import { makeRng } from './rng.js';
@@ -54,7 +54,7 @@ export function buildWorld4(L, scene, Q = 1) {
   aussenstoffe(4, 'WE4_');   // Teile des Tempels im Freien (weite4.js)
   const TEMPEL = L.arenaBau && arenaDa(4) && hohlePyramide();   // eigener Baukasten der Kampfhalle; fehlt er, bleibt die Halle des Modells
   const sicht = kammersicht(L), verdeckt = sicht.draussen; laeufer();   // in einer Pyramide: draußen nur zeichnen, was durch das Tor zu sehen ist
-  const ceilB = new StaticBatch({ cell: 24, stufen: GZ.decke, verdeckt });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
+  const ceilB = new StaticBatch({ cell: 24, stufen: GZ.decke, verdeckt, inst: 60000 });   // Deckenschmuck aus „Sonnenfeuer“ (immer sichtbar)
   // Was hier dazukommt, gehört zur Höhlendecke: Es zählt nicht in die Höhenkarte für Flugbesen (flugkarte.js)
   const alsDecke = (f) => { const vor = new Set(group.children); f(); for (const o of group.children) if (!vor.has(o)) o.traverse(q => { q.userData.keinDach = true; }); };
   // Hängt ein Modell an die Decke: Drehung yaw, Neigung nach dem Gefälle der Decke unter ihm (über die Länge len)
@@ -187,7 +187,7 @@ export function buildWorld4(L, scene, Q = 1) {
   // ================================================================ Pyramiden (Sonnengrab): die große mit Portal, Gang, Halle und Schacht, die kleinen mit S/24 skaliert
   const relics = [], glowPos = [], glowCol = [], srcL = [];
   const addGlow = (x, y, z, c, k) => { const q = new THREE.Color(c); glowPos.push(x, y, z); glowCol.push(q.r * k, q.g * k, q.b * k); };
-  const fixed = new StaticBatch({ stufen: GZ.fest, verdeckt }), deko = new StaticBatch({ lod: ['near', 46], range: 46, stufen: GZ.klein, verdeckt });
+  const fixed = new Weitenwerk({ stufen: GZ.fest, verdeckt, inst: 60000 }, DG.leicht ? [75, 125] : [120, 200]), deko = new StaticBatch({ lod: ['near', 46], range: 46, stufen: GZ.klein, verdeckt });
   const rooms = new StaticBatch({ range: 60, cell: 8, stufen: GZ.raum, verdeckt: sicht.drinnen }), hall = new StaticBatch({ range: 80, cell: 10, stufen: GZ.raum, verdeckt: sicht.drinnen });   // Innenräume: von außen nur durch das Tor zu sehen
   const M4 = (x, y, z, rot = 0, s = 1, sy = 1, rx = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, rot, 0, 'YXZ')), V(s, s * sy, s));
   for (const p of L.pyramids) {

@@ -15,7 +15,7 @@ import { PYR_ARTEN } from './pyramidenbau.js';
 export const DG = { sand: null, fels: null, sandR: null, felsR: null, get an() { return kitHD('DG').an; }, get da() { return kitHD('DG').geladen; }, get leicht() { return kitHD('DG').leicht; } };
 export const hatDG = (name) => hatHD('DG', name);
 // Umschaltgrenzen in Metern: Bauten und feste Dinge, Kleinkram, Innenräume, Schmuck der Höhlendecke. In der Brille beginnt eine Vorstufe schon bei 12 m (duenenglanz_mobil*_vor.bin)
-export const GRENZEN = () => DG.leicht ? { fest: [12, 28, 68], klein: [12, 17, 36], raum: [12, 19, 42], decke: [12, 30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
+export const GRENZEN = () => DG.leicht ? { fest: [10, 23, 56], klein: [12, 17, 36], raum: [12, 19, 42], decke: [12, 30, 60] } : { fest: [19, 58], klein: [14, 34], raum: [16, 36], decke: [42, 85] };
 
 export async function ladeDuenenglanz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'duenenglanz', 'DG', leicht) || DG.sand) return;

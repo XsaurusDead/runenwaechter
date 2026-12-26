@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { still } from './scenegraph.js';
 import { schwung } from './schwung.js';
-import { ohneTextur, Zellwerk, Streuwerk } from './cells.js';
+import { ohneTextur, Zellwerk, Streuwerk, Stufenwerk } from './cells.js';
 import { lader } from './lader.js';
 import { hole } from './packung.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -533,7 +533,19 @@ export class StaticBatch {
     }
     const [a, b] = stufen; z.get(chunk).push({ geo, matrix: M, fern, st: 1 | (a === geo ? 2 : 0) | (b === geo ? 28 : 0) }); if (a && a !== geo) z.get(chunk).push({ geo: a, matrix: M, st: 2 | (b === a ? 28 : 0) }); if (b && b !== a && b !== geo) z.get(chunk).push({ geo: b, matrix: M, st: 28 });
   }
+  // Häufige Bausteine (opts.inst: ab so vielen Ecken in Summe) als Instanzen aus den Sammelnetzen herausnehmen. Bewegte Teile (rf…) tragen ihre Lage in den Ecken und bleiben
+  auslagern(parent) {
+    const W = new Map(), AB = this.opts.inst; for (const b of this.buckets.values()) if (b.frei === null) for (const l of b.zellen.values()) for (const q of l) { if (q.geo.attributes.rfPiv) continue; let w = W.get(q.geo); if (!w) W.set(q.geo, w = []); w.push(q); q.mat = b.mat; }
+    let werk = null; const raus = new Set(); for (const [geo, l] of W) {
+      const st = l[0].st ?? 31, mat = l[0].mat; if (l.length < 6 || l.length * geo.attributes.position.count < AB || l.some(q => (q.st ?? 31) !== st || q.mat !== mat)) continue;
+      werk ||= new Stufenwerk(still(new THREE.Group()), this.opts); const F = l[0].fern;
+      werk.art(geo, instanzMat(mat), [0, 1, 2, 3, 4].map(s => !(st & 1 << s) ? null : s ? fernliste(geo, F, s - 1) || geo.index?.array : geo.index?.array), l.map(q => q.matrix)); for (const q of l) raus.add(q);
+    }
+    if (!werk) return; parent.add(werk.parent); for (const [key, b] of this.buckets) { for (const [k, l] of b.zellen) { const r = l.filter(q => !raus.has(q)); if (r.length) b.zellen.set(k, r); else b.zellen.delete(k); } if (!b.zellen.size) this.buckets.delete(key); }
+    if (globalThis.RW_BEHALTEN) console.log('Instanzen: ' + werk.arten.length + ' Bausteine, ' + werk.zahl + ' Netze, ' + raus.size + ' Stück');
+  }
   build(parent) {
+    if (this.opts.inst && !this.opts.lod && !this.opts.frost) this.auslagern(parent);
     const lod = this.opts.lod, eigene = new Map(), werk = new Zellwerk(still(new THREE.Group()), { range: this.opts.range, mehr: this.opts.mehr, stufen: this.opts.stufen, verdeckt: this.opts.verdeckt, ab: lod?.[0] === 'far' ? lod[1] - 1 : lod?.[0] === 'band' ? lod[1][0] - 7 : 0 });
     const mats = (mat) => lod ? lodMaterial(mat, lod[0], lod[1], false) : this.opts.frost ? frostMaterial(mat) : mat;
     parent.add(werk.parent);
@@ -562,6 +574,16 @@ export class StaticBatch {
     this.buckets.clear(); if (werk.netze.length) werk.fertig(); else { werk.weg(); werk.parent.removeFromParent(); }
     return [...eigene.values()];
   }
+}
+
+// Drei Sammelnetze nach Größe: Kleinkram endet nach weite[0] Metern, Mittelgroßes nach weite[1], Großes bleibt bis zum Horizont. Was niedrig und breit ist (Beete, Pilzringe,
+// Geröll), verschwindet in der Ferne in der Bodenlinie und zählt deshalb vor allem nach seiner Höhe. opts wie StaticBatch
+const ACHSE = new THREE.Vector3();
+export const ansicht = (name, k = 1) => { const B = lib[name]?.box; return B && !B.isEmpty() ? Math.max((B.max.y - B.min.y) * 1.25, 0.55 * Math.max(B.max.x - B.min.x, B.max.z - B.min.z)) * k : 99; };
+export class Weitenwerk {
+  constructor(opts, weite) { this.netze = [weite[0], weite[1], undefined].map(range => new StaticBatch({ ...opts, range })); }
+  add(name, m, chunk) { const a = ansicht(name, ACHSE.setFromMatrixColumn(m, 1).length()); this.netze[a < 1.8 ? 0 : a < 4.4 ? 1 : 2].add(name, m, chunk); }
+  build(parent) { return this.netze.flatMap(b => b.build(parent)); }
 }
 
 // Einfache Netze einer bewegten Gruppe je Stoff zusammenfassen (die Teile bewegen sich nur gemeinsam mit ihr)

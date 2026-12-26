@@ -1716,6 +1716,7 @@ Alle Maße der Mine hängen an `GS` (Rastermaß 1,25 m) und `WEIT`: Hauptstrecke
 - **Königsstrecken:** Bis zu neun Strecken bekommen statt Holz Steinbögen, Wandpfeiler mit Laternen und Pflaster (`koenigsstrecken`; in der Variante „zerfall“ höchstens fünf).
 - **Kammern und Kreuzungen:** Kräne, Stände, Pochwerk und Straßenlampen der Stadt in freien Ecken.
 - **Tiefenhallen (`stage3_neu`):** Förderturm mit fahrendem Korb, Hochofen mit Zwergengesicht, Zwergentor mit Goldlager, Kristalladern, Quellkopf und der steinerne König im Pilzsee. Pilzsee und Kristalldom haben echte Seen mit Spiegelung (`hallenseen` in `wasser.js`).
+- **Instanzen statt Kopien (`Stufenwerk` in `cells.js`, 26.12.2026):** Häufige Bausteine (`inst` im `StaticBatch`: ab 45.000 bis 60.000 Ecken in Summe) liegen nur noch einmal im Grafikspeicher und behalten ihre Nah- und Fernstufen. Mine 402 → 211 MB, Grasland und Wüste je rund 70 MB weniger, das Bild bleibt gleich. `Weitenwerk` in `assets.js` staffelt die Sichtweite in der Wüste nach Größe.
 - **Oberkanten:** `setz` merkt sich die Höhe des Bauteils (`HOCH3`), seine Kollision hält Besenflieger nur bis zum Dach auf.
 
 ## Ebene 5: die Gänge des Höllenschlunds (`gang5.js`, `gangbau5.js`)

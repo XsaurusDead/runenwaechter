@@ -7,7 +7,7 @@ import { baueZelt } from './himmel.js';
 import { still } from './scenegraph.js';
 import { kacheln } from './cells.js';
 import { hatWasser, hatWA, Wasser, Enten, Libellen, Fische, treibend, moor, rasterH } from './wasser.js';
-import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST, merke, GESETZT } from './assets.js';
+import { lib, instantiate, instanzen, StaticBatch, Scatter, libMat, werte, WIND, FOLIAGE, FROST, merke, GESETZT, ansicht } from './assets.js';
 import { meadowView } from './windhain.js';
 import { prepareMood1, buildMood1 } from './mood1.js';
 import { prepareCozy1, buildCozy1, houseParts, winMat } from './cozy1.js';
@@ -222,11 +222,11 @@ export function buildWorld1(source, scene, Q = 1) {
 
   // ---- Feste Bausteine (zusammengefasst je Gebiet und Material). Alles außer der Einrichtung ist immer sichtbar.
   const cell = (v, size) => Math.floor(v / size), FZ = HD ? 15 : 22, ck = (x, z) => `s${cell(x, FZ)},${cell(z, FZ)}`;
-  const fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: MH.leicht ? 25 : 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
+  const INST = HD ? 60000 : 0, fixed = new StaticBatch({ stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST }), houses = fixed, marks = fixed, inside = new StaticBatch({ range: MH.leicht ? 25 : 40, stufen: HD ? GZ.fest : undefined, verdeckt }), stuben = baueStuben(L, group, HD ? GZ.fest : undefined, L.variant === 'gewitter' ? null : new THREE.Vector3(...(MD.dir || [L.sun.x, L.sun.y, L.sun.z])).normalize());   // Häuser, Türme, Findlinge: alles in denselben Netzen
   // Kleines Gerät (Krüge, Bücher, Ware, Kisten, Kerzen, Riesenpilze) und Wegsteine reichen nicht bis zum Horizont: von dort sieht man sie nicht, bezahlt sie aber
-  const kram = new StaticBatch({ range: MH.leicht ? 70 : 115, stufen: HD ? GZ.fest : undefined, verdeckt }), mass = (n, k = 1) => { const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() ? Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k : 99; };
+  const kram = new StaticBatch({ range: MH.leicht ? 70 : 115, stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST }), mass = (n, k = 1) => { const B = (lib['MH_' + n] || lib[n])?.box; return B && !B.isEmpty() ? Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) * k : 99; };
   // Mittelgroßes (Bänke, Karren, Laternen, Säulen, Zäune, Felsen) endet erst hinter gut 120 m: Auf der großen Karte reicht der Blick sonst 300 m weit über alles auf einmal
-  const mittel = new StaticBatch({ range: MH.leicht ? 122 : 190, stufen: HD ? GZ.fest : undefined, verdeckt }), wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const m = mass(n, k); return m < 2 ? kram : m < 5.2 ? mittel : fixed; };
+  const mittel = new StaticBatch({ range: MH.leicht ? 122 : 190, stufen: HD ? GZ.fest : undefined, verdeckt, inst: INST }), wohin = (n, k = 1) => { if (/^RockPath/.test(n)) return kram; const m = mass(n, k); return m < 2 || (m < 5.2 && ansicht(lib['MH_' + n] ? 'MH_' + n : n, k) < 1.8) ? kram : m < 5.2 ? mittel : fixed; };
   const foundMat = lam(0x8a8378), wood = libMat('MI_WoodTrim') || lam(0x6a4a2a), stone = libMat('MI_UnevenBrick') || lam(0x7a766c);
   for (const h of L.houses) {
     const base = mtx(h.x, h.y, h.z, h.rot);

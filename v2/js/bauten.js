@@ -17,7 +17,7 @@ function stoff(m, g) {
   m.emissive.set(0xffffff); m.emissiveIntensity = 1; m.userData.shared = true; m.userData.bau = g;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uWarm: WARM, uKalt: KALT, uFlack: FLACKER, uMond: MOND, uGrund: GRUND, uZeit: RFT });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBauW;').replace('#include <project_vertex>', '#include <project_vertex>\nvBauW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBauW;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvBauW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvBauW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBauW; uniform vec3 uWarm, uKalt, uMond, uGrund; uniform float uFlack, uZeit; float bauH(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); } float bauN(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(bauH(i), bauH(i + vec3(1, 0, 0)), f.x), mix(bauH(i + vec3(0, 1, 0)), bauH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(bauH(i + vec3(0, 0, 1)), bauH(i + vec3(1, 0, 1)), f.x), mix(bauH(i + vec3(0, 1, 1)), bauH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }')
       .replace('#include <map_fragment>', `#include <map_fragment>
         float bauDk = uGrund.r > 0.0 ? 1.0 - smoothstep(0.004, 0.06, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) : 0.0;`)
