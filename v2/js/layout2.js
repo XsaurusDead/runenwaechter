@@ -157,8 +157,8 @@ export function makeLayout2(seed = 4711) {
   const chest = (id, x, z, rot) => { L.chests.push({ id, x, z, rot }); col.addCircle(x, z, 0.5, 'chest'); };
   const camp = (id, x, z, mobs, o = {}) => L.camps.push({ id, x, z, mobs, ...o });
   const BP = { L, col, S, light, chest, camp, r, rnd };
-  const POOL = ['dorf', 'muehle', 'warte', 'hoehle', 'ruine', ...r.shuffle(['kristalle', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis'])];   // Eishöhle und Ruine immer (Nordlicht-Tunnel und -Ruine)
-  const RAD = { dorf: DORF_R, muehle: 8, warte: 6, hoehle: 11, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
+  const POOL = ['dorf', 'muehle', 'warte', 'ruine', ...r.shuffle(['kristalle', 'lager', 'quelle', 'geysire', 'riese', 'steinkreis'])];   // Ruine immer. Höhlen gibt es nur noch unter der Erde: die Eisgrotten (grotte2.js)
+  const RAD = { dorf: DORF_R, muehle: 8, warte: 6, kristalle: 10, ruine: 10, lager: 9, quelle: 8, geysire: 9, riese: 10, steinkreis: 9 };
   const wegwinkel = (p) => { let b = 1e9, w = 0; for (const [ax, az, bx, bz] of segs) { const [d, t] = seg(p.x, p.z, ax, az, bx, bz); if (d < b) { b = d; w = Math.atan2(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z); } } return w; };   // Blick zum nächsten Wegstück
   for (const k of POOL) {
     if (L.pois.length >= 11) break;
@@ -166,26 +166,9 @@ export function makeLayout2(seed = 4711) {
     // Dorf, Mühle und Warte liegen in Sichtweite des Hauptwegs: man sieht ihre Lichter vom Weg aus
     const amWeg = () => { for (let i = 0; i < 60; i++) { const j = Math.floor(r() * 2), a = main[j], b = main[j + 1], t = r(), l = Math.hypot(b[0] - a[0], b[1] - a[1]), sd = r() < 0.5 ? -1 : 1, d = RAD[k] + 3 + r() * (k === 'dorf' ? 14 : 18), x = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * d * sd, z = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * d * sd; if (pathDist(x, z) > RAD[k] + 1) return { x, z }; } return area(); };
     const p = spot(RAD[k], /^(dorf|muehle|warte)$/.test(k) ? amWeg : abseits) || spot(RAD[k], abseits); if (!p) continue;
-    // Das Höhlenmaul schaut zum Weg
-    const zuWeg = nearMain(p), o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: k === 'hoehle' ? Math.atan2(zuWeg[0] - p.x, zuWeg[1] - p.z) + rnd(-0.6, 0.6) : /^(dorf|muehle|warte)$/.test(k) ? wegwinkel(p) + rnd(-0.25, 0.25) : r() * 6.283 }); L.pois.push(o); sites.push(o); pad(o.x, o.z, RAD[k] - 1);
+    const o = frame({ k, x: p.x, z: p.z, r: RAD[k], rot: /^(dorf|muehle|warte)$/.test(k) ? wegwinkel(p) + rnd(-0.25, 0.25) : r() * 6.283 }); L.pois.push(o); sites.push(o); pad(o.x, o.z, RAD[k] - 1);
     if (k === 'dorf') dorf(BP, o); else if (k === 'muehle') muehle(BP, o); else if (k === 'warte') warte(BP, o, 0);
-    else if (k === 'hoehle') {
-      // Eishöhle: Höhlenmaul aus Eis, dahinter ein Tunnel (lokal längs z) mit Tropfeis, Leuchtkristallen, Eiszapfen, die herabfallen,
-      // einem eingefrorenen Abenteurer und einer Truhe am Ende
-      o.len = 15; o.wIn = 4.2;
-      for (const sd of [-1, 1]) { const [ax, az] = o.toW(sd * (o.wIn / 2 + 0.3), -o.len / 2), [bx, bz] = o.toW(sd * (o.wIn / 2 + 0.3), o.len / 2); col.addSeg(ax, az, bx, bz, 0.35, 'wall').statt = [...o.toW(sd * 3.62, -o.len / 2 - 0.2), ...o.toW(sd * 3.62, o.len / 2), 0.35]; }   // statt: Innenseite der Eiswand
-      { const [ax, az] = o.toW(-o.wIn / 2, -o.len / 2 - 0.2), [bx, bz] = o.toW(o.wIn / 2, -o.len / 2 - 0.2); col.addSeg(ax, az, bx, bz, 0.35, 'wall').statt = null; }   // hinten nur beim Verteilen geschlossen: der Tunnel ist sichtbar offen und durchlaufbar
-      S('RF_Hoehle', ...o.toW(0, o.len / 2 - 0.4), o.rot, 1, -0.1);
-      for (const sd of [-1, 1]) { const [x, z] = o.toW(sd * 3.6, o.len / 2 - 0.4); col.addCircle(x, z, 1.3, 'wall').statt = [...o.toW(sd * 4.2, o.len / 2 - 0.9), ...o.toW(sd * 4.2, o.len / 2 + 0.3), 0.9]; }   // Seiten des Höhlenmauls
-      const [chx, chz] = o.toW(0, -o.len / 2 + 1.6); chest('c_hoehle', chx, chz, o.rot + Math.PI);
-      S('RF_Eisgrab', ...o.toW(1.6, -3.5), o.rot - 0.7, 0.7, -0.1, 0.6);
-      for (const [lx, lz] of [[-1.6, -1.4], [1.55, 0.5], [-1.5, 3.4], [1.5, -6.3]]) S('RF_Tropfeis', ...o.toW(lx, lz), r() * 6, 0.55 + r() * 0.2, -0.1, 0.45);
-      for (const [lx, lz] of [[-1.6, -5.8], [1.6, -2.4], [-1.65, 1.2], [1.65, 4.6]]) { const [x, z] = o.toW(lx, lz); S('RF_KristallMittel', x, z, r() * 6, 0.6 + r() * 0.3, -0.05); col.addCircle(x, z, 0.38, 'kristall').niedrig = 2; light(x, 0.6, z, 'crystal', 0.55, { hoch: 1.1 }); }
-      for (let lz = -5.5; lz <= 6; lz += 2.9) S('RF_Zapfenreihe', ...o.toW((r() - 0.5) * 1.2, lz), o.rot + Math.PI / 2, 1, 4.35, 0, 'ding', { hang: 1 });
-      for (const t of [-3.5, 1.5]) { const [x, z] = o.toW((r() - 0.5) * 1.2, t); L.drops.push({ id: 'zapfen' + L.drops.length, x, z, y: 4.4, s: 0.7 + r() * 0.3 }); }
-      camp('l3_hoehle', ...o.toW(0, o.len / 2 + 4), ['eisskorpion', 'eisskorpion']);
-      o.mouth = o.toW(0, o.len / 2 + 1.5);
-    } else if (k === 'kristalle') {
+    else if (k === 'kristalle') {
       // Kristallgarten: große, pulsierende Kristallstöcke, Eisadern im Fels, in der Mitte ein schwebender Kristall
       for (let i = 0; i < 11; i++) { const a = r() * 6.283, d = 3 + Math.sqrt(r()) * 6.5, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, sz = 0.8 + r() * 0.9, big = r() < 0.45, rad = (big ? 1.1 : 0.55) * sz; if (L.crystals.some(c => Math.hypot(c.x - x, c.z - z) < c.rad + rad + 0.6) || [o.toW(0, 2.6), o.toW(0, -0.6)].some(([qx, qz]) => Math.hypot(qx - x, qz - z) < rad + 1.6)) continue; L.crystals.push({ x, z, s: sz, rad, rot: r() * 6.283, n: big ? 'RF_KristallGross' : 'RF_KristallMittel', c: r() < 0.25 ? 1 : 0 }); col.addCircle(x, z, rad, 'kristall'); }
       for (let i = 0, k = 0; i < 24 && k < 3; i++) { const a = k * 2.1 + r() * 1.6, d = 7.5 + r() * 1.5, [x, z] = [o.x + Math.cos(a) * d, o.z + Math.sin(a) * d]; if (L.crystals.some(c => Math.hypot(c.x - x, c.z - z) < c.rad * 1.3 + 2.2)) continue; k++; S('RF_Eisader', x, z, r() * 6, 0.8 + r() * 0.4, -0.1, 1.2); light(x, 1.2, z, 'crystal', 0.6); }
@@ -247,7 +230,7 @@ export function makeLayout2(seed = 4711) {
       camp('l3_kreis', o.x, o.z, ['schneegeist', 'schneegeist', 'schneegeist']);
     }
     // kleiner Pfad vom Hauptweg zum Ort
-    const a = nearMain(o); if (Math.hypot(a[0] - o.x, a[1] - o.z) < 110) { const ex = o.mouth ? o.mouth[0] : o.x + (a[0] - o.x) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2), ez = o.mouth ? o.mouth[1] : o.z + (a[1] - o.z) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2); let m = null, best = 1e9; for (let i = 0; i < 24 && best; i++) { const w = 5 + i, q = [(a[0] + ex) / 2 + rnd(-w, w), (a[1] + ez) / 2 + rnd(-w, w)], n = sites.filter(s => (s !== o || o.mouth) && Math.min(seg(s.x, s.z, ...a, ...q)[0], seg(s.x, s.z, ...q, ex, ez)[0]) < s.r * 0.75).length; if (n < best) { best = n; m = q; } } addPath([a, m, [ex, ez]]); }   // an den anderen Orten vorbei
+    const a = nearMain(o); if (Math.hypot(a[0] - o.x, a[1] - o.z) < 110) { const ex = o.x + (a[0] - o.x) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2), ez = o.z + (a[1] - o.z) / Math.hypot(a[0] - o.x, a[1] - o.z) * (o.r - 2); let m = null, best = 1e9; for (let i = 0; i < 24 && best; i++) { const w = 5 + i, q = [(a[0] + ex) / 2 + rnd(-w, w), (a[1] + ez) / 2 + rnd(-w, w)], n = sites.filter(s => (s !== o || o.mouth) && Math.min(seg(s.x, s.z, ...a, ...q)[0], seg(s.x, s.z, ...q, ex, ez)[0]) < s.r * 0.75).length; if (n < best) { best = n; m = q; } } addPath([a, m, [ex, ez]]); }   // an den anderen Orten vorbei
   }
   // ---------------------------------------------------------------- Große Orte (weite2.js): eigener Würfel, dazu ein Wegenetz mit Querwegen
   { const qw = makeRng((seed ^ 0x4c21) >>> 0); L.gross = waehleOrte2({ q: qw, R: WALK3, frame, sites, luft: (x, z, rad) => { let l = Math.min(Math.hypot(x - L.start.x, z - L.start.z) - 24 - rad, WALK3 - 4 - rad - Math.hypot(x, z), Math.hypot(x - cx, z - cz) - C.P - 13 - rad, Math.hypot(x - lake.x, z - lake.z) - lake.r - 5 - rad, seg(x, z, crev.ax, crev.az, crev.bx, crev.bz)[0] - crev.w / 2 - 4 - rad, pathDist(x, z) - rad * 0.86); for (const q of sites) l = Math.min(l, Math.hypot(q.x - x, q.z - z) - q.r - rad - 1); return l; } });

@@ -260,7 +260,7 @@ export function buildWorld2(L, scene, Q = 1) {
     for (const o of L.statics) { const B = lib[o.n]?.box; if (!B || !WIRFT.test(o.n) || /KristallMittel/.test(o.n) && L.lights.some(l => Math.hypot(l.x - o.x, l.z - o.z) < 0.3) || o.hang || (o.y != null && o.y > grund(o.x, o.z) + 0.4)) continue; const k = o.s || 1, c = Math.cos(o.rot || 0), w = Math.sin(o.rot || 0), fuss = /Laterne|Kandelaber|Wegweiser|Banner|Totempfahl|Schmucktanne|Nordlichtbaum|Schneemann|Eisschwan/.test(o.n) && (/Schneemann|Eisschwan/.test(o.n) ? 0.6 : 0.24), mx = fuss ? 0 : (B.min.x + B.max.x) / 2 * k, mz = fuss ? 0 : (B.min.z + B.max.z) / 2 * k, hx = fuss || (B.max.x - B.min.x) / 2 * k * 0.86, hz = fuss || (B.max.z - B.min.z) / 2 * k * 0.86; if (Math.max(hx, hz) < (/Blockhuette|Schneeburg|Iglu/.test(o.n) ? 5 : 3.2)) S.schatten(o.x + mx * c + mz * w, o.z - mx * w + mz * c, o.rot || 0, hx, hz, 0.9 * Math.min(1, 0.25 + 0.75 * B.max.y * k), 0.3 + 0.1 * Math.min(3, hx + hz)); }
     for (const c of L.chests) if (!L.drin?.(c.x, c.z, 1)) S.schatten(c.x, c.z, c.rot || 0, 0.6, 0.45, 0.9, 0.35); S.build(group, verdeckt); }
 
-  // ================================================================ Orte, die die Raureif-Teile ergänzen: Tunnel der Höhle, Mauerreste der Ruine
+  // ================================================================ Orte, die die Raureif-Teile ergänzen: Mauerreste der Ruine
   // Gipfel krönen die Bergkette rundum
   // (78 × 33 m groß; der Fuß fällt von links +1,3 nach rechts −5,2 m ab): so tief gesetzt, dass er überall im Hang steckt
   if (L.peaks?.length && lib.NZ_Gipfel) fussTief(lib.NZ_Gipfel, 8.5);
@@ -268,9 +268,8 @@ export function buildWorld2(L, scene, Q = 1) {
     for (let i = 0; i <= 6; i++) for (const lz of [-10, 0, 9, 16.6]) { const lx = -36 + i * 13, wx = q.x + (co * lx + si * lz) * q.s, wz = q.z + (-si * lx + co * lz) * q.s; if (Math.max(Math.abs(wx), Math.abs(wz)) < SIZE / 2) y = Math.min(y, HM(wx, wz) - (1.3 - i * 1.083) * q.s); }
     fixed.add('NZ_Gipfel', mtx(q.x, y - 1.5, q.z, q.rot, q.s), 'gipfel'); }
   for (const o of L.pois) {
-    // Tunnel der Eishöhle (Nordlicht, längs z, auf die Länge der Höhle gestaucht) und Mauerreste der Ruine (je Mauer gestreckt)
-    if (o.k === 'hoehle') fixed.add('NZ_Tunnel', mtxS(o.x, H(o.x, o.z) - 0.05, o.z, o.rot, 1, 1, o.len / 17.2), ck(o.x, o.z));
-    else if (o.k === 'ruine') for (const [ax, az, bx, bz] of o.walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz), len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    // Mauerreste der Ruine (je Mauer gestreckt)
+    if (o.k === 'ruine') for (const [ax, az, bx, bz] of o.walls) { const [x0, z0] = o.toW(ax, az), [x1, z1] = o.toW(bx, bz), len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
       fixed.add('NZ_Ruine', mtxS(mx, Math.min(H(x0, z0), H(x1, z1), H(mx, mz)) - 0.05, mz, Math.atan2(-(z1 - z0), x1 - x0), (len + 0.8) / 6.35, 1, 1), ck(mx, mz)); }
   }
   const fires = L.fires.map(f => ({ ...f, y: H(f.x, f.z) }));

@@ -218,7 +218,6 @@ export function makeHubLayout() {
   }
   for (const c of [eg, mitte]) { c.addCircle(0, 0, 1.6, 'globus'); }
   const GT = { x: 2.6, y: 1.5, z: 2.27, ry: -0.56, w: 1.5 }; { const c = Math.cos(0.56) * 0.75, d = Math.sin(0.56) * 0.75; seg([eg, mitte], -GT.x - c, GT.z + d, -GT.x + c, GT.z - d, 0.12); } { const c = Math.cos(GT.ry) * 0.7, d = -Math.sin(GT.ry) * 0.7; seg([eg, mitte], GT.x - c, GT.z - d, GT.x + c, GT.z + d, 0.12); }
-  for (let i = 0; i < 4; i++) { const r = R['zimmer' + i], [x, z] = inWelt(r, STANDPLATZ.spiegel[0] * r.u, STANDPLATZ.spiegel[1]); oben.addCircle(x, z, 0.5, 'spiegelbild'); }
 
   const tafel = (r, x, y, z, ry, w) => { const [wx, wz] = inWelt(r, x, z); return { x: wx, y: r.y + y, z: wz, ry: r.ry + ry, w, raum: r.id }; };
   const L = {
