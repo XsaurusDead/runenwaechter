@@ -129,7 +129,7 @@ function hazards(sim, dt, players) {
   // Pendelbeil: schwingt quer durch die Strecke (Takt nach der Uhr, so sehen alle Geräte dasselbe); wer im falschen Moment durchgeht, wird getroffen
   const now = Date.now() / 1000;
   for (const q of L.pendels || []) {
-    const th = Math.sin(now * 6.2832 / q.per + q.ph) * q.amp, bl = q.lat + Math.sin(th) * q.len, low = Math.cos(th) * q.len > 1.25;
+    const th = Math.sin(now * 6.2832 / q.per + q.ph) * q.amp, bl = q.lat + Math.sin(th) * q.len, low = q.len + 0.55 - Math.cos(th) * q.len < 1.75;
     if (!low) continue;
     const hitAt = (x, z) => Math.abs((q.horiz ? x : z) - q.along) < 0.5 && Math.abs((q.horiz ? z : x) - bl) < 0.6;
     for (const p of alive) { const k = 'pd' + q.id + p.id; if ((hz[k] || 0) > sim.time || !hitAt(p.head.x, p.head.z)) continue; hz[k] = sim.time + 1.2; sim.hurtPlayer(p, 16, 'Pendelbeil'); sim.io.emit({ t: 'fx', k: 'ehthud', x: r2(p.head.x), z: r2(p.head.z), r: 0.4, a: 'klein' }); }
@@ -182,6 +182,8 @@ export const script3 = {
     st.t -= dt;
     if (st.t <= 0) {
       st.t = 0.5;
+      // Große Hallen: jeder Spieler bekommt beim ersten Betreten ihren Namen
+      for (const s of L.saele || []) for (const p of players) { const k = p.id + ':' + s.nr; if ((st.hallen ||= new Set()).has(k) || s.rho(p.head.x, p.head.z) > 0.96) continue; st.hallen.add(k); sim.io.sendTo(p.id, { t: 'hint', m: s.name }); }
       for (const d of L.dead) { if (st.seen.has(d.n)) continue; const pl = players.find(p => Math.hypot(p.head.x - d.x, p.head.z - d.z) < 3.6); if (!pl) continue; st.seen.add(d.n); sim.io.sendTo(pl.id, { t: 'hint', m: `Sackgasse erkundet (${st.seen.size} von ${L.dead.length})` }); }
       if (!st.karto && st.seen.size >= L.dead.length) { st.karto = true; for (const p of sim.players()) sim.io.sendTo(p.id, { t: 'st', k: 'kartograf' }); }
     }

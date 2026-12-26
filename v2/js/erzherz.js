@@ -81,7 +81,8 @@ export function grubenlicht(m, glanz = null) {
 export const figurenlicht = (m) => { if (!EH.an) return; m.userData.ehLicht = false; grubenlicht(m, 0.22); };
 // Lampen der Grube in die 3D-Textur rechnen. AMB: Grundlicht, staerke(l), weich(l): wie in world3.js
 export function lichtfeld(L, AMB, VC, LR) {
-  const { GS, X0, Z0, CW, CH, walk } = L, n = CW * CH * HOCH, A = new Uint8Array(n * 4), B = new Uint8Array(n * 4), F = new Float32Array(CW * CH * HOCH * 6), da = new Uint8Array(CW * CH), LB = 8, E = new Map(), Y = Array.from({ length: HOCH }, (_, k) => k < 4 ? (k - 4) * 1.75 : k < 13 ? (k - 4) * 0.7 : 5.6 + (k - 12) * 3), JN = L.hoehle ? Math.round((L.hoehle.zN - Z0) / GS) : 1e9;
+  const { GS, X0, Z0, CW, CH, walk } = L, n = CW * CH * HOCH, A = new Uint8Array(n * 4), B = new Uint8Array(n * 4), F = new Float32Array(CW * CH * HOCH * 6), da = new Uint8Array(CW * CH), LB = 8, E = new Map(), Y = Array.from({ length: HOCH }, (_, k) => k < 4 ? (k - 4) * 1.75 : k < 13 ? (k - 4) * 0.7 : 5.6 + (k - 12) * 3), hoch = L.imSaal || new Uint8Array(CW * CH), nahHoch = new Uint8Array(CW * CH);
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) if (hoch[j * CW + i]) for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (i + a >= 0 && j + b >= 0 && i + a < CW && j + b < CH) nahHoch[(j + b) * CW + i + a] = 1;   // große Höhlen samt Rand
   const ag = (AMB[0] * 0.3 + AMB[1] * 0.59 + AMB[2] * 0.11) * 0.45, GL = AMB.map(q => (q * 0.55 + ag) * 4.2);   // Grundlicht heller und weniger rot als früher, sonst versinken Fels und Holz zwischen den Lampen im Schwarz
   for (const l of L.lamps) { const R = l.R || LR; for (let bx = Math.floor((l.x - R) / LB); bx <= Math.floor((l.x + R) / LB); bx++) for (let bz = Math.floor((l.z - R) / LB); bz <= Math.floor((l.z + R) / LB); bz++) { const k = bx * 1000 + bz; if (!E.has(k)) E.set(k, []); E.get(k).push(l); } }
   for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
@@ -93,9 +94,9 @@ export function lichtfeld(L, AMB, VC, LR) {
       for (let k = 0; k < HOCH; k++) { const dy = Y[k] - l.y, d = Math.hypot(dh, dy); if (d > R) continue; const e = s / (1 + d * d / w) * (1 - d / R) ** 2, h = e * (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) / Math.max(0.5, d), p = o + k * 6; F[p] += C[0] * e; F[p + 1] += C[1] * e; F[p + 2] += C[2] * e; F[p + 3] -= dx * h; F[p + 4] -= dy * h; F[p + 5] -= dz * h; }
     }
   }
-  for (let j = 0; j < Math.min(JN, CH); j++) for (let i = 0; i < CW; i++) { const o = (j * CW + i) * HOCH * 6; if (da[j * CW + i]) for (let k = 13; k < HOCH; k++) F.copyWithin(o + k * 6, o + 72, o + 78); }   // Stollen und Halle: über 5,6 m bleibt es bei der obersten Schicht
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const o = (j * CW + i) * HOCH * 6; if (da[j * CW + i] && !hoch[j * CW + i]) for (let k = 13; k < HOCH; k++) F.copyWithin(o + k * 6, o + 72, o + 78); }   // Stollen und Halle: über 5,6 m bleibt es bei der obersten Schicht
   // Fels ringsum bekommt das Licht der Nachbarzellen (zwei Ringe, in der großen Höhle vier), sonst zöge die Filterung Dunkelheit in den Gang
-  for (let r = 0; r < 4; r++) { const neu = []; for (let j = r < 2 ? 0 : JN; j < CH; j++) for (let i = 0; i < CW; i++) { const c = j * CW + i; if (da[c]) continue; const N = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && j + b >= 0 && i + a < CW && j + b < CH && da[(j + b) * CW + i + a]) N.push((j + b) * CW + i + a); if (N.length) neu.push([c, N]); }
+  for (let r = 0; r < 4; r++) { const neu = []; for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const c = j * CW + i; if (da[c] || r > 1 && !nahHoch[c]) continue; const N = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && j + b >= 0 && i + a < CW && j + b < CH && da[(j + b) * CW + i + a]) N.push((j + b) * CW + i + a); if (N.length) neu.push([c, N]); }
     for (const [c, N] of neu) for (let q = 0; q < HOCH * 6; q++) { let s = 0; for (const m of N) s += F[m * HOCH * 6 + q]; F[c * HOCH * 6 + q] = s / N.length; } for (const [c] of neu) da[c] = 1; }
   for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) for (let k = 0; k < HOCH; k++) { const f = (j * CW + i) * HOCH * 6 + k * 6, p = (i + CW * (k + HOCH * j)) * 4, lum = F[f] * 0.3 + F[f + 1] * 0.59 + F[f + 2] * 0.11 + 1e-5; for (let q = 0; q < 3; q++) { A[p + q] = Math.min(255, Math.sqrt(F[f + q] / 4) * 255 + 0.5); B[p + q] = Math.max(0, Math.min(255, (F[f + 3 + q] / lum * 0.5 + 0.5) * 255)); } A[p + 3] = B[p + 3] = 255; }
   const tex = (D) => { const t = new THREE.Data3DTexture(D, CW, HOCH, CH); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 4; t.needsUpdate = true; return t; };
@@ -104,7 +105,8 @@ export function lichtfeld(L, AMB, VC, LR) {
 
 // ================================================================ Sichtfeld: verdeckt(cx, cy, cz, B, b) für Zellwerk und StaticBatch
 export function sichtfeld(L, reich, mehr = { v: 0 }) {
-  const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080; let JN = L.hoehle ? Math.round((L.hoehle.zN - Z0) / GS) : 1e9; let m = 0, ax = 1e9, az = 1e9, av = 0, frei = true;
+  const { GS, X0, Z0, CW, CH, walk } = L, S = new Uint8Array(CW * CH), N = 1080, weich = new Uint8Array(CW * CH); if (L.imSaal) for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) if (L.imSaal[j * CW + i]) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0 && i + a < CW && j + b < CH) weich[(j + b) * CW + i + a] = 1;
+  let m = 0, ax = 1e9, az = 1e9, av = 0, frei = true;
   // Die Felsschale weicht bis zu RAND Zellen hinter die Kante des Rasters zurück (Ecken sind rund): Ein Blick, der nur diesen Streifen streift, geht weiter
   const RAND = 0.34, fest = (i, j, gx, gz, dx, dz, t0, t1) => {
     const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9);
@@ -115,7 +117,7 @@ export function sichtfeld(L, reich, mehr = { v: 0 }) {
     ax = x; az = z; av = mehr.v; const R = (reich + av) / GS; const gx = (x - X0) / GS, gz = (z - Z0) / GS, i0 = Math.floor(gx), j0 = Math.floor(gz); if (!walk(i0, j0)) { frei = true; return; } frei = false; if (++m > 250) { S.fill(0); m = 1; }
     for (let k = 0; k < N; k++) {
       const a = k / N * 6.2831853, dx = Math.cos(a), dz = Math.sin(a), sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(1 / (dx || 1e-9)), tz = Math.abs(1 / (dz || 1e-9)); let i = i0, j = j0, ux = (dx > 0 ? i + 1 - gx : gx - i) * tx, uz = (dz > 0 ? j + 1 - gz : gz - j) * tz, t = 0, tief = 0;
-      while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j) && fest(i, j, gx, gz, dx, dz, t, Math.min(ux, uz)) && (j < JN || ++tief > 2)) break;   // die Wände der großen Höhle liegen weiter hinter dem Rasterrand
+      while (t < R) { if (i < 0 || j < 0 || i >= CW || j >= CH) break; S[j * CW + i] = m; if (!walk(i, j) && fest(i, j, gx, gz, dx, dz, t, Math.min(ux, uz)) && (!weich[j * CW + i] || ++tief > 2)) break;   // die Wände der großen Höhle liegen weiter hinter dem Rasterrand
         if (ux < uz) { t = ux; ux += tx; i += sx; } else { t = uz; uz += tz; j += sz; } }
     }
   };
@@ -193,14 +195,14 @@ const MOEBEL = ['Feldbett', 'Kohleofen', 'Lampentisch', 'Grubentelefon', 'Uhr', 
 export function kammern(L, hash, setze) {
   const l = MOEBEL.filter(hatEH), da = []; if (!l.length) return 0; const { GS, X0, Z0, CW, CH, walk } = L, T = L.taken; let nr = Math.floor(hash(L.seed & 1023, 3, 9) * l.length);
   for (let j = 4; j < CH - 4; j++) for (let i = 4; i < CW - 4; i++) {
-    if (!walk(i, j) || hash(i, j, 171) > 0.34) continue;
+    if (!walk(i, j) || L.imSaal?.[j * CW + i] || hash(i, j, 171) > 0.34) continue;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if ([-1, 0, 1].some(k => walk(i + a + b * k, j + b + a * k) || !walk(i + b * k, j + a * k)) || [1, 2, 3, 4, 5].some(k => !walk(i - a * k, j - b * k))) continue;   // gerade Wand im Rücken, vier Meter Raum davor
+      if ([-1, 0, 1].some(k => walk(i + a + b * k, j + b + a * k) || !walk(i + b * k, j + a * k)) || [1, 2, 3, 4].some(k => !walk(i - a * k, j - b * k))) continue;   // gerade Wand im Rücken, vier Meter Raum davor
       const n = l[nr % l.length], B = lib['EH_' + n].box, t = B.max.z - B.min.z, w = B.max.x - B.min.x, kx = X0 + (i + 0.5 + a * 0.5) * GS, kz = Z0 + (j + 0.5 + b * 0.5) * GS, ab = HAENGT.test(n) ? 0.06 : 0.12 + t / 2, x = kx - a * ab, z = kz - b * ab;
       if (da.some(q => Math.hypot(q[0] - x, q[1] - z) < 4.2) || L.pitAt(x, z, -1.6) || T.hit(T.rect(x, z, a ? t / 2 + 0.05 : w / 2, a ? w / 2 : t / 2 + 0.05), 0.05)) continue;
       T.add(T.rect(x, z, a ? t / 2 : w / 2, a ? w / 2 : t / 2), 'zier'); da.push([x, z, n, a, b]); nr++; const boden = HAENGT.test(n) ? HAENGHOEHE[n] : 0, d = HAENGT.test(n) ? 0.05 : 0.12 - B.min.z;
       setze(n, new THREE.Matrix4().makeRotationY(HAENGT.test(n) ? Math.atan2(a, b) : Math.atan2(-a, -b)).setPosition(kx - a * d, boden, kz - b * d));
-      if (!L.lamps.some(o => !o.hidden && !(o.crystal && o.c[2] > o.c[0]) && Math.hypot(o.x - x, o.z - z) < 4.6)) L.lamps.push({ x: x - a * 1.25 + b * 0.55, y: 2.45, z: z - b * 1.25 + a * 0.55, c: [1, 0.72, 0.42], k: 0.85, R: 7.5, green: false });   // eigene Lampe, sonst steht das Stück im Dunkeln
+      if (!L.lamps.some(o => !o.hidden && !(o.crystal && o.c[2] > o.c[0]) && Math.hypot(o.x - x, o.z - z) < 4.6)) L.lamps.push({ x: x - a * 1.4 + b * 0.55, y: 3.0, z: z - b * 1.25 + a * 0.55, c: [1, 0.72, 0.42], k: 1.0, R: 9, green: false });   // eigene Lampe, sonst steht das Stück im Dunkeln
       break;
     }
   }

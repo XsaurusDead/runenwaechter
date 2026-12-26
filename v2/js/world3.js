@@ -27,8 +27,8 @@ import { portalauftritt } from './tore.js';
 import { steinschlag, tropfsteine } from './fallen.js';
 import { RFT } from './rfmove.js';
 import { Spuren } from './spuren.js';
-import { baueArena, arenaDa, arenaStoffe } from './arenen.js';
-import { stadtDa, hoehlenschale, baueStadt } from './stadt3.js';
+import { baueArena, arenaDa, arenaStoffe, aussenstoffe } from './arenen.js';
+import { stadtDa, hoehlenschale, baueStadt, saalschale, baueSaele, aufsetzen } from './stadt3.js';
 
 // Bewegte Erzlicht-Bausteine: Schwungrad der Dampfwinde, Bohrkopf, Kern der Druse, Flammen im Feuerkorb. Sie kommen als
 // Einzeldateien mit Idle-Clip und stehen als eigene Objekte in der Mine (alles andere ist zu Gebietsnetzen zusammengefasst).
@@ -230,14 +230,15 @@ export function buildWorld3(L, scene, Q = 1) {
   const r = makeRng((L.seed * 31 + 7) >>> 0);
   const group = still(new THREE.Group()); group.name = 'mine'; scene.add(group);
   const { GS, X0, Z0, CW, CH, walk, pitCell } = L;
-  const range = 19 + 9 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
+  const HY = (L.first || 3.15) / 3.15, WZ = L.weit ? 1.35 : 1;   // Ausbau größer als der Bausatz: Höhe und Tiefe der Türstöcke
+  const range = 27 + 11 * Q; // Sichtweite der Gebiete; dahinter schluckt die Dunkelheit alles
   const mehr = { v: 0, nebel: 0 };   // in der Wächterhalle und vor ihrem Tor sieht man bis zur Wand gegenüber
   // Stimmung: Nebelfarbe und -weite, Grundlicht, Lampe am Spieler
   // Alle Stimmungen mit warmem Öllicht: dunkle, warme Schatten statt kaltem Blau; jede hat dazu ihren eigenen Ton
-  const VARC = { standard: { fog: 0x0e0a08, bg: 0x090706, amb: [0.046, 0.036, 0.027], near: 2.5, far: 1, lamp: 0xffd0a0, hemi: [0x8a7058, 0x1a1410, 0.32], dust: 0xd8b888, glow: 1.6, lk: 1.45, soft: 6.5, tint: 0xf4dcc4, tintF: 0xf0dcc8 },
-    lava: { fog: 0x220b05, bg: 0x160603, amb: [0.075, 0.026, 0.012], near: 3, far: 1, lamp: 0xffc49a, hemi: [0xb85c3a, 0x220a06, 0.44], dust: 0xffa060, glow: 1.5, lk: 1.1, soft: 5, tint: 0xffdcc8, tintF: 0xf8d8c4 },
-    zerfall: { fog: 0x100d0a, bg: 0x0a0807, amb: [0.04, 0.033, 0.025], near: 2, far: 0.9, lamp: 0xffd8a8, hemi: [0x7a6a52, 0x18140e, 0.3], dust: 0xe0cca8, glow: 1.5, lk: 1.4, soft: 6, tint: 0xecdcc8, tintF: 0xe8dac8 },
-    nebel: { fog: 0x252c2a, bg: 0x131817, amb: [0.04, 0.046, 0.044], near: 0.6, far: 0.62, lamp: 0xffe0bc, hemi: [0x7a8a80, 0x1a1e1c, 0.38], dust: 0xc8c8b4, glow: 2.4, lk: 1.35, soft: 6, tint: 0xe6e2d8, tintF: 0xe4e0d6 } };
+  const VARC = { standard: { fog: 0x0e0a08, bg: 0x090706, amb: [0.046, 0.036, 0.027], near: 2.5, far: 1, lamp: 0xffd0a0, hemi: [0x8a7058, 0x1a1410, 0.32], dust: 0xd8b888, glow: 1.6, lk: 1.45, soft: 11, tint: 0xf4dcc4, tintF: 0xf0dcc8 },
+    lava: { fog: 0x220b05, bg: 0x160603, amb: [0.075, 0.026, 0.012], near: 3, far: 1, lamp: 0xffc49a, hemi: [0xb85c3a, 0x220a06, 0.44], dust: 0xffa060, glow: 1.5, lk: 1.1, soft: 9, tint: 0xffdcc8, tintF: 0xf8d8c4 },
+    zerfall: { fog: 0x100d0a, bg: 0x0a0807, amb: [0.04, 0.033, 0.025], near: 2, far: 0.9, lamp: 0xffd8a8, hemi: [0x7a6a52, 0x18140e, 0.3], dust: 0xe0cca8, glow: 1.5, lk: 1.4, soft: 10.5, tint: 0xecdcc8, tintF: 0xe8dac8 },
+    nebel: { fog: 0x252c2a, bg: 0x131817, amb: [0.04, 0.046, 0.044], near: 0.6, far: 0.62, lamp: 0xffe0bc, hemi: [0x7a8a80, 0x1a1e1c, 0.38], dust: 0xc8c8b4, glow: 2.4, lk: 1.35, soft: 10.5, tint: 0xe6e2d8, tintF: 0xe4e0d6 } };
   const VC = VARC[L.variant] || VARC.standard;
   S.rock.color.set(VC.tint); S.floor.color.set(VC.tintF); S.decal.color.set(VC.tintF);
   const fog = new THREE.Fog(VC.fog, VC.near, (range - 1.5) * VC.far), background = new THREE.Color(VC.bg);
@@ -246,7 +247,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // ================================================================ Gebackenes Licht
   const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const moebel = []; if (HD) kammern(L, hash, (n, m) => moebel.push([n, m]));   // Plätze und ihre Lampen vor dem Licht festlegen
-  const LB = 8, buckets = new Map(), LR = 10.5;
+  const LB = 8, buckets = new Map(), LR = 13;
   for (const l of L.lamps) for (let bx = Math.floor((l.x - (l.R || LR)) / LB); bx <= Math.floor((l.x + (l.R || LR)) / LB); bx++) for (let bz = Math.floor((l.z - (l.R || LR)) / LB); bz <= Math.floor((l.z + (l.R || LR)) / LB); bz++) { const k = bx * 1000 + bz; (buckets.get(k) || buckets.set(k, []).get(k)).push(l); }
   const AMB = VC.amb;
   function light(x, y, z, out, los = true) {
@@ -310,6 +311,7 @@ export function buildWorld3(L, scene, Q = 1) {
     v = { x: px, y: py, z: pz, r: tmpL[0] * tint, g: tmpL[1] * tint, b: tmpL[2] * tint, ao: PTINT[k] };
     vcache.set(key, v); return v;
   }
+  const saalDa = grosseHoehle && !!L.saele?.length && arenaDa(3) && aussenstoffe(3, 'WE3_');   // große Hallen am Rand (saele3.js)
   const shell = new Map(); // Gebiet -> { rock, floor, cx, cz }
   const part = () => ({ pos: [], col: [], uv: [] });
   const bucket = (i, j) => { const k = Math.floor(i / CHUNK) + ',' + Math.floor(j / CHUNK); let b = shell.get(k); if (!b) { b = { rock: part(), floor: part(), cx: (Math.floor(i / CHUNK) + 0.5) * CHUNK * GS + X0, cz: (Math.floor(j / CHUNK) + 0.5) * CHUNK * GS + Z0 }; shell.set(k, b); } return b; };
@@ -319,7 +321,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // Halle der Zwergenkönige: Mauer, Kuppel und Boden kommen aus dem Baukasten. 1 = kein Fels und keine Sohle, 2 = nur Sohle (Rand, Nische und Torlaibung)
   const AH = L.arena, bau3 = L.arenaBau && arenaDa(3), inHalle = (i, j) => { if (!bau3) return 0; const x = X0 + (i + 0.5) * GS - AH.x, z = Z0 + (j + 0.5) * GS - AH.z, d = Math.hypot(x, z); return d < 18.6 ? 1 : d < 21.2 || z > 0 && Math.abs(x) < 3.4 && z < 22.2 ? 2 : 0; };
   for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) {
-    if (!walk(i, j)) continue; const halle = inHalle(i, j); if (halle === 1) continue; if (grosseHoehle && Z0 + (j + 0.5) * GS > HO.zN) { bucket(i, j); continue; }
+    if (!walk(i, j)) continue; const halle = inHalle(i, j); if (halle === 1) continue; if (grosseHoehle && Z0 + (j + 0.5) * GS > HO.zN || saalDa && L.imSaal[i + j * CW]) { bucket(i, j); continue; }
     bucket(i, j); const b = HD ? schale.bucket(i, j) : bucket(i, j), pit = pitCell(i, j);
     if (pit) quad(b.rock, pvert(i, j, 3), pvert(i, j + 1, 3), pvert(i + 1, j + 1, 3), pvert(i + 1, j, 3), 0);
     else quad(b.floor, vert(i, j, 0), vert(i, j + 1, 0), vert(i + 1, j + 1, 0), vert(i + 1, j, 0), 2);
@@ -332,7 +334,8 @@ export function buildWorld3(L, scene, Q = 1) {
       if (pit && !pitCell(i + di, j + dj)) for (let k = 0; k < 3; k++) quad(b.rock, pvert(ai, aj, k + 1), pvert(bi, bj, k + 1), pvert(bi, bj, k), pvert(ai, aj, k), 1);
     }
   }
-  const sitz = grosseHoehle ? hoehlenschale(L, schale, vert, TOR) : null;
+  const sitz = grosseHoehle ? hoehlenschale(L, schale, vert, TOR) : null, sitze = saalDa ? L.saele.map(s => saalschale(L, schale, vert, s)) : [];
+  if (saalDa) aufsetzen(L, shell);
   const chunks = [], chunkOf = new Map();
   const werk = new Zellwerk(still(new THREE.Group()), { range, mehr, verdeckt }); group.add(werk.parent);   // Fels, Sohle und Gerät: je Material ein Netz (cells.js)
   const shellGeo = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2)); g.computeVertexNormals(); return g; };
@@ -348,6 +351,7 @@ export function buildWorld3(L, scene, Q = 1) {
 
   // ================================================================ Ausbau und Gerät (zusammengefasst je Gebiet und Material)
   const batch = HD ? grubenbatch(range, verdeckt, mehr) : new StaticBatch({ range, mehr }), steht = [], setze = (name, m) => { const n = lib[name]?.hd === 'EH' ? name : 'EH_' + name; if (Math.abs(m.elements[13]) < 0.3 && (WIRFT.test(name) || /^Tuerstock/.test(name))) steht.push([n, m]); return batch.add(n, m); };   // setze: Baustein aus Erzherz, Licht kommt aus dem Lichtfeld
+  const freiteile = [], setzeFrei = (n, m) => freiteile.push([n, m]);   // Bausteine anderer Baukästen, eigener Stapel
   const tmpC = [0, 0, 0];
   // Geometrie mit einheitlichem gebackenem Licht am Standort versehen und einreihen
   function put(geo, mat, m, lx, ly, lz, k = 1, tint) {
@@ -436,20 +440,23 @@ export function buildWorld3(L, scene, Q = 1) {
     let g = frameCache.get(key); if (!g) { g = frameGeo(f.w, f.kind); frameCache.set(key, g); }
     const m = M4().compose(V(f.x, -Math.abs(Math.sin(f.tilt)) * (f.w / 2 - 0.16), f.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.rot, f.tilt)), V(1, 1, 1));   // schiefer Türstock: beide Stempel stehen auf der Sohle, keiner hängt
     if (f.kind === 'neu' && ++freshFrame % 4 === 1) {
-      m.scale(V(f.w / 4, 1, 1)); if (hatEH('Strecke')) { setze('Strecke', m); continue; }
+      m.scale(V(f.w / 4, HY, WZ)); if (hatEH('Strecke')) { setze('Strecke', m); continue; }
       for (const p of lib.Strecke.parts) putFlat(p.geo, p.mat, m, f.x, 2.2, f.z, 1.24);
       continue;
     }
-    const hd = HD && tuerstock(f.w, f.kind, nr * 5 + (nr >> 2)); if (hd) { m.scale(V(hd.sx, 1, 1)); if (nr % 2) m.multiply(M4().makeRotationY(Math.PI)); setze(hd.name, m); if (f.kind === 'alt') ecken.set(ort(f), m.clone().multiply(mtx(f.w > 3.6 ? 1.41 : 1.01, 2.66, 0.02, Math.PI))); continue; }
-    put(g, woodSrc, m, f.x, 2.2, f.z, 1, f.kind === 'neu' ? WOOD_NEW : WOOD_OLD);
+    const hd = HD && tuerstock(f.w, f.kind, nr * 5 + (nr >> 2)); if (hd) { m.scale(V(hd.sx, HY, WZ)); if (nr % 2) m.multiply(M4().makeRotationY(Math.PI)); setze(hd.name, m); if (f.kind === 'alt') ecken.set(ort(f), m.clone().multiply(mtx(f.w > 3.6 ? 1.41 : 1.01, 2.66, 0.02, Math.PI))); continue; }
+    m.scale(V(1, HY, WZ)); put(g, woodSrc, m, f.x, 2.2, f.z, 1, f.kind === 'neu' ? WOOD_NEW : WOOD_OLD);
   }
   // Verzug: Bretter unter der Firste zwischen zwei Türstöcken
   for (const [nr, p] of L.planks.entries()) {
-    const hd = HD && verzug(p.w, p.old, nr); if (hd) { setze(hd.name, mtx(p.x, 0, p.z, p.rot + (nr % 3 === 1 ? Math.PI : 0), V(hd.sx, 1, 1))); continue; }
+    const hd = HD && verzug(p.w, p.old, nr); if (hd) { setze(hd.name, mtx(p.x, 0, p.z, p.rot + (nr % 3 === 1 ? Math.PI : 0), V(hd.sx, HY, 1.5))); continue; }
     const parts = [], n = Math.floor(p.w / 0.5);
     for (let i = 0; i < n; i++) { if (r() < (p.old ? 0.4 : 0.15)) continue; const x = -p.w / 2 + 0.45 + i * (p.w - 0.9) / Math.max(1, n - 1); const droop = p.old && r() < 0.3 ? 0.35 : 0; parts.push(board0(x, 3.1 - droop * 0.5, 0, 0.2, 0.035, 2.5, (r() - 0.5) * 0.06, 0).applyMatrix4(M4().makeRotationX(droop * 0.25))); }
     if (parts.length) put(merge(parts), woodSrc, mtx(p.x, 0, p.z, p.rot), p.x, 2.6, p.z, 0.9, p.old ? WOOD_OLD : WOOD_NEW);
   }
+  // Königsstrecken: Steinbögen, Wandpfeiler, Pflaster (Bauteile der Wächterhalle und der Stadt im Licht der Grube)
+  if (HD) { for (const b of L.boegen || []) model('Portalbogen', b.x, 0, b.z, b.rot, V(b.w / 6.25, 1.04, 0.85), 1);
+    if (saalDa) { for (const b of L.pfeiler) if (allKits.WE3_Pfeiler) setzeFrei('WE3_Pfeiler', mtx(b.x, 0, b.z, b.rot, V(0.68, 0.66, 0.6))); for (const b of L.pflaster) if (allKits.B3_Pflaster) setzeFrei('B3_Pflaster', mtx(b.x, 0, b.z, b.rot)); } }
   // Wegweiser: Pfahl mit Pfeilbrett in Richtung des richtigen Wegs
   for (const s of L.signs) {
     model('Wegweiser',s.x,0,s.z,s.dir-Math.PI/2,1,1.3);
@@ -580,7 +587,8 @@ export function buildWorld3(L, scene, Q = 1) {
   const glows = new THREE.Points(glowGeo, S.glow); glows.frustumCulled = false; group.add(glows);
   // Eingang: das Dungeon-Tor von Ebene 1 im Rücken
   { const e = L.entry, k = HO ? 1.35 : 1, z = HO ? TOR.z - 0.05 : e.z + (HD ? 3.57 : 3.72); model('DoorsGothicArch', TOR.x, 0, z, Math.PI, k, 1.2); model('ArchGothic', TOR.x, 0, z + (HD ? 0.06 : 0.1), Math.PI, V(0.86 * k, 0.9 * k, k), 1.2); }
-  const town = grosseHoehle ? baueStadt(L, group, { verdeckt, leicht: EH.leicht, sitz }) : null;
+  const town = grosseHoehle ? baueStadt(L, group, { verdeckt, leicht: EH.leicht, sitz }) : null, saele = saalDa ? baueSaele(L, group, { verdeckt, leicht: EH.leicht, sitze }) : null;
+  if (freiteile.length) { for (const n of new Set(freiteile.map(f => f[0]))) for (const p of allKits[n].parts) grubenlicht(p.mat, 0.3); const b = new StaticBatch({ stufen: EH.leicht ? [9, 20, 40] : [18, 46], verdeckt, range, mehr, cell: 8 }); for (const [n, m] of freiteile) b.add(n, m); b.build(group); }
   // Portal der Wächterhalle
   model('Portalbogen', L.portal.x, 0, L.portal.z, 0, 0.92, 1.6);
 
@@ -628,7 +636,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (oben(deep).length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
   }
 
-  const lachen = [];
+  const lachen = (L.teiche || []).map(o => ({ x: o.x, z: o.z, r: o.r, y: 0 }));
   // ================================================================ Aufleger auf der Sohle: Pfützen, Ruß, Kalkspuren des Dampfs, Kohlestaub
   {
     const pos = [], col = [], uv = [], nor = [];
@@ -673,7 +681,7 @@ export function buildWorld3(L, scene, Q = 1) {
   // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
   group.add(new THREE.HemisphereLight(VC.hemi[0], VC.hemi[1], VC.hemi[2]));
   const wasserlachen = pfuetzen(group, lachen.filter(l => !(L.moebel || []).some(q => Math.hypot(q[0] - l.x, q[1] - l.z) < l.r + 1.0)), { licht: { hemi: new THREE.HemisphereLight(0xffe6cc, 0x8a7a6a, 0.95) }, lichter: L.lamps.filter(l => !l.deep).map(l => ({ x: l.x, y: l.y, z: l.z, k: l.k * (l.hidden ? 0.7 : 1.5), c: new THREE.Color(...l.c).getHex() })), farben: { tief: [0.03, 0.05, 0.07], flach: [0.12, 0.16, 0.18], grund: [0.42, 0.42, 0.45], klar: 1 }, himmel: [VC.fog, VC.bg].map(c => new THREE.Color(c).lerp(new THREE.Color(0x9a8c7e), 0.55).getHex()) });   // im Wasser steht der beleuchtete Fels, nicht der schwarze Nebel
-  const myLamp = new THREE.PointLight(VC.lamp, LAMP, 13, 1.25); group.add(myLamp);
+  const myLamp = new THREE.PointLight(VC.lamp, LAMP, 16, 1.2); group.add(myLamp);
   // Glutschacht: in jeder Schlucht brodelt tief unten Lava
   let lavaMat = null;
   if (L.variant === 'lava') {
@@ -687,7 +695,7 @@ export function buildWorld3(L, scene, Q = 1) {
   }
   // Glutschacht: fließende Lavarinnen am Stoß (eine Fläche, Fließrichtung je Rinne) und glühende Risse im Boden
   let flowMat = null, crackMat = null;
-  if (L.variant === 'lava' && L.lavaStrips?.length) {
+  if (L.lavaStrips?.length) {
     // Fläche ringsum 0,3 m größer als die Rinne: der Rand ist ausgefranst, mit dunkler Kruste, Glutsaum und runden Enden
     const pos = [], lage = [], halb = [], dirs = [], idx = [], R = 0.3; let n = 0;
     for (const b of L.lavaStrips) { const y = 0.035, dx = b.horiz ? b.dir : 0, dz = b.horiz ? 0 : b.dir, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hx = (b.x1 - b.x0) / 2, hz = (b.z1 - b.z0) / 2;
@@ -851,9 +859,9 @@ export function buildWorld3(L, scene, Q = 1) {
   // ---- Pendelbeile und lose Tropfsteine (bewegliche Teile; die Uhrzeit bestimmt den Takt, damit alle Geräte dasselbe sehen)
   const steel = new THREE.MeshLambertMaterial({ color: 0x9aa4ae, emissive: 0x1a1e24 }), edgeMat = new THREE.MeshBasicMaterial({ color: 0xd8e4ee }), beamMat = new THREE.MeshLambertMaterial({ color: 0x4a3420 });
   const bladeGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.62, 0.05); sh.quadraticCurveTo(0, -0.62, 0.62, 0.05); sh.quadraticCurveTo(0, -0.28, -0.62, 0.05); return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025); })();
-  const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(3.05, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? -Math.PI / 2 : 0; group.add(pivot);   // so schwingt das Beil auf derselben Seite, auf der die Simulation trifft
+  const pend = (L.pendels || []).map((q) => { const pivot = new THREE.Group(); pivot.position.set(q.x, Math.min(q.len + 0.55, L.ceilAt(q.x, q.z) - 0.12), q.z); pivot.rotation.y = q.horiz ? -Math.PI / 2 : 0; group.add(pivot);   // so schwingt das Beil auf derselben Seite, auf der die Simulation trifft
     const swing = new THREE.Group(); pivot.add(swing);
-    if (hatEH('Pendelbeil')) { const b = instantiate('EH_Pendelbeil'), h = instantiate('EH_Pendel_Balken'); b.scale.y = q.len / 2.5; swing.add(b); h.rotation.y = Math.PI / 2; h.scale.x = (q.w + 0.6) / 2.8; pivot.add(h); return { q, swing, last: 0 }; }
+    if (hatEH('Pendelbeil')) { const b = instantiate('EH_Pendelbeil'), h = instantiate('EH_Pendel_Balken'); b.scale.set(q.len / 2.5, q.len / 2.5, 1.2); swing.add(b); h.rotation.y = Math.PI / 2; h.scale.x = (q.w + 0.6) / 2.8; pivot.add(h); return { q, swing, last: 0 }; }
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, q.len - 0.35, 6), steel); rod.position.y = -(q.len - 0.35) / 2; swing.add(rod);
     const blade = new THREE.Mesh(bladeGeo, steel); blade.position.y = -q.len + 0.32; swing.add(blade);
     const edge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 3, 24, Math.PI * 0.8).rotateZ(Math.PI * 1.1), edgeMat); edge.position.y = -q.len + 0.62; swing.add(edge);
@@ -879,8 +887,9 @@ export function buildWorld3(L, scene, Q = 1) {
     update(dt, t, camPos, fx) {
       wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
-      halle?.update(dt, t, camPos); town?.update(dt, t, camPos, fx);
+      halle?.update(dt, t, camPos); town?.update(dt, t, camPos, fx); saele?.update(dt, t, camPos);
       { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; fog.near = VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.42 : 0.7) - VC.near) * w;
+        if (saalDa) for (const s of L.saele) { const [u, v] = s.zu(camPos.x, camPos.z); if (Math.abs(u) > s.A + 1 || v < -9) continue; const k = Math.max(0, Math.min(1, (v + 9) / 6)), w = k * k * (3 - 2 * k), weit = Math.hypot(Math.abs(u) + s.A, Math.abs(v - s.B) + s.B) + 3; mehr.v = Math.max(mehr.v, Math.max(0, weit - range) * w); mehr.nebel = Math.max(mehr.nebel, Math.max(0, weit * (L.variant === 'nebel' ? 1.1 : 1.6) + 1 - f) * w); fog.far = f + mehr.nebel; fog.near = Math.max(fog.near, VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.2 : 0.45) - VC.near) * w); }
         if (HO) { const k = Math.max(0, Math.min(1, (camPos.z - HO.zN + 9) / 6)), w = k * k * (3 - 2 * k); if (w > 0) { const weit = Math.hypot(Math.abs(camPos.x - HO.x) + HO.A, Math.abs(camPos.z - HO.z) + HO.B) + 3; mehr.v = Math.max(mehr.v, Math.max(0, weit - range) * w); mehr.nebel = Math.max(mehr.nebel, Math.max(0, weit * (L.variant === 'nebel' ? 1.05 : 1.5) + 1 - f) * w); fog.far = f + mehr.nebel; fog.near = Math.max(fog.near, VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.15 : 0.5) - VC.near) * w); } } }
       for (const a of liveFx) { const d = Math.hypot(a.x - camPos.x, a.z - camPos.z); a.root.visible = d < 46; if (a.mixer && d < 30) a.mixer.update(dt); }
       if (fx && L.fires?.length) { fireT -= dt; if (fireT <= 0) { fireT = 0.05; for (const f of L.fires) if (Math.hypot(f.x - camPos.x, f.z - camPos.z) < 18) { fx.emit(tmp.set(f.x + (Math.random() - 0.5) * 0.3, f.y, f.z + (Math.random() - 0.5) * 0.3), 1, Math.random() < 0.5 ? 0xffa030 : 0xff5a14, { speed: 0.5, life: 0.7, gravity: -1.6 }); } } }
