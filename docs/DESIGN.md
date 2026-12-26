@@ -1715,6 +1715,8 @@ Alle Maße der Mine hängen an `GS` (Rastermaß 1,25 m) und `WEIT`: Hauptstrecke
 - **Fels:** `saalschale` baut die Kuppel nach `SAALPROFIL` mit Kragen zur Strecke, `aufsetzen` rückt Tropfsteine und Drusen per Strahl an den wirklich gebauten Fels. `L.imSaal` (0 Strecke, 1–6 Halle, 255 Stadt) steuert Lichtfeld und Sichtfeld.
 - **Königsstrecken:** Bis zu neun Strecken bekommen statt Holz Steinbögen, Wandpfeiler mit Laternen und Pflaster (`koenigsstrecken`; in der Variante „zerfall“ höchstens fünf).
 - **Kammern und Kreuzungen:** Kräne, Stände, Pochwerk und Straßenlampen der Stadt in freien Ecken.
+- **Tiefenhallen (`stage3_neu`):** Förderturm mit fahrendem Korb, Hochofen mit Zwergengesicht, Zwergentor mit Goldlager, Kristalladern, Quellkopf und der steinerne König im Pilzsee. Pilzsee und Kristalldom haben echte Seen mit Spiegelung (`hallenseen` in `wasser.js`).
+- **Oberkanten:** `setz` merkt sich die Höhe des Bauteils (`HOCH3`), seine Kollision hält Besenflieger nur bis zum Dach auf.
 
 ## Ebene 5: die Gänge des Höllenschlunds (`gang5.js`, `gangbau5.js`)
 Der Weg vom Ankunftsraum zur großen Halle ist kein schmaler Gang mehr, sondern eine Folge riesiger Kammern (begehbar 2350 statt 590 m², Decken 9,6 bis 18 m hoch).

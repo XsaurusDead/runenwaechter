@@ -81,7 +81,7 @@ export function saalschale(L, schale, vert, S) {
   const lang = [0]; for (let i = 1; i < roh.length; i++) lang.push(lang[i - 1] + Math.hypot(roh[i][0] - roh[i - 1][0], roh[i][1] - roh[i - 1][1]));
   const K = Math.round(lang.at(-1) / 2.35), P = []; for (let k = 0, i = 0; k <= K; k++) { const s = lang.at(-1) * k / K; while (i < roh.length - 1 && lang[i] < s) i++; P.push(roh[i]); } P[0] = [LOCH, 0]; P[K] = [-LOCH, 0];
   const amTor = (u, v) => v < S.B ? Math.max(0, Math.min(1, (LOCH + 2.4 - Math.abs(u)) / 2.4)) : 0, torhoch = 7.6;   // über der Öffnung steht der Fels senkrecht
-  const fest = (L.saalbauten || []).filter(b => b.saal === S.nr && /WE3_(Koenig|Ofen|Ader)|Fels[AB]$|Steg|Stollen|Kanzel|Druse/.test(b.n)).map(b => ({ x: b.x, y: b.y || 0, z: b.z, R: /Druse/.test(b.n) ? 2.2 : 4.4 }));
+  const fest = (L.saalbauten || []).filter(b => b.saal === S.nr && /WE3_(Koenig|Ofen|Ader)|Fels[AB]$|Steg|Stollen|Kanzel|Druse|ader_Wand|Zahnradwand|Quellkopf/.test(b.n)).map(b => ({ x: b.x, y: b.y || 0, z: b.z, R: /Druse/.test(b.n) ? 2.2 : 4.4 }));
   const ruhigL = (u, v) => v < 5 && Math.abs(u) < LOCH + 3 ? Math.max(0.12, (Math.abs(u) - LOCH) / 3) : 1;
   const ring = Array.from({ length: STUFEN + 1 }, (_, m) => P.map(([u0, v0], k) => {
     const [s0, y] = SAALPROFIL[m], t = amTor(u0, v0), s = y < torhoch ? s0 + (1 - s0) * t : s0; let u = u0 * s, v = S.B + (v0 - S.B) * s, h = y; const [x, z] = S.W(u, v), f = form(x, y, z), r = ruhigL(u, v), l = Math.hypot(u, v - S.B) || 1, ux = u / l, uv = (v - S.B) / l;

@@ -10,7 +10,7 @@ import { lib as allKits, StaticBatch, updateChunks, disposeGroup } from './asset
 import { GLOW } from './fx.js';
 import { NOISE } from './hubsky.js';
 import { Zellwerk } from './cells.js';
-import { hatWasser, pfuetzen } from './wasser.js';
+import { hatWasser, pfuetzen, hallenseen } from './wasser.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Wetter } from './wetter.js';
 import { hatHimmel, istLeicht, bild } from './himmel.js';
@@ -636,7 +636,7 @@ export function buildWorld3(L, scene, Q = 1) {
     if (oben(deep).length) put(merge(deep), woodSrc, M4(), cxw, -2.4, czw, 1.5, WOOD_OLD);
   }
 
-  const lachen = (L.teiche || []).map(o => ({ x: o.x, z: o.z, r: o.r, y: 0 }));
+  const lachen = [];
   // ================================================================ Aufleger auf der Sohle: Pfützen, Ruß, Kalkspuren des Dampfs, Kohlestaub
   {
     const pos = [], col = [], uv = [], nor = [];
@@ -680,7 +680,8 @@ export function buildWorld3(L, scene, Q = 1) {
 
   // ================================================================ Echte Lichter: Himmelslicht (schwach), Lampe am Spieler, Portal, Laterne der Lore
   group.add(new THREE.HemisphereLight(VC.hemi[0], VC.hemi[1], VC.hemi[2]));
-  const wasserlachen = pfuetzen(group, lachen.filter(l => !(L.moebel || []).some(q => Math.hypot(q[0] - l.x, q[1] - l.z) < l.r + 1.0)), { licht: { hemi: new THREE.HemisphereLight(0xffe6cc, 0x8a7a6a, 0.95) }, lichter: L.lamps.filter(l => !l.deep).map(l => ({ x: l.x, y: l.y, z: l.z, k: l.k * (l.hidden ? 0.7 : 1.5), c: new THREE.Color(...l.c).getHex() })), farben: { tief: [0.03, 0.05, 0.07], flach: [0.12, 0.16, 0.18], grund: [0.42, 0.42, 0.45], klar: 1 }, himmel: [VC.fog, VC.bg].map(c => new THREE.Color(c).lerp(new THREE.Color(0x9a8c7e), 0.55).getHex()) });   // im Wasser steht der beleuchtete Fels, nicht der schwarze Nebel
+  const LW = L.lamps.filter(l => !l.deep).map(l => ({ x: l.x, y: l.y, z: l.z, k: l.k * (l.hidden ? 0.7 : 1.5), c: new THREE.Color(...l.c).getHex() })), hallwasser = hallenseen(group, L.teiche || [], LW);
+  const wasserlachen = pfuetzen(group, lachen.filter(l => !(L.moebel || []).some(q => Math.hypot(q[0] - l.x, q[1] - l.z) < l.r + 1.0)), { licht: { hemi: new THREE.HemisphereLight(0xffe6cc, 0x8a7a6a, 0.95) }, lichter: LW, farben: { tief: [0.03, 0.05, 0.07], flach: [0.12, 0.16, 0.18], grund: [0.42, 0.42, 0.45], klar: 1 }, himmel: [VC.fog, VC.bg].map(c => new THREE.Color(c).lerp(new THREE.Color(0x9a8c7e), 0.55).getHex()) });   // im Wasser steht der beleuchtete Fels, nicht der schwarze Nebel
   const myLamp = new THREE.PointLight(VC.lamp, LAMP, 16, 1.2); group.add(myLamp);
   // Glutschacht: in jeder Schlucht brodelt tief unten Lava
   let lavaMat = null;
@@ -885,7 +886,7 @@ export function buildWorld3(L, scene, Q = 1) {
     group, fog, background, mehr, chunks, rockfall, hazard, onObj, reset,
     dispose() { disposeGroup(group); },
     update(dt, t, camPos, fx) {
-      wasserlachen?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
+      wasserlachen?.update(dt, t, camPos, fx); hallwasser?.update(dt, t, camPos, fx); now = t; erzTime.value = t; if (HD) { grubenzeit(t); RFT.value = t; } cam.copy(camPos); FROST.value = 0;
       updateChunks(chunks, camPos);
       halle?.update(dt, t, camPos); town?.update(dt, t, camPos, fx); saele?.update(dt, t, camPos);
       { const d = Math.hypot(camPos.x - L.arena.x, camPos.z - L.arena.z), k = Math.max(0, Math.min(1, (L.arena.r + 11 - d) / 2.5)), w = k * k * (3 - 2 * k), f = (range - 1.5) * VC.far, weit = d + L.arena.r + 8; mehr.v = Math.max(0, weit - range) * w; mehr.nebel = Math.max(0, weit + 1 - f) * w; fog.far = f + mehr.nebel; fog.near = VC.near + Math.max(0, weit * (L.variant === 'nebel' ? 0.42 : 0.7) - VC.near) * w;

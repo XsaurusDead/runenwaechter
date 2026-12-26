@@ -269,7 +269,10 @@ export function makeLayout3(seed = 49) {
 
   // ---- Kollision: Felskanten in Läufen zusammengefasst. col = Gegner und Geschosse (mit Sperren an den Schluchten), colP = Spieler (kann hineinfallen)
   const col = new Colliders(4, 150), colP = new Colliders(4, 150);
-  const seg = (ax, az, bx, bz, rr, tag) => { col.addSeg(ax, az, bx, bz, rr, tag); colP.addSeg(ax, az, bx, bz, rr, tag); };
+  const seg = (ax, az, bx, bz, rr, tag) => [col.addSeg(ax, az, bx, bz, rr, tag), colP.addSeg(ax, az, bx, bz, rr, tag)];
+  // Oberkanten für den Besen: Was über ein Bauteil gesetzt wird (setz), hält Flieger nur bis zu dessen Dach auf
+  let dach = 1e9; const HOCH3 = { HausA: 11.2, HausB: 11.6, HausC: 10.8, Schmiede: 10, Kran: 6, Lampe: 3.4, Pochwerk: 7.6, Speicher: 6.9, Stand: 2.7, Kanzel: 7.1, Steg: 6.3, Hochofen: 11.4, Giesserei: 5.4, Drehkran: 9.8, Pumpwerk: 6.7, Zahnradwand: 7.2, Steinbrecher: 5.9, Kristallader_Wand: 6.7, Kristallader_Boden: 5.2, Zwergentafel: 2.2, Goldlager: 3.4, Runenamboss: 5.4, Kristallschleife: 3.8, Erzbunker: 7.8, Zwergenwaechter: 9.8, Zwergentor: 13.2, Quellkopf: 6.3, Amboss: 1.6, Becken: 2.6 };
+  const unterm = (n, o) => { dach = (HOCH3[n.replace(/^(B3|EH|WE3)_/, '')] ?? 1e9) * (o?.sy || 1); }, bisDach = (l) => { for (const c of l) c.top = dach; return l; };
   const circle = (x, z, rr, tag) => { const c = col.addCircle(x, z, rr, tag), d = colP.addCircle(x, z, rr, tag); return [c, d]; };
   const kante = (i, j, k, l) => { const a = walk(i, j); return a !== walk(k, l) && !feld[a ? i + j * CW : k + l * CW]; };   // in den großen Höhlen folgt die Wand dem Umriss, nicht dem Raster
   for (let j = 1; j < CH; j++) { let run = -1; for (let i = 0; i <= CW; i++) { const b = i < CW && kante(i, j, i, j - 1); if (b && run < 0) run = i; if (!b && run >= 0) { seg(X0 + run * GS, Z0 + j * GS, X0 + i * GS, Z0 + j * GS, 0.12, 'fels'); run = -1; } } }
@@ -708,10 +711,10 @@ export function makeLayout3(seed = 49) {
   const bauten = [], stadtteile = [], stadtfeuer = []; let muehlbach = null, seilbahn = null, lichtschacht = null;
   { const q = makeRng((seed * 60493 + 911) >>> 0), alt = VAR.id === 'zerfall', FARBE = { lampe: VAR.id === 'lava' ? [1.0, 0.58, 0.24] : alt ? [1.0, 0.6, 0.3] : [1.0, 0.71, 0.4], feuer: [1.0, 0.56, 0.24], rune: [0.3, 0.88, 0.8], wasser: [0.25, 0.8, 0.86], glut: [1.0, 0.44, 0.12], kristall: VAR.id === 'lava' ? [1.0, 0.5, 0.2] : [0.24, 0.9, 0.84], kristall2: VAR.id === 'lava' ? [1.0, 0.34, 0.2] : [0.66, 0.36, 1.0] };
     const licht = (x, z, y, art, k, R, soft) => lamps.push({ x, y, z, c: FARBE[art], k: k * (art === 'lampe' && alt ? 0.72 : 1), R, soft: soft || 11, hidden: true, stadt: art, flicker: alt && art === 'lampe' && q() < 0.4 });
-    const wseg = (ax, az, bx, bz, rr) => seg(ax, az, bx, bz, rr, 'wall'), wkreis = (x, z, rr) => circle(x, z, rr, 'wall');
+    const wseg = (ax, az, bx, bz, rr) => bisDach(seg(ax, az, bx, bz, rr, 'wall')), wkreis = (x, z, rr) => bisDach(circle(x, z, rr, 'wall'));
     const kasten = (P, x0, x1, z0, z1, rr = 0.25) => { const A = x0 + rr, B = x1 - rr, C = z0 + rr, D = z1 - rr; for (const [a, b, d, e] of [[A, C, B, C], [B, C, B, D], [B, D, A, D], [A, D, A, C]]) wseg(...P(a, b), ...P(d, e), rr); };
     const drehung = (P) => { const [x0, z0] = P(0, 0), [x1, z1] = P(0, 1); return Math.atan2(x1 - x0, z1 - z0); };
-    stadt({ H: HO, r: q, setz: (n, x, z, rot, o) => bauten.push({ n, x, y: 0, z, rot, ...o, sx: o?.sx || 1, sy: o?.sy || 1, sz: o?.sz || 1 }), seg: wseg, circle: wkreis, licht,
+    stadt({ H: HO, r: q, setz: (n, x, z, rot, o) => { unterm(n, o); bauten.push({ n, x, y: 0, z, rot, ...o, sx: o?.sx || 1, sy: o?.sy || 1, sz: o?.sz || 1 }); }, seg: wseg, circle: wkreis, licht,
       feuer: (x, z) => stadtfeuer.push({ x, y: 1.14, z, b: 0.8, h: 1.25, funken: 10 }), esse: (x, z) => stadtfeuer.push({ x, y: 1.18, z, b: 0.9, h: 0.7, funken: 6, esse: true }),
       // Pochwerk: Halle mit Trog und Welle, daneben die Radgrube; der Mühlbach kommt aus dem Fels, fällt über das Rad und läuft ab
       werk: (P) => { kasten(P, -3.2, 3.2, -2.45, 1.65); for (const x of [-2.85, 2.85]) wkreis(...P(x, 2.05), 0.42); kasten(P, 3.1, 5.5, -5.7, 2.95); const w = drehung(P), [x, z] = P(4.25, -0.2), a = P(5.25, 0), b = P(4.25, 0);
@@ -751,11 +754,11 @@ export function makeLayout3(seed = 49) {
   const saalbauten = [], saalteile = [], saalfeuer = [], teiche = [];
   { const q = makeRng((seed * 90007 + 313) >>> 0), alt = VAR.id === 'zerfall', heiss = VAR.id === 'lava', FARBE = { lampe: heiss ? [1.0, 0.58, 0.24] : alt ? [1.0, 0.6, 0.3] : [1.0, 0.71, 0.4], feuer: [1.0, 0.54, 0.22], glut: [1.0, 0.42, 0.12], rune: heiss ? [1.0, 0.5, 0.2] : [0.3, 0.88, 0.8], pilz: heiss ? [1.0, 0.5, 0.24] : [0.2, 0.88, 0.76], wasser: [0.25, 0.8, 0.86], kristall: heiss ? [1.0, 0.5, 0.2] : [0.24, 0.9, 0.86], kristall2: heiss ? [1.0, 0.34, 0.24] : [0.70, 0.38, 1.0] };
     for (const s of SA.liste) { const gelegt = [];
-      const K = { r: q, heiss, seg: (a, b, c, d, rr) => seg(a, b, c, d, rr, 'wall'), circle: (x, z, rr) => circle(x, z, rr, 'wall'), setz: (n, x, z, rot, o) => { saalbauten.push({ n, x, y: 0, z, rot, ...o, sx: o?.sx || 1, sy: o?.sy || 1, sz: o?.sz || 1, saal: s.nr }); },
+      const K = { r: q, heiss, seg: (a, b, c, d, rr) => bisDach(seg(a, b, c, d, rr, 'wall')), circle: (x, z, rr) => bisDach(circle(x, z, rr, 'wall')), setz: (n, x, z, rot, o) => { unterm(n, o); saalbauten.push({ n, x, y: 0, z, rot, ...o, sx: o?.sx || 1, sy: o?.sy || 1, sz: o?.sz || 1, saal: s.nr }); },
         licht: (x, z, y, art, k, R, soft) => lamps.push({ x, y, z, c: FARBE[art], k: k * (art === 'lampe' && alt ? 0.75 : 1), R, soft: soft || 11, hidden: true, stadt: art, flicker: alt && art === 'lampe' && q() < 0.3 }),
         feuer: (x, z, b, h, y, esse) => saalfeuer.push({ x, y, z, b, h, funken: esse ? 6 : 10, esse, saal: s.nr }), lagerfeuer: (x, z) => { props.push({ n: 'Feuerkorb', x, y: 0, z, rot: 0.4, s: 1.15, solid: 0 }); circle(x, z, 0.62, 'ding'); gelegt.push([x, z, 1.1]); lamps.push({ x, y: 1.5, z, c: [1.0, 0.5, 0.18], k: 2.4, R: 13, soft: 9, hidden: true }); fires.push({ x, y: 1.25, z }); },
         frei: (x, z, rr, bis = 0.93) => s.rho(x, z) < bis && !colP.resolve({ x, z }, rr) && !gelegt.some(g => Math.hypot(g[0] - x, g[1] - z) < g[2] + rr) && !lavaStrips.some(b => x > b.x0 - rr && x < b.x1 + rr && z > b.z0 - rr && z < b.z1 + rr) && !teiche.some(o => Math.hypot(o.x - x, o.z - z) < o.r + rr * 0.5),
-        prop: (n, x, z, rot, sc, solid, y = 0, rr = solid || 0.4, top = false) => { props.push({ n, x, y, z, rot, s: sc, solid: 0, ...(top ? { top: true } : {}) }); if (top) return; if (solid) circle(x, z, solid, 'ding'); gelegt.push([x, z, rr]); },
+        prop: (n, x, z, rot, sc, solid, y = 0, rr = solid || 0.4, top = false) => { props.push({ n, x, y, z, rot, s: sc, solid: 0, ...(top ? { top: true } : {}) }); if (top) return; if (solid) for (const c of circle(x, z, solid, 'ding')) c.top = (/Kristall|Amethyst|Leuchtpilz/.test(n) ? 1.3 : 2.4) * sc + 0.4; gelegt.push([x, z, rr]); },
         gleis: gleise, truhe: (id, x, z, rot) => { chests.push({ id: 'm' + id + s.nr, x, z, rot, node: s.n }); gelegt.push([x, z, 1.4]); lamps.push({ x: x + Math.sin(rot) * 0.9, y: 1.2, z: z + Math.cos(rot) * 0.9, c: [1.0, 0.7, 0.36], k: 1.1, R: 7, soft: 4.5, hidden: true }); }, lager: (id, x, z, mobs, tight, wake) => camps.push({ id: 'saal' + s.nr + id, x, z, mobs, tight, wake }),
         lava: (x0, z0, x1, z1, horiz) => lavaStrips.push({ x0, x1, z0, z1, horiz, dir: s.dx < 0 ? 1 : -1 }), teich: (x, z, r) => teiche.push({ x, z, r, saal: s.nr, art: s.thema }),
         rad: (P, rot) => { const [x, z] = P(1.06, 0); saalteile.push({ n: 'B3_Seilrad', x, y: 9.65, z, rot: rot + s.rot, v: 1.5, takt: 0.32, saal: s.nr }); } };

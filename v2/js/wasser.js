@@ -396,6 +396,16 @@ export function pfuetzen(parent, liste, { licht, lichter, farben, himmel, folgt 
   return { see, update(dt, t, cam, fx) { see.update(dt, t, cam, fx); if (Math.random() < dt * 1.6) { const n = liste.filter(p => Math.abs(p.x - cam.x) < 9 && Math.abs(p.z - cam.z) < 9); if (n.length) { const p = n[Math.floor(Math.random() * n.length)], a = Math.random() * 6.283, q = Math.random() * p.r * 0.5; see.ring(p.x + Math.cos(a) * q, p.z + Math.sin(a) * q, 0.13); } } } };
 }
 
+// Leuchtende Seen in den großen Hallen der Mine: liste [{ x, z, r, art: 'pilz' | 'kristall' }], flaches klares Wasser mit unregelmäßigem Ufer. Jeder See hat seine eigene Spiegelung (aufgenommen, wenn jemand in die Halle kommt)
+const SEEART = { pilz: { tief: [0.01, 0.26, 0.30], flach: [0.10, 0.78, 0.70], hemi: [0xa8fff2, 0x46c8ba, 3.6], himmel: [0x2c8f88, 0x0b2f33] }, kristall: { tief: [0.07, 0.13, 0.46], flach: [0.40, 0.66, 1.0], hemi: [0xbfe4ff, 0x6a58c8, 2.0], himmel: [0x5a78c8, 0x1a1c48] } };
+export function hallenseen(parent, liste, lichter) {
+  if (!TEX || !liste.length) return null;
+  const seen = liste.map(o => { const A = SEEART[o.art] || SEEART.pilz, a = o.x * 1.7 + o.z * 0.9, rand = (w) => 1 + 0.09 * Math.sin(w * 2 + a) + 0.07 * Math.sin(w * 3 + a * 2.3) + 0.04 * Math.sin(w * 7 + a * 1.7);
+    return new Wasser(parent, { flaechen: [{ x: o.x, z: o.z, r: o.r, y: 0.022, frei: o.r * 0.3, tiefe: (x, z) => { const dx = x - o.x, dz = z - o.z, q = Math.hypot(dx, dz) / (o.r * rand(Math.atan2(dz, dx))); return 0.95 * Math.min(1, (1 - q) * 2.4); } }],
+      licht: { hemi: new THREE.HemisphereLight(...A.hemi) }, lichter: lichter.filter(l => Math.hypot(l.x - o.x, l.z - o.z) < 18), farben: { tief: A.tief, flach: A.flach, grund: [0.7, 0.8, 0.8], klar: 1.2 }, himmel: A.himmel, hub: 0.45, schaum: 0.35, saum: 0.05, spiegelR: 13, nah: 13, fein: TEX.leicht ? 1 : 0.7, lichtGlanz: 0.9 }); });
+  return { seen, update(dt, t, cam, fx) { for (const s of seen) { const f = s.haupt; s.mesh.visible = Math.hypot(cam.x - f.x, cam.z - f.z) < 46; if (s.mesh.visible) s.update(dt, t, cam, fx); } } };
+}
+
 // Tier aus mehreren Gliedern, n-mal: je Glied ein Netz. glied(i, name, x, y, z) dreht ein Glied um seinen Drehpunkt, setze(i, lage) stellt das Tier hin
 class Glieder {
   constructor(parent, name, n, kreis, beidseitig = false) {   // kreis: Kugel, in der sich alle bewegen

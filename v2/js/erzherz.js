@@ -34,6 +34,7 @@ function ganzesNetz() {
 export async function ladeErzherz(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'erzherz', 'EH', leicht)) return false;
   await zusatzHD(loadKit, 'erzherz' + (leicht ? '_mobil_plus' : '_plus'), 'EH').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
+  await zusatzHD(loadKit, 'stage3_neu' + (leicht ? '_mobil' : ''), 'EH').catch(e => console.warn('Neue Tiefenhallen fehlen:', e));   // große Hallenteile, ohne eigene Bilder (stages/76)
   if (leicht) ganzesNetz();
   if (!EH.fels) {
     const fein = leicht ? '_mobil' : '', farbe = (u) => bild('assets/erzherz/' + u).then(t => { if (t) { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; } return t; });
