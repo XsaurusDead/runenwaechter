@@ -67,7 +67,7 @@ export function makeLayout5(seed = 9031) {
   for (const k of [-1, 1]) col.addCircle(...neu(k * 6.58, 61.54), 0.9, 'deko');   // Drusen am Vorsprung
   const L = {
     name: 'Der Höllenschlund', level: 5, R: 208, seed, col, heightAt, walk, pathY, rim, island, ledge, dams, HW, room, gang,
-    ceil: 30, ceilAt: (x, z) => z > 80 ? ledge.y + (deckenhoehe(x, z, 0.4) || 5.6) - 1.1 : 30, gangFrei: (x, z) => z > 78 && imRaum(x, z, -0.75),
+    ceil: 30, ceilAt: (x, z) => { if (z <= 80) return 30; let h = ledge.y + (deckenhoehe(x, z, 0.4) || 5.6) - 1.1; for (const b of L.gangplan?.boegen || []) { const dx = x - b.x, dz = z - b.z, v = dx * b.m + dz * b.c; if (Math.abs(v) > b.ht) continue; const u = Math.abs(dx * b.c - dz * b.m) / b.hb; if (u < 1) h = Math.min(h, b.rund ? b.y + (b.h - b.y) * Math.sqrt(1 - u * u * 0.96) : b.h); } return h; }, gangFrei: (x, z) => z > 78 && imRaum(x, z, -0.75),
     neu, start: { x: 0, z: room.z + 4.6, yaw: 0 },
     arrival: { x: 0, z: room.z + 10.7 },                // Ankunftsportal an der Südwand des Spawnraums
     wachen: [{ x: ledge.x, z: ledge.z, st: 0, p: 0 }],   // erst Vharok, dann kommt der Drache (Wegmal auf der Karte)

@@ -32,6 +32,7 @@ const GRENZEN = () => GT.leicht ? { fest: [5, 13, 25, 64], gross: [11, 25, 42, 8
 export async function ladeGlutthron(loadKit, leicht) {
   if (!await ladeHD(loadKit, 'glutthron', 'GT', leicht) || GT.feld) return;
   await zusatzHD(loadKit, 'glutthron' + (leicht ? '_mobil_plus' : '_plus'), 'GT').catch(e => console.warn('Zusatz fehlt:', e));   // Bausteine mit mehr Schmuck und Form: Quest aus dem PC-Kit, PC aus den vollen Einzelmodellen (tools/assets/voll_kit.mjs, kit_schonend.mjs)
+  await zusatzHD(loadKit, 'stage5_neu' + (leicht ? '_mobil' : ''), 'GT').catch(e => console.warn('Neue Höllengänge fehlen:', e));   // große Gangteile, ohne eigene Bilder (stages/77)
   await Promise.all([['boden', 'Boden'], ['fels', 'Fels'], ['feld', 'Lavafeld'], ['relief', leicht ? 'Boden_Relief' : 'Boden_Relief_fein']].map(([k, n]) => bild(`assets/glutthron/GT_${n}.jpg`).then(t => { if (t && (k === 'boden' || k === 'fels')) t.colorSpace = THREE.SRGBColorSpace; GT[k] = t; })));
   U.feld.value = GT.feld; U.fels.value = GT.fels;
 }

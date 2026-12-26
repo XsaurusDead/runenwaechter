@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), eu = new THREE.Eu
 const mat = (x, y, z, kipp, yaw, roll, s) => new THREE.Matrix4().compose(V(x, y, z), qu.setFromEuler(eu.set(kipp, yaw, roll, 'YXZ')).clone(), Array.isArray(s) ? V(...s) : V(s, s, s));
 const netz = (g, m, o = {}) => { const n = new THREE.Mesh(g, m); n.matrixAutoUpdate = false; n.frustumCulled = o.sicht ?? true; n.renderOrder = o.ordnung || 0; return n; };
 
-// Felsschale: Raster von 1 m über allen Räumen. Decke mit gemeinsamen Ecken (weich), Wände an jeder Rasterkante, Stufe zwischen Lavaschlucht und festem Boden
+// Felsschale: Raster von 1 m über allen Räumen; der vordere Rand (z = 84) bleibt offen, dort führt der Hals in die große Halle. Decke mit gemeinsamen Ecken (weich), Wände an jeder Rasterkante, Stufe zwischen Lavaschlucht und festem Boden
 function schale(y0, LAVA_Y, stoff) {
   const X0 = -34, Z0 = 84, W = 74, H = 121, P = 1.1, da = new Uint8Array(W * H), tief = new Uint8Array(W * H), pos = [], idx = [], ecke = new Map();
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = X0 + i + 0.5, z = Z0 + j + 0.5; if (!imRaum(x, z, P)) continue; da[j * W + i] = 1; if (imOffen(x, z) || [[P, 0], [-P, 0], [0, P], [0, -P]].some(([a, b]) => imOffen(x + a, z + b))) tief[j * W + i] = 1; }
@@ -16,7 +16,7 @@ function schale(y0, LAVA_Y, stoff) {
   const v = (i, j) => { const k = j * (W + 1) + i; let n = ecke.get(k); if (n === undefined) { n = pos.length / 3; pos.push(X0 + i, hoch(i, j), Z0 + j); ecke.set(k, n); } return n; }, wand = (i, j, a, b, u, o) => { const n = pos.length / 3; pos.push(X0 + i, u, Z0 + j, X0 + a, u, Z0 + b, X0 + a, o ?? hoch(a, b), Z0 + b, X0 + i, o ?? hoch(i, j), Z0 + j); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     if (!at(da, i, j)) continue; const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1), t = at(tief, i, j), u = t ? LAVA_Y - 0.6 : y0 - 0.3; idx.push(a, b, c, b, d, c);
-    for (const [p, q, x0, z0, x1, z1] of [[-1, 0, i, j + 1, i, j], [1, 0, i + 1, j, i + 1, j + 1], [0, -1, i, j, i + 1, j], [0, 1, i + 1, j + 1, i, j + 1]]) { if (!at(da, i + p, j + q)) wand(x0, z0, x1, z1, u); else if (t && !at(tief, i + p, j + q)) wand(x0, z0, x1, z1, LAVA_Y - 0.6, y0 - 0.03); }
+    for (const [p, q, x0, z0, x1, z1] of [[-1, 0, i, j + 1, i, j], [1, 0, i + 1, j, i + 1, j + 1], [0, -1, i, j, i + 1, j], [0, 1, i + 1, j + 1, i, j + 1]]) { if (j + q < 0) continue; if (!at(da, i + p, j + q)) wand(x0, z0, x1, z1, u); else if (t && !at(tief, i + p, j + q)) wand(x0, z0, x1, z1, LAVA_Y - 0.6, y0 - 0.03); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return netz(g, stoff);
 }
@@ -44,7 +44,7 @@ function augen(L, t) {
   return netz(g, m, { ordnung: 4 });
 }
 
-const GROSS = /^(Rippen|DammTor|Seelenorgel|Hoellenglocke|Dornenranke|Knochenbaum|Rad)$/;   // große Stücke: bleiben länger fein
+const GROSS = /^(Rippen|DammTor|Seelenorgel|Hoellenglocke|Dornenranke|Knochenbaum|Rad|Rippenbogen|Rueckgrat|Schaedelportal|Gebeinhaufen|Kettenpfeiler|Kettenanker|Kettenvorhang|Seelenkaefig|Dornenbogen|Klauenfackel|Klauenbecken|Hoellenwaechter|Titan|Speier|Runenobelisk|Hoellenwand|Lavafenster|Feuerauge|Hoellenorgel|Fallgittertor|Lavaspeier|Lavarinne)$/;   // große Stücke: bleiben länger fein
 
 export function baueGang(L, c) {
   const { F, group, licht, y0, LAVA_Y, fein, wurf, U } = c, G = L.gangplan, g = new THREE.Group(); g.name = 'gang5'; g.matrixAutoUpdate = false; group.add(g);
