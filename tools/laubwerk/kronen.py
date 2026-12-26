@@ -84,12 +84,22 @@ class Tanne(Krone):   # Nadelbaum: Quirle aus dachförmigen Zweigen, benachbarte
         rng = s.rng; H = s.y1 - s.y0; streifen = [z for z in Z if z['art'] == 'tanne']; Rm = s.radius(np.linspace(s.y0, s.y1, 9)).max()
         # dunkler Kern aus dichten Nadeln: verdeckt den Stamm, füllt die Lücken zwischen den Quirlen
         se, ri = {2: (12, 7), 1: (9, 5), 0: (6, 3)}[fein]; kr = {2: 0.42, 1: 0.47, 0: 0.60}[fein]; P, U, N_, C_, I_ = [], [], [], [], []
-        for r in range(ri):   # jeder Ring ein eigenes Band mit dem ganzen Nadelbild, unten ausgestellt
-            for o in (0, 1):
-                t = (r + o) / ri; y = s.y0 + H * (0.04 + 0.95 * t); R = float(s.radius(y)) * kr * (1.16 if o == 0 else 0.98) * (1 if t < 0.99 else 0.25); m = s.mitte(y)
-                for k in range(se + 1): a = 2 * np.pi * (k % se + 0.5 * (r % 2)) / se; d = np.array([np.cos(a), 0, np.sin(a)]); P.append(m + d * R); U.append((Q + 40 + 940 * k / se, Q + 740 + (250 if o == 0 else 24))); N_.append(d + [0, 0.35, 0]); C_.append(0.62 if o == 0 else 0.34)
-            b = r * 2 * (se + 1)
-            for k in range(se): c = b + k; e_ = c + se + 1; I_ += [(c, e_, c + 1), (c + 1, e_, e_ + 1)]
+        if MOBIL and fein < 2:   # nur Brille, wenig Dreiecke: je Stockwerk ein Kegel mit gezacktem Rand (Spitzen hängen, Täler liegen höher und weiter innen), kostet so viel wie eine Röhre
+            se, ri, kr, ueb = ((8, 8, 0.58, 1.65), (5, 4, 0.76, 1.95))[1 - fein]; um = lambda f: (1 - abs(1 - 2 * f)) if fein else f   # nah: Bild hin und zurück, doppelt so dicht
+            for r in range(ri):
+                t = r / ri; h = H * 0.95 / ri; y = s.y0 + H * 0.04 + h * r; R = float(s.radius(y + 0.15 * h)) * kr; yo = min(y + h * ueb, s.y1 - 0.01 * H); b = len(P); dreh = 0.5 * (r % 2) + 0.17 * r
+                for k in range(2 * se + 1):
+                    a = 2 * np.pi * ((k % (2 * se)) / 2 + dreh) / se; d = np.array([np.cos(a), 0, np.sin(a)]); tip = k % 2 == 0; y_ = y - 0.10 * h if tip else y + 0.24 * h; m = s.mitte(y_)
+                    P.append(m + d * R * (1.12 if tip else 0.74)); U.append((Q + 40 + 940 * um(k / (2 * se)), Q + 740 + (250 if tip else 176))); N_.append(d + [0, 0.45, 0]); C_.append(1.02 if tip else 0.56)
+                for k in range(se): a = 2 * np.pi * (k + 0.5 + dreh) / se; P.append(s.mitte(yo)); U.append((Q + 40 + 940 * um((k + 0.5) / se), Q + 740 + 20)); N_.append(np.array([np.cos(a), 0.5, np.sin(a)])); C_.append(0.26)
+                for k in range(2 * se): I_.append((b + k, b + 2 * se + 1 + k // 2, b + k + 1))
+        else:
+            for r in range(ri):   # jeder Ring ein eigenes Band mit dem ganzen Nadelbild, unten ausgestellt
+                for o in (0, 1):
+                    t = (r + o) / ri; y = s.y0 + H * (0.04 + 0.95 * t); R = float(s.radius(y)) * kr * (1.16 if o == 0 else 0.98) * (1 if t < 0.99 else 0.25); m = s.mitte(y)
+                    for k in range(se + 1): a = 2 * np.pi * (k % se + 0.5 * (r % 2)) / se; d = np.array([np.cos(a), 0, np.sin(a)]); P.append(m + d * R); U.append((Q + 40 + 940 * k / se, Q + 740 + (250 if o == 0 else 24))); N_.append(d + [0, 0.35, 0]); C_.append(0.62 if o == 0 else 0.34)
+                b = r * 2 * (se + 1)
+                for k in range(se): c = b + k; e_ = c + se + 1; I_ += [(c, e_, c + 1), (c + 1, e_, e_ + 1)]
         P = np.array(P); X.dazu(P, norm(np.array(N_)), np.array(U) / G, s.farbe(P) * s.kf * np.array(C_)[:, None], I_)
         for q in range(quirle):
             t = (q + 0.35) / quirle; t = 1 - (1 - t) ** 1.12; yt = s.y0 + H * t; R = float(s.radius(yt)); if_oben = np.clip((t - 0.62) / 0.38, 0, 1); hang = R * ((0.24 if zeder else 0.42) * (1 - if_oben) - 0.55 * if_oben) + 0.05 * H / quirle; ya = min(yt + hang, s.y1 - 0.04 * H * (1 - t)); n = max(5, int(round(aeste * (0.45 + 0.55 * R / Rm)))); kurz = 0.80 if fein == 2 and q % 2 else 1.0
