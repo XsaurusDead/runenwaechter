@@ -2,8 +2,8 @@
 // weiches Blätterdach mit gemaltem Laub, davor Zweige als echte Form. Stämme, Äste und Blüten bleiben die aus dem Morgenhain-Kit.
 // ladeLaub() läuft gleich nach dem Morgenhain und tauscht in MH_<Name>, _mittel und _fern nur das Laub. Fehlt das Kit, bleibt alles beim Alten.
 import * as THREE from 'three';
-import { lib } from './assets.js';
-import { ladeHD } from './hd.js';
+import { lib, FOLIAGE } from './assets.js';
+import { ladeHD, blattstoff } from './hd.js';
 
 export function tauscheLaub() {   // auch nach dem Zusatzkit der Lebendigen Welten (Apfelbaum) noch einmal
   for (const n of Object.keys(lib)) {
@@ -32,8 +32,16 @@ function buschen(liste, wahl) {   // Kopien mit eigener Lage zu einem Netz, List
   g.setIndex(new THREE.BufferAttribute(ab < 65536 ? new Uint16Array(I) : new Uint32Array(I), 1)); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.shared = true;
   if (ab < 65536 && alle.every(q => q.userData.weit)) { g.userData.weit = Uint16Array.from(L.weit); g.userData.horizont = Uint16Array.from(L.horizont); } return g;
 }
+// Diese drei Bäume stehen fest und nicht im wiegenden Netz, das sonst das Herbstlaub färbt: ihre Kronen bekommen denselben Stoff mit eigener Färbung (Orange bis Gold)
+const BUNT = new Map();
+function kronenstoff(mat) {
+  if (BUNT.has(mat)) return BUNT.get(mat); blattstoff(mat); const m = mat.clone(), vor = mat.onBeforeCompile; m.userData = { ...mat.userData, shared: true };   // schon als Blattstoff vermerkt, hd.js lässt ihn dann in Ruhe
+  m.onBeforeCompile = (sh, r) => { vor.call(m, sh, r); sh.uniforms.uBunt = FOLIAGE; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBunt;').replace('#include <color_fragment>', `#include <color_fragment>
+    if (uBunt > 0.001) { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.55, 0.15)); diffuseColor.rgb = mix(c, vec3(0.95, 0.47, 0.11) * (0.55 + l * 1.4), clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0) * uBunt); }`); };
+  m.customProgramCacheKey = () => 'kronebunt'; BUNT.set(mat, m); return m;
+}
 export function kronen() {
   const nah = lib.LW_Oak?.parts[0], mitte = lib.LW_Oak_mittel?.parts[0] || nah, fern = lib.LW_Oak_fern?.parts[0] || mitte; if (!nah) return;
-  const an = (e, geo) => { if (!e || e.krone) return; e.krone = true; e.parts = [...e.parts, { ...nah, geo }]; e.box = e.box.clone().union(geo.boundingBox); };
+  const an = (e, geo) => { if (!e || e.krone) return; e.krone = true; e.parts = [...e.parts, { ...nah, mat: kronenstoff(nah.mat), geo }]; e.box = e.box.clone().union(geo.boundingBox); };
   for (const [name, L] of Object.entries(KRONEN)) { const e = lib['MH_' + name]; if (!e || e.krone) continue; an(e, buschen(L, (i) => (i ? mitte : nah).geo)); an(lib['MH_' + name + '_mittel'], buschen(L, () => mitte.geo)); an(lib['MH_' + name + '_fern'], buschen(L, () => fern.geo)); }
 }
