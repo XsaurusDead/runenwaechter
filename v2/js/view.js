@@ -167,8 +167,9 @@ export class View {
       const gl = glow(boss ? 0xff4040 : 0xffd060, 1.5, 0.7); gl.position.y = 0.6; g.add(gl);
       this.scene.add(g);
       const netze = []; for (const w of [body, lid]) w.traverse(o => { if (o.isMesh) { const N = truhenNetze(o.geometry); if (N[2] !== o.geometry) netze.push([o, N]); } });
-      this.chests[c.id] = { g, lid, gl, netze, drin: !!(c.house || c.tower), stufe: 0, opened: false, locked: boss, openT: -1 }; this.truhen.neu(this.chests[c.id], { boss, fest: c.y != null });
+      this.chests[c.id] = { g, body, lid, gl, netze, fern: 0, drin: !!(c.house || c.tower), stufe: 0, opened: false, locked: boss, openT: -1 }; this.truhen.neu(this.chests[c.id], { boss, fest: c.y != null });
     }
+    this.truhen.sammle(g => truhenNetze(g)[2]);
   }
 
   // ------------------------------------------------------------ Schnappschuss
@@ -639,7 +640,7 @@ export class View {
       if (b.t <= 0) { b.mesh.alt?.material.dispose(); b.mesh.dispose(); }
     }
     this.buffs = this.buffs.filter(b => b.t > 0);
-    this.truhen.update(dt, this.time, camPos, { fx, blitz: this.ctx.flash });
+    this.truhen.update(dt, this.time, camPos, { fx, blitz: this.ctx.flash }); this.truhen.ferne?.update(camPos, this.ctx.camera.getWorldDirection(this.blick ||= V()));
   }
 
   // Strich bei halbem Leben: ruhig golden, blitzt beim Durchbrechen auf, danach glüht der Balken

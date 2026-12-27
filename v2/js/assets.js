@@ -616,7 +616,7 @@ export class Scatter {
     this.dist = dist; this.ab = ab; this.art = art; this.stufen = stufen; this.map = new Map(); }   // ab: erst ab dieser Entfernung (mittlere Stufe); art 'near': läuft weich aus (Gras), 'auslauf': mittlere Stufe, die weich ausläuft
   add(name, x, y, z, rot, scale) { let b = this.map.get(name); if (!b) { b = []; this.map.set(name, b); } b.push(x, y, z, rot, scale); if (GESETZT.an) merke(name, [x, y, z, rot, scale], lib[name]?.parts, 0); }
   build(parent) {
-    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab, this.verdeckt), stoff = (l) => l.map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.ab ? [this.ab, this.dist] : this.dist, true)]; }), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
+    const group = still(new THREE.Group()), werk = new Streuwerk(group, this.dist, this.ab, this.verdeckt), stoff = (l) => jeStoff(l).map(part => { const [geo, mat] = schlicht(part.geo, part.mat); return [geo, lodMaterial(mat, this.art, this.ab ? [this.ab, this.dist] : this.dist, true)]; }), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); parent.add(group);
     for (const [name, l] of this.map) {
       const e = lib[name]; if (!e) { console.warn('Baustein fehlt:', name); continue; }
       const n = l.length / 5, mats = new Float32Array(n * 16), kugel = new Float32Array(n * 2), B = e.box, h = (B.min.y + B.max.y) / 2, r = Math.hypot(Math.max(-B.min.x, B.max.x), (B.max.y - B.min.y) / 2, Math.max(-B.min.z, B.max.z));
@@ -627,9 +627,15 @@ export class Scatter {
     this.map.clear(); return [];
   }
 }
+// Teile mit demselben Stoff (die neun hängenden Blüten des Rankenbaums) in ein Netz: ein Aufruf statt vieler. Drehpunkt und Bewegung stehen an den Ecken und gehen mit
+function jeStoff(parts) {
+  const M = new Map(); for (const p of parts) { const G = p.geo.attributes, k = p.mat.uuid + (p.geo.index ? '|i' : '') + Object.keys(G).sort().map(a => '|' + a + G[a].itemSize).join(''), l = M.get(k); if (l) l.push(p); else M.set(k, [p]); }
+  if (M.size === parts.length) return parts;
+  return [...M.values()].flatMap(l => { if (l.length < 2) return l; const geo = mergeGeometries(l.map(p => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(p.geo.attributes)) g.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(werte(a)), a.itemSize)); if (p.geo.index) g.setIndex(new THREE.BufferAttribute(Uint16Array.from(p.geo.index.array), 1)); return g; })); return geo ? [{ ...l[0], geo }] : l; });
+}
 // Teile der mittleren (k = 0) oder fernen (k = 1) Fassung eines Bausteins: das eigene Modell <Name>_mittel / _fern, sonst dieselben Ecken mit der gröberen Dreiecksliste, sonst die nächstfeinere Fassung
 function groeber(name, k) {
-  const e = lib[name], g = lib[name + (k ? '_fern' : '_mittel')]; if (g?.parts?.length) return g.parts;
+  const e = lib[name], g = lib[name + (k ? '_fern' : '_mittel')]; if (g?.parts?.length && !(k && /Kiesel/.test(name) && e.parts[0].geo.userData.fern?.[1])) return g.parts;   // Kiesel: das eigene Fernmodell ist ein Klotz aus zwölf Dreiecken, die zweite Fernstufe bleibt rund
   if (!e.parts.some(p => p.geo.userData.fern?.[k])) return k ? groeber(name, 0) : e.parts; const G = e['grob' + k] ||= e.parts.map(p => { const L = p.geo.userData.fern?.[k]; if (!L) return p; const n = new THREE.BufferGeometry(); for (const [a, w] of Object.entries(p.geo.attributes)) n.setAttribute(a, w); n.setIndex(new THREE.BufferAttribute(L, 1)); n.boundingBox = p.geo.boundingBox; n.boundingSphere = p.geo.boundingSphere; n.userData.shared = true; return { ...p, geo: n }; });
   return G;
 }

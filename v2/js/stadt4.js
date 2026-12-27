@@ -59,7 +59,7 @@ export function baueStadt4(L, group, { verdeckt, leicht, nacht, see }) {
   if (!stadtDa() || !L.bauten?.length) return null;
   lichtstimmung(SCHEIN[L.variant] || SCHEIN.sonnengrotte);
   const C = L.stadt, g = new THREE.Group(); g.name = 'stadt'; group.add(g);
-  const bau = new StaticBatch({ stufen: leicht ? [8, 21, 42, 75] : [18, 48, 100], verdeckt }), M = (o) => new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.rot, o.rz || 0, 'YXZ')), V(o.s, o.s, o.s));
+  const bau = new StaticBatch({ stufen: leicht ? [8, 21, 42, 75, 130] : [18, 48, 100], verdeckt }), M = (o) => new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.rot, o.rz || 0, 'YXZ')), V(o.s, o.s, o.s));
   // Häuser und Mauern einzeln, Laternen und Pflaster in Feldern: so wird jedes für sich gröber oder verschwindet hinter anderem
   L.bauten.forEach((o, i) => { if (!lib[o.n]) { console.warn('Baustein fehlt:', o.n); return; } const [u, v] = C.uv(o.x, o.z); bau.add(o.n, M(o), o.flach ? 'f' + Math.floor(v / 13) : /Laterne|Stand/.test(o.n) ? `k${Math.floor(u / 12)},${Math.floor(v / 12)}` : 's' + i); }); bau.build(g);
   let rad = null; if (L.schoepfrad && lib.B4_Rad) { const q = L.schoepfrad, a = new THREE.Group(); rad = instantiate('B4_Rad'); a.position.set(q.x, q.y, q.z); a.rotation.y = q.rot; a.add(rad); g.add(a); }

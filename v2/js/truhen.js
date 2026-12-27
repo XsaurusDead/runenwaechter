@@ -4,6 +4,9 @@
 //           Edelsteine in der Farbe der Ebene, eine Spirale aus Funken. Danach glimmt der Schatz noch eine Weile nach.
 // Alles gemeinsam für die Karte: höchstens zwei Auftritte zugleich, je sechs Zeichenaufrufe für rund vier Sekunden, dazu ein Aufruf für den Lichtspalt der nächsten Truhe.
 import * as THREE from 'three';
+import { Stufenwerk } from './cells.js';
+import { instanzMat } from './assets.js';
+import { GLOW } from './fx.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = klemm((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const zufall = (a, b) => a + Math.random() * (b - a), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = V(), S = V(), X = V(1, 0, 0), Y = V(0, 1, 0), FARBE = new THREE.Color();
@@ -101,6 +104,34 @@ class Auftritt {
   weg() { for (const m of [this.gold, this.steine]) { m.removeFromParent(); m.material.dispose(); m.dispose(); } this.g.removeFromParent(); for (const o of this.g.children) o.material.dispose(); }
 }
 
+// Ruhende Truhen in der Ferne (Deckel zu oder ganz offen): alle einer Karte in wenigen Aufrufen statt fünf je Truhe. Jede wird für sich auf Blickfeld und Verdeckung geprüft (Stufenwerk).
+// liste: [{ g, body, lid, gl, stufe, opened, openT, schau }], gleiche Bauart; ferne(geo): das Netz der Fernstufe
+class Truhenferne {
+  constructor(szene, liste, ferne) {
+    const g = this.g = new THREE.Group(); g.name = 'truhenferne'; this.T = liste; const n = liste.length; this.werke = [];
+    const netze = (c) => { const l = []; for (const w of [c.body, c.lid]) w.traverse(o => { if (o.isMesh) l.push(o); }); return l; }, vorn = netze(liste[0]);
+    for (const offen of [1, 2]) {   // Zustand c.fern: 0 nah oder unsichtbar, 1 zu, 2 offen
+      const L = liste.map(c => { const w = c.lid.rotation.x; c.lid.rotation.x = offen > 1 ? AUF : 0; c.g.updateMatrixWorld(true); const m = netze(c).map(o => o.matrixWorld.clone()); c.lid.rotation.x = w; c.g.updateMatrixWorld(true); return m; });
+      const W = new Stufenwerk(g, { verdeckt: (x, y, z, B, b) => liste[b / 6].fern !== offen }); vorn.forEach((o, k) => { const geo = ferne(o.geometry), I = geo.index?.array; W.art(geo, instanzMat(o.material), [I, I, I, I, I, I], L.map(m => m[k])); }); this.werke.push(W);
+    }
+    const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.setAttribute('aP', this.P = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); q.setAttribute('aF', this.F = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); q.instanceCount = 0;
+    this.schein = new THREE.Mesh(q, new THREE.ShaderMaterial({ name: 'Truhenferne', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), bild: { value: GLOW } },
+      vertexShader: '#include <fog_pars_vertex>\nattribute vec4 aP, aF; varying vec2 vU; varying vec4 vF; void main() { vU = position.xy + 0.5; vF = aF; vec4 mvPosition = viewMatrix * vec4(aP.xyz, 1.0); mvPosition.xy += position.xy * aP.w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+      fragmentShader: '#include <common>\n#include <fog_pars_fragment>\nuniform sampler2D bild; varying vec2 vU; varying vec4 vF; void main() { vec4 t = texture2D(bild, vU); gl_FragColor = vec4(vF.rgb * t.rgb, vF.a * t.a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' })); this.schein.frustumCulled = false; this.schein.matrixAutoUpdate = false; this.schein.raycast = () => {}; this.schein.visible = false; g.add(this.schein); szene.add(g);
+  }
+  // auge: Ort der Kamera, blick: ihre Richtung (Scheine hinter dem Rücken entfallen)
+  update(auge, blick) {
+    const A = this.P.array, C = this.F.array; let n = 0, neu = false; const setze = (F, i, v) => { if (F[i] !== v && Math.abs(F[i] - v) > 1e-6) { F[i] = v; neu = true; } };
+    for (const c of this.T) {
+      const da = c.g.visible && c.stufe === 2 && (c.opened ? c.openT > 2.4 : c.schau.weit === 1), f = da ? (c.opened ? 2 : 1) : 0; if (f !== c.fern) { c.fern = f; c.body.visible = c.lid.visible = !f; } if (!c.opened) c.gl.visible = !f;
+      if (f !== 1) continue; const p = c.g.position, dx = p.x - auge.x, dz = p.z - auge.z; if (dx * blick.x + dz * blick.z + (p.y - auge.y) * blick.y < 0) continue;
+      const m = c.gl.material, k = m.color; setze(A, n * 4, p.x); setze(A, n * 4 + 1, p.y + c.gl.position.y * GROSS); setze(A, n * 4 + 2, p.z); setze(A, n * 4 + 3, c.gl.scale.x * GROSS); setze(C, n * 4, k.r); setze(C, n * 4 + 1, k.g); setze(C, n * 4 + 2, k.b); setze(C, n * 4 + 3, m.opacity); n++;
+    }
+    this.schein.geometry.instanceCount = n; this.schein.visible = n > 0; if (neu) this.P.needsUpdate = this.F.needsUpdate = true;
+  }
+  weg() { for (const W of this.werke) { W.weg(); for (const a of W.arten) for (const N of a.netze) { N.im.geometry.dispose(); N.im.dispose(); } } this.schein.geometry.dispose(); this.schein.material.dispose(); this.g.removeFromParent(); }
+}
+
 // Verwaltung aller Truhen einer Karte (view.js): chests = { id: { g, lid, gl, locked, opened, openT } }
 export class Truhen {
   constructor(szene, { leicht = false, ebene = 1, hoehe = () => 0 } = {}) {
@@ -147,5 +178,7 @@ export class Truhen {
     const m = this.spalt, U = m.material.uniforms, ziel = best ? klemm(klaff) * (1 - sm(7, 11, bd)) : 0; U.uT.value = t; U.uA.value += (ziel - U.uA.value) * Math.min(1, dt * 18); m.visible = !!best && U.uA.value > 0.01;
     if (m.visible) { const s = best.schau, g = best.g; m.position.copy(g.position).setY(g.position.y + s.rand); m.rotation.copy(g.rotation); m.scale.set(s.bx * 1.17, 0.30, s.vorn); U.uF.value.set(best.locked ? 0xff3018 : 0xffbe50); }
   }
-  weg() { for (const a of this.auftritte) a.weg(); this.spalt.removeFromParent(); this.spalt.material.dispose(); this.T.length = 0; }
+  // nach dem letzten neu(): ferne Truhen gemeinsam zeichnen
+  sammle(ferne) { if (this.T.length) this.ferne = new Truhenferne(this.szene, this.T, ferne); }
+  weg() { this.ferne?.weg(); this.ferne = null; for (const a of this.auftritte) a.weg(); this.spalt.removeFromParent(); this.spalt.material.dispose(); this.T.length = 0; }
 }
