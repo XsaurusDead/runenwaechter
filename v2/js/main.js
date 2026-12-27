@@ -9,6 +9,7 @@ import { sichten, ZELLEN } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { nurEbene } from './auslagern.js';
 import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT, lib } from './assets.js';
+import { KERNE } from './kerne.js';
 import { LEVEL_MODS } from './levels.js';
 import { mountHerzblatt, remoteBook } from './herzblatt.js';
 import { Rig } from './rig.js';
@@ -133,7 +134,7 @@ function lichterFuellen(g) { let n = 0; g.traverse(o => { if (o.isPointLight) n+
 function buildLevel(id, seed) {
   const cur = WORLDS[id]; if (cur && (seed == null || cur.seed === seed)) return cur;
   dropWorlds(); setzeHD(id);
-  GESETZT.an = true; GESETZT.liste = []; let w; try { w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); } finally { GESETZT.an = false; } werteWeg(); w.seed = seed; w.layout.gesetzt = GESETZT.liste; flugplan(w.layout); GESETZT.liste = []; w.world.group.visible = false; lichterFuellen(w.world.group); WORLDS[id] = w; return w;
+  GESETZT.an = true; GESETZT.liste = []; let w; try { w = LEVEL_MODS[id].build(scene, Q, seed ?? newSeed()); } finally { GESETZT.an = false; } werteWeg(); w.seed = seed; w.layout.gesetzt = GESETZT.liste; if (!FASSUNG.pc) scene.fog?.horizont?.bauten(GESETZT.liste, KERNE); flugplan(w.layout); GESETZT.liste = []; w.world.group.visible = false; lichterFuellen(w.world.group); WORLDS[id] = w; return w;
 }
 // levelMobs merkt sich die Gegnerarten je Ebene (zum Vorwärmen). Schlägt das Laden fehl, darf es später erneut versucht werden.
 // Der alte Bausatz (stage1.glb) kommt nur noch, wenn das hochaufgelöste Kit einer Ebene nicht geladen werden konnte: die Kits füllen sonst alle Plätze selbst

@@ -1701,6 +1701,10 @@ einem halben Meter Weg). `sichten()` in `cells.js` lässt damit zweierlei weg, j
 Gerechnet wird zur sicheren Seite (Gelände 0,4 m tiefer, Auge 0,35 m höher). Steht das Auge unter der Erde oder in einer Pyramide, entfällt nichts. Schwerster Blick im Schneesturm
 429.000 → 228.000 Dreiecke, im Gewitter 473.000 → 379.000, im Sandsturm 348.000 → 305.000, an klaren Tagen 5.000 bis 25.000 weniger.
 
+**Bauwerke und Felsen verdecken ebenso** (Brille, Ebenen 1, 2, 4). `kerne.js` enthält je großem Baustein ein paar Kästen, durch die aus keiner Richtung ein Blick geht: gemessen aus 96 Richtungen am Modell und an seinen Fernstufen; Türen und Fenster geschlossener Bauwerke zählen als zu. Nach dem Weltbau liest `Horizont.bauten` aus der Mitschrift (`GESETZT`), wo sie stehen, und nimmt alles, was aufrecht und ohne Spalt auf dem Boden steht. Die Kästen heben die Horizontlinie ab ihrer Rückseite an; die Ränder sind so viel schmaler, wie sich das Auge bis zur nächsten Rechnung bewegen darf. Die Frage nach dem Umriss vor dem Himmel (Dunst) sieht weiter nur das Gelände, sonst fehlten Teile ferner Türme.
+
+Gemessen in der Wüste (22 Blicke, je ein Drittel aus Flughöhe): im Schnitt 11 bis 15 % weniger Dreiecke, Bild unverändert. Wiese und Frost gewinnen wenig (1 bis 2 %): Bäume sind nicht blickdicht. Neue große Bausteine: Kästen neu messen, sonst verdecken sie einfach nichts.
+
 ### Sichtweiten: Es verschwindet nichts mehr sichtbar
 Bänke, Karren, Laternen, Säulen, Felsen und Grabsteine stehen bis zum Horizont, nur Kleinkram unter rund 2 m endet (Ebene 1: 150 m, Ebene 2: 190 m, Ebene 4: 140 m; früher 70 bis
 125 m, da sprangen auf der Brille noch 40 Bildpunkte große Dinge weg). Dafür gibt es ab 110 bis 135 m eine sechste Detailstufe (`stufen[4]`). Die Einrichtung der Pyramiden wird
