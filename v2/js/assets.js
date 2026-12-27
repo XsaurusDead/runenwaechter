@@ -199,18 +199,21 @@ export async function loadCreature(key, url) {
 // wählt die Entfernung den Abschnitt. Alle Exemplare teilen sich das Netz, darum steht der Abschnitt danach wieder auf der vollen Liste.
 // namen: Schlüssel in creatures -> Dateiname, ab: Entfernung in Metern
 // Auf der Brille gibt es dazu eine Weitstufe mit wenigen hundert Dreiecken (…_weit.bin, tools/assets/figurweit.mjs): So stehen Gegner schon in der Ferne da, statt erst beim Näherkommen zu erscheinen
+// Einträge der Weitliste mit einer sechsten Zahl sind Zusatzstufen ab dieser Entfernung (figurwahl.mjs). Es zählt nur, was leichter ist als die Stufe davor: Im Museum (ab = 6) entfällt so die Stufe ab 9 m
 export async function figurStufen(url, namen, ab) {
   const lade = async (url) => { const b = await hole(url), n = new DataView(b).getUint32(0, true); return [new Uint16Array(b, 4 + n), JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))]; };
   const [[I, kopf], [I2, kopf2]] = await Promise.all([lade(url), WEIT.test(url) ? lade(url.replace('_fern', '_weit')).catch(e => { console.warn('Weitstufen der Figuren fehlen:', url, e); return [null, []]; }) : [null, []]]);
   for (const [key, datei] of Object.entries(namen)) creatures[key]?.scene.traverse(o => {
-    const g = o.geometry, r = o.isMesh && !g.userData.figur && g.index && rohmass(g), such = (K) => K.find(k => k[0] === datei && k[1] === r[0] && k[2] === r[1]), q = r && such(kopf), w = r && such(kopf2); if (!q) return;
-    const K = fernRueck(g, I.subarray(q[3], q[3] + q[4])), M = w ? weitRueck(g, I2.subarray(w[3], w[3] + w[4])) : [], N = g.index.array, J = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(N.length + K.length + M.length); J.set(N); J.set(K, N.length); J.set(M, N.length + K.length); g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, N.length); g.userData.figur = [N.length, K.length, ab, M.length];
+    const g = o.geometry, r = o.isMesh && !g.userData.figur && g.index && rohmass(g), such = (K) => K.find(k => k[0] === datei && k[1] === r[0] && k[2] === r[1]), q = r && such(kopf), w = r && such(kopf2.filter(k => !k[5])); if (!q) return;
+    const K = fernRueck(g, I.subarray(q[3], q[3] + q[4])), M = w ? weitRueck(g, I2.subarray(w[3], w[3] + w[4])) : [], N = g.index.array, X = kopf2.filter(k => k[5] && k[0] === datei && k[1] === r[0] && k[2] === r[1]).map(k => [k[5], weitRueck(g, I2.subarray(k[3], k[3] + k[4]))]);
+    let z = N.length; const L = [[ab, K], ...(M.length ? [[WEITAB, M]] : []), ...X].sort((a, b) => a[0] - b[0]).filter(e => e[1].length < z && (z = e[1].length)); if (!L.some(e => e[1] === K)) L.unshift([ab, K]);
+    const J = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(N.length + K.length + M.length + X.reduce((s, x) => s + x[1].length, 0)), ort = new Map(); z = 0; for (const l of [N, K, M, ...X.map(x => x[1])]) { J.set(l, z); ort.set(l, z); z += l.length; } g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, N.length); g.userData.figur = [N.length, K.length, ab, M.length, L.map(([a, l]) => [a, ort.get(l), l.length])];
   });
 }
 const WEIT = /(morgenhain|reifkrone|duenenglanz|glutthron|lebenswelt)\/figuren_mobil_fern/, WEITAB = 55;
 function figurVor(r, s, kamera, geo) {
-  const [voll, kurz, ab, weit] = geo.userData.figur, a = this.matrixWorld.elements, c = kamera.matrixWorld.elements, d = Math.hypot(a[12] - c[12], a[13] - c[13], a[14] - c[14]);
-  this.fern = d > (this.fern ? ab - 2 : ab); if (!this.fern) return; this.weit = weit > 0 && d > (this.weit ? WEITAB - 3 : WEITAB); if (this.weit) geo.setDrawRange(voll + kurz, weit); else geo.setDrawRange(voll, kurz);
+  const L = geo.userData.figur[4], a = this.matrixWorld.elements, c = kamera.matrixWorld.elements, d = Math.hypot(a[12] - c[12], a[13] - c[13], a[14] - c[14]);
+  let k = 0; while (k < L.length && d > L[k][0] - (k < (this.fern || 0) ? (L[k][0] > 30 ? 3 : 2) : 0)) k++; this.fern = k; if (k) geo.setDrawRange(L[k - 1][1], L[k - 1][2]);   // zurück erst 2 bis 3 m später, damit nichts flackert
 }
 function figurNach(r, s, kamera, geo) { if (this.fern) geo.setDrawRange(0, geo.userData.figur[0]); }
 
