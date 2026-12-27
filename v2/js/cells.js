@@ -194,7 +194,7 @@ export class Stufenwerk {
   }
   netz(G, I, geo, mat, n) {
     const g = new THREE.BufferGeometry(); for (const k in G) g.setAttribute(k, G[k]); if (I) g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere || geo.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.matrixAutoUpdate = false; this.parent.add(im); return { im, liste: new Int32Array(n).fill(-1), n: 0, z: 0, neu: false };
+    const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.matrixAutoUpdate = false; im.userData.stufenwerk = this; this.parent.add(im); return { im, liste: new Int32Array(n).fill(-1), n: 0, z: 0, neu: false };
   }
   fertig() { return this; }
   sichten(cx, cz, cy) {
@@ -220,13 +220,14 @@ export class Stufenwerk {
 
 // Vor jedem Zeichnen (scene.onBeforeRender): In VR ist camera das gemeinsame Blickfeld beider Augen
 // nebel: Ab nebel.far (Tiefe in Blickrichtung) hat alles genau die Farbe des Dunstes. Was dort nicht über die Horizontlinie ragt (nebel.horizont, horizont.js), entfällt; Gelände bleibt (opts.umriss)
-export function sichten(camera, nebel = null) {
+// nur: Menge der Werke, die gebraucht werden (Nebenbilder wie die Dachkarte)
+export function sichten(camera, nebel = null, nur = null) {
   M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); F.setFromProjectionMatrix(M);
   for (let i = 0; i < 6; i++) { const q = F.planes[i]; P[i * 4] = q.normal.x; P[i * 4 + 1] = q.normal.y; P[i * 4 + 2] = q.normal.z; P[i * 4 + 3] = q.constant; }
   const e = camera.matrixWorld.elements; let ox = 0, oy = 0, oz = 0;
   const l = nebel?.isFog && !camera.isOrthographicCamera && nebel.horizont; DUNST.linie = l && ZELLEN.huegel ? l : null; DUNST.an = !!DUNST.linie && ZELLEN.dunst;
   if (DUNST.linie) { l.setze(e[12], e[13], e[14]); DUNST.nr = l.nr; const q = -1 / Math.hypot(e[8], e[9], e[10]); DUNST.x = e[8] * q; DUNST.y = e[9] * q; DUNST.z = e[10] * q; DUNST.t = nebel.far * 0.95 + 0.5; }   // bei 95 % der Tiefe deckt der Dunst zu 99 %; Zuschlag: In VR liegt die gemeinsame Kamera ein Stück hinter den Augen
-  for (const w of WERKE) { if (!w.dist && !w.arten) w.fertig(); if (!sichtbar(w.parent)) continue; if (ZELLEN.alles) { w.ganz(); continue; }
+  for (const w of nur || WERKE) { if (!w.dist && !w.arten) w.fertig(); if (!sichtbar(w.parent)) continue; if (ZELLEN.alles) { w.ganz(); continue; }
     const o = w.parent.matrixWorld.elements, x = o[12], y = o[13], z = o[14];   // Ebenen in die Lage der Gruppe umrechnen
     if (x !== ox || y !== oy || z !== oz) { for (let i = 0; i < 24; i += 4) P[i + 3] += P[i] * (x - ox) + P[i + 1] * (y - oy) + P[i + 2] * (z - oz); ox = x; oy = y; oz = z; }
     if (x !== w.lx || y !== w.ly || z !== w.lz) { w.lx = x; w.ly = y; w.lz = z; w.blick?.fill(0); if (w.arten) for (const a of w.arten) a.blick?.fill(0); }   // verschoben: gemerkte Antworten der Horizontlinie gelten nicht mehr

@@ -46,7 +46,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
   const s = { x: home.x, z: home.z, y: H(home.x, home.z), tx: home.x, tz: home.z, wait: rnd() * 3, yaw: rnd() * 6.283, a: ph, flyT: 4 + rnd() * 6, perchT: 0, dead: 0, gone: 0, lineT: rnd() * 6 };
   const pick = () => { for (let i = 0; i < 8; i++) { let x, z; if (o.line) { const u = (rnd() * 2 - 1) * r; x = home.x + o.line[0] * u; z = home.z + o.line[1] * u; } else { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r; x = home.x + Math.cos(a) * d; z = home.z + Math.sin(a) * d; } if (ok(x, z)) { s.tx = x; s.tz = z; return; } } s.tx = home.x; s.tz = home.z; };
   play(k.m === 'walk' ? 'Idle' : 'Fly'); c.mixer.update(rnd() * 3);
-  const skel = knochenVon(root); let lag = 0, bild = Math.floor(rnd() * 6);
+  const skel = knochenVon(root); let lag = 0, bild = Math.floor(rnd() * 6), offen = 0;
   const weit = k.near * 1.3; let mass = 1;
   const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; root.scale.setScalar(mass = 1); c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
   return Object.assign(new Kleintier(s), {
@@ -66,6 +66,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
         if (s.dead <= 0) { root.visible = false; s.gone = 18 + rnd() * 10; }
         return;
       }
+      if (!vis) { root.visible = false; offen += dt; if (bild++ & 3) return; } if (offen) { dt = vis ? dt + offen : offen; offen = 0; }   // wen niemand sieht, der rechnet nur jedes vierte Bild
       { const w = Math.max(0.04, Math.min(1, (weit - dc) / (weit * 0.25))); if (vis && w !== mass) root.scale.setScalar(mass = w); }   // am Rand der Sichtweite wächst es unmerklich heran, statt aufzutauchen
       if (k.m === 'walk') {
         let speed = k.v, flee = k.flee && dc < k.flee;

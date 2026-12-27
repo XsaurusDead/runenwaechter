@@ -4,25 +4,37 @@
 import * as THREE from 'three';
 import { bild } from './himmel.js';
 import { makeRng } from './rng.js';
+import { sichten, ZELLEN } from './cells.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), EBENE = 9;
 
 // ================================================================ Dachkarte
 export class Dachkarte {
-  constructor(leicht, weite = 64, oben = 46) { this.oben = oben; this.W = weite; this.N = leicht ? 160 : 320; this.u = { dach: { value: null }, dachM: { value: new THREE.Vector4(0, 0, 1 / weite, 0) }, dachY: { value: new THREE.Vector2(0, 100) } }; this.ort = V(1e9, 0, 0); this.warte = 0; }
-  neu() { this.ort.x = 1e9; }
-  update(dt, cam, r, szene) {
-    this.warte -= dt; if (!r || !szene?.isScene || this.warte > 0 || Math.max(Math.abs(cam.x - this.ort.x), Math.abs(cam.z - this.ort.z)) < this.W * 0.18 && Math.abs(cam.y - this.ort.y) < 14) return; this.warte = 0.5;
-    if (!this.ziel) { this.ziel = new THREE.WebGLRenderTarget(this.N, this.N, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); this.mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, blending: THREE.NoBlending }); this.kam = new THREE.OrthographicCamera(-this.W / 2, this.W / 2, this.W / 2, -this.W / 2, 0, 100); this.kam.layers.set(EBENE); this.kam.up.set(0, 0, -1); }
+  constructor(leicht, weite = 64, oben = 46) { this.leicht = leicht; this.oben = oben; this.W = weite; this.N = leicht ? 160 : 320; this.u = { dach: { value: null }, dachM: { value: new THREE.Vector4(0, 0, 1 / weite, 0) }, dachY: { value: new THREE.Vector2(0, 100) } }; this.ort = V(1e9, 0, 0); this.warte = 0; this.liste = null; this.frisch = 0; }
+  neu() { this.ort.x = 1e9; this.liste = null; }
+  // Was von oben zählt (Gelände, Häuser, Felsen), steht in einer eigenen Liste: So muss nicht jedes Mal der ganze Szenenbaum durchsucht werden
+  sammeln(welt) {
+    const L = this.liste = [], W = this.werke = new Set(), B = this.boden = new Set(), suche = (o) => {
+      if (o.isSkinnedMesh || o.isBone) return;
+      if (o.isMesh) { const m = Array.isArray(o.material) ? o.material[0] : o.material, z = o.userData.zellen?.werk || o.userData.stufenwerk; if (o.userData.dach ?? ((!o.isInstancedMesh || o.userData.stufenwerk) && !m.transparent && !m.isShaderMaterial && !(m.alphaTest > 0) && !m.isMeshBasicMaterial)) { o.layers.enable(EBENE); if (z) (z.umriss ? B : W).add(z); if (L.at(-1) !== o) L.push(o); } }
+      for (const c of o.children) suche(c); };
+    suche(welt); const drin = new Set(L); this.liste = L.filter(o => { for (let p = o.parent; p; p = p.parent) if (drin.has(p)) return false; return true; }); this.frisch = 12;   // Kinder zeichnet three über ihr Elternteil mit
+  }
+  update(dt, cam, r, szene, welt = szene, gleich = false) {
+    this.warte -= dt; if (!r || !szene?.isScene || this.warte > 0 || Math.max(Math.abs(cam.x - this.ort.x), Math.abs(cam.z - this.ort.z)) < this.W * 0.18 && Math.abs(cam.y - this.ort.y) < 14) return;
+    if (!this.liste || !this.frisch--) { this.sammeln(welt); if (!gleich) return; szene.updateMatrixWorld(); }   // Sammeln und Zeichnen fallen im Spiel nie in dasselbe Bild
+    this.warte = 0.5;
+    if (!this.ziel) { this.ziel = new THREE.WebGLRenderTarget(this.N, this.N, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); this.mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, blending: THREE.NoBlending }); this.kam = new THREE.OrthographicCamera(-this.W / 2, this.W / 2, this.W / 2, -this.W / 2, 0, 100); this.kam.layers.set(EBENE); this.kam.up.set(0, 0, -1);
+      this.S = new THREE.Scene(); this.S.matrixWorldAutoUpdate = false; this.S.overrideMaterial = this.mat; this.S.onBeforeRender = (r, s, c) => { const g = ZELLEN.grob; if (this.leicht) ZELLEN.grob = Math.max(g, 2); sichten(c, null, this.werke); if (this.leicht) ZELLEN.grob = Math.max(g, 1); sichten(c, null, this.boden); ZELLEN.grob = g; }; }   // ein Bildpunkt der Karte misst 40 cm: Für Häuser und Felsen genügt eine Fernstufe, das Gelände bleibt auf 8 cm genau
     const s = this.W / this.N, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s, oben = cam.y + this.oben; this.ort.set(cam.x, cam.y, cam.z);
-    szene.traverse(o => { if (!o.isMesh || o.userData.dachG) return; o.userData.dachG = 1; const m = Array.isArray(o.material) ? o.material[0] : o.material; const da = o.userData.dach ?? (!o.isSkinnedMesh && !o.isInstancedMesh && !m.transparent && !m.isShaderMaterial && !(m.alphaTest > 0) && !m.isMeshBasicMaterial); if (da) o.layers.enable(EBENE); });
     const K = this.kam; K.position.set(x, oben, z); K.lookAt(x, oben - 10, z); K.updateMatrixWorld(true);
-    const alt = r.getRenderTarget(), xr = r.xr.enabled, sch = r.shadowMap.autoUpdate, om = szene.overrideMaterial, bg = szene.background, fog = szene.fog, cf = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
-    r.xr.enabled = false; r.shadowMap.autoUpdate = false; szene.overrideMaterial = this.mat; szene.background = null; r.setClearColor(0xffffff, 1);
-    try { r.setRenderTarget(this.ziel); r.clear(); r.render(szene, K); } finally { r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; szene.overrideMaterial = om; szene.background = bg; szene.fog = fog; r.setClearColor(cf, ca); }
+    this.S.children = this.liste.filter(o => { for (let p = o.parent; p; p = p.parent) if (!p.visible) return false; return true; });
+    const alt = r.getRenderTarget(), xr = r.xr.enabled, sch = r.shadowMap.autoUpdate, cf = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+    r.xr.enabled = false; r.shadowMap.autoUpdate = false; r.setClearColor(0xffffff, 1);
+    try { r.setRenderTarget(this.ziel); r.clear(); r.render(this.S, K); } finally { this.S.children = []; r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; r.setClearColor(cf, ca); }
     this.u.dach.value = this.ziel.texture; this.u.dachM.value.set(x, z, 1 / this.W, 1); this.u.dachY.value.set(oben, 100);
   }
-  dispose() { this.ziel?.dispose(); this.mat?.dispose(); }
+  dispose() { this.liste = this.werke = null; this.ziel?.dispose(); this.mat?.dispose(); }
 }
 
 // ================================================================ Gemeinsame Bausteine der Shader
@@ -248,10 +260,10 @@ export class Wetter {
   lichter(liste, k = 0.06) { const L = this.U.lampen.value; let f = null; for (let i = 0; i < 4; i++) { const p = liste?.[i]; if (p && p.intensity > 0.05) { L[i].set(p.position.x, p.position.y, p.position.z, p.intensity * k); f ||= p.color; } else L[i].w = 0; } if (f) this.U.lampF.value.set(f.r, f.g, f.b); }
   update(dt, t, cam, { blitz = 0, boe = 0 } = {}) {
     this.U.t.value = t; this.U.cam.value.set(cam.x, cam.y, cam.z); this.U.blitz.value = blitz; this.U.dunst.value ||= bild('dunst'); const f = 1 + boe; this.U.windV.value.copy(this.windG).multiplyScalar(f); this.weg_.x += this.windG.x * f * dt; this.weg_.y += this.windG.y * f * dt;
-    if (this.dachkarte) { let s = this.parent; while (s.parent) s = s.parent; this.dachkarte.update(dt, cam, this.r, s); }
+    if (this.dachkarte) { let s = this.parent, w = s; while (s.parent) { w = s; s = s.parent; } this.dachkarte.update(dt, cam, this.r, s, w); }
   }
   // Hinter der Schwarzblende aufrufen (main.js): Die Dachkarte ist dann beim ersten Bild fertig, ihr Stoff schon übersetzt
-  vorab(r, cam) { let s = this.parent; while (s.parent) s = s.parent; this.dachkarte.neu(); this.dachkarte.warte = 0; this.dachkarte.update(0, cam, r, s); }
+  vorab(r, cam) { let s = this.parent, w = s; while (s.parent) { w = s; s = s.parent; } this.dachkarte.neu(); this.dachkarte.warte = 0; this.dachkarte.update(0, cam, r, s, w, true); }
   dispose() { this.dachkarte?.dispose(); }
 }
 

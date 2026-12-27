@@ -164,8 +164,8 @@ export function belebe(ebene, L, world) {
     const c = makeTier(u, H, t.r ? frei(k.platz || 0.28) : () => true, rnd, herde); list.push(c); gruppe.add(c.root);
   }
   if (!list.length) return; world.group.add(gruppe);
-  const hoechst = LEICHT ? 14 : 26, u0 = world.update, r0 = world.reset, d0 = world.dispose, da = [];
-  world.update = (dt, t, cam, fx, andere) => { u0.call(world, dt, t, cam, fx, andere); da.length = 0; for (const c of list) if (c.sichtbar(cam)) da.push(c); if (da.length > hoechst) da.sort((a, b) => a.dist - b.dist).length = hoechst; for (const c of list) c.update(dt, cam, da.includes(c)); };
+  const rest = new Float64Array(list.length); let nr = 0; const hoechst = LEICHT ? 14 : 26, u0 = world.update, r0 = world.reset, d0 = world.dispose, da = [];
+  world.update = (dt, t, cam, fx, andere) => { u0.call(world, dt, t, cam, fx, andere); da.length = 0; for (const c of list) if (c.sichtbar(cam)) da.push(c); if (da.length > hoechst) da.sort((a, b) => a.dist - b.dist).length = hoechst; nr++; for (let i = 0; i < list.length; i++) { const c = list[i]; if (da.includes(c)) { c.update(dt + rest[i], cam, true); rest[i] = 0; } else { c.root.visible = false; rest[i] += dt; if (!((nr + i) & 3)) { c.update(rest[i], cam, false); rest[i] = 0; } } } };   // wen niemand sieht, der rechnet nur jedes vierte Bild
   world.reset = () => { r0?.call(world); for (const c of list) c.reset(); };
   world.dispose = () => { for (const c of list) c.dispose(); gruppe.removeFromParent(); d0?.call(world); };
   const F = world.fauna; world.fauna = { list: [...(F?.list || []), ...list], hit(x, z, rad = 2) { F?.hit(x, z, rad); for (const c of list) if (Math.hypot(c.x - x, c.z - z) < rad + 3) c.schreck(x, z); } };
