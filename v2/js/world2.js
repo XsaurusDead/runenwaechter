@@ -292,8 +292,11 @@ export function buildWorld2(L, scene, Q = 1) {
     // Wände der Spalte: Nordlicht-Stücke (12,4 m lang, Spalt 2,75 m, 10 m tief) aneinandergereiht; ohne sie die gebauten Eiswände
     if (lib.NZ_Spalte) { const n = Math.ceil(cr.len / 12), sl = cr.len / n, sz = sl / 12.1, sx = cr.w / 2.75, rot = Math.atan2(ux, uz), ox = Math.cos(rot) * -0.9 * sx, oz = -Math.sin(rot) * -0.9 * sx;
       for (let i = 0; i < n; i++) { const t = i * sl, x = cr.ax + ux * t + ox + ux * 0.87 * sz, z = cr.az + uz * t + oz + uz * 0.87 * sz, mx = x + ux * sl / 2, mz = z + uz * sl / 2;
-        const y = Math.min(H(mx + nx * (cr.w / 2 + 1), mz + nz * (cr.w / 2 + 1)), H(mx - nx * (cr.w / 2 + 1), mz - nz * (cr.w / 2 + 1))) - 0.3;
-        fixed.add('NZ_Spalte', mtxS(x, y, z, rot, sx, 1, sz), ck(mx, mz)); } }
+        // Höhe außerhalb der Böschung ablesen (das Geländenetz fällt schon weit vor der Kante ab) und das Stück mit dem Gelände neigen, damit die Ränder aneinanderstoßen
+        const [h0, h1, l, r] = [[0, -1], [0, 1], [sl, -1], [sl, 1]].map(([d, sd]) => L.heightAt(cr.ax + ux * (t + d) + nx * sd * 4.3, cr.az + uz * (t + d) + nz * sd * 4.3)), M = mtxS(x, 0, z, rot, sx, 1, sz), e = M.elements, laengs = (l + r - h0 - h1) / 2 / sl, quer = (h1 + r - h0 - l) / 2 / 8.6;
+        for (const k of [0, 8]) e[k + 1] = (e[k] * ux + e[k + 2] * uz) * laengs + (e[k] * nx + e[k + 2] * nz) * quer;
+        e[13] = (h0 + h1 + l + r) / 4 - 0.42 + ((x - mx) * ux + (z - mz) * uz) * laengs + ((x - mx) * nx + (z - mz) * nz) * quer;
+        fixed.add('NZ_Spalte', M, ck(mx, mz)); } }
     else for (const q of wallGeo) merge.add(q, iceDeep);
     const depth = new THREE.Mesh(new THREE.PlaneGeometry(cr.len, cr.w + 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3ac0ff, fog: true }));
     depth.position.set((cr.ax + cr.bx) / 2, -9.6, (cr.az + cr.bz) / 2); depth.rotation.y = -Math.atan2(uz, ux); group.add(depth);

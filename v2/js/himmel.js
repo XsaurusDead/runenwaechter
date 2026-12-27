@@ -350,6 +350,8 @@ export class Himmelszelt {
     if (S.wolken) { const so = S.himmel.sonne?.dir || S.nacht?.mond || [0, 1, 0]; this.wolken = wolkenkarten(S.wolken, V(...so).normalize(), S.himmel.hor); this.group.add(this.wolken.mesh); }
     // Schleier: im Todesnebel verschwindet der ganze Himmel dahinter
     this.schleier = new THREE.Mesh(new THREE.SphereGeometry(R * 0.5, 16, 8), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { f: { value: SCHLEIER } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }', fragmentShader: 'uniform vec4 f; void main(){ gl_FragColor = f; }' })); this.schleier.renderOrder = -11; this.schleier.frustumCulled = false; this.group.add(this.schleier);
+    // Der Himmel liegt immer hinter der Landschaft: Kuppel, Nordlicht und Planeten sind nur Hunderte Meter weit weg gebaut, ferne Berge stehen teils dahinter
+    this.group.traverse(o => { const m = o.material; if (m?.vertexShader && !m.userData.fern) { m.userData.fern = true; m.vertexShader = m.vertexShader.replace(/\}\s*$/, ' gl_Position.z = gl_Position.w * 0.99999; }'); } });
     this.update(0, 0);
   }
   // blitze: bis zu zwei { dir: Vector3, k }

@@ -336,7 +336,7 @@ export function buildWorld1(source, scene, Q = 1) {
   for (const o of L.small) if (keep() && !(nass(o) && !/Pebble|Rock/.test(o.n))) { const y = H(o.x, o.z) - (/^Plant_7/.test(o.n) ? 0.09 : 0.03); if (kleinI) kleinI.add(o.n, o.x, y, o.z, o.rot, o.s); else klein.add(o.n, mtx(o.x, y, o.z, o.rot, o.s), c36(o)); }
   for (const o of amStamm) klein.add(o.n, o.m, (HD ? c24 : c36)(o));
   // Supply centers to the existing wind shader without fading bushes inside the map.
-  for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, H(o.x, o.z) - 0.1, o.z, o.rot, o.s), c12(o));
+  for (const o of L.bushes) (o.n.startsWith('RW_') || lib[o.n]?.hd ? windBushes : mid).add(o.n, mtx(o.x, low(o.x, o.z, 0.5 * o.s) - (/Bloom|Bush_Large$/.test(o.n) ? 0.08 + 0.22 * o.s : 0.1), o.z, o.rot, o.s), c12(o));   // Blütenbusch und großer Busch laufen unten rund zu: tiefer setzen, sonst liegen sie wie Bälle auf der Wiese
   for (const o of L.rocks) fixed.add(o.n, mtx(o.x, fest(o.n, o.x, o.z, o.rot, o.s, low(o.x, o.z, (/Big|Crag|Flint/.test(o.n) ? 2 : 1) * o.s) - 0.15 * o.s), o.z, o.rot, o.s), HD ? ck(o.x, o.z) : big(o));
   for (const b of [fixed, kram, inside, trees, ...(treesMid ? [treesMid] : []), treesFar, ...(riesen ? [riesen] : []), gNear, ...gMitte, gFar, deko, klein, windBushes, ...(HD ? [dekoI, kleinI] : [])]) b.build(group);
 
