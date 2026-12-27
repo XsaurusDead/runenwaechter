@@ -21,10 +21,10 @@ export async function vorstufen(url) {
   const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);
   for (const [name, i, ecken, zahl, a, l] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const U = lib[name]?.luecken, g = U?.includes(i) ? null : lib[name]?.parts[U ? i - U.filter(q => q < i).length : i]?.geo; if (l && g && g.attributes.position.count === ecken && g.index?.count === zahl) g.userData.vor = I.subarray(a, a + l); }
 }
-// Vierte Stufe („Horizont“, tools/assets/horizont.mjs): nur noch der Umriss, für die weite Ferne der Quest-Fassung. Zählt auf den Ecken nach rueckseiten(), also danach laden.
+// Vierte Stufe („Horizont“, tools/assets/horizont.mjs): nur noch der Umriss, für die weite Ferne der Quest-Fassung; ein zweites Listenpaar (freiwillig) gilt ab der fünften Grenze. Zählt auf den Ecken nach rueckseiten(), also danach laden.
 export async function horizont(url) {
   const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n);
-  for (const [name, i, ecken, zahl, a, l] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const U = lib[name]?.luecken, g = U?.includes(i) ? null : lib[name]?.parts[U ? i - U.filter(q => q < i).length : i]?.geo; if (g && g.attributes.position.count === ecken && g.index?.count === zahl) g.userData.horizont = I.subarray(a, a + l); }
+  for (const [name, i, ecken, zahl, a, l, a2, l2] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const U = lib[name]?.luecken, g = U?.includes(i) ? null : lib[name]?.parts[U ? i - U.filter(q => q < i).length : i]?.geo; if (g && g.attributes.position.count === ecken && g.index?.count === zahl) { if (l) g.userData.horizont = I.subarray(a, a + l); if (l2) g.userData.umriss = I.subarray(a2, a2 + l2); } }
 }
 // Zusatzkits kommen ohne Bilder: ihre Teile bekommen die Stoffe des Hauptkits (gleicher Name, bewegt oder fest)
 export async function zusatz(loadKit, url) {

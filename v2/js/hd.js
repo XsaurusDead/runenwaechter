@@ -15,8 +15,8 @@ import { nahkit } from './nahbild.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOR = /^duenenglanz_mobil/, frueher = async (datei) => { if (VOR.test(datei)) await vorstufen('assets/' + datei + '_vor.bin').catch(e => console.warn('Vorstufe fehlt:', datei, e)); };   // Kits mit einer zusätzlichen Stufe vor der ersten
-const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
-const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1|reifkrone|glutthron|duenenglanz|stage4_neu|stage2_neu|lebenswelt\/w2)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
+const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt|stage[1-5]_neu)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
+const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|stage1_neu|lebenswelt\/w1|reifkrone|glutthron|duenenglanz|stage4_neu|stage2_neu|lebenswelt\/w2)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
 export const kitHD = (pfx) => KITS[pfx] ||= { geladen: false, an: false, leicht: false };
 export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];
@@ -59,7 +59,7 @@ export async function zusatzHD(loadKit, datei, pfx) {
 
 // Alle Teile einer Fernfassung mit demselben Stoff als ein Netz
 const einNetz = (e, mat) => { const l = e.parts.filter(p => p.mat === mat).map(p => p.geo); if (l.length < 2) return l[0] || null; const g = mergeGeometries(l); g.userData.shared = true;
-  for (const s of ['weit', 'horizont']) if (l.some(q => q.userData[s])) { let v = 0; const W = []; for (const q of l) { for (const i of q.userData[s] || q.userData.weit || q.index.array) W.push(i + v); v += q.attributes.position.count; } if (v < 65536) g.userData[s] = Uint16Array.from(W); } return g; };
+  for (const s of ['weit', 'horizont', 'umriss']) if (l.some(q => q.userData[s])) { let v = 0; const W = []; for (const q of l) { for (const i of q.userData[s] || (s === 'umriss' && q.userData.horizont) || q.userData.weit || q.index.array) W.push(i + v); v += q.attributes.position.count; } if (v < 65536) g.userData[s] = Uint16Array.from(W); } return g; };
 export function stufen(e, mittel, fern) {
   const da = new Set();
   for (const p of e.parts) { if (e.laubneu && p.geo.userData.weit) { da.add(p.mat); continue; }   // neue Kronen (laubwerk.js): Äpfel, Blüten und Stamm behalten ihre geprüften Listen

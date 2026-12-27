@@ -282,7 +282,8 @@ export function makeLayout2(seed = 4711) {
   // Brüstung am Plateaurand und Klippenfuß: ganz herum, nur an der Treppe offen
   const ring = (rad, rr, gapHalf, r2 = 0) => { const M = 40; for (let i = 0; i < M; i++) { const a0 = i / M * 6.283, a1 = (i + 1) / M * 6.283, m = (a0 + a1) / 2, gx3 = Math.abs(Math.cos(m) * rad); if (Math.sin(m) > 0 && gx3 < gapHalf) continue; const k = col.addSeg(cx + Math.cos(a0) * rad, cz + Math.sin(a0) * rad, cx + Math.cos(a1) * rad, cz + Math.sin(a1) * rad, rr, 'wall'); if (r2) k.statt = [cx + Math.cos(a0) * r2, cz + Math.sin(a0) * r2, cx + Math.cos(a1) * r2, cz + Math.sin(a1) * r2, 0.4]; } };   // r2: wo die Klippe wirklich kniehoch ansteigt
   ring(C.P - 0.4, 0.3, C.stairs.w / 2 + 0.2); ring(C.P + 7.6, 0.5, C.stairs.w / 2 + 2.6);
-  // Treppengeländer
+  // Treppengeländer; zwischen ihm und dem Klippenfuß zu: Sonst käme man neben der Treppe hinter die Klippen
+  for (const sd of [-1, 1]) col.addSeg(cx + sd * (C.stairs.w / 2 + 0.25), cz + C.P + 7.1, cx + sd * (C.stairs.w / 2 + 2.8), cz + C.P + 7.1, 0.4, 'wall');
   for (const sd of [-1, 1]) col.addSeg(cx + sd * (C.stairs.w / 2 + 0.25), C.stairs.z0 - 0.4, cx + sd * (C.stairs.w / 2 + 0.25), C.stairs.z1 + 0.4, 0.3, 'wall');
   // Goldene Kandelaber: neben der Treppe, oben und unten, vor dem Tor
   C.lamps = [];

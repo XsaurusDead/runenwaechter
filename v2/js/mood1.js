@@ -84,9 +84,9 @@ export function prepareMood1(L, H, r) {
   if (M.pool) { for (const l of L.lanterns) src.push({ x: l.x + Math.cos(-l.rot) * 0.82, z: l.z + Math.sin(-l.rot) * 0.82, y: 2.5, c: 0xffb060, k: 1 }); for (const t of [...(L.torches || []), ...(L.fackeln || [])]) src.push({ x: t.x, z: t.z, y: t.y, c: 0xff9040, k: 1 }); }
   if (L.variant === 'herbst') {
     // Erntezeit: Apfelkisten, Fässer und Garbenhaufen an den Häusern, Vogelscheuchen auf der Wiese, mehr Pilze im Wald
-    for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); place({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); } }
+    for (const h of L.houses) { for (let k = 0; k < 3; k++) { const [x, z] = h.toW((r() < 0.5 ? -1 : 1) * (h.w / 2 + 0.8 + r() * 0.6), (r() - 0.5) * h.l * 0.7); const e = place({ n: ['BarrelApples', 'FarmCrateApple', 'FarmCrateCarrot'][k], x, z, rot: r() * 6, s: 1.2, dy: 0 }); if (e) L.col?.addCircle(e.x, e.z, 0.42, 'prop'); } }
     for (let i = 0, n = 0; i < 500 && n < 12; i++) { const a = r() * 6.283, d = 20 + Math.sqrt(r()) * (L.R - 32), x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) > 0.2 || L.pathDist(x, z) < 3) continue;
-      place({ n: 'Dummy', x, z, rot: r() * 6, s: 1.1, dy: 0 }); for (let k = 0; k < 5; k++) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, rot: r() * 6, s: 1.2 + r() * 0.4 }); n++; }
+      { const e = place({ n: 'Dummy', x, z, rot: r() * 6, s: 1.1, dy: 0 }); if (e) L.col?.addCircle(e.x, e.z, 0.3, 'prop'); } for (let k = 0; k < 5; k++) L.wheat.push({ n: 'Grass_Wheat', x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, rot: r() * 6, s: 1.2 + r() * 0.4 }); n++; }
     for (let i = 0, n = 0; i < 2400 && n < 300; i++) { const a = r() * 6.283, d = 10 + Math.sqrt(r()) * (L.R - 22), x = Math.cos(a) * d, z = Math.sin(a) * d; if (L.forest(x, z) < 0.4 || L.pathDist(x, z) < 1.5) continue; L.small.push({ n: ['Mushroom_Laetiporus', 'Mushroom_RedCap', 'Mushroom_Oyster', 'Mushroom_Common'][Math.floor(r() * 4)], x, z, rot: r() * 6, s: 0.9 + r() * 0.9 }); n++; }
     // Laub auf dem Boden: unter Bäumen dicht, auf der Wiese verstreut
     const leaves = L.trees.filter(t => Math.hypot(t.x, t.z) < L.R + 4);

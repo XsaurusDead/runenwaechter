@@ -16,7 +16,7 @@ const imDunst = (x0, x1, y0, y1, z0, z1) => (DUNST.x > 0 ? x0 : x1) * DUNST.x + 
 const verborgen = (A, i, umriss, x0, x1, y0, y1, z0, z1) => { const k = i * 2; if (A[k] !== DUNST.nr) { A[k] = DUNST.nr; A[k + 1] = DUNST.linie.frage(x0, x1, y1, z0, z1); } const q = A[k + 1]; return !!(q & 1) || (!!q && !umriss && DUNST.an && imDunst(x0, x1, y0, y1, z0, z1)); };
 export const ZELLEN = { alles: false, grob: 0, naeher: 1, enger: 1, dunst: true, huegel: true };   // huegel: was hinter einem Hügel steht, wird nicht gezeichnet; dunst: was ganz im Dunst verschwindet, ebenso (siehe sichten, horizont.js); enger: Kleinkram mit begrenzter Sichtweite (opts.enger) verschwindet um diesen Faktor früher (Entlastung in tempo.js); alles: alles zeichnen (Vorwärmen, Prüfwerkzeuge); grob: mindestens diese Fernstufe (kleine Nebenbilder wie die Wasserspiegelung); naeher: Fernstufen beginnen um diesen Faktor früher (Entlastung in tempo.js)
 let ext, extGl = null;
-const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); waagerecht zum Rand der Zelle
+const FERN0 = 5.5 ** 2, FERN1 = 6.5 ** 2, FERN2 = 10 ** 2, FERN3 = 11 ** 2;   // erste Fernstufe ab 6,5 m (zurück unter 5,5), zweite ab 11 m (zurück unter 10); zum Rand der Zelle, auch in der Höhe (Höhlendecke, Blick vom Besen)
 
 // Nach der ersten Teilstrecke, die three selbst zeichnet, sind Programm und Puffer noch gebunden: die übrigen gleich hinterher
 function rest(renderer) {
@@ -84,7 +84,7 @@ export class Zellwerk {
       if (A2) { const fx = Math.max(-x0, x1), fz = Math.max(-z0, z1); if (fx * fx + fz * fz < A2) continue; }
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
       if (!da || (A && verborgen(A, i, um, x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
-      if (W) { const f = d * NA; W[i] = f > (W[i] > 4 ? F8 : F9) ? 5 : f > (W[i] > 3 ? F6 : F7) ? 4 : f > (W[i] > 2 ? F4 : F5) ? 3 : f > (W[i] > 1 ? F2 : F3) ? 2 : f > (W[i] ? F0 : F1) ? 1 : 0; }   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
+      if (W) { const y0 = B[b + 1] - cy, y1 = B[b + 4] - cy, dy = y0 > 0 ? y0 : y1 < 0 ? y1 : 0, f = (d + dy * dy) * NA; W[i] = f > (W[i] > 4 ? F8 : F9) ? 5 : f > (W[i] > 3 ? F6 : F7) ? 4 : f > (W[i] > 2 ? F4 : F5) ? 3 : f > (W[i] > 1 ? F2 : F3) ? 2 : f > (W[i] ? F0 : F1) ? 1 : 0; }   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
       // Ring nach Entfernung: nah 2,5 m breit, ab 40 m 10 m (nahe zuerst zeichnen, verdeckte Flächen dahinter spart sich die Grafikkarte)
       const r = Math.sqrt(d), k = r < 40 ? r * 0.4 : Math.min(63, 12 + r * 0.1); H[k | 0]++; K[i] = k; S[n++] = i;
     }
@@ -103,13 +103,17 @@ export class Zellwerk {
 // range: Sichtweite des Netzes in Metern (Lichtkreise und Spuren blenden selbst aus)
 export function kacheln(parent, geo, mat, feld, verdeckt, fern = null, range = undefined) {   // Gelände: der Umriss vor dem Himmel bleibt immer stehen
   const A = geo.attributes.position.array, I = geo.index?.array || Uint32Array.from({ length: A.length / 3 }, (_, i) => i), n = I.length / 3, K = new Int32Array(n), zahl = new Map(), N = fern?.n;
+  // fern.nie(x, z): Dort ist das Netz nie zu sehen (Sand über der Höhlendecke, Decke unter dem Sand). Kacheln, für die das an jeder Ecke gilt, entfallen ganz
+  const nie = fern?.nie && Uint8Array.from({ length: A.length / 3 }, (_, v) => fern.nie(A[v * 3], A[v * 3 + 2]) ? 1 : 0), offen = nie && new Set();
   const Z = N ? Math.max(4, Math.round(feld / Math.hypot(A[3] - A[0], A[5] - A[2]) / 4) * 4) : 0;   // Felder je Kachel, durch vier teilbar
   for (let t = 0; t < n; t++) {
     const p = I[t * 3], q = I[t * 3 + 1], r = I[t * 3 + 2], a = p * 3, b = q * 3, c = r * 3;
-    const k = N ? Math.floor(Math.min(p % N, q % N, r % N) / Z) * 1024 + Math.floor(Math.floor(Math.min(p, q, r) / N) / Z) : (Math.floor((A[a] + A[b] + A[c]) / 3 / feld) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) / 3 / feld) + 512; K[t] = k; zahl.set(k, (zahl.get(k) || 0) + 3);
+    const k = N ? Math.floor(Math.min(p % N, q % N, r % N) / Z) * 1024 + Math.floor(Math.floor(Math.min(p, q, r) / N) / Z) : (Math.floor((A[a] + A[b] + A[c]) / 3 / feld) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) / 3 / feld) + 512; K[t] = k; zahl.set(k, (zahl.get(k) || 0) + 3); if (nie && !(nie[p] && nie[q] && nie[r])) offen.add(k);
   }
-  const J = new I.constructor(I.length), wo = new Map(), teile = []; let s = 0; for (const [key, count] of zahl) { wo.set(key, s); teile.push({ key, start: s, count }); s += count; }
-  for (let t = 0; t < n; t++) { const o = wo.get(K[t]); J[o] = I[t * 3]; J[o + 1] = I[t * 3 + 1]; J[o + 2] = I[t * 3 + 2]; wo.set(K[t], o + 3); }
+  if (nie) for (const k of [...zahl.keys()]) if (!offen.has(k)) zahl.delete(k);
+  let gesamt = 0; for (const c of zahl.values()) gesamt += c;
+  const J = new I.constructor(gesamt), wo = new Map(), teile = []; let s = 0; for (const [key, count] of zahl) { wo.set(key, s); teile.push({ key, start: s, count }); s += count; }
+  for (let t = 0; t < n; t++) { const o = wo.get(K[t]); if (o === undefined) continue; J[o] = I[t * 3]; J[o + 1] = I[t * 3 + 1]; J[o + 2] = I[t * 3 + 2]; wo.set(K[t], o + 3); }
   let L = J; if (N) {
     const rand = new Set(), L2 = Array.from(J), letzte = N - 1;   // Randecken von Löchern im Netz: Kanten, die nur ein Dreieck hat
     { const E = new Map(); for (let t = 0; t < J.length; t += 3) for (let e = 0; e < 3; e++) { const a = J[t + e], b = J[t + (e + 1) % 3], k = Math.min(a, b) * 1048576 + Math.max(a, b); E.set(k, (E.get(k) || 0) + 1); } for (const [k, z] of E) if (z === 1) { rand.add(Math.floor(k / 1048576)); rand.add(k % 1048576); } }
@@ -205,7 +209,7 @@ export class Stufenwerk {
         const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz; if (d > R2) continue;
         let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
         if (!da || (A && verborgen(A, i, um, x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
-        const f = d * NA, w = stufe[i], s = stufe[i] = f > (w > 4 ? F8 : F9) ? 5 : f > (w > 3 ? F6 : F7) ? 4 : f > (w > 2 ? F4 : F5) ? 3 : f > (w > 1 ? F2 : F3) ? 2 : f > (w ? F0 : F1) ? 1 : 0, k = fach[Math.max(s, ZELLEN.grob)]; if (k < 0) continue;
+        const y0 = B[b + 1] - cy, y1 = B[b + 4] - cy, dy = y0 > 0 ? y0 : y1 < 0 ? y1 : 0, f = (d + dy * dy) * NA, w = stufe[i], s = stufe[i] = f > (w > 4 ? F8 : F9) ? 5 : f > (w > 3 ? F6 : F7) ? 4 : f > (w > 2 ? F4 : F5) ? 3 : f > (w > 1 ? F2 : F3) ? 2 : f > (w ? F0 : F1) ? 1 : 0, k = fach[Math.max(s, ZELLEN.grob)]; if (k < 0) continue;
         const N = netze[k]; if (N.liste[N.n] !== i) { N.liste[N.n] = i; N.neu = true; } N.n++;
       }
       for (const N of netze) {

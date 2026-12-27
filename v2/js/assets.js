@@ -429,7 +429,7 @@ function farbeOk(a) { let w = FARBEN.get(a); if (!w || w.v !== fassung(a)) { con
 const WEISS = [1, 1, 1];
 // Dreiecksliste eines Teils auf Fernstufe k (0, 1: Fernstufen, 2: Weitstufe, 3: Horizont); nichts = seine gewöhnliche
 // grob: [Rasterweite der Weitstufe, der Horizontstufe] in Metern, siehe grobform.js
-const fernliste = (geo, fern, k, grob) => { const I = k > 1 ? (k > 2 && geo.userData.horizont) || geo.userData.weit || fern?.[1] : fern?.[k], c = k > 1 && grob ? grob[k - 2] : 0; return c && geo.index ? grobform(geo, I || geo.index.array, c) : I; };
+const fernliste = (geo, fern, k, grob) => { const I = k > 1 ? (k > 3 && geo.userData.umriss) || (k > 2 && geo.userData.horizont) || geo.userData.weit || fern?.[1] : fern?.[k], c = k > 1 && grob ? grob[k - 2] : 0; return c && geo.index ? grobform(geo, I || geo.index.array, c) : I; };
 const fernzahl = ({ geo, fern, st = 63 }, k, grob) => st & 2 << k ? (fernliste(geo, fern, k, grob) || geo.index?.array)?.length ?? geo.attributes.position.count : 0;
 // list.fern: [erste, letzte + 1] der Fernstufen mit eigener Liste
 function concat(list, mat, withCenter) {
@@ -500,13 +500,13 @@ function abschnitte(geo) {
   for (let i = 0; i < I.length; i += 3) { const r = wurzel(I[i]), s = wurzel(I[i + 1]); if (s !== r) E[s] = r; const t = wurzel(I[i + 2]); if (t !== r) E[t] = r; }
   const K = new Map(); for (let i = 0; i < n; i++) { const r = wurzel(i), x = P[i * ps], z = P[i * ps + 2]; let k = K.get(r); if (!k) K.set(r, k = [x, x, z, z]); if (x < k[0]) k[0] = x; if (x > k[1]) k[1] = x; if (z < k[2]) k[2] = z; if (z > k[3]) k[3] = z; }
   for (const [r, k] of K) k[4] = Math.max(k[1] - k[0], k[3] - k[2]) > ABSCHNITT * 1.6 ? 'g' + r : Math.floor((k[0] + k[1]) / 2 / ABSCHNITT) + ',' + Math.floor((k[2] + k[3]) / 2 / ABSCHNITT);
-  const listen = [I, u.fern[0], u.fern[1], u.weit, u.horizont], T = new Map();
-  listen.forEach((L, s) => { if (L) for (let i = 0; i < L.length; i += 3) { const k = K.get(wurzel(L[i]))[4]; let t = T.get(k); if (!t) T.set(k, t = [[], [], [], [], []]); t[s].push(L[i], L[i + 1], L[i + 2]); } });
+  const listen = [I, u.fern[0], u.fern[1], u.weit, u.horizont, u.umriss], T = new Map();
+  listen.forEach((L, s) => { if (L) for (let i = 0; i < L.length; i += 3) { const k = K.get(wurzel(L[i]))[4]; let t = T.get(k); if (!t) T.set(k, t = [[], [], [], [], [], []]); t[s].push(L[i], L[i + 1], L[i + 2]); } });
   if (T.size < 2) return null; const neu = new Int32Array(n), aus = [];
   for (const [k, t] of T) {
     neu.fill(-1); const alt = []; const L = t.map((l, s) => { if (!listen[s]) return undefined; const a = new Uint32Array(l.length); for (let i = 0; i < l.length; i++) { const v = l[i]; if (neu[v] < 0) { neu[v] = alt.length; alt.push(v); } a[i] = neu[v]; } return a; });
     const g = new THREE.BufferGeometry(); for (const q in G) { const W = werte(G[q]), s = G[q].itemSize, A = new Float32Array(alt.length * s); for (let i = 0; i < alt.length; i++) for (let e = 0; e < s; e++) A[i * s + e] = W[alt[i] * s + e]; g.setAttribute(q, new THREE.BufferAttribute(A, s)); }
-    g.setIndex(new THREE.BufferAttribute(L[0], 1)); g.userData = { shared: u.shared, fern: [L[1], L[2]], abschnitte: null, eigen: k[0] === 'g' }; if (L[3]) g.userData.weit = L[3]; if (L[4]) g.userData.horizont = L[4]; g.computeBoundingBox(); aus.push(g);
+    g.setIndex(new THREE.BufferAttribute(L[0], 1)); g.userData = { shared: u.shared, fern: [L[1], L[2]], abschnitte: null, eigen: k[0] === 'g' }; if (L[3]) g.userData.weit = L[3]; if (L[4]) g.userData.horizont = L[4]; if (L[5]) g.userData.umriss = L[5]; g.computeBoundingBox(); aus.push(g);
   }
   GETEILT.push(geo); return u.abschnitte = aus;   // nach dem Weltbau wieder frei (werteWeg)
 }
@@ -535,7 +535,7 @@ export class StaticBatch {
     if (this.opts.stufen && !stufen && mat.map && !this.opts.frei?.test(chunk)) { const T = abschnitte(geo); if (T) { for (const t of T) this.addGeo(t, mat, matrix, chunk); return; } }
     if (geo.userData.eigen) chunk += '|e' + (this.eigen = (this.eigen || 0) + 1);   // eine große zusammenhängende Fläche hält ihre Nachbarn nicht fein
     if (!this.opts.roh) [geo, mat] = schlicht(geo, mat); const fern = geo.userData.fern;   // Fernstufe: gröbere Dreiecke auf denselben Ecken
-    const frei = this.opts.frei?.test(chunk), g = this.opts.stufen ? Math.min(FEINZELLE, this.opts.cell ?? FEINZELLE) : this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}${this.opts.jeStoff ? '|' + mat.uuid : ''}`; }   // jeStoff: jeder Bausatz mit eigenen Zellen (sonst hält ein großes Wandfeld den Baum daneben sichtbar und fein)
+    const frei = this.opts.frei?.test(chunk), g = this.opts.stufen ? Math.min(FEINZELLE, this.opts.cell ?? FEINZELLE) : this.opts.cell; if (g && !frei) { if (!geo.boundingBox) geo.computeBoundingBox(); geo.boundingBox.getCenter(MITTE).applyMatrix4(matrix); chunk += `|${Math.floor(MITTE.x / g)},${Math.floor(MITTE.z / g)}${this.opts.jeStoff ? '|' + mat.uuid : ''}`; if (this.opts.stufen) { const h = Math.floor((MITTE.y + 6) / 20); if (h) chunk += '|h' + h; } }   // jeStoff: jeder Bausatz mit eigenen Zellen (sonst hält ein großes Wandfeld den Baum daneben sichtbar und fein). Höhe in Bändern von 20 m: Ein Tropfstein an der Höhlendecke hält den Marktstand darunter nicht fein und sichtbar, und umgekehrt
     const key = (frei ? chunk : '') + '|' + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { mat, frei: frei ? chunk : null, zellen: new Map() });
     const z = this.buckets.get(key).zellen; if (!z.has(chunk)) z.set(chunk, []);
