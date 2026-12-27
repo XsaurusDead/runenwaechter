@@ -74,11 +74,11 @@ export class Hoehle {
   // o: { group (Welt), scene, mood: { sun, hemi }, feuer: Punktlicht, das unten mitwandert, tor: Farbe des Tageslichts }
   constructor(L, o) {
     const G = this.G = L.grotte, E = G.ebene, A = ART[E]; this.L = L; Object.assign(this, o); this.A = A; this.k = 0; this.nah = false; this.raus = [];
-    const wurzel = this.gruppe = new THREE.Group(); wurzel.name = 'hoehle'; o.group.add(wurzel); this.innen = new THREE.Group(); this.vorn = new THREE.Group(); wurzel.add(this.innen, this.vorn);
+    const wurzel = this.gruppe = new THREE.Group(); wurzel.name = 'hoehle'; o.group.add(wurzel); this.innen = new THREE.Group(); this.vorn = new THREE.Group(); this.anfang = new THREE.Group(); wurzel.add(this.innen, this.vorn, this.anfang);
     const fels = this.fels = felsstoff(E), glas = this.glas = kristallstoff(), FA = [new THREE.Color(A.a), new THREE.Color(A.b)], li = G.licht; this.stufe = [];
     const setze = (n, x, z, y, rot, sx = 1, sy = 1, sz = 1) => {
-      const [a, b] = G.toW(x, z), M = mtxS(a, G.y0 + y, b, G.rot + rot, sx, sy, sz), q = { x: a, z: b, r: 0, nah: [], fern: [] };
-      for (const [s, l] of [['', q.nah], ['_fern', q.fern]]) for (const kr of [false, true]) { const g = netz('HO_' + n + s, M, kr, FA); if (!g) continue; if (kr) g.computeBoundingSphere(); else belichte(g, li); q.r = Math.max(q.r, g.boundingSphere.radius); const m = new THREE.Mesh(g, kr ? glas : fels); m.matrixAutoUpdate = false; m.visible = false; l.push(m); this.innen.add(m); }
+      const [a, b] = G.toW(x, z), M = mtxS(a, G.y0 + y, b, G.rot + rot, sx, sy, sz), q = { x: a, z: b, r: 0, nah: [], fern: [], vorn: Math.hypot(a - G.eingaenge[0].x, b - G.eingaenge[0].z) < 45 }, ziel = q.vorn ? this.anfang : this.innen;   // der Anfang des Gangs steht immer: Von weitem sähe man sonst durch das Tor den Himmel
+      for (const [s, l] of [['', q.nah], ['_fern', q.fern]]) for (const kr of [false, true]) { const g = netz('HO_' + n + s, M, kr, FA); if (!g) continue; if (kr) g.computeBoundingSphere(); else belichte(g, li); q.r = Math.max(q.r, g.boundingSphere.radius); const m = new THREE.Mesh(g, kr ? glas : fels); m.matrixAutoUpdate = false; m.visible = false; l.push(m); ziel.add(m); }
       this.stufe.push(q); };
     const ende = (x, z, y, w, s) => setze('Hoehlenende', x, z, y, w + PI, s, s, s), ringe = []; let nr = 0;
     for (const t of G.teile) { nr++; if (t.n === null) continue; const s = t.s || 1;
@@ -116,8 +116,9 @@ export class Hoehle {
   // am Ende von world.update()
   nach(dt, t, cam) {
     const G = this.G, e = G.eingaenge[0], ab = Math.hypot(cam.x - e.x, cam.z - e.z), drin = cam.y < G.y0 + 6 && G.abstand(cam.x, cam.z) < 1.5, k = this.k = drin ? G.tiefe(cam.x, cam.z) : 0;
-    this.nah = drin || ab < 34; this.innen.visible = this.nah; this.vorn.visible = k < 0.985 && ab < 160; this.tuer.visible = k > 0.3; this.tag.k.value = Math.min(1, Math.max(0, (k - 0.3) / 0.6));
-    if (this.nah) for (const q of this.stufe) { const d = Math.hypot(cam.x - q.x, cam.z - q.z) - q.r, n = d < 42; for (const m of q.nah) m.visible = n; for (const m of q.fern) m.visible = !n; }
+    this.nah = drin || ab < 34; this.innen.visible = this.nah; this.vorn.visible = k < 0.985; this.tuer.visible = k > 0.3; this.tag.k.value = Math.min(1, Math.max(0, (k - 0.3) / 0.6));
+    if (this.nah) for (const q of this.stufe) { const d = Math.hypot(cam.x - q.x, cam.z - q.z) - q.r, n = d < 42; for (const m of q.nah) m.visible = n; for (const m of q.fern) m.visible = !n; } else if (this.wn !== false) for (const q of this.stufe) if (q.vorn) { for (const m of q.nah) m.visible = false; for (const m of q.fern) m.visible = true; }
+    this.wn = this.nah;
     const S = this.basis, N = this.scene.fog; this.nebel ||= { c: S.c.clone(), n: S.n, f: S.f };
     if (k <= 0) { S.bg = null; S.c.copy(this.nebel.c); S.n = this.nebel.n; S.f = this.nebel.f; if (!S.fremd && this.war) { N.color.copy(S.c); N.near = S.n; N.far = S.f; } this.war = false; return; }
     this.war = true; for (const i of [3, 10, 19, 23]) LUFT[i] *= 1 - k;   // Sonnenglut, Bodennebel und Wolkenschatten gehören nach draußen

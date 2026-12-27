@@ -33,8 +33,10 @@ export class Grotte {
     const bau = new StaticBatch({ stufen: leicht ? [9, 24, 48, 90] : [18, 44, 80], stumm: true, verdeckt: () => !this.nah });
     // Gänge, Kammern und Hallen bleiben lange fein: Ihre groben Fassungen haben neben den Toren Schlitze, durch die man ins Leere sieht
     const huelle = new StaticBatch({ stufen: leicht ? [36, 52, 70, 90] : [44, 60, 80], stumm: true, verdeckt: () => !this.nah });
-    for (const s of G.statics) if (lib[s.n]) { const k = s.s || 1; (/^RK_Hoehlen(gang|rampe|kurve|kammer|halle|ende)$/.test(s.n) ? huelle : bau).add(s.n, mtxS(s.x, s.y, s.z, s.rot, k * (s.sx || 1), k * (s.sy || 1), k * (s.sz || 1)), 'g' + Math.floor(s.x / 24) + ',' + Math.floor(s.z / 24)); }
-    huelle.build(this.group); bau.build(this.group);
+    // Felsbogen und die ersten Meter des Ganges stehen immer: Von weitem klaffte sonst ein leeres Loch im Hang
+    const tor = new StaticBatch({ stufen: leicht ? [14, 36, 60, 110] : [30, 70, 120], stumm: true, verdeckt: () => !this.nah && this.zu }), vorn = (s) => G.eingaenge.some(e => Math.hypot(s.x - e.x, s.z - e.z) < 21);
+    for (const s of G.statics) if (lib[s.n]) { const k = s.s || 1; (vorn(s) ? tor : /^RK_Hoehlen(gang|rampe|kurve|kammer|halle|ende)$/.test(s.n) ? huelle : bau).add(s.n, mtxS(s.x, s.y, s.z, s.rot, k * (s.sx || 1), k * (s.sy || 1), k * (s.sz || 1)), 'g' + Math.floor(s.x / 24) + ',' + Math.floor(s.z / 24)); }
+    huelle.build(this.group); bau.build(this.group); tor.build(this.group);
     // Ringe zwischen großer Halle und schmalem Gang
     const eis = lib.RK_Hoehlengang?.parts.find(p => /Eis/i.test(p.mat.name) && p.geo.attributes.color)?.mat || new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x7cc4ec, side: THREE.DoubleSide });
     const P = [], C = [], U = [], I = [], NO = []; for (const q of G.ringe) {
