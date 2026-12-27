@@ -1719,6 +1719,12 @@ die ferne Form der meisten Blumen kommt nie zum Zug. Ein Stoff für alle Stufen:
 ### Fernstufen auf geteilten Ecken
 `geteilt()` in `assets.js` legt gleiche Ecken einfarbiger Bausteine zusammen. Alle Fernstufen (`fern`, `weit`, `horizont`, `vor`) werden dabei mit umgeschrieben. Vorher zeigten die ferneren Stufen auf falsche Ecken, und leuchtende Streifen zogen quer durch die Welt.
 
+### Zeichnen von vorn nach hinten
+three ordnet deckende Netze nach der Nummer ihres Stoffs, nicht nach der Entfernung. Dadurch wurde vieles gemalt, das gleich darauf wieder überdeckt wurde. `zeichenfolge()` in `cells.js` legt die Reihenfolge jetzt fest: Figuren, Instanzen, Bausteine (jedes Netz nach der mittleren Entfernung seiner sichtbaren Zellen), einzelne Netze, Gelände, große Hüllen, Wasser und Lava. Gemessen über 24 Blicke, Einfärbungen je Bildpunkt: Wiese 1,67 → 1,48, Höllenschlund 2,07 → 1,52, Wüste rund −5 %. Im Frostlevel und in der Mine war die alte Reihenfolge schon besser, dort bleibt sie.
+
+### Häuser behalten in der Ferne ihre Farbe
+Beim Vereinfachen liefen die dunklen Eckschatten an Fenstern und Kanten über ganze Wände: Häuser wurden ab 21 und ab 42 m sprunghaft dunkler. Die betroffenen Stufen sind mit starkem Gewicht auf den Eckfarben neu gerechnet und nach dem Bild ausgewählt. Dreiecke, die man von außen nie sieht, fehlen in den Fernstufen ganz. Werkzeuge und Anleitung: `tools/fernbild/`.
+
 ### Vorführmodus
 
 Mit `?vorfuehrung` hinter der Adresse startet das Spiel mit einem eigenen Spielstand, der nur im Arbeitsspeicher liegt: alle sechs Besen, 50.000 Münzen, 5 Rubine, alle Ebenen und Magier offen. Die echten Spielstände werden dabei weder gelesen noch geändert; ohne den Zusatz ist alles wie gewohnt. Beim Neuladen beginnt die Vorführung von vorn (`v2/js/progress.js`, `VORFUEHRUNG`).
