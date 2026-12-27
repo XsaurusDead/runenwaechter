@@ -8,6 +8,7 @@ Vorher das Projekt ausliefern (`python3 -m http.server 8773` im Wurzelordner) un
 |---|---|
 | `fernfarbe.cjs` | misst je Baustein und Stufe, wie stark Farbe und Form vom vollen Modell abweichen (Felder von 4×4 Bildpunkten, 16 Blicke) |
 | `farbstufen.cjs` | rechnet Listen neu, mit starkem Gewicht auf den Eckfarben, und wählt nach dem Bild aus. Braucht `MESHOPT` = Ordner von `meshoptimizer` 1.x |
+| `teilwahl.cjs` | bestes Verfahren für Gebäude: misst jedes zusammenhängende Bauteil in jeder Fassung (alle Stufen und neu vereinfacht) und nimmt je Bauteil die, die am wenigsten falsch aussieht je Dreieck. Braucht `MESHOPT` wie oben |
 | `unsichtbar.cjs` | streicht Dreiecke, die man aus 168 Richtungen nie sieht, mit Gegenprobe im Bild |
 | `setzliste.mjs` | schreibt ausgewählte Listen in eine `_fern.bin` oder `_horizont.bin` |
 

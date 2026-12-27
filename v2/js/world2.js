@@ -121,7 +121,9 @@ export function buildWorld2(L, scene, Q = 1) {
   const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; L.kartengrund = { tex: gt, size: SIZE };
   const SEG = Q >= 1 ? 320 : 250, geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
   const { HM, low, footR, onSlope, fest } = makeGround(OB, SIZE, SEG);   // Höhe des sichtbaren Geländenetzes: darauf stehen alle Dinge
-  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals(); }
+  // Unter der Schlosstreppe liegt der Schnee genau auf Höhe der Stufen und stieß aus der Ferne in hellen Linien hindurch: Dort sinkt nur das gezeichnete Netz ein, Laufhöhe und Normalen bleiben
+  { const p = geo.attributes.position, S = L.castle.stairs; for (let i = 0; i < p.count; i++) p.setY(i, HM.data[i]); geo.computeVertexNormals();
+    for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z > S.z0 && z < S.z1 - 1.5 && Math.abs(p.getX(i) - S.x) < S.w / 2 - 1.2) p.setY(i, p.getY(i) - 0.45); } }
   const LIEGT = new Set(['RF_Runenkreis', 'RF_Trittsteine', 'RF_Baumstamm', 'RF_Schlafplatz', 'RF_Schlitten', 'NZ_Gleis', 'NZ_Lore', 'RF_Schneewehe', 'RF_Schneehaufen']);
   const groundMat = new THREE.MeshLambertMaterial({ map: gt });
   const spark = { value: MD.sparkle }, sunU = { value: sunD };

@@ -6,6 +6,7 @@
 import { passeAn, pcFormen, FASSUNG } from './umriss.js';
 import { makeRng } from './rng.js';
 import { umriss } from './gang5.js';
+import { PFOSTEN4 } from './pfosten4.js';
 
 const TAU = Math.PI * 2, hyp = Math.hypot;
 
@@ -89,9 +90,9 @@ const PLAN = {
   4: (L) => { const O = L.oasis; return [
     { n: 'Wuestenschiff', zahl: 2, r: 4.8, k: [[-2.6, 0, 1.3], [-0.6, 0, 1.6], [1.6, 0, 1.4], [3.4, 0, 0.8]], weg: [4, 26], hang: 1.8, blick: 1, abst: 90 },
     { n: 'Riesenhand', zahl: 2, r: 2.2, k: 1.15, weg: [4, 24], blick: 1, abst: 90 },
-    { n: 'Teeplatz', zahl: 3, r: 2.2, k: [[-1.35, -1.0, 0.2], [1.35, -1.0, 0.2]], weg: [1.8, 9], blick: 1, abst: 50, hang: 0.7, eben: 2.3, name: 'tee' },
+    { n: 'Teeplatz', zahl: 3, r: 2.2, k: PFOSTEN4.SG_Teeplatz, weg: [1.8, 9], blick: 1, abst: 50, hang: 0.7, eben: 2.3, name: 'tee' },
     { n: 'Toepferei', zahl: 2, r: 2.2, k: 0.85, weg: [1.6, 9], blick: 1, abst: 70, hang: 0.7, eben: 2.0 },
-    { n: 'Windspiel', zahl: 6, r: 1.7, k: [[-1.1, 0, 0.16], [1.1, 0, 0.16]], weg: [1.2, 8], blick: 1, abst: 34 },
+    { n: 'Windspiel', zahl: 6, r: 1.7, k: PFOSTEN4.SG_Windspiel, weg: [1.2, 8], blick: 1, abst: 34 },
     { n: 'Drachenbaum', zahl: 10, r: 1.8, k: 0.42, weg: [2, 20], abst: 20, hang: 1.2 },
     { n: 'Saguaro', zahl: 26, r: 1.2, k: 0.38, weg: [1.5, 24], abst: 10, hang: 1.2 },
     { n: 'Feigenkaktus', zahl: 14, r: 1.4, k: 0.75, weg: [1.5, 20], abst: 13, blick: 1 },

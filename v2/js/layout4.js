@@ -13,6 +13,7 @@ import { Footprints } from './placing.js';
 import { Wiese } from './wiese.js';
 import { verteileArten, richtePyramide } from './pyramidenbau.js';
 import { passeAn } from './umriss.js';
+import { PFOSTEN4 } from './pfosten4.js';
 import { sonnentempel } from './arenaplan.js';
 import { STADT, stadtrahmen, podest, stadt } from './bauplan4.js';
 import { waehleHoehle, baueHoehle, richteHoehleEin, hoehlenDach } from './hoehlenplan.js';
@@ -200,7 +201,7 @@ export function makeLayout4(seed = 9101) {
   // x-Achse, y absolute Höhe, sy Höhenmaßstab (relativ), rx Neigung um die lokale x-Achse, deko kleines Zeug (eigener Stapel),
   // room Pyramide, in deren Halle der Baustein steht (wird nur in der Nähe gezeichnet)
   const F = new Footprints(FOOT4, 8);   // belegte Flächen im Freien
-  const S = (n, x, z, rot = 0, s = 1, dy = 0, cr = 0, tag = 'ding', o = {}) => { const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (!o.room) F.add(F.of(n, x, z, rot, s), n); if (cr) col.addCircle(x, z, cr, tag).of = e; if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag).of = e; } return e; };
+  const S = (n, x, z, rot = 0, s = 1, dy = 0, cr = 0, tag = 'ding', o = {}) => { const e = { n, x, z, rot, s, dy, ...o }; L.statics.push(e); if (!o.room) F.add(F.of(n, x, z, rot, s), n); if (PFOSTEN4[n]) { const c = Math.cos(rot) * s, d = Math.sin(rot) * s; for (const [a, b, q] of PFOSTEN4[n]) col.addCircle(x + c * a + d * b, z - d * a + c * b, q * s, tag).of = e; } else if (cr) col.addCircle(x, z, cr, tag).of = e; if (o.seg) { const [hl, rr] = o.seg, c = Math.cos(rot) * hl * s, sn = Math.sin(rot) * hl * s; col.addSeg(x - c, z + sn, x + c, z - sn, rr, tag).of = e; } return e; };
   // Wie S, aber nur, wenn der Platz frei ist (gap = Abstand in Metern)
   const put = (gap, n, x, z, rot, s, ...a) => F.hit(F.of(n, x, z, rot, s), gap) ? false : S(n, x, z, rot, s, ...a);
   const light = (x, y, z, c, k = 1, o = {}) => L.lights.push({ x, y, z, c, k, ...o });
