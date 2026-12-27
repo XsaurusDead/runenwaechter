@@ -6,6 +6,7 @@
 // Bausteine aus dem Wüsten-Paket „Sonnengrab“ (SG_…): die Maße der Orte folgen den Modellen (große Pyramide 60 m, kleine
 // Pyramiden aus SG_PyramideKlein mit S/24 skaliert). Jeder der 100 Bausteine steht in jeder Karte mindestens einmal.
 import { makeRng } from './rng.js';
+import { Hoehennetz } from './hoehennetz.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Footprints } from './placing.js';
@@ -126,7 +127,9 @@ export function makeLayout4(seed = 9101) {
     if (L.grotte && x * x + z * z > 19600) h = hoehlenDach(L.grotte, x, z, h);
     return h;
   };
-  const heightAt = (x, z) => { const u = L.grotte && x * x + z * z > 22500 ? L.grotte.boden(x, z) : null; return u ?? hoehe(x, z, false); };   // in der Skorpiongruft deren Boden
+  const genau = (x, z) => { const u = L.grotte && x * x + z * z > 22500 ? L.grotte.boden(x, z) : null; return u ?? hoehe(x, z, false); };   // in der Skorpiongruft deren Boden
+  let loch = false; const heightAt = (x, z) => { const N = L.netz; if (!N) return genau(x, z); if (loch !== !!L.holeOpen) { loch = !loch; N.leere(); } return N.hole(x, z); };   // ab Spielbeginn aus dem Höhennetz; öffnet sich der Boden der Halle, fängt es neu an
+  L.netz = null; L.genau = genau; L.schnell = () => { L.netz ||= new Hoehennetz(genau); };
   // Schacht unter der Halle: wer einmal im Loch ist, bleibt darin (sonst hebt einen der Rand wieder in die Halle hinauf)
   L.groundAt = (x, z, y) => L.holeOpen && y < G.y - 0.7 && Math.hypot(x - G.hole.x, z - G.hole.z) < G.hole.r + 3 ? G.y - 15.5 : heightAt(x, z);
   L.schacht = (p, y) => { if (!L.holeOpen || y > G.y - 0.7) return; const dx = p.x - G.hole.x, dz = p.z - G.hole.z, d = Math.hypot(dx, dz), m = G.hole.r - 0.45; if (d > m && d < G.hole.r + 3) { p.x = G.hole.x + dx / d * m; p.z = G.hole.z + dz / d * m; } };

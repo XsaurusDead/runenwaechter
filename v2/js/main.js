@@ -976,7 +976,7 @@ function update(dt) {
     settings.update(dt);
     if ((G.state !== 'play' && G.state !== 'hub') || settings.mesh.position.distanceTo(rig.headPos()) > 3.2) settings.close();   // weggelaufen oder Ebene vorbei
   }
-  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); burg.vor(); G.world.update(dt, time, rig.headPos(), fx, G.state === 'play' ? mitspieler : NIEMAND);
+  setzeKampf(G.state === 'play' && G.sim?.bossState === 'fight'); burg.vor(); if (G.state === 'play' && G.layout?.netz) { const h = rig.headPos(); G.layout.netz.vorab(h.x, h.z); } G.world.update(dt, time, rig.headPos(), fx, G.state === 'play' ? mitspieler : NIEMAND);
   mpUpdate(dt);
   if (flashT > 0) { flashT -= dt; flashLight.intensity = Math.max(0, Math.min(5, flashT * 25)); } else flashLight.intensity = 0;
   werkTakt(dt, time, rig.headPos()); reise.update(dt); fx.update(dt); fx.big.update(dt); fx.fine.update(dt); texts.update(dt); beams.update(dt);
@@ -1046,6 +1046,7 @@ async function beginLevel(lvl, diff, carry, seed) { tempo.neueWelt();
   G.level = lvl; G.diff = diff; applyEquip(); G.slots = slots || [...startSlots(), null, null];
   if (MP.role === 'client' && MP.stash?.run === MP.myRun) { G.slots = MP.stash.slots; erf.lade(MP.stash.erf); Object.assign(LP, MP.stash.lp); } MP.stash = null;
   erf.ebene(); flug.frisch(); RUN = { damaged: false, potions: 0, usedSlot: false, cid: {}, fogBoss: false };
+  L.schnell?.();
   G.view = new View({ scene, fx, texts, beams, camera, ebene: lvl.id, ruhe: diff.ruhe, myId: () => me.id, mySlot: () => me.slot, shake: (a) => { shakeT = Math.max(shakeT, a); rig.pulse('right', 0.6, 120); rig.pulse('left', 0.6, 120); }, flash: (pos, color, dur) => { flashLight.position.copy(pos); flashLight.color.set(color); flashLight.intensity = 5; flashT = dur; }, hell: (k = 1) => { renderer.toneMappingExposure = 1.05 * SET.hell * k; } }, L, W);   // hell(k): Belichtung, z. B. für die Sonnenfinsternis
   await ladeKarte(lvl.id, lightKits()); if (tok !== loadTok) return; holoMap.forget(); holoMap.bereite(L); holoFor = L;   // Weltenkarte schon bauen, damit sie mit vorgewärmt wird
   // Bild ist noch schwarz: Shader, Texturen und Formen der ganzen Ebene vorbereiten, damit im Spiel nichts nachlädt

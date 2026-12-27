@@ -4,38 +4,60 @@ import * as THREE from 'three';
 
 // ---- Netze lesen, zerteilen, schneiden. Ein Stück: { A: { Name: { s, v } }, I }
 export function lese(geo, M = null) {
-  const A = {}, N = new THREE.Matrix3(), p = new THREE.Vector3(); if (M) N.getNormalMatrix(M);
-  for (const [k, a] of Object.entries(geo.attributes)) { if (a.isInstancedBufferAttribute) continue; const s = a.itemSize, v = new Float32Array(a.count * s); for (let i = 0; i < a.count; i++) for (let e = 0; e < s; e++) v[i * s + e] = a.getComponent(i, e);
-    if (M && (k === 'position' || k === 'normal')) for (let i = 0; i < a.count; i++) { p.fromArray(v, i * s); if (k === 'position') p.applyMatrix4(M); else p.applyMatrix3(N).normalize(); p.toArray(v, i * s); } A[k] = { s, v }; }
+  const A = {}, N = new THREE.Matrix3(); if (M) N.getNormalMatrix(M);
+  for (const [k, a] of Object.entries(geo.attributes)) { if (a.isInstancedBufferAttribute) continue; const s = a.itemSize, n = a.count, v = new Float32Array(n * s);
+    if (!a.isInterleavedBufferAttribute && !a.normalized && a.array instanceof Float32Array) v.set(a.array.subarray(0, n * s)); else for (let i = 0; i < n; i++) for (let e = 0; e < s; e++) v[i * s + e] = a.getComponent(i, e);
+    if (M && k === 'position') { const m = M.elements; for (let i = 0; i < v.length; i += s) { const x = v[i], y = v[i + 1], z = v[i + 2]; v[i] = m[0] * x + m[4] * y + m[8] * z + m[12]; v[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; v[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; } }
+    else if (M && k === 'normal') { const m = N.elements; for (let i = 0; i < v.length; i += s) { const x = v[i], y = v[i + 1], z = v[i + 2], a = m[0] * x + m[3] * y + m[6] * z, b = m[1] * x + m[4] * y + m[7] * z, c = m[2] * x + m[5] * y + m[8] * z, l = Math.sqrt(a * a + b * b + c * c) || 1; v[i] = a / l; v[i + 1] = b / l; v[i + 2] = c / l; } }
+    A[k] = { s, v }; }
   return { A, I: geo.index ? Array.from(geo.index.array) : Array.from({ length: geo.attributes.position.count }, (_, i) => i) };
 }
+let NEU = new Int32Array(4096);   // Merkfeld für knapp, zwischen zwei Aufrufen immer leer
 export function knapp(S) {   // nur die benutzten Ecken behalten
-  const neu = new Map(), L = [], I = S.I.map(i => { let n = neu.get(i); if (n === undefined) { neu.set(i, n = L.length); L.push(i); } return n; }), A = {}; for (const [k, a] of Object.entries(S.A)) { const v = new Float32Array(L.length * a.s); L.forEach((i, n) => { for (let e = 0; e < a.s; e++) v[n * a.s + e] = a.v[i * a.s + e]; }); A[k] = { s: a.s, v }; } return { A, I };
+  const zahl = S.A.position.v.length / S.A.position.s, L = [], I = new Array(S.I.length), A = {}; if (NEU.length < zahl) NEU = new Int32Array(zahl); const neu = NEU;
+  for (let t = 0; t < I.length; t++) { const i = S.I[t]; if (!neu[i]) { L.push(i); neu[i] = L.length; } I[t] = neu[i] - 1; } for (const i of L) neu[i] = 0;
+  for (const k in S.A) { const a = S.A[k], s = a.s, q = a.v, v = new Float32Array(L.length * s); for (let n = 0, o = 0; n < L.length; n++) for (let e = 0, i = L[n] * s; e < s; e++) v[o++] = q[i + e]; A[k] = { s, v }; } return { A, I };
 }
-export function kasten(...Ss) { const b = new THREE.Box3(), p = new THREE.Vector3(); for (const S of Ss) for (const i of S.I) b.expandByPoint(p.fromArray(S.A.position.v, i * S.A.position.s)); return b; }
-export function einzeln(S) {   // zusammenhängende Stücke
-  const P = S.A.position, n = P.v.length / P.s, W = Int32Array.from({ length: n }, (_, i) => i), f = (i) => { while (W[i] !== i) i = W[i] = W[W[i]]; return i; }, o = new Map(), K = new Map();
-  for (const i of new Set(S.I)) { const k = `${Math.round(P.v[i * P.s] * 2000)},${Math.round(P.v[i * P.s + 1] * 2000)},${Math.round(P.v[i * P.s + 2] * 2000)}`; if (o.has(k)) W[f(i)] = f(o.get(k)); else o.set(k, i); }
-  for (let t = 0; t < S.I.length; t += 3) { const a = f(S.I[t]); W[f(S.I[t + 1])] = a; W[f(S.I[t + 2])] = f(a); } for (let t = 0; t < S.I.length; t += 3) { const k = f(S.I[t]); let e = K.get(k); if (!e) K.set(k, e = []); e.push(S.I[t], S.I[t + 1], S.I[t + 2]); }
+export function kasten(...Ss) {
+  let a = Infinity, b = Infinity, c = Infinity, d = -Infinity, e = -Infinity, f = -Infinity; for (const S of Ss) { const v = S.A.position.v, s = S.A.position.s, I = S.I; for (let t = 0; t < I.length; t++) { const i = I[t] * s, x = v[i], y = v[i + 1], z = v[i + 2]; if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > e) e = y; if (z < c) c = z; if (z > f) f = z; } }
+  return new THREE.Box3(new THREE.Vector3(a, b, c), new THREE.Vector3(d, e, f));
+}
+export function einzeln(S) {   // zusammenhängende Stücke: über gemeinsame Ecken, gleiche Orte (auf einen halben Millimeter) gelten als eine Ecke
+  const P = S.A.position, v = P.v, n = v.length / P.s, I = S.I, W = new Int32Array(n), f = (i) => { while (W[i] !== i) i = W[i] = W[W[i]]; return i; }, da = new Uint8Array(n), K = new Map(); for (let i = 0; i < n; i++) W[i] = i;
+  const X = new Int32Array(n * 3); let g = 16; while (g < n * 2) g *= 2; const T = new Int32Array(g), M = g - 1;
+  for (let t = 0; t < I.length; t++) { const i = I[t]; if (da[i]) continue; da[i] = 1; const x = X[i * 3] = Math.round(v[i * P.s] * 2000), y = X[i * 3 + 1] = Math.round(v[i * P.s + 1] * 2000), z = X[i * 3 + 2] = Math.round(v[i * P.s + 2] * 2000); let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791); h = (h ^ h >>> 15) & M;
+    for (let q; ; h = (h + 1) & M) { q = T[h] - 1; if (q < 0) { T[h] = i + 1; break; } if (X[q * 3] === x && X[q * 3 + 1] === y && X[q * 3 + 2] === z) { W[f(i)] = f(q); break; } } }
+  for (let t = 0; t < I.length; t += 3) { const a = f(I[t]); W[f(I[t + 1])] = a; W[f(I[t + 2])] = f(a); } for (let t = 0; t < I.length; t += 3) { const k = f(I[t]); let e = K.get(k); if (!e) K.set(k, e = []); e.push(I[t], I[t + 1], I[t + 2]); }
   return [...K.values()].map(I => knapp({ A: S.A, I }));
 }
 // An der Ebene n·p = d teilen: [Seite in Richtung n, andere Seite]; fehlt eine Seite, steht dort null. hell: Aufhellung der frischen Bruchfläche
 export function schneide(S, n, d, hell = 1.2) {
-  const P = S.A.position, N = Object.keys(S.A), D = (i) => P.v[i * P.s] * n.x + P.v[i * P.s + 1] * n.y + P.v[i * P.s + 2] * n.z - d, seite = [0, 1].map(() => ({ A: Object.fromEntries(N.map(k => [k, { s: S.A[k].s, v: [] }])), I: [], m: new Map(), c: 0 })), schnitt = [];
-  const ecke = (q, i, j, t) => { const key = j < 0 ? i : i < j ? i + '_' + j : j + '_' + i; let e = q.m.get(key); if (e !== undefined) return e; q.m.set(key, e = q.c++); for (const k of N) { const a = S.A[k], z = q.A[k].v; for (let x = 0; x < a.s; x++) z.push(j < 0 ? a.v[i * a.s + x] : a.v[i * a.s + x] * (1 - t) + a.v[j * a.s + x] * t); } return e; };
-  for (let t = 0; t < S.I.length; t += 3) { const T = [S.I[t], S.I[t + 1], S.I[t + 2]], F = T.map(D); for (let w = 0; w < 2; w++) { const z = w ? -1 : 1, V = [], q = seite[w]; for (let e = 0; e < 3; e++) { const i = T[e], j = T[(e + 1) % 3], a = F[e] * z, b = F[(e + 1) % 3] * z; if (a >= 0) V.push(ecke(q, i, -1, 0)); if ((a >= 0) !== (b >= 0)) { const v = i < j ? ecke(q, i, j, a / (a - b)) : ecke(q, j, i, b / (b - a)); V.push(v); if (!w) schnitt.push(v); } } for (let e = 2; e < V.length; e++) q.I.push(V[0], V[e - 1], V[e]); } }
+  const P = S.A.position, N = Object.keys(S.A), I = S.I, zahl = P.v.length / P.s, F = new Float64Array(zahl); let vorn = true, hinten = true;
+  for (let i = 0, o = 0; i < zahl; i++, o += P.s) { const f = F[i] = P.v[o] * n.x + P.v[o + 1] * n.y + P.v[o + 2] * n.z - d; if (f <= 0) vorn = false; if (f >= 0) hinten = false; }
+  if (vorn || hinten) { if (!I.length) return [null, null]; const k = knapp(S); return vorn ? [k, null] : [null, k]; }   // die Ebene trifft das Stück nicht
+  // je Seite: Ecken als (i, j, Anteil), erst am Schluss in einem Zug gefüllt. j < 0: Ecke des Stücks, sonst Schnittpunkt auf der Kante i–j
+  const seite = [0, 1].map(() => ({ i: [], j: [], t: [], I: [], alt: new Int32Array(zahl), kante: new Map() })), schnitt = [], V = [0, 0, 0, 0, 0, 0];
+  const ecke = (q, i) => { let e = q.alt[i]; if (!e) { q.i.push(i); q.j.push(-1); q.t.push(0); e = q.alt[i] = q.i.length; } return e - 1; };
+  const kante = (q, i, j, t) => { const k = i * zahl + j; let e = q.kante.get(k); if (e === undefined) { e = q.i.length; q.kante.set(k, e); q.i.push(i); q.j.push(j); q.t.push(t); } return e; };
+  for (let t = 0; t < I.length; t += 3) for (let w = 0; w < 2; w++) { const q = seite[w]; let c = 0;
+    for (let e = 0; e < 3; e++) { const i = I[t + e], j = I[t + (e + 1) % 3], a = w ? -F[i] : F[i], b = w ? -F[j] : F[j]; if (a >= 0) V[c++] = ecke(q, i); if ((a >= 0) !== (b >= 0)) { const v = V[c++] = i < j ? kante(q, i, j, a / (a - b)) : kante(q, j, i, b / (b - a)); if (!w) schnitt.push(v); } }
+    for (let e = 2; e < c; e++) q.I.push(V[0], V[e - 1], V[e]); }
+  const L = [...new Set(schnitt)], deckel = L.length > 2 && seite[1].I.length > 0;
+  for (const q of seite) { const m = q.i.length; q.c = m; q.A = {}; for (const k of N) { const a = S.A[k], s = a.s, x = a.v, v = new Float32Array((m + (deckel ? L.length + 1 : 0)) * s); for (let e = 0, o = 0; e < m; e++) { const i = q.i[e] * s, j = q.j[e], t = q.t[e]; if (j < 0) for (let u = 0; u < s; u++) v[o++] = x[i + u]; else for (let u = 0, r = j * s; u < s; u++) v[o++] = x[i + u] * (1 - t) + x[r + u] * t; } q.A[k] = { s, v }; } }
   // Bruchfläche: Schnittpunkte um ihre Mitte sortieren und als Fächer schließen (die Stücke sind näherungsweise konvex)
-  const q0 = seite[0], pv = q0.A.position.v, L = [...new Set(schnitt)]; if (L.length > 2 && seite[1].I.length) { const m = new THREE.Vector3(), a = new THREE.Vector3(), u = new THREE.Vector3(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(), w = new THREE.Vector3().crossVectors(n, u); for (const i of L) m.add(a.fromArray(pv, i * 3)); m.divideScalar(L.length);
-    const O = L.map(i => { a.fromArray(pv, i * 3).sub(m); return [Math.atan2(a.dot(w), a.dot(u)), i]; }).sort((x, y) => x[0] - y[0]).map(x => x[1]); let hellste = 0, hm = -1; if (q0.A.color) O.forEach((i, z) => { const s = S.A.color.s, v = q0.A.color.v, x = v[i * s] + v[i * s + 1] + v[i * s + 2]; if (x > hm) { hm = x; hellste = z; } }); const quelle = {}; for (const k of N) quelle[k] = O.map(i => q0.A[k].v.slice(i * S.A[k].s, (i + 1) * S.A[k].s));
-    for (let s = 0; s < 2; s++) { const q = seite[s], r = s ? 1 : -1, b = q.c; for (let i = -1; i < O.length; i++) { for (const k of N) { const s_ = S.A[k].s, z = q.A[k].v, Q = quelle[k]; if (k === 'normal') z.push(n.x * r, n.y * r, n.z * r); else if (k === 'position') z.push(...(i < 0 ? [m.x, m.y, m.z] : Q[i])); else for (let e = 0; e < s_; e++) { const x = Q[hellste][e]; z.push(k === 'color' && e < 3 ? x * hell : x); } } q.c++; }
-      for (let i = 0; i < O.length; i++) { const j = (i + 1) % O.length; if (s) q.I.push(b, b + 1 + i, b + 1 + j); else q.I.push(b, b + 1 + j, b + 1 + i); } } }
-  return seite.map(q => q.I.length ? { A: Object.fromEntries(N.map(k => [k, { s: q.A[k].s, v: Float32Array.from(q.A[k].v) }])), I: q.I } : null);
+  if (deckel) { const q0 = seite[0], pv = q0.A.position.v, m = new THREE.Vector3(), a = new THREE.Vector3(), u = new THREE.Vector3(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(), w = new THREE.Vector3().crossVectors(n, u); for (const i of L) m.add(a.fromArray(pv, i * 3)); m.divideScalar(L.length);
+    const O = L.map(i => { a.fromArray(pv, i * 3).sub(m); return [Math.atan2(a.dot(w), a.dot(u)), i]; }).sort((x, y) => x[0] - y[0]).map(x => x[1]); let hellste = O[0], hm = -1; if (q0.A.color) for (const i of O) { const s = S.A.color.s, v = q0.A.color.v, x = v[i * s] + v[i * s + 1] + v[i * s + 2]; if (x > hm) { hm = x; hellste = i; } }
+    for (let s = 0; s < 2; s++) { const q = seite[s], r = s ? 1 : -1, b = q.c, W = O.length;
+      for (const k of N) { const z = q.A[k].v, g = S.A[k].s, x = q0.A[k].v; let o = b * g; for (let i = -1; i < W; i++) { if (k === 'normal') { z[o++] = n.x * r; z[o++] = n.y * r; z[o++] = n.z * r; } else if (k === 'position') { if (i < 0) { z[o++] = m.x; z[o++] = m.y; z[o++] = m.z; } else for (let e = 0; e < 3; e++) z[o++] = pv[O[i] * 3 + e]; } else for (let e = 0; e < g; e++) { const h = x[hellste * g + e]; z[o++] = k === 'color' && e < 3 ? h * hell : h; } } }
+      for (let i = 0; i < W; i++) { const j = (i + 1) % W; if (s) q.I.push(b, b + 1 + i, b + 1 + j); else q.I.push(b, b + 1 + j, b + 1 + i); } } }
+  return seite.map(q => q.I.length ? { A: q.A, I: q.I } : null);
 }
 // Mehrfach teilen: Schnitte [{ n, d }] nacheinander auf alle Stücke
 export const splittere = (S, schnitte, hell) => schnitte.reduce((L, s) => L.flatMap(q => schneide(q, s.n, s.d, hell).filter(Boolean)), [S]);
 export function alsNetz(L) {   // Stücke zu einem Netz zusammenlegen
-  const N = Object.keys(L[0].A).filter(k => L.every(S => S.A[k]?.s === L[0].A[k].s)), g = new THREE.BufferGeometry(), I = []; let b = 0; for (const S of L) { for (const i of S.I) I.push(i + b); b += S.A.position.v.length / S.A.position.s; }
-  for (const k of N) { const v = new Float32Array(b * L[0].A[k].s); let o = 0; for (const S of L) { v.set(S.A[k].v, o); o += S.A[k].v.length; } g.setAttribute(k, new THREE.BufferAttribute(v, L[0].A[k].s)); } g.setIndex(I); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+  const N = Object.keys(L[0].A).filter(k => L.every(S => S.A[k]?.s === L[0].A[k].s)), g = new THREE.BufferGeometry(); let b = 0, n = 0, o = 0; for (const S of L) { b += S.A.position.v.length / S.A.position.s; n += S.I.length; }
+  const I = b > 65535 ? new Uint32Array(n) : new Uint16Array(n); b = 0; for (const S of L) { const Q = S.I; for (let t = 0; t < Q.length; t++) I[o++] = Q[t] + b; b += S.A.position.v.length / S.A.position.s; }
+  for (const k of N) { const v = new Float32Array(b * L[0].A[k].s); let o = 0; for (const S of L) { v.set(S.A[k].v, o); o += S.A[k].v.length; } g.setAttribute(k, new THREE.BufferAttribute(v, L[0].A[k].s)); } g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 // Spitze Späne in der Farbe eines Stücks: für Holzsplitter und Eissplitter. Liefert Stücke um den Punkt c
 export function spaene(S, c, anzahl, lang, dick, zufall, richtung = null) {

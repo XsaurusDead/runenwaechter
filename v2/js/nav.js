@@ -6,21 +6,21 @@ const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
 
 export class Nav {
   constructor(L) {
-    this.L = L; this.col = L.col; this.W = Math.ceil((L.navR || L.R) / C) * 2 + 3; this.mitte = (this.W - 1) / 2;
-    this.zu = new Uint8Array(this.W * this.W); this.h = new Float32Array(this.W * this.W); this.felder = new Map(); this.sig = -1; this.sigT = 0; this.stand = 0;
+    this.L = L; this.genau = L.genau || L.heightAt; this.col = L.col; this.W = Math.ceil((L.navR || L.R) / C) * 2 + 3; this.mitte = (this.W - 1) / 2;
+    this.zu = new Uint8Array(this.W * this.W); this.h = new Float32Array(this.W * this.W); this.hoch = new Uint8Array(this.W * this.W); this.loch = false; this.felder = new Map(); this.sig = -1; this.sigT = 0; this.stand = 0;
   }
   // 1 = frei, 2 = zu. Höhe steht danach in this.h
   zelle(ix, iz) {
     if (ix < 0 || iz < 0 || ix >= this.W || iz >= this.W) return 2;
     const k = ix + iz * this.W; let z = this.zu[k];
-    if (!z) { const x = (ix - this.mitte) * C, y = (iz - this.mitte) * C; this.arbeit += 4; z = Math.hypot(x, y) > this.L.R - 1 && !this.L.drin?.(x, y) || this.col.nah(x, y, LUFT) && !this.tuer(x, y) ? 2 : 1; if (z === 1) this.h[k] = this.L.heightAt(x, y); this.zu[k] = z; }
+    if (!z) { const x = (ix - this.mitte) * C, y = (iz - this.mitte) * C; this.arbeit += 4; z = Math.hypot(x, y) > this.L.R - 1 && !this.L.drin?.(x, y) || this.col.nah(x, y, LUFT) && !this.tuer(x, y) ? 2 : 1; if (z === 1 && !this.hoch[k]) { this.h[k] = this.genau(x, y); this.hoch[k] = 1; } this.zu[k] = z; }
     return z;
   }
   // Haustüren sind schmaler als das Raster fein ist: Zellen auf der Türachse gelten als frei
   tuer(x, z) { for (const t of this.L.tueren || []) { const dx = x - t.x, dz = z - t.z, l = dx * t.ux + dz * t.uz, q = dx * t.uz - dz * t.ux; if (Math.abs(l) < 1.5 && Math.abs(q) < 0.53) return true; } return false; }
   update(dt, players) {
     // Tore, Eiswände: ändert sich etwas an den Hindernissen, das Raster neu aufnehmen
-    this.sigT -= dt; if (this.sigT <= 0) { this.sigT = 0.8; let s = this.col.all.length * 4096; for (const c of this.col.all) if (c.off) s++; if (s !== this.sig) { this.sig = s; this.zu.fill(0); this.stand++; } }
+    this.sigT -= dt; if (this.sigT <= 0) { this.sigT = 0.8; let s = this.col.all.length * 4096; for (const c of this.col.all) if (c.off) s++; if (s !== this.sig) { this.sig = s; this.zu.fill(0); this.stand++; } if (this.loch !== !!this.L.holeOpen) { this.loch = !this.loch; this.hoch.fill(0); this.zu.fill(0); this.stand++; } }   // die Höhen bleiben gültig, bis sich der Boden selbst öffnet
     for (const id of this.felder.keys()) if (!players.some(p => p.id === id)) this.felder.delete(id);
     let rest = 600;
     for (const p of players) {

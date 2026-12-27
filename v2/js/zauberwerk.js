@@ -222,6 +222,13 @@ class Wogen {
   fertig() { const n = this.belegt; this.netz.visible = n > 0; if (n) { this.puffer.clearUpdateRanges(); this.puffer.addUpdateRange(0, n * this.ecken * 12); this.puffer.needsUpdate = true; this.netz.geometry.setDrawRange(0, n * this.je); } this.belegt = 0; }
 }
 
+// Geländehöhe für Ringe, Wogen und Bodenbilder: Hunderte Ecken je Bild, da wäre die volle Geländeformel zu teuer. Ein Raster von einem halben Meter merkt sich die Ecken (die ältesten werden überschrieben);
+// wo es steil oder stufig ist, gilt weiter die Formel
+function hoehenRaster(H) {
+  const K = new Int32Array(65536), V = new Float32Array(65536), ecke = (i, j) => { const k = (i + 8192) * 16384 + j + 8193, o = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 65535; if (K[o] === k) return V[o]; K[o] = k; return V[o] = H(i / 2, j / 2); };
+  return (x, z) => { const u = x * 2, v = z * 2, i = Math.floor(u), j = Math.floor(v), a = ecke(i, j), b = ecke(i + 1, j), c = ecke(i, j + 1), d = ecke(i + 1, j + 1); if (!(Math.max(a, b, c, d) - Math.min(a, b, c, d) < 0.45)) return H(x, z); const p = u - i, q = v - j; return (a + (b - a) * p) * (1 - q) + (c + (d - c) * p) * q; };
+}
+
 // ================================================================ Funken und Schwaden: Bahn, Größe, Drehung und Verblassen rechnet die Grafikkarte
 const FLUGV = `attribute vec4 p0, v0, a0, b0, c0; varying vec2 vU; varying vec4 vX; varying float vB;
   void main(){ float T = t - p0.w, le = v0.w, k = T / le; vU = vec2(0.0); vX = vec4(0.0); vB = 1.0; FARBEN(b0.y) if (T < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -296,7 +303,7 @@ class Werk {
     for (const [n, [a, b]] of Object.entries(VORRAT)) this.s[n] = new Satz(n, LEICHT ? b : a);
     this.gruppe.add(...Object.values(this.h).map(h => h.netz), this.siegel.netz, this.boden_.netz, this.baender.netz, this.wogen.netz, this.funken.netz, this.schwaden.netz, ...Object.values(this.s).flatMap(s => s.netze)); this.laeuft = []; this.stuecke = []; this.treffer = []; this.TH = TH; this.BILD = BILD; this.view = null;
   }
-  an(view) { this.view = view; this.L = view.L; this.H = view.L.heightAt; this.laeuft = []; this.stuecke = []; this.treffer = []; ZEIT.value = 0; this.boden_.clear(); this.funken.clear(); this.schwaden.clear(); GRUND.value = view.ctx.ebene === 3 ? 0.36 : 0.13; view.scene.add(this.gruppe); }
+  an(view) { this.view = view; this.L = view.L; this.H = hoehenRaster(view.L.heightAt); this.laeuft = []; this.stuecke = []; this.treffer = []; ZEIT.value = 0; this.boden_.clear(); this.funken.clear(); this.schwaden.clear(); GRUND.value = view.ctx.ebene === 3 ? 0.36 : 0.13; view.scene.add(this.gruppe); }
   ab() { this.laeuft = []; this.stuecke = []; this.boden_.clear(); this.funken.clear(); this.schwaden.clear(); this.schluss(); this.gruppe.removeFromParent(); this.view = null; }
   kann(id, part) { return !!KUNST[id]?.[part]; }
   get t() { return ZEIT.value; }

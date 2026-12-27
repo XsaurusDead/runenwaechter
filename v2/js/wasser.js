@@ -233,11 +233,12 @@ export class Wasser {
     try { r.setRenderTarget(Z.ziel); r.clear(); r.render(sz, this.kamera.children[an]); r.setRenderTarget(this.ziel, an); r.render(Z.szene, Z.cam); } finally { ZELLEN.grob = 0; ZELLEN.enger = eng; r.setRenderTarget(alt); r.xr.enabled = xr; r.shadowMap.autoUpdate = sch; for (const o of weg) o.visible = true; }
     if (++this.seiten === 6) { this.u.spiegel.value = this.ziel.texture; this.u.spiegelM.value.copy(this.ort); }
   }
+  vorab() { if (this.seiten === 0 && !this.folgt && this.renderer && !ZELLEN.alles) while (this.seiten < 6) this.aufnehmen(); }
   update(dt, t, cam, fx) {
     const U = this.u, f = this.haupt; this.t = U.t.value = t; const d = Math.hypot(cam.x - f.x, cam.z - f.z) - f.r;
     if (this.folgt) { const o = this.u.spiegelM.value; if (this.seiten === 0 && !this.neuOrt) this.neuOrt = new THREE.Vector3(cam.x, f.y + 1.1, cam.z); if (this.seiten === 6 && Math.hypot(cam.x - o.x, cam.z - o.z) > this.folgt) { this.neuOrt.set(cam.x, f.y + 1.1, cam.z); this.seiten = 0; } }
     if ((this.wahl -= dt) < 0) { this.wahl = 0.4; this.waehlen(cam.x, cam.z); }
-    if (this.seiten === 0 && !this.folgt && this.renderer && !ZELLEN.alles) while (this.seiten < 6) this.aufnehmen();   // Seen: alle sechs Seiten im ersten Bild, hinter der Schwarzblende. Später gäbe es beim Näherkommen sechs lange Bilder
+    this.vorab();   // Seen: alle sechs Seiten im ersten Bild, hinter der Schwarzblende. Später gäbe es beim Näherkommen sechs lange Bilder
     if (this.seiten < 6 && d < this.nah && this.renderer) { if (!TEX.leicht || (this.takt = !this.takt)) this.aufnehmen(); }   // Quest: jedes zweite Bild eine Seite
     else if (this.seiten === 6 && U.spiegelAn.value < 1) U.spiegelAn.value = Math.min(1, U.spiegelAn.value + dt * 3);
     this.beleuchten(); if (d > this.nah || this.eis) return;
@@ -397,14 +398,14 @@ export function pfuetzen(parent, liste, { licht, lichter, farben, himmel, folgt 
   return { see, update(dt, t, cam, fx) { see.update(dt, t, cam, fx); if (Math.random() < dt * 1.6) { const n = liste.filter(p => Math.abs(p.x - cam.x) < 9 && Math.abs(p.z - cam.z) < 9); if (n.length) { const p = n[Math.floor(Math.random() * n.length)], a = Math.random() * 6.283, q = Math.random() * p.r * 0.5; see.ring(p.x + Math.cos(a) * q, p.z + Math.sin(a) * q, 0.13); } } } };
 }
 
-// Leuchtende Seen in den großen Hallen der Mine: liste [{ x, z, r, art: 'pilz' | 'kristall' }], flaches klares Wasser mit unregelmäßigem Ufer. Jeder See hat seine eigene Spiegelung (aufgenommen, wenn jemand in die Halle kommt)
+// Leuchtende Seen in den großen Hallen der Mine: liste [{ x, z, r, art: 'pilz' | 'kristall' }], flaches klares Wasser mit unregelmäßigem Ufer. Jeder See hat seine eigene Spiegelung (alle gleich zu Beginn aufgenommen, hinter der Schwarzblende)
 const SEEART = { pilz: { tief: [0.01, 0.26, 0.30], flach: [0.10, 0.78, 0.70], hemi: [0xa8fff2, 0x46c8ba, 3.6], himmel: [0x2c8f88, 0x0b2f33] }, kristall: { tief: [0.07, 0.13, 0.46], flach: [0.40, 0.66, 1.0], hemi: [0xbfe4ff, 0x6a58c8, 2.0], himmel: [0x5a78c8, 0x1a1c48] } };
 export function hallenseen(parent, liste, lichter) {
   if (!TEX || !liste.length) return null;
   const seen = liste.map(o => { const A = SEEART[o.art] || SEEART.pilz, a = o.x * 1.7 + o.z * 0.9, rand = (w) => 1 + 0.09 * Math.sin(w * 2 + a) + 0.07 * Math.sin(w * 3 + a * 2.3) + 0.04 * Math.sin(w * 7 + a * 1.7);
     return new Wasser(parent, { flaechen: [{ x: o.x, z: o.z, r: o.r, y: 0.022, frei: o.r * 0.3, tiefe: (x, z) => { const dx = x - o.x, dz = z - o.z, q = Math.hypot(dx, dz) / (o.r * rand(Math.atan2(dz, dx))); return 0.95 * Math.min(1, (1 - q) * 2.4); } }],
       licht: { hemi: new THREE.HemisphereLight(...A.hemi) }, lichter: lichter.filter(l => Math.hypot(l.x - o.x, l.z - o.z) < 18), farben: { tief: A.tief, flach: A.flach, grund: [0.7, 0.8, 0.8], klar: 1.2 }, himmel: A.himmel, hub: 0.45, schaum: 0.35, saum: 0.05, spiegelR: 13, nah: 13, fein: TEX.leicht ? 1 : 0.7, lichtGlanz: 0.9 }); });
-  return { seen, update(dt, t, cam, fx) { for (const s of seen) { const f = s.haupt; s.mesh.visible = Math.hypot(cam.x - f.x, cam.z - f.z) < 46; if (s.mesh.visible) s.update(dt, t, cam, fx); } } };
+  return { seen, update(dt, t, cam, fx) { for (const s of seen) { const f = s.haupt; s.vorab(); s.mesh.visible = Math.hypot(cam.x - f.x, cam.z - f.z) < 46; if (s.mesh.visible) s.update(dt, t, cam, fx); } } };
 }
 
 // Tier aus mehreren Gliedern, n-mal: je Glied ein Netz. glied(i, name, x, y, z) dreht ein Glied um seinen Drehpunkt, setze(i, lage) stellt das Tier hin

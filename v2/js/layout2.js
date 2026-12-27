@@ -4,6 +4,7 @@
 // Eis, Eishöhle, Kristallgarten, verschneite Ruine, Expeditionslager, heiße Quellen, Eisgeysire, Riesengerippe, Steinkreis,
 // dazu eine Gletscherspalte mit Eisbrücken. Simulation und Darstellung bauen beide auf diesem Layout auf.
 import { makeRng } from './rng.js';
+import { Hoehennetz } from './hoehennetz.js';
 import { pickVariant } from './variant.js';
 import { Colliders } from './collide.js';
 import { Wiese } from './wiese.js';
@@ -88,8 +89,9 @@ export function makeLayout2(seed = 4711) {
   };
   // Boden unter den Füßen: draußen das Gelände, in den Grotten deren Boden. oberAt ist immer das sichtbare Gelände
   const steg = L.stege = [];   // begehbare Brücken über dem Gelände { x, z, c, s, y, hoch, l, b }
-  const heightAt = (x, z) => { const u = x * x + z * z > 22500 ? G.boden(x, z) : null; if (u != null) return u; let h = oberAt(x, z); for (const q of steg) { const dx = x - q.x, dz = z - q.z, a = dx * q.c - dz * q.s, b = dx * q.s + dz * q.c; if (Math.abs(a) <= q.l && Math.abs(b) <= q.b) h = Math.max(h, q.y + q.hoch * (1 - (a / q.l) ** 2)); } return h; };
+  const genau = (x, z) => { const u = x * x + z * z > 22500 ? G.boden(x, z) : null; if (u != null) return u; let h = oberAt(x, z); for (const q of steg) { const dx = x - q.x, dz = z - q.z, a = dx * q.c - dz * q.s, b = dx * q.s + dz * q.c; if (Math.abs(a) <= q.l && Math.abs(b) <= q.b) h = Math.max(h, q.y + q.hoch * (1 - (a / q.l) ** 2)); } return h; };
   L.ebne = (x, z, r2) => { quellPads.push({ x, z, r: r2, b: 4, h: oberAt(x, z) }); };   // Boden unter einer heißen Quelle eben machen, sonst läuft das Wasser auf einer Seite in den Schnee
+  const heightAt = (x, z) => L.netz ? L.netz.hole(x, z) : genau(x, z); L.netz = null; L.genau = genau; L.schnell = () => { L.netz ||= new Hoehennetz(genau); };   // ab Spielbeginn aus dem Höhennetz
   L.heightAt = heightAt; L.oberAt = oberAt; L.drin = G.drin; L.navR = R3 + 105; L.ceilAt = (x, z) => x * x + z * z > 22500 ? G.decke(x, z) : Infinity;
   L.walk = (x, z) => Math.hypot(x, z) < WALK3 && !inCrev(x, z) || G.drin(x, z, 0.1);
   // Talrand: Kette aus Strecken; an den Eingängen der Grotten schließt sie an den Gletscherhügel an
@@ -100,7 +102,7 @@ export function makeLayout2(seed = 4711) {
   // ---------------------------------------------------------------- Wege
   const segs = [], paths = [];
   const addPath = (pts) => { paths.push(pts); for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]); };
-  const pathDist = (x, z) => { let b = 1e9; for (const [ax, az, bx, bz] of segs) b = Math.min(b, seg(x, z, ax, az, bx, bz)[0]); return b; };
+  const pathDist = (x, z) => { let b = 1e18; for (let i = 0; i < segs.length; i++) { const s = segs[i], ax = s[0], az = s[1], dx = s[2] - ax, dz = s[3] - az; let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const u = x - ax - dx * t, v = z - az - dz * t, d = u * u + v * v; if (d < b) b = d; } return Math.sqrt(b); };
   L.pathDist = pathDist; L.paths = paths;
   const T = { x: cx, z: C.stairs.z1 + 3 };   // Fuß der Treppe
   const M1 = { x: L.start.x * 0.6 + rnd(-18, 18), z: rnd(82, 98) }, M2 = { x: (M1.x + cx) / 2 + rnd(-20, 20), z: rnd(12, 30) };
