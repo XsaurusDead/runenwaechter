@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const WERKE = new Set();   // alle Werke (Prüfwerkzeuge schalten darüber Reichweite und Verdeckung ab)
 const M = new THREE.Matrix4(), F = new THREE.Frustum(), P = new Float32Array(24);
+const H = new Uint32Array(64);   // Zellen je Entfernungsring
 const DUNST = { an: false, linie: null, nr: 0, x: 0, y: 0, z: 0, t: 0 };   // Dunstgrenze dieses Bildes: Blickrichtung (in der Welt), Tiefe, dazu die Horizontlinie (horizont.js)
 // Liegt der Kasten (gegenüber dem Auge) ganz im Dunst?
 const imDunst = (x0, x1, y0, y1, z0, z1) => (DUNST.x > 0 ? x0 : x1) * DUNST.x + (DUNST.y > 0 ? y0 : y1) * DUNST.y + (DUNST.z > 0 ? z0 : z1) * DUNST.z > DUNST.t;
@@ -50,7 +51,7 @@ const sichtbar = (o) => { for (; o; o = o.parent) { if (!o.visible) return false
 const KEIN_MEHR = { v: 0 };
 const grenzwerte = (s) => s ? [(s[0] - 1.5) ** 2, s[0] ** 2, (s[1] - 2) ** 2, s[1] ** 2, ((s[2] || 1e9) - 4) ** 2, (s[2] || 1e9) ** 2, ((s[3] || 1e9) - 6) ** 2, (s[3] || 1e9) ** 2, ((s[4] || 1e9) - 9) ** 2, (s[4] || 1e9) ** 2] : [FERN0, FERN1, FERN2, FERN3, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity];
 export class Zellwerk {
-  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.enger = !!opts.enger; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = grenzwerte(opts.stufen); this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.umriss = !!opts.umriss; this.verdeckt = opts.verdeckt; this.weit = null; this.keys = new Map(); this.box = []; this.netze = []; this.folge = []; WERKE.add(this); }
+  constructor(parent, opts = {}) { this.parent = parent; this.range = opts.range ?? 1e9; this.enger = !!opts.enger; this.mehr = opts.mehr || KEIN_MEHR; this.grenzen = grenzwerte(opts.stufen); this.ab = opts.ab ?? 0; this.rand = opts.rand ?? 0; this.umriss = !!opts.umriss; this.verdeckt = opts.verdeckt; this.weit = null; this.plan = null; this.keys = new Map(); this.box = []; this.netze = []; WERKE.add(this); }
   zelle(key) { let i = this.keys.get(key); if (i === undefined) { i = this.box.length / 6; this.keys.set(key, i); this.box.push(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); } return i; }
   // teile: [{ key, start, count, box? }] in der Reihenfolge des Netzes (start und count in Indizes oder Ecken)
   netz(geo, mat, teile) {
@@ -63,13 +64,20 @@ export class Zellwerk {
         if (C) for (const q of [0, 2]) { const w = C[v + q]; if (w < B[b + q]) B[b + q] = w; if (w > B[b + 3 + q]) B[b + 3 + q] = w; } }
     }
     const n = teile.length; mesh.userData.zellen = { n: 1, ab: new Int32Array(n), anzahl: new Int32Array(n), typ: I ? (byte === 4 ? 5125 : 5123) : 0, byte, von, zahl, ganz: teile[0]?.fern ? nah : I ? I.length : A.length / 3, werk: this };
-    schlank(geo, mat); this.netze.push(mesh); this.parent.add(mesh); return mesh;
+    schlank(geo, mat); this.netze.push(mesh); this.plan = null; this.parent.add(mesh); return mesh;
   }
   // liste: [{ key, geo }] mit gleichen Attributen (ohne Index), wird zu einem Netz zusammengefasst
   ausTeilen(liste, mat) { let start = 0; const teile = liste.map(({ key, geo }) => { const count = geo.attributes.position.count, t = { key, start, count }; start += count; return t; }), m = this.netz(mergeGeometries(liste.map(q => q.geo)), mat, teile); for (const q of liste) q.geo.dispose(); return m; }
   fertig() { this.box = new Float32Array(this.box); const r = this.rand; if (r) for (let i = 0; i < this.box.length; i++) this.box[i] += i % 6 < 3 ? -r : r; this.dist = new Float32Array(this.box.length / 6); if (this.weit) this.weit = new Uint8Array(this.box.length / 6); return this; }
+  // Je Zelle die Netze, die in ihr etwas zu zeichnen haben, mit Anfang und Länge je Stufe: So wird je Bild nur angefasst, was wirklich da ist
+  planen() {
+    const nz = this.box.length / 6, Z = this.netze.map(m => m.userData.zellen), ab = new Uint32Array(nz + 1); for (const z of Z) for (const c in z.von[0]) ab[+c + 1]++;
+    for (let i = 0; i < nz; i++) ab[i + 1] += ab[i]; const n = ab[nz], wo = ab.slice(), netz = new Uint16Array(n), von = new Int32Array(n * 6), zahl = new Int32Array(n * 6);
+    Z.forEach((z, k) => { for (const q in z.von[0]) { const c = +q, j = wo[c]++; netz[j] = k; for (let w = 0; w < 6; w++) { von[j * 6 + w] = z.von[w][c]; zahl[j * 6 + w] = z.zahl[w][c]; } } });
+    return this.plan = { ab, netz, von, zahl, Z, q: new Int32Array(Z.length), ende: new Int32Array(Z.length), ring: new Uint8Array(nz), folge: new Uint32Array(nz), sortiert: new Uint32Array(nz) };
+  }
   sichten(cx, cz, cy) {
-    const [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, D = this.dist, S = this.folge, R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2, um = this.umriss, A = DUNST.linie && (this.blick ||= new Uint16Array(this.box.length / 3)); let n = 0;
+    const [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9] = this.grenzen, B = this.box, zu = this.verdeckt, W = this.weit, { ab, netz, von, zahl, Z, q, ende, ring: K, folge: S, sortiert: O } = this.plan || this.planen(), R2 = (this.range * (this.enger ? ZELLEN.enger : 1) + this.mehr.v) ** 2, A2 = this.ab * this.ab, NA = ZELLEN.naeher ** 2, um = this.umriss, A = DUNST.linie && (this.blick ||= new Uint16Array(this.box.length / 3)); let n = 0; H.fill(0); q.fill(0); ende.fill(-1);
     for (let i = 0, b = 0; b < B.length; i++, b += 6) {
       const x0 = B[b] - cx, x1 = B[b + 3] - cx, z0 = B[b + 2] - cz, z1 = B[b + 5] - cz, dx = x0 > 0 ? x0 : x1 < 0 ? x1 : 0, dz = z0 > 0 ? z0 : z1 < 0 ? z1 : 0, d = dx * dx + dz * dz;
       if (d > R2) continue;
@@ -77,14 +85,12 @@ export class Zellwerk {
       let da = true; for (let p = 0; p < 24; p += 4) if (P[p] * B[P[p] > 0 ? b + 3 : b] + P[p + 1] * B[P[p + 1] > 0 ? b + 4 : b + 1] + P[p + 2] * B[P[p + 2] > 0 ? b + 5 : b + 2] + P[p + 3] < 0) { da = false; break; }
       if (!da || (A && verborgen(A, i, um, x0, x1, B[b + 1] - cy, B[b + 4] - cy, z0, z1)) || zu?.(cx, cy, cz, B, b)) continue;
       if (W) { const f = d * NA; W[i] = f > (W[i] > 4 ? F8 : F9) ? 5 : f > (W[i] > 3 ? F6 : F7) ? 4 : f > (W[i] > 2 ? F4 : F5) ? 3 : f > (W[i] > 1 ? F2 : F3) ? 2 : f > (W[i] ? F0 : F1) ? 1 : 0; }   // Fernstufe mit Spielraum, damit sie an der Grenze nicht flackert
-      // einsortieren: nahe zuerst (verdeckte Flächen dahinter spart sich die Grafikkarte)
-      D[i] = d; let k = n++; while (k > 0 && D[S[k - 1]] > d) { S[k] = S[k - 1]; k--; } S[k] = i;
+      // Ring nach Entfernung: nah 2,5 m breit, ab 40 m 10 m (nahe zuerst zeichnen, verdeckte Flächen dahinter spart sich die Grafikkarte)
+      const r = Math.sqrt(d), k = r < 40 ? r * 0.4 : Math.min(63, 12 + r * 0.1); H[k | 0]++; K[i] = k; S[n++] = i;
     }
-    for (const m of this.netze) {
-      const z = m.userData.zellen, von = z.von, zahl = z.zahl, by = z.byte; let q = 0, ende = -1;
-      for (let k = 0; k < n; k++) { const c = S[k], w = W ? Math.max(W[c], ZELLEN.grob) : 0, a = von[w][c], l = zahl[w][c]; if (a === undefined) continue; if (a === ende) z.anzahl[q - 1] += l; else { z.ab[q] = a * by; z.anzahl[q++] = l; } ende = a + l; }
-      z.n = q; m.visible = q > 0; if (q) m.geometry.setDrawRange(z.ab[0] / by, z.anzahl[0]);
-    }
+    for (let k = 0, s = 0; k < 64; k++) { const l = H[k]; H[k] = s; s += l; } for (let k = 0; k < n; k++) { const i = S[k]; O[H[K[i]]++] = i; }
+    for (let k = 0; k < n; k++) { const c = O[k], w = W ? Math.max(W[c], ZELLEN.grob) : 0; for (let j = ab[c], e = ab[c + 1]; j < e; j++) { const l = zahl[j * 6 + w]; if (!l) continue; const m = netz[j], z = Z[m], a = von[j * 6 + w]; if (a === ende[m]) z.anzahl[q[m] - 1] += l; else { z.ab[q[m]] = a * z.byte; z.anzahl[q[m]++] = l; } ende[m] = a + l; } }
+    this.gezeigt = n; for (let k = 0; k < Z.length; k++) { const m = this.netze[k], z = Z[k], n = z.n = q[k]; m.visible = n > 0; if (n) m.geometry.setDrawRange(z.ab[0] / z.byte, z.anzahl[0]); }
   }
   ganz() { for (const m of this.netze) { const z = m.userData.zellen; z.n = 1; m.visible = true; m.geometry.setDrawRange(0, z.ganz); } }
   weg() { WERKE.delete(this); }
