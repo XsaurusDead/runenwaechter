@@ -20,7 +20,7 @@ import { bosswerk, augenfrei } from './bosswerk.js';
 import { werkDa } from './sternenwerk.js';
 import { Balken } from './anzeigen.js';
 import { Beutestueck, Rubinstueck, PICK_ART, Fundstueck, FUND, fundDa } from './beute.js';
-import { hinten, verborgen, takt, knochenVon } from './scenegraph.js';
+import { hinten, verborgen, taktBei, knochenVon } from './scenegraph.js';
 import { beginne, schritt, ruck } from './sterben.js';
 import { Truhen } from './truhen.js';
 
@@ -593,7 +593,7 @@ export class View {
       if (v.takt && v.takt[0] === v.cur) v.cur.timeScale = v.takt[1] / (v.st === 2 ? this.ausholen(v) : 1);   // der Schlag sitzt genau dann, wenn der Schaden kommt
       // Bewegung: ferne Gegner nur in jedem zweiten oder dritten Bild, was gerade niemand sieht gar nicht
       v.lag = (v.lag || 0) + dt * (v.slow ? 0.5 : 1) * (v.stun || v.halt && !v.def.boss && !v.def.mini ? 0 : 1) * (v.halt ? 0.12 : 1); if (!v.root.visible) continue;
-      const dran = !!v.bossBar || (this.frame + id) % takt(off) === 0; v.skel ??= knochenVon(v.root); for (const s of v.skel) s.rast = !dran;
+      const dran = !!v.bossBar || (this.frame + id) % taktBei(v.root.position.x, v.root.position.z, off) === 0; v.skel ??= knochenVon(v.root); for (const s of v.skel) s.rast = !dran;
       if (dran) { v.mixer.update(v.lag); v.lag = 0; }
       this.neige(v, dt);
       L.tick?.(this, v, dt);   // eigene Wirkung je Frame (z. B. Flammenaura des Phönix)

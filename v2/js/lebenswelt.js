@@ -20,7 +20,7 @@ import { ladeGlut } from './glutwerk.js';
 import { ladeFund } from './schlossfund.js';
 import { makeRng } from './rng.js';
 import { raucher } from './dunst.js';
-import { hinten, verborgen, takt, knochenVon } from './scenegraph.js';
+import { hinten, verborgen, taktBei, knochenVon } from './scenegraph.js';
 
 const PFX = { 1: 'MH', 2: 'RK', 3: 'EH', 4: 'DG', 5: 'GT' };
 export const LEBENSTIERE = {
@@ -122,7 +122,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
       // am Hang neigt sich der Körper mit
       if (!k.haengt && !k.sitzt && feld) { const e = 0.25, sx = (H(s.x + e, s.z) - H(s.x - e, s.z)) / (2 * e), sz = (H(s.x, s.z + e) - H(s.x, s.z - e)) / (2 * e), f = Math.sin(s.yaw), g = Math.cos(s.yaw), q = Math.min(1, dt * 6); neig += (Math.atan(-(sx * f + sz * g)) - neig) * q; neigZ += (Math.atan(sx * g - sz * f) - neigZ) * q; }
       root.rotation.set(neig * 0.85, s.yaw, neigZ * 0.7, 'YXZ');
-      lag += dt; const dran = (bild++) % takt(d, 10) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
+      lag += dt; const dran = (bild++) % taktBei(s.x, s.z, d, 10) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
     },
     dispose() { c.mixer.stopAllAction(); c.mixer.uncacheRoot(c.root); root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of c.mats) m.dispose(); root.removeFromParent(); },
   });

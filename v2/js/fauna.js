@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { creatures, loadCreature, spawnCreature } from './assets.js';
 import { makeRng } from './rng.js';
 import { GLOW } from './fx.js';
-import { hinten, verborgen, takt, knochenVon } from './scenegraph.js';
+import { hinten, verborgen, taktBei, knochenVon } from './scenegraph.js';
 
 export const FAUNA = {
   1: ['ladybug', 'blue_wing', 'sky_swallow', 'glowfly'],
@@ -95,7 +95,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
         if (vis) play('Fly', 0.3, false, 0.55 + 0.25 * Math.max(0, Math.sin(s.a * 2.3 + ph)));
       }
       root.visible = vis; root.position.set(s.x, s.y, s.z); root.rotation.y = s.yaw;
-      if (!vis) return; lag += dt; const dran = (bild++) % takt(dc, 12) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
+      if (!vis) return; lag += dt; const dran = (bild++) % taktBei(s.x, s.z, dc, 12) === 0; for (const q of skel) q.rast = !dran; if (dran) { c.mixer.update(lag); lag = 0; }
     },
     dispose() { c.mixer.stopAllAction(); c.mixer.uncacheRoot(c.root); root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of c.mats) m.dispose(); root.removeFromParent(); },
   });
