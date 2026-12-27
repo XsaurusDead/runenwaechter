@@ -658,6 +658,11 @@ export function makeLayout1(seed = 1337) {
     L.statics = L.statics.filter(o => flat.test(o.n) || !drop(o)); L.rocks = L.rocks.filter(o => !drop(o)); L.bushes = L.bushes.filter(o => !drop(o)); L.lanterns = L.lanterns.filter(o => !drop(o));
     L.trees = L.trees.filter(o => !drop(o)); if (L.traps) L.traps = L.traps.filter(o => !inGate(o.x, o.z, 1)); L.small = L.small.filter(o => !/Mushroom|Fern|Plant/.test(o.n) || !inGate(o.x, o.z, 0));
   }
+  // ---- Fangeisen unter Bäumen hervorholen: unter tiefen Ästen sähe man sie nicht. Ohne Zufall gerechnet, die übrige Karte bleibt gleich
+  const baumNah = (x, z) => L.trees.some(b => Math.hypot(b.x - x, b.z - z) < 1.3 + (b.s || 1));
+  for (const t of L.traps || []) if (baumNah(t.x, t.z)) { let gut = null;
+    for (let d = 1; d < 7 && !gut; d += 0.5) for (let i = 0; i < 16 && !gut; i++) { const a = t.rot + i * 0.3927, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (!baumNah(x, z) && L.pathDist(x, z) >= 1.6 && free(x, z, 1) && clear(x, z, 0.5) && !L.traps.some(o => o !== t && Math.hypot(o.x - x, o.z - z) < 6)) gut = [x, z]; }
+    if (gut) [t.x, t.z] = gut; }
   // ---- Wiese ordnen (wiese.js): Halme und Blumen in Nestern, an Stämmen, Felsen, Zäunen, Mauern und Hauswänden statt gleichmäßig verstreut
   { const fest = L.col.all.filter(c => !c.off && /^(tree|rock|fence|wall|prop|lantern)$/.test(c.tag) && !(c.t === 1 && c.tag === 'wall' && imHaus(L, (c.ax + c.bx) / 2, (c.az + c.bz) / 2, 0.6)));
     const wand = (o, w, l) => { const e = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, z]) => o.toW(x, z)); return e.map(([ax, az], i) => { const [bx, bz] = e[(i + 1) % 4], nx = -(bz - az), nz = bx - ax; return { ax, az, bx, bz, r: 0.12, seite: nx * ((ax + bx) / 2 - o.x) + nz * ((az + bz) / 2 - o.z) > 0 ? 1 : -1 }; }); };
