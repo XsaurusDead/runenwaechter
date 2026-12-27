@@ -151,9 +151,9 @@ export const script4 = {
     // Weder für jemanden in einer Pyramide noch mitten in eine hinein (auch nicht in die große): Dort säße das Rudel hinter Mauern fest
     const drin = (x, z, m) => [...sim.L.pyramids, sim.L.great].some(p => { const [lx, lz] = p.toL(x, z); return Math.abs(lx) < p.S / 2 + m && Math.abs(lz) < p.S / 2 + m; });
     if (drin(pl.head.x, pl.head.z, 0)) return;
-    for (let tries = 0; tries < 12; tries++) {
-      const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
-      if (Math.hypot(x, z) > sim.L.R - 16 || drin(x + 1.5, z + 1.5, 4) || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
+    for (let tries = 0; tries < 20; tries++) {
+      const a = sim.rng() * 6.28, d = 28 + tries, x = pl.head.x + Math.cos(a) * d, z = pl.head.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) > sim.L.R - 16 || drin(x + 1.5, z + 1.5, 4) || sim.gesehen(x, z)) continue;
       for (const k of sim.scaleMobs(['schakal', 'schakal', 'schakal'])) { const e = sim.spawn(k, x + sim.rng() * 3, z + sim.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
       sim.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) }); sim.io.emit({ t: 'fx', k: 'f4howl', x: r2(x), z: r2(z) });
       return;

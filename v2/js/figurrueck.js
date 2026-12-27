@@ -41,3 +41,5 @@ export async function figurRueck(scene, url) {
 // Für die Fernstufe der Gegner und Tiere (assets.js): Maße des Netzes vor den Rückseiten, damit die Fernlisten weiter passen, und die Fernliste mit Gegenstücken
 export const rohmass = (g) => g.userData.rueck ? [g.userData.rueck.ecken, g.userData.rueck.zahl] : [g.attributes.position.count, g.index.count];
 export const fernRueck = (g, I) => g.userData.rueck ? gegen(g, I, g.userData.rueck.L[1]) : I;
+// Weitstufe: Sie hat keine eigene Liste. Ein Dreieck, dessen drei Ecken schon ein Gegenstück haben, liegt auf einem dünnen Teil und bekommt selbst eins
+export const weitRueck = (g, I) => { const u = g.userData.rueck; if (!u) return I; const T = []; for (let t = 0; t < I.length; t += 3) if (u.neu.has(I[t]) && u.neu.has(I[t + 1]) && u.neu.has(I[t + 2])) T.push(t / 3); return gegen(g, I, T); };

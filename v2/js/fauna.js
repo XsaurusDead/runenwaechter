@@ -47,7 +47,8 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
   const pick = () => { for (let i = 0; i < 8; i++) { let x, z; if (o.line) { const u = (rnd() * 2 - 1) * r; x = home.x + o.line[0] * u; z = home.z + o.line[1] * u; } else { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r; x = home.x + Math.cos(a) * d; z = home.z + Math.sin(a) * d; } if (ok(x, z)) { s.tx = x; s.tz = z; return; } } s.tx = home.x; s.tz = home.z; };
   play(k.m === 'walk' ? 'Idle' : 'Fly'); c.mixer.update(rnd() * 3);
   const skel = knochenVon(root); let lag = 0, bild = Math.floor(rnd() * 6);
-  const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; root.scale.setScalar(1); c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
+  const weit = k.near * 1.3; let mass = 1;
+  const respawn = () => { s.x = s.tx = home.x; s.z = s.tz = home.z; s.dead = 0; s.gone = 0; s.wait = 1 + rnd() * 2; root.visible = true; root.scale.setScalar(mass = 1); c.root.rotation.set(0, 0, 0); play(k.m === 'walk' ? 'Idle' : 'Fly', 0.01); };
   return Object.assign(new Kleintier(s), {
     root, id,
     pos: () => root.position,
@@ -56,7 +57,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
     reset: respawn,
     update(dt, cam) {
       if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) respawn(); return; }
-      const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < k.near && !hinten(s.x, s.z, 9) && !(dc > 3 && verborgen(s.x, s.y, s.z, 0.8, 1));
+      const dc = Math.hypot(s.x - cam.x, s.z - cam.z), vis = dc < weit && !hinten(s.x, s.z, 9) && !(dc > 3 && verborgen(s.x, s.y, s.z, 0.8, 1));
       if (s.dead) {
         // Flieger stürzen immer schneller und behalten etwas Schwung; liegen, dann versinken sie im Boden
         let gy = H(s.x, s.z); if (k.m !== 'walk' && s.y > gy + 0.01) { s.vy += 7 * dt; s.x += Math.sin(s.yaw) * k.v * 0.5 * dt; s.z += Math.cos(s.yaw) * k.v * 0.5 * dt; gy = H(s.x, s.z); s.y = Math.max(gy, s.y - s.vy * dt); s.dead = Math.max(s.dead, 1.3); }
@@ -65,6 +66,7 @@ function makeCritter(id, home, H, ok, rnd, o = {}) {
         if (s.dead <= 0) { root.visible = false; s.gone = 18 + rnd() * 10; }
         return;
       }
+      { const w = Math.max(0.04, Math.min(1, (weit - dc) / (weit * 0.25))); if (vis && w !== mass) root.scale.setScalar(mass = w); }   // am Rand der Sichtweite wächst es unmerklich heran, statt aufzutauchen
       if (k.m === 'walk') {
         let speed = k.v, flee = k.flee && dc < k.flee;
         if (flee) { const ux = (s.x - cam.x) / (dc || 1), uz = (s.z - cam.z) / (dc || 1), nx = s.x + ux * 0.6, nz = s.z + uz * 0.6; if (ok(nx, nz) && Math.hypot(nx - home.x, nz - home.z) < r * 2.2) { s.tx = nx; s.tz = nz; s.wait = 0; speed = k.v * 3; } }

@@ -34,7 +34,7 @@ export function unterTage(G, H, B, b) { if (!H) return false; if (B[b + 1] < G.y
 
 // Ferne Figuren bewegen sich nicht in jedem Bild: Takt(Entfernung) = jedes wievielte Bild. In den Bildern dazwischen bleiben auch die
 // Knochen-Matrizen und ihre Textur auf der Grafikkarte, wie sie sind (skeleton.rast).
-export const takt = (d, nah = 30) => d < nah ? 1 : d < nah * 1.9 ? 2 : 3;
+export const takt = (d, nah = 30) => d < nah ? 1 : d < nah * 1.9 ? 2 : d < 75 ? 3 : d < 100 ? 5 : 8;   // ab 75 m ist eine Figur keine 30 Bildpunkte hoch
 export const knochenVon = (root) => { const l = []; root.traverse(o => { if (o.isSkinnedMesh && !l.includes(o.skeleton)) l.push(o.skeleton); }); return l; };
 // Die Knochen gehen sofort auf die Grafikkarte, also beim Einsammeln der Szene und bevor das erste Netz gezeichnet wird. three lädt sie sonst erst beim Zeichnen hoch:
 // mitten im Bild unterbricht das die Kacheln der Brille. Mit VR-Turbo schiebt super-three jedes Hochladen sogar ans Ende des Bildes (setDeferTextureUploads): Hände, Stab und

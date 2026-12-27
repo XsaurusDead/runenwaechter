@@ -9,7 +9,7 @@ import { hole } from './packung.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { moveInfo, moveGeo, moveMaterial } from './rfmove.js';
-import { figurRueck, rohmass, fernRueck } from './figurrueck.js';
+import { figurRueck, rohmass, fernRueck, weitRueck } from './figurrueck.js';
 
 export const lib = {};        // Name -> { parts: [{ geo, mat }], box }
 export const creatures = {};  // Schlüssel -> { scene, clips }
@@ -198,16 +198,19 @@ export async function loadCreature(key, url) {
 // Fernstufe für Figuren (tools/assets/figurstufe.mjs): Die kürzere Dreiecksliste hängt hinter der vollen im selben Netz, vor jedem Zeichnen
 // wählt die Entfernung den Abschnitt. Alle Exemplare teilen sich das Netz, darum steht der Abschnitt danach wieder auf der vollen Liste.
 // namen: Schlüssel in creatures -> Dateiname, ab: Entfernung in Metern
+// Auf der Brille gibt es dazu eine Weitstufe mit wenigen hundert Dreiecken (…_weit.bin, tools/assets/figurweit.mjs): So stehen Gegner schon in der Ferne da, statt erst beim Näherkommen zu erscheinen
 export async function figurStufen(url, namen, ab) {
-  const b = await hole(url), n = new DataView(b).getUint32(0, true), I = new Uint16Array(b, 4 + n), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+  const lade = async (url) => { const b = await hole(url), n = new DataView(b).getUint32(0, true); return [new Uint16Array(b, 4 + n), JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))]; };
+  const [[I, kopf], [I2, kopf2]] = await Promise.all([lade(url), WEIT.test(url) ? lade(url.replace('_fern', '_weit')).catch(e => { console.warn('Weitstufen der Figuren fehlen:', url, e); return [null, []]; }) : [null, []]]);
   for (const [key, datei] of Object.entries(namen)) creatures[key]?.scene.traverse(o => {
-    const g = o.geometry, r = o.isMesh && !g.userData.figur && g.index && rohmass(g), q = r && kopf.find(k => k[0] === datei && k[1] === r[0] && k[2] === r[1]); if (!q) return;
-    const K = fernRueck(g, I.subarray(q[3], q[3] + q[4])), N = g.index.array, J = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(N.length + K.length); J.set(N); J.set(K, N.length); g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, N.length); g.userData.figur = [N.length, K.length, ab];
+    const g = o.geometry, r = o.isMesh && !g.userData.figur && g.index && rohmass(g), such = (K) => K.find(k => k[0] === datei && k[1] === r[0] && k[2] === r[1]), q = r && such(kopf), w = r && such(kopf2); if (!q) return;
+    const K = fernRueck(g, I.subarray(q[3], q[3] + q[4])), M = w ? weitRueck(g, I2.subarray(w[3], w[3] + w[4])) : [], N = g.index.array, J = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(N.length + K.length + M.length); J.set(N); J.set(K, N.length); J.set(M, N.length + K.length); g.setIndex(new THREE.BufferAttribute(J, 1)); g.setDrawRange(0, N.length); g.userData.figur = [N.length, K.length, ab, M.length];
   });
 }
+const WEIT = /(morgenhain|reifkrone|duenenglanz|glutthron|lebenswelt)\/figuren_mobil_fern/, WEITAB = 55;
 function figurVor(r, s, kamera, geo) {
-  const [voll, kurz, ab] = geo.userData.figur, a = this.matrixWorld.elements, c = kamera.matrixWorld.elements, d = Math.hypot(a[12] - c[12], a[13] - c[13], a[14] - c[14]);
-  this.fern = d > (this.fern ? ab - 2 : ab); if (this.fern) geo.setDrawRange(voll, kurz);
+  const [voll, kurz, ab, weit] = geo.userData.figur, a = this.matrixWorld.elements, c = kamera.matrixWorld.elements, d = Math.hypot(a[12] - c[12], a[13] - c[13], a[14] - c[14]);
+  this.fern = d > (this.fern ? ab - 2 : ab); if (!this.fern) return; this.weit = weit > 0 && d > (this.weit ? WEITAB - 3 : WEITAB); if (this.weit) geo.setDrawRange(voll + kurz, weit); else geo.setDrawRange(voll, kurz);
 }
 function figurNach(r, s, kamera, geo) { if (this.fern) geo.setDrawRange(0, geo.userData.figur[0]); }
 

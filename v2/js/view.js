@@ -549,7 +549,7 @@ export class View {
     this.updateFog(dt);
     this.time += dt; this.frame = (this.frame || 0) + 1;
     const fx = this.ctx.fx, k = 1 - Math.exp(-dt * 12), camPos = this.ctx.camera.getWorldPosition(this.auge ||= V());
-    const weitT = Math.min(80, this.scene.fog?.far ?? 80);   // draußen bis in den Dunst zu sehen, in Haus und Turm nur aus der Nähe
+    const weitT = Math.min(130, this.scene.fog?.far ?? 130), weitG = Math.min(135, (this.scene.fog?.far ?? 135) + 4);   // draußen bis in den Dunst zu sehen, in Haus und Turm nur aus der Nähe
     for (const kiste in this.chests) { const c = this.chests[kiste];
       const d = Math.hypot(c.g.position.x - camPos.x, c.g.position.z - camPos.z), [a, b] = TRUHE_AB[+!!istLeicht()], q = d > b - (c.stufe > 1) ? 2 : d > a - (c.stufe > 0) ? 1 : 0; c.g.visible = d < (c.drin ? 45 : weitT) && !(d > 5 && verborgen(c.g.position.x, c.g.position.y, c.g.position.z, 0.8, 1.6));
       if (q !== c.stufe) { c.stufe = q; for (const [o, N] of c.netze) o.geometry = N[q]; }
@@ -560,10 +560,12 @@ export class View {
       if (v.gone != null) { v.gone -= dt; v.model.position.y -= dt * 0.4; if (v.gone <= 0) { this.dropEnemy(v); this.enemies.delete(id); } v.mixer.update(dt); continue; }
       v.root.position.x += (v.tx - v.root.position.x) * k; v.root.position.y += (v.ty - v.root.position.y) * k; v.root.position.z += (v.tz - v.root.position.z) * k;
       v.root.rotation.y = lerpAngle(v.root.rotation.y, v.trot, k);
+      if (v.st === 8 && !v.root.visible && !v.look.fx && (this.frame + id) % 3 && Math.abs(v.tx - v.root.position.x) + Math.abs(v.tz - v.root.position.z) + Math.abs(v.ty - v.root.position.y) < 0.02) continue;   // steht still und war eben nicht zu sehen: jedes dritte Bild genügt
       { const ry = v.root.rotation.y, T = Math.max(dt, 1e-3), dx = (v.root.position.x - (v.lx ?? v.root.position.x)) / T, dz = (v.root.position.z - (v.lz ?? v.root.position.z)) / T, g = Math.min(1, dt * 9); v.lx = v.root.position.x; v.lz = v.root.position.z; v.wx = (v.wx || 0) + (dx - (v.wx || 0)) * g; v.wz = (v.wz || 0) + (dz - (v.wz || 0)) * g; v.gehT = (v.gehT || 0) + (Math.hypot(dx, dz) - (v.gehT || 0)) * g; v.vorT = (v.vorT || 0) + (dx * Math.sin(ry) + dz * Math.cos(ry) - (v.vorT || 0)) * g; }   // wirkliches Tempo und Anteil nach vorn (für laufe)
       const L = v.look, px = v.root.position.x, pz = v.root.position.z, off = Math.hypot(px - camPos.x, pz - camPos.z), dying = v.dead || v.st === 5;
-      v.root.visible = off < 95 && (dying || !!v.bossBar || !hinten(px, pz, 14) && !(off > 5 && !v.def?.boss && !v.def?.mini && verborgen(px, v.root.position.y, pz)));
+      v.root.visible = off < weitG && (dying || !!v.bossBar || !hinten(px, pz, 14) && !(off > 5 && !v.def?.boss && !v.def?.mini && verborgen(px, v.root.position.y, pz)));
       if (!v.root.visible && !dying && !L.fx) continue;
+      { const g = v.bossBar || off < 105 ? 1 : Math.max(0.05, Math.min(1, (weitG - off) / 26)); if (g !== v.weitS) v.root.scale.setScalar(v.weitS = g); }   // ganz weit weg wächst ein Gegner unmerklich heran, statt aufzutauchen
       if (px !== v.shx || pz !== v.shz) { v.shx = px; v.shz = pz; v.shy = this.L.heightAt(px, pz); }
       // Animation wählen
       // look.air { idle, walk, run }: eigene Bewegungen, solange die Figur fliegt (wechselt zwischen Luft und Boden)

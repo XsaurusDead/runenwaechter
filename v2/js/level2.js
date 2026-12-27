@@ -171,9 +171,9 @@ export const script2 = {
     if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
     const pl = players[Math.floor(sim.rng() * players.length)], C = sim.L.castle;
     if (Math.hypot(pl.head.x - C.x, pl.head.z - C.z) < C.P + 4 || sim.bosskampf(pl.head.x, pl.head.z)) return;
-    for (let tries = 0; tries < 12; tries++) {
-      const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
-      if (Math.hypot(x, z) > sim.L.R - 14 || !sim.L.walk(x, z) || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
+    for (let tries = 0; tries < 20; tries++) {
+      const a = sim.rng() * 6.28, d = 28 + tries, x = pl.head.x + Math.cos(a) * d, z = pl.head.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) > sim.L.R - 14 || !sim.L.walk(x, z) || sim.gesehen(x, z)) continue;
       for (const k of sim.scaleMobs(sim.rng() < 0.6 ? ['frostwolf', 'frostwolf'] : ['schneegeist', 'schneegeist', 'schneegeist'])) { const e = sim.spawn(k, x + sim.rng() * 3, z + sim.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
       sim.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) }); sim.io.emit({ t: 'fx', k: 'f3howl', x: r2(x), z: r2(z) });
       return;

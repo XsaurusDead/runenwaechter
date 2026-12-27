@@ -80,7 +80,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
   // Tiere einer Welt weichen einander aus: niemand geht oder stellt sich näher als eine halbe Körperlänge an ein anderes heran
   const ok = (x, z) => { if (!darf(x, z)) return false; if (herde && ich.rad) for (const o of herde) if (o !== ich && o.rad) { const d = (x - o.x) ** 2 + (z - o.z) ** 2, R = ich.rad + o.rad; if (d < R * R && (!ich.da || d < (s.x - o.x) ** 2 + (s.z - o.z) ** 2)) return false; } return true; };
   const k = ART[t.id], c = spawnCreature(t.id), root = new THREE.Group(); root.add(c.root); for (const m of c.mats) m.userData.shared = false;
-  const A = c.actions, extra = (k.extra || []).filter(n => A[n]), gr = 0.92 + rnd() * 0.16; root.scale.setScalar(gr); let cur = null, name = '';
+  const A = c.actions, extra = (k.extra || []).filter(n => A[n]), gr = 0.92 + rnd() * 0.16; root.scale.setScalar(gr); const weit = k.nah * 1.3; let mass = 1, cur = null, name = '';
   const play = (n, fade = 0.3, einmal = false, tempo = 1) => { const a = A[n]; if (!a) return 0; if (cur === a && !einmal) { a.timeScale = tempo; return 0; } a.reset(); a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = einmal; a.timeScale = tempo; if (cur && cur !== a) a.crossFadeFrom(cur, fade, false); a.play(); cur = a; name = n; return a.getClip().duration; };
   const s = { x: t.x, z: t.z, y: t.y ?? H(t.x, t.z), yaw: t.yaw ?? rnd() * 6.283, tx: t.x, tz: t.z, wait: rnd() * 4, tun: 'Idle', rennt: 0, flug: 0, a: rnd() * 6.283, schreck: 0 };
   const skel = knochenVon(root), feld = t.r || 0; let lag = 0, bild = Math.floor(rnd() * 6), neig = 0, neigZ = 0;
@@ -98,7 +98,7 @@ export function makeTier(t, H, darf, rnd, herde = null) {
     // Gestreichelt: bleibt stehen, schaut hin, räkelt sich und läuft dem Gast eine Weile nach
     streichel(wem) { s.tx = s.x; s.tz = s.z; s.schreck = s.rennt = 0; s.wem = wem; s.folgt = 40; s.mag = 3.2; s.tun = A.Strecken && rnd() < 0.55 ? 'Strecken' : A.Putzen && rnd() < 0.5 ? 'Putzen' : 'Idle'; s.wait = s.tun === 'Idle' ? 3 : Math.max(2.5, A[s.tun].getClip().duration); return { x: s.x, y: s.y, z: s.z }; },
     reset() { s.x = s.tx = start.x; s.z = s.tz = start.z; s.wait = 1; s.tun = 'Idle'; s.schreck = s.flug = 0; },
-    sichtbar(cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); this.dist = d; return d < k.nah && !hinten(s.x, s.z, 7) && !(d > 4 && verborgen(s.x, s.y, s.z)); },
+    sichtbar(cam) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); this.dist = d; const w = Math.min(1, (weit - d) / (weit * 0.25)); if (w > 0 && w !== mass) root.scale.setScalar(gr * Math.max(0.04, mass = w)); return d < weit && !hinten(s.x, s.z, 7) && !(d > 4 && verborgen(s.x, s.y, s.z)); },
     update(dt, cam, vis) {
       const d = this.dist; s.schreck = Math.max(0, s.schreck - dt); if (s.folgt > 0) { s.folgt -= dt; if (s.wait > 1.6 && s.tun === 'Idle' && !(s.mag > 0)) s.wait = 0.8; s.mag = Math.max(0, (s.mag || 0) - dt); }
       if (k.haengt) {   // hängt kopfüber; kommt jemand zu nah, flattert es ein paar Runden und hängt sich wieder hin

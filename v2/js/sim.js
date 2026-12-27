@@ -142,6 +142,22 @@ export class Sim {
 
   // Kämpft in der Nähe von (x, z) gerade ein Boss oder Miniboss (oder hat bis eben gekämpft, z. B. während der Drache wiedergeboren wird)?
   // Dann kommt niemand dazu: Lager, Hinterhalte, Streifen, Nester und Prüfungen warten so lange
+  // Freie Sicht vom Kopf eines Spielers bis zu einem Punkt: Gelände, Häuser und Felsen nach der Höhenkarte (flugkarte.js), unter einem Dach und ohne Karte nach den Hindernissen am Boden
+  freieSicht(p, x, z, hoch = 1.6) {
+    const K = this.L.flugkarte, a = p.head, dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz), y = this.H(x, z) + hoch;
+    if (!K || this.unterDach(a.x, a.z, a.y) || this.unterDach(x, z, y)) return !this.col.blocked(a.x, a.z, x, z, 0.1);
+    for (let s = 1.5; s < d - 1; s += 1.2) { const k = s / d, u = a.x + dx * k, v = a.z + dz * k; if (K.hoch(u, v) > a.y + (y - a.y) * k && !K.laub(u, v)) return false; }
+    return true;
+  }
+  gesehen(x, z, weit = 90) { return this.alive().some(p => Math.hypot(p.head.x - x, p.head.z - z) < weit && this.freieSicht(p, x, z)); }
+  unterDach(x, z, y) { const K = this.L.flugkarte; return !K || !!this.L.drin?.(x, z, 0) || K.hoch(x, z) > y + 0.9 && !K.laub(x, z); }
+  // Ein Lager steht, bevor man es sehen kann: im Freien so weit, wie der Dunst reicht, in Räumen und Gängen, sobald der Blick frei ist. Sonst erschienen die Gegner vor aller Augen
+  zuSehen(c, nah, players) {
+    const weit = Math.min(135, this.sicht || 135); if (nah > weit) return false;
+    c.innen ??= this.unterDach(c.x, c.z, this.H(c.x, c.z) + 1.6); if (!c.innen) return true;
+    if (nah < 45) return true; if (nah > 75) return false; for (const p of players) if (Math.hypot(p.head.x - c.x, p.head.z - c.z) < 75) for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) if (!this.col.blocked(p.head.x, p.head.z, c.x + a, c.z + b, 0.1)) return true;
+    return false;
+  }
   bosskampf(x, z, r = 60) { for (const k of this.kaempfe.values()) if (Math.hypot(k.x - x, k.z - z) < r) return true; return false; }
   merkeKaempfe() {
     for (const e of this.enemies) if ((e.def.boss || e.def.mini) && e.st >= 1 && e.st <= 4) this.kaempfe.set(e.id, { x: e.x, z: e.z, t: this.time });
@@ -521,11 +537,11 @@ export class Sim {
     this.timers = this.timers.filter(t => !t.done);
     const L = this.L, players = this.alive(); this.merkeKaempfe();
     // Gruppen erwachen
-    for (const c of L.camps || []) {
-      if (this.camps[c.id]) continue;
-      const wach = c.wake ?? 46, nah = naechster(players, c.x, c.z); if (!(nah < wach)) continue;
+    let i = 0, fern = false; for (const c of L.camps || []) {
+      i++; if (this.camps[c.id]) continue;
+      const wach = c.wake ?? 46, nah = naechster(players, c.x, c.z); if (!(nah < wach)) { if (fern || (this.frame + i) % 12 || !this.zuSehen(c, nah, players)) continue; fern = true; }   // höchstens ein fernes Lager je Bild
       // Im Bosskampf kommt niemand dazu. Wer dadurch neben einem noch leeren Lager steht, muss sich erst entfernen, sonst erschienen die Gegner vor seinen Augen
-      if (this.bosskampf(c.x, c.z)) { c.wartet = true; continue; } if (c.wartet && nah < Math.min(20, wach * 0.7)) continue;
+      if (this.bosskampf(c.x, c.z)) { c.wartet = true; continue; } if (c.wartet && (nah < Math.min(20, wach * 0.7) || this.gesehen(c.x, c.z))) continue;
       this.camps[c.id] = 1;
       const mobs = this.scaleMobs(c.mobs);
       mobs.forEach((k, i) => { const a = i / mobs.length * 6.28 + this.rng(), d = c.tight ?? (2 + this.rng() * 4), [x, z] = this.platz(c, a, d); this.spawn(k, x, z, { camp: c.id, home: { x: c.x, z: c.z } }); });
@@ -534,7 +550,9 @@ export class Sim {
     this.updateFog(dt, players);
     if (this.nav && this.enemies.some(e => e.st !== 8 && e.st !== 5)) this.nav.update(dt, players);
     if (this.bw) kampfSchritt(this, dt * steht, players);   // laufende Flächen der Bossangriffe
-    for (const e of this.enemies) this.updateEnemy(e, dt);
+    // Wer friedlich wartet und von allen Spielern weit weg ist, schläft: Er kostet weder Rechenzeit noch Übertragung (snapshot lässt ihn aus)
+    if (this.frame % 24 === 0) for (const e of this.enemies) { const d = e.st === 8 && !e.def.boss && !e.def.mini ? naechster(players, e.x, e.z) : 0; e.fern = d < Infinity && d > (e.fern ? 150 : 180); }
+    for (const e of this.enemies) if (!e.fern) this.updateEnemy(e, dt);
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
     this.zauber(() => wesenSchritt(this, dt)); this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
     // Truhen öffnen sich nur durch einen Zauber. Wer davorsteht, bekommt einen Hinweis.
@@ -651,7 +669,7 @@ export class Sim {
         if (near && d < def.aggro * 0.6) this.aggro(e, near);
       } else {
         this.wander(e, dt, 5);
-        if (near && d < def.aggro && (d < 6 || !this.col.blocked(e.x, e.z, near.head.x, near.head.z, 0.2))) this.aggro(e, near);
+        if (near && d < def.aggro && !(this.kaempfe.size && !def.boss && !def.mini && this.bosskampf(e.x, e.z)) && (d < 6 || !this.col.blocked(e.x, e.z, near.head.x, near.head.z, 0.2))) this.aggro(e, near);
       }
       this.physics(e, dt); return;
     }
@@ -924,7 +942,7 @@ export class Sim {
 
   snapshot() {
     return {
-      e: this.enemies.map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.length ? (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0) : 0) | (e.halt ? 512 : 0) | (e.furchtT > 0 ? 1024 : 0), e.atk || 0]),
+      e: this.enemies.filter(e => !e.fern).map(e => [e.id, e.ki, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, Math.round(e.hp / e.maxHp * 100)), e.st, Math.round(e.wind * 100), (e.mv ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.run ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.curseT > 0 ? 16 : 0) | (e.markT > 0 ? 32 : 0) | (e.rootT > 0 ? 64 : 0) | (e.dots.length ? (e.dots.some(d => d.el === 'feuer') ? 128 : 0) | (e.dots.some(d => d.el === 'natur') ? 256 : 0) : 0) | (e.halt ? 512 : 0) | (e.furchtT > 0 ? 1024 : 0), e.atk || 0]),
       p: this.projectiles.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), p.slot, p.cid || 0]),
       k: this.pickups.map(p => [p.id, p.ki, r2(p.x), r2(p.y), r2(p.z), p.q, p.s]),
       // Laufende Zonen (für später Beitretende und zur Kontrolle): [id, Restzeit, x, z]

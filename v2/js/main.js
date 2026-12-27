@@ -1057,6 +1057,7 @@ async function beginLevel(lvl, diff, carry, seed) { tempo.neueWelt();
   // Mehr Spieler: Gegner halten mehr aus
   const n = 1 + MP.remotes.size, dN = { ...diff, hp: diff.hp * (1 + 0.4 * (n - 1)) };
   G.sim = MP.role === 'client' ? new RemoteSim() : new Sim(io, L, { diff: dN, pool: lootPool(), poolOf: (pid) => [...MP.remotes.values()].find(r => r.id === pid)?.sp, fogStart: FOG_START, xp: erf.xp });
+  G.sim.sicht = scene.fog?.far;   // so weit sieht man in dieser Ebene: Lager stehen auf, bevor sie zu sehen sind
   // Mitspieler starten leicht versetzt (seitlich und nach hinten), damit niemand ineinander steht
   { const k = me.slot, yaw = L.start.yaw, side = [0, 0.9, -0.9, 0][k] || 0, back = [0, 0.7, 0.7, 1.5][k] || 0;
     rig.teleport(L.start.x + Math.cos(yaw) * side + Math.sin(yaw) * back, L.start.z - Math.sin(yaw) * side + Math.cos(yaw) * back, yaw, L); }

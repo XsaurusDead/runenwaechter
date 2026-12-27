@@ -94,9 +94,9 @@ export const script1 = {
     sim.roamT = (55 + sim.rng() * 30) / sim.diff.spawn;
     if (sim.bossState === 'fight' || sim.enemies.filter(e => e.st >= 1 && e.st <= 4).length > 2) return;
     const pl = players[Math.floor(sim.rng() * players.length)]; if (sim.bosskampf(pl.head.x, pl.head.z)) return;
-    for (let tries = 0; tries < 12; tries++) {
-      const a = sim.rng() * 6.28, x = pl.head.x + Math.cos(a) * 30, z = pl.head.z + Math.sin(a) * 30;
-      if (Math.hypot(x, z) > sim.L.R - 6 || !sim.col.blocked(pl.head.x, pl.head.z, x, z, 0.3)) continue;
+    for (let tries = 0; tries < 20; tries++) {
+      const a = sim.rng() * 6.28, d = 28 + tries, x = pl.head.x + Math.cos(a) * d, z = pl.head.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) > sim.L.R - 6 || sim.gesehen(x, z)) continue;
       const kind = sim.scaleMobs(sim.rng() < 0.5 ? ['wolf', 'wolf'] : sim.rng() < 0.5 ? ['spider', 'spider', 'spider'] : ['wasp', 'wasp', 'wasp']);
       for (const k of kind) { const e = sim.spawn(k, x + sim.rng() * 3, z + sim.rng() * 3, {}); e.st = 1; e.target = pl; e.tgtT = 4; }
       sim.io.emit({ t: 'fx', k: 'howl', x: r2(x), z: r2(z) });

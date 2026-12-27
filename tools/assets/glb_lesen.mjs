@@ -2,8 +2,8 @@
 // MESHOPT=<node_modules/meshoptimizer> zeigt auf das Paket meshoptimizer@0.22.0 (außerhalb des Projekts installieren).
 import { lesen as lesePackung } from './packen.mjs';
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
-const dir = process.env.MESHOPT || 'node_modules/meshoptimizer', load = (n) => import(pathToFileURL(path.resolve(dir, n)).href);
-export const { MeshoptSimplifier: S } = await load('meshopt_simplifier.module.js'); const { MeshoptDecoder: D } = await load('meshopt_decoder.module.js');
+const dir = process.env.MESHOPT || 'node_modules/meshoptimizer', load = (n) => import(pathToFileURL(path.resolve(dir, [n + '.module.js', n + '.mjs', n + '.js'].find(d => fs.existsSync(path.resolve(dir, d))) || n + '.module.js')).href);   // die Endung wechselt mit der Version
+export const { MeshoptSimplifier: S } = await load('meshopt_simplifier'); const { MeshoptDecoder: D } = await load('meshopt_decoder');
 await S.ready; await D.ready; S.useExperimentalFeatures = true;
 const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, VOLL = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
 
