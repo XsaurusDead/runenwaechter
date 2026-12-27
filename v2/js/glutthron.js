@@ -42,6 +42,8 @@ const leer = (geo) => { const g = new THREE.BufferGeometry(); for (const [k, a] 
 function ergaenze() {
   if (GT.ergaenzt || !kitHD('GT').geladen) return; GT.ergaenzt = true;
   for (const n of ['FallMaul', 'Falllippe']) for (const x of ['', '_mittel', '_fern']) { const e = lib['GT_' + n + x]; if (e) e.parts = e.parts.filter(p => !/Lava/.test(p.mat.name)); }   // die stehenden Lavazungen ersetzt der fließende Strom in faelle()
+  // Dammtor: den eigenen Fernmodellen fehlen die Runen, und der Bogen ist eckig. Beides kommt vom vollen Modell, nur der schwere Zierrat (Glanz) bleibt beim mittleren Netz
+  for (const x of ['_mittel', '_fern']) { const e = lib['GT_DammTor' + x], v = lib.GT_DammTor; if (e && v) e.parts = e.parts.map(p => (/Glanz/.test(p.mat.name) ? lib.GT_DammTor_mittel : v)?.parts.find(q => q.mat === p.mat) || p); }
   for (const n of Object.keys(lib)) {
     if (!n.startsWith('GT_') || /_(mittel|fern)$/.test(n)) continue; const e = lib[n], da = new Set(e.parts.map(p => p.mat));
     for (const x of ['_mittel', '_fern']) for (const p of lib[n + x]?.parts || []) if (!da.has(p.mat)) { da.add(p.mat); e.parts.push({ ...p, geo: leer(p.geo) }); }
