@@ -5,7 +5,7 @@ import { wegmale } from './wegmale.js';
 import './mathe.js';
 import * as THREE from 'three';
 import { still, setView, setSperre, knochenVorab } from './scenegraph.js';
-import { sichten, ZELLEN } from './cells.js';
+import { sichten, ZELLEN, zeichenfolge } from './cells.js';
 import { Particles, FloatingTexts, Beams } from './fx.js';
 import { nurEbene } from './auslagern.js';
 import { grafikFrei, grafikHoch, werteWeg, loadKit, loadCreature, instantiate, GESETZT, lib } from './assets.js';
@@ -577,6 +577,7 @@ function setWorld(name) {
   if (G.worldName === 'hub' && name !== 'hub') { burg.verlassen(); uebung.weg(); } hub.group.visible = name === 'hub';
   for (const [id, w] of Object.entries(WORLDS)) w.world.group.visible = String(id) === String(name);
   scene.fog = cur.world.fog; scene.background = cur.world.background; G.layout = cur.layout; G.world = cur.world; G.worldName = name; setSperre(cur.world.sperre);
+  if (/^[145]$/.test(name) && !cur.world.geordnet) { cur.world.geordnet = true; zeichenfolge(cur.world.group); }   // Frostlevel und Mine liegen mit der Reihenfolge von three schon am besten (gemessen)
   if (name === 'hub') { dropWorlds(); loadTok++; reise.ende(); }   // ein noch laufendes Betreten einer Ebene ist damit abgebrochen
   grafikFrei(scene, runeGroups(fremdeFx(name)), name === 'hub' ? null : hub.group);
   if (name === 'hub') grafikHoch(hub.group, renderer);
