@@ -16,7 +16,7 @@ import { nahkit } from './nahbild.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOR = /^duenenglanz_mobil/, frueher = async (datei) => { if (VOR.test(datei)) await vorstufen('assets/' + datei + '_vor.bin').catch(e => console.warn('Vorstufe fehlt:', datei, e)); };   // Kits mit einer zusätzlichen Stufe vor der ersten
 const RUECK = /^(bosswerk|morgenhain|reifkrone|erzherz|duenenglanz|glutthron|lebenswelt)/;   // Kits mit einer Liste sichtbarer Rückseiten (rueckseiten.js)
-const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1|reifkrone|glutthron)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
+const HORIZONT = /^(morgenhain|laubwerk|dorf|wiesenwerk|lebenswelt\/w1|reifkrone|glutthron|duenenglanz|stage4_neu)_mobil/, ferner = async (datei) => { if (HORIZONT.test(datei)) await horizont('assets/' + datei + '_horizont.bin').catch(e => console.warn('Horizontstufe fehlt:', datei, e)); };   // leichte Kits mit vierter Stufe (tools/assets/horizont.mjs)
 const KITS = {};   // Vorsatz -> { geladen, an, leicht }
 export const kitHD = (pfx) => KITS[pfx] ||= { geladen: false, an: false, leicht: false };
 export const hatHD = (pfx, name) => kitHD(pfx).an && !!lib[pfx + '_' + name];
@@ -68,7 +68,7 @@ export function stufen(e, mittel, fern) {
   for (const x of [mittel, fern]) for (const p of x?.parts || []) if (!da.has(p.mat)) { da.add(p.mat); const q = { ...p, geo: leer(p.geo) }; q.stufen = [mittel ? einNetz(mittel, p.mat) || q.geo : q.geo, einNetz(fern || mittel, p.mat)]; e.parts.push(q); }
 }
 // Bildgeprüfte Listen bis zur dritten Stufe (tools/assets/bildstufen.mjs mit EIGEN=1) sehen besser aus als das alte, sehr grobe _fern-Netz und gehen ihm vor
-const gerechnet = (e) => e.parts.every(p => p.geo.userData.weit || p.geo.index?.count < 100) && e.parts.some(p => p.geo.userData.weit);
+const gerechnet = (e) => e.parts.every(p => p.feuer || p.geo.userData.weit || p.geo.index?.count < 100) && e.parts.some(p => p.geo.userData.weit);
 const leer = (geo) => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, new THREE.BufferAttribute(new a.array.constructor(a.itemSize * 3), a.itemSize, a.normalized)); g.setIndex([0, 1, 2]); g.userData.shared = true; return g; };
 // ---- Einsetzen: je Ebene. main.js ruft vor jedem Weltbau setzeHD(id): erst kommt überall wieder der alte Bausatz in lib, dann treten die Kits
 // dieser Ebene an dessen Stelle (sonst stünden z. B. in der Frostebene die Sommerbäume der Wiese). Eine Ebene meldet sich mit fuerEbene(id, fn) an.

@@ -24,7 +24,7 @@ import { lichthoefe } from './lichthof.js';
 import { baueStadt4, stadtgrund } from './stadt4.js';
 import { feuerDa } from './feuer.js';
 import { verwischen, fransen, wegenden } from './bodenbild.js';
-const WIRFT = /^(SG_(Pyr[A-Z][a-z]+_\w+|Amphoren|Brunnen|FelsKlein|FelsGross|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr)|WE4_(Anubis|Thot|Koloss|Obelisk|Saeule|Schatz|Barke))$/;   // steht im Sand
+const WIRFT = /^(SG_(Pyr[A-Z][a-z]+_\w+|Amphoren|Brunnen|FelsKlein|FelsGross|Feuerschale|Geroell|Glutpilze|Gong|Handkarren|Kamel|Kanopen|Kisten|Knochen|Laterne|Marktstand|Obelisk|Saeule|SaeuleBruch|Stalagmit|Steinbloecke|Widdersphinx|Zelt|Saguaro|Kugelkakteen|Feigenkaktus|Drachenbaum|Wuestenschiff|Riesenhand|Toepferei)|SZ_(Glutbecken|Lotuslaterne|Schlangenfackel|Schreiberpult|Sonnenuhr)|WE4_(Anubis|Horus|Sachmet|Thot|Koloss|Obelisk|Saeule|Schatz|Barke))$/;   // steht im Sand
 import { laeufer, kammersicht } from './kammerwerk.js';
 import { baueArena, arenaDa, aussenstoffe, WELTLICHT } from './arenen.js';
 import { QUELLE } from './weite4.js';
