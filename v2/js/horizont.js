@@ -74,7 +74,7 @@ export class Horizont {
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, fx = Math.max(-x0, x1), fz = Math.max(-z0, z1), t = y1 / (y1 > 0 ? nah : Math.sqrt(fx * fx + fz * fz) + WEG), rand = WEG / nah, ST = N / (Math.PI * 2), L = this.linie, v = BIS[Math.min(WEIT, Math.floor(nah))]; let u = 0, o = 0, q = 3;
     for (let i = 0; i < 4; i++) { const cx = i & 1 ? x1 : x0, cz = i & 2 ? z1 : z0, g = Math.atan2(cx * mz - cz * mx, cx * mx + cz * mz); if (g < u) u = g; if (g > o) o = g; } const w = Math.atan2(mx, mz);
     for (let k = Math.floor((w + u - rand) * ST), e = Math.ceil((w + o + rand) * ST); k <= e && q; k++) { const o = ((k % N) + N) % N * M; if (t > L[o + v]) q &= 2; if (t > this.land[o / M]) q &= 1; }
-    if (q & 1 && y1 + this.y < this.hoehe(this.x + mx, this.z + mz, this.roh) + 0.3) q &= 2;   // liegt selbst in der Erde (Höhleneingang, Schacht): Das Gelände davor kann ein Loch haben
+    if (q & 1 && y1 + this.y < this.hoehe(this.x + mx, this.z + mz, this.roh) - 0.5) q &= 2;   // liegt selbst in der Erde (Höhleneingang, Schacht): Das Gelände davor kann ein Loch haben
     return q;
   }
 }
