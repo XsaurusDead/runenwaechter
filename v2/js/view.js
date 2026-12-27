@@ -174,12 +174,12 @@ export class View {
   // ------------------------------------------------------------ Schnappschuss
   applySnapshot(s) {
     this.fogR = s.fog || 0;
-    const seen = new Set();
+    const seen = new Set(); let neu = false;
     for (const a of s.e) {
       const id = a[0], ki = a[1], x = a[2], y = a[3], z = a[4], rot = a[5], hp = a[6], st = a[7], wind = a[8], flags = a[9], atk = a[10];   // einzeln gelesen: Zerlegen erzeugt je Gegner und Bild Müll
       seen.add(id);
       let v = this.enemies.get(id);
-      if (!v) v = this.createEnemy(id, ENEMY_KEYS[ki], x, y, z, rot);
+      if (!v) { if (neu && this.time > 1 && Math.hypot(x - this.auge.x, z - this.auge.z) > 40) continue; neu = true; v = this.createEnemy(id, ENEMY_KEYS[ki], x, y, z, rot); }   // ferne Gruppen entstehen nacheinander, je Bild höchstens einer, damit nichts ruckelt
       v.tx = x; v.ty = y; v.tz = z; v.trot = rot; v.hp = hp; v.st = st; v.wind = wind / 100; v.mv = flags & 1; v.slow = !!(flags & 2); v.run = !!(flags & 4); v.stun = !!(flags & 8); v.atk = atk; v.missing = 0;
       v.curse = !!(flags & 16); v.mark = !!(flags & 32); v.rooted = !!(flags & 64); v.burn = !!(flags & 128); v.poison = !!(flags & 256); v.halt = !!(flags & 512); v.furcht = !!(flags & 1024);
     }

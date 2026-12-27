@@ -551,8 +551,9 @@ export class Sim {
     if (this.nav && this.enemies.some(e => e.st !== 8 && e.st !== 5)) this.nav.update(dt, players);
     if (this.bw) kampfSchritt(this, dt * steht, players);   // laufende Flächen der Bossangriffe
     // Wer friedlich wartet und von allen Spielern weit weg ist, schläft: Er kostet weder Rechenzeit noch Übertragung (snapshot lässt ihn aus)
-    if (this.frame % 24 === 0) for (const e of this.enemies) { const d = e.st === 8 && !e.def.boss && !e.def.mini ? naechster(players, e.x, e.z) : 0; e.fern = d < Infinity && d > (e.fern ? 150 : 180); }
-    for (const e of this.enemies) if (!e.fern) this.updateEnemy(e, dt);
+    if (this.frame % 24 === 0) for (const e of this.enemies) { const d = e.st === 8 && !e.def.boss && !e.def.mini ? naechster(players, e.x, e.z) : 0; e.fern = d < Infinity && d > (e.fern ? 150 : 180); e.ruhig = d > 45 && d < Infinity; }
+    // Wer friedlich in der Ferne steht, wird nur in jedem vierten Bild gerechnet; wird er geweckt oder getroffen, sofort wieder in jedem
+    for (const e of this.enemies) if (!e.fern) { if (!e.ruhig || e.st !== 8 || e.dots.length || e.rootT > 0) this.updateEnemy(e, dt); else if (!((this.frame + e.id) & 3)) this.updateEnemy(e, dt * 4); }
     this.enemies = this.enemies.filter(e => !(e.st === 5 && e.stT <= 0));
     this.zauber(() => wesenSchritt(this, dt)); this.updateProjectiles(dt); this.updateZones(dt); this.updatePickups(dt);
     // Truhen öffnen sich nur durch einen Zauber. Wer davorsteht, bekommt einen Hinweis.
